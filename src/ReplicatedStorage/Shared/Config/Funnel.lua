@@ -12,6 +12,12 @@ Funnel.ARROW = {
 	BOB_S = 0.9, -- seconds per bounce
 	-- studs from the target part's top (a model's pivot) to the arrow's tip, by step
 	LIFT = { bag = 6, boss = 22, home = 8, cash = 6, upgrade = 12 },
+	-- M4-Q1 fix 1: a thin hard-edged column standing up from the arrow so the cue clears the 40-stud hub walls (the pack's "in sight
+	-- from every bag pad"). Studs, so it shrinks with distance like the arrow (world-label rule). Only the steps listed show it.
+	COLUMN = { WIDTH = 1.2, HEIGHT = 48, STEPS = { boss = true, home = true } },
+	-- M4-Q1 fix 2: the first boss's creature id; the arrow stays on the cash pad until the wallet holds its level 1 -> 2 upgrade cost
+	-- (Config.Upgrades.COST(Config.Zones.INCOME[id], 1), $30 for the first boss).
+	FIRST_BOSS = "z1_t1",
 }
 
 return Funnel

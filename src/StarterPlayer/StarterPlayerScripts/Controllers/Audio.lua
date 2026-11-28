@@ -1187,15 +1187,120 @@ handlers.net["Profile.Changed"] = function(p)
 		bag.tier = math.clamp(math.ceil(p.strengthLevel / (Config.Bag.LEVELS_PER_TIER or 5)), 1, 6)
 	end
 end
+-- M4-GATE-2 triggers (the map's rows that the first wiring left unbuilt; all silent while their key has no id):
+--   carry steps and the landing step (carry_step, 3D at the carrier), the dropped boss that ran out (pop_deflate), the delivery crate
+--   (crate_knock), the spin's slowing ticks (ui_press x1.3 down to x1.0, the reveal follows), the pet's idle chirp (pet_chirp, own pet only,
+--   one per CHIRP_GAP_S, never in a fight). No per-frame work: a timed loop while carrying, a timed loop for the chirp.
+local carryLoopToken = 0
+local carryLandConn: any = nil
+local droppedBoss = false
+local lastChirpAt = -1e9
+local lastCrateCount: number? = nil
+
+local function stopCarrySteps()
+	carryLoopToken += 1
+	if carryLandConn then
+		carryLandConn:Disconnect()
+		carryLandConn = nil
+	end
+end
+
+local function humanoid(): Humanoid?
+	local c = Players.LocalPlayer and Players.LocalPlayer.Character
+	return c and c:FindFirstChildOfClass("Humanoid") or nil
+end
+
+local function carryStep(landing: boolean)
+	Audio.play("carry_step", { pos = selfPoint(), db = if landing then CFG.CARRY_LAND_DB else nil })
+end
+Audio.handlers.carryStep = carryStep
+
+local function startCarrySteps()
+	stopCarrySteps()
+	local token = carryLoopToken
+	local hum = humanoid()
+	if hum and not isDry() then
+		carryLandConn = hum.StateChanged:Connect(function(_old, new)
+			if new == Enum.HumanoidStateType.Landed and carriedCid then
+				carryStep(true)
+			end
+		end)
+	end
+	task.spawn(function()
+		while token == carryLoopToken and carriedCid do
+			local h = humanoid()
+			if h and h.MoveDirection.Magnitude > 0.1 and h.FloorMaterial ~= Enum.Material.Air then
+				carryStep(false)
+			end
+			local speed = if h then math.max(h.WalkSpeed, 8) else 24
+			task.wait(CFG.CARRY_STEP_S * 24 / speed)
+		end
+	end)
+end
+
 handlers.net["Carry.State"] = function(p)
 	if typeof(p) == "table" then
 		if p.state == "carrying" and typeof(p.creatureId) == "string" then
+			droppedBoss = false
+			local was = carriedCid
 			carriedCid = p.creatureId
+			if was == nil then
+				startCarrySteps()
+			end
+		elseif p.state == "dropped" then
+			carriedCid = nil
+			stopCarrySteps()
+			droppedBoss = true
 		elseif p.state == "none" or p.state == "placed" then
 			carriedCid = nil
+			stopCarrySteps()
+			if p.state == "none" and droppedBoss then
+				Audio.play("pop_deflate", { own = true }) -- the dropped boss's 5 s ran out
+			end
+			droppedBoss = false
 		end
 	end
 end
+handlers.net["Base.Crate"] = function(p)
+	if typeof(p) ~= "table" or typeof(p.items) ~= "table" then
+		return
+	end
+	local n = #p.items
+	if lastCrateCount ~= nil and n > lastCrateCount then
+		Audio.play("crate_knock", { pos = selfPoint() }) -- a boss arrived in the crate (the join's first state is not an arrival)
+	end
+	lastCrateCount = n
+end
+
+-- The pet's idle chirp: called every CHIRP_LOOP_S seconds; plays at the player's own shown pet, never in a fight, at most one per
+-- CHIRP_GAP_S (counted from the last one that was heard). Returns the Sound or nil.
+local function petChirp()
+	if clock() - lastChirpAt < CFG.CHIRP_GAP_S then
+		return nil
+	end
+	local Fight = ctl("Fight")
+	if Fight and Fight.active and Fight.active() then
+		return nil
+	end
+	local Pets = ctl("Pets")
+	if not (Pets and Pets.seam and Pets.seam.records) then
+		return nil
+	end
+	local lp = Players.LocalPlayer
+	local me = Audio._userId or (lp and lp.UserId)
+	for _, rec in pairs(Pets.seam.records()) do
+		if rec.kind == "follow" and rec.owner == me and rec.body and rec.body.Parent then
+			local s = Audio.play("pet_chirp", { pos = rec.body.Position })
+			if s then
+				lastChirpAt = clock()
+			end
+			return s
+		end
+	end
+	return nil
+end
+Audio.handlers.petChirp = petChirp
+Audio._userId = nil :: number? -- test seam: the local player's id when there is no LocalPlayer (edit mode)
 handlers.net["Offline.Result"] = function(p)
 	if typeof(p) == "table" and p.ok then
 		Audio.play("cash_big", { own = true })
@@ -1214,8 +1319,22 @@ end
 handlers.net["Shop.SpinResult"] = function(p)
 	if typeof(p) == "table" and p.ok then
 		local t = if typeof(p.tier) == "number" then math.clamp(math.floor(p.tier), 1, 6) else 1
-		Audio.play("upgrade_buy", { own = true, speed = CFG.SPIN_SPEED[t] })
 		Audio.duck("spin", CFG.DUCK.spin[1], CFG.DUCK.spin[2])
+		-- the slowing ticks (M4-GATE-2), then the reveal; with the tick key silent the reveal plays at once, as before
+		local first = Audio.play("ui_press", { own = true, speed = CFG.SPIN_TICKS[1].speed })
+		if first then
+			for i = 2, #CFG.SPIN_TICKS do
+				local row = CFG.SPIN_TICKS[i]
+				task.delay(row.at, function()
+					Audio.play("ui_press", { own = true, speed = row.speed })
+				end)
+			end
+			task.delay(CFG.SPIN_REVEAL_DELAY_S, function()
+				Audio.play("upgrade_buy", { own = true, speed = CFG.SPIN_SPEED[t] })
+			end)
+		else
+			Audio.play("upgrade_buy", { own = true, speed = CFG.SPIN_SPEED[t] })
+		end
 	end
 end
 handlers.net["Upgrades.State"] = function(p)
@@ -1397,10 +1516,17 @@ function Audio.init()
 	end)
 	for _, r in ipairs({
 		{ "Events", "Announce" }, { "Fight", "State" }, { "Fight", "Heart" }, { "Bag", "State" }, { "Profile", "Changed" }, { "Carry", "State" },
-		{ "Offline", "Result" }, { "Shop", "Grant" }, { "Shop", "SpinResult" }, { "Upgrades", "State" },
+		{ "Offline", "Result" }, { "Shop", "Grant" }, { "Shop", "SpinResult" }, { "Upgrades", "State" }, { "Base", "Crate" },
 	}) do
 		netOn(r[1], r[2], handlers.net[r[1] .. "." .. r[2]])
 	end
+	-- the pet's idle chirp: one try every CHIRP_LOOP_S (no per-frame work)
+	task.spawn(function()
+		while started do
+			task.wait(CFG.CHIRP_LOOP_S)
+			petChirp()
+		end
+	end)
 	-- Studio hook: AudioShow = '<key>' plays it once, 2D, and clears itself
 	if RunService:IsStudio() then
 		local function onShow()
@@ -1436,6 +1562,8 @@ local function resetM4()
 	ducks, duckMult, Audio.duckMult = {}, 1, 1
 	stopHeartbeat()
 	fightHearts.hearts, carriedCid, lastAffordable, lastHeartImpactAt = 0, nil, false, -1e9
+	stopCarrySteps()
+	droppedBoss, lastChirpAt, lastCrateCount = false, -1e9, nil
 	lastTickAt.green, lastTickAt.dot = -1e9, -1e9
 	bag.tier, bag.level, bag.seen = 1, 1, nil
 	lastBossStep, lastBossStepN = {}, 0

@@ -315,7 +315,7 @@ end
 
 function HussButton.holdEnd(grade: string?, how: string?)
 	if S then
-		HussBar.holdEnd(grade, how)
+		HussBar.holdEnd(grade, how, S.hint == true)
 	end
 end
 
@@ -482,6 +482,16 @@ function HussButton.missed()
 		return
 	end
 	Kit.shake(S.face, 6, 2)
+end
+
+-- Fix 4 (M4-Q1): a press the post-punch dim swallowed answers with a small shake (3 px once; a Miss is 6 px twice).
+HussButton.refusedCount = 0
+function HussButton.refused()
+	if not S then
+		return
+	end
+	HussButton.refusedCount += 1
+	Kit.shake(S.face, 3, 1)
 end
 
 function HussButton.pips(n: number)

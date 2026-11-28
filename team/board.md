@@ -101,9 +101,9 @@ F10 contract and Config.Events exist; the F11 Feel layer exists (M4 adds sound h
 | M4-04 L | Upload picked / first-candidate sounds (audio yes covers it) | main | n/a | M4-W2 | TODO | `verification/m4-04-uploads.md` |
 | M4-05 G | Sound hooks on Feel rows and BossMoves/BossFx events, mix groups, ducking, music | scripter | sonnet | M4-W2 | BUILT, UNVERIFIED (no Studio turn: run checks/AudioM4.lua) | `verification/m4-05-sound-wiring.md` |
 | M4-06 | Feel pass review (motion + sound, Q-FEEL1 switches) | animator-vfx + audio-specialist | sonnet | M4-W3 | TODO | `verification/m4-06-feel.md` |
-| M4-Q1 | Friction walk-through, first session with the new features, phone | gui-designer + game-designer | sonnet + opus | M4-W3 | TODO | `verification/m4-q1-friction.md` |
+| M4-Q1 | Friction walk-through, first session with the new features, phone | gui-designer + game-designer | sonnet + opus | M4-W3 | game-designer half DONE on paper (2026-11-28, code read, no Studio): 18 friction points, 8 S fixes to build before the playtest (arrow beacon column, arrow waits for $30, perfect-band pulse, eaten-tap shake, loss toasts, stale strings, pop x boosts, pet portraits + icons upload), 5 M items and 3 manager questions (events cadence, Q1, Q12). gui-designer half (device sizes, gamepad) TODO | `audits/m4-q1-friction.md` | ; S fixes 1-7 built 2026-11-28 (scripter-friction), checks written |
 | M4-07 L | Sync test at 60/30/15 with real sounds | scripter | sonnet | M4-W3 | TODO | `verification/m4-07-sync.md` |
-| M4-50 L | M4 gate "Feel and sound" + events rows | scripter | sonnet | M4-W3 | TODO | `verification/m4-gate.md` |
+| M4-50 L | M4 gate "Feel and sound" + events rows | scripter | sonnet | M4-W3 | IN PROGRESS (scripter-m4gate: wired, play list partly run, lock lost to scripter-friction at ~10:55; see verification/m4-gate-run.md) | `verification/m4-gate-run.md` |
 | M4-51 L | On-screen and listen list | main | n/a | M4-W3 | TODO | `verification/m4-onscreen.md` |
 | M4-52 | Review package M2 to M4 (contents: close plan section 4); save; commit; STOP | producer + main | sonnet | M4-W4 | TODO | `team/review-m4.md` |
 | M5-F10-4 | NOTED: cross-server events (MessagingService), Titan Hour | scripter | opus | M5 | later | none |

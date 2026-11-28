@@ -262,6 +262,16 @@ function Pets.start()
 	Session.onJoin(function(player)
 		sendFull(player)
 		markDirty(player)
+		-- M4-GATE-1: a RemoteEvent fired before the client has connected its handler is lost (the client's controllers
+		-- start one after another, and the pass answers can land first), and nothing else sends the state again until
+		-- a change. So the join's State + Followers go out again a few seconds later (idempotent on the client).
+		for _, after in ipairs(Config.Pets.RESEND_S) do
+			task.delay(after, function()
+				if isReal(player) and Session.get(player) then
+					markDirty(player)
+				end
+			end)
+		end
 	end)
 	Session.onChanged(function(player, key, _v)
 		if key == "petsShown" and isReal(player) then

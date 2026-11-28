@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCANS = ["check_guard", "check_skin", "check_labels", "check_streaming", "check_nosteal"]
+SCANS = ["check_guard", "check_skin", "check_labels", "check_streaming", "check_nosteal", "check_assets"]
 
 
 def main() -> int:

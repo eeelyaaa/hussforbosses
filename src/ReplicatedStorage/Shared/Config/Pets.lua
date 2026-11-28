@@ -52,6 +52,9 @@ Pets.PROPOSED_ROBUX = {
 -- Following (D 5.3): up to 3 pets follow (profile.petsShown; default the three most recently bought), the rest stand
 -- on the owner's plot beside the bag. Behind and to the side, 2 to 3 studs tall.
 Pets.FOLLOW_MAX = 3
+-- Seconds after the profile is live at which the server sends Pets.State + Pets.Followers again (M4-GATE-1: a first
+-- send that reaches a client before its handler is connected is lost; the resend makes the follow state arrive anyway).
+Pets.RESEND_S = { 4, 10 }
 -- Look pass 2026-11-28: followers sat on the camera-to-avatar line and covered the lower-centre view. Now wide to each side
 -- and level with the avatar (slots 1, 2), the third further out on the right (Config.PetsLook.THIRD_SIDE), so none is ever
 -- between a camera behind the player and the avatar; they are drawn at Config.PetsLook.FOLLOW_SCALE.

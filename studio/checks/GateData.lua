@@ -45,7 +45,8 @@ GATE_DATA = {
 		{ id = "Saving/c", module = "Saving", arg = "c", phaseArg = true },
 		{ id = "SkinCheck3/save", module = "SkinCheck3", arg = "save", phaseArg = true },
 		{ id = "MovesM2Real/z4z6", module = "MovesM2Real", ids = { "z4_t4", "z6_t6" } },
-		{ id = "MovesM2Real/z2z5", module = "MovesM2Real", ids = { "z2_t2", "z5_t5" } },
+		{ est = 35, id = "MovesM2Real/z2", module = "MovesM2Real", ids = { "z2_t2" } }, -- M4-50: split, the two together run past the MCP's 60 s
+		{ est = 35, id = "MovesM2Real/z5", module = "MovesM2Real", ids = { "z5_t5" } },
 		{ id = "MovesM2Real/z3", module = "MovesM2Real", ids = { "z3_t3" } },
 		{ id = "FrogMoves/-", module = "FrogMoves" },
 		{ est = 30, id = "Curves/a-good10", module = "Curves", arg = { phase = "a", speed = 10, secs = 15, modes = "good" } },
@@ -62,6 +63,7 @@ GATE_DATA = {
 		{ est = 25, id = "Pets/a", module = "Pets", arg = { phase = "a" } },
 		{ est = 20, id = "Pets/b", module = "Pets", arg = { phase = "b" } },
 		{ est = 20, id = "Pets/c", module = "Pets", arg = { phase = "c" } },
+		{ est = 35, id = "Pets/d", module = "Pets", arg = { phase = "d" } }, -- M4-GATE-1: a fresh profile and Roblox's real pass answers
 		{ est = 15, id = "Huss/a", module = "Huss", arg = { phase = "a" } },
 		{ est = 20, id = "Huss/b", module = "Huss", arg = { phase = "b" } },
 		{ est = 25, id = "Huss/c", module = "Huss", arg = { phase = "c" } },
@@ -87,6 +89,10 @@ GATE_DATA = {
 		{ est = 45, id = "E2E/all", module = "E2E", arg = { phase = "all" } },
 		{ est = 45, id = "E2E/m4a", module = "E2E", arg = { phase = "m4a" } },
 		{ est = 35, id = "E2E/m4b", module = "E2E", arg = { phase = "m4b" } },
+		-- M4-50 (scripter-m4gate): the sync test with the real sounds' wiring, one frame cap a call (it reads _G.HFB_SYNC_CAPS)
+		{ est = 45, id = "SyncTest/60", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 60 } } },
+		{ est = 45, id = "SyncTest/30", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 30 } } },
+		{ est = 50, id = "SyncTest/15", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 15 } } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {
@@ -118,6 +124,10 @@ GATE_DATA = {
 		{ id = "edit:UiLook", file = "checks/UiLook.lua" },
 		{ id = "edit:ScreensUp", file = "checks/ScreensUp.lua" },
 		{ id = "edit:ScreensPets", file = "checks/ScreensPets.lua" },
+		-- M4-50: the M4 edit-mode checks
+		{ id = "edit:AudioM4", file = "checks/AudioM4.lua" },
+		{ id = "edit:ScreensEvent", file = "checks/ScreensEvent.lua" },
+		{ id = "edit:Assets", file = "checks/Assets.lua" },
 	},
 	ROWS = {
 		{ id = "S1", text = "System 1: untimed, Good, Perfect, Miss values; windows; rate (P3)", needs = { "Punch2/a", "Punch2/b" } },
@@ -139,7 +149,7 @@ GATE_DATA = {
 		{ id = "S19", text = "Rebirth: reset and kept lists exact, buyer's bosses back lowest first, bought-cash rule, zones beaten survive", needs = { "Rebirth/a", "Rebirth/b" } },
 		{ id = "S20", text = "Bought mark: only Spin and Starter Pack set it; no remote writes it or boughtCash", needs = { "Rebirth/c", "edit:BoughtScan", "Robux/a" } },
 		{ id = "S21", text = "First session: fresh profile, 12 events once in order, arrow gone, offer once", needs = { "FirstSession/all" } },
-		{ id = "S22", text = "Six bosses: groups and pivots named exactly; one set of offsets per body type; triangle counts", needs = { "MovesM2Real/z4z6", "MovesM2Real/z2z5", "MovesM2Real/z3", "FrogMoves/-" } },
+		{ id = "S22", text = "Six bosses: groups and pivots named exactly; one set of offsets per body type; triangle counts", needs = { "MovesM2Real/z4z6", "MovesM2Real/z2", "MovesM2Real/z5", "MovesM2Real/z3", "FrogMoves/-" } },
 		{ id = "S23", text = "Skin check, all three parts (3: a save under brickbrawl loads under stub); stub CoreLoop re-run", needs = { "edit:CheckSkin", "scan:check_skin", "SkinCheck3/save", "SkinCheck3/load", "CoreLoop/a stub", "CoreLoop/b stub" } },
 		{ id = "S24", text = "P1 label scan; P7 stud distance; P3 and P4 checks", needs = { "scan:check_labels", "FightCamera/a", "FightCamera/b", "edit:PerfectFloat" },
 			blocking = "P7 stud distance has no scripted check (it is on-screen row O6)" },
@@ -160,7 +170,7 @@ GATE_DATA = {
 		{ id = "G5", text = "6 gates, 6 walled regions = Config.Zones, lane, mountains, ground colours, no spawn square, stud water, Clouds sky", needs = { "edit:World" } },
 		{ id = "G6", text = "props by name on the shoulder band, landmarks at least 40 tall (amended: 6 props + 1 landmark a zone)", needs = { "edit:World" } },
 		{ id = "G7", text = "6 hazards with tracks; hit checks; a way through at every moment; position shown 0.6 s ahead", needs = { "Hazards/a", "Hazards/b", "Hazards/c", "edit:HazardWay" } },
-		{ id = "G8", text = "Models: six bosses with groups, 36 ids resolve (30 stand-ins), pets, bags, glove", needs = { "edit:StandIns", "edit:CheckSkin", "MovesM2Real/z4z6", "MovesM2Real/z2z5", "MovesM2Real/z3", "FrogMoves/-", "edit:World" } },
+		{ id = "G8", text = "Models: six bosses with groups, 36 ids resolve (30 stand-ins), pets, bags, glove", needs = { "edit:StandIns", "edit:CheckSkin", "MovesM2Real/z4z6", "MovesM2Real/z2", "MovesM2Real/z5", "MovesM2Real/z3", "FrogMoves/-", "edit:World" } },
 		{ id = "G9", text = "Stud look on built parts and every UI surface; token colours; text >= 14 px; targets >= 44 px; check_labels; ZFIGHT 0", needs = { "edit:World", "edit:UiLook", "edit:UiKit", "edit:HudViews", "edit:ScreensA", "edit:ScreensB", "edit:ScreensC", "edit:ScreensUp", "edit:ScreensPets", "scan:check_labels" } },
 		{ id = "G10", text = "Every asset id in the skin table loads, belongs to the group, is in assets.md", needs = { "doc:G10" }, blocking = "no scripted check exists (the planned Assets check was never written; M3-45 inventory not run); the uploads are the main session's" },
 		{ id = "G11", text = "Run times gate to gate and base to zone 1; corridors leave a carrier no way round a hazard", needs = { "edit:Plots8", "Hazards/c" }, unverified = "HubMeasure run times: measured at M3-43 (m3-43-hub-measure.md), a 3-call play script not re-run here" },
@@ -175,5 +185,28 @@ GATE_DATA = {
 		{ id = "G20", text = "Performance first measurement with 136 placed (the budgets, after the M3-50 fixes)", needs = { "client:Perf136" } },
 		{ id = "G21", text = "Section 13 items settled and written down; the 30 designs and three body types listed BLOCKED", needs = { "doc:G21" }, blocking = "a paper row (the files named in m3-gate.md) the orchestrator reads" },
 		{ id = "G22", text = "Stud look matches the manager's grey part (screenshot pair) and StudDistance at 5, 40, 100 studs", needs = { "edit:UiKit" }, blocking = "no StudDistance script exists; the screenshot pair is on-screen row OS7 (main session, computer lock)" },
+	},
+
+	-- M4-50: the M4 gate rows (build-plan "M4: Feel and sound", exit checks; m4-integration.md). Same needs syntax as ROWS3; the M3 rows G1..G22
+	-- run again beside them (summary3). Mode 'summary4' prints this table.
+	ROWS4 = {
+		{ id = "F1", text = "The feedback list (main action, success, failure, can't-yet, earning, purchase, level-up, rare boss, rebirth, UI open/close/press): each row's Feel event and sound decision fire", needs = { "edit:Feel", "edit:AudioM4" },
+			unverified = "what is seen and heard: on-screen and listening lists (HFB_FeelShow, HFB_AudioShow)" },
+		{ id = "F2", text = "Sound wiring by counts: every key plays once per event, voice caps, mix groups at their volumes, ducking, settings, fall-backs, the new triggers (carry step and landing, deflate, crate, spin ticks, pet chirp)", needs = { "edit:AudioM4" },
+			blocking = "all 83 M4 sound ids are 0 (not uploaded): nothing is audible and no id loads; the dry-mode counts are the scripted half" },
+		{ id = "F3", text = "Huss sync with the sound wiring at 60, 30 and 15 fps: one F per landed burst, beats in order and never early, F within 2 ms of t0", needs = { "SyncTest/60", "SyncTest/30", "SyncTest/15" } },
+		{ id = "F4", text = "Particle counts inside the phone limits; no soft texture, PointLight or screen flash; auras and the Titan keep their budget", needs = { "edit:BossFx", "edit:Feel" } },
+		{ id = "F5", text = "Avatar animations play on every client (second client) and on the owner's screen", needs = { "E2E/all" }, blocking = "a second client cannot be run through the Studio MCP; the owner's clips run in E2E, the on-screen list looks at them" },
+		{ id = "F6", text = "Every uploaded sound file's length, lead silence, peak and loudness against the mix table", needs = {}, blocking = "nothing uploaded (ids 0); tools/audio measures the files in assets-src/audio/m4/final/ before the upload" },
+		{ id = "F7", text = "Events server: Titan and Rare Rush schedule, spawn, fight, carry, place, saved, clean ends, refusals", needs = { "Events/a", "Events/s", "Events/s2", "Events/b", "Events/c", "Events/d", "Events/e" } },
+		{ id = "F8", text = "Event banner UI: late join, big plate, notices, fight overlap, reduced motion, stud audit, overlap with the Huss button; and on the real client end to end", needs = { "edit:ScreensEvent", "E2E/m4a", "E2E/m4b" },
+			unverified = "the banner's look and the gamepad focus: on-screen list (HFB_EventStart)" },
+		{ id = "F9", text = "Pets follow for a new player: a fresh profile and Roblox's real pass answers show the owned pets within 6 s, the join's state is sent again, and after buying one", needs = { "Pets/a", "Pets/b", "Pets/c", "Pets/d", "client:PetsClient" },
+			unverified = "the pets drawn on screen on a fresh profile (HFB_PetForce shows them without owning)" },
+		{ id = "F10", text = "End to end by the real client: join, huss, upgrade, fight, carry, place, income, pet, Titan, Rare Rush, every screen, leave and rejoin", needs = { "E2E/all", "E2E/m4a", "E2E/m4b" } },
+		{ id = "F11", text = "Performance after M4: 136 placed, phone profile, within the budgets", needs = { "client:Perf136" }, blocking = "Perf136 is a 7-minute timeline; last measured at M4 integration (m4-integration.md section 6: all budgets met); no performance-relevant file changed since" },
+		{ id = "F12", text = "Asset ids: all load, belong to the group, are in assets.md", needs = { "edit:Assets", "scan:check_assets" } },
+		{ id = "F13", text = "Skin separation, streaming, labels, no-stealing and guard scans", needs = { "scan:check_guard", "scan:check_skin", "scan:check_labels", "scan:check_streaming", "scan:check_nosteal" } },
+		{ id = "F14", text = "The M3 gate rows G1..G22 still pass (summary3)", needs = { "doc:F14" } },
 	},
 }

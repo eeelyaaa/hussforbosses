@@ -50,6 +50,25 @@ local VIEWPORTS = {
 	{ name = "desktop 1920x1080", vp = Vector2.new(1920, 1080), mouse = true },
 }
 
+-- M4-Q1 fixes 1, 2, 5, 6: the arrow's step, the toast text, the stale words (pure reads)
+do
+	local Names = Skin.Names
+	local Arrow = require(StarterPlayer.StarterPlayerScripts.Controllers.Arrow)
+	local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+	local cost = Config.Upgrades.COST(Config.Zones.INCOME[Config.Funnel.ARROW.FIRST_BOSS], 1)
+	local flagsCashed = { ReachedFirstBossPower = true, FirstBossPlaced = true, FirstCashCollected = true }
+	check(cost == 30, "arrow: the first boss upgrade costs $30", tostring(cost))
+	check(Arrow.stepFor(flagsCashed, false, cost - 1) == "cash", "arrow: cash collected but $1 short of the first upgrade: stays on the cash pad")
+	check(Arrow.stepFor(flagsCashed, false, cost) == "upgrade", "arrow: wallet holds the price: moves to the boss")
+	check(Arrow.stepFor(flagsCashed, false, nil) == "upgrade", "arrow: unknown wallet does not wait")
+	check(Arrow.stepFor({ ReachedFirstBossPower = true }, false, 0) == "boss" and Arrow.stepFor({ ReachedFirstBossPower = true }, true, 0) == "home", "arrow: boss and home steps unchanged by cash")
+	local A = Config.Funnel.ARROW
+	check(A.COLUMN.STEPS.boss and A.COLUMN.STEPS.home and not A.COLUMN.STEPS.cash and A.LIFT.boss + A.COLUMN.HEIGHT > 40 and A.LIFT.home + A.COLUMN.HEIGHT > 40, "arrow: column on boss and home only, top above the 40-stud walls")
+	check(type(Names.ui.toasts.fightLost) == "string" and #Names.ui.toasts.fightLost > 0, "toasts: the fight-lost line exists in this skin")
+	check(not string.find(Names.ui.bag.speedBody, "ring") and (Names.ui.bag.speedBody == "speedBody" or string.find(Names.ui.bag.speedBody, "{s}") ~= nil), "words: the bag panel no longer says ring")
+	check(Names.ui.rebirth.resetsBody == "resetsBody" or (string.find(Names.ui.rebirth.resetsBody, "upgrade") ~= nil and string.find(Names.ui.rebirth.confirmText, "upgrade") ~= nil), "words: the rebirth texts name the upgrades")
+end
+
 local ok, err = pcall(function()
 	for _, v in ipairs(VIEWPORTS) do
 		local tag = v.name
@@ -126,6 +145,33 @@ local ok, err = pcall(function()
 		end
 		check(allEmpty, tag .. ": clearPips empties the pips after 0.15 s")
 		huss.missed()
+		-- M4-Q1 fixes 3 and 4: the perfect band pulses on a release while the hold hint is on (not when it is off); a swallowed tap shakes the face
+		do
+			local zone = { T = 1.05, w3 = 0.08, w2 = 0.2, barEnd = 1.3, centre = 1.05 }
+			huss.setZone(zone)
+			local perfect = HussBar.parts().perfect
+			local pulses0 = HussBar.pulses
+			huss.setHoldHint(false)
+			huss.holdStart(zone)
+			huss.holdEnd("one", "tap")
+			check(HussBar.pulses == pulses0, tag .. ": no band pulse on a release while the hold hint is off")
+			huss.setHoldHint(true)
+			huss.holdStart(zone)
+			huss.holdEnd("one", "tap")
+			task.wait(0.04)
+			check(HussBar.pulses == pulses0 + 1 and perfect.BackgroundColor3 ~= Skin.Tokens.colors.flashYellow, tag .. ": a tap release with the hint on pulses the perfect band (flashes off flash yellow)")
+			task.wait(0.6)
+			check(perfect.BackgroundColor3 == Skin.Tokens.colors.flashYellow, tag .. ": the band is back to flash yellow after the two pulses")
+			huss.setHoldHint(false)
+			huss.cancelHold()
+			local face = P.face
+			local pos0, n0 = face.Position, huss.refusedCount
+			huss.refused()
+			task.wait(0.02)
+			local moved = face.Position ~= pos0
+			task.wait(0.25)
+			check(huss.refusedCount == n0 + 1 and moved and face.Position == pos0, tag .. ": refused() shakes the face and puts it back")
+		end
 		huss.pressed(true)
 		huss.pressed(false)
 		local tapped = 0

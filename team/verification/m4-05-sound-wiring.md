@@ -7,7 +7,7 @@ Nothing here can be heard. Every result is a count from the dry-mode controller 
 - `Controllers/Audio.lua`: play-by-key API, pooled voices, group caps with priority takeover, 3D from pooled Parts, SoundGroups with Settings volumes, Music ducking, zone beds, dry mode; hooks listed in its header. M1 huss code paths unchanged (F, singles, fade, the stand-in thud and sting stay when the M4 keys are id 0).
 - `ReplicatedFirst/Music.client.lua` (new): rotation with 2 s crossfade; exits silently with no id. **Higgsfield music licence is still the manager's open question; music id stays 0.**
 - Hook-ups: `Config.Feel.EVENTS.eventAnnounce`; `Kit.onSound`; `ZoneLighting.onZone`; `Settings.onChange`; `Hud.setPadExtra` + EventBanner (gamepad focus); `Net.lua` `variant?` comments; hooks `AudioDry`, `AudioShow`.
-- Not built (triggers only; keys exist): pet idle chirp, carry footsteps/landing, dropped-boss deflate, crate knock, spin ticks, green-number cash tick, point sources.
+- Built later at the M4 gate (M4-GATE-2, scripter-m4gate): pet idle chirp, carry footsteps and landing, dropped-boss deflate, crate knock, spin ticks (AudioM4 62/0). Still not built: the green-number cash tick (no such number in the UI; the affordable dot tick exists) and the point sources.
 
 ## Event -> sound as wired
 | Source | Plays |

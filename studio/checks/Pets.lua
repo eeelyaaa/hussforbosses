@@ -407,6 +407,44 @@ local ok, err = pcall(function()
 		for k = e + 1, #sent do if sent[k].name == "Followers" and sent[k].payload.full then full = sent[k].payload end end
 		C("c7 the joining player got the full Followers list", full ~= nil and rowFor(full) ~= nil)
 	end
+
+	if ctx.phase == "d" then
+		-- M4-GATE-1: a FRESH profile and Roblox's REAL pass answers (no PassOwned hook): the Studio account owns the three
+		-- M2 pet passes for real, so a new player must see them follow within a few seconds of joining.
+		L.hook(ctx, "PassOwned", nil)
+		L.hook(ctx, "Leave", true)
+		L.waitFor(function() return Session.get(p) == nil end, 10)
+		L.hook(ctx, "Wipe", true)
+		task.wait(0.5)
+		local e = #sent
+		L.hook(ctx, "Rejoin", true)
+		local t0 = os.clock()
+		L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
+		local live = os.clock() - t0
+		L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
+		task.wait(0.5)
+		Passes.refetch(p) -- the stand-in for the join's pass asks: the cache is empty, the Studio account's real answers come back
+		e = #sent -- only a State sent AFTER the empty cache counts
+		t0 = os.clock()
+		local got, at = nil, nil
+		L.waitFor(function()
+			local st = lastSent("State", e)
+			if st and #st.shown == 3 and Passes.source(p, "pass_2x_power") == "roblox" then got, at = st, os.clock() - t0 return true end
+			return false
+		end, 12)
+		C("d1 fresh profile (petsShown empty), Roblox's real answers: shown = the first 3 owned, in ORDER", #prof().petsShown == 0 and same(Pets.shown(p), { "pet_power", "pet_cash", "pet_zoom" }), list(Pets.shown(p)))
+		C("d1 the pass answers are Roblox's own (source roblox), not the hook", Passes.source(p, "pass_2x_power") == "roblox", Passes.source(p, "pass_2x_power"))
+		C("d1 Pets.State to the owner carries owned 3, shown 3, within 6 s of the join", got ~= nil and #got.owned == 3 and at <= 6, got and string.format("%s %s, %.1f s (live at %.1f)", list(got.owned), list(got.shown), at, live) or "never")
+		-- the resend: the join's State goes out again (a handler connected late still gets it)
+		local n0 = 0
+		for k = e + 1, #sent do if sent[k].name == "State" then n0 += 1 end end
+		task.wait(Config.Pets.RESEND_S[#Config.Pets.RESEND_S] + 1) -- from the profile going live, which was a few seconds ago
+		local n1 = 0
+		for k = e + 1, #sent do if sent[k].name == "State" then n1 += 1 end end
+		C("d2 Config.Pets.RESEND_S: the State is sent again after the join (" .. #Config.Pets.RESEND_S .. " resends)", n1 > n0 and n1 >= 1 + #Config.Pets.RESEND_S - 1, n0 .. " -> " .. n1)
+		local lastSt = lastSent("State", e)
+		C("d2 the last State is still owned 3, shown 3 (a resend changes nothing)", lastSt ~= nil and same(lastSt.shown, { "pet_power", "pet_cash", "pet_zoom" }) and #lastSt.owned == 3)
+	end
 end)
 if not ok then C("the check ran to the end", false, tostring(err)) end
 pcall(function()

@@ -159,6 +159,18 @@ function Toasts.start(ctx)
 				end
 			end)
 		end
+		-- M4-Q1 fix 5: a lost fight and a refused start say why. Loss = the hearts ran out (no reason); a death or leave says nothing.
+		-- Refusals worth words: cooldown ('closed' is the roamer's own cooldown) and beaten -> "Wait a moment."
+		listen("Fight", "State", function(p)
+			if typeof(p) ~= "table" then
+				return
+			end
+			if p.state == "loss" and p.reason == nil then
+				Toasts.show(N.ui.toasts.fightLost, "warn")
+			elseif p.state == "refused" and (p.reason == "cooldown" or p.reason == "closed" or p.reason == "beaten") then
+				Toasts.reason("cooldown")
+			end
+		end)
 		listen("Rebirth", "Result", function(p)
 			if typeof(p) ~= "table" then
 				return

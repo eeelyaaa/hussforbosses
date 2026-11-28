@@ -52,6 +52,13 @@ Audio.HEARTBEAT = { period = 0.85, dubGap = 0.18, dubGain = 0.7 }
 Audio.LAST_HEART_IMPACT = { db = 2, speed = 0.92, lossAfter = 0.05 }
 Audio.SECOND_IMPACT = { speed = 1.10, db = -4 }
 Audio.DEFEAT = { hit = 0.45, sting = 0.50, pop = 0.80 } -- seconds after bossDefeated: voice at 0
+-- M4-GATE-2 triggers: carry steps, the landing step, the dropped boss that ran out, the crate, the spin ticks, the pet chirp
+Audio.CARRY_STEP_S = 0.36 -- between carry steps at walk speed 24 (scaled by 24 / WalkSpeed)
+Audio.CARRY_LAND_DB = 3 -- the landing step
+Audio.SPIN_TICKS = { { at = 0, speed = 1.3 }, { at = 0.10, speed = 1.2 }, { at = 0.22, speed = 1.1 }, { at = 0.38, speed = 1.0 } } -- ui_press, slowing
+Audio.SPIN_REVEAL_DELAY_S = 0.55 -- the reveal's sound waits for the ticks (only when the tick key is wired)
+Audio.CHIRP_GAP_S = 20 -- pet_chirp, at most one per
+Audio.CHIRP_LOOP_S = 7 -- how often the chirp is tried
 Audio.SPIN_SPEED = { 0.9, 1.0, 1.1, 1.2, 1.3, 1.4 } -- the spin reveal's upgrade_buy by the won tier 1..6
 
 -- ---------------------------------------------------------------------------------------------- ducking (Music; Ambience never)

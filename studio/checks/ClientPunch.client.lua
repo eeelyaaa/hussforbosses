@@ -57,6 +57,16 @@ local function countCalls(name, arg1)
 	return c
 end
 
+-- M4-Q1 fix 7: a spy on the bag's Power pop (Main calls views.Counters.popPower with the amount it shows)
+local Counters = require(script.Parent:WaitForChild("Ui"):WaitForChild("Counters"))
+local popLog = {}
+local popOrig = Counters.popPower
+Counters.popPower = function(amount, ...)
+	table.insert(popLog, amount)
+	return popOrig(amount, ...)
+end
+local BoostRead = require(RS.Shared:WaitForChild("BoostRead"))
+
 -- beats per burst
 local beats = {}
 BurstClock.onBeat(function(ev) beats[ev.burstId] = beats[ev.burstId] or {}; table.insert(beats[ev.burstId], { ev.n, ev.firedAt, ev.noContact }) end)
@@ -122,6 +132,40 @@ if phase:match("^bag") then
 	check("A tap: server result one", r and r.grade == "one" and r.accepted ~= false, r and (tostring(r.grade) .. "/" .. tostring(r.how) .. " off " .. tostring(r.offMs)) or "no result")
 	settle(0.4)
 	check("A tap: spent look off after the busy time", (function() waitIdle(); task.wait(0.1); return Hold.current().phase == "idle" end)())
+
+	-- M4-Q1 fix 4: a tap pressed and released inside the dim of the one before is swallowed and the button answers with a shake
+	do
+		local ref0, busy0 = countCalls("refused"), Hold.counts.busy
+		holdFor(0.05)
+		seqN += 1
+		local rawB = "probe" .. seqN
+		Input.fire("punch", "keyboard", os.clock(), rawB)
+		task.wait(0.05)
+		Input.release("keyboard", os.clock(), rawB)
+		task.wait(0.15)
+		check("A2 a swallowed tap in the dim calls view.refused once (counts.busy +1)", countCalls("refused") == ref0 + 1 and Hold.counts.busy == busy0 + 1, ("refused +%d busy +%d"):format(countCalls("refused") - ref0, Hold.counts.busy - busy0))
+		settle(0.4)
+	end
+
+	-- M4-Q1 fix 7: the pop of a one-huss tap counts the Power boost and the rebirth multiplier (a local 2x on the boost attribute for one tap)
+	do
+		local old = lp:GetAttribute(Config.Boosts.ATTR_PREFIX .. "power")
+		local mult = Config.Rebirth.POWER_MULT(Hold.current().rebirths or 0)
+		local function popOfTap()
+			local n0 = #popLog
+			holdFor(0.05)
+			task.wait(0.2)
+			return popLog[n0 + 1]
+		end
+		lp:SetAttribute(Config.Boosts.ATTR_PREFIX .. "power", 1)
+		local p1 = popOfTap()
+		settle(0.4)
+		lp:SetAttribute(Config.Boosts.ATTR_PREFIX .. "power", 2)
+		local p2 = popOfTap()
+		lp:SetAttribute(Config.Boosts.ATTR_PREFIX .. "power", old)
+		check("A3 the bag pop counts the 2x Power boost and the rebirth multiplier", p1 ~= nil and p2 ~= nil and math.abs(p2 - 2 * p1) < 1e-6 and math.abs(p1 - Config.Bag.STRENGTH_VALUE(Config.Bag.DEFAULT_STRENGTH) * P.HUSS_VALUE.one * mult) < 1e-6, ("pop %s then %s, rebirth x%s, BoostRead %s"):format(tostring(p1), tostring(p2), tostring(mult), tostring(BoostRead.get("power"))))
+		settle(0.4)
+	end
 
 	-- B: perfect = three
 	z = Hold.current().zone or P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)

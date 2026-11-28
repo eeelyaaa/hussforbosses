@@ -228,11 +228,44 @@ function HussBar.holdStart(a, b)
 	step()
 end
 
+-- Fix 3 (M4-Q1): the perfect band flashes white and back twice (colour only: the band's size and place are the bar's zone). Display only.
+HussBar.pulses = 0 -- for the check
+function HussBar.pulsePerfect()
+	if not S or not S.perfect.Visible then
+		return false
+	end
+	HussBar.pulses += 1
+	S.pulseGen = (S.pulseGen or 0) + 1
+	local gen = S.pulseGen
+	local band = S.perfect
+	task.spawn(function()
+		for _ = 1, 2 do
+			if not S or S.pulseGen ~= gen or band.Parent == nil then
+				return
+			end
+			Kit.tween(band, { BackgroundColor3 = C.white }, 0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.wait(0.12)
+			if not S or S.pulseGen ~= gen or band.Parent == nil then
+				break
+			end
+			Kit.tween(band, { BackgroundColor3 = C.flashYellow }, 0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.wait(0.12)
+		end
+		if S and S.pulseGen == gen and band.Parent then
+			band.BackgroundColor3 = C.flashYellow
+		end
+	end)
+	return true
+end
+
 -- The release: freeze where it landed, mark it (flash yellow for three, white for two, grey for one), hold the mark barMarkS, then drop
 -- back over barDropS. 'over' (the bar ran out) flashes the whole fill at its top instead of marking a release point.
-function HussBar.holdEnd(grade: string?, how: string?)
+function HussBar.holdEnd(grade: string?, how: string?, hint: boolean?)
 	if not S or not S.holding then
 		return
+	end
+	if hint == true then
+		HussBar.pulsePerfect() -- the hold hint is on: every release points the eye at the target band (M4-Q1 fix 3)
 	end
 	step()
 	stopLoop()

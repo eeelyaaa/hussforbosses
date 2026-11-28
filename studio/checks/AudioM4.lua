@@ -163,7 +163,24 @@ ev("Offline.Result ok", function() H.net["Offline.Result"]({ ok = true, amount =
 ev("Offline.Result not ok", function() H.net["Offline.Result"]({ ok = false }) end, {})
 ev("Shop.Grant pass", function() H.net["Shop.Grant"]({ key = "pass_2x_cash", ok = true }) end, { cash_big = 1 })
 ev("Shop.Grant cash pack", function() H.net["Shop.Grant"]({ key = "product_cash_small", ok = true, amount = 100 }) end, { cash_big = 1, coin_run = 1 })
-ev("Shop.SpinResult ok", function() H.net["Shop.SpinResult"]({ ok = true, zone = 1, tier = 4 }) end, { upgrade_buy = 1 })
+-- M4-GATE-2: the spin's slowing ticks (ui_press; with the key silent the reveal plays at once) then the reveal after SPIN_REVEAL_DELAY_S;
+-- the fake clock does not move inside the call, so the UI voices (2 for ui_press) hold and only two ticks are accepted
+ev("Shop.SpinResult ok (ticks, then the reveal)", function() H.net["Shop.SpinResult"]({ ok = true, zone = 1, tier = 4 }) end, { upgrade_buy = 1, ui_press = 2 }, CFG.SPIN_REVEAL_DELAY_S + 0.2, { id0 = { upgrade_buy = 1, ui_press = 1 } })
+ev("Carry.State dropped, then it ran out (pop_deflate)", function() H.net["Carry.State"]({ state = "carrying", creatureId = "z1_t1" }) H.net["Carry.State"]({ state = "dropped" }) H.net["Carry.State"]({ state = "none" }) end, { pop_deflate = 1 })
+ev("Carry.State dropped, then picked up again (no deflate)", function() H.net["Carry.State"]({ state = "carrying", creatureId = "z1_t1" }) H.net["Carry.State"]({ state = "dropped" }) H.net["Carry.State"]({ state = "carrying", creatureId = "z1_t1" }) H.net["Carry.State"]({ state = "placed" }) end, {})
+ev("a carry step and the landing step", function() H.carryStep(false) tick(1) H.carryStep(true) end, { carry_step = 2 })
+ev("Base.Crate: the join's state is not an arrival, a new boss knocks, the same count does not", function()
+	H.net["Base.Crate"]({ items = {} }) H.net["Base.Crate"]({ items = { { uid = "a" } } }) H.net["Base.Crate"]({ items = { { uid = "a" } } })
+end, { crate_knock = 1 })
+local PetsCtl = require(SP.Controllers.Pets)
+local petPart = Instance.new("Part")
+petPart.Name = "AudioM4Pet"
+petPart.Anchored = true
+petPart.Position = camPos + Vector3.new(3, 0, 0)
+petPart.Parent = workspace
+Audio._userId = 424242
+PetsCtl.seam.records()["audiom4pet"] = { kind = "follow", owner = 424242, body = petPart }
+ev("pet idle chirp: one per CHIRP_GAP_S (own pet), the second try is inside the gap", function() H.petChirp() tick(1) H.petChirp() end, { pet_chirp = 1 }, nil, { id0 = { pet_chirp = 2 } })
 ev("Shop.SpinResult refused", function() H.net["Shop.SpinResult"]({ ok = false, reason = "tickets" }) end, {})
 ev("Fight.State started", function() H.net["Fight.State"]({ state = "started", creatureId = "z2_t3", hearts = 3 }) end, { fight_start = 1, voice_z2 = 1 })
 ev("Fight.State loss", function() H.net["Fight.State"]({ state = "loss" }) end, { fight_lost = 1 })
@@ -283,7 +300,9 @@ Audio._setup({ dry = true, sounds = fakeM4(), clock = clock })
 tick(30)
 runEvents("wired", function() return Audio.counts end)
 local snapW = Audio.snapshot()
-check(sum(Audio.dropped) == 0, "wired: nothing dropped while events come one at a time", show(Audio.dropped))
+-- the spin's ticks come 0.1 s apart in REAL time while this check's clock stands still, so exactly the ticks beyond the 2 voices drop here
+local tickDrops = Audio.dropped.ui_press or 0
+check(sum(Audio.dropped) == tickDrops and tickDrops == #CFG.SPIN_TICKS - 2, "wired: nothing dropped while events come one at a time (but the spin's last ticks on a frozen clock)", show(Audio.dropped))
 
 -- the log: variation and levels
 Audio._setup({ dry = true, sounds = fakeM4(), clock = clock })
@@ -491,6 +510,9 @@ check(math.abs(Clock.now() - workspace:GetServerTimeNow()) < 0.3, "Events.endsAt
 Audio._setup({})
 Audio.destroy()
 root:Destroy()
+PetsCtl.seam.records()["audiom4pet"] = nil
+petPart:Destroy()
+Audio._userId = nil
 for _, g in ipairs(SoundService:GetChildren()) do
 	if g:IsA("SoundGroup") and g.Name:find("^HFB_") then g:Destroy() end
 end

@@ -87,6 +87,9 @@ local function stageA()
 	L.hook(ctx, "SetPower", firstPower)
 	C("5 ReachedFirstBossPower", waitMark("ReachedFirstBossPower", 5))
 	C("6 the arrow moves to the zone 1 boss (the anchor roamer)", waitArrow("boss", 4) ~= nil, (arrow() or {}).step)
+	-- M4-Q1 fix 1: the beacon column stands over the arrow on this step and clears the 40-stud hub wall
+	local A6 = L.Config.Funnel.ARROW
+	C("6c the beacon column shows on the boss step and its top clears the 40-stud walls", (arrow() or {}).column == true and A6.LIFT.boss + A6.COLUMN.HEIGHT > 40, ("lift %s + height %s"):format(A6.LIFT.boss, A6.COLUMN.HEIGHT))
 	-- W3 integration: the pads are retired; the first boss is the zone 1 anchor roamer (z1_anchor, always z1_t1) and the
 	-- arrow follows it. Its report is the arrow's target: within a few studs of where the server has the anchor now.
 	local aw = L.waitFor(function()
@@ -110,6 +113,7 @@ local function stageA()
 	L.hook(ctx, "AutoTap", nil)
 	L.waitFor(function() return L.carryState(ctx) == "carrying" end, 5)
 	C("9 the arrow points home while the first boss is carried", waitArrow("home", 5) ~= nil, (arrow() or {}).step)
+	C("9b the beacon column shows on the home step too", (arrow() or {}).column == true)
 	-- carry home and place on spot 1
 	local spot = plot.Spot_1
 	L.tp(ctx, L.onPart(ctx, spot))
@@ -124,17 +128,21 @@ local function stageA()
 	L.hook(ctx, "AutoInteract", nil)
 	C("10 FirstBossPlaced on spot 1", placed ~= nil and marked("FirstBossPlaced"))
 	C("11 the arrow moves to the cash pad", waitArrow("cash", 4) ~= nil, (arrow() or {}).step)
+	C("11b no column on the cash step", (arrow() or {}).column == false)
 	-- cash: the income clock jumps ahead, the player steps on the cash pad
 	L.hook(ctx, "ClockOffset", 60)
 	task.wait(0.4)
 	L.tp(ctx, L.onPart(ctx, plot.CashPad_1))
 	C("12 FirstCashCollected", waitMark("FirstCashCollected", 8) == true, "cash " .. L.s(prof().cash))
 	L.hook(ctx, "ClockOffset", nil)
-	C("13 the arrow moves to the boss for the first upgrade", waitArrow("upgrade", 4) ~= nil, (arrow() or {}).step)
 	-- the first upgrade
 	local boss = prof().spots[1] and prof().bosses[1]
-	local cost = Upgrades.cost(boss.creatureId, boss.level + 1) or 30
-	if prof().cash < cost then L.hook(ctx, "SetCash", cost); task.wait(0.3) end
+	local cost = Upgrades.cost(boss.creatureId, boss.level) or 30
+	-- M4-Q1 fix 2: with less cash than the first upgrade costs the arrow stays on the cash pad; with enough it moves to the boss
+	L.hook(ctx, "SetCash", math.max(0, cost - 1)); task.wait(0.8)
+	C("13a the arrow stays on the cash pad while the wallet is $1 short of the first upgrade", (arrow() or {}).step == "cash", ("%s at cash %s, cost %s"):format(tostring((arrow() or {}).step), L.s(prof().cash), L.s(cost)))
+	L.hook(ctx, "SetCash", cost); task.wait(0.3)
+	C("13 the arrow moves to the boss for the first upgrade once the wallet holds its price", waitArrow("upgrade", 4) ~= nil, (arrow() or {}).step)
 	L.tp(ctx, L.onPart(ctx, plot.Spot_1))
 	local offers0 = offersSent()
 	local lvl0 = boss.level

@@ -25,9 +25,11 @@ local Net = require(Shared.Net)
 
 local Arrow = { AUTO_START = true }
 
+local cashNow = nil -- the wallet from Profile.Changed (nil until seen)
 local flags = nil -- nil until the first Profile.Changed that carries flags (a returning player must not see a flash)
 local carryCtl = nil
 local model = nil
+local column = nil -- the beacon column part (a child of model while its step wants it)
 local conn = nil
 local done = false
 local stepName = nil
@@ -83,7 +85,13 @@ local function carrying(): boolean
 end
 
 -- The step for the flags now (pure; the check reads it through snapshot).
-function Arrow.stepFor(f, isCarrying: boolean): string?
+-- Fix 2 (M4-Q1): the first boss upgrade's price; the arrow waits on the cash pad until the wallet holds it.
+local function firstUpgradeCost(): number
+	local base = Config.Zones.INCOME[Config.Funnel.ARROW.FIRST_BOSS]
+	return if typeof(base) == "number" then (Config.Upgrades.COST(base, 1) or 0) else 0
+end
+
+function Arrow.stepFor(f, isCarrying: boolean, cash: number?): string?
 	if f == nil or f.FirstBossUpgraded then
 		return nil
 	end
@@ -94,6 +102,10 @@ function Arrow.stepFor(f, isCarrying: boolean): string?
 		return if f.ReachedFirstBossPower then "boss" else "bag"
 	end
 	if not f.FirstCashCollected then
+		return "cash"
+	end
+	-- collected once but not enough cash for the upgrade yet: back to the pad to collect more (cash nil = unknown: do not wait)
+	if cash ~= nil and cash < firstUpgradeCost() then
 		return "cash"
 	end
 	return "upgrade"
@@ -148,6 +160,9 @@ local function build()
 	local half = A.HEAD * math.sqrt(3) / 2
 	part("Head", Vector3.new(A.HEAD, A.HEAD, A.HEAD), CFrame.new(0, half, 0) * CFrame.Angles(0, 0, math.rad(45)) * CFrame.Angles(math.rad(35.264), 0, 0))
 	part("Shaft", Vector3.new(A.SHAFT[1], A.SHAFT[2], A.SHAFT[3]), CFrame.new(0, half + half + A.SHAFT[2] / 2 - 0.6, 0))
+	-- the beacon column (fix 1): from the shaft's top up; shown only on the steps in Config.Funnel.ARROW.COLUMN.STEPS
+	local base = half + half + A.SHAFT[2] - 0.6
+	column = part("Column", Vector3.new(A.COLUMN.WIDTH, A.COLUMN.HEIGHT, A.COLUMN.WIDTH), CFrame.new(0, base + A.COLUMN.HEIGHT / 2, 0))
 	m.WorldPivot = CFrame.new(0, 0, 0)
 	local hl = Instance.new("Highlight")
 	hl.Name = "Outline"
@@ -169,6 +184,10 @@ local function destroy()
 		model:Destroy()
 		model = nil
 	end
+	if column then
+		column:Destroy()
+	end
+	column = nil
 	stepName = nil
 	targetPos = nil
 end
@@ -180,7 +199,7 @@ local function frame(dt: number)
 	pollAcc += dt
 	if pollAcc >= Config.Funnel.ARROW.POLL_S then
 		pollAcc = 0
-		stepName = Arrow.stepFor(flags, carrying())
+		stepName = Arrow.stepFor(flags, carrying(), cashNow)
 		if stepName == nil then
 			if flags ~= nil and flags.FirstBossUpgraded then
 				destroy()
@@ -204,6 +223,9 @@ local function frame(dt: number)
 	if model.Parent == nil then
 		model.Parent = workspace
 	end
+	if column then
+		column.Parent = if A.COLUMN.STEPS[stepName] then model else nil
+	end
 	local bob = (0.5 + 0.5 * math.sin((os.clock() - t0) * 2 * math.pi / A.BOB_S)) * A.BOB
 	local lift = A.LIFT[stepName] or 6
 	model:PivotTo(CFrame.new(targetPos + Vector3.new(0, lift + bob, 0)))
@@ -224,12 +246,17 @@ function Arrow.snapshot()
 		y = pos and math.floor(pos.Y + 0.5),
 		z = pos and math.floor(pos.Z + 0.5),
 		flagged = flags ~= nil,
+		column = column ~= nil and column.Parent ~= nil,
+		cash = cashNow,
 	}
 end
 
 function Arrow.start(ctx)
 	carryCtl = ctx and ctx.Carry
 	Net.get("Profile", "Changed").OnClientEvent:Connect(function(p)
+		if typeof(p) == "table" and typeof(p.cash) == "number" then
+			cashNow = p.cash
+		end
 		if typeof(p) == "table" and typeof(p.flags) == "table" then
 			flags = p.flags
 			if flags.FirstBossUpgraded and not done then

@@ -358,6 +358,7 @@ local function finish(t: number, cause: string)
 		sendHuss(payload)
 		Hold.counts.busy += 1
 		callView("cancelHold")
+		callView("refused") -- M4-Q1 fix 4: a swallowed tap answers with a small shake
 		if slot and fight then
 			slot.consumed = false
 		end

@@ -20,6 +20,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   summary   set Workspace.HFB_GateRows to every `GATE row` line (the play calls', this script's, tools/gate_scans.py's, ';;'-separated;
 --             a document row: `doc:S25|<pass>|<fail>|<why>`) and run: the per-row table S1..S27 with PASS / FAIL / UNVERIFIED and the counts.
 --   summary3  the same for the M3 gate rows G1..G22 (GateData ROWS3; M3-50). HFB_GateOnly = "edit:World,edit:Plots8" limits mode 'edit' to those ids.
+--   summary4  the same for the M4 gate rows F1..F14 (GateData ROWS4; M4-50).
 --   cleanup   removes TmpChecks, TmpChecksData, the probes and the stub boss folder, clears EVERY HFB_ attribute and asserts that nothing
 --             of the gate is left in the place. Never leave the gate installed.
 -- Row line: GATE row <call id>|<PASS>|<FAIL>|<failed labels>|<seconds>.
@@ -277,6 +278,8 @@ elseif mode == "summary" then
 	summary()
 elseif mode == "summary3" then
 	summary("ROWS3") -- the M3 gate rows G1..G22 (GateData ROWS3)
+elseif mode == "summary4" then
+	summary("ROWS4") -- the M4 gate rows F1..F14 (GateData ROWS4; M4-50)
 elseif mode == "cleanup" then
 	cleanup()
 else

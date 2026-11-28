@@ -7,6 +7,8 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 1. **Save the place** (File, Save to Roblox, or Ctrl+S) before closing Studio. It holds the sync loader, the place marker, the imported meshes, the six bosses and the review line. The main session saved it at 03:42 on 2026-11-26; save again after any change you make.
 
 ## Set up
+2c. **PUBLISH BLOCKER, G10: 58 assets are owned by your user (28683760), not the group** (found 2026-11-28 by `studio/checks/Assets.lua`): 7 pet textures, 29 pet meshes, and 22 meshes of z2_t5, z3_t3, z4_t5, z5_t3, z6_t5. They load and work in Studio. Two ways to fix, say which: (1) "re-import": the main session re-imports them in Studio with the Importer's creator set to the group, pastes the new ids into `Skins/brickbrawl/Models.lua`, runs `checks/Assets.lua` (expect 2/0), saves. About 20 minutes of Studio time. (2) "leave": keep them under your account (they work; the approval said group-owned, so this is your call). Roblox may not let you move model assets to a group by hand, so re-import is the reliable route. Default: left as is.
+2d. **Read `team/review-m2-m4.md` first.** It lists all 21 decisions waiting on you with the defaults in place.
 2a. **Take the 5 steal items off sale** (your feedback F8, NO STEALING; the game no longer uses them). Creator Dashboard, the Huss for Bosses experience, Monetization. Passes **Long Lock**, **Quick Hands**, **Iron Grip**: open each, turn **Item for Sale** off, Save. Developer products **Instant Shield**, **Shield Breaker**: if there is no off-sale switch, rename each to start with `[RETIRED]`. (The team does not do this: retiring items was never in the approved pack.)
 2b. **Pet prices** (F9): the team proposes a Robux price per pet in `requirements/m3-feedback-design.md`. Reply "pet prices ok" or give your own. Until then pets are built with stand-in id 0 (no purchase call); after your yes the main session creates the products and pastes the ids.
 2. Nothing else open. The 19 passes and products, server size 8, Studio computer use and the audio licence yes are done (see Done).
@@ -50,6 +52,8 @@ Q17. **Shared stands and leaderboards in the hub?** (Optional, not in the brief:
 Q9 note (2026-11-28): the world look spec cuts the hub to 412 x 216 (bag to gate 5.0 to 6.6 s at walk 24) as the team's default, keeping your plot layout. Your call at M4.
 
 ## Confirm
+9a. **The stray `Workspace.Part`** (4 x 1 x 2, unanchored, at 495, 0.5, 409): no script of ours makes it. Yours? Say "delete" or leave it.
+9b. **Delete the empty `C:ssets-src` folder** (in File Explorer; it is empty, a wrong path from an early task).
 9. **A stray folder:** `C:/team/verification/m1-chomp-frog/` (4 duplicate renders from a wrong path in M1-03). A safety check blocked the delete; remove it in File Explorer or approve the delete in chat. Harmless.
 
 ## Your notes for later milestones (2026-11-25, your words; not questions)

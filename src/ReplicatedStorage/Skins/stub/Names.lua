@@ -194,6 +194,7 @@ return {
 			note = "note",
 			buy = "buy",
 		},
+		toasts = { fightLost = "fightLost" },
 		reasons = {
 			zone = "zone",
 			tickets = "tickets",

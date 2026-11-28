@@ -172,6 +172,8 @@ end)
 -- Pips and the Power pop hang off the beats. The pop on the bag is display only: the counter itself is set
 -- from Profile.Changed, the server's number.
 local strengthLevel = Config.Bag.DEFAULT_STRENGTH
+local rebirthsNow = 0 -- M4-Q1 fix 7: the pop counts the 2x Power boost and the rebirth multiplier (display only)
+local BoostRead = require(ReplicatedStorage.Shared.BoostRead)
 BurstClock.onBeat(function(ev)
 	if ev.noContact then
 		return
@@ -188,6 +190,7 @@ BurstClock.onBeat(function(ev)
 	if ev.context == "bag" then
 		local P = Config.Punch
 		local amount = Config.Bag.STRENGTH_VALUE(strengthLevel) * (P.HUSS_VALUE[ev.grade] or 0) * (if ev.big then P.BIG_MULT else 1)
+		amount *= BoostRead.get("power") * Config.Rebirth.POWER_MULT(rebirthsNow)
 		views.Counters.popPower(amount, ev.big)
 	end
 end)
@@ -204,6 +207,9 @@ Net.get("Profile", "Changed").OnClientEvent:Connect(function(p)
 	end
 	if typeof(p.strengthLevel) == "number" then
 		strengthLevel = p.strengthLevel
+	end
+	if typeof(p.rebirths) == "number" then
+		rebirthsNow = p.rebirths
 	end
 end)
 
