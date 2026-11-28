@@ -69,10 +69,16 @@ local function build(body: Frame)
 	local tierColor = C.tier[tier or 1]
 	local leftW = 200
 	-- picture slot (the render comes with the art pass; a tier-coloured plate with the tier word until then)
-	local pic = Kit.Plate(body, { name = "Picture", fill = tierColor, size = UDim2.fromOffset(leftW, 2 * th + 96), studs = false })
+	local pic = Kit.Plate(body, { name = "Picture", fill = tierColor, size = UDim2.fromOffset(leftW, 2 * th + 96), quiet = true })
 	pic.ZIndex = 3
-	local chip = Kit.Text(pic, { name = "TierWord", text = string.upper(N.tiers[tier or 1]), size = TY.button, position = UDim2.new(0, 0, 1, -34), sizeU = UDim2.new(1, 0, 0, 28) })
+	-- the creature's rarity (its tier, M3 feedback design 1.4) as the kit's rarity tag
+	local chip = Kit.RarityTag(pic, { name = "TierWord", tier = tier or 1, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
 	chip.ZIndex = 4
+	for _, d in ipairs(chip:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 5
+		end
+	end
 	local rx = leftW + 12
 	local right = Instance.new("Frame")
 	right.Name = "Right"
@@ -108,7 +114,7 @@ local function build(body: Frame)
 		cell.Parent = bar
 	end
 	-- earns now / after
-	local well = Kit.Plate(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), studs = false, outline = U.wellOutlinePx })
+	local well = Kit.Plate(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local maxed = info.level >= maxL
 	local afterIncome = incomeAt(baseIncome(info), info.level + 1)
@@ -205,7 +211,7 @@ function BossPanel.onBaseState(p)
 			return
 		end
 	end
-	if modal and modal.isOpen() then -- the boss left its spot (picked up, stolen)
+	if modal and modal.isOpen() then -- the boss left its spot (picked up)
 		modal.close()
 	end
 end

@@ -1,10 +1,10 @@
 --!strict
--- Systems/Plots: the base plots for 8 players and the stand-in second player (brief systems 7 and 10; m2-contract.md
--- G "Steal2", M2-02 S8, S9; vault pattern stand-ins-through-module-seams.md).
+-- Systems/Plots: the base plots for 8 players and the stand-in second player (brief system 7; m2-contract.md
+-- M2-02 S8, S9; vault pattern stand-ins-through-module-seams.md).
 --
--- Fill order (base-layout.md, TEAM CALL): 1, 8, 4, 5, 2, 7, 3, 6 (Config.Steal.PLOT_FILL_ORDER). `Plots.pick(list)` is
+-- Fill order (base-layout.md, TEAM CALL): 1, 8, 4, 5, 2, 7, 3, 6 (Config.Base.PLOT_FILL_ORDER). `Plots.pick(list)` is
 -- the rule. Data/Session (M2-09's file) still assigns real players by itself, lowest PlotId first; it calls
--- `Plots.pick` once its one-line seam lands (requested in verification/m2-15-steal-shield.md). With only Plot1 in the
+-- `Plots.pick` once its one-line seam lands. With only Plot1 in the
 -- place until M3 builds the hub, both give the same plot.
 --
 -- Who owns a plot, for every wave B system: `Plots.of(player)` (the player's plot, nil when it has none: S8, the
@@ -13,15 +13,12 @@
 --
 -- The stand-in seam (Studio only; S9: user ids <= 0, memory store only through Session.standIn):
 --   Plots.seam.addPlayer(userId, opts?) -> fake   a profile, the next free plot in fill order, a character (an anchored
---                                                 HumanoidRootPart + Humanoid at the plot's spawn); opts.shield =
---                                                 "joining" (default) | "ready"
+--                                                 HumanoidRootPart + Humanoid at the plot's spawn)
 --   Plots.seam.removePlayer(fake) -> status       the leave path (Session.removeStandIn), the plot freed
 --   Plots.seam.moveTo(who, pos)                   puts a stand-in (or a real player's character) at pos, movement
 --                                                 checks restarted (a check's teleport, not the player's)
 --   Plots.seam.walkTo(who, pos, speed?) -> bool   walks there in Heartbeat steps at `speed` (default the carry speed
---                                                 when carrying, else 16): what the movement checks see. Yields.
--- The Steal2 hook drives the same entry points the remotes call ('add <id>', 'hold <id> <plotId> <uid>',
--- 'cancel <id>', 'home <id>', 'punch <from> <to>', 'remove <id>'); result in TestHooks.reports.steal2.
+--                                                 when carrying, else Config.Carry.WALK): what the movement checks see. Yields.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +30,7 @@ local Session = require(script.Parent.Parent.Data.Session)
 
 local Plots = {}
 
-Plots.FILL_ORDER = Config.Steal.PLOT_FILL_ORDER
+Plots.FILL_ORDER = Config.Base.PLOT_FILL_ORDER
 
 -- stand-in -> its plot; userId -> stand-in
 local standPlots: { [any]: Model } = {}
@@ -154,7 +151,7 @@ end
 -- ------------------------------------------------------------------------------------------------ the seam (Studio)
 local joinFns: { (any, { [string]: any }) -> () } = {}
 local leaveFns: { (any) -> () } = {}
--- Systems/Shield and Steal: called when a stand-in gets / loses its plot (real players come through Session).
+-- Called when a stand-in gets / loses its plot (real players come through Session).
 function Plots.onStandIn(joined: (any, { [string]: any }) -> (), left: (any) -> ())
 	table.insert(joinFns, joined)
 	table.insert(leaveFns, left)
@@ -211,7 +208,7 @@ if RunService:IsStudio() then
 		if not standPlots[fake] then
 			return "none"
 		end
-		local status = Session.removeStandIn(fake) -- onLeaving fns run first (a stolen boss goes back)
+		local status = Session.removeStandIn(fake) -- onLeaving fns run first
 		for _, fn in ipairs(leaveFns) do
 			pcall(fn, fake)
 		end
@@ -240,10 +237,6 @@ if RunService:IsStudio() then
 		end
 		local Carry = require(script.Parent.Carry) :: any
 		Carry.resetAnchor(who)
-		local Steal = script.Parent:FindFirstChild("Steal")
-		if Steal then
-			(require(Steal) :: any).resetChase(who)
-		end
 	end
 
 	-- Walks (flat) to pos at `speed` studs/s in Heartbeat steps; false when the character went away.
@@ -269,7 +262,7 @@ if RunService:IsStudio() then
 			if not c or not r then
 				return false
 			end
-			local sp = speed or (if Carry.isCarrying(who) then Carry.speed(who) else Config.Steal.WALK)
+			local sp = speed or (if Carry.isCarrying(who) then Carry.speed(who) else Config.Carry.WALK)
 			local dt = RunService.Heartbeat:Wait()
 			local here = r.Position
 			local d = Vector3.new(pos.X - here.X, 0, pos.Z - here.Z)
@@ -297,50 +290,6 @@ if RunService:IsStudio() then
 
 	seam.standIns = standIns
 	Plots.seam = seam
-end
-
--- ------------------------------------------------------------------------------------------------ the Steal2 hook
-local function runCommand(v: string): any
-	local w = string.split(v, " ")
-	local cmd = w[1]
-	local Steal = require(script.Parent.Steal) :: any
-	local n2, n3 = tonumber(w[2]), tonumber(w[3])
-	if cmd == "add" and n2 then
-		local f = Plots.seam.addPlayer(n2, { shield = w[3] })
-		local plot = Plots.of(f)
-		return { ok = true, userId = f.UserId, plotId = plot and plot:GetAttribute("PlotId") }
-	elseif cmd == "hold" and n2 and n3 and w[4] then
-		local who = Plots.byUserId(n2)
-		return { ok = who ~= nil, reason = who and Steal.tryHold(who, n3, w[4]) }
-	elseif cmd == "cancel" and n2 then
-		local who = Plots.byUserId(n2)
-		return { ok = who ~= nil, reason = who and Steal.tryCancel(who) }
-	elseif cmd == "home" and n2 then
-		local who = Plots.byUserId(n2)
-		local plot = who and Plots.of(who)
-		local inside = plot and Plots.seam.plotPoint(plot, 25, 30, (Plots.root(who) :: BasePart).Position.Y)
-		return { ok = inside ~= nil and Plots.seam.walkTo(who, inside :: Vector3) }
-	elseif cmd == "punch" and n2 and n3 then
-		local who = Plots.byUserId(n2)
-		return { ok = who ~= nil, reason = who and Steal.tryPunch(who, n3) }
-	elseif cmd == "remove" and n2 then
-		local who = Plots.byUserId(n2)
-		return { ok = who ~= nil, status = who and Plots.seam.removePlayer(who) }
-	end
-	return { ok = false, reason = "bad command" }
-end
-
-function Plots.start()
-	TestHooks.onSet("Steal2", function(v)
-		if typeof(v) ~= "string" or not Plots.seam then
-			return
-		end
-		task.spawn(function()
-			local ok, r = pcall(runCommand, v)
-			TestHooks.reports.steal2 = if ok then r else { ok = false, reason = tostring(r) }
-			TestHooks.reports.steal2.command = v
-		end)
-	end)
 end
 
 return Plots

@@ -74,7 +74,9 @@ local function toggle(parent: Instance, on: boolean, fn)
 	ks.Color = C.ink
 	ks.Thickness = U.wellOutlinePx
 	ks.Parent = knob
+	Kit.StudTile(knob) -- UI look pass: the switch and its knob carry the stud tile
 	knob.Parent = btn
+	Kit.StudTile(btn)
 	local word = Kit.Text(btn, { name = "Word", text = on and N.ui.bag.on or N.ui.bag.off, size = TY.small, align = on and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right, position = UDim2.fromOffset(on and 10 or -10, 0) })
 	word.ZIndex = 5
 	btn.Parent = parent
@@ -83,7 +85,7 @@ local function toggle(parent: Instance, on: boolean, fn)
 end
 
 local function row(body: Frame, y: number, h: number, iconKey: string, title: string, lines: string)
-	local r = Kit.Plate(body, { name = "Row", fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), studs = false, outline = U.wellOutlinePx })
+	local r = Kit.Plate(body, { name = "Row", fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	r.ZIndex = 3
 	local icon = Kit.Icon(r, iconKey, { size = 44, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.hussRed })
 	icon.ZIndex = 4
@@ -118,7 +120,7 @@ local function build(body: Frame)
 	local y = 0
 	local first
 	-- strength
-	local sl = state.strengthLevel
+	local sl = if typeof(state.strengthLevel) == "number" then state.strengthLevel else 1 -- a malformed Bag.State never breaks the panel (UI look pass)
 	local strengthMax = sl >= STRENGTH_CAP
 	local sv = Config.Bag.STRENGTH_VALUE
 	local body1 = Hud.fill(N.ui.bag.strengthBody, { v = mult(sv(sl)) }) .. "\n" .. (strengthMax and N.ui.bag.maxed or Hud.fill(N.ui.bag.strengthNext, { v = mult(sv(sl + 1)) }))
@@ -130,7 +132,7 @@ local function build(body: Frame)
 	first = b1.face
 	y += rowH + 6
 	-- speed
-	local pl = state.speedLevel
+	local pl = if typeof(state.speedLevel) == "number" then state.speedLevel else 1 -- same guard as strength: a Bag.State without the level (UiLook, before the first server push)
 	local speedMax = pl >= SPEED_CAP
 	local body2 = Hud.fill(N.ui.bag.speedBody, { s = string.format("%.2f", ringTime(pl)) }) .. "\n" .. (speedMax and N.ui.bag.maxed or Hud.fill(N.ui.bag.speedNext, { s = string.format("%.2f", ringTime(pl + 1)) }))
 	local _, right2 = row(body, y, rowH, "punchSpeed", Hud.fill(N.ui.bag.speed, { n = pl }), body2)

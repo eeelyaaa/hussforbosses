@@ -8,7 +8,7 @@ local D = {}
 D.BREAK = 1.0
 D.BOSS_MOVES = { "guard", "idle", "halfIdle", "hitGood", "hitPerfect", "hitBig", "attack", "gloat", "lastHeart", "defeat", "carryRock" }
 D.LOOP_HOLD = { guard = 3.0, carryRock = 3.0 } -- other loops play their full length
-D.CLIPS = { "jab3", "bigThird", "flinch", "carryHold", "stealLift", "knockdown", "stun" }
+D.CLIPS = { "jab3", "bigThird", "flinch", "carryHold", "knockdown", "stun" }
 D.CLIP_LOOP_HOLD = 2.0 -- carryHold loops: show two turns
 
 function D.start(root, opts)

@@ -4,7 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("SetStreamingModes.lua")
 -- TEAM CALL M2-34-1 (vault/roblox-docs/instance-streaming.md):
 --   * Boss_* models (SetupBosses / BuildReviewLine set it): Persistent. The review line root is one Persistent Model.
---   * Plot models (Workspace.Plots.PlotN): Atomic. Base / Shield / Steal / Ring read BagPad, Crate, Bag, Spot_n and the bounding box of a plot as one thing.
+--   * Plot models (Workspace.Plots.PlotN): Atomic. Base / Ring read BagPad, Crate, Bag, Spot_n and the bounding box of a plot as one thing.
 --   * Hazard models (tag HFB_Hazard) and the non-Fixed boss pads (tag HFB_BossPad, Kind ~= fixed): Atomic, each is small and read as a unit.
 --   * The Fixed pads stay Default: each holds a Persistent boss, and the client waits for the pad's parts (Pads, BossVisuals).
 local CollectionService = game:GetService("CollectionService")

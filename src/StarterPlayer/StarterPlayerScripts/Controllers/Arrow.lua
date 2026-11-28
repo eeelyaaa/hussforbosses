@@ -4,7 +4,8 @@
 -- A bouncing arrow in the world (a real part, sized in studs: it shrinks with distance, never a pixel-sized BillboardGui). Display only.
 -- The step comes from the saved funnel flags (Profile.Changed.flags, kept by Systems/Funnel) and the carry state:
 --   bag      no boss Power yet (not ReachedFirstBossPower)           -> over the own bag pad
---   boss     Power reached, no boss placed, not carrying              -> over the zone 1 fixed pad (z1_fixed)
+--   boss     Power reached, no boss placed, not carrying              -> over the zone 1 anchor roamer (z1_anchor, the zone's
+--            Common, always there): where its leg has it now, drawn or not (W3 integration: the pads are retired)
 --   home     carrying the first boss, none placed yet                 -> over the own spot 1
 --   cash     first boss placed, no cash collected                     -> over the own cash pad 1
 --   upgrade  cash collected, first upgrade not done                   -> over the own spot 1 (the boss on it)
@@ -46,13 +47,19 @@ local function ownPart(tag: string, spotIndex: number?)
 	return nil
 end
 
-local function bossPad()
-	for _, m in ipairs(CollectionService:GetTagged("HFB_BossPad")) do -- stream-ok: re-read every POLL_S, never cached
-		if m:GetAttribute("PadId") == "z1_fixed" then
-			return m
-		end
+-- The zone 1 anchor roamer's position (BossVisuals keeps every roamer's leg; the model only within its draw distance).
+-- Lazy require: BossVisuals is started by Carry; the arrow only reads it.
+local ANCHOR = "z1_anchor"
+local function bossTarget(): Vector3?
+	local ok, BV = pcall(require, script.Parent.BossVisuals)
+	if not ok or type(BV) ~= "table" or type(BV.roamState) ~= "function" then
+		return nil
 	end
-	return nil
+	local st = BV.roamState(ANCHOR)
+	if not st then
+		return nil
+	end
+	return st.wanted -- the ground point under it from its leg (drawn or not); Config.Funnel.ARROW.LIFT.boss lifts the tip
 end
 
 local function topOf(inst: Instance?): Vector3?
@@ -97,7 +104,11 @@ local function targetFor(step: string): Vector3?
 	if step == "bag" then
 		inst = ownPart("HFB_BagPad")
 	elseif step == "boss" then
-		inst = bossPad()
+		local pos = bossTarget()
+		if pos then
+			lastPos[step] = pos
+			return pos
+		end
 	elseif step == "home" or step == "upgrade" then
 		inst = ownPart("HFB_Spot", 1)
 	elseif step == "cash" then

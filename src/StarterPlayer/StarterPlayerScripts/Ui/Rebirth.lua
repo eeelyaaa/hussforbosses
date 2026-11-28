@@ -4,8 +4,8 @@
 -- (REBIRTH RESETS / YOU KEEP / YOU GET) with the player's own numbers, and the REBIRTH button. That button opens the confirm
 -- ("REBIRTH NOW?", the brief's text with the same numbers, CANCEL / REBIRTH); only the second REBIRTH sends Rebirth.Request { confirmed = true }.
 --   Rebirth.open() / close() / isOpen()     Rebirth.onResult(p)     Rebirth.numbers() -> the numbers the texts print
--- Numbers: Power, rebirths, spin tickets, Shield Breaker charges, bought cash from Profile.Changed; the count of bought bosses is the bosses with a
--- bought mark on the player's own spots (Base.State) and crate (Base.Crate), only those whose uid carries the player's own id (N6: not stolen ones).
+-- Numbers: Power, rebirths, spin tickets, bought cash from Profile.Changed; the count of bought bosses is the bosses with a
+-- bought mark on the player's own spots (Base.State) and crate (Base.Crate), only those whose uid carries the player's own id (N6).
 -- The table (Power needed per rebirth, 10M, 16M, ...) is the brief's; Config.Rebirth.REQUIRED overrides it once M2-14 fills it (TEAM CALL M2-13-4).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +23,7 @@ local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.N
 local Rebirth = { AUTO_START = true }
 local modal, confirm, tile = nil, nil, nil
 local FALLBACK_REQUIRED = { 10e6, 16e6, 25e6, 40e6, 65e6, 100e6, 160e6, 250e6, 400e6, 650e6 }
-local S = { power = 0, rebirths = 0, spinTickets = 0, breakerCharges = 0, boughtCash = 0, placedBought = 0, crateBought = 0 }
+local S = { power = 0, rebirths = 0, spinTickets = 0, boughtCash = 0, placedBought = 0, crateBought = 0 }
 local requested = false
 
 local function required(): { number }
@@ -35,9 +35,8 @@ local function myId(): number
 	return Rebirth._testUserId or (Players.LocalPlayer and Players.LocalPlayer.UserId) or -1
 end
 
--- N6: only a boss the player bought and still holds is kept, never one stolen from another player. A boss's uid is "<userId>-<n>" with
--- the userId of the player it was first granted to, and a bought boss is granted to its buyer, so a uid with the player's own prefix is theirs
--- (a bought boss of theirs that was stolen and stolen back counts; one stolen from someone else does not).
+-- N6: only a boss the player bought and still holds is kept. A boss's uid is "<userId>-<n>" with the userId of the player it was first
+-- granted to, and a bought boss is granted to its buyer, so a uid with the player's own prefix is theirs.
 local function isOwnBought(entry): boolean
 	if type(entry) ~= "table" or not entry.bought then
 		return false
@@ -71,7 +70,6 @@ function Rebirth.numbers()
 		power = powerNow,
 		spin = Kit.commas(S.spinTickets),
 		bought = Kit.commas(S.placedBought + S.crateBought),
-		charges = Kit.commas(S.breakerCharges),
 		cash = Counters.short(S.boughtCash),
 		bagMult = fmt(1 + n * cfgNum("BAG_MULT_STEP", 1)),
 		incomeMult = fmt(1 + n * cfgNum("INCOME_STEP", 0.5)),
@@ -84,7 +82,7 @@ local function texts()
 	local T = N.ui.rebirth
 	local spotsCol = x.spotsLine and Hud.fill(T.spotsLine, { n = x.spotsLine }) or ""
 	local spotsIn = x.spotsLine and Hud.fill(T.spotsInline, { n = x.spotsLine }) or ""
-	local v = { spin = x.spin, bought = x.bought, charges = x.charges, cash = x.cash, power = x.bagMult, income = x.incomeMult }
+	local v = { spin = x.spin, bought = x.bought, cash = x.cash, power = x.bagMult, income = x.incomeMult }
 	local colV = table.clone(v)
 	colV.spots = spotsCol
 	local conV = table.clone(v)
@@ -138,7 +136,7 @@ local function build(body: Frame)
 	local x = t.x
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	local barH = 30
-	local back = Kit.Plate(body, { name = "PowerBar", fill = C.pipEmpty, size = UDim2.new(1, 0, 0, barH), studs = false, outline = U.wellOutlinePx })
+	local back = Kit.Plate(body, { name = "PowerBar", fill = C.pipEmpty, size = UDim2.new(1, 0, 0, barH), outline = U.wellOutlinePx })
 	back.ZIndex = 3
 	local frac = if x.maxed then 1 else math.clamp(x.power / x.need, 0, 1)
 	local fill = Instance.new("Frame")
@@ -158,7 +156,7 @@ local function build(body: Frame)
 	local heads = { N.ui.rebirth.resets, N.ui.rebirth.keep, N.ui.rebirth.get }
 	local bodies = { t.resets, t.keep, t.get }
 	for i = 1, 3 do
-		local col = Kit.Plate(body, { name = "Column" .. i, fill = C.white, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, barH + gap), studs = false, outline = U.wellOutlinePx })
+		local col = Kit.Plate(body, { name = "Column" .. i, fill = C.white, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, barH + gap), quiet = true, outline = U.wellOutlinePx })
 		col.ZIndex = 3
 		local h = Kit.Text(col, { name = "Head", text = heads[i], size = TY.button, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, 24) })
 		h.ZIndex = 4
@@ -236,7 +234,7 @@ function Rebirth.onProfile(p)
 	if typeof(p) ~= "table" then
 		return
 	end
-	for _, k in ipairs({ "power", "rebirths", "spinTickets", "breakerCharges", "boughtCash" }) do
+	for _, k in ipairs({ "power", "rebirths", "spinTickets", "boughtCash" }) do
 		if typeof(p[k]) == "number" then
 			S[k] = p[k]
 		end

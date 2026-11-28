@@ -2,7 +2,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- M1-05: measures the greybox slice against base-layout.md section 5 (plot 1). Edit mode, after BuildSlice.lua.
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/GreyboxMeasure.lua")
 local PathfindingService = game:GetService("PathfindingService")
-local WALK, CARRY, FAST = 16, 12, 16
+local Cfg = require(game.ReplicatedStorage.Shared.Config)
+local WALK, CARRY, FAST = Cfg.Carry.WALK, Cfg.Carry.CARRY, Cfg.Carry.FAST_CARRY
 local Plot = workspace.Plots.Plot1
 local bp = Plot.BagPad.Position
 local door = Vector3.new(96, 0, Plot.Entrance.Position.Z)       -- the layout's door point on the fence line

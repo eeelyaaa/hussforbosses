@@ -4,7 +4,11 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- Misses and big husses back to back at Speed 10 (SetSpeed 10, AutoTap = "mix", AutoMix 40,30,30), the real client
 -- fighting Chomp Frog at Power 20 (r = 1.25), fight after fight for about 45 s (PadFastBack 0; a win's carry is dropped by the
 -- check; a loss waits out its knockdown and cooldown).
--- Asserts: every fight ring after a burst or a miss starts 0.61 s after it (client ring log, +/- 35 ms), and every
+-- M3-03 (release huss, m3-contract.md E): AutoRelease = "mix" (AutoMix perfect,near,far,tap 40,30,20,10) replaces
+-- AutoTap; the ring assertion becomes the server's: every accepted fight hold starts no later than the busy end before
+-- it (Punch.Hold startAt vs the previous Result's busyUntil, +/- 35 ms when the press was queued), and every beat lands
+-- on the queue within 35 ms however the boss moves. Needs M3-04's client.
+-- M1 asserted: every fight ring after a burst or a miss starts 0.61 s after it (client ring log, +/- 35 ms), and every
 -- BossMoves.play that lands on a running overlay cuts it at once (the check probe's BossMoves log: the overlay after
 -- the call is the new move). The probe (HFB_CheckProbe = "moves") wraps the client's BossMoves.play.
 local ARGS = ...
@@ -17,11 +21,18 @@ local s = L.s
 local ctx = L.begin("NoDelay", ARGS)
 local p = ctx.p
 local ringPart = workspace.Zones.Z1.Pads.Fixed.Ring
-local DURATION = tonumber(ARGS.seconds) or 45
-local POWER = 20 -- r = 1.25 (hard, M2 100/40 ms: AutoTap's +70 ms tap is Good); a win takes 4 Good bursts
+-- M3 gate fix (2026-11-28): the MCP stops a play call near 60 s, so the run is 30 s of play (was 45). To keep the same
+-- sample (>= 10 fight releases, >= 4 hearts, >= 3 hitBig, >= 2 attacks) the check removes dead time between fights, not
+-- what is measured: the pad cooldown after a loss or a run is overridden to PAD_COOLDOWN_S below (restored at the end;
+-- the knockdown and its lastHeart move are untouched). The thresholds are unchanged.
+local DURATION = tonumber(ARGS.seconds) or 30
+local PAD_COOLDOWN_S = 0.3
+local POWER = 20 -- r = 1.25 (hard, zone 60/150 ms); a win takes 2 threes or 4 twos; far and tap cost a heart (Q1)
 L.rootY(ctx)
 
+local cooldown0 = L.Config.Fight.PAD_COOLDOWN_S
 local ok, err = xpcall(function()
+	L.Config.Fight.PAD_COOLDOWN_S = PAD_COOLDOWN_S
 	L.hook(ctx, "Wipe", true)
 	task.wait(0.3)
 	L.hook(ctx, "ReportBeats", true)
@@ -34,23 +45,59 @@ local ok, err = xpcall(function()
 		for _, r in ipairs(L.reportsSince(ctx, r0, "probe")) do if r.data.done == "moves" then return true end end
 	end, 4)
 	L.check(ctx, "the probe wrapped BossMoves.play on the client", armed == true)
-	L.hook(ctx, "AutoMix", "40,30,30")
-	L.hook(ctx, "AutoTap", "mix")
+	L.hook(ctx, "AutoMix", "40,30,20,10")
+	L.hook(ctx, "AutoRelease", "mix")
+	-- the server's holds and results, in order (Punch.Hold / Punch.Result as the server sent them)
+	local holds, lastBusy, plog0 = {}, nil, #L.Punch.stats.log
+	local seenHold, seenRes = nil, nil
+	table.insert(ctx.conns, game:GetService("RunService").Heartbeat:Connect(function()
+		local h = L.Punch.stats.lastHold[p.UserId]
+		if h and h ~= seenHold then
+			seenHold = h
+			if h.accepted and Fight.get(p) then table.insert(holds, { startAt = h.startAt, busyBefore = lastBusy }) end
+		end
+		local r = L.Punch.stats.lastResult[p.UserId]
+		if r and r ~= seenRes then
+			seenRes = r
+			if r.busyUntil then lastBusy = r.busyUntil end
+		end
+	end))
 	local flog0 = #Fight.stats.log
 	local t0 = os.clock()
 	local wins, losses, lastHearts = 0, 0, 0
+	local trace, lastWhy = {}, "-"
+	local readySince = nil
 	while os.clock() - t0 < DURATION do
 		if not Fight.get(p) then
 			if Carry.get(p) then Carry.lose(p, "check") end
-			local why = Fight.canStart(p, "z1_fixed")
+			local why = Fight.canStart(p, "z1_anchor")
+			local w = tostring(why)
+			if w ~= lastWhy then lastWhy = w; table.insert(trace, ("%.1f:%s"):format(os.clock() - t0, w)) end
+		elseif lastWhy ~= "fight" then
+			lastWhy = "fight"; table.insert(trace, ("%.1f:fight"):format(os.clock() - t0))
+		end
+		if not Fight.get(p) then
+			local why = Fight.canStart(p, "z1_anchor")
 			if why == "ring" or why == nil then
 				Session.set(p, "power", POWER)
-				L.tp(ctx, L.nearBoss(ctx, "z1_fixed", ringPart)) -- next to where the boss patrols now (M2-28)
+				L.tp(ctx, L.nearBoss(ctx, "z1_anchor", ringPart)) -- next to where the boss patrols now (M2-28)
+			end
+			-- 2026-11-28: the client's start press (TestClient, once a second in a ring) waited up to 16 s while the roam
+			-- start routing (M3-F1/F5, in progress) changes; the fight's START is not what this check measures, so the
+			-- server starts it once the player has stood startable for 0.5 s
+			if why == nil then
+				readySince = readySince or os.clock()
+				if os.clock() - readySince >= 0.5 then
+					Fight.begin(p, "z1_anchor")
+					readySince = nil
+				end
+			else
+				readySince = nil
 			end
 		end
 		task.wait(0.25)
 	end
-	workspace:SetAttribute("HFB_AutoTap", nil)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
 	-- M2-06: a fight still running here would lose by misses during the flush wait and its lastHeart report would
 	-- land after the count (seen 2026-11-25, run 2); end it now so the counts cover the same fights.
 	if Fight.get(p) then Fight.finish(p, Fight.get(p), "run") end
@@ -61,21 +108,28 @@ local ok, err = xpcall(function()
 		if e.kind == "heart" and e.hearts == 0 then lastHearts += 1 end
 	end
 	L.note(ctx, ("server last-heart events %d for %d losses"):format(lastHearts, losses))
-	-- rings
-	local gaps, late, n, misses, bursts = {}, {}, 0, 0, 0
-	for _, r in ipairs(L.reportsSince(ctx, r0, "ring")) do
-		local d = r.data
-		if d.ctx == "fight" and (d.cause == "burst" or d.cause == "miss") and d.gap then
+	L.note(ctx, "start-state trace (s:why): " .. table.concat(trace, " "):sub(1, 600))
+	-- holds (M3): a queued press starts at the busy end; a fresh press no earlier than it
+	local n, early, bursts, lateBeats = 0, {}, 0, {}
+	for _, h in ipairs(holds) do
+		if h.busyBefore then
 			n += 1
-			if d.cause == "miss" then misses += 1 else bursts += 1 end
-			if math.abs(d.gap - 0.61) > 0.035 then table.insert(late, ("%s %.3f"):format(d.cause, d.gap)) end
-			if #gaps < 40 then table.insert(gaps, ("%s:%.3f"):format(d.cause == "miss" and "m" or "b", d.gap)) end
+			if h.startAt < h.busyBefore - 0.035 then table.insert(early, ("%.3f"):format(h.startAt - h.busyBefore)) end
 		end
 	end
-	L.note(ctx, ("fights won %d, lost %d; fight rings after a burst %d, after a miss %d"):format(wins, losses, bursts, misses))
-	L.note(ctx, "ring gaps " .. table.concat(gaps, " "))
-	L.check(ctx, "enough mixed play: >= 10 rings after bursts and >= 4 after misses", bursts >= 10 and misses >= 4, ("%d/%d"):format(bursts, misses))
-	L.check(ctx, "every fight ring starts 0.61 s after the burst or miss before it (+/- 35 ms)", n > 0 and #late == 0, #late > 0 and table.concat(late, ", ") or nil)
+	for i = plog0 + 1, #L.Punch.stats.log do
+		local e = L.Punch.stats.log[i]
+		if e.userId == p.UserId and e.context == "fight" then
+			if e.n == 1 then bursts += 1 end
+			if e.late > 0.035 then table.insert(lateBeats, ("%d:%.3f"):format(e.n, e.late)) end
+		end
+	end
+	local misses = 0
+	for i = flog0 + 1, #Fight.stats.log do local e = Fight.stats.log[i]; if e.kind == "heart" then misses += 1 end end
+	L.note(ctx, ("fights won %d, lost %d; fight holds %d, releases %d, hearts lost %d"):format(wins, losses, #holds, bursts, misses))
+	L.check(ctx, "enough mixed play: >= 10 fight releases and >= 4 hearts lost", bursts >= 10 and misses >= 4, ("%d/%d"):format(bursts, misses))
+	L.check(ctx, "no fight hold starts before the busy end before it (+/- 35 ms)", n > 0 and #early == 0, #early > 0 and table.concat(early, ", ") or nil)
+	L.check(ctx, "every fight beat applied on the queue within 35 ms of its due time (no move delays a punch)", bursts > 0 and #lateBeats == 0, #lateBeats > 0 and table.concat(lateBeats, ", ") or nil)
 	-- moves
 	local plays, cuts, badCuts, bigs, attacks, names = 0, 0, {}, 0, 0, {}
 	for _, r in ipairs(L.reportsSince(ctx, r0, "probe")) do
@@ -101,4 +155,5 @@ local ok, err = xpcall(function()
 	if Fight.get(p) then Fight.finish(p, Fight.get(p), "run") end
 end, debug.traceback)
 if not ok then L.check(ctx, "the check ran without a script error", false, tostring(err):sub(1, 500)) end
+L.Config.Fight.PAD_COOLDOWN_S = cooldown0
 L.finish(ctx)

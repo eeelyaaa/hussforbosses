@@ -28,8 +28,8 @@ local function withBop(strikeKeys, endT, tBop)
 	return k
 end
 
-local attack = { length = 0.45, impactAt = 0.21, keys = withBop(Squat._strike(0.15), 0.45, 0.33) }
-local lastHeart = { length = 1.0, impactAt = 0.26, keys = withBop(Squat._strike(0.2), 0.65, 0.38) }
+local attack = { length = 0.45, impactAt = 0.21, strike = "Sig", keys = withBop(Squat._strike(0.15), 0.45, 0.33) }
+local lastHeart = { length = 1.0, impactAt = 0.26, strike = "Sig", keys = withBop(Squat._strike(0.2), 0.65, 0.38) }
 for _, g in ipairs(Squat._gloat(0.65)) do
 	table.insert(lastHeart.keys, g)
 end

@@ -49,8 +49,6 @@ local function waitArrow(step, secs)
 	return L.waitFor(function() local a = arrow(); return a and a.step == step and a.shown and a or nil end, secs or 4)
 end
 local plot = workspace.Plots.Plot1
-local ringPart = workspace.Zones.Z1.Pads.Fixed.Ring
-local ringC = ringPart.Position
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 
 local sent = {}
@@ -88,18 +86,26 @@ local function stageA()
 	C("4 the arrow is still on the bag below the first boss's Power", (arrow() or {}).step == "bag" or L.power(ctx) >= firstPower)
 	L.hook(ctx, "SetPower", firstPower)
 	C("5 ReachedFirstBossPower", waitMark("ReachedFirstBossPower", 5))
-	C("6 the arrow moves to the zone 1 boss pad", waitArrow("boss", 4) ~= nil, (arrow() or {}).step)
-	-- the real fight
-	local ringEdge = flat(ringC) + (flat(ringC) - flat(plot.Entrance.Position)).Unit * -5
-	L.tp(ctx, Vector3.new(ringEdge.X, hrp.Position.Y, ringEdge.Z))
+	C("6 the arrow moves to the zone 1 boss (the anchor roamer)", waitArrow("boss", 4) ~= nil, (arrow() or {}).step)
+	-- W3 integration: the pads are retired; the first boss is the zone 1 anchor roamer (z1_anchor, always z1_t1) and the
+	-- arrow follows it. Its report is the arrow's target: within a few studs of where the server has the anchor now.
+	local aw = L.waitFor(function()
+		local a = arrow()
+		local bp0 = L.Roam.positionAt(L.BOSS, L.Zones.now())
+		return a and a.step == "boss" and bp0 and flat(Vector3.new(a.x, 0, a.z) - bp0).Magnitude < 12 and a or nil
+	end, 4)
+	local bpNow = L.Roam.positionAt(L.BOSS, L.Zones.now())
+	C("6b the arrow stands over the walking anchor roamer (within 12 studs of its server position), not the retired pad", aw ~= nil, (function() local a = arrow(); return a and bpNow and ("%.1f studs"):format(flat(Vector3.new(a.x, 0, a.z) - bpNow).Magnitude) or "no report" end)())
+	-- the real fight: stand ahead of the walking anchor (a fresh spot every 0.8 s) until the real client's press starts it
 	L.hook(ctx, "PadFastBack", 0)
 	L.hook(ctx, "AutoTap", "good")
-	local started = waitMark("FirstFightStarted", 12)
-	if not started then
-		L.tp(ctx, Vector3.new(ringC.X, hrp.Position.Y, ringC.Z))
-		started = waitMark("FirstFightStarted", 12)
+	local started
+	local tS = os.clock()
+	while not started and os.clock() - tS < 14 do
+		L.tp(ctx, L.nearBoss(ctx, L.BOSS))
+		started = waitMark("FirstFightStarted", 0.8)
 	end
-	C("7 FirstFightStarted (the real Huss press in the ring)", started == true)
+	C("7 FirstFightStarted (the real Huss press next to the roaming anchor)", started == true)
 	C("8 FirstBossBeaten (three Good taps at equal Power)", waitMark("FirstBossBeaten", 40) == true)
 	L.hook(ctx, "AutoTap", nil)
 	L.waitFor(function() return L.carryState(ctx) == "carrying" end, 5)

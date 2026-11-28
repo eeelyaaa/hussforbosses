@@ -1,10 +1,10 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-17 plain screens B check (gui-designer). Edit mode, studio lock held, after a sync:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensB.lua")
--- Builds the HUD and the wave B screens (steal alerts, shield-broken alert, thief strips, lock board, steal and break-shield prompts, the sell / swap confirm)
+-- Builds the HUD and the wave B screen left after M3-F8 (the sell / swap confirm; the M1 prompts beside it)
 -- into StarterGui at five viewports, drives each with the contract's payloads through the modules' own handlers (the local fake: no remote, no hook),
 -- reads layout back in screen px. On-screen mode: set workspace attribute ScreensBShow to
---   owner | ownerBought | broken | thief | thiefBought | allAlerts | lockboard | lockboard2 | steal | stealQH | locked | break | breakGrey | breakCharge | sell | swapBought
+--   sell | swapBought
 -- (and ScreensBVp to phone | small | tablet | desktop | desktop2); the run builds that one screen, LEAVES it in StarterGui for a look, and clears both attributes
 -- (nothing is left armed). Run once more with neither set to remove it.
 local StarterGui = game:GetService("StarterGui")
@@ -12,8 +12,6 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Ui = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Ui")
 local Hud = require(Ui.Hud)
 local Kit = require(Ui.Kit)
-local StealAlert = require(Ui.StealAlert)
-local LockBoard = require(Ui.LockBoard)
 local Confirm = require(Ui.Confirm)
 local Prompts = require(Ui.Prompts)
 local Toasts = require(Ui.Toasts)
@@ -69,9 +67,35 @@ local function inScroll(o, stop)
 	return false
 end
 
+-- M3-33: no flat surface (manager 2026-11-26). Stricter than Kit.studAudit: wells, chips, tags and glyph plates count too. Every Frame / TextButton with an ink
+-- UIStroke, 20 px or more both ways, must hold a "Studs" child; only the kit's lips, hit areas and dims are exempt. Returns checked, flat (names).
+local function strictStuds(container)
+	local checked, flat = 0, {}
+	for _, d in ipairs(container:GetDescendants()) do
+		if (d:IsA("Frame") or d:IsA("TextButton")) and d:FindFirstChildWhichIsA("UIStroke") and d.AbsoluteSize.X >= 20 and d.AbsoluteSize.Y >= 20
+			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" then
+			checked += 1
+			if not d:FindFirstChild("Studs") then
+				table.insert(flat, d:GetFullName())
+			end
+		end
+	end
+	return checked, flat
+end
+local studTotal, studOk = 0, 0
+local function studCheck(tag, container)
+	local n, flat = strictStuds(container)
+	studTotal += n
+	studOk += n - #flat
+	check(n > 0 and #flat == 0, tag .. ": every surface carries the stud tile (" .. (n - #flat) .. " of " .. n .. ")", flat[1])
+	local k = Kit.studAudit(container)
+	check(#k.flat == 0, tag .. ": Kit.studAudit finds no flat surface", k.flat[1])
+end
+
 local smallest = math.huge
 -- every shown label under `container`: text >= 13 px on screen, fits its box, inside the screen; every shown button >= 43.5 px (touch)
 local function audit(tag, root, container, touch)
+	studCheck(tag, container)
 	local rr = rect(root, root)
 	for _, o in ipairs(container:GetDescendants()) do
 		if o:IsA("TextLabel") and o.Text ~= "" and shown(o, root) then
@@ -119,14 +143,12 @@ local function setup(v)
 	Hud.tile("settings", N.ui.tiles.settings, 3, function() end)
 	Hud.tile("bag", N.ui.tiles.bag, 4, function() end)
 	Toasts.build(root)
-	StealAlert.build(root)
-	LockBoard.destroy()
 	Confirm.close()
 	task.wait()
 	return root
 end
 
--- the HUD pieces an alert, the lock board or a prompt must stay clear of (screen rects)
+-- the HUD pieces a dialog or a prompt must stay clear of (screen rects)
 local function hudRects(root)
 	local out = {}
 	local function add(name, o)
@@ -136,7 +158,6 @@ local function hudRects(root)
 	end
 	add("counters", Counters.instance())
 	add("tiles", root:FindFirstChild("Tiles"))
-	add("shieldPlate", root:FindFirstChild("ShieldPlate"))
 	add("huss", Hud.huss.instance())
 	return out
 end
@@ -150,34 +171,7 @@ local function clearOf(tag, root, obj, names)
 end
 
 local function drive(show, root)
-	if show == "owner" or show == "ownerBought" then
-		StealAlert.showOwner({ uid = "4242-1", creatureId = "z1_t1", thiefUserId = 777, bought = show == "ownerBought" })
-	elseif show == "broken" then
-		StealAlert.showBroken({ plotId = 1, byUserId = nil })
-	elseif show == "thief" or show == "thiefBought" then
-		StealAlert.showThief({ creatureId = "z1_t1", level = 3, bought = show == "thiefBought" })
-	elseif show == "allAlerts" then
-		StealAlert.showOwner({ uid = "4242-1", creatureId = "z4_t5", thiefUserId = 777, bought = true })
-		StealAlert.showBroken({ plotId = 1, byUserId = nil })
-		StealAlert.showThief({ creatureId = "z1_t1", level = 3, bought = false })
-	elseif show == "lockboard" then
-		LockBoard.setShield("cooldown"); LockBoard.setPasses({}); LockBoard.show()
-	elseif show == "lockboard2" then
-		LockBoard.setShield("up"); LockBoard.setPasses({}); LockBoard.show()
-	elseif show == "steal" or show == "stealQH" then
-		Prompts.showSteal({ holdS = if show == "stealQH" then 1 else 2, quickS = 1, quickHandsOwned = show == "stealQH", glyphKind = "touch" })
-	elseif show == "locked" then
-		Prompts.showSteal({ locked = true, glyphKind = "touch" })
-	elseif show == "break" or show == "breakGrey" or show == "breakCharge" then
-		local now = workspace:GetServerTimeNow()
-		Prompts.setCharges(if show == "breakCharge" then 1 else 0)
-		if show == "breakGrey" then
-			Prompts.setShieldInfo(2, { plotId = 2, state = "up", endsAt = now + 37, breakable = false, reason = "recent", brokenUntil = now + 200 })
-		else
-			Prompts.setShieldInfo(2, { plotId = 2, state = "up", endsAt = now + 37, breakable = true })
-		end
-		Prompts.showBreak(2, "Player2", "touch")
-	elseif show == "sell" then
+	if show == "sell" then
 		Confirm.sell({ creatureId = "z1_t1", level = 3, amount = 30, bought = false })
 	elseif show == "swapBought" then
 		Confirm.swap({ creatureId = "z1_t1", level = 3, amount = 30, bought = "spin", spotIndex = 1 })
@@ -201,200 +195,19 @@ else
 			local touch = not v.mouse
 			local root = setup(v)
 
-			-- 1. owner alert, without and with BOUGHT
-			local b = StealAlert.showOwner({ uid = "4242-1", creatureId = "z1_t1", thiefUserId = 777, bought = false })
-			task.wait()
-			local holder = StealAlert.instance()
-			check(b ~= nil and b.row.Parent == holder, tag .. ": steal alert (owner) shows")
-			check(b and b.text.Text == "YOUR CHOMP FROG IS BEING STOLEN!", tag .. ": owner text", b and b.text.Text)
-			check(b and b.chip == nil, tag .. ": no BOUGHT tag on a won boss")
-			check(StealAlert.isOn(), tag .. ": isOn with an owner alert")
-			audit(tag .. " owner", root, holder, touch)
-			clearOf(tag .. " owner alert", root, b.row)
 			local rr = rect(root, root)
-			local rowR = rect(root, b.row)
-			check(rowR.x0 >= rr.x0 and rowR.x1 <= rr.x1, tag .. ": owner banner within the screen width", fmt(rowR))
-			check(math.abs((rowR.x0 + rowR.x1) / 2 - (rr.x0 + rr.x1) / 2) < 2 or rowR.x0 > 0, tag .. ": banner centred, or pushed right of the tile row")
-			StealAlert.hideOwner("4242-1")
-			check(not StealAlert.isOn(), tag .. ": alert off after hideOwner")
-			local b2 = StealAlert.showOwner({ uid = "4242-1", creatureId = "z1_t4", thiefUserId = 777, bought = true })
-			task.wait()
-			check(b2.chip ~= nil and b2.chip:FindFirstChild("Text").Text == N.ui.bought, tag .. ": BOUGHT tag on a bought boss")
-			check(b2.text.Text == "YOUR HEADBUTT RAM IS BEING STOLEN!", tag .. ": bought owner text", b2.text.Text)
-			audit(tag .. " owner bought", root, holder, touch)
-			clearOf(tag .. " owner bought alert", root, b2.row)
-			local tr, cr = rect(root, b2.text), rect(root, b2.chip)
-			check(not overlap(tr, cr), tag .. ": name text clear of the BOUGHT tag", fmt(tr) .. " vs " .. fmt(cr))
-			check(not overlap(tr, rect(root, b2.arrow.plate)), tag .. ": name text clear of the arrow")
-			-- every creature name, with the tag, fits in two lines
-			for _, id in ipairs(require(game:GetService("ReplicatedStorage").Shared.Ids).CREATURES) do
-				StealAlert.showOwner({ uid = "4242-1", creatureId = id, thiefUserId = 777, bought = true })
-			end
-			task.wait()
-			local worst = StealAlert.instance():FindFirstChild("StealOwner")
-			check(worst and worst.Text.TextBounds.Y <= worst.Text.AbsoluteSize.Y + 1.5, tag .. ": every creature name fits two lines (last: " .. tostring(worst and worst.Text.Text) .. ")")
-			StealAlert.hideOwner("4242-1")
-			-- arrows turn
-			local ar = b2.arrow
-			StealAlert.setBearing(ar, 0)
-			check(math.abs(ar.rot.Rotation - -90) < 0.01, tag .. ": arrow ahead points up")
-			StealAlert.setBearing(ar, 90)
-			check(math.abs(ar.rot.Rotation) < 0.01, tag .. ": arrow to the right points right")
-			StealAlert.setBearing(ar, 180)
-			check(math.abs(ar.rot.Rotation - 90) < 0.01, tag .. ": arrow behind points down")
-
-			-- 2. shield broken
-			local br = StealAlert.showBroken({ plotId = 1, byUserId = nil })
-			task.wait()
-			check(br and br.text.Text == "SOMEONE BROKE YOUR SHIELD!", tag .. ": broken text", br and br.text.Text)
-			check(StealAlert.isOn(), tag .. ": isOn with a shield-broken alert")
-			br.text.Text = "WWWWWWWWWWWWWWWWWWWW BROKE YOUR SHIELD!"
-			task.wait()
-			audit(tag .. " broken", root, StealAlert.instance(), touch)
-			clearOf(tag .. " broken alert", root, br.row)
-			StealAlert.hideBroken()
-
-			-- 3. the thief's strips
-			StealAlert.showThief({ creatureId = "z1_t1", level = 3, bought = false })
-			task.wait()
-			local g, info = holder:FindFirstChild("GetItHome"), holder:FindFirstChild("StolenInfo")
-			check(g and g.Text.Text == "GET IT HOME!", tag .. ": thief strip text", g and g.Text.Text)
-			check(info and textOf(info, "Text") == "STOLEN CHOMP FROG", tag .. ": thief info text", info and textOf(info, "Text"))
-			check(info and info:FindFirstChild("Chip") and info.Chip.Text.Text == "COMMON", tag .. ": tier chip COMMON")
-			check(not StealAlert.isOn(), tag .. ": the thief's strips are not an owner alert")
-			audit(tag .. " thief", root, holder, touch)
-			clearOf(tag .. " thief strips", root, g)
-			clearOf(tag .. " thief info", root, info)
-			StealAlert.showThief({ creatureId = "z4_t5", level = 3, bought = true })
-			task.wait()
-			audit(tag .. " thief bought long name", root, holder, touch)
-			-- everything at once
-			StealAlert.showOwner({ uid = "4242-1", creatureId = "z4_t5", thiefUserId = 777, bought = true })
-			StealAlert.showBroken({ plotId = 1, byUserId = nil })
-			task.wait()
-			audit(tag .. " all alerts", root, holder, touch)
-			local hr = rect(root, holder)
-			check(hr.y1 <= rr.y1 - 4, tag .. ": all four banners fit on screen", fmt(hr))
-			StealAlert.hideOwner("4242-1"); StealAlert.hideBroken(); StealAlert.hideThief()
-			check(#holder:GetChildren() == 1, tag .. ": every banner removed (only the layout left)", tostring(#holder:GetChildren()))
-
-			-- 4. lock board
-			LockBoard.setShield("cooldown"); LockBoard.setPasses({}); LockBoard.show()
-			task.wait()
-			local lb = root:FindFirstChild("LockBoard")
-			check(lb ~= nil, tag .. ": lock board shows while the shield is down")
-			if lb then
-				check(lb:FindFirstChild("Buy_pass_long_lock", true) ~= nil, tag .. ": Long Lock button")
-				check(lb:FindFirstChild("Buy_product_instant_shield", true) ~= nil, tag .. ": Instant Shield button while down")
-				check(lb:FindFirstChild("Buy_pass_long_lock", true).Face.Label.Text == "LONG LOCK\nR$ 199", tag .. ": Long Lock text", lb:FindFirstChild("Buy_pass_long_lock", true).Face.Label.Text)
-				check(lb:FindFirstChild("Buy_product_instant_shield", true).Face.Label.Text == "INSTANT SHIELD\nR$ 19", tag .. ": Instant Shield text")
-				audit(tag .. " lock board", root, lb, touch)
-				clearOf(tag .. " lock board", root, lb)
-			end
-			LockBoard.setShield("up")
-			task.wait()
-			lb = root:FindFirstChild("LockBoard")
-			check(lb and lb:FindFirstChild("Buy_product_instant_shield", true) == nil and lb:FindFirstChild("Buy_pass_long_lock", true) ~= nil, tag .. ": shield up: Instant Shield hidden, Long Lock stays")
-			LockBoard.setPasses({ pass_long_lock = true })
-			task.wait()
-			check(root:FindFirstChild("LockBoard") == nil, tag .. ": shield up and Long Lock owned: board hidden")
-			LockBoard.setShield("ready")
-			task.wait()
-			lb = root:FindFirstChild("LockBoard")
-			check(lb and lb:FindFirstChild("Buy_pass_long_lock", true) == nil and lb:FindFirstChild("Buy_product_instant_shield", true) ~= nil, tag .. ": ready, Long Lock owned: only Instant Shield")
-			if lb then
-				audit(tag .. " lock board one button", root, lb, touch)
-			end
-			LockBoard.setShield("instant")
-			task.wait()
-			check(root:FindFirstChild("LockBoard") == nil, tag .. ": Instant Shield up: no Instant Shield offer")
-			LockBoard.setShield("cooldown")
-			StealAlert.showOwner({ uid = "4242-1", creatureId = "z1_t1", thiefUserId = 777, bought = false })
-			LockBoard.refresh() -- in play StealAlert.onChange does this
-			task.wait()
-			check(root:FindFirstChild("LockBoard") == nil, tag .. ": lock board hidden while a steal alert is on")
-			StealAlert.hideOwner("4242-1")
-			LockBoard.refresh()
-			task.wait()
-			check(root:FindFirstChild("LockBoard") ~= nil, tag .. ": lock board back after the alert ends")
-			StealAlert.showBroken({ plotId = 1, byUserId = nil })
-			LockBoard.refresh()
-			task.wait()
-			check(root:FindFirstChild("LockBoard") == nil, tag .. ": lock board hidden while a shield-broken alert is on")
-			StealAlert.hideBroken()
-			LockBoard.hide()
-			check(root:FindFirstChild("LockBoard") == nil, tag .. ": hide removes the board")
-			LockBoard.destroy()
-
-			-- 5. prompts: steal, locked, break shield
-			local ps = Prompts.parts()
 			local ph = Prompts.instance()
-			Prompts.showSteal({ holdS = 2, quickS = 1, quickHandsOwned = false, glyphKind = "touch" })
-			task.wait()
-			local sb = ph:FindFirstChild("Prompt_steal")
-			check(sb and sb.Visible and sb.Face.Label.Text == "HOLD TO STEAL" and not disabled(ph, "Prompt_steal"), tag .. ": steal prompt live")
-			check(ps.stealInfo.Visible and ps.holdLine.Text == "Hold 2.0 s.\nQuick Hands: 1.0 s.", tag .. ": steal hold line", ps.holdLine.Text:gsub("\n", "|"))
-			check(ps.quickHands.root.Visible and ps.quickHands.label.Text == "R$ 199", tag .. ": Quick Hands R$ 199 button")
-			audit(tag .. " steal prompt", root, ph, touch)
-			clearOf(tag .. " steal prompt", root, sb)
-			clearOf(tag .. " steal info", root, ps.stealInfo)
-			Prompts.showSteal({ holdS = 1, quickHandsOwned = true, glyphKind = "keyboard" })
-			task.wait()
-			check(ps.holdLine.Text == "Hold 1.0 s." and not ps.quickHands.root.Visible, tag .. ": Quick Hands owned: its line and button gone")
-			check(ps.kinds.steal.glyphLabel.Text == "E", tag .. ": steal glyph E on keyboard")
-			audit(tag .. " steal prompt owned", root, ph, touch)
-			Prompts.showSteal({ locked = true, glyphKind = "touch" })
-			task.wait()
-			check(sb.Face.Label.Text == "CAN'T BE STOLEN", tag .. ": locked prompt text", sb.Face.Label.Text)
-			check(disabled(ph, "Prompt_steal"), tag .. ": locked prompt is greyed")
-			check(ps.padlock.Visible and ps.kinds.steal.glyphPlate.Visible, tag .. ": padlock shown")
-			check(not ps.stealInfo.Visible, tag .. ": no info line on the locked prompt")
-			local allT = {}
-			for _, o in ipairs(ph:GetDescendants()) do
-				if o:IsA("TextLabel") and shown(o, root) then
-					table.insert(allT, string.lower(o.Text))
-				end
-			end
-			check(not table.concat(allT, " "):find("polic"), tag .. ": no policy wording on the locked prompt")
-			audit(tag .. " locked prompt", root, ph, touch)
-			clearOf(tag .. " locked prompt", root, sb)
-			Prompts.hideSteal()
-			check(not sb.Visible and not ps.stealInfo.Visible, tag .. ": steal prompt hides")
-
-			local now = workspace:GetServerTimeNow()
-			Prompts.setCharges(0)
-			Prompts.setShieldInfo(2, { plotId = 2, state = "up", endsAt = now + 37, breakable = true })
-			Prompts.showBreak(2, "Player2", "touch")
-			task.wait()
-			local bb = ph:FindFirstChild("Prompt_breakShield")
-			check(bb and bb.Visible and not disabled(ph, "Prompt_breakShield"), tag .. ": break shield live")
-			check(bb.Face.Label.Text == "BREAK SHIELD R$ 39", tag .. ": break label", bb.Face.Label.Text)
-			check(ps.breakCaption.Text:find("^PLAYER2'S SHIELD  0:3%d$") ~= nil, tag .. ": caption with the shield's time", ps.breakCaption.Text)
-			check(bb.Face.TopLine ~= nil and faceColor(ph, "Prompt_breakShield") == C.shopGold, tag .. ": break button is Robux gold")
-			audit(tag .. " break prompt", root, ph, touch)
-			clearOf(tag .. " break prompt", root, bb)
-			clearOf(tag .. " break caption", root, ps.breakCaption)
-			Prompts.setCharges(1)
-			check(bb.Face.Label.Text == "BREAK SHIELD FREE x1", tag .. ": with a charge the button is free", bb.Face.Label.Text)
-			audit(tag .. " break prompt charge", root, ph, touch)
-			Prompts.setCharges(0)
-			local cases = {
-				{ { plotId = 2, state = "joining", endsAt = now + 40, breakable = false, reason = "joining" }, "Just joined" },
-				{ { plotId = 2, state = "instant", endsAt = now + 40, breakable = false, reason = "instant" }, "Instant Shield" },
-				{ { plotId = 2, state = "up", endsAt = now + 40, breakable = false, reason = "recent", brokenUntil = now + 200 }, "Broken recently, 3:20" },
-				{ { plotId = 2, state = "cooldown", readyAt = now + 40, breakable = false, reason = "down" }, "Shield is down" },
-			}
-			for _, cs in ipairs(cases) do
-				Prompts.setShieldInfo(2, cs[1])
-				check(bb.Face.Label.Text == cs[2], tag .. ": greyed reason '" .. cs[2] .. "'", bb.Face.Label.Text)
-				check(disabled(ph, "Prompt_breakShield"), tag .. ": greyed for " .. cs[2])
-				audit(tag .. " break greyed " .. cs[2], root, ph, touch)
-			end
-			Prompts.hideBreak()
-			check(not bb.Visible and not ps.breakCaption.Visible, tag .. ": break prompt hides")
 			-- the other prompts still work
 			Prompts.show("place", "touch"); Prompts.show("grab", "keyboard")
 			check(ph:FindFirstChild("Prompt_place").Visible and ph:FindFirstChild("Prompt_grab").Visible, tag .. ": M1 prompts unchanged")
+			Prompts.show("start", "gamepad")
+			audit(tag .. " prompts", root, ph, touch)
+			do -- the glyph plate is a studded surface too; three prompts exist
+				local n = 0
+				for _ in pairs(Prompts.parts().kinds) do n += 1 end
+				check(n == 3 and ph:FindFirstChild("Prompt_place") and ph:FindFirstChild("Prompt_grab") and ph:FindFirstChild("Prompt_start"), tag .. ": three prompts (place, grab, start)", n)
+			end
+			Prompts.hide("start")
 			Prompts.hide("place"); Prompts.hide("grab")
 
 			-- 6. the confirm dialog
@@ -440,27 +253,13 @@ else
 			check(Confirm.estimate(1.5) == 30, tag .. ": estimate = income x 20 (the kit's $30 for $1.50/s)")
 		end
 
-		-- one refused shield action = one toast: Toasts is the only listener of Shield.Result; wave B modules must not listen to it
-		for _, name in ipairs({ "StealAlert", "LockBoard", "Prompts", "Confirm" }) do
-			local src = Ui[name].Source
-			check(not src:find('"Shield", "Result"'), "no " .. name .. " listener on Shield.Result (Toasts is the one place)")
-		end
-		do
-			local root = setup(VPS[1])
-			Toasts.reason("joining") -- what Toasts does for one failed Shield.Result { action = 'useCharge', reason = 'joining' }
-			local n = 0
-			for _, c in ipairs(Toasts.instance():GetChildren()) do
-				if c.Name == "Toast" then n += 1 end
-			end
-			check(n == 1, "one refused shield action shows exactly one toast", tostring(n))
-		end
-		print(("ScreensB: smallest text on screen %.1f px"):format(smallest))
+		print(("ScreensB: smallest text on screen %.1f px; stud tile on %d of %d surfaces"):format(smallest, studOk, studTotal))
 	end)
 	if not ok then
 		failed += 1
 		print("ScreensB: ERROR " .. tostring(err))
 	end
 	for _, g in ipairs(StarterGui:GetChildren()) do if g.Name == "HussHud" then g:Destroy() end end
-	LockBoard.destroy(); Confirm.close()
+	Confirm.close()
 	print(("ScreensB: %d passed, %d failed"):format(passed, failed))
 end

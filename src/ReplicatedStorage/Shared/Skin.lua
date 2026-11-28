@@ -79,12 +79,13 @@ add({ "Names:table", "Tokens:table", "Models:table", "Icons:table", "Sounds:tabl
 add({ "Names.game:string", "Names.zones.1:string", "Names.creatures.z1_t1:string", "Names.hazards.1:string", "Names.bags.1:string" })
 add(list("Names.bands.", BANDS, "string"))
 add(list("Names.grades.", { "good", "perfect" }, "string"))
-add(list("Names.hudWords.", { "huss", "run", "place", "grab", "power", "cash" }, "string"))
+add(list("Names.hudWords.", { "huss", "run", "place", "grab", "power", "cash", "fight" }, "string"))
 add(list("Names.tiers.", { "1", "2", "3", "4", "5", "6" }, "string"))
 -- Tokens
 add(list("Tokens.colors.", {
-	"panelGrey", "plateBlue", "hussRed", "cashGreen", "shopGold", "shieldCyan", "alarmOrange", "flashYellow", "white",
+	"panelGrey", "plateBlue", "hussRed", "cashGreen", "shopGold", "alarmOrange", "flashYellow", "white",
 	"ink", "disabledGrey", "disabledText", "laneGrey", "kerbWhite", "arrowYellow", "padStone", "dirt", "bagRed",
+	"petCard", -- M3-F9-6 Pets screen portrait ground (added to the schema at the W3 integration)
 }, "Color3"))
 add(list("Tokens.colors.tier.", { "1", "2", "3", "4", "5", "6" }, "Color3"))
 add(list("Tokens.colors.band.", BANDS, "Color3"))
@@ -94,6 +95,12 @@ add(list("Tokens.ui.", {
 	"outlinePx", "radiusPx", "lipPx", "shadowPx", "shadowAlpha", "panelPad", "gap", "header", "buttonH", "touchMin",
 	"designW", "designH", "mouseScale", "studTilePx", "studTileMin", "studTileMax", "hussButtonPx", "hussButtonMinPx",
 	"ringStartScale", "ringThickPx", "bandInner", "bandOuter", "bandThickPx", "ringLandScale", "pipPx", "pipGap",
+	"tagH", "chipPadX", "glyphPlatePx", "studTileTransparency", "studTileQuietTransparency", "safeGapPx", "jumpPx", "jumpMarginPx",
+	"jumpGapPx", "thumbZonePx",
+	"onePopScale", "oneStarScale", "twoPopScale", "twoStarScale", "barLengthPx", "barWidthPx", "barGapPx", "barNearShade", "barMarkS", "barDropS",
+	"holdGlyphPx", "holdGlyphPulseS",
+	"iconBtnPx", "iconBtnCellW", "iconBtnLabelH", "iconBtnIconPx", "hudSlotCols", "rowH", "cardW", "cardH", "cardPortraitH", "progressH", "tabH", "badgeMinPx", "closePx",
+	"eventBannerW", "eventBannerH", "toastW",
 }, "number"))
 add(list("Tokens.stud.", { "uiTileId", "worldColorMapId", "worldNormalMapId", "worldRoughMapId" }, "id"))
 add({ "Tokens.stud.studsPerTile:number", "Tokens.stud.variantName:string", "Tokens.stud.normalFlip:boolean" })
@@ -108,6 +115,8 @@ add({
 	"Sounds.burstVoice:id", "Sounds.F_BEAT_IN_FILE.1:number", "Sounds.F_BEAT_IN_FILE.2:number", "Sounds.F_BEAT_IN_FILE.3:number",
 	"Sounds.F_LEAD:number", "Sounds.singleHuss.1:id", "Sounds.singleHuss.2:id", "Sounds.singleHuss01Gain:number",
 	"Sounds.thud.bag1:table", "Sounds.swish:id", "Sounds.sting:id", "Sounds.volumes.burst:number", "Sounds.volumes.thud:number",
+	"Sounds.m4:table", "Sounds.m4.hit_small.ids:table", "Sounds.m4.hit_small.volume:number", "Sounds.m4.hit_small.group:string", "Sounds.m4.hit_small.space:string", -- M4-05
+	"Sounds.m4.music.ids:table", "Sounds.m4.bed_hub.ids:table",
 })
 -- Effects (declared, empty at M1)
 add({ "Effects.stars:table", "Effects.cubeBurst:table" })
@@ -177,6 +186,46 @@ end
 function Skin.get(path: string): any
 	local v = walk(active, path)
 	return v
+end
+
+-- M3-F1-2 (TEAM CALL M3-R1): the resolved model row of a creature. The six modelled ids resolve to themselves (scale 1); each of the 30
+-- others (Models row standIn = true) draws its zone's modelled boss (baseId) at its own tier's height: a caller clones the base's model,
+-- calls ScaleTo(scale) and sets the clone's H attribute to heightStuds, so BossMoves (fractions of H) still fits. Names, numbers and
+-- rarity never come from here: they stay the id's own (Skin.Names, Config.Zones.POWER).
+function Skin.creature(id: string): any
+	local row = if type(id) == "string" then active.Models.creatures[id] else nil
+	if type(row) ~= "table" then
+		return nil
+	end
+	local standIn = row.standIn == true
+	local baseId = if standIn then row.baseId else id
+	local base = active.Models.creatures[baseId]
+	if standIn and (type(base) ~= "table" or base.standIn == true) then
+		return nil -- a stand-in must point at a modelled boss
+	end
+	return {
+		id = id,
+		model = row.model,
+		bodyType = row.bodyType,
+		heightStuds = row.heightStuds,
+		groups = row.groups,
+		textureId = row.textureId,
+		standIn = standIn,
+		baseId = baseId,
+		scale = if standIn then row.scale else 1,
+	}
+end
+
+-- The ids drawn as stand-ins, sorted.
+function Skin.standInIds(): { string }
+	local out = {}
+	for id, row in pairs(active.Models.creatures) do
+		if type(row) == "table" and row.standIn == true then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 function Skin.need(path: string): any

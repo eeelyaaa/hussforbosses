@@ -25,13 +25,15 @@ Rebirth.COOLDOWN_S = 5
 -- lists together name every schema key exactly once).
 --   power 0; cash = min(cash, boughtCash); strengthLevel 1; speedLevel 1; bosses and crate: only the player's own
 --   bought bosses stay (bought.buyer == userId), re-placed lowest spot first at their level with padCash 0 and
---   padStamp now, the rest of them to the crate; shieldReadyAt 0.
-Rebirth.RESET = { "power", "cash", "strengthLevel", "speedLevel", "bosses", "crate", "shieldReadyAt" }
+--   padStamp now, the rest of them to the crate.
+-- v3 (M3-FC-2): "upgrades" resets to all 1 (Schema.REBIRTH_RESET, applied by Systems/Training with its claim);
+-- "petsShown" is kept (pets are passes).
+Rebirth.RESET = { "power", "cash", "strengthLevel", "speedLevel", "bosses", "crate", "upgrades" }
 -- rebirths goes up by one; nextUid is never reset (uids stay unique for ever); purchases and starterPackGiven are
 -- kept so nothing is granted twice.
 Rebirth.KEPT = {
-	"version", "rebirths", "boughtCash", "zonesBeaten", "spinTickets", "breakerCharges", "starterPackGiven",
-	"purchases", "transferNote", "nextUid", "leftAt", "flags", "settings", "lock",
+	"version", "rebirths", "boughtCash", "zonesBeaten", "spinTickets", "starterPackGiven",
+	"purchases", "nextUid", "leftAt", "flags", "settings", "lock", "petsShown",
 }
 
 return Rebirth

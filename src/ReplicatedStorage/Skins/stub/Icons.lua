@@ -1,11 +1,14 @@
 --!strict
--- stub / Icons: the 64 keys of ui-kit board 04 (brickbrawl's Icons.lua), every id 0 (the Kit draws stand-ins).
+-- stub / Icons: the keys of brickbrawl's Icons.lua (53 of ui-kit board 04, plus the portraits), every id 0 (the Kit draws stand-ins).
 local KEYS = [[power cash punchStrength punchSpeed spinTicket heart heartLost rebirthStar
-hussGlove shop rebirth upgrade pickUp place grab steal sell swap run done settings music effects bagPanel luckySpin
-firstArrow pointerArrow bossBeaten lockShield shield shieldDown shieldBroken locked timer stealAlert hazard
+hussGlove shop rebirth upgrade pickUp place grab sell swap run done settings music effects bagPanel luckySpin
+firstArrow pointerArrow bossBeaten locked timer hazard
 nearImpossible offlineEarnings deliveryCrate zone1 zone2 zone3 zone4 zone5 zone6 autoPunch perfectAutoPunch power2x
-cash2x fastCarry longLock extraSpots quickHands ironGrip starterPack cashPackSmall cashPackMedium cashPackLarge
-cashPackHuge spin1 spin3 spin10 instantShield shieldBreaker]]
+cash2x fastCarry extraSpots starterPack cashPackSmall cashPackMedium cashPackLarge
+cashPackHuge spin1 spin3 spin10
+portraitZ1T1 portraitZ2T2 portraitZ3T3 portraitZ4T4 portraitZ5T5 portraitZ6T6
+pet_power pet_cash pet_zoom pet_brawler pet_guard pet_focus pet_vault
+pets focus vault mult event titan rareRush]]
 
 local icons = {}
 for key in string.gmatch(KEYS, "%S+") do

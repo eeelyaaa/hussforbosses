@@ -28,11 +28,10 @@ Data.STUDIO_TAKE_LOCK_ON_JOIN = true
 
 -- Sizes.
 Data.PURCHASES_KEPT = 200 -- B9: handled purchase ids kept (newest)
-Data.TRANSFER_NOTES_KEPT = 20 -- contract D: transferNote keeps the last 20 "left" notes whose boss has been resolved
--- M2-27 MF1: arrival evidence is kept by age, not count. An arrival note ({ uid, from, at }) stays this long; a "left"
--- note that still carries its boss and is older than this is taken as landed (its evidence would have expired).
-Data.ARRIVAL_KEEP_S = 60 * 86400
-Data.ARRIVAL_MAX = 500 -- a safety cap on arrival notes (oldest dropped first; ~60 bytes each)
+-- Record size (DataStore value limit 4 MB). v3 (M3-FC-2) adds upgrades (~90 bytes), petsShown (<= ~40) and an
+-- optional variant per boss (~18). The Saving check (phase d) measures a worst-case record against this warning line
+-- and fails above it; the estimate is in team/verification/m3-fc-saving.md.
+Data.RECORD_WARN_BYTES = 1000000
 
 -- Validation bounds for saved values (Session.mutate refuses a change that leaves the profile outside them).
 -- Strength and Speed caps are Config.Bag.STRENGTH_MAX / SPEED_MAX (one source).

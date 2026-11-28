@@ -1,6 +1,9 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-09: the saving checks (gate rows S14, S15; team/requirements/m2-gate.md). Data/Session, Store, Schema,
--- Migrations, Transfer, Purchases against the Studio DataStore and the stand-in memory store.
+-- Migrations, Purchases against the Studio DataStore and the stand-in memory store. (M3-F8: phase d, the transfer by
+-- uid, went with Data/Transfer; phase c now also loads a pre-removal v1 record through the real v1 -> v2 step.)
+-- (M3-FC-2: schema v3. Phase c runs v1 and v2 records through the real steps to v3 and stands in a v4; phase d checks
+-- the v3 keys: fresh record, round trip, protection and claims, the rebirth reset data, load clamps, the lock, size.)
 --
 -- Two ways to run it, holding the studio lock:
 --   EDIT MODE (installs): require(game.ServerStorage.DevSync:Clone()).run("checks/Saving.lua")
@@ -11,8 +14,10 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                                                              -- fields, content by id, autosave, shutdown
 --     require(game.ServerStorage.TmpChecksData.Saving)("b")   -- foreign lock -> temp -> background swap, load
 --                                                              -- error, failed save, receipts
---     require(game.ServerStorage.TmpChecksData.Saving)("c")   -- v1 -> v2 migration, newer record never written
---     require(game.ServerStorage.TmpChecksData.Saving)("d")   -- transfer by uid, SaveFailBetween, M6 pending
+--     require(game.ServerStorage.TmpChecksData.Saving)("c")   -- real v1 -> v3 and v2 -> v3 steps; a stand-in v4;
+--                                                              -- newer record never written
+--     require(game.ServerStorage.TmpChecksData.Saving)("d")   -- v3 keys: fresh, round trip, claims, rebirth reset,
+--                                                              -- load clamps, lock unchanged, record size
 --   Clean up in edit mode: game.ServerStorage.TmpChecksData:Destroy()
 --
 -- Every phase moves the test player to the CHECK store (Config.Data.STORE_BASE = "PlayersCheck", so the record
@@ -166,6 +171,8 @@ else
 				table.insert(p.crate, { uid = u2, creatureId = "z1_t1", level = 1 })
 				p.flags.Joined = true
 				p.settings.music = 0.5
+				p.settings.shake = false
+				p.settings.reducedMotion = true
 				p.spinTickets = 3
 			end)
 			check(okM and u1 ~= nil and u2 ~= nil and u1 ~= u2 and u1:find(tostring(uid0) .. "-", 1, true) == 1, "mutate + newUid", tostring(u1) .. " " .. tostring(u2))
@@ -178,6 +185,36 @@ else
 			check(type(rec) == "table" and type(rec.leftAt) == "number" and rec.leftAt > 0, "leftAt saved", rec and rec.leftAt)
 			T.join(P)
 			check(Session.state(P) == "live" and Schema.equal(strip(Session.get(P)), before), "rejoin gives the same profile", j(strip(Session.get(P) or {})))
+			do
+				-- M3 Feel options: settings.shake / settings.reducedMotion (booleans) survive the save and the rejoin
+				local st = (Session.get(P) :: any).settings
+				check(st.shake == false and st.reducedMotion == true and st.music == 0.5, "settings.shake = false and settings.reducedMotion = true survive leave and rejoin", j(st))
+				local _, rs = T.rawRead(uid0)
+				check(type(rs) == "table" and rs.settings.shake == false and rs.settings.reducedMotion == true, "the stored record carries both booleans", rs and j(rs.settings))
+				-- the settings handler (Session.applySettings): partial, typed, rounded, refusing bad input
+				local function cur() return (Session.get(P) :: any).settings end
+				check(Session.applySettings(P, { shake = true }) and cur().shake == true and cur().reducedMotion == true and cur().music == 0.5, "applySettings { shake = true }: only shake changes", j(cur()))
+				check(Session.applySettings(P, { reducedMotion = false, music = 0.33, effects = 0.8 }) and cur().reducedMotion == false and cur().shake == true and math.abs(cur().music - 0.35) < 1e-9 and cur().effects == 0.8, "applySettings mixed: booleans set, music rounded to 0.05 (0.33 -> 0.35)", j(cur()))
+				local snap = j(cur())
+				local bad = { { shake = 1 }, { reducedMotion = "yes" }, { shake = true, music = "loud" }, { music = 2 }, { effects = -0.1 }, {}, { other = true }, "x", 5 }
+				local refusedAll = true
+				for _, b in ipairs(bad) do
+					if Session.applySettings(P, b :: any) then refusedAll = false end
+				end
+				check(refusedAll and j(cur()) == snap, "applySettings refuses wrong types, out-of-range, empty and unknown-only messages and changes nothing", j(cur()))
+				local okV, whyV = Schema.validate(strip(Session.get(P)))
+				local rec2 = Schema.fresh()
+				rec2.settings.shake = "no"
+				local okBad = Schema.validate(rec2)
+				local rec3 = Schema.fresh()
+				rec3.settings.reducedMotion = nil
+				local okNil = Schema.validate(rec3)
+				check(okV and not okBad and not okNil and Schema.fresh().settings.shake == true and Schema.fresh().settings.reducedMotion == false, "validate: booleans required; fresh record defaults shake = true, reducedMotion = false", tostring(whyV))
+				local old = Schema.fresh()
+				old.settings = { music = 0.4, effects = 1 }
+				local rec4 = Schema.reconcile(old)
+				check(rec4.settings.shake == true and rec4.settings.reducedMotion == false and rec4.settings.music == 0.4 and Schema.validate(rec4), "a record saved before the keys loads with the defaults (reconcile)")
+			end
 			local sp = (Session.get(P) :: any).spots
 			check(sp and sp[2] and sp[2].uid == u1, "M1 spots view rebuilt from bosses", j(sp))
 
@@ -197,11 +234,11 @@ else
 			end) == false and p.boughtCash == bc, "mutate cannot write boughtCash")
 			Session.set(P, "boughtCash", 9999)
 			check(p.boughtCash == bc, "set refuses boughtCash")
-			for _, k in ipairs({ "zonesBeaten", "purchases", "nextUid", "transferNote", "starterPackGiven", "version" }) do
+			for _, k in ipairs({ "zonesBeaten", "purchases", "nextUid", "starterPackGiven", "version", "upgrades", "petsShown" }) do
 				local was = Schema.copy(p[k])
 				local okX = Session.mutate(P, function(q)
 					if type(q[k]) == "table" then
-						table.insert(q[k], if k == "zonesBeaten" then 6 elseif k == "transferNote" then { uid = "x", to = 1 } else "x")
+						table.insert(q[k], if k == "zonesBeaten" then 6 else "x")
 					elseif type(q[k]) == "boolean" then
 						q[k] = not q[k]
 					else
@@ -433,17 +470,85 @@ else
 			T.join(P)
 			check(table.find((Session.get(P) :: any).purchases, RID .. "-2") ~= nil and (Session.get(P) :: any).cash == c0 + 200, "purchases kept after rejoin")
 		elseif phase == "c" then
-			-- c1: a v1 record migrates to a stand-in v2 (one new field, one renamed key).
+			-- c0 (M3-F8, now to v3): a record saved before M3-F8 (v1, with transferNote, shieldReadyAt and
+			-- breakerCharges) loads through the real v1 -> v2 -> v3 steps: the three keys are gone, nothing owned is lost.
 			T.leave(P, "check")
-			local v1 = Schema.fresh()
-			v1.power, v1.leftAt, v1.cash = 42, 12345, 7
-			T.rawWrite(uid0, v1)
+			check(Schema.VERSION == 3 and T.migrations.steps[1] ~= nil and T.migrations.steps[2] ~= nil, "the code is v3 with v1 -> v2 and v2 -> v3 steps", Schema.VERSION)
+			local now = os.time()
+			local old = {
+				version = 1, power = 77, cash = 900, boughtCash = 100, strengthLevel = 3, speedLevel = 2, rebirths = 1,
+				bosses = {
+					{ uid = "k-1", creatureId = "z1_t2", level = 2, spot = 1, padCash = 5, padStamp = 1 },
+					{ uid = "k-gone", creatureId = "z1_t3", level = 1, spot = 2, padCash = 0, padStamp = 1 }, -- a stale copy of a boss that left
+					{ uid = "k-in", creatureId = "z2_t1", level = 4, spot = 3, padCash = 0, padStamp = 1 }, -- arrived from another player
+				},
+				crate = { { uid = "k-2", creatureId = "z1_t1", level = 1, bought = { source = "spin", buyer = uid0 } } },
+				zonesBeaten = { 1 }, spinTickets = 2, breakerCharges = 3, starterPackGiven = false,
+				purchases = { "old-receipt-1" }, nextUid = 9, leftAt = 0, shieldReadyAt = now + 50,
+				transferNote = {
+					{ uid = "k-gone", to = 555 }, -- resolved: lives with player 555 now
+					{ uid = "k-back", to = 556, server = "s", at = now, entry = { uid = "k-back", creatureId = "z3_t2", level = 6, bought = { source = "pack", buyer = uid0 } } }, -- never confirmed
+					{ uid = "k-in", from = 557, at = now }, -- arrival evidence
+				},
+				flags = { Joined = true }, settings = { music = 0.4, effects = 1 },
+			}
+			T.rawWrite(uid0, old)
+			T.join(P)
+			local p0 = Session.get(P) :: any
+			local function inList(list, uid)
+				for _, b in ipairs(list or {}) do
+					if b.uid == uid then
+						return b
+					end
+				end
+				return nil
+			end
+			check(Session.state(P) == "live" and p0.version == 3, "a pre-removal v1 record loads live as v3", Session.state(P) .. " v" .. tostring(p0 and p0.version))
+			check(p0.transferNote == nil and p0.shieldReadyAt == nil and p0.breakerCharges == nil, "transferNote, shieldReadyAt and breakerCharges are gone from the profile")
+			local back = inList(p0.crate, "k-back")
+			check(back ~= nil and back.level == 6 and back.bought and back.bought.source == "pack" and back.bought.buyer == uid0, "an unconfirmed move: the boss is back in the crate with its level and mark", j(back))
+			check(inList(p0.bosses, "k-gone") == nil and inList(p0.crate, "k-gone") == nil, "a resolved move: the stale copy is dropped (it lives in the other record)")
+			check(inList(p0.bosses, "k-in") ~= nil and inList(p0.bosses, "k-1") ~= nil and inList(p0.crate, "k-2") ~= nil, "every other boss kept where it was (spots and crate, marks)")
+			check(p0.power == 77 and p0.cash == 900 and p0.boughtCash == 100 and p0.spinTickets == 2 and p0.rebirths == 1 and p0.nextUid == 9
+				and table.find(p0.purchases, "old-receipt-1") ~= nil and p0.settings.music == 0.4 and p0.flags.Joined == true, "numbers, tickets, purchases, uids, flags and settings kept")
+			check(p0.settings.shake == true and p0.settings.reducedMotion == false, "v1 record: settings.shake = true and settings.reducedMotion = false filled", j(p0.settings))
+			check(Schema.equal(p0.upgrades, Schema.defaultUpgrades()) and type(p0.petsShown) == "table" and #p0.petsShown == 0, "v1 record: upgrades all at level 1, petsShown empty", j({ u = p0.upgrades, ps = p0.petsShown }))
+			local _, w0 = T.rawRead(uid0)
+			check(type(w0) == "table" and w0.version == 3 and w0.transferNote == nil and w0.breakerCharges == nil and w0.shieldReadyAt == nil and inList(w0.crate, "k-back") ~= nil and type(w0.upgrades) == "table", "the migrated record is written back as v3 in the load", w0 and w0.version)
+			local recOk, recWhy = Schema.validate(w0)
+			check(recOk, "the written record passes the v3 schema", recWhy)
+			T.leave(P, "check")
+			-- c1: the real v2 -> v3 step on an M2/M3-F8 shaped record (no upgrades, no petsShown).
+			local v2 = Schema.fresh()
+			v2.version, v2.upgrades, v2.petsShown = 2, nil, nil
+			v2.power, v2.cash, v2.boughtCash, v2.strengthLevel, v2.speedLevel, v2.rebirths, v2.leftAt = 4321, 650, 50, 7, 4, 2, 12345
+			v2.bosses = { { uid = "v2-1", creatureId = "z4_t5", level = 9, spot = 4, padCash = 33, padStamp = 77, bought = { source = "spin", buyer = uid0 } } }
+			v2.crate = { { uid = "v2-2", creatureId = "z2_t6", level = 3 } }
+			v2.zonesBeaten, v2.purchases, v2.nextUid = { 1, 2, 3, 4 }, { "v2-receipt" }, 3
+			T.rawWrite(uid0, v2)
+			T.join(P)
+			local p1 = Session.get(P) :: any
+			check(Session.state(P) == "live" and p1.version == 3, "a v2 record loads live as v3", Session.state(P) .. " v" .. tostring(p1 and p1.version))
+			check(Schema.equal(p1.upgrades, Schema.defaultUpgrades()) and #p1.petsShown == 0, "v2 -> v3: upgrades all at level 1, petsShown empty", j({ u = p1.upgrades, ps = p1.petsShown }))
+			local b1 = inList(p1.bosses, "v2-1")
+			check(p1.power == 4321 and p1.cash == 650 and p1.boughtCash == 50 and p1.strengthLevel == 7 and p1.speedLevel == 4 and p1.rebirths == 2
+				and b1 and b1.level == 9 and b1.spot == 4 and b1.padCash == 33 and b1.bought and b1.bought.source == "spin" and b1.variant == nil
+				and inList(p1.crate, "v2-2") ~= nil and #p1.zonesBeaten == 4 and table.find(p1.purchases, "v2-receipt") ~= nil and p1.nextUid == 3,
+				"v2 -> v3: every v2 value kept (levels, bosses, marks, zones, purchases, uids)", j(strip(p1)))
+			local _, w1 = T.rawRead(uid0)
+			local okW1, whyW1 = Schema.validate(w1)
+			check(w1 and w1.version == 3 and okW1 and w1.lock and w1.lock.server == T.serverId, "v2 -> v3 written back in the load's one write, with the lock, valid", whyW1)
+			T.leave(P, "check")
+			-- c2: a v3 record migrates to a stand-in v4 (one new field, one renamed key).
+			local v3 = Schema.fresh()
+			v3.power, v3.leftAt, v3.cash = 42, 12345, 7
+			T.rawWrite(uid0, v3)
 			local savedDefaults = Schema.copy(Schema.DEFAULTS)
-			Schema.VERSION = 2
+			Schema.VERSION = 4
 			Schema.DEFAULTS.testField = 0
 			Schema.DEFAULTS.leftAtV2 = 0
 			Schema.DEFAULTS.leftAt = nil
-			T.migrations.steps[1] = function(r)
+			T.migrations.steps[3] = function(r)
 				r.testField = 7
 				r.leftAtV2 = r.leftAt
 				r.leftAt = nil
@@ -452,30 +557,30 @@ else
 			local okRun = pcall(function()
 				T.join(P)
 				local p = Session.get(P) :: any
-				check(Session.state(P) == "live" and p.version == 2 and p.testField == 7 and p.leftAtV2 == 12345 and p.leftAt == nil and p.power == 42, "v1 -> v2 on load: new field, renamed key, data kept", j({ v = p.version, t = p.testField, l2 = p.leftAtV2, l = p.leftAt, pw = p.power }))
+				check(Session.state(P) == "live" and p.version == 4 and p.testField == 7 and p.leftAtV2 == 12345 and p.leftAt == nil and p.power == 42, "v3 -> v4 on load: new field, renamed key, data kept", j({ v = p.version, t = p.testField, l2 = p.leftAtV2, l = p.leftAt, pw = p.power }))
 				local _, r = T.rawRead(uid0)
-				check(r.version == 2 and r.testField == 7 and r.leftAtV2 == 12345 and r.leftAt == nil, "migrated record written back in the load", j({ v = r.version, t = r.testField }))
+				check(r.version == 4 and r.testField == 7 and r.leftAtV2 == 12345 and r.leftAt == nil, "migrated record written back in the load", j({ v = r.version, t = r.testField }))
 				T.leave(P, "check")
 			end)
-			-- c2: back to v1 code: the newer record is never loaded and never written (M2-02 M10).
-			Schema.VERSION = 1
+			-- c3: back to v3 code: the newer record is never loaded and never written (M2-02 M10).
+			Schema.VERSION = 3
 			for k in pairs(Schema.DEFAULTS) do
 				Schema.DEFAULTS[k] = nil
 			end
 			for k, v in pairs(savedDefaults) do
 				Schema.DEFAULTS[k] = v
 			end
-			T.migrations.steps[1] = nil
-			check(okRun, "v2 run without error")
-			local _, rv2 = T.rawRead(uid0)
+			T.migrations.steps[3] = nil
+			check(okRun, "v4 run without error")
+			local _, rv4 = T.rawRead(uid0)
 			T.join(P)
 			check(Session.state(P) == "temp" and not Session.isSaving(P), "older code: newer record gives a temp profile", Session.state(P))
 			Session.set(P, "power", 1)
 			Session.save(P, "check")
 			T.leave(P, "check")
-			local _, rv2b = T.rawRead(uid0)
-			check(Schema.equal(rv2, rv2b) and rv2b.version == 2, "newer record never written by older code")
-			-- c3: a missing step fails the load safely (temp, record untouched).
+			local _, rv4b = T.rawRead(uid0)
+			check(Schema.equal(rv4, rv4b) and rv4b.version == 4, "newer record never written by older code")
+			-- c4: a missing step fails the load safely (temp, record untouched).
 			T.rawWrite(uid0, (function()
 				local r = Schema.fresh()
 				r.version = 0
@@ -486,252 +591,172 @@ else
 			T.leave(P, "check")
 			T.rawRemove(uid0)
 			T.join(P)
-			check(Session.state(P) == "live" and (Session.get(P) :: any).version == 1, "fresh v1 record after the test")
+			check(Session.state(P) == "live" and (Session.get(P) :: any).version == 3, "fresh v3 record after the test")
 		elseif phase == "d" then
-			-- d: the transfer (steal) by uid, real player P (check store) and stand-in S (memory store).
-			local sid = -2
-			-- Stand-in uids restart each session (fresh memory store), so the last run's bosses and notes in P's check
-			-- record would collide: start P from an empty check record.
+			-- M3-FC-2: the v3 keys (m3-feedback-contract.md section 0).
+			local Ids = require(ReplicatedStorage.Shared.Ids) :: any
+			local function idList(t: any): { string }
+				local out = {}
+				if type(t) ~= "table" then
+					return out
+				end
+				for k, v in pairs(t) do
+					table.insert(out, if type(k) == "string" then k else v) -- a map keyed by id, or an array of ids
+				end
+				table.sort(out)
+				return out
+			end
+			local pets, variants, tracks = idList(Ids.PETS), idList(Ids.VARIANTS), Schema.tracks()
+			local fmax = Schema.followMax()
+			check(#tracks == 7 and #pets >= 4 and #variants >= 1 and fmax == 3, "contract ids present: 7 tracks, pets, variants, FOLLOW_MAX 3", j({ t = tracks, p = pets, v = variants, f = fmax }))
+			-- d1: a fresh record.
 			T.leave(P, "check")
 			T.rawRemove(uid0)
 			T.join(P)
-			local S = Session.standIn(sid)
-			check(Session.state(S) == "live", "stand-in loaded from the memory store", Session.state(S))
-			check(T.session(S).store.kind == "memory", "stand-in never touches a DataStore (S9)")
-			local function count(uid: string): (number, number)
-				local _, rp = T.rawRead(uid0)
-				local _, rs = Store.forUser(sid):read(Store.key(sid))
-				local live = hasUid(Session.get(P), uid) + hasUid(Session.get(S), uid)
-				return hasUid(rp, uid) + hasUid(rs, uid), live
+			local p = Session.get(P) :: any
+			local allOne = true
+			for _, k in ipairs(tracks) do
+				allOne = allOne and p.upgrades[k] == 1
 			end
-			local function placeSpot(spot: number)
-				return function(prof, e)
-					e.spot = spot
-					e.padCash, e.padStamp = 0, workspace:GetServerTimeNow()
-					table.insert(prof.bosses, e)
-				end
+			check(Session.state(P) == "live" and p.version == 3 and allOne and #p.petsShown == 0, "fresh record: v3, every track at 1, petsShown empty", j({ v = p.version, u = p.upgrades, ps = p.petsShown }))
+			local _, rF = T.rawRead(uid0)
+			check(rF and rF.version == 3 and Schema.equal(rF.upgrades, p.upgrades) and type(rF.petsShown) == "table" and Schema.validate(rF), "fresh record written as v3 and valid")
+			-- d2: round trip of every new field through leave and rejoin.
+			local trainTok, petTok = Session.claim("Training"), Session.claim("Pets")
+			local want = {}
+			for i, k in ipairs(tracks) do
+				want[k] = math.min(1 + i, Schema.trackMax(k))
 			end
-			-- d1: plain transfer S -> P.
-			local uA = Session.newUid(S) :: string
-			Session.mutate(S, function(q)
-				table.insert(q.bosses, { uid = uA, creatureId = "z2_t3", level = 4, spot = 3, padCash = 5, padStamp = 0 })
-			end)
-			Session.save(S, "check")
-			local okT = Session.transfer(uA, S, P, placeSpot(5))
-			local rep = TestHooks.reports.transfer or {}
-			local nRec, nLive = count(uA)
-			check(okT and rep.owner == "ok" and rep.thief == "ok" and rep.pending == false, "transfer: owner then thief written", j(rep))
-			check(nRec == 1 and nLive == 1 and hasUid(Session.get(P), uA) == 1, "transfer: uid in exactly one record and one profile", nRec .. "/" .. nLive)
-			local noteOk = false
-			for _, n in ipairs((Session.get(S) :: any).transferNote) do
-				noteOk = noteOk or (n.uid == uA and n.to == uid0)
+			want[tracks[1]] = Schema.trackMax(tracks[1]) -- one track at its max
+			local shown = { pets[2], pets[1], pets[3] }
+			local uA, uB = Session.newUid(P), Session.newUid(P)
+			check(Session.mutate(P, function(q)
+				q.upgrades = Schema.copy(want)
+			end, trainTok), "Training claim writes upgrades")
+			check(Session.mutate(P, function(q)
+				q.petsShown = Schema.copy(shown)
+			end, petTok), "Pets claim writes petsShown (order kept)")
+			check(Session.mutate(P, function(q)
+				table.insert(q.bosses, { uid = uA, creatureId = "z3_t5", level = 2, spot = 1, padCash = 0, padStamp = 1, variant = variants[1] })
+				table.insert(q.crate, { uid = uB, creatureId = "z2_t4", level = 1, variant = variants[1] })
+			end), "a boss and a crate entry with a variant (plain mutate)")
+			local before = strip(Session.get(P))
+			check(T.leave(P, "check") == "saved", "leave saved")
+			local _, rR = T.rawRead(uid0)
+			check(rR and Schema.equal(rR.upgrades, want) and Schema.equal(rR.petsShown, shown), "record holds upgrades and petsShown as set", j({ u = rR and rR.upgrades, ps = rR and rR.petsShown }))
+			check(rR and rR.bosses[1] and rR.bosses[1].variant == variants[1] and rR.crate[1] and rR.crate[1].variant == variants[1], "record holds the variant on the boss and the crate entry")
+			T.join(P)
+			check(Session.state(P) == "live" and Schema.equal(strip(Session.get(P)), before), "rejoin gives the same v3 profile", j(strip(Session.get(P) or {})))
+			check((Session.get(P) :: any).spots[1] and (Session.get(P) :: any).spots[1].variant == variants[1], "the M1 spots view carries the variant")
+			-- d3: protection and validation of the v3 keys.
+			p = Session.get(P) :: any
+			local u0, ps0 = Schema.copy(p.upgrades), Schema.copy(p.petsShown)
+			local function refused(fn, tok, what)
+				local ok = Session.mutate(P, fn, tok)
+				check(ok == false and Schema.equal(p.upgrades, u0) and Schema.equal(p.petsShown, ps0), what)
 			end
-			check(noteOk, "owner got transferNote { uid, to }")
-			check(Session.transfer(uA, S, P, placeSpot(6)) == false, "transfer of a uid the owner no longer has: refused")
-			-- d2: forced error between the two writes (SaveFailBetween), then both reload.
-			local uB = Session.newUid(P) :: string
-			Session.mutate(P, function(q)
-				table.insert(q.crate, { uid = uB, creatureId = "z3_t2", level = 2 })
-			end)
-			Session.save(P, "check")
-			workspace:SetAttribute("HFB_SaveFailBetween", true)
-			local okB = Session.transfer(uB, P, S, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
-			local repB = TestHooks.reports.transfer or {}
-			check(okB and repB.owner == "ok" and tostring(repB.thief):find("SaveFailBetween", 1, true) ~= nil, "SaveFailBetween: error between the writes", j(repB))
-			check(workspace:GetAttribute("HFB_SaveFailBetween") == nil, "SaveFailBetween is one-shot (cleared)")
+			refused(function(q) q.upgrades[tracks[2]] = 1 end, nil, "plain mutate cannot write upgrades")
+			refused(function(q) q.petsShown = {} end, nil, "plain mutate cannot write petsShown")
+			refused(function(q) q.upgrades[tracks[2]] = 1 end, petTok, "the Pets claim cannot write upgrades")
+			refused(function(q) q.petsShown = {} end, trainTok, "the Training claim cannot write petsShown")
+			Session.set(P, "upgrades", Schema.defaultUpgrades())
+			check(Schema.equal(p.upgrades, u0), "set refuses upgrades")
+			refused(function(q) q.upgrades[tracks[2]] = Schema.trackMax(tracks[2]) + 1 end, trainTok, "a level above the track's max refused")
+			refused(function(q) q.upgrades[tracks[2]] = 0 end, trainTok, "level 0 refused")
+			refused(function(q) q.upgrades[tracks[2]] = 1.5 end, trainTok, "a fractional level refused")
+			refused(function(q) q.upgrades[tracks[2]] = 0 / 0 end, trainTok, "a NaN level refused")
+			refused(function(q) q.upgrades.luck = 1 end, trainTok, "a key that is not a track refused")
+			refused(function(q) q.upgrades[tracks[2]] = nil end, trainTok, "a missing track refused")
+			refused(function(q) q.petsShown = { pets[1], pets[2], pets[3], pets[4] } end, petTok, "more than FOLLOW_MAX pets shown refused")
+			refused(function(q) q.petsShown = { pets[1], pets[1] } end, petTok, "a repeated pet refused")
+			refused(function(q) q.petsShown = { "pet_unicorn" } end, petTok, "an unknown pet id refused")
+			check(Session.mutate(P, function(q) q.bosses[1].variant = "golden" end) == false and p.bosses[1].variant == variants[1], "an unknown variant refused")
+			-- d4: the rebirth reset as data.
+			local c = Schema.copy(p)
+			Schema.rebirthReset(c)
+			check(Schema.equal(c.upgrades, Schema.defaultUpgrades()) and Schema.equal(c.petsShown, p.petsShown) and c.power == p.power, "Schema.rebirthReset: upgrades back to 1, petsShown and the rest untouched")
+			check(table.find(Config.Rebirth.RESET, "upgrades") ~= nil and table.find(Config.Rebirth.KEPT, "petsShown") ~= nil and table.find(Schema.REBIRTH_RESET, "upgrades") ~= nil, "Config.Rebirth: RESET has upgrades, KEPT has petsShown")
+			check(Session.mutate(P, Schema.rebirthReset, trainTok) and Schema.equal(p.upgrades, Schema.defaultUpgrades()) and Schema.equal(p.petsShown, ps0), "Training applies the reset with its claim in one mutate")
+			-- d5: clamps on corrupted v3 values at load (the record is repaired, nothing else lost).
 			T.leave(P, "check")
-			Session.removeStandIn(S)
-			local nB = count(uB)
-			check(nB == 1, "after the forced error and both reloads: uid in exactly one record", nB)
+			local bad = Schema.fresh()
+			bad.power, bad.cash = 555, 66
+			bad.upgrades = {}
+			bad.upgrades[tracks[1]] = 999
+			bad.upgrades[tracks[2]] = -3
+			bad.upgrades[tracks[3]] = 2.7
+			bad.upgrades[tracks[4]] = "x"
+			bad.upgrades[tracks[6]] = 2
+			bad.upgrades.luck = 5 -- tracks[5] and tracks[7] missing
+			bad.petsShown = { pets[1], pets[1], "pet_unicorn", 42, pets[2], pets[3], pets[4] }
+			bad.bosses = { { uid = "cl-1", creatureId = "z1_t3", level = 2, spot = 1, padCash = 4, padStamp = 1, variant = "golden" } }
+			bad.crate = { { uid = "cl-2", creatureId = "z1_t2", level = 1, variant = variants[1] } }
+			T.rawWrite(uid0, bad)
 			T.join(P)
-			S = Session.standIn(sid)
-			local _, nBl = count(uB)
-			check(nBl == 1 and hasUid(Session.get(S), uB) == 1, "after rejoin: uid in exactly one profile (the thief's)", nBl)
-			-- d3 (M2-02 M6): the owner's write fails: the thief's writes leave the uid out until it succeeds.
-			Config.Data.WRITE_TRIES = 1
-			Store.failNext(Store.key(sid), 1)
-			local okC = Session.transfer(uB, S, P, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
-			local repC = TestHooks.reports.transfer or {}
-			check(okC and repC.owner == "error" and repC.pending == true, "owner write failed: uid pending in the thief", j(repC))
-			Session.save(P, "check")
-			local _, rp3 = T.rawRead(uid0)
-			local _, rs3 = Store.forUser(sid):read(Store.key(sid))
-			check(hasUid(rp3, uB) == 0 and hasUid(rs3, uB) == 1, "thief's save leaves the pending uid out; the owner's record still has it")
-			Session.save(S, "check") -- the owner's next write succeeds -> the mark clears -> the thief is written
-			waitFor(function()
-				local _, r = T.rawRead(uid0)
-				return hasUid(r, uB) == 1
-			end, 8)
-			local nC = count(uB)
-			local _, rs4 = Store.forUser(sid):read(Store.key(sid))
-			check(nC == 1 and hasUid(rs4, uB) == 0, "owner write succeeded: the thief's record now has it, the owner's not", nC)
-			-- d4: stolen back: the old note does not drop it on the next load.
-			local okD = Session.transfer(uB, P, S, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
-			local hadNote = false
-			for _, n in ipairs((Session.get(S) :: any).transferNote) do
-				hadNote = hadNote or (n.uid == uB and n.to ~= nil) -- the arrival note ({ uid, from }) is expected
-			end
-			check(okD and not hadNote, "stolen back: the owner's old note for the uid is removed")
-			Session.removeStandIn(S)
-			S = Session.standIn(sid)
-			check(hasUid(Session.get(S), uB) == 1 and count(uB) == 1, "stolen back: kept after reload")
-			-- d5: the thief leaves while the uid is pending and the owner's write keeps failing: back to the owner.
-			Store.failNext(Store.key(sid), 2)
-			Session.transfer(uB, S, P, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
+			p = Session.get(P) :: any
+			local u = p and p.upgrades or {}
+			local m3 = math.min(2, Schema.trackMax(tracks[3]))
+			check(Session.state(P) == "live" and u[tracks[1]] == Schema.trackMax(tracks[1]) and u[tracks[2]] == 1 and u[tracks[3]] == m3 and u[tracks[4]] == 1
+				and u[tracks[5]] == 1 and u[tracks[6]] == math.min(2, Schema.trackMax(tracks[6])) and u[tracks[7]] == 1 and u.luck == nil,
+				"clamped: above max -> max, below 1 -> 1, fraction floored, non-number and missing -> 1, unknown key dropped", j(u))
+			check(Schema.equal(p.petsShown, { pets[1], pets[2], pets[3] }), "petsShown: repeat, unknown, non-string dropped; first 3 kept", j(p.petsShown))
+			check(#p.bosses == 1 and p.bosses[1].uid == "cl-1" and p.bosses[1].variant == nil and p.crate[1].variant == variants[1], "an unknown variant dropped, the boss kept; a valid one kept")
+			check(p.power == 555 and p.cash == 66, "the rest of the record unchanged")
+			local _, rC = T.rawRead(uid0)
+			local okC, whyC = Schema.validate(rC)
+			check(okC and rC.lock and rC.lock.server == T.serverId and Schema.equal(rC.upgrades, p.upgrades), "the repaired record is written back in the load, valid, locked", whyC)
 			T.leave(P, "check")
-			check(hasUid(Session.get(S), uB) == 1, "thief left before the owner's write: boss back in the owner's profile")
-			Session.save(S, "check")
-			check(count(uB) == 1, "and in exactly one record")
+			local notT = Schema.fresh()
+			notT.upgrades, notT.petsShown = "broken", 7
+			T.rawWrite(uid0, notT)
 			T.join(P)
-			local _, l5 = count(uB)
-			check(l5 == 1, "after rejoin: exactly one profile", l5)
-			-- d6: a CRASH between the owner's write and the thief's (M2-15 follow-up): the owner's note carries the
-			-- boss; the owner's next load reads the thief's record and brings it back. Owner S (stand-in), thief P.
-			Config.Data.WRITE_TRIES = 3
-			local uC = Session.newUid(S) :: string
-			Session.mutate(S, function(q)
-				table.insert(q.bosses, { uid = uC, creatureId = "z4_t2", level = 3, spot = 9, padCash = 0, padStamp = 0 })
-			end)
-			Session.save(S, "check")
-			workspace:SetAttribute("HFB_SaveFailBetween", true)
-			Session.transfer(uC, S, P, placeSpot(11))
-			local repD = TestHooks.reports.transfer or {}
-			local movedBy = T.serverId
-			T.crash({ P, S }) -- no more writes, no releases
-			local _, rsC = Store.forUser(sid):read(Store.key(sid))
-			local noteEntry = false
-			for _, n in ipairs(rsC.transferNote or {}) do
-				noteEntry = noteEntry or (n.uid == uC and n.to == uid0 and type(n.entry) == "table" and n.server == movedBy)
-			end
-			local rawC = count(uC)
-			check(repD.owner == "ok" and tostring(repD.thief):find("SaveFailBetween", 1, true) ~= nil and rawC == 0 and noteEntry, "crash after the owner's write: no record holds the boss, the owner's note carries it", rawC)
-			Config.Data.LOCK_LEASE_S = 2 -- the crashed server's locks go stale (a new server would see them stale after the lease)
-			task.wait(3)
-			S = Session.standIn(sid) -- the owner loads first: the thief's record lacks it and no live session can write it
-			check(hasUid(Session.get(S), uC) == 1, "owner's load brought the boss back from its note", Session.state(S))
-			T.join(P)
-			local nCrash, lCrash = count(uC)
-			check(nCrash == 1 and lCrash == 1, "after the crash and both loads: exactly one record and one profile", nCrash .. "/" .. lCrash)
-			-- d7: the same crash, the thief loads first; then the owner.
-			workspace:SetAttribute("HFB_SaveFailBetween", true)
-			Session.transfer(uC, S, P, placeSpot(12))
-			T.crash({ P, S })
-			task.wait(3)
-			T.join(P)
-			S = Session.standIn(sid)
-			local nC7, lC7 = count(uC)
-			check(nC7 == 1 and lC7 == 1 and hasUid(Session.get(S), uC) == 1, "thief loads first: still exactly one (the owner's)", nC7 .. "/" .. lC7)
-			-- d8: crash after both writes landed: the owner's load drops its note, the boss stays with the thief.
-			Session.transfer(uC, S, P, placeSpot(12))
-			T.crash({ P, S })
-			task.wait(3)
-			S = Session.standIn(sid)
-			T.join(P)
-			local nC8, lC8 = count(uC)
-			check(nC8 == 1 and lC8 == 1 and hasUid(Session.get(P), uC) == 1, "crash after both writes: exactly one (the thief's)", nC8 .. "/" .. lC8)
-			-- d9: owner rejoins in the server that made the move while the thief's write is still pending: undecided, not restored.
-			workspace:SetAttribute("HFB_SaveFailBetween", true)
-			Config.Data.LOCK_LEASE_S = SAVED.LOCK_LEASE_S
-			Session.transfer(uC, P, S, function(prof, e)
-				table.insert(prof.crate, e)
-			end) -- owner P written, thief S not
+			p = Session.get(P) :: any
+			check(Session.state(P) == "live" and Schema.equal(p.upgrades, Schema.defaultUpgrades()) and #p.petsShown == 0, "non-table upgrades and petsShown -> defaults", j({ u = p and p.upgrades, ps = p and p.petsShown }))
 			T.leave(P, "check")
-			-- S (thief) is live in this server: P's load must not restore the boss
+			-- d6: a bad v2 key still refuses the load (clamps are for v3 keys only): temp, record untouched.
+			local badOld = Schema.fresh()
+			badOld.strengthLevel = 99
+			T.rawWrite(uid0, badOld)
 			T.join(P)
-			check(hasUid(Session.get(P), uC) == 0 and hasUid(Session.get(S), uC) == 1, "owner rejoins while the thief's write is pending: not restored (no copy)")
-			Session.save(S, "check")
-			local n9 = count(uC)
-			check(n9 == 1, "after the thief's write: exactly one record", n9)
+			local _, rO = T.rawRead(uid0)
+			check(Session.state(P) == "temp" and rO.strengthLevel == 99 and rO.lock == nil, "an invalid v2 key: temp profile, record untouched", Session.state(P))
 			T.leave(P, "check")
+			-- d7: the session lock is unchanged on a v3 record.
+			T.rawRemove(uid0)
 			T.join(P)
-			local n9b, l9b = count(uC)
-			check(n9b == 1 and l9b == 1, "owner's next load drops its resolved note: still one", n9b .. "/" .. l9b)
-			workspace:SetAttribute("HFB_SaveFailBetween", nil)
-			-- M2-27 MF1: a thief who sells the boss and then takes 21 more must not make the victim's load restore it.
-			local function noteOf(prof: any, uid: string): any
-				for _, n in ipairs(prof and prof.transferNote or {}) do
-					if n.uid == uid and n.to ~= nil then
-						return n
-					end
-				end
-				return nil
+			local _, rL = T.rawRead(uid0)
+			check(rL and rL.lock and rL.lock.server == T.serverId and rL.version == 3, "v3 load took the lock as this server")
+			local stB = T.tryLoad(uid0, "second-server-guid")
+			local _, rL2 = T.rawRead(uid0)
+			check(stB == "locked" and Schema.equal(rL, rL2), "a second session is refused and writes nothing", stB)
+			-- d8: record size, worst case against Config.Data.RECORD_WARN_BYTES (DataStore limit 4 MB).
+			local big = Schema.fresh()
+			for i = 1, Config.Data.LIMITS.spots do
+				table.insert(big.bosses, { uid = uid0 .. "-" .. (100000 + i), creatureId = "z6_t6", level = Config.Data.LIMITS.bossLevelMax, spot = i, padCash = 1.2345678901234e15, padStamp = 1.7e9 + 0.123456, bought = { source = "spin", buyer = uid0 }, variant = variants[1] })
 			end
-			local function stealMany(from: any, k: number)
-				for _ = 1, k do
-					local u = Session.newUid(from) :: string
-					Session.mutate(from, function(q)
-						table.insert(q.crate, { uid = u, creatureId = "z1_t3", level = 1 })
-					end)
-					Session.transfer(u, from, P, function(prof, e)
-						table.insert(prof.crate, e)
-					end)
-				end
+			for i = 1, 500 do
+				table.insert(big.crate, { uid = uid0 .. "-" .. (200000 + i), creatureId = "z6_t6", level = Config.Data.LIMITS.bossLevelMax, bought = { source = "pack", buyer = uid0 }, variant = variants[1] })
 			end
-			local function sell(uid: string)
-				Session.mutate(P, function(q)
-					for _, list in ipairs({ q.bosses, q.crate }) do
-						for i = #list, 1, -1 do
-							if list[i].uid == uid then
-								table.remove(list, i)
-							end
-						end
-					end
-				end)
-				Session.save(P, "check")
+			for i = 1, Config.Data.PURCHASES_KEPT do
+				table.insert(big.purchases, HttpService:GenerateGUID(false))
 			end
-			-- d10: both stay: the thief's write clears the owner's live note at once.
-			local uE = Session.newUid(S) :: string
-			Session.mutate(S, function(q)
-				table.insert(q.crate, { uid = uE, creatureId = "z5_t1", level = 2 })
-			end)
-			Session.transfer(uE, S, P, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
-			local nE = noteOf(Session.get(S), uE)
-			check(nE ~= nil and nE.entry == nil, "thief's write landed: the owner's live note no longer carries the boss")
-			waitFor(function()
-				local _, r = Store.forUser(sid):read(Store.key(sid))
-				local n = noteOf(r, uE)
-				return n ~= nil and n.entry == nil
-			end, 6)
-			local _, rsE = Store.forUser(sid):read(Store.key(sid))
-			check(noteOf(rsE, uE) ~= nil and noteOf(rsE, uE).entry == nil, "and the owner's record has the resolved note")
-			sell(uE)
-			stealMany(S, 21)
-			Session.removeStandIn(S)
-			S = Session.standIn(sid)
-			check(hasUid(Session.get(S), uE) == 0 and count(uE) == 0, "sold, then 21 more steals, victim reloads: not restored (no duplicate)", count(uE))
-			-- d11: the owner leaves before the thief's write (its record keeps the entry); the thief writes, sells, 21 more.
-			local uF = Session.newUid(S) :: string
-			Session.mutate(S, function(q)
-				table.insert(q.crate, { uid = uF, creatureId = "z5_t2", level = 2 })
-			end)
-			Session.save(S, "check")
-			workspace:SetAttribute("HFB_SaveFailBetween", true)
-			Session.transfer(uF, S, P, function(prof, e)
-				table.insert(prof.crate, e)
-			end)
-			Session.removeStandIn(S) -- the owner leaves; its record keeps the note with the boss
-			local _, rsF = Store.forUser(sid):read(Store.key(sid))
-			check(noteOf(rsF, uF) ~= nil and noteOf(rsF, uF).entry ~= nil, "owner left before the thief's write: its record note still carries the boss")
-			Session.save(P, "check") -- the boss lands in the thief's record (with its arrival note)
-			sell(uF)
-			local S2 = Session.standIn(-3)
-			stealMany(S2, 21)
-			Session.removeStandIn(S2)
-			S = Session.standIn(sid)
-			check(hasUid(Session.get(S), uF) == 0 and count(uF) == 0, "owner away, thief sold it and took 21 more, owner reloads: not restored (arrival kept by age)", count(uF))
-			local nF = noteOf(Session.get(S), uF)
-			check(nF ~= nil and nF.entry == nil, "the owner's note is resolved on that load")
-			Session.removeStandIn(S)
+			for i = 1, 40 do
+				big.flags["Flag" .. i .. "_long_name_x"] = true
+			end
+			for _, k in ipairs(tracks) do
+				big.upgrades[k] = Schema.trackMax(k)
+			end
+			big.petsShown = { pets[1], pets[2], pets[3] }
+			big.power, big.cash, big.boughtCash = 1.2345678901234e30, 9.87654321e25, 1.234e20
+			big.lock = { server = HttpService:GenerateGUID(false), stamp = os.time() }
+			local okBig = Schema.validate(big)
+			local bytes = #HttpService:JSONEncode(big)
+			local typical = #HttpService:JSONEncode(rL)
+			check(okBig and bytes < Config.Data.RECORD_WARN_BYTES and bytes < 4194304, ("worst case (17 bosses, 500 crate, 200 receipts, 40 flags): %d bytes; typical fresh: %d bytes"):format(bytes, typical), bytes)
+			T.leave(P, "check")
+			T.rawRemove(uid0)
+			T.join(P)
+			check(Session.state(P) == "live" and (Session.get(P) :: any).version == 3, "fresh v3 record after the test")
 		elseif phase ~= nil then
 			check(false, "unknown phase " .. tostring(phase))
 		end

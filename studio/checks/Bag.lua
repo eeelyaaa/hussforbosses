@@ -3,12 +3,11 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- (gate rows S2, S3; brief systems 2, 3; m2-contract.md C "Bag" and "Punch.Report with auto"). PLAY MODE, one call
 -- per phase, installed into ServerStorage.TmpChecks next to CheckLib:
 --   { phase = "a" }  costs (30 / 10 levels, the brief's tables and totals), buying through the handlers (cash, cap,
---                    place, one level per call, cash taken by the server), the bag tier attribute, Bag.State costs
+--                    anywhere: no pad rule since the 2026-11-28 fix-up, one level per call, cash taken by the server), the bag tier attribute, Bag.State costs
 --                    (nil at the cap), Punch.Schedule resent on a Speed buy, the funnel marks, Power untouched (S3).
---   { phase = "b" }  Auto Punch: toggles need the pass (PassOwned hook), auto Good = 1+1+2, Perfect only with Perfect
---                    Auto Punch (also alone, the web buyer), untimed/miss auto refused, off the pad refused, one burst
---                    per ring (B20: a second auto or a hand tap during the auto burst refused 'busy'), the rebirth and
---                    2x Power multipliers through Bag.value.
+--   { phase = "b" }  Auto Punch toggles need the pass (PassOwned hook), Perfect Auto Punch alone (the web buyer), Bag.State
+--                    flags, the rebirth and 2x Power multipliers through Bag.value on the release grades. The auto burst
+--                    rules of the ring era moved to Huss/d, d2 (M4 integration, TEAM CALL M4-INT-1).
 --   { phase = "c" }  Power a second for M2-26: auto Good and auto Perfect at Speed 1 and Speed 10, 6 cycles each.
 -- Forged reports go through Punch.report with the real client's reports held off (L.muteClient), as Punch2.
 local ARGS = ...
@@ -86,18 +85,13 @@ local function phaseA()
 	Bag.buyStrength(p, {})
 	pr = L.prof(ctx)
 	L.check(ctx, "S2 one BuyStrength = one level (cash 1,000,000 -> level 3, cash 999,600)", pr.strengthLevel == 3 and pr.cash == 1e6 - 400, s(pr.cash))
-	-- range
-	L.tp(ctx, L.onPart(ctx, plot.BagPad, 16, 0))
+	-- anywhere (fix-up TEAM CALL 2026-11-28: the Upgrades screen buys Strength and Speed with no pad rule)
+	L.tp(ctx, L.onPart(ctx, plot.BagPad, 110, 0))
 	task.wait(0.15)
 	local before = pr.cash
 	Bag.buyStrength(p, {})
 	r = res()
-	L.check(ctx, "S2 BuyStrength 16 studs from the bag pad (range 14) refused 'place', nothing taken", r and not r.ok and r.reason == "place" and L.prof(ctx).cash == before and L.prof(ctx).strengthLevel == 3, r and r.reason)
-	L.tp(ctx, L.onPart(ctx, plot.BagPad, 12, 0))
-	task.wait(0.15)
-	Bag.buyStrength(p, {})
-	r = res()
-	L.check(ctx, "S2 BuyStrength 12 studs from the pad (at the bag sign) accepted", r and r.ok and L.prof(ctx).strengthLevel == 4, r and r.reason)
+	L.check(ctx, "S2 BuyStrength 110 studs from the bag pad (Upgrades screen, anywhere) accepted, one level, cash taken", r and r.ok and L.prof(ctx).strengthLevel == 4 and L.prof(ctx).cash < before, r and r.reason)
 	onPad()
 	-- tier change at 6
 	setv("SetStrength", 5)
@@ -118,9 +112,12 @@ local function phaseA()
 	-- speed
 	setv("SetCash", 100)
 	local sched0 = Punch.stats.schedules
+	L.tp(ctx, L.onPart(ctx, plot.BagPad, 110, 0)) -- off the pad: the Upgrades screen buys anywhere
+	task.wait(0.15)
 	Bag.buySpeed(p, {})
 	r = res()
-	L.check(ctx, "S2 BuySpeed with $100: ok, Speed 2, cash 0", r and r.ok and r.action == "buySpeed" and L.prof(ctx).speedLevel == 2 and L.prof(ctx).cash == 0, r and r.reason)
+	L.check(ctx, "S2 BuySpeed with $100, 110 studs off the pad: ok, Speed 2, cash 0", r and r.ok and r.action == "buySpeed" and L.prof(ctx).speedLevel == 2 and L.prof(ctx).cash == 0, r and r.reason)
+	onPad()
 	task.wait(0.2)
 	local sch = Punch.stats.lastSchedule[p.UserId]
 	L.check(ctx, "S2 a Speed buy re-sends Punch.Schedule at the new ring (0.98 s)", Punch.stats.schedules > sched0 and sch and sch.speedLevel == 2 and near(sch.ringClose, 0.98), sch and s(sch.ringClose))
@@ -143,99 +140,48 @@ local function phaseA()
 	L.check(ctx, "S2 a forged { level = 30, cost = 0 } payload buys one level at the server's price", L.prof(ctx).strengthLevel == 2 and L.prof(ctx).cash == 0)
 end
 
--- ------------------------------------------------------------------ phase b: Auto Punch
+-- ------------------------------------------------------------------ phase b: Auto Punch toggles and the multipliers
+-- M4 integration (scripter-integ2, 2026-11-28, TEAM CALL M4-INT-1): the ring-era auto burst rows (L.forge -> the retired
+-- Punch.report, which now answers 'retired' to every report) are gone; the release huss's auto rules (pass, place, rate,
+-- two/three, takeover, Power a second) are Huss/d and d2. What stays here is Bag's own: the toggles, Bag.State and
+-- Bag.value / Bag.gains with the rebirth and 2x Power multipliers on the release grades.
 local function phaseB()
 	setv("Wipe", true)
 	workspace:SetAttribute("HFB_PassOwned", nil)
 	task.wait(0.2)
-	-- what Roblox says for this Studio account (the cache filled on join); the hook overrides it below
 	L.note(ctx, ("ROBLOX ownership for %d: auto=%s perfect=%s 2xPower=%s"):format(p.UserId, tostring(Bag.owns(p, "pass_auto_punch")), tostring(Bag.owns(p, "pass_perfect_auto_punch")), tostring(Bag.owns(p, "pass_2x_power"))))
 	setv("PassOwned", "pass_auto_punch=off,pass_perfect_auto_punch=off,pass_2x_power=off")
 	onPad()
-	L.muteClient(ctx, true)
-	task.wait(1.6)
-	-- without the pass
 	AutoPunch.autoToggle(p, { on = true })
 	local r = res()
 	L.check(ctx, "S2 AutoToggle on without Auto Punch refused 'pass'", r and r.action == "auto" and not r.ok and r.reason == "pass" and Bag.toggles(p).auto == false, r and r.reason)
-	local a1 = L.forge(ctx, "bag", "good", { auto = true })
-	L.check(ctx, "S2 an auto Good with no pass and no toggle refused 'pass'", a1 and not a1.accepted and a1.reason == "pass", a1 and a1.reason)
 	AutoPunch.autoToggle(p, { on = "yes" })
 	L.check(ctx, "S2 AutoToggle { on = 'yes' } dropped (not a boolean)", Bag.toggles(p).auto == false)
-	-- Auto Punch owned
 	setv("PassOwned", "pass_auto_punch=on,pass_perfect_auto_punch=off,pass_2x_power=off")
 	L.check(ctx, "S2 Bag.State autoOwned true, perfectOwned false with the PassOwned hook", st() and st().autoOwned == true and st().perfectOwned == false)
-	local a0 = L.forge(ctx, "bag", "good", { auto = true })
-	L.check(ctx, "S2 owned but the toggle off: auto Good refused 'pass'", a0 and not a0.accepted and a0.reason == "pass", a0 and a0.reason)
 	AutoPunch.autoToggle(p, { on = true })
 	L.check(ctx, "S2 AutoToggle on with Auto Punch: ok, Bag.State autoOn", res().ok and Bag.toggles(p).auto and st().autoOn == true)
-	local p0 = L.power(ctx)
-	local a2 = L.forge(ctx, "bag", "good", { auto = true })
-	local t2 = os.clock()
-	L.check(ctx, "S2 auto Good accepted, gains 1/1/2, Punch.Result auto = true", a2 and a2.accepted and same(a2.gains, { 1, 1, 2 }) and a2.auto == true, a2 and tostring(a2.reason))
-	-- B20: one burst per ring
-	task.wait(0.15)
-	local a3 = L.forge(ctx, "bag", "good", { auto = true })
-	local h3 = L.forge(ctx, "bag", "perfect")
-	L.check(ctx, "B20 a second auto tap and a hand Perfect during the auto burst both refused 'busy'", a3 and a3.reason == "busy" and h3 and h3.reason == "busy", tostring(a3 and a3.reason) .. "/" .. tostring(h3 and h3.reason))
-	task.wait(0.7)
-	L.check(ctx, "S2 the auto burst applied 4 Power (Strength 1)", near(L.power(ctx) - p0, 4), s(L.power(ctx) - p0))
-	local a4 = L.forge(ctx, "bag", "perfect", { auto = true })
-	L.check(ctx, "S2 an auto Perfect with only Auto Punch refused 'pass'", a4 and not a4.accepted and a4.reason == "pass", a4 and a4.reason)
-	local u = L.forge(ctx, "bag", "untimed", { auto = true })
-	local m = L.forge(ctx, "bag", "miss", { auto = true })
-	L.check(ctx, "S2 auto untimed and auto miss refused 'grade'", u and u.reason == "grade" and m and m.reason == "grade")
 	AutoPunch.perfectToggle(p, { on = true })
 	L.check(ctx, "S2 PerfectToggle on without Perfect Auto Punch refused 'pass'", not res().ok and res().reason == "pass" and Bag.toggles(p).perfect == false)
-	-- the next ring: an auto tap one cycle later is accepted (rate as a hand burst)
-	waitSince(t2, Config.Punch.CYCLE(1))
-	local a5 = L.forge(ctx, "bag", "good", { auto = true })
-	L.check(ctx, "S2 auto Good one cycle (1.66 s) later accepted", a5 and a5.accepted, a5 and a5.reason)
-	local t5 = os.clock()
-	-- off the pad
-	waitSince(t5, Config.Punch.CYCLE(1))
-	L.tp(ctx, L.onPart(ctx, plot.BagPad, 9, 0))
-	task.wait(0.15)
-	local a6 = L.forge(ctx, "bag", "good", { auto = true })
-	L.check(ctx, "S2 auto Good off the bag pad refused 'place' (only on the owner's pad)", a6 and a6.reason == "place", a6 and a6.reason)
-	local a7 = L.forge(ctx, "fight", "good", { auto = true })
-	L.check(ctx, "S2 auto with context 'fight' and no fight refused 'place' (never in fights; the running-fight case is in Zones c)", a7 and a7.reason == "place", a7 and a7.reason)
-	onPad()
-	-- Perfect Auto Punch alone (the web-page buyer)
 	AutoPunch.autoToggle(p, { on = false })
 	setv("PassOwned", "pass_auto_punch=off,pass_perfect_auto_punch=on,pass_2x_power=off")
 	L.check(ctx, "S2 Perfect Auto Punch alone: Bag.State autoOwned and perfectOwned true", st() and st().autoOwned == true and st().perfectOwned == true)
 	AutoPunch.perfectToggle(p, { on = true })
 	L.check(ctx, "S2 PerfectToggle on with Perfect Auto Punch alone: ok", res().ok and Bag.toggles(p).perfect == true and st().perfectOn == true)
-	local p1 = L.power(ctx)
-	local a8 = L.forge(ctx, "bag", "perfect", { auto = true })
-	local t8 = os.clock()
-	L.check(ctx, "S2 auto Perfect accepted with Perfect Auto Punch alone, gains 2/2/4", a8 and a8.accepted and same(a8.gains, { 2, 2, 4 }), a8 and a8.reason)
-	task.wait(0.7)
-	L.check(ctx, "S2 the auto Perfect burst applied 8", near(L.power(ctx) - p1, 8), s(L.power(ctx) - p1))
-	waitSince(t8, Config.Punch.CYCLE(1))
-	local a9 = L.forge(ctx, "bag", "good", { auto = true })
-	L.check(ctx, "S2 Perfect Auto Punch includes Auto Punch: an auto Good is also allowed", a9 and a9.accepted, a9 and a9.reason)
-	local t9 = os.clock()
+	setv("PassOwned", "pass_auto_punch=off,pass_perfect_auto_punch=off,pass_2x_power=off")
 	AutoPunch.perfectToggle(p, { on = false })
-	waitSince(t9, Config.Punch.CYCLE(1))
-	local a10 = L.forge(ctx, "bag", "perfect", { auto = true })
-	L.check(ctx, "S2 toggle off: auto refused 'pass' again (turning off needs no pass)", res().ok and a10 and a10.reason == "pass", a10 and a10.reason)
-	-- multipliers through Bag.value (rebirth x(1 + n), 2x Power x2)
+	L.check(ctx, "S2 toggling off needs no pass", res().ok and Bag.toggles(p).perfect == false)
 	setv("PassOwned", "pass_auto_punch=off,pass_perfect_auto_punch=off,pass_2x_power=on")
 	Session.set(p, "rebirths", 2)
 	ctx.expect = "rebirths"
-	local v = Bag.value(p, "untimed", 1)
-	local g = Bag.gains(p, "good")
-	L.check(ctx, "S2 Bag.value with 2 rebirths and 2x Power: untimed 1 x 3 x 2 = 6; Good 6/6/12", near(v, 6) and same(g, { 6, 6, 12 }), s(v))
-	waitSince(t9, Config.Punch.CYCLE(1) + 0.2)
-	local p2 = L.power(ctx)
-	local h = L.forge(ctx, "bag", "untimed")
-	L.check(ctx, "S2 a hand untimed tap with the multipliers adds 6 (the untimed path rides on Bag.value too)", h and h.accepted and near(L.power(ctx) - p2, 6), s(L.power(ctx) - p2))
+	task.wait(0.2)
+	local m = Config.Rebirth.POWER_MULT(2) * 2
+	local v = Bag.value(p, "one", 1)
+	local g = Bag.gains(p, "three")
+	L.check(ctx, ("S2 Bag.value with 2 rebirths and 2x Power: one = 1 x %s; three = 2/2/4 x %s"):format(s(m), s(m)), near(v, m) and same(g, { 2 * m, 2 * m, 4 * m }), s(v) .. " " .. s(g[1]) .. "/" .. s(g[3]))
 	Session.set(p, "rebirths", 0)
 	ctx.expect = nil
 	workspace:SetAttribute("HFB_PassOwned", nil)
-	L.muteClient(ctx, false)
 end
 
 -- ------------------------------------------------------------------ phase c: Power a second (M2-26)

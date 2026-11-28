@@ -1,0 +1,334 @@
+{
+ "_doc": "Brawl Badger (pet_brawler). Art-director block-out M3-F9-1, hop. Benefit 1.5x fight damage: red boxing gloves up in guard (Huss red = your punch).",
+ "id": "pet_brawler",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "fur": "#948A7E",
+  "fur2": "#857B70",
+  "face": "#F2F5F8",
+  "dark": "#2B303C",
+  "belly": "#E8DFCF",
+  "glove": "#E02A2A",
+  "glove2": "#C92424",
+  "gloveHi": "#F25555",
+  "cuff": "#F2F5F8"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    -1,
+    6
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    4,
+    -3,
+    5
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    -4,
+    -3,
+    5
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    1,
+    -3,
+    0,
+    3,
+    0,
+    1
+   ],
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    2,
+    4,
+    2,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -3,
+    2,
+    3,
+    3,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -2,
+    1,
+    3,
+    2,
+    6
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -2,
+    -3,
+    2,
+    2,
+    -2,
+    5
+   ],
+   "c": [
+    "belly"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -5,
+    -3,
+    7,
+    5,
+    1,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    7,
+    4,
+    2,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -3,
+    6,
+    4,
+    1,
+    12
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    7,
+    4,
+    -3,
+    11
+   ],
+   "c": [
+    "face"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -4,
+    7,
+    1,
+    2,
+    12
+   ],
+   "c": [
+    "face"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    8,
+    4,
+    -3,
+    11
+   ],
+   "c": [
+    "dark"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    9,
+    3,
+    -3,
+    11
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    9,
+    2,
+    -3,
+    10
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -2,
+    -4,
+    7,
+    2,
+    -3,
+    8
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -1,
+    12,
+    5,
+    1,
+    13
+   ],
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "FistL",
+   "box": [
+    2,
+    -4,
+    3,
+    6,
+    -3,
+    7
+   ],
+   "c": [
+    "cuff"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    2,
+    -7,
+    3,
+    6,
+    -4,
+    7
+   ],
+   "c": [
+    "glove",
+    "glove",
+    "glove2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    2,
+    -7,
+    6,
+    3,
+    -6,
+    7
+   ],
+   "c": [
+    "gloveHi"
+   ],
+   "paint": true,
+   "mirror": true
+  }
+ ]
+}

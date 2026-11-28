@@ -4,6 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- It idles until the Studio-script switch Workspace.HFB_CheckProbe is set (team/test-hooks.md, "Studio-script switches"):
 --   "fuzz"  : malformed payloads to every c2s remote, paced under each remote's rate limit (Refusals phase b)
 --   "rate"  : 10 calls of each c2s remote in one frame (Refusals phase b, the rate limits)
+--   "buy:<track>:<expect>" : one valid Upgrades.Buy { track, expect } (checks/E2E.lua, W3 integration)
 --   "moves" : wraps the client's BossMoves.play and reports every play: the move, the overlay it cut, the overlay after
 --             (NoDelay). The wrapper stays until the play session ends.
 -- Reports go out as Profile.TestReport "probe" (Studio only, <= 1 KB). Never runs outside Studio.
@@ -39,7 +40,12 @@ local FUZZ = {
 		{ seq = 12, context = "bag", grade = "good", tapServerTime = "now" },
 		{ seq = 13, context = { "bag" }, grade = "good" },
 	} },
-	{ "Fight", "Start", { { padId = 5 }, { padId = NAN }, { padId = true }, { padId = { "z1_fixed" } }, { padId = string.rep("z", 500) }, { pad = "z1_fixed" }, { padId = "nope" } } },
+	-- W3 integration: Fight.Start takes { roamerId }; a legacy { padId } (even a live roamer's id) starts nothing
+	{ "Fight", "Start", { { padId = 5 }, { padId = NAN }, { padId = true }, { padId = { "z1_fixed" } }, { padId = string.rep("z", 500) }, { pad = "z1_fixed" }, { padId = "nope" },
+		{ roamerId = 5 }, { roamerId = NAN }, { roamerId = "z9_anchor" }, { roamerId = "z1_fixed" }, { roamerId = "z1_roam9" }, { roamerId = string.rep("z", 500) }, { roamerId = { "z1_anchor" } }, { padId = "z1_anchor" } } },
+	-- W2/W3's new c2s remotes (M3-F6-1 Upgrades.Buy, M3-F9-4 Pets.Show), paced under their limits like the others
+	{ "Upgrades", "Buy", { { track = 1 }, { track = "x" }, { track = "walk", expect = NAN }, { track = "walk", expect = -1 }, { track = string.rep("w", 500) }, { track = { "walk" } }, { expect = 0 } } },
+	{ "Pets", "Show", { { shown = "pet_power" }, { shown = { 1, 2, 3, 4 } }, { shown = { "pet_power", "pet_power" } }, { shown = { "nope" } }, { shown = { NAN } }, { shown = { "pet_power", "pet_cash", "pet_zoom", "pet_focus" } }, { list = {} } } },
 	{ "Fight", "Run", { { 1, 2 }, { x = NAN } } },
 	{ "Carry", "Grab", { { uid = 42 }, { uid = NAN }, { uid = true }, { uid = string.rep("u", 500) }, { id = "x" }, { uid = { "x" } } } },
 	{ "Base", "Place", { { spotIndex = 0 }, { spotIndex = 11 }, { spotIndex = 1.5 }, { spotIndex = "1" }, { spotIndex = NAN }, { spotIndex = INF }, { spotIndex = 1e308 }, { spot = 1 }, { spotIndex = { 1 } } } },
@@ -123,7 +129,15 @@ local function onMode()
 	local m = workspace:GetAttribute("HFB_CheckProbe")
 	if m == "fuzz" then task.spawn(fuzz)
 	elseif m == "rate" then task.spawn(rate)
-	elseif m == "moves" then task.spawn(moves) end
+	elseif m == "moves" then task.spawn(moves)
+	-- W3 integration (checks/E2E.lua): one valid Upgrades.Buy from the real client, as the Upgrades screen's buy button sends it
+	elseif type(m) == "string" and m:sub(1, 4) == "buy:" then
+		local track, expect = m:match("^buy:([%w_]+):(%d+)$")
+		if track then
+			Net.get("Upgrades", "Buy"):FireServer({ track = track, expect = tonumber(expect) })
+			report({ done = "buy", track = track })
+		end
+	end
 end
 workspace:GetAttributeChangedSignal("HFB_CheckProbe"):Connect(onMode)
 onMode()

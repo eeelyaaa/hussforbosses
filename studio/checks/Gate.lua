@@ -19,6 +19,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --               the test); step 2 reads the record back and prints the row.
 --   summary   set Workspace.HFB_GateRows to every `GATE row` line (the play calls', this script's, tools/gate_scans.py's, ';;'-separated;
 --             a document row: `doc:S25|<pass>|<fail>|<why>`) and run: the per-row table S1..S27 with PASS / FAIL / UNVERIFIED and the counts.
+--   summary3  the same for the M3 gate rows G1..G22 (GateData ROWS3; M3-50). HFB_GateOnly = "edit:World,edit:Plots8" limits mode 'edit' to those ids.
 --   cleanup   removes TmpChecks, TmpChecksData, the probes and the stub boss folder, clears EVERY HFB_ attribute and asserts that nothing
 --             of the gate is left in the place. Never leave the gate installed.
 -- Row line: GATE row <call id>|<PASS>|<FAIL>|<failed labels>|<seconds>.
@@ -34,8 +35,16 @@ local DevSync = ServerStorage:FindFirstChild("DevSync")
 assert(DevSync, "Gate: ServerStorage.DevSync missing (team/CLAUDE.md, recreate the loader)")
 
 -- play-mode check modules (each wrapped as `return function(...) <file> end`)
-local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", "Punch2", "Bag", "Zones", "Hazards", "Base", "Upgrades", "Offline",
-	"Rebirth", "Steal", "Shield", "Policy", "Robux", "Spin", "FirstSession", "Saving", "SkinCheck3", "MovesM2Real", "FrogMoves", "Curves" }
+local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", "Punch2", "Bag", "Zones", "Hazards", "WalkSpeed", "Base", "Upgrades", "Offline",
+	"Rebirth", "Policy", "Robux", "Spin", "FirstSession", "Saving", "SkinCheck3", "MovesM2Real", "FrogMoves", "Curves",
+	-- M3 (2026-11-28): installed by hand at the w1 gate before; ClientPunchSetup is the ClientPunch probe's server side
+	"Huss", "MovesM3", "BossFx", "ClientPunchSetup",
+	-- M3 W3 integration (scripter-integ, 2026-11-28): the W3 servers' checks, so one install runs the whole batched gate
+	"Roam", "Pets", "E2E",
+	-- M3-50 (scripter-perfgate, 2026-11-28): Training reads TmpChecksTraining.CheckLib (install() runs checks/Training.lua too), MovesM3 reads _G.M3_*
+	"Training", "MovesM3",
+	-- M4 integration (scripter-integ2, 2026-11-28): the events server (its client probe HFB_EventsProbe is installed below) and the sync test
+	"Events", "SyncTest" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)
@@ -69,8 +78,10 @@ local function install()
 	mk(folder, "GateData", "local GATE_DATA\n" .. fetch("GateData") .. "\nreturn GATE_DATA\n")
 	mk(folder, "GateRun", "return function(...)\n" .. fetch("GateRun") .. "\nend\n")
 	folder.Parent = ServerStorage
+	pcall(function() require(DevSync:Clone()).run("checks/Training.lua") end) -- installs ServerStorage.TmpChecksTraining (Training's own CheckLib copy)
 	local sps = StarterPlayer.StarterPlayerScripts
-	for _, p in ipairs({ { "HFB_CheckProbe", "CheckProbe" }, { "HFB_FightCamProbe", "FightCameraProbe.client" } }) do
+	-- HFB_ClientPunchProbe idles until ClientPunchSetup sets HFB_M304Phase (M3 gate fix 2026-11-28)
+	for _, p in ipairs({ { "HFB_CheckProbe", "CheckProbe" }, { "HFB_FightCamProbe", "FightCameraProbe.client" }, { "HFB_ClientPunchProbe", "ClientPunch.client" }, { "HFB_EventsProbe", "EventsClient.client" }, { "HFB_EBProbe", "EventBannerProbe.client" } }) do
 		local o = sps:FindFirstChild(p[1])
 		if o then o:Destroy() end
 		local ls = Instance.new("LocalScript")
@@ -127,7 +138,21 @@ end
 
 local function runEdits()
 	local D = data()
-	for _, e in ipairs(D.EDIT) do runEdit(e) end
+	-- HFB_GateOnly = "edit:World,edit:Plots8": only these (the MCP call stops near 60 s, so the M3 list runs in several calls)
+	local only = workspace:GetAttribute("HFB_GateOnly")
+	workspace:SetAttribute("HFB_GateOnly", nil)
+	local want
+	if type(only) == "string" and only ~= "" then
+		want = {}
+		for id in only:gmatch("[^,%s]+") do want[id] = true end
+	end
+	for _, e in ipairs(D.EDIT) do
+		if not want or want[e.id] then runEdit(e) end
+	end
+	-- the build scripts leave their log in HFB_Build<Hub|Plots|Zones>Log; a play call reads any HFB_ attribute as "a hook left armed"
+	for k in pairs(workspace:GetAttributes()) do
+		if k:match("^HFB_Build%w*Log$") then workspace:SetAttribute(k, nil) end
+	end
 end
 
 local function plan()
@@ -140,12 +165,12 @@ end
 
 local function cleanup()
 	local gone = {}
-	for _, n in ipairs({ "TmpChecks", "TmpChecksData", "HFB_SkinCheck", "HFB_SkinCheck_tmp", "HFB_RefusalsLive" }) do
+	for _, n in ipairs({ "TmpChecks", "TmpChecksData", "TmpChecksTraining", "HFB_SkinCheck", "HFB_SkinCheck_tmp", "HFB_RefusalsLive" }) do
 		local o = ServerStorage:FindFirstChild(n)
 		if o then o:Destroy(); table.insert(gone, n) end
 	end
 	-- only the probes the gate installs (HFB_ReviewLine* in StarterPlayerScripts belong to the boss review line, M2-32)
-	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_ClientAProbe", "HFB_ShopClientProbe", "HFB_StealClientProbe" }) do
+	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_ClientAProbe", "HFB_ShopClientProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe" }) do
 		local o = StarterPlayer.StarterPlayerScripts:FindFirstChild(nme)
 		if o then table.insert(gone, o.Name); o:Destroy() end
 	end
@@ -157,18 +182,19 @@ local function cleanup()
 	for k in pairs(workspace:GetAttributes()) do
 		if k:sub(1, 4) == "HFB_" then table.insert(left, k) end
 	end
-	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe" }) do
+	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe" }) do
 		if StarterPlayer.StarterPlayerScripts:FindFirstChild(nme) then table.insert(left, nme) end
 	end
-	for _, nme in ipairs({ "TmpChecks", "TmpChecksData", "HFB_SkinCheck" }) do
+	for _, nme in ipairs({ "TmpChecks", "TmpChecksData", "TmpChecksTraining", "HFB_SkinCheck" }) do
 		if ServerStorage:FindFirstChild(nme) then table.insert(left, nme) end
 	end
 	print(("Gate: cleaned up (%s; %d HFB_ attributes cleared)"):format(#gone > 0 and table.concat(gone, ", ") or "nothing installed", n))
 	print(("Gate: %s nothing of the gate is left in the place (HFB_ attributes, TmpChecks, probes)%s; marker %s"):format(#left == 0 and "PASS" or "FAIL", #left > 0 and (": " .. table.concat(left, ", ")) or "", tostring(workspace:GetAttribute("HussForBosses"))))
 end
 
-local function summary()
+local function summary(rowsKey)
 	local D = data()
+	local ROWS = D[rowsKey or "ROWS"]
 	local raw = workspace:GetAttribute("HFB_GateRows")
 	workspace:SetAttribute("HFB_GateRows", nil)
 	assert(type(raw) == "string", "Gate summary: set Workspace.HFB_GateRows first (the GATE row lines, ';;'-separated)")
@@ -181,7 +207,7 @@ local function summary()
 	local used, counts, tp, tf = {}, { PASS = 0, FAIL = 0, UNVERIFIED = 0 }, 0, 0
 	print("GATE | Row | Status | Detail |")
 	print("GATE |---|---|---|")
-	for _, row in ipairs(D.ROWS) do
+	for _, row in ipairs(ROWS) do
 		local failing, missing, parts = {}, {}, {}
 		for _, id in ipairs(row.needs) do
 			used[id] = true
@@ -217,7 +243,7 @@ local function summary()
 	table.sort(extra)
 	print(("GATE other checks (in no row): %s"):format(#extra > 0 and table.concat(extra, ", ") or "none"))
 	print(("GATE %s: %d PASS, %d FAIL, %d UNVERIFIED rows of %d; %d check calls, %d PASS and %d FAIL lines in all"):format(
-		counts.FAIL == 0 and counts.UNVERIFIED == 0 and "PASS" or "NOT PASSING", counts.PASS, counts.FAIL, counts.UNVERIFIED, #D.ROWS, (function() local c = 0 for _ in pairs(res) do c += 1 end return c end)(), tp, tf))
+		counts.FAIL == 0 and counts.UNVERIFIED == 0 and "PASS" or "NOT PASSING", counts.PASS, counts.FAIL, counts.UNVERIFIED, #ROWS, (function() local c = 0 for _ in pairs(res) do c += 1 end return c end)(), tp, tf))
 end
 
 if mode == "prepare" then
@@ -249,6 +275,8 @@ elseif mode == "playstop2" then
 	runEdit({ id = "edit:PlayStop", file = "checks/PlayStop.lua" })
 elseif mode == "summary" then
 	summary()
+elseif mode == "summary3" then
+	summary("ROWS3") -- the M3 gate rows G1..G22 (GateData ROWS3)
 elseif mode == "cleanup" then
 	cleanup()
 else

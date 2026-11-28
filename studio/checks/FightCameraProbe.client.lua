@@ -27,21 +27,31 @@ local function report(line: string)
 	task.wait(0.3)
 end
 
--- start spots, world offsets from the ring centre (x, z); the players' track arrives from -Z
+-- start spots (M4 integration, TEAM CALL M4-INT-1: the pads are retired, the fight starts on the zone 1 ANCHOR ROAMER, so every
+-- spot is a FRACTION of that roamer's fight range (BossVisuals roamState.range) from its live centre; pressOnEntry walks in
+-- from 2 ranges out). The players' track arrives from -Z.
 local SETS = {
+	-- two spots a call: each spot is a fight, a Run and the 5 s cooldown, and a play call stops near 60 s (M4-INT-4 added the settle)
 	a = {
-		{ "zneg-near-face", 0, -3.0 },
-		{ "zneg-press-on-entry", 0, -9, true },
-		{ "zneg-ring-edge", 0, -5.0 },
-		{ "xpos-side", 5, 0 },
+		{ "zneg-near-face", 0, -0.45 },
+		{ "zneg-press-on-entry", 0, -2.0, true },
+	},
+	a2 = {
+		{ "zneg-ring-edge", 0, -0.85 },
+		{ "xpos-side", 0.8, 0 },
 	},
 	b = {
-		{ "xneg-side-near", -4.2, 0 },
-		{ "zpos-ring-edge", 0, 5.0 },
-		{ "diag-xpos-zneg", 3.6, -3.6 },
-		{ "zpos-near", 0, 2.0 },
+		{ "xneg-side-near", -0.6, 0 },
+		{ "zpos-ring-edge", 0, 0.85 },
 	},
+	b2 = {
+		{ "diag-xpos-zneg", 0.55, -0.55 },
+		{ "zpos-near", 0, 0.35 },
+	},
+	zn = { trace = true, { "zpos-near", 0, 0.35 } }, -- diagnosis only (not a gate call): traces camera, root and boss for 3 s
 }
+local BossVisuals = require(Controllers:WaitForChild("BossVisuals"))
+local ANCHOR = "z1_anchor"
 
 local function cornersOf(cf, size)
 	local t = {}
@@ -145,44 +155,51 @@ local function runSet(set)
 	local char = lp.Character or lp.CharacterAdded:Wait()
 	local hum = char:WaitForChild("Humanoid")
 	local root = char:WaitForChild("HumanoidRootPart")
-	-- wait for the server's SetPower and the pad
-	local pad
+	-- go to the zone 1 anchor roamer (drawn only near the camera: stand two ranges in front of where the server says it is)
+	local st
 	for _ = 1, 40 do
-		for _, p in game:GetService("CollectionService"):GetTagged("HFB_BossPad") do
-			if p:GetAttribute("PadId") == "z1_fixed" then pad = p end
-		end
-		if pad then break end
+		st = BossVisuals.roamState(ANCHOR)
+		if st then break end
 		task.wait(0.25)
 	end
-	task.wait(2)
-	local ring = pad:FindFirstChild("Ring")
-	-- the boss that patrols is the pad's client clone "Boss" (M2-12, what Controllers/Fight.bossOf returns); the tagged one under it is
-	-- the static template, so wait for the clone and use it
+	if not st then
+		report("M126|setup|FAIL no roamer " .. ANCHOR .. " known to this client")
+		Net.get("Profile", "TestReport"):FireServer({ name = "m126_done", json = "{}" })
+		return
+	end
 	local boss
 	for _ = 1, 40 do
-		local b = pad:FindFirstChild("Boss")
-		if b and b:IsA("Model") then boss = b break end
+		st = BossVisuals.roamState(ANCHOR)
+		if st and st.drawn and st.boss and st.range then boss = st.boss break end
+		local w = st and st.wanted
+		if w then
+			char:PivotTo(CFrame.lookAt(Vector3.new(w.X, w.Y + 3, w.Z - 12), Vector3.new(w.X, w.Y + 3, w.Z)))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
 		task.wait(0.25)
 	end
 	if not boss then
-		for _, d in pad:GetDescendants() do
-			if d:IsA("Model") and game:GetService("CollectionService"):HasTag(d, "HFB_Boss") then boss = d end
-		end
+		report("M126|setup|FAIL the anchor roamer was not drawn within 10 s of standing beside it")
+		Net.get("Profile", "TestReport"):FireServer({ name = "m126_done", json = "{}" })
+		return
 	end
+	task.wait(1)
+	local range = st.range
+	local ring = { Position = st.wanted } -- the roamer has no pad ring: distances below are to its server position
 	local bb0, bs0 = boss:GetBoundingBox()
 	local centre = bb0.Position -- updated per spot to the boss's live centre
 	local head = boss:FindFirstChild("Head", true)
 	report(("M126|setup|boss %s H=%s box %.1fx%.1fx%.1f centre (%.1f,%.1f) head offset (%.1f,%.1f) ring r=%s viewport %dx%d fov %d"):format(
 		boss.Name, tostring(boss:GetAttribute("H")), bs0.X, bs0.Y, bs0.Z, centre.X, centre.Z,
 		head and head.Position.X - centre.X or 0, head and head.Position.Z - centre.Z or 0,
-		tostring(ring:GetAttribute("RingRadius")), cam.ViewportSize.X, cam.ViewportSize.Y, cam.FieldOfView))
+		("%.2f"):format(range), cam.ViewportSize.X, cam.ViewportSize.Y, cam.FieldOfView))
 	local total, passed = 0, 0
-	for _, s in set do
-		local name, dx, dz, pressOnEntry = s[1], s[2], s[3], s[4]
+	for _, s in ipairs(set) do
+		local name, dx, dz, pressOnEntry = s[1], s[2] * range, s[3] * range, s[4]
 		-- M2-07 (patrol-aware): the boss walks up to 14 studs from the ring centre and the server tests Fight.Start against where it
 		-- is now, so every start spot is an offset from the boss's LIVE centre, taken the moment it is used (as Punch2 phase c's
 		-- nearBoss does), never from the ring centre. Spots stay within 5.8 studs of the boss, inside any ring radius.
-		local function live() return (boss:GetBoundingBox()).Position end
+		local function live() local w = BossVisuals.roamState(ANCHOR); ring.Position = (w and w.wanted) or ring.Position; return (boss:GetBoundingBox()).Position end
 		local function spotAt(bc) return Vector3.new(bc.X + dx, root.Position.Y, bc.Z + dz) end
 		local dir = Vector3.new(dx, 0, dz).Unit
 		local pressAt
@@ -194,7 +211,7 @@ local function runSet(set)
 			centre = bc
 			if pressOnEntry then
 				-- start 9 studs out on that side and walk at the boss, re-aiming at its live centre; press the moment inStartRing is true
-				local from = Vector3.new(bc.X, root.Position.Y, bc.Z) + dir * 9
+				local from = Vector3.new(bc.X, root.Position.Y, bc.Z) + dir * (2 * range)
 				char:PivotTo(CFrame.lookAt(from, Vector3.new(bc.X, from.Y, bc.Z)))
 				root.AssemblyLinearVelocity = Vector3.zero
 				task.wait(0.4)
@@ -237,14 +254,27 @@ local function runSet(set)
 				name, flatDist(pressAt, centre), flatDist(pressAt, ring.Position), tostring(Fight.inStartRing()), why))
 			total += 1
 		else
-			task.wait(0.8)
+			if set.trace then
+				local c0 = Fight.active() and Fight.active().boss
+				for k = 1, 12 do
+					local bp = c0 and (c0:GetBoundingBox()).Position
+					report(("M126|trace|t=%.2f cam-boss %.2f root-boss %.2f camType %s"):format(k * 0.25, bp and (cam.CFrame.Position - bp).Magnitude or -1, bp and flatDist(root.Position, bp) or -1, tostring(cam.CameraType)))
+					task.wait(0.25)
+				end
+			end
+			task.wait(math.max(0.8, (Config.Fight.CAMERA.SETTLE_S or 0) + 0.3)) -- M4-INT-4: measure after the camera has settled
+			-- the boss this fight holds (a press can start on a nearer roamer than the anchor): measure that one
+			local cur = Fight.active()
+			local anchor = boss
+			if type(cur) == "table" and typeof(cur.boss) == "Instance" and cur.boss:IsA("Model") then boss = cur.boss end
+			if boss ~= anchor then report(("M126|%s|note the fight is on %s, not the anchor: measuring that boss"):format(name, tostring(boss:GetAttribute("RoamerId") or boss.Name))) end
 			local bb, bs = boss:GetBoundingBox()
 			local toBoss = Vector3.new(bb.Position.X - root.Position.X, 0, bb.Position.Z - root.Position.Z)
 			local facing = root.CFrame.LookVector:Dot(toBoss.Unit)
 			local d = flatDist(root.Position, bb.Position)
 			local dRing = flatDist(root.Position, ring.Position)
 			report(("M126|%s|pressed at %.1f from boss centre -> stood at %.2f (ring centre %.2f, r %s), facing dot %.2f, root (%.1f,%.1f,%.1f), cam %.1f from boss"):format(
-				name, flatDist(pressAt, centre), d, dRing, tostring(ring:GetAttribute("RingRadius")), facing,
+				name, flatDist(pressAt, centre), d, dRing, ("%.2f"):format(range), facing,
 				root.Position.X, root.Position.Y, root.Position.Z, (cam.CFrame.Position - bb.Position).Magnitude))
 			local huds = hudRects()
 			local results = {
@@ -269,6 +299,7 @@ local function runSet(set)
 			if outside == 0 then passed += 1 end
 			report(("M126|%s|%s real camera: boss box corners outside the viewport by WorldToViewportPoint: %d"):format(name, outside == 0 and "PASS" or "FAIL", outside))
 			Fight.run()
+			boss = anchor
 			local t1 = os.clock()
 			while Fight.active() and os.clock() - t1 < 3 do task.wait(0.05) end
 			task.wait(0.5)

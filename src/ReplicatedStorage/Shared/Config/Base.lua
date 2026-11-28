@@ -17,4 +17,7 @@ Base.SELL_MULT = 20 -- sell value = 20 x the boss's current income per second (b
 Base.PLOT_W = 50
 Base.PLOT_D = 92
 
+-- Plot fill order (base-layout.md: nearest the gate first, then alternating sides). Systems/Plots.pick reads it.
+Base.PLOT_FILL_ORDER = { 1, 8, 4, 5, 2, 7, 3, 6 }
+
 return Base

@@ -1,0 +1,352 @@
+if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- M3-F1-1+F5-1: the rarity mix (F1) and roaming bosses (F5) on the server (Systems/Roam, Systems/Zones' one roll, the
+-- Fight.Start start entry). Spec: team/requirements/m3-feedback-design.md 1-2; evidence team/verification/m3-f1-f5-server.md.
+-- PLAY MODE, one call per phase (each well under 60 s), installed into ServerStorage.TmpChecks next to CheckLib:
+--   { phase = "a" }  pure + simulated: ZONE_MIX rows, 10,000 rolls per zone within 2 percentage points of
+--                    ZONE_MIX x ROLL_ODDS (every creature and every home-zone share), the rush tables, Shared/Roam leg
+--                    math, 2,000 target draws, then ONE SIMULATED HOUR of the real roam code (Roam.simulate: lives,
+--                    legs, leaves, spawns, holds past the cap) with every position sampled every 0.1 s: never outside
+--                    the roam area, never in a keep-out, legs >= MIN_LEG, >= 0.6 s still at each target, a held roamer
+--                    never moves, lives <= LIFE_S + FIGHT_EXTEND_MAX_S; Zones.Roam send rate and bytes reported. Then
+--                    the live server: 30 roamers inside their areas, anchors are the Commons, the full payload size.
+--   { phase = "b" }  Fight.Start refusals on a roamer: bad ids and payloads, out of range by 1 stud (and the boundary
+--                    in), height, carrying, running, 20 starts in a row = one fight and one hold, the rate limit.
+--   { phase = "c" }  the core loop on a roaming boss (server side): start in range -> the roamer stops for everyone
+--                    -> win -> Zones.RoamBeaten, zonesBeaten = the creature's HOME zone -> carrying -> placed on the
+--                    plot; 'beaten' until the anchor is back (PadFastBack 2); a mixed roll (ForceRoam z1_roam1=z3_t1)
+--                    pays zonesBeaten 3, still 'beaten' after Leave + Rejoin (SF1); a loss: knocked, then 'closed' for PAD_COOLDOWN_S; the roamer walks on.
+-- The real-client core loop on a roaming boss needs M3-F5-3's client (Controllers/Pads); until then checks/CoreLoop.lua
+-- (pads) must still pass unchanged.
+local ARGS = ...
+if type(ARGS) ~= "table" then ARGS = {} end
+local L = {}
+require(game.ServerStorage.TmpChecks.CheckLib)(L)
+local Config, Fight, Carry, Session, Zones, Base, Net, Ids = L.Config, L.Fight, L.Carry, L.Session, L.Zones, L.Base, L.Net, L.Ids
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local RoamMath = require(RS.Shared.Roam)
+local Roam = require(game:GetService("ServerScriptService").Systems.Roam)
+local s = L.s
+
+local ctx = L.begin("Roam", ARGS)
+local p = ctx.p
+L.rootY(ctx)
+local Z = Config.Zones
+local P = Z.ROAM
+
+local function near(a, b, tol) return math.abs(a - b) <= (tol or 1e-6) end
+local function setv(name, v) L.hook(ctx, name, v); task.wait(0.15) end
+local function clearCarry() if Carry.get(p) then Carry.lose(p, "check") end; task.wait(0.05) end
+local function standAt(pos) L.tp(ctx, Vector3.new(pos.X, pos.Y + L.rootY(ctx), pos.Z)); task.wait(0.05) end
+
+-- ------------------------------------------------------------------ phase a
+local function phaseA()
+	-- the mix table is D's (1.2), rows 100
+	local rowsOk = true
+	for z = 1, 6 do
+		local t = 0
+		for _, w in ipairs(Z.ZONE_MIX[z]) do t += w end
+		if not near(t, 100, 1e-9) then rowsOk = false end
+	end
+	L.check(ctx, "F1 ZONE_MIX: 6 rows of 6, each 100; zone 1 own 96.375, zone 6 own 69, zone 2 lower 20", rowsOk and Z.ZONE_MIX[1][1] == 96.375 and Z.ZONE_MIX[6][6] == 69 and Z.ZONE_MIX[2][1] == 20)
+	local expOk = true
+	for z = 1, 6 do
+		local tot = 0
+		for _, v in pairs(Zones.expected(z)) do tot += v end
+		if not near(tot, 100, 1e-6) then expOk = false end
+	end
+	L.check(ctx, "F1 Zones.expected: 36 creatures per zone, summing to 100; z1_t1 in zone 1 = 48.1875 (D: 48.19)", expOk and near(Zones.expected(1).z1_t1, 48.1875, 1e-9), s(Zones.expected(1).z1_t1))
+
+	-- 10,000 rolls per zone through the server's own roll (seeded for a reproducible run)
+	local N = 10000
+	local worstC, worstCAt, worstH, worstHAt = 0, "", 0, ""
+	local rng = Random.new(ARGS.seed or 20261128)
+	local visitors = {}
+	for z = 1, 6 do
+		local count, home = {}, { 0, 0, 0, 0, 0, 0 }
+		for _ = 1, N do
+			local c = Roam.rollWith(rng, z)
+			count[c] = (count[c] or 0) + 1
+			local h = Ids.homeZone(c)
+			home[h] += 1
+		end
+		for c, pct in pairs(Zones.expected(z)) do
+			local d = math.abs((count[c] or 0) / N * 100 - pct)
+			if d > worstC then worstC, worstCAt = d, ("zone %d %s %.2f%% vs %.3f%%"):format(z, c, (count[c] or 0) / N * 100, pct) end
+		end
+		local mix = Zones.mixRow(z)
+		for h = 1, 6 do
+			local d = math.abs(home[h] / N * 100 - mix[h])
+			if d > worstH then worstH, worstHAt = d, ("zone %d home %d %.2f%% vs %.3f%%"):format(z, h, home[h] / N * 100, mix[h]) end
+		end
+		visitors[z] = ("%.1f%%"):format((N - home[z]) / N * 100)
+	end
+	L.check(ctx, "F1 10,000 rolls per zone: every creature within 2 percentage points of ZONE_MIX x ROLL_ODDS", worstC <= 2, ("worst %.3f pp at %s"):format(worstC, worstCAt))
+	L.check(ctx, "F1 10,000 rolls per zone: every home-zone share within 2 percentage points of ZONE_MIX", worstH <= 2, ("worst %.3f pp at %s"):format(worstH, worstHAt))
+	L.note(ctx, "ROLLS visitors (home zone not the zone rolled) per zone 1..6: " .. table.concat(visitors, " "))
+	-- the Rare Rush tables (D 6.2): rows still 100, higher x5, Legendary/Mythic x3
+	local m3, o3 = Zones.mixRow(3, true), Zones.oddsRow(3, true)
+	local tm, to = 0, 0
+	for i = 1, 6 do tm += m3[i]; to += o3[i] end
+	L.check(ctx, "F1 Rare Rush zone 3: rows 100; higher zones x5 (h4 15, h5 2.5, h6 0.5), own pays (55 = 100 - the others); tiers 5/6 x3 (9.9, 2.1), Common pays",
+		near(tm, 100, 1e-9) and near(to, 100, 1e-9) and near(m3[4], 15) and near(m3[5], 2.5) and near(m3[6], 0.5) and near(m3[3], 55, 1e-9) and near(o3[5], 9.9, 1e-9) and near(o3[6], 2.1, 1e-9),
+		("mix %s / odds %s"):format(table.concat(m3, ","), table.concat(o3, ",")))
+
+	-- Shared/Roam leg math
+	local leg = { id = "x", a = Vector3.new(0, 0, 0), b = Vector3.new(10, 0, 0), t = 100, s = 5, p = 104 }
+	L.check(ctx, "F5 Shared/Roam: legEnd t + |b-a|/s = 102; at() a before t, half way at 101, b after; heading +X; walking only inside",
+		near(RoamMath.legEnd(leg), 102) and RoamMath.at(leg, 99) == leg.a and near(RoamMath.at(leg, 101).X, 5) and RoamMath.at(leg, 103) == leg.b
+		and RoamMath.heading(leg) == Vector3.new(1, 0, 0) and RoamMath.walking(leg, 101) and not RoamMath.walking(leg, 102.5) and not RoamMath.walking(leg, 99.9))
+	local held = { id = "x", a = Vector3.new(1, 0, 1), b = Vector3.new(1.05, 0, 1), t = 0, s = 0, p = 0, f = true }
+	L.check(ctx, "F5 a held leg stands at a, faces b - a, never walks", RoamMath.at(held, 50) == held.a and RoamMath.heading(held) == Vector3.new(1, 0, 0) and not RoamMath.walking(held, 50))
+	local rect = Roam.rect(1)
+	local block = { cf = (rect.cf :: CFrame) * CFrame.new(0, 0, 0), halfX = 6, halfZ = 6 }
+	local drawsOk, n = true, 0
+	local r2 = Random.new(5)
+	local others = { RoamMath.point(rect, 0.6, 0.6), RoamMath.point(rect, -0.6, -0.6) }
+	for _ = 1, 2000 do
+		local from = RoamMath.point(rect, r2:NextNumber(-1, 1), r2:NextNumber(-1, 1))
+		if not RoamMath.inRect(block, from) then
+			local q = RoamMath.pickTarget(r2, rect, from, others, { block }, P)
+			if q then
+				n += 1
+				if not RoamMath.inRect(rect, q, 1e-3) or L.flat(q, from) < P.MIN_LEG or L.flat(q, others[1]) < P.TARGET_SPACING or L.flat(q, others[2]) < P.TARGET_SPACING or RoamMath.segmentHits(block, from, q) then drawsOk = false end
+			end
+		end
+	end
+	L.check(ctx, "F5 2,000 target draws: inside the area, >= MIN_LEG 12 away, >= TARGET_SPACING 10 from the others' targets, the leg crosses no keep-out", drawsOk and n > 1800, ("%d targets found"):format(n))
+
+	-- one simulated hour of the real roam code
+	local rep = Roam.simulate(3600, { dt = P.TICK_S, seed = ARGS.seed or 11 })
+	L.check(ctx, "F5 simulated hour: no roamer ever outside its roam area (bounds minus shoulder and throat), sampled every 0.1 s", rep.outside == 0 and rep.samples > 900000, ("%d samples, %d outside (worst %.3f studs)"):format(rep.samples, rep.outside, rep.worstOutside))
+	L.check(ctx, "F5 simulated hour: never inside a keep-out (HFB_RoamBlock)", rep.inBlock == 0, ("%d in a keep-out, %d keep-outs in the world"):format(rep.inBlock, #Roam.blocks(1) + #Roam.blocks(2) + #Roam.blocks(3) + #Roam.blocks(4) + #Roam.blocks(5) + #Roam.blocks(6)))
+	L.check(ctx, "F5 simulated hour: every walking leg >= MIN_LEG 12; at each target it stands >= 0.6 s (BM) and >= the pause floor + turn (1.8 s)", rep.minLeg >= P.MIN_LEG - 1e-6 and rep.minStill >= 1.8 - 1e-6, ("%d legs, shortest %.2f studs, shortest stand %.2f s"):format(rep.legs, rep.minLeg, rep.minStill))
+	L.check(ctx, "F5 simulated hour: a held roamer never moves (0 studs) while a fight holds it", rep.holds > 100 and rep.heldMoved < 1e-6, ("%d holds, moved %.4f"):format(rep.holds, rep.heldMoved))
+	local SLIP = 2 * P.LEAVE_S + P.TICK_S + 1e-6 -- MIN_LIVE: a roamer past its end waits for the one leaving (at most a couple of 0.5 s leaves)
+	L.check(ctx, "F5 simulated hour: no life past LIFE_S + FIGHT_EXTEND_MAX_S (90 s), lives 15..90 s, live per zone 4..5 (MIN_LIVE: one 0.5 s leave at a time)",
+		rep.maxOverCap <= SLIP and rep.maxLife <= P.LIFE_S + P.FIGHT_EXTEND_MAX_S + SLIP and rep.minLivePerZone >= P.MIN_LIVE and rep.maxLivePerZone == P.ROLLING + 1,
+		("%d lives, %.1f..%.1f s, over cap %.2f s, live per zone %d..%d"):format(rep.lives, rep.minLife, rep.maxLife, rep.maxOverCap, rep.minLivePerZone, rep.maxLivePerZone))
+	L.check(ctx, "F5 simulated hour: about 240 rolls per zone per hour (D 1.5: 4 lives a minute, plus the fight extensions)", rep.rolls >= 6 * 200 and rep.rolls <= 6 * 260, ("%d rolls (%d visitors)"):format(rep.rolls, rep.visitors))
+	local perS = rep.entries / 3600
+	L.check(ctx, "F5 Zones.Roam send rate and size (budget: ~3 legs/s, ~60-100 B a leg, under 1.5 KB/s per player)", perS < 6 and rep.bytes / 3600 < 1500 and rep.maxEntryBytes < 200,
+		("%.2f sends/s, %.2f legs/s, %.0f B/s per player (x8 players = %.1f KB/s), largest leg %d B, largest send %d B, %.0f ms for the hour"):format(rep.sends / 3600, perS, rep.bytes / 3600, rep.bytes / 3600 * 8 / 1024, rep.maxEntryBytes, rep.maxSendBytes, rep.ms))
+
+	-- the live server
+	local ids = Roam.list()
+	local inside, anchors = true, true
+	for _, id in ipairs(ids) do
+		local g = Roam.get(id)
+		if not RoamMath.inRect(Roam.rect(g.zone), Roam.positionAt(id, Zones.now()), 1e-3) then inside = false end
+		if g.kind == "anchor" and g.creatureId ~= Ids.creature(g.zone, 1) then anchors = false end
+	end
+	L.check(ctx, "F5 live: 30 roamers (6 anchors + 24 rolling), every one inside its area now; anchors are the zones' Commons", #ids >= 29 and #ids <= 30 and inside and anchors, ("%d live"):format(#ids))
+	local src = {}
+	for z = 1, 6 do table.insert(src, Roam.rect(z).source) end
+	L.note(ctx, "AREAS per zone (box = HFB_RoamArea from the world, fallback = REGION on the strip frame): " .. table.concat(src, ","))
+	local full = Roam.payload(true)
+	L.check(ctx, "F5 the full Zones.Roam set (to a joining player) reported", #full.legs >= 29, ("%d legs, about %d B"):format(#full.legs, Roam.wireBytes(full)))
+	L.note(ctx, ("LIVE stats since start: %d sends (%d full), %d leg entries, %d B, %d spawns, %d leaves, %d legs"):format(Roam.stats.sends, Roam.stats.fullSends, Roam.stats.entries, Roam.stats.bytes, Roam.stats.spawns, Roam.stats.leaves, Roam.stats.legs))
+end
+
+-- ------------------------------------------------------------------ helpers for b and c
+local function walkingRoamer(zone)
+	for _, id in ipairs(Roam.list()) do
+		local g = Roam.get(id)
+		if g.zone == zone and not g.held then return id end
+	end
+	return nil
+end
+
+-- stand `d` studs from the roamer's server position now, ahead of it on its leg (so its last LAG_S is farther)
+local function standFrom(id, d)
+	local r = Roam.raw(id)
+	local pos = Roam.positionAt(id, Zones.now())
+	local dir = RoamMath.heading(r.leg) or Vector3.new(0, 0, 1)
+	standAt(pos + dir * d)
+	return pos
+end
+
+local function allowedFor(id)
+	local _, _, allowed = Roam.inRange(id, Vector3.zero, Zones.now())
+	return allowed
+end
+
+local function startIn(id)
+	clearCarry()
+	-- W3 integration: in one gate session phase b ends with a run on a zone 1 roamer (often the anchor): wait out its
+	-- PAD_COOLDOWN_S so c starts open (Zones.isOpen), as it did in a fresh session
+	L.waitFor(function() return Zones.isOpen(p, id) end, Config.Fight.PAD_COOLDOWN_S + 0.5)
+	standFrom(id, Roam.extent(id).half + 1)
+	return Fight.begin(p, id)
+end
+
+local function winNow(f)
+	-- server-side: one big huss on the running fight (the real-client path is CoreLoop / M3-F5-3's probe)
+	for _ = 1, 20 do
+		if not Fight.get(p) then break end
+		Fight.applyBeat(p, f.fightId, 1, "three", 3)
+		task.wait()
+	end
+	return L.waitFor(function() return Fight.get(p) == nil end, 2)
+end
+
+-- ------------------------------------------------------------------ phase b: refusals
+local function phaseB()
+	setv("Wipe", true)
+	task.wait(0.3)
+	setv("SetPower", 1e6)
+	local bad0 = Fight.stats.refused.bad or 0
+	for _, v in ipairs({ 123, "", "z9_roam1", "z1_roam9", "z1_anchorX", string.rep("z", 41), "z1_titan" }) do Fight.begin(p, v :: any) end
+	L.check(ctx, "F5 Fight.Start bad ids (number, empty, zone 9, roam9 not live, junk, 41 chars, no Titan) start nothing; number, 41 chars, roam9, titan count 'bad'", Fight.get(p) == nil and (Fight.stats.refused.bad or 0) - bad0 >= 4, s((Fight.stats.refused.bad or 0) - bad0))
+	local id = walkingRoamer(1)
+	if not L.check(ctx, "setup: a free roamer in zone 1", id ~= nil) then return end
+	local allowed = allowedFor(id)
+	-- range: 1 stud past the server's limit refused 'ring', 0.5 inside accepted (canStart only: no fight)
+	standFrom(id, allowed + 1)
+	local out = Fight.canStart(p, id)
+	standFrom(id, allowed - 0.5)
+	local inn = Fight.canStart(p, id)
+	L.check(ctx, ("F5 range against the SERVER position: %.1f studs (half-extent + %s + slack %s) ok, +1 stud refused 'ring'"):format(allowed, s(P.FIGHT_RANGE_PAD), s(P.SLACK)), inn == nil and out == "ring", tostring(inn) .. "/" .. tostring(out))
+	local pos = Roam.positionAt(id, Zones.now())
+	L.tp(ctx, pos + Vector3.new(0, 14 + L.rootY(ctx), 0))
+	L.check(ctx, "F5 standing on top of it (14 studs above) refused 'ring'", Fight.canStart(p, id) == "ring")
+	-- far away (the client lies about where it is: the server never asks)
+	standAt(pos + Vector3.new(60, 0, 0))
+	L.check(ctx, "F5 60 studs away refused 'ring' (the client sends only the id)", Fight.canStart(p, id) == "ring")
+	-- carrying
+	setv("GrantBoss", "z1_t2")
+	L.waitFor(function() return Carry.get(p) ~= nil end, 2)
+	standFrom(id, 2)
+	L.check(ctx, "F5 carrying a boss refused 'carrying'", Fight.canStart(p, id) == "carrying")
+	clearCarry()
+	-- spam: 20 starts in a row on one roamer = one fight, one hold; the rest 'running'
+	local holds0 = Roam.stats.holds
+	local run0 = Fight.stats.refused.running or 0
+	standFrom(id, 2)
+	local started = 0
+	for _ = 1, 20 do if Fight.begin(p, id) then started += 1 end end
+	L.check(ctx, "F5 20 Fight.Start in one frame: one fight, one hold, 19 refused 'running'", started == 1 and Roam.stats.holds - holds0 == 1 and (Fight.stats.refused.running or 0) - run0 == 19, ("%d started, %d holds, %d running"):format(started, Roam.stats.holds - holds0, (Fight.stats.refused.running or 0) - run0))
+	local f = Fight.get(p)
+	if f then Fight.finish(p, f, "run") end
+	task.wait(0.1)
+	L.check(ctx, "F5 after a run the roamer is closed to that player (PAD_COOLDOWN_S) -> 'closed', and released (not held)", Fight.canStart(p, id) == "closed" and not Roam.get(id).held, tostring(Fight.canStart(p, id)))
+	-- the rate limit in front of the handler (Net, Config.Punch.RATE Fight.Start)
+	local rate = Net.rateFor("Fight", "Start")
+	task.wait(1.05)
+	local okN = 0
+	for _ = 1, rate + 10 do if Net.rateOk(p, "Fight.Start", rate) then okN += 1 end end
+	L.check(ctx, ("F5 Fight.Start rate limit: %d a second pass Net's limiter, the rest are dropped before the handler"):format(rate), okN == rate, ("%d of %d"):format(okN, rate + 10))
+	task.wait(1.05) -- the window empties
+	-- the payload shape on the real remote handler path: { roamerId = <number> } starts nothing
+	local nb = Fight.stats.refused.bad or 0
+	Fight.begin(p, ({ roamerId = 5 }).roamerId :: any)
+	L.check(ctx, "F5 { roamerId = 5 } refused 'bad'", (Fight.stats.refused.bad or 0) == nb + 1 and Fight.get(p) == nil)
+end
+
+-- ------------------------------------------------------------------ phase c: the loop on a roaming boss
+local function zonesBeaten() return table.clone(L.prof(ctx).zonesBeaten or {}) end
+local function ownPlot()
+	for _, pl in ipairs(workspace.Plots:GetChildren()) do
+		if pl:GetAttribute("OwnerUserId") == p.UserId then return pl end
+	end
+	return nil
+end
+
+local function phaseC()
+	setv("Wipe", true)
+	setv("SetZonesBeaten", "")
+	task.wait(0.3)
+	setv("SetPower", 1e6)
+	setv("PadFastBack", 2) -- the anchor is back 2 s after a win (10 s live)
+	local id = "z1_anchor"
+	local f = startIn(id)
+	if not L.check(ctx, "C1 Fight.Start in range on the zone 1 anchor (a roaming boss) starts a fight", f ~= nil, f and f.creatureId) then return end
+	local leg = Roam.legPayload(id)
+	local p1 = Roam.positionAt(id, Zones.now())
+	task.wait(0.5)
+	local p2 = Roam.positionAt(id, Zones.now())
+	L.check(ctx, "C1 the roamer stops for everyone: the Zones.Roam leg says f = true, s = 0; it does not move in 0.5 s", leg and leg.f == true and leg.s == 0 and L.flat(p1, p2) < 1e-6, leg and tostring(leg.f))
+	L.check(ctx, "C1 Fight.State bossPos = the held server position; the fighter stands on the line from it, outside its box", f.bossPos ~= nil and L.flat(f.bossPos, p1) < 1e-6 and f.spot ~= nil and L.flat(f.spot, p1) >= Roam.extent(id).half, f.spot and ("%.1f studs from the boss"):format(L.flat(f.spot, p1)))
+	L.check(ctx, "C1 the fight spot is inside the zone's room (area + shoulder)", f.spot ~= nil and RoamMath.inRect(Roam.rect(1), f.spot, Config.Zones.REGION.SHOULDER))
+	winNow(f)
+	local lastWin
+	for i = #Fight.stats.log, 1, -1 do if Fight.stats.log[i].fightId == f.fightId and Fight.stats.log[i].kind == "win" then lastWin = Fight.stats.log[i] break end end
+	L.check(ctx, "C2 the fight on the roamer is won", lastWin ~= nil)
+	L.check(ctx, "C2 zonesBeaten gains 1 (the creature's home zone)", table.find(zonesBeaten(), 1) ~= nil, table.concat(zonesBeaten(), ","))
+	L.check(ctx, "C2 the anchor is beaten for this player (Zones.RoamBeaten sent with backAt)", Roam.isBeaten(p, id))
+	task.wait(0.2)
+	L.check(ctx, "C2 released after the fight: no longer held", not Roam.get(id).held)
+	local c = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 2)
+	L.check(ctx, "C3 carrying z1_t1 after the win (Carry from Fight.onEnd)", c ~= nil and c.creatureId == "z1_t1", c and c.creatureId)
+	-- C4 the loop's end: place it on the plot
+	local plot = ownPlot()
+	local si = Base.freeSpot(p, L.prof(ctx)) or 1
+	local spot = plot and Base.spotPart(plot, si)
+	if L.check(ctx, "setup: the player's plot and a free spot", spot ~= nil) then
+		L.tp(ctx, spot.Position + Vector3.new(2, spot.Size.Y / 2 + L.rootY(ctx), 0))
+		task.wait(0.1)
+		local why = Base.tryPlace(p, si)
+		local placed = false
+		for _, b in ipairs(L.prof(ctx).bosses or {}) do if b.creatureId == "z1_t1" and b.spot then placed = true end end
+		L.check(ctx, "C4 the roamer's creature placed on the plot (core loop: fight a roaming boss -> carry -> place)", why == nil and placed and Carry.get(p) == nil, tostring(why))
+	end
+	-- C5 beaten until back (PadFastBack 2 was set before the win)
+	local f2 = startIn(id)
+	L.check(ctx, "C5 the beaten anchor: Fight.Start refused 'beaten' (no fight)", f2 == nil and Fight.canStart(p, id) == "beaten", tostring(Fight.canStart(p, id)))
+	L.waitFor(function() return not Roam.isBeaten(p, id) end, 3)
+	standFrom(id, 2)
+	L.check(ctx, "C5 the anchor is back for this player after its back time", not Roam.isBeaten(p, id) and Fight.canStart(p, id) == nil, tostring(Fight.canStart(p, id)))
+	-- C6 a mixed roll: a zone 3 creature in zone 1 pays zonesBeaten 3
+	setv("ForceRoam", "z1_roam1=z3_t1")
+	local g = Roam.get("z1_roam1")
+	L.check(ctx, "C6 ForceRoam z1_roam1=z3_t1: a zone 3 visitor roams zone 1 with its own Power 2,500", g and g.creatureId == "z3_t1" and g.power == 2500 and g.zone == 1, g and (g.creatureId .. " " .. s(g.power)))
+	task.wait(Config.Zones.ROAM.LEAVE_S + 0.1)
+	setv("SetPower", 1e7)
+	local f3 = startIn("z1_roam1")
+	L.check(ctx, "C6 the fight's creature is the roll's (z3_t1), power 2,500", f3 ~= nil and f3.creatureId == "z3_t1" and f3.bossPower == 2500, f3 and f3.creatureId)
+	if f3 then winNow(f3) end
+	L.check(ctx, "C6 zonesBeaten gains 3 (home zone), not a second 1 (D 1.3)", table.find(zonesBeaten(), 3) ~= nil, table.concat(zonesBeaten(), ","))
+	clearCarry()
+	L.check(ctx, "C6 the beaten roll is refused 'beaten' (once per roll)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	-- SF1 (M3-06): a leave and rejoin on the same server is the same player: still 'beaten' for that roll. Studio's
+	-- Leave / Rejoin hooks keep the Player object, so the leave's own cleanup (Roam.playerLeft) is called by hand.
+	L.hook(ctx, "Leave", true)
+	L.waitFor(function() return Session.get(p) == nil end, 10)
+	Roam.playerLeft(p)
+	L.hook(ctx, "Rejoin", true)
+	L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
+	task.wait(0.3)
+	setv("SetPower", 1e7)
+	standFrom("z1_roam1", Roam.extent("z1_roam1").half + 1)
+	L.check(ctx, "C6 SF1: after Leave + the leave's cleanup + Rejoin on the same server, the same roll is still refused 'beaten' (keyed by UserId)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	setv("ForceRoam", "z1_roam1=z1_t2")
+	L.check(ctx, "C6 after the re-roll: not beaten", not Roam.isBeaten(p, "z1_roam1"))
+	-- C7 a loss: knocked, then closed; the roamer is released and walks on
+	setv("SetPower", 1)
+	local id2 = walkingRoamer(2)
+	local f4 = id2 and startIn(id2)
+	if L.check(ctx, "C7 a fight on a zone 2 roamer at Power 1", f4 ~= nil) then
+		for _ = 1, (f4.hearts or 3) + 2 do
+			if not Fight.get(p) then break end
+			Fight.miss(p, "stall")
+		end
+		L.waitFor(function() return Fight.get(p) == nil end, 2)
+		L.check(ctx, "C7 lost: refused 'knocked' during the knockdown", Fight.canStart(p, id2) == "knocked", tostring(Fight.canStart(p, id2)))
+		task.wait(Config.Fight.KNOCKDOWN_S + 0.2)
+		local why = Fight.canStart(p, id2)
+		L.check(ctx, "C7 after the knockdown: 'closed' (PAD_COOLDOWN_S) or 'ring' (knocked out of range)", why == "closed" or why == "ring", tostring(why))
+		local r = Roam.raw(id2)
+		local walked = L.waitFor(function() return r.leg.s > 0 and not r.leg.f end, 5)
+		L.check(ctx, "C7 the roamer walks on within a pause after the fight", walked ~= nil and not Roam.get(id2).held)
+	end
+end
+
+local ok, err = pcall(function()
+	if ctx.phase == "a" then phaseA()
+	elseif ctx.phase == "b" then phaseB()
+	elseif ctx.phase == "c" then phaseC()
+	else L.check(ctx, "known phase", false, ctx.phase) end
+end)
+if not ok then L.check(ctx, "phase ran without a Lua error", false, tostring(err)) end
+clearCarry()
+L.finish(ctx)

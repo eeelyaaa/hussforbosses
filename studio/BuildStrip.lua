@@ -23,6 +23,9 @@ if not tokMod then error("BuildStrip: ReplicatedStorage.Skins.brickbrawl.Tokens 
 local Tokens = require(tokMod)
 local C = Tokens.colors
 local VARIANT = Tokens.stud.variantName
+local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "StudLook" -- the one stud-look helper (studio/lib/StudLook.lua, M3-11)
+	m.Source = game:GetService("HttpService"):GetAsync("http://127.0.0.1:34874/studio/lib/StudLook.lua", true)
+	return require(m) end)()
 local ZC = require(RS.Shared.Config.Zones)
 
 local Zones = workspace:FindFirstChild("Zones")
@@ -39,15 +42,13 @@ local function mk(parent, name, x0, z0, x1, z1, y0, h, col, o)
 	p.Size = Vector3.new(x1 - x0, h, z1 - z0)
 	p.Position = Vector3.new((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2)
 	p.Color = col
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
 	if o.invisible then
+		StudLook.apply(p, { smooth = true })
 		p.Transparency = 1
 		p.CanQuery = false
 		p.CanTouch = false
 	else
-		p.MaterialVariant = VARIANT
+		StudLook.apply(p, o.stud) -- Plastic + legacy studs, no variant (M3-11)
 	end
 	if o.nocollide then p.CanCollide = false end
 	p.Parent = parent
@@ -180,12 +181,8 @@ check("no part taller than 4 studs built by this script", (function()
 	return true
 end)())
 do
-	local bad = 0
-	for _, d in ipairs(Zones:GetDescendants()) do
-		local boss = d:FindFirstAncestorWhichIsA("Model") and d:FindFirstAncestorWhichIsA("Model"):GetAttribute("CreatureId") ~= nil
-		if d:IsA("BasePart") and d.Transparency < 1 and d.MaterialVariant ~= VARIANT and d.Name ~= "Log" and not boss then bad += 1 end
-	end
-	check("every visible strip part carries MaterialVariant '" .. VARIANT .. "'", bad == 0)
+	local a = StudLook.audit(Zones, { skip = function(d) local m = d:FindFirstAncestorWhichIsA("Model"); return m ~= nil and m:GetAttribute("CreatureId") ~= nil end })
+	check(("every visible strip part has the stud look (%d studded, %d variant parts, %d bad)"):format(a.studded, a.variantMesh, #a.bad), #a.bad == 0)
 end
 
 -- ============ z-fighting check (same scan as BuildSlice) ============

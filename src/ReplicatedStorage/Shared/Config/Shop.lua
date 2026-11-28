@@ -17,6 +17,11 @@ Shop.QUOTE_S = 300
 -- An amount held when the server prompted a cash pack stays good this long for its receipt (the dialog may sit open).
 Shop.HELD_S = 600
 
+-- Developer product ids taken off sale with the manager's F8 (M3-F8, team/decisions.md). A late receipt
+-- for one (bought before it went off sale, or delivered again) is answered PurchaseGranted with nothing granted and a
+-- log line (TEAM CALL M3-F8-4): the item it bought no longer exists, and NotProcessedYet would be redelivered forever.
+Shop.RETIRED_PRODUCT_IDS = { 3736424920, 3736425030 }
+
 -- Spin tickets per spin product.
 Shop.SPIN_TICKETS = { product_spin_1 = 1, product_spin_3 = 3, product_spin_10 = 10 }
 
@@ -31,7 +36,7 @@ Shop.STARTER_RETRY_S = 30
 -- only the PassOwned hook does, so no check gets $5,000 and a Ram it did not ask for. Live: Roblox's answer grants.
 Shop.STUDIO_STARTER_FROM_ROBLOX = false
 
--- The once-a-session Starter Pack offer waits for the prompt guard to clear (fight, carry, alert, a prompt).
+-- The once-a-session Starter Pack offer waits for the prompt guard to clear (fight, carry, a prompt).
 Shop.OFFER_WAIT_S = 120
 Shop.OFFER_POLL_S = 1
 

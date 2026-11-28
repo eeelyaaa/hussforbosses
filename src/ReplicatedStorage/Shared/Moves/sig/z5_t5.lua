@@ -18,12 +18,12 @@ local OPTS = {
 	yawWind = -75, yawHit = 45, yawPunch = 10,
 }
 
-local attack = { length = 0.45, impactAt = 0.21, impact2At = 0.33, keys = Tailed.strike(geo, 0.15, 0.45, OPTS) }
+local attack = { length = 0.45, impactAt = 0.21, strike = "TailB", impact2At = 0.33, keys = Tailed.strike(geo, 0.15, 0.45, OPTS) }
 
 local lastKeys = Tailed.strike(geo, 0.2, 0.65, OPTS)
 for _, k in ipairs(Tailed.gloat(geo, 0.65)) do
 	table.insert(lastKeys, k)
 end
-local lastHeart = { length = 1.0, impactAt = 0.26, impact2At = 0.38, keys = Lib.sorted(lastKeys) }
+local lastHeart = { length = 1.0, impactAt = 0.26, strike = "TailB", impact2At = 0.38, keys = Lib.sorted(lastKeys) }
 
 return { attack = attack, lastHeart = lastHeart }

@@ -1,0 +1,31 @@
+# M3-D: the lane as walled corridors, the six zones, gates, props, pads, water, sky
+Tasks M3-14 to M3-17 (builder, sonnet), M3-26 (scripter, sonnet, binding). Quality pass: **Function**, then **Look** (M3-23).
+
+## The brief (the pack and the manager's M1 note, in their words)
+Pack: `build-plan.md` M3 World, `style-guide.md` "The lane", "Gates", zone sections. Manager (2026-11-25): "hopefully the map will have walls and stuff (the part with the different world types and monsters) ... with voxel style too some parts especially." Reference: **a long lane walled on both sides by high walls with voxel trees along the top, each zone a different ground colour in sequence, big mountains behind the walls.** Built as given: the 36-stud lane (kerbs, arrows every 40 studs, centre line) as a **walled corridor in each zone**; **a different ground colour per zone** in sequence; **big mountains behind the walls**; voxel trees along the top of the walls; six gates (zone 1's is the hub arch with its two-line sign; the others carry their own second line); **48 props (8 a zone), six of them landmarks at least 40 studs tall, each visible from the gate before it**; 24 boss pads (4 a zone, beside the lane on alternating sides, 12 x 12 pad-stone plates) with countdowns and the M2 patrol regions; stud water (`#57BDE6`, Transparency 0.25, a second opaque deep plane); the `Clouds` sky; no Terrain water or grass; scenery 4 studs off the kerb outside the corridor walls; only hazards cross the lane. Colours from the skin's `Tokens`, never literals outside `Skins/`.
+
+## Goal and player outcome
+Walking down the lane feels like a trip through six places, each readable from its gate, with the next landmark in view.
+
+## Work and who
+| Id | Task | Owner | Model | Inputs | Owned files | Depends on | Checks | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| M3-14 L | `studio/BuildLane.lua`: lane surface, kerbs, arrows, centre line, corridor walls on both sides of each zone (height and top trees per the style guide and the reference; a carrier cannot leave the corridor except through the gate end), the per-zone ground colour and wall colour (tokens), distant mountain ranges behind the walls (voxel stepped, zone-coloured, set back so they never block a landmark), the six gates with their sign lines, run times gate to gate measured | builder | sonnet | style guide lane and gate text, the manager's reference above, `Config/Zones` lengths, M3-11 helper, M3-12 | `studio/BuildLane.lua`, `studio/lib/Lane*.lua`, `Skins/*/Dressing.lua` lane rows, `Tokens` zone ground/wall colours (both skins) | M3-12 | 6 gates, 6 corridors, mountains present; no gap in a wall; run time zone 1 about 5 s and zone 6 about 40 s per the brief; `ZFIGHT` 0 | `verification/m3-14-lane.md` |
+| M3-15 L | Props zones 1 to 3 (8 a zone = 24): the dressing table per zone, built from voxel parts by script (no external models), named, placed by name from the skin folder, one **landmark** per zone at least 40 studs tall and visible from the gate before it (zone 1 windmill) | builder | sonnet | style guide zone sections, `Dressing.lua` stubs, M3-14 coordinates | `studio/BuildProps1.lua`, `Skins/*/Dressing.lua` zones 1 to 3 rows | M3-14 | 24 props by name, 3 landmarks 40+ tall; line-of-sight from the gate before; part counts reported | `verification/m3-15-props-123.md` |
+| M3-16 L | Props zones 4 to 6 (24 more, 3 landmarks) | builder | sonnet | as M3-15 | `studio/BuildProps2.lua`, `Skins/*/Dressing.lua` zones 4 to 6 rows | M3-14 | as M3-15 | `verification/m3-16-props-456.md` |
+| M3-17 L | `studio/BuildPads.lua`: the 24 boss pads at the planned distances with their countdown labels (world labels in studs, never constant-size), the M2 patrol regions given real room in the corridor (Q3: default 14 studs each way), stud water pieces (the style guide's water spots), the `Clouds` sky | builder | sonnet | `Config/Zones` pad table, `Zones.Pads` client draw (M2-12), `Ui/WorldLabel`, style guide water and sky text | `studio/BuildPads.lua`, `Skins/*/Dressing.lua` pad, water, sky rows | M3-14 | 24 pads at planned distances; pad bosses drawn on the real pads; `check_labels.py` clean; no Terrain water or grass | `verification/m3-17-pads-water-sky.md` |
+| M3-26 L | Binding: the client draws the six zones' pad bosses, patrol and countdowns on the real pads; `Input.on` added or the key fallback kept on purpose (carryover); the review line stays (manager reviews it at M4) and is excluded from every world count | scripter | sonnet | M3-17, `Controllers/Pads.lua`, `BossVisuals.lua`, `Input.lua` | `Controllers/Pads.lua`, `BossVisuals.lua`, `Input.lua` (add `on`) | M3-17 | probe: six zones draw; `Input.on` works or fallback documented | `verification/m3-26-binding.md` |
+| M3-27 L | Section 13 world items settled: the 1-stud tile down the full lane at phone size (a 2-stud ground tile if it shimmers); Space Baseplate at ClockTime 20 (kept only if a phone shot is as readable as Brick Meadow, else daytime); spot, cash pad, lock pad, crate and boss pad sizes and the plot layout for 17 spots; hazard-vs-corridor reading | builder + art-director review at M3-23 | sonnet | style guide section 13 | `verification/m3-27-section13-world.md`, edits to the files above | M3-14, M3-17 | shots at phone size; each item answered keep or change, with the change applied | `verification/m3-27-section13-world.md` |
+
+## Acceptance criteria
+1. Counts: 6 gates, 6 walled corridors, mountains behind them, 24 pads at planned distances, 48 props by name, 6 landmarks 40+ tall.
+2. Each zone has its own ground colour, in sequence; no two neighbours alike.
+3. Walking from each gate shows the next landmark (on screen, `UNVERIFIED` until the main session looks).
+4. No Terrain water or grass; no hex literal outside `Skins/`; world labels shrink with distance.
+5. Run times match the brief within the layout's tolerance.
+
+## Risks
+Part count and streaming (props are many parts: model them as few parts as the look allows; M3-40 measures); the 1-stud tile shimmering on a long lane; mountains hiding landmarks.
+
+## Not asked for (do not build)
+New zones or lane length; terrain; props beyond 8 a zone; interiors; weather; day-night cycle; extra gates; a new boss model of any kind.

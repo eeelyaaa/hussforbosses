@@ -3,7 +3,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensA.lua")
 -- Builds the HUD and the screens into StarterGui at five viewports, drives each screen with the contract's payloads through the modules'
 -- own handlers (the local fake: Bag.State, Boss.Result, Offline.Summary, Profile.Changed ... as tables, no remotes), reads layout back in screen px.
--- On-screen mode: set workspace attribute ScreensAShow to boss|bag|bag2|away|rebirth|confirm|settings|toasts|shield (and ScreensAVp to phone|small|tablet|desktop);
+-- On-screen mode: set workspace attribute ScreensAShow to boss|bag|bag2|away|rebirth|confirm|settings|toasts (and ScreensAVp to phone|small|tablet|desktop);
 -- the run builds that one screen and LEAVES it in StarterGui for a look. Set the attribute to "" and run again to remove it.
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -67,6 +67,10 @@ local function audit(tag, root, frame, touch)
 		return
 	end
 	local pr, rr = rect(root, panel), rect(root, root)
+	-- M3-31: the manager's rule, every panel, header and button carries the stud tile (smooth parts are the kit's wells, rows, chips)
+	check(panel:FindFirstChild("Studs") ~= nil, tag .. ": panel carries the stud tile")
+	local sa = Kit.studAudit(frame)
+	check(#sa.flat == 0, tag .. ": every surface carries the stud tile (" .. sa.studded .. " of " .. sa.checked .. ")", sa.flat[1])
 	check(pr.x0 >= -0.5 and pr.y0 >= -0.5 and pr.x1 <= rr.x1 + 0.5 and pr.y1 <= rr.y1 + 0.5, tag .. ": panel inside the screen", fmt(pr) .. " of " .. fmt(rr))
 	for _, o in ipairs(panel:GetDescendants()) do
 		if o:IsA("TextLabel") and o.Visible and o.Text ~= "" and not inScroll(o, panel) then
@@ -139,7 +143,7 @@ local function drive(show, root)
 	elseif show == "away" then
 		Offline.show({ seconds = 4320, total = 21600, perBoss = {} })
 	elseif show == "rebirth" or show == "confirm" then
-		Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6, rebirths = 0, spinTickets = 2, breakerCharges = 2, boughtCash = 5000, cash = 1240 })
+		Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6, rebirths = 0, spinTickets = 2, boughtCash = 5000, cash = 1240 })
 		Rebirth.onBaseState(BASE_FAKE())
 		Rebirth.onCrate({ items = {} })
 		Rebirth.open()
@@ -149,8 +153,6 @@ local function drive(show, root)
 		Settings.open()
 	elseif show == "toasts" then
 		Toasts.notice("spotsFull"); Toasts.reason("cash"); Toasts.show("Rebirth 1! Your new run starts now.", "good")
-	elseif show == "shield" then
-		Hud.setShield("up", workspace:GetServerTimeNow() + 42)
 	end
 end
 
@@ -177,7 +179,7 @@ else
 			for _, tl in ipairs(root:FindFirstChild("Tiles"):GetChildren()) do
 				if tl:IsA("Frame") then
 					local r = rect(root, tl)
-					check(r.y1 - r.y0 <= 64 * Kit.scale() + 1 and r.x1 - r.x0 <= 90 * Kit.scale() + 1, "tile " .. tl.Name .. " stays small after a late scale change", fmt(r))
+					check(r.y1 - r.y0 <= 96 * Kit.scale() + 1 and r.x1 - r.x0 <= (U.iconBtnCellW + 6) * Kit.scale() + 1, "tile " .. tl.Name .. " stays small after a late scale change", fmt(r))
 				end
 			end
 			local okb = pcall(function()
@@ -185,7 +187,7 @@ else
 				BossPanel.onBaseState({ plotId = 1, ownerUserId = 4242, spots = { [1] = false } })
 			end)
 			check(okb, "boolean (empty) spots in Base.State do not error")
-			Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6, rebirths = 0, spinTickets = 0, breakerCharges = 0, boughtCash = 0 })
+			Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6, rebirths = 0, spinTickets = 0, boughtCash = 0 })
 			check(Rebirth.numbers().bought == "1", "N6: only the player's own bought boss counts (uid 4242-2, not 9-1)", Rebirth.numbers().bought)
 			-- a resent Offline.Summary leaves an open panel alone
 			Offline.show({ seconds = 4320, total = 21600, perBoss = {} })
@@ -193,27 +195,6 @@ else
 			Offline.show({ seconds = 7200, total = 99999, perBoss = {} })
 			task.wait()
 			check(Hud.layer():FindFirstChild("Modal_Offline") == f0 and (Hud.layer():FindFirstChild("Modal_Offline"):FindFirstChild("Collect", true) ~= nil), "a resent summary does not rebuild the open panel")
-			Hud.destroy()
-		end
-		-- toasts under a showing steal alert (M2-17's StealAlert): never overlapping it
-		for _, v in ipairs({ VPS[1], VPS[2], VPS[4] }) do
-			local root = setup(v)
-			local SA = require(Ui.StealAlert)
-			SA.build(root)
-			Toasts.show("a"); Toasts.show("b")
-			SA.showOwner({ uid = "4242-1", creatureId = "z1_t1", thiefUserId = 99, bought = true })
-			task.wait(0.2)
-			Toasts.place()
-			local ai = SA.instance()
-			check(SA.isOn() and ai ~= nil and ai.AbsoluteSize.Y > 0, v.name .. ": steal alert is showing for the toast check")
-			if ai then
-				for _, c2 in ipairs(Toasts.instance():GetChildren()) do
-					if c2:IsA("Frame") then
-						check(not overlap(rect(root, c2), rect(root, ai)), v.name .. ": toast clear of the steal alert", fmt(rect(root, c2)) .. " vs " .. fmt(rect(root, ai)))
-					end
-				end
-			end
-			SA.destroy()
 			Hud.destroy()
 		end
 		for _, v in ipairs(VPS) do
@@ -278,7 +259,7 @@ else
 				check(not Offline.isOpen(), tag .. ": Offline.Result closes it")
 			end
 			-- rebirth
-			Counters.setPower(312); Rebirth.onProfile({ power = 312, rebirths = 0, spinTickets = 2, breakerCharges = 2, boughtCash = 5000 })
+			Counters.setPower(312); Rebirth.onProfile({ power = 312, rebirths = 0, spinTickets = 2, boughtCash = 5000 })
 			Rebirth.onBaseState(BASE_FAKE()); Rebirth.onCrate({ items = {} })
 			Rebirth.open()
 			f = Hud.layer():FindFirstChild("Modal_Rebirth")
@@ -289,7 +270,7 @@ else
 				audit(tag .. " rebirth", root, f, touch)
 				local t = allText(f)
 				check(not disabled(f, "Rebirth"), tag .. ": rebirth button enabled at 10.4M")
-				check(t:find("POWER 10.4M / 10M") and t:find("Your 2 spin tickets") and t:find("Your 2 bought bosses") and t:find("Your 2 Shield Breaker charges") and t:find("%$5,000 bought cash") and t:find("Bag Power x2") and t:find("Boss income x1.5") and t:find("%+1 boss spot %(11 spots%)"), tag .. ": the player's own numbers on the rebirth screen", t:gsub("\n", "|"))
+				check(t:find("POWER 10.4M / 10M") and t:find("Your 2 spin tickets") and t:find("Your 2 bought bosses") and t:find("%$5,000 bought cash") and t:find("Bag Power x2") and t:find("Boss income x1.5") and t:find("%+1 boss spot %(11 spots%)"), tag .. ": the player's own numbers on the rebirth screen", t:gsub("\n", "|"))
 				check(textOf(f, "Title") == "REBIRTH 1", tag .. ": title REBIRTH 1")
 				Rebirth.openConfirm()
 				local cf = Hud.layer():FindFirstChild("Modal_RebirthConfirm")
@@ -297,7 +278,7 @@ else
 				if cf then
 					audit(tag .. " confirm", root, cf, touch)
 					local ct = allText(cf)
-					check(ct:find("REBIRTH RESETS: your Power") and ct:find("your 2 spin tickets") and ct:find("your 2 bought bosses at their levels") and ct:find("your 2 Shield Breaker charges and %$5,000 bought cash") and ct:find("bag Power x2, boss income x1.5, %+1 boss spot %(11 spots%), and a rebirth star") and ct:find("REBIRTH NOW%?") and ct:find("CANCEL"), tag .. ": confirm wording with the numbers", ct:gsub("\n", "|"))
+					check(ct:find("REBIRTH RESETS: your Power") and ct:find("your 2 spin tickets") and ct:find("your 2 bought bosses at their levels") and ct:find("pad cash resets%) and %$5,000 bought cash") and ct:find("bag Power x2, boss income x1.5, %+1 boss spot %(11 spots%), and a rebirth star") and ct:find("REBIRTH NOW%?") and ct:find("CANCEL"), tag .. ": confirm wording with the numbers", ct:gsub("\n", "|"))
 					check(cf:FindFirstChild("Confirm", true) ~= nil, tag .. ": second press button exists")
 				end
 				Rebirth.close()
@@ -313,12 +294,17 @@ else
 				check(t:find("MUSIC") and t:find("EFFECTS") and t:find("80%%") and t:find("100%%"), tag .. ": settings rows and percentages", t:gsub("\n", "|"))
 				Settings.close()
 			end
-			-- toasts, shield plate, tiles
+			-- toasts, tiles
 			Toasts.notice("spotsFull"); Toasts.reason("cash"); Toasts.show("a", "good"); Toasts.show("b", "warn")
 			local th = Toasts.instance()
 			local n = 0
 			for _, c in ipairs(th:GetChildren()) do if c:IsA("Frame") then n += 1 end end
 			check(n == 3, tag .. ": at most 3 toasts", tostring(n))
+			for _, c in ipairs(th:GetChildren()) do
+				if c:IsA("Frame") then
+					check(c:FindFirstChild("Studs") ~= nil, tag .. ": toast carries the stud tile")
+				end
+			end
 			task.wait(0.1)
 			local huss = Hud.huss.instance()
 			local tr = rect(root, th)
@@ -335,13 +321,36 @@ else
 						check(not overlap(r, rr), tag .. ": toast clear of the Huss ring (1.6x)", fmt(r) .. " vs " .. fmt(rr))
 					end
 					check(not overlap(r, rect(root, Counters.instance())), tag .. ": toast clear of the counter plates", fmt(r))
-					local sp0 = root:FindFirstChild("ShieldPlate")
-					if sp0 then check(not overlap(r, rect(root, sp0)), tag .. ": toast clear of the shield plate", fmt(r)) end
 					local pr = Hud.prompts.instance()
 					if pr then
 						-- prompts only draw when shown; the holder is a fixed zone
 						check(not overlap(r, rect(root, pr)), tag .. ": toast clear of the prompts zone", fmt(r) .. " vs " .. fmt(rect(root, pr)))
 					end
+				end
+			end
+			-- M3-31: HUD slots, stud tile on every HUD surface, the reserved event slot
+			do
+				local hudSa = Kit.studAudit(root)
+				check(#hudSa.flat == 0 and hudSa.checked >= 5, tag .. ": HUD: every surface carries the stud tile (" .. hudSa.studded .. " of " .. hudSa.checked .. ")", hudSa.flat[1])
+				for _, nm in ipairs({ "upgrades", "pets" }) do
+					local tl = root.Tiles:FindFirstChild("Tile_" .. nm)
+					check(tl ~= nil and tl.Button.Face:FindFirstChild("Studs") ~= nil and tl:FindFirstChild("Label") ~= nil and tl.Label.Text ~= "", tag .. ": slot " .. nm .. " has stud face, icon area and label")
+				end
+				local fired = 0
+				Hud.onOpen("upgrades", function() fired += 1 end)
+				check(Hud.open("upgrades") == true, tag .. ": Hud.open(upgrades) reaches a registered screen")
+				task.wait()
+				check(fired == 1, tag .. ": the upgrades callback ran once", tostring(fired))
+				-- M4-INT-1: the Pets screen registers on "pets" since M3-F9-6, so the no-screen case is a slot name nobody registers
+				check(Hud.open("hfb_check_noscreen") == false, tag .. ": Hud.open of a slot with no screen registered answers false (never an error)")
+				local ev = Hud.eventSlot()
+				check(ev ~= nil and ev.Parent == root, tag .. ": the event banner slot is reserved")
+				if ev then
+					local er = rect(root, ev)
+					local hs = Hud.huss.instance()
+					check(not (hs and overlap(er, rect(root, hs))), tag .. ": event slot clear of the Huss button", fmt(er))
+					check(not overlap(er, rect(root, Counters.instance())), tag .. ": event slot clear of the counter plates", fmt(er))
+					check(er.x0 >= 0 and er.x1 <= rect(root, root).x1 and math.abs((er.x0 + er.x1) / 2 - rect(root, root).x1 / 2) < 2, tag .. ": event slot centred on screen", fmt(er))
 				end
 			end
 			-- tiles row
@@ -366,14 +375,6 @@ else
 					check(not overlap(rect(root, c2), rr), tag .. ": toast clear of the tile row", fmt(rect(root, c2)) .. " vs " .. fmt(rr))
 				end
 			end
-			local sp = root:FindFirstChild("ShieldPlate")
-			local sr = rect(root, sp)
-			check(not overlap(sr, rect(root, counters)), tag .. ": shield plate clear of counters")
-			check(sr.x1 <= rect(root, root).x1 + 0.5, tag .. ": shield plate on screen", fmt(sr))
-			Hud.setShield("ready", nil)
-			check(textOf(sp, "Value") == "0:00" and sp.BackgroundColor3 == C.disabledGrey, tag .. ": B12 ready = grey 0:00")
-			Hud.setShield("up", workspace:GetServerTimeNow() + 42)
-			check(sp.BackgroundColor3 == C.shieldCyan and textOf(sp, "Value"):match("^0:4[12]$") ~= nil, tag .. ": shield up = cyan countdown", textOf(sp, "Value"))
 			Hud.destroy()
 		end
 	end)

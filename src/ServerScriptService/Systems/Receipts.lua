@@ -6,14 +6,12 @@
 -- a pure op written with the purchase id in one UpdateAsync, then applied to the live profile; a handled id is never
 -- granted again ("already" -> PurchaseGranted); anything that could not be written ("retry": the player is not here,
 -- the profile is loading, temp or leaving, or the write failed) -> NotProcessedYet, and Roblox delivers it again.
--- Effects outside the profile (a shield raised or broken, Shop.Grant, toasts) happen only after the write.
+-- Effects outside the profile (Shop.Grant, toasts) happen only after the write.
 -- A receipt never depends on a server-opened prompt (a client can open one itself):
 --   cash pack      the amount held when the server prompted it (Shop.peekHeld; cleared only after the write), else the
 --                  formula now (Shop.amountFor)
 --   spin bundle    tickets (a restricted player keeps them unspent: TEAM CALL M2-01-8)
---   Instant Shield a fresh unbreakable 60 s shield after the write (Shield.raiseInstant)
---   Shield Breaker the target held at the prompt, only if that plot still has that owner and is breakable now; else one
---                  stored charge (also when the shield changed during the write)
+--   retired id     Config.Shop.RETIRED_PRODUCT_IDS (taken off sale): PurchaseGranted, nothing granted, logged
 -- Receipts.process(receipt, opts?) is the handler (checks call it through the FakeReceipt hook).
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -24,12 +22,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Ids = require(Shared.Ids)
-local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
 local Shop = require(script.Parent.Shop)
-local Shield = require(script.Parent.Shield)
-local Plots = require(script.Parent.Plots)
 local Passes = require(script.Parent.Passes)
 
 local Receipts = {}
@@ -51,12 +46,6 @@ local function keyFor(productId: any): string?
 	return nil
 end
 Receipts.keyFor = keyFor
-
-local function notice(player: any, kind: string, n: number?)
-	if typeof(player) == "Instance" and player.Parent == Players then
-		Net.fire("Profile", "Notice", player, { kind = kind, n = n })
-	end
-end
 
 local function log(e: { [string]: any })
 	e.at = os.clock()
@@ -84,40 +73,6 @@ local function plan(player: any, key: string): (((any) -> ())?, (() -> ())?)
 			Shop.grant(player, { key = key, ok = true, amount = n })
 		end
 	end
-	if key == "product_instant_shield" then
-		if not Plots.of(player) then
-			return nil -- no base to shield yet: delivered again later
-		end
-		return function(_q) end, function()
-			Shield.raiseInstant(player)
-			Shop.grant(player, { key = key, ok = true })
-		end
-	end
-	if key == "product_shield_breaker" then
-		local target = Shield.takeBreakerTarget(player)
-		local breakNow = target ~= nil and Shield.canBreakTarget(target)
-		return function(q)
-			if not breakNow then
-				q.breakerCharges += 1
-			end
-		end, function()
-			if breakNow and Shield.breakFor(player, target) then
-				Shop.grant(player, { key = key, ok = true })
-				return
-			end
-			if breakNow then
-				-- breakable when the receipt came, not any more after the write: the purchase is kept as a charge
-				Session.mutate(player, function(q)
-					q.breakerCharges += 1
-				end)
-				task.spawn(Session.save, player, "breakerCharge")
-			end
-			local p = Session.get(player)
-			local charges = p and p.breakerCharges or 0
-			Shop.grant(player, { key = key, ok = true, charge = true })
-			notice(player, "breakerCharged", charges)
-		end
-	end
 	return nil
 end
 
@@ -127,6 +82,12 @@ function Receipts.process(receipt: any, opts: { [string]: any }?): Enum.ProductP
 	local key = o.key or keyFor(receipt.ProductId)
 	local pid = tostring(receipt.PurchaseId)
 	local player = o.player or Players:GetPlayerByUserId(receipt.PlayerId)
+	if not key and table.find(Config.Shop.RETIRED_PRODUCT_IDS, receipt.ProductId) then
+		-- taken off sale (TEAM CALL M3-F8-4): what it bought no longer exists; answered so Roblox stops redelivering it
+		warn(("[HFB] Receipts: retired product %s (purchase %s, user %s): granted nothing"):format(tostring(receipt.ProductId), pid, tostring(receipt.PlayerId)))
+		log({ key = "retired", productId = receipt.ProductId, purchaseId = pid, decision = "granted", why = "retired" })
+		return GRANTED
+	end
 	if not key or not Ids.isProduct(key) then
 		warn(("[HFB] Receipts: unknown product %s (purchase %s), not granted"):format(tostring(receipt.ProductId), pid))
 		log({ key = key, purchaseId = pid, decision = "notYet", why = "unknown" })
@@ -195,7 +156,7 @@ function Receipts.start()
 			warn("[HFB] hook FakeReceipt ignored: " .. tostring(v))
 			return
 		end
-		if Ids.isPass(key) then
+		if Passes.isKey(key) then -- M3-F9-4: the four new pet passes too (Passes.KEYS)
 			Passes.hint(player, key)
 			TestHooks.reports.receipt = { key = key, decision = "hint", at = os.clock() }
 			return

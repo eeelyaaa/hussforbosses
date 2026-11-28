@@ -1,0 +1,518 @@
+{
+ "_doc": "Heart Hedgehog (pet_guard). Art-director block-out M3-F9-1, hop, low. Benefit +2 hearts: a red cube heart on its back (Huss red = the hearts).",
+ "id": "pet_guard",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "spike": "#8A5A3C",
+  "spike2": "#9C6A47",
+  "spikeTip": "#6E4630",
+  "face": "#F0D3A8",
+  "face2": "#E2C092",
+  "blush": "#E98AA6",
+  "heart": "#E02A2A",
+  "heartHi": "#F25555"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    -2,
+    3
+   ]
+  },
+  "Sig": {
+   "pivot": [
+    0,
+    3,
+    8
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    2,
+    -3,
+    0,
+    4,
+    -1,
+    1
+   ],
+   "c": [
+    "face2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    2,
+    2,
+    0,
+    4,
+    4,
+    1
+   ],
+   "c": [
+    "face2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -5,
+    -2,
+    2,
+    5,
+    5,
+    6
+   ],
+   "c": [
+    "spike",
+    "spike",
+    "spike2",
+    "spikeTip"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -3,
+    2,
+    4,
+    6,
+    6
+   ],
+   "c": [
+    "spike",
+    "spike",
+    "spike2",
+    "spikeTip"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    1,
+    4,
+    5,
+    7
+   ],
+   "c": [
+    "spike",
+    "spike",
+    "spike2",
+    "spikeTip"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    7,
+    4,
+    5,
+    8
+   ],
+   "c": [
+    "spike",
+    "spike2",
+    "spikeTip"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    1,
+    -1,
+    8,
+    2,
+    0,
+    9
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    3,
+    0,
+    8,
+    4,
+    1,
+    9
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    2,
+    2,
+    8,
+    3,
+    3,
+    9
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    4,
+    3,
+    7,
+    5,
+    4,
+    8
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    0,
+    4,
+    8,
+    1,
+    5,
+    9
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    3,
+    5,
+    6,
+    4,
+    6,
+    7
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    5,
+    1,
+    5,
+    6,
+    2,
+    6
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    5,
+    4,
+    4,
+    6,
+    5,
+    5
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    2,
+    6,
+    5,
+    3,
+    7,
+    6
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    0,
+    6,
+    3,
+    1,
+    7,
+    4
+   ],
+   "c": [
+    "spikeTip"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    2,
+    4,
+    -1,
+    6
+   ],
+   "c": [
+    "face",
+    "face",
+    "face2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -5,
+    2,
+    3,
+    0,
+    6
+   ],
+   "c": [
+    "face",
+    "face",
+    "face2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -4,
+    1,
+    3,
+    -1,
+    7
+   ],
+   "c": [
+    "face",
+    "face",
+    "face2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -5,
+    4,
+    3,
+    -4,
+    6
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -5,
+    5,
+    3,
+    -4,
+    6
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -7,
+    2,
+    1,
+    -5,
+    4
+   ],
+   "c": [
+    "face2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -8,
+    3,
+    1,
+    -7,
+    4
+   ],
+   "c": [
+    "ink"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -5,
+    2,
+    3,
+    -4,
+    3
+   ],
+   "c": [
+    "blush"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    2,
+    8,
+    1,
+    4,
+    9
+   ],
+   "c": [
+    "heart"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    2,
+    9,
+    2,
+    4,
+    10
+   ],
+   "c": [
+    "heart"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    2,
+    10,
+    3,
+    4,
+    11
+   ],
+   "c": [
+    "heart"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    2,
+    11,
+    3,
+    4,
+    12
+   ],
+   "c": [
+    "heart"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    1,
+    2,
+    12,
+    3,
+    4,
+    13
+   ],
+   "c": [
+    "heart"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -3,
+    2,
+    11,
+    -1,
+    3,
+    12
+   ],
+   "c": [
+    "heartHi"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -3,
+    2,
+    10,
+    -2,
+    3,
+    11
+   ],
+   "c": [
+    "heartHi"
+   ],
+   "paint": true
+  }
+ ]
+}

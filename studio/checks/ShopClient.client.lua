@@ -31,7 +31,7 @@ local ok, err = pcall(function()
 	Shop._noSend(true); Spin._noSend(true)
 	-- z. M2-27-1: before Shop.State everything spin is hidden
 	chk(Shop.restricted() and not Spin.available() and select(2, Spin.open()) == "restricted" and select(2, Shop.buy("product_spin_1")) == "restricted", "z1 before Shop.State: restricted, no spin UI, spin product refused")
-	Shop._onState({ passes = {}, policy = { randomItemsRestricted = false, tradingAllowed = true }, starterPackGiven = false, promptOpen = false }); Spin._onState({ policy = { randomItemsRestricted = false, tradingAllowed = true } })
+	Shop._onState({ passes = {}, policy = { randomItemsRestricted = false }, starterPackGiven = false, promptOpen = false }); Spin._onState({ policy = { randomItemsRestricted = false } })
 	chk(not Shop.restricted() and Spin.available(), "z2 Shop.State unrestricted opens the spin UI")
 	-- a. open / close, the real Shop.Open
 	Shop._noSend(false)
@@ -65,36 +65,30 @@ local ok, err = pcall(function()
 	-- c. refusals
 	local function reasonOf(key) local _, r = Shop.buy(key) return r end
 	chk(reasonOf("not_a_key") == "unknown", "c1 unknown key")
-	chk(reasonOf("product_shield_breaker") == "atShield", "c2 Shield Breaker is not bought from the shop")
-	Shop._onState({ passes = { pass_auto_punch = true }, policy = { randomItemsRestricted = false, tradingAllowed = true }, starterPackGiven = false, promptOpen = false })
+	chk(reasonOf("product_instant_shield") == "unknown" and reasonOf("pass_iron_grip") == "unknown", "c2 a retired shop key is unknown (M3-F8)")
+	Shop._onState({ passes = { pass_auto_punch = true }, policy = { randomItemsRestricted = false }, starterPackGiven = false, promptOpen = false })
 	chk(reasonOf("pass_auto_punch") == "owned" and Shop.owns("pass_auto_punch"), "c3 owned pass refused locally")
-	Shop._onState({ passes = {}, policy = { randomItemsRestricted = true, tradingAllowed = true }, starterPackGiven = false, promptOpen = false })
+	Shop._onState({ passes = {}, policy = { randomItemsRestricted = true }, starterPackGiven = false, promptOpen = false })
 	chk(reasonOf("product_spin_3") == "restricted" and Shop.restricted(), "c4 spin product refused while random items are restricted")
-	Shop._onState({ passes = {}, policy = { randomItemsRestricted = false, tradingAllowed = true }, starterPackGiven = false, promptOpen = false })
-	chk(Shop.buy("pass_iron_grip") == true, "c5 a pass not owned is sent")
-	Shop._onGrant({ key = "pass_iron_grip", ok = true })
-	chk(Shop.owns("pass_iron_grip"), "c6 a granted pass is owned at once")
+	Shop._onState({ passes = {}, policy = { randomItemsRestricted = false }, starterPackGiven = false, promptOpen = false })
+	chk(Shop.buy("pass_fast_carry") == true, "c5 a pass not owned is sent")
+	Shop._onGrant({ key = "pass_fast_carry", ok = true })
+	chk(Shop.owns("pass_fast_carry"), "c6 a granted pass is owned at once")
 	-- d. the prompt guard
 	Fight.active = function() return { fake = true } end
-	chk(select(2, Shop.canAsk()) == "fight" and reasonOf("pass_quick_hands") == "fight", "d1 no ask in a fight")
+	chk(select(2, Shop.canAsk()) == "fight" and reasonOf("pass_2x_cash") == "fight", "d1 no ask in a fight")
 	Fight.active = origFight
 	Carry.info = function() return { state = "carrying" } end
-	chk(select(2, Shop.canAsk()) == "carry" and reasonOf("pass_quick_hands") == "carry", "d2 no ask while carrying")
+	chk(select(2, Shop.canAsk()) == "carry" and reasonOf("pass_2x_cash") == "carry", "d2 no ask while carrying")
 	Carry.info = origCarry
-	local alert = require(script.Parent.Ui.StealAlert)
-	alert.showBroken({ byUserId = lp.UserId })
-	task.wait(0.2)
-	chk(select(2, Shop.canAsk()) == "alert", "d3 no ask while the shield-broken alert shows", select(2, Shop.canAsk()))
-	alert.hideBroken()
-	task.wait(0.2)
-	chk(Shop.canAsk() == true, "d4 asks again once the alert is gone")
+	chk(Shop.canAsk() == true, "d4 asks again once the guards are clear (no alert guard since M3-F8)")
 	Shop._onState({ promptOpen = true })
 	chk(select(2, Shop.canAsk()) == "busy", "d5 no ask while the server says a prompt is open")
 	Shop._onState({ promptOpen = false })
 	chk(Shop.canAsk() == true, "d6 asks again after the prompt closed")
 	-- e. profile fields
-	Shop._onProfile({ spinTickets = 4, breakerCharges = 2, zonesBeaten = { 3, 1, 2, 2, 9 } })
-	chk(Shop.spinTickets() == 4 and Shop.breakerCharges() == 2, "e1 Profile.Changed tickets and charges", Shop.spinTickets() .. "/" .. Shop.breakerCharges())
+	Shop._onProfile({ spinTickets = 4, zonesBeaten = { 3, 1, 2, 2, 9 } })
+	chk(Shop.spinTickets() == 4, "e1 Profile.Changed tickets", Shop.spinTickets())
 	local z = Shop.zonesBeaten()
 	chk(#z == 3 and z[1] == 1 and z[3] == 3, "e2 zonesBeaten sorted, deduped, range-checked", table.concat(z, ","))
 	-- f. the starter pack offer
@@ -108,7 +102,7 @@ local ok, err = pcall(function()
 	chk(Shop.state().offerWanted == false, "f3 owning the pack drops the waiting offer")
 	-- g. Spin controller
 	Shop._reset(); Spin._reset()
-	Shop._onState({ policy = { randomItemsRestricted = false, tradingAllowed = true } }); Spin._onState({ policy = { randomItemsRestricted = false, tradingAllowed = true } })
+	Shop._onState({ policy = { randomItemsRestricted = false } }); Spin._onState({ policy = { randomItemsRestricted = false } })
 	Spin.open(); task.wait(0.5) -- the Spin screen (M2-20) refuses a spin until its odds list is drawn: open it first
 	chk(select(2, Spin.spin(1)) == "zone", "g1 no spin with no zone beaten", tostring(select(2, Spin.spin(1))) .. "/" .. tostring(Spin.state().available))
 	Spin._onProfile({ zonesBeaten = { 1, 2 }, spinTickets = 0 })
@@ -128,7 +122,7 @@ local ok, err = pcall(function()
 	local odds = Spin.odds()
 	chk(odds == require(RS.Shared.SpinTable).ODDS and #odds == 6, "g9 the odds list is the server's table itself")
 	Spin.close()
-	Shop._onState({ policy = { randomItemsRestricted = true, tradingAllowed = true } }); Spin._onState({ policy = { randomItemsRestricted = true, tradingAllowed = true } })
+	Shop._onState({ policy = { randomItemsRestricted = true } }); Spin._onState({ policy = { randomItemsRestricted = true } })
 	chk(not Spin.available() and select(2, Spin.open()) == "restricted" and select(2, Spin.spin()) == "restricted", "g10 restricted: Spin UI unavailable, open and spin refused")
 	-- h. bad payloads change nothing
 	local before = Shop.state().tickets

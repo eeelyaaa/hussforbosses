@@ -3,11 +3,13 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- changed (L.snap: power, cash, spots, carry, fight, hearts, health). Phases, one call each:
 --   { phase = "live" }  EDIT MODE (CheckAll runs it): Profile.TestReport and the hooks ignored when not Studio, simulated
 --                       by a copy of Shared/TestHooks whose RunService says IsStudio() = false (the flag).
---   { phase = "a" }     PLAY: punch and fight refusals, a tap during a burst, the stall rule.
+--   { phase = "a" }     PLAY: punch and fight refusals, a press during the busy time, the stall rule (M3-03: the
+--                       release huss, m3-contract.md F and E; forged Punch.Huss edges through Punch.huss).
 --   { phase = "b" }     PLAY: Base.Place refusals, malformed payloads to every c2s remote and the rate limits, sent by
 --                       the real client through the check probe (StarterPlayerScripts.HFB_CheckProbe, CheckAll installs it).
--- Forged punch reports go through Punch.report (the handler after Net's limiter) while the real client's reports are
--- held off by a full limiter (L.muteClient); Fight.begin and Base.tryPlace are the handlers' bodies.
+-- Forged punch edges go through Punch.huss (the Punch.Huss handler after Net's limiter, M3-03) while the real client's
+-- Punch.Huss and Punch.Report are held off by full limiters; Fight.begin and Base.tryPlace are the handlers' bodies.
+-- M3-03 moved phase a from the ring (Punch.Report) to the release huss; Huss.lua has every hold rule in full.
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 
@@ -71,7 +73,34 @@ L.rootY(ctx)
 
 local function refusedCount() local n = 0; for _, v in pairs(Punch.stats.refused) do n += v end; return n end
 local function clearCarry() if Carry.get(p) then Carry.lose(p, "check") end; task.wait(0.1) end
-local function waitRate() task.wait(Config.Punch.CYCLE(L.prof(ctx).speedLevel) * Config.Punch.RATE_TOLERANCE + 0.1) end
+local RunService = game:GetService("RunService")
+local function now() return workspace:GetServerTimeNow() end
+local function waitUntil(t) while now() < t do RunService.Heartbeat:Wait() end end
+-- the real client's Punch.Huss held off at the limiter (as L.muteClient does for Punch.Report)
+local hussMute
+local function muteHuss()
+	if hussMute then return end
+	local lim = Config.Punch.RATE["Punch.Huss"]
+	hussMute = RunService.Heartbeat:Connect(function() for _ = 1, lim + 1 do Net.rateOk(p, "Punch.Huss", lim) end end)
+	table.insert(ctx.conns, hussMute)
+end
+local hseq = 800000
+local function down(context)
+	hseq += 1
+	Punch.stats.lastHold[p.UserId] = nil
+	Punch.huss(p, { seq = hseq, phase = "down", at = now(), context = context })
+	return Punch.stats.lastHold[p.UserId], hseq
+end
+local function up(sq, at)
+	Punch.stats.lastResult[p.UserId] = nil
+	Punch.huss(p, { seq = sq, phase = "up", at = at or now() })
+	return Punch.stats.lastResult[p.UserId]
+end
+local function idle()
+	local st = Punch.state(p)
+	if st then waitUntil(math.max(st.busyEndRx, st.busyEndAt) + 0.03) end
+	task.wait(0.45)
+end
 
 local function phaseA()
 	L.hook(ctx, "Wipe", true)
@@ -81,54 +110,44 @@ local function phaseA()
 	L.muteClient(ctx, true)
 	task.wait(1.6)
 
-	-- a report faster than CYCLE x 0.8
-	local r1 = L.forge(ctx, "bag", "good")
-	L.check(ctx, "setup: a Good report on the pad is accepted", r1 and r1.accepted, r1 and r1.reason)
-	task.wait(0.65)
-	local before = L.snap(ctx)
-	local r2 = L.forge(ctx, "bag", "good")
-	L.check(ctx, "a timed report 0.65 s after an accept (under 0.66 s and CYCLE x 0.75 = 1.245) refused 'rate', no state change", r2 and not r2.accepted and r2.reason == "rate" and L.snap(ctx) == before, r2 and r2.reason)
-	waitRate()
-	-- a report during a burst
-	local r3 = L.forge(ctx, "bag", "good")
+	muteHuss()
+	-- a press and release both inside the busy time: 'busy', nothing changes
+	local h1, s1 = down("bag")
+	waitUntil(h1.startAt + 0.05)
+	local r1 = up(s1, h1.startAt + 0.05)
+	L.check(ctx, "setup: a tap on the pad is accepted (one huss)", r1 and r1.accepted and r1.grade == "one", r1 and r1.reason)
+	task.wait(0.45) -- the beat has landed
 	task.wait(0.1)
-	local midPower = L.power(ctx)
-	local r4 = L.forge(ctx, "bag", "perfect")
-	task.wait(0.6)
-	L.check(ctx, "a forged report during a burst refused 'busy'; the burst it hit is unchanged (+4)", r3.accepted and r4 and not r4.accepted and r4.reason == "busy" and L.power(ctx) == midPower + 3, ("%s, power +%s after the refusal"):format(r4 and tostring(r4.reason), s(L.power(ctx) - midPower)))
+	local before = L.snap(ctx)
+	local h2, s2 = down("bag")
+	task.wait(0.15)
+	local r2 = up(s2)
+	L.check(ctx, "a press and release both inside the one-huss busy time refused 'busy', no state change", h2 and h2.accepted and r2 and not r2.accepted and r2.reason == "busy" and L.snap(ctx) == before, r2 and r2.reason)
+	-- a second press while a hold is open
+	idle()
+	local h3, s3 = down("bag")
+	before = L.snap(ctx)
+	local h4 = down("bag")
+	L.check(ctx, "a second down while a hold is open refused 'holding', no state change", h3 and h3.accepted and h4 and not h4.accepted and h4.reason == "holding" and L.snap(ctx) == before, h4 and h4.reason)
+	waitUntil(h3.startAt + 1.05)
+	local r3 = up(s3, h3.startAt + 1.05)
+	task.wait(0.5)
+	L.check(ctx, "... and the open hold still lands (three, +8)", r3 and r3.accepted and r3.grade == "three")
 	-- off the pad
 	L.tp(ctx, plot.BagPad.Position + Vector3.new(0, 3, 40))
 	task.wait(0.3)
-	waitRate()
+	idle()
 	before = L.snap(ctx)
-	local r5 = L.forge(ctx, "bag", "good")
-	L.check(ctx, "a bag report off the pad refused 'place', no state change", r5 and not r5.accepted and r5.reason == "place" and L.snap(ctx) == before, r5 and r5.reason)
-	local r6 = L.forge(ctx, "fight", "good")
-	L.check(ctx, "a fight report with no fight refused 'place', no state change", r6 and not r6.accepted and r6.reason == "place" and L.snap(ctx) == before, r6 and r6.reason)
-	local r6m = L.forge(ctx, "fight", "miss")
-	L.check(ctx, "a fight Miss with no fight refused 'place' (no heart to lose)", r6m and not r6m.accepted and r6m.reason == "place" and L.snap(ctx) == before, r6m and r6m.reason)
-
-	-- a tap during a burst through the real client: ignored on the client, nothing refused, no penalty
-	L.muteClient(ctx, false)
-	L.tp(ctx, L.onPart(ctx, plot.BagPad))
-	task.wait(0.4)
-	local ref0, rep0, log0 = refusedCount(), #ctx.reports, #Punch.stats.log
-	local pw0 = L.power(ctx)
-	L.hook(ctx, "ReportBeats", true) -- only here: the client's "ignored" report
-	L.hook(ctx, "AutoTap", "busy")
-	local ign = L.waitFor(function()
-		for _, r in ipairs(L.reportsSince(ctx, rep0, "ignored")) do if r.data.why == "busy" then return r.data end end
-	end, 5)
-	task.wait(0.7)
-	workspace:SetAttribute("HFB_AutoTap", nil)
-	workspace:SetAttribute("HFB_ReportBeats", nil)
-	task.wait(0.7)
-	local bursts = L.burstsSince(ctx, log0, "bag")
-	local gained = 0
-	for _, b in ipairs(bursts) do for _, e in ipairs(b.beats) do gained += e.value end end
-	L.check(ctx, "a tap during a burst (real client, AutoTap busy) is ignored on the client", ign ~= nil, ign and ign.why)
-	L.check(ctx, "... not refused by the server and no penalty (each burst still +4)", refusedCount() == ref0 and #bursts >= 1 and gained == 4 * #bursts and L.power(ctx) - pw0 == gained,
-		("refused +%d, bursts %d, gained %s"):format(refusedCount() - ref0, #bursts, s(gained)))
+	local h5 = down("bag")
+	L.check(ctx, "a bag down off the pad refused 'place', no state change", h5 and not h5.accepted and h5.reason == "place" and L.snap(ctx) == before, h5 and h5.reason)
+	local h6 = down("fight")
+	L.check(ctx, "a fight down with no fight refused 'place', no state change", h6 and not h6.accepted and h6.reason == "place" and L.snap(ctx) == before, h6 and h6.reason)
+	local nh = Punch.stats.noHold
+	local r6 = up(hseq)
+	L.check(ctx, "an up with no hold open: dropped unanswered (noHold), no state change", r6 == nil and Punch.stats.noHold == nh + 1 and L.snap(ctx) == before)
+	local rd0 = Punch.stats.reportDropped
+	L.forge(ctx, "bag", "good")
+	L.check(ctx, "the retiring Punch.Report is ignored (counted), no state change", Punch.stats.reportDropped == rd0 + 1 and L.snap(ctx) == before)
 
 	-- fights
 	L.muteClient(ctx, true)
@@ -137,40 +156,41 @@ local function phaseA()
 	task.wait(0.3)
 	ctx.expect = nil
 	-- outside the ring
-	L.tp(ctx, ringPart.Position + Vector3.new(0, 3, -30))
+	L.tp(ctx, L.nearBoss(ctx, L.BOSS, nil, 40)) -- 40 studs ahead of the anchor roamer: out of its fight range (W3 integration)
 	task.wait(0.3)
 	before = L.snap(ctx)
-	L.check(ctx, "Fight.Start outside the ring refused 'ring', no fight", Fight.begin(p, "z1_fixed") == nil and Fight.stats.refused.ring ~= nil and L.snap(ctx) == before, L.snap(ctx))
+	L.check(ctx, "Fight.Start outside the ring refused 'ring', no fight", Fight.begin(p, "z1_anchor") == nil and Fight.stats.refused.ring ~= nil and L.snap(ctx) == before, L.snap(ctx))
 	-- while carrying
 	L.hook(ctx, "GrantBoss", "z1_t1")
 	L.waitFor(function() return L.carryState(ctx) == "carrying" end, 2)
-	L.tp(ctx, L.nearBoss(ctx, "z1_fixed", ringPart)) -- next to where the boss patrols now (M2-28)
+	L.tp(ctx, L.nearBoss(ctx, "z1_anchor", ringPart)) -- next to where the boss patrols now (M2-28)
 	task.wait(0.3)
 	before = L.snap(ctx)
-	L.check(ctx, "Fight.Start while carrying refused 'carrying', still carrying the same boss", Fight.canStart(p, "z1_fixed") == "carrying" and Fight.begin(p, "z1_fixed") == nil and L.snap(ctx) == before, Fight.canStart(p, "z1_fixed"))
+	L.check(ctx, "Fight.Start while carrying refused 'carrying', still carrying the same boss", Fight.canStart(p, "z1_anchor") == "carrying" and Fight.begin(p, "z1_anchor") == nil and L.snap(ctx) == before, Fight.canStart(p, "z1_anchor"))
 	clearCarry()
-	-- the stall rule: a fight with no reports at all (the client's are dropped by the full limiter)
+	-- the stall rule (M3, contract E): a slot with no press is a Miss at slot open + barEnd + STALL_SLACK_S
 	local stalls0 = Punch.stats.stalls
-	local f = Fight.begin(p, "z1_fixed")
+	local f = Fight.begin(p, "z1_anchor")
 	if L.check(ctx, "setup: a fight starts in the ring", f ~= nil) then
 		local t0 = os.clock()
 		local got = L.waitFor(function() return f.hearts < 3 end, 6)
 		local dt = os.clock() - t0
-		local expectS = Config.Punch.RING[L.prof(ctx).speedLevel] * 2 + Config.Fight.STALL_SLACK_S
+		local pr = L.prof(ctx)
+		local expectS = Config.Punch.zone(pr.power, pr.rebirths or 0, pr.speedLevel, f.zoneMult, Config.Fight.W3_FLOOR_MS).barEnd + Config.Fight.STALL_SLACK_S
 		local last = Fight.stats.log[#Fight.stats.log]
-		L.check(ctx, "stall rule: no report -> the server counts one Miss", got and f.hearts == 2 and Punch.stats.stalls == stalls0 + 1 and last.kind == "heart" and last.why == "stall",
+		L.check(ctx, "stall rule: no press in the slot -> the server counts one Miss (why 'stall')", got and f.hearts == 2 and Punch.stats.stalls == stalls0 + 1 and last.kind == "heart" and last.why == "stall",
 			("after %.2f s (expected %.2f), why %s"):format(dt, expectS, tostring(last.why)))
-		L.check(ctx, "stall rule: timed at ring + ring + 0.5 s after the start (+/- 0.1)", math.abs(dt - expectS) <= 0.1, ("%.2f"):format(dt))
+		L.check(ctx, "stall rule: timed at slot open + barEnd + 0.5 s after the start (+/- 0.1)", math.abs(dt - expectS) <= 0.1, ("%.2f"):format(dt))
 		-- a fight started while one is running
-		L.check(ctx, "Fight.Start during a fight refused 'running'", Fight.canStart(p, "z1_fixed") == "running")
+		L.check(ctx, "Fight.Start during a fight refused 'running'", Fight.canStart(p, "z1_anchor") == "running")
 		Fight.finish(p, f, "run")
 		task.wait(0.2)
 	end
 	-- on the 5 s cooldown
 	before = L.snap(ctx)
-	local why = Fight.canStart(p, "z1_fixed")
-	L.check(ctx, "Fight.Start on the 5 s cooldown refused 'closed', no fight", why == "closed" and Fight.begin(p, "z1_fixed") == nil and L.snap(ctx) == before, why)
-	local _, left = Zones.isOpen(p, "z1_fixed")
+	local why = Fight.canStart(p, "z1_anchor")
+	L.check(ctx, "Fight.Start on the 5 s cooldown refused 'closed', no fight", why == "closed" and Fight.begin(p, "z1_anchor") == nil and L.snap(ctx) == before, why)
+	local _, left = Zones.isOpen(p, "z1_anchor")
 	L.check(ctx, "the cooldown is about 5 s", left > 4 and left <= 5, ("%.2f"):format(left))
 	L.authority(ctx, 0, "phase a")
 end
@@ -223,7 +243,7 @@ local function phaseB()
 	L.tp(ctx, sp1.Position + Vector3.new(0, 3, 14))
 	task.wait(0.3)
 	before = L.snap(ctx)
-	local d0 = Punch.stats.dropped
+	local rd0 = Punch.stats.reportDropped
 	local fb0 = Fight.stats.refused.bad or 0
 	local cb0 = Carry.stats.refused.bad or 0
 	local bb0 = Base.stats.refused.bad or 0
@@ -244,7 +264,7 @@ local function phaseB()
 	L.note(ctx, "fuzz calls received per remote: " .. HttpService:JSONEncode(recv))
 	L.check(ctx, "malformed: no state changed (power, cash, spots, carry, fight)", L.snap(ctx) == before, L.snap(ctx))
 	L.check(ctx, "malformed: no server error and no [HFB] warning from any handler", #ctx.errs == errs0, ctx.errs[errs0 + 1])
-	L.check(ctx, "malformed Punch.Report payloads dropped by the shape check", Punch.stats.dropped > d0, Punch.stats.dropped - d0)
+	L.check(ctx, "malformed Punch.Report payloads reach no punch (the retiring remote ignores every payload, M3-03)", Punch.stats.reportDropped > rd0, Punch.stats.reportDropped - rd0)
 	L.check(ctx, "malformed Fight.Start padIds refused 'bad'", (Fight.stats.refused.bad or 0) > fb0, (Fight.stats.refused.bad or 0) - fb0)
 	L.check(ctx, "malformed Carry.Grab uids refused 'bad'", (Carry.stats.refused.bad or 0) > cb0, (Carry.stats.refused.bad or 0) - cb0)
 	L.check(ctx, "malformed Base.Place spotIndexes refused 'bad'", (Base.stats.refused.bad or 0) > bb0, (Base.stats.refused.bad or 0) - bb0)

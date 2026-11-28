@@ -1,7 +1,7 @@
 --!strict
 -- Config: every tunable number in the brief, by system. Ids only; no display names, colours or asset ids
 -- (those live in Skins/<skinId>/). One child module per system (Punch, Ring, Fight, Zones, Carry, Base,
--- Income, Upgrades, Steal, Shield, Offline, Rebirth, Shop, Spin, ...), each returning a table, read here as
+-- Income, Upgrades, Offline, Rebirth, Shop, Spin, ...), each returning a table, read here as
 -- Config.<ChildName>. The burst timing contract (BEAT, BURST_LEN, RING, windows) is in Config.Punch (M1).
 -- Who owns each child: team/requirements/m2-contract.md section A (M2-01 created the M2 skeletons).
 --

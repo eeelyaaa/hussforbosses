@@ -1,4 +1,4 @@
-# Huss for Bosses: waiting on the manager
+﻿# Huss for Bosses: waiting on the manager
 
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
@@ -7,7 +7,9 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 1. **Save the place** (File, Save to Roblox, or Ctrl+S) before closing Studio. It holds the sync loader, the place marker, the imported meshes, the six bosses and the review line. The main session saved it at 03:42 on 2026-11-26; save again after any change you make.
 
 ## Set up
-2. Nothing open. The 19 passes and products, server size 8, Studio computer use and the audio licence yes are done (see Done).
+2a. **Take the 5 steal items off sale** (your feedback F8, NO STEALING; the game no longer uses them). Creator Dashboard, the Huss for Bosses experience, Monetization. Passes **Long Lock**, **Quick Hands**, **Iron Grip**: open each, turn **Item for Sale** off, Save. Developer products **Instant Shield**, **Shield Breaker**: if there is no off-sale switch, rename each to start with `[RETIRED]`. (The team does not do this: retiring items was never in the approved pack.)
+2b. **Pet prices** (F9): the team proposes a Robux price per pet in `requirements/m3-feedback-design.md`. Reply "pet prices ok" or give your own. Until then pets are built with stand-in id 0 (no purchase call); after your yes the main session creates the products and pastes the ids.
+2. Nothing else open. The 19 passes and products, server size 8, Studio computer use and the audio licence yes are done (see Done).
 
 ## Look at or listen to
 3. **(a) The boss review line: READY.** Press Play, step on the yellow "Boss review line" pad beside the hub spawn; you land 45 studs in front of the line. Each boss loops its 11 moves with a 1 s break and a "now playing" plate names the move, so you can say e.g. "Bit Shark, signature: too slow". The avatar clips are on an R15 and an R6 dummy at the end. The "Back to the game" pad returns you. Studio only; `studio/RemoveReviewLine.lua` removes it before any publish.
@@ -16,7 +18,7 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
    - **O1 fight camera and PERFECT float at phone size.** Test tab, Device, pick a phone (874 x 402, then 640 x 300). Play, set `HFB_SetPower` on Workspace to 25 or more, walk to the frog's ring (it patrols; stand in the ring), press Huss. Look: the avatar is not covering the boss, the camera frames the boss, "PERFECT" floats above the Huss button on a Perfect, an untimed tap dims the button.
    - **O5 each boss in a fight.** Set `HFB_SetPower` to 100000, `HFB_SetZonesBeaten` to `1,2,3,4,5` and fight one boss per zone (zones 2 to 6: Snap Scorpion, Bit Shark, Frost Byte, Ember Drake, Star Golem). Look: wind-up, hits, defeat read at the camera and nothing clips the ground.
    - **O6 labels and stud at phone size.** On a phone-size view, walk away from a pad: the pad number shrinks with distance (no constant-size label). Look at the stud ground at about 5, 40 and 100 studs: no flicker.
-   - **O7 two clients.** Test tab, Clients and Servers, 2 players, Start. Player 1: set `HFB_GrantBoss` to `chomp_frog` (carrying). Check: player 2 sees gloves and punches; player 2 steals the boss from your plot (the steal alert and BOUGHT tag on player 1 are only for bought bosses); owner punch drops the thief; the shield pushes a player out; the greyed "Can't be stolen" prompt; Break shield (set `HFB_SetCharges` to 1); Iron Grip stagger (`HFB_PassOwned` `pass_iron_grip=on`); then respawn (reset character) while carrying and see the boss returns.
+   - **O7 two clients** (since F8, only: player 2 sees gloves and punches; respawn while carrying returns the boss; the steal, shield, Break shield and Iron Grip steps below are gone). Test tab, Clients and Servers, 2 players, Start. Player 1: set `HFB_GrantBoss` to `chomp_frog` (carrying). Check: player 2 sees gloves and punches; player 2 steals the boss from your plot (the steal alert and BOUGHT tag on player 1 are only for bought bosses); owner punch drops the thief; the shield pushes a player out; the greyed "Can't be stolen" prompt; Break shield (set `HFB_SetCharges` to 1); Iron Grip stagger (`HFB_PassOwned` `pass_iron_grip=on`); then respawn (reset character) while carrying and see the boss returns.
    - **O8 real input.** Press the Huss button by key (F), by touch (device emulator tap) and by gamepad (button R2). Each should punch.
    - **Crate TAKE.** Set `HFB_GrantBoss` to `chomp_frog,to=crate`; stand at the crate, press E (keyboard), X (gamepad) or tap the prompt: the boss goes to your head.
 6. **Published-only checks** (real Robux purchases, web buyer, badges, two real phones) are in `team/verification/m2-18-robux.md`, "published game". Do them once the game is published; nothing to do now.
@@ -25,10 +27,27 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 
 ## Questions
 (the build uses each default and marks what rests on it `PROVISIONAL`)
-Q1. **Does a tap that is not timed cost a heart in a fight?** Default (PROVISIONAL): **no heart on green bosses (Easy, Fair), one heart from yellow up (Hard and above)**. Say "never" or "always" to change it. One setting either way.
+Q1. **Does a one-huss release (a quick tap, or a hold let go far from the zone) cost a heart in a fight?** (M3 restates the M2 "untimed tap" question for the release huss.) Default (PROVISIONAL): **no heart on green bosses (Easy, Fair), one heart from yellow up (Hard and above)**; doing nothing for a whole slot still costs a heart everywhere. Say "never" or "always" to change it. One setting either way.
 Q2. **Brief wording from the M1 measurements:** "about five bursts" to 25 Power and "about 4 to 5 seconds" for the first fight. Default: leave your wording and the numbers as they are.
-Q3. **P5, how far a boss walks:** default a short walk (14 studs each way); the real region length comes with the M3 world. Say if you want them to roam a whole zone room.
+Q3. ANSWERED by your feedback F5 (2026-11-27): bosses roam their whole region. Was: **P5, how far a boss walks:** default a short walk (14 studs each way); the real region length comes with the M3 world. Say if you want them to roam a whole zone room.
 Q4. **Cash comes in about 4 to 7 times the brief's income line from minute 10 on** (`verification/m2-26-curves.md`): minute 3 $3 to $6 a second (brief $5), minute 10 $91 to $188 ($80), minute 30 $3,000 to $5,500 ($800). Zone 3 comes at 15 to 16 minutes, not 11. Default (PROVISIONAL): **change nothing in the game**; the brief's income line becomes the measured ranges and we check again against real sessions. The other choices (a lower zone income table, or dearer upgrades from zone 2) change your tables, so they are your call.
+
+Q5. **Release huss in fights (M3):** does the boss still strike on a rhythm you must answer (a huss started in each slot, else a heart), as in M2? Default (PROVISIONAL): **yes, the M2 rhythm and hearts rule stay; only how you time a huss changes** (hold and release), with Q1's untimed-heart rule applied to a tap. The numbers are in `requirements/m3-release-huss-numbers.md` (section 5).
+Q6. **Auto Punch under the release huss (M3):** Default (PROVISIONAL): **Auto Punch holds and releases for you at the near-miss release (two hussies) and Perfect Auto Punch at the perfect one (three); both keep the brief's Power a second (2.2 and 4.4 at Speed 1, Strength 1)**, so what you sold does not change.
+Q7. **The stud look (M3):** is the grey Surface Converter part still in the place (or the plugin installed), so the team can read what it applies? Default (PROVISIONAL): if not, the team reproduces the look from your screenshot (square studs, light raised rim, dark inner shadow) with its own image. Answer only if you want something else.
+Q8. **The other 30 bosses:** `BLOCKED: manager (yes on the six, at the M4 review)`. They are not designed, modelled or imported until you say yes to the six. M3 builds no new boss; the charger, flyer and tentacled-floater moves and the 30 signatures wait with them; the M3 gate shows "6 of 36, rest blocked". Default (PROVISIONAL): after the M4 review, if you say yes, the 30 follow in a later milestone.
+
+Q9. **Shorter hub crossing? (M3-08b, your note "map is so big")** Walk speed goes to 24 (from 16), which takes about a third off every trip (zone 1 trip 32-37 s becomes 23-27 s). But in zones 1 and 2 most of each run is the hub: bag to gate is 139 to 176 studs, against 40 from the zone 1 gate to the first boss. A hub crossing about half as long would bring a zone 1 trip to about 16 to 19 s. The layout is approved, so it is your call. Default (PROVISIONAL): **keep the approved layout; walk 24 only** (`requirements/m3-walk-speed.md` section 6).
+Q10. WITHDRAWN: no shields any more (F8, 2026-11-27). Was: **Shield seconds after the speed-up (M3-08b):** at walk 24 a zone 3 trip (47-50 s) now fits inside one 60 s shield; the brief had the risk of going deep start at zone 3, now it starts at zone 4 (58-62 s, at the edge). Keeping the meaning would mean a 40 s shield (60 with Long Lock, Instant Shield 40, cooldown 40), which changes what Long Lock and Instant Shield sell. Default (PROVISIONAL): **keep 60 / 90 / 60 / 60 as sold**; say "scale it" to switch.
+
+Q11. **Pets (your F9): passes or an egg?** Default (PROVISIONAL): **each pet is a game pass**: bought once, permanent, kept through rebirth, no gamble, no odds screen, works for every player. An egg (random pet per purchase) would need shown odds, a route for players Roblox restricts, and duplicates. Detail: `requirements/m3-feedback-design.md` section 5.
+Q12. **Pet prices and the dashboard.** Proposed R$: Muscle Mole (2x Power) 349, Penny Pig (2x Cash) 349, Rocket Duck (full-speed carry + 1.25x speed) 199 (Fast Carry was 149), Brawl Badger (1.5x damage) 299, Heart Hedgehog (+2 hearts) 249, Zen Panda (wider perfect) 199, Vault Hamster (+4 h offline) 149. Default (PROVISIONAL): the first three reuse the live 2x Power, 2x Cash and Fast Carry passes (in the game they show as pets); the four new ones use stand-in id 0. Say yes and the main session creates the four passes and renames/re-icons the three at your prices.
+Q13. **Steal items off sale (your F8).** Long Lock, Quick Hands, Iron Grip (passes) and Instant Shield, Shield Breaker (products) go from the game now. Default (PROVISIONAL): you take them off sale in the Creator Dashboard (Monetization, each item, Off Sale); or say "reuse" and three of those pass ids become three of the new pets instead of new passes.
+Q14. **Speed pet: 1.25x, not 2x.** At 2x players would run up to 72 studs a second; hazards stop mattering and phones can't steer the lane. Default (PROVISIONAL): 1.25x (it also carries at full run speed). Say "2x" to change one setting.
+Q15. **Titans (your F10):** about one every 30 minutes per server, up for 5 minutes, twice the creature's Power, 5x its income, every player can fight it once, server-wide banners. Default (PROVISIONAL): as written; cross-server callouts come at M5.
+Q16. **Rebirth resets the new cash upgrades** (run speed, carry, hearts, multipliers, pad vault), like Strength and Speed. Default (PROVISIONAL): yes ("rebirth completely resets the player's stuff"). Say "keep speed" to keep run and carry speed through rebirth.
+Q17. **Shared stands and leaderboards in the hub?** (Optional, not in the brief: version 1 has no leaderboard, and the yard stands were optional suggestions in base-layout section 9.) The new world look (`requirements/m3-world-look.md`) keeps two places for them on the front wall, facing the yard. Default (PROVISIONAL): **not built**; the Upgrades panel opens at each plot's bag sign. Say yes to add stall-style doors to the Shop/Upgrades screens and/or three boards (they would need a leaderboard system, which is new work).
+Q9 note (2026-11-28): the world look spec cuts the hub to 412 x 216 (bag to gate 5.0 to 6.6 s at walk 24) as the team's default, keeping your plot layout. Your call at M4.
 
 ## Confirm
 9. **A stray folder:** `C:/team/verification/m1-chomp-frog/` (4 duplicate renders from a wrong path in M1-03). A safety check blocked the delete; remove it in File Explorer or approve the delete in chat. Harmless.
@@ -44,3 +63,33 @@ Q4. **Cash comes in about 4 to 7 times the brief's income line from minute 10 on
 - 2026-11-25 (M2-00): all 10 passes and 9 developer products created and on sale, ids in `assets.md`; Maximum Visitor Count 8. Icons not added yet.
 - 2026-11-25: the pack's media is committed to the game repo (concepts.figcraft via Git LFS).
 - 2026-11-26: Studio computer use approved; five bosses imported; 10 avatar clips published; the review line built.
+
+## Boss auras and motion (animator-vfx, 2026-11-27; `requirements/m3-boss-motion-and-auras.md`)
+- Q-FX1 (default chosen, change anytime): standing aura only on tier 5 and 6 (pack rule); tier 4 gets attack and charge effects only. Say if tier 4 should glow too.
+- Q-FX2 (needs a yes before upload): up to two tiny generated images, a white square (64 px) and an 8-point star (128 px), for particles. May not be needed if an empty texture draws a square (tested first).
+
+## No stealing (M3-F8, tech-lead, 2026-11-27): take five items off sale
+Your F8: stealing, the lock shield and their shop items are out of the game (code done; `requirements/m3-no-stealing.md`).
+The five items still exist on the Creator Dashboard and can still be bought from the game page. Taking them off sale
+is a dashboard change the pack did not approve, so it is yours (about 3 minutes):
+1. create.roblox.com, Creations, the group "Huss for Bosses", the game, Monetization.
+2. Passes: open Long Lock (2100348165), Quick Hands (2101224215), Iron Grip (2101823523); for each, Sales, turn
+   "Item for Sale" off, Save.
+3. Developer Products: open Instant Shield (3736424920) and Shield Breaker (3736425030); for each, turn sale off (or
+   Archive), Save.
+4. Optional: Fast Carry's dashboard description, if it mentions stealing, can read "Carry at full run speed on the lane."
+A late receipt for either product is answered with nothing granted (no error loop). This replaces Q13's default; if
+you would rather reuse three pass ids for pets (Q13 "reuse"), say so before step 2.
+
+## Feel layer (M3-F11-1, animator-vfx, 2026-11-28): one question for your playtest
+Your F11 ("more feedback ... screen shakes ... getting hit") is built as a client Feel layer (`requirements/m3-feel.md`).
+- Q-FEEL1 (default chosen, change anytime): the pack's style guide said no hit pause, no slow motion and no camera
+  move. F11 asked for more; three of the new effects go past your words: a 60 ms hit stop on a perfect third punch in a
+  fight, a short slow-mo beat when a boss is beaten, and the camera easing back on the win. They are ON. If any feels
+  wrong, say which and it is one line off. Also tell us if the shake is too much or too little (a Settings toggle
+  "Screen shake" is coming with the gui-designer's Settings rows).
+- Phone and controller vibration can't be felt in Studio: try one phone and one pad when you playtest.
+
+## M4-01 audio (audio-specialist, 2026-11-28): listen when you can, nothing blocks the build
+- Open `assets-src/audio/m4/candidates/index.html` in a browser. Each slot says which one the build uses by default. The ones worth your ears first: `01 perfect_sting`, `02 hit_medium`, `03 boss_defeat`, `04 titan_arrive`, `05 rush_start`, `06 pet_equip`, `07 upgrade_buy`, `08 ui_press`, `09 music`. Paste back the picks the page shows; the rest are defaults.
+- The two music candidates were made with Higgsfield (8.72 credits). Whether Higgsfield music may ship in a Roblox game is not settled by you yet: say "ok" or "no Higgsfield music" and the build plays no music until a Creator Store track is chosen.

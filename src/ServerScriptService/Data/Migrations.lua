@@ -6,17 +6,105 @@
 -- Rules for a new step (the data-engineer's, for every later schema change):
 --   1. Never delete player data in a step: rename by copying the value to the new key, then clearing the old one.
 --   2. Bump Schema.VERSION and add the new key to Schema.DEFAULTS in the same change.
---   3. Test it on a Studio check-store record first (studio/checks/Saving.lua phase "c" stands in a v2); never on
+--   3. Test it on a Studio check-store record first (studio/checks/Saving.lua phase "c" stands in a v4); never on
 --      live data. Before publishing a version bump: the manager shuts down old servers after publishing (a newer
 --      record is never written by older code, M2-02 M10, but a player on an old server keeps a temp profile).
 --   4. Rollback: DataStore keeps a version per UTC hour for 30 days (ListVersionsAsync / GetVersionAsync); the
 --      rollback steps go to manager-todo before the release that carries the bump.
 --
--- Version 1 is the first saved version: nothing was saved before M2 (M1 kept profiles in memory), so there is no
--- step yet. A record without `version` is treated as version 1.
+-- Version 1 is the first saved version: nothing was saved before M2 (M1 kept profiles in memory). A record without
+-- `version` is treated as version 1.
 local Migrations = {}
 
 Migrations.steps = {} :: { [number]: (rec: { [string]: any }) -> { [string]: any } }
+
+local function entryOk(e: any, uid: any): boolean
+	return type(e) == "table" and type(uid) == "string" and e.uid == uid and type(e.creatureId) == "string" and type(e.level) == "number"
+end
+
+-- v1 -> v2 (M3-F8, the manager's "NO STEALING allowed", 2026-11-27; TEAM CALL M3-F8-2). Stealing and the lock shield
+-- are gone, so the three keys that only existed for them are dropped: `transferNote` (steal bookkeeping),
+-- `shieldReadyAt` (the shield cooldown) and `breakerCharges` (stored Shield Breaker charges; the product is retired and
+-- the game was never published, so no player paid for one). The exception to rule 1 above: these keys mean nothing
+-- any more. What a player owns is kept:
+--   * a "left" note that still carries its boss ({ uid, to, entry }: the thief's write was never confirmed) gives the
+--     boss back to this record's crate when the record does not already hold that uid (a possible duplicate in the
+--     thief's record is accepted over a possible loss);
+--   * a resolved "left" note ({ uid, to }, no entry) means the boss lives in the thief's record now: the uid is taken
+--     out of this record's bosses and crate if a stale copy is still there (the v1 load did the same, Schema.dropNoted);
+--   * arrival notes ({ uid, from }) only recorded evidence: the boss itself is already in bosses or crate and stays.
+Migrations.steps[1] = function(rec: { [string]: any }): { [string]: any }
+	local bosses = if type(rec.bosses) == "table" then rec.bosses else nil
+	local crate = if type(rec.crate) == "table" then rec.crate else nil
+	local function has(uid: string): boolean
+		for _, list in ipairs({ bosses or {}, crate or {} }) do
+			for _, b in ipairs(list) do
+				if type(b) == "table" and b.uid == uid then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local notes = rec.transferNote
+	if type(notes) == "table" then
+		local gone: { [string]: boolean } = {}
+		for _, n in ipairs(notes) do
+			if type(n) == "table" and n.to ~= nil and type(n.uid) == "string" then
+				if n.entry ~= nil then
+					if entryOk(n.entry, n.uid) and not has(n.uid) then
+						crate = crate or {}
+						rec.crate = crate
+						table.insert(crate :: any, { uid = n.entry.uid, creatureId = n.entry.creatureId, level = n.entry.level, bought = n.entry.bought })
+					end
+				else
+					gone[n.uid] = true
+				end
+			end
+		end
+		for _, n in ipairs(notes) do
+			-- a boss that came back after leaving has a newer unresolved note or no note; never drop a restored one
+			if type(n) == "table" and n.to ~= nil and n.entry ~= nil then
+				gone[n.uid] = nil
+			end
+		end
+		for _, list in ipairs({ bosses or {}, crate or {} }) do
+			for i = #list, 1, -1 do
+				local b = list[i]
+				if type(b) == "table" and gone[b.uid] then
+					table.remove(list, i)
+				end
+			end
+		end
+	end
+	rec.transferNote = nil
+	rec.shieldReadyAt = nil
+	rec.breakerCharges = nil
+	return rec
+end
+
+-- v2 -> v3 (M3-FC-2, m3-feedback-contract.md section 0; design m3-feedback-design.md 3.3 and 5.3). Adds the new keys
+-- at their defaults; nothing a player owns changes. The track list is frozen here as it was at v3 (a step is history:
+-- a later track is a later step, or the load's reconcile fills it at level 1). Boss entries need nothing: `variant` is
+-- optional and no v2 boss has one. The retired steal keys are cleared again in case a v2 record still carries one
+-- (a v2 written by code between the bump and the cleanup; none is known, clearing is harmless).
+local V3_TRACKS = { "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }
+Migrations.steps[2] = function(rec: { [string]: any }): { [string]: any }
+	if type(rec.upgrades) ~= "table" then
+		local u = {}
+		for _, k in ipairs(V3_TRACKS) do
+			u[k] = 1
+		end
+		rec.upgrades = u
+	end
+	if type(rec.petsShown) ~= "table" then
+		rec.petsShown = {}
+	end
+	rec.transferNote = nil
+	rec.shieldReadyAt = nil
+	rec.breakerCharges = nil
+	return rec
+end
 
 -- Runs every step from the record's version up to `target`. Errors (the load then keeps a temp profile and writes
 -- nothing) when a step is missing or the record is newer than `target`.

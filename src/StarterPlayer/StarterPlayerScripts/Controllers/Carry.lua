@@ -4,13 +4,13 @@
 --   carrying : the boss clone stands on the head (feet Config.Carry.HEAD_GAP above it, never over MAX_HEIGHT tall),
 --              BossMoves "carryRock" (leans back 8, rocks 4), Avatar.carryHold(true). After a won fight the pad boss
 --              plays "defeat" with its hop onto the head first, then the clone takes over and the pad boss is hidden
---              until Zones.PadBeaten's backIn has passed.
+--              until its deadline (Zones.PadBeaten retired with the pads: roamers fade and return in BossVisuals).
 --   dropped  : the clone lies on its back at dropPos with a white square timer plate (seconds left to graceEnds); the
 --              Grab prompt shows while the server would accept (dropper, before graceEnds, within GRAB_RANGE).
 --   Grab     : the prompt or interact (E / X) sends Carry.Grab { uid }.
 -- The body is moved by BossMoves each Heartbeat (Body.CFrame = rest pivot x pose); each RenderStepped this module re-bases
 -- the raw pose onto the head: world = target * restPivot^-1 * raw.
--- M2-12: Carry.State { origin, level, bought, stolenFrom, speed } is kept (Carry.info()): Base's Sell and Swap read the level and
+-- M2-12: Carry.State { origin, level, bought, speed } is kept (Carry.info()): Base's Sell and Swap read the level and
 --   the bought mark from it; the carried boss shows a "LEVEL n" label over its head (a studs-sized world label); the rock follows the
 --   server's carry speed (12, 16 with Fast Carry: BossMoves.setSpeed(model, speed / Config.Carry.CARRY)).
 -- API: Carry.init(deps{Avatar, BossMoves, Prompts}), Carry.state() -> name, uid, creatureId, Carry.info(), Carry.snapshot().
@@ -136,6 +136,17 @@ local function addLevelLabel(model: Model)
 	return label
 end
 
+local function markTitan(model: Model, variant: any) -- M4-F10-3 (applied at M4 integration): tint + the modest aura on a carried Titan
+	if variant ~= "titan" then
+		return
+	end
+	model:SetAttribute("Variant", "titan")
+	local okF, Fx = pcall(require, script.Parent.BossFx)
+	if okF and type(Fx) == "table" and type(Fx.add) == "function" then
+		pcall(Fx.add, model)
+	end
+end
+
 local function attach(creatureId: string)
 	clearCarried()
 	local target = headTarget()
@@ -147,6 +158,7 @@ local function attach(creatureId: string)
 		return
 	end
 	model:PivotTo(target)
+	markTitan(model, S.variant)
 	carried = { model = model, uid = S.uid, rp = model:GetPivot(), raw = nil, written = nil }
 	carried.label = addLevelLabel(model)
 	call(moves, "loop", model, "carryRock", { phase = 0 })
@@ -187,6 +199,7 @@ local function makeDropped(p)
 		end
 		return
 	end
+	markTitan(model, p.variant)
 	local lift = model:GetExtentsSize().Z / 2
 	local r = root()
 	local look = r and Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z) or Vector3.new(0, 0, -1)
@@ -310,7 +323,8 @@ local function onState(p)
 	S.prev = S.name
 	S = {
 		name = p.state, uid = p.uid, creatureId = p.creatureId, dropPos = p.dropPos, graceEnds = p.graceEnds, prev = S.name,
-		origin = p.origin, level = p.level, bought = p.bought, speed = p.speed, stolenFrom = p.stolenFrom,
+		origin = p.origin, level = p.level, bought = p.bought, speed = p.speed,
+		variant = if p.variant == "titan" then "titan" else nil, -- M4-F10-1: a carried Titan
 	}
 	if p.state == "carrying" and carried and carried.model.Parent and S.prev == "carrying" and carried.uid == p.uid then
 		-- the same carry re-sent (Fast Carry bought, a level change): update, do not rebuild
@@ -377,7 +391,7 @@ end
 
 -- What Base's Sell and Swap need (and the check reads): the server's last Carry.State.
 function Carry.info()
-	return { state = S.name, uid = S.uid, creatureId = S.creatureId, level = S.level, bought = S.bought, origin = S.origin, speed = S.speed, stolenFrom = S.stolenFrom }
+	return { state = S.name, uid = S.uid, creatureId = S.creatureId, level = S.level, bought = S.bought, origin = S.origin, speed = S.speed }
 end
 
 function Carry.snapshot()
@@ -410,20 +424,8 @@ function Carry.init(deps)
 	avatar, moves = deps.Avatar, deps.BossMoves
 	BossVisuals.init()
 	Net.get("Carry", "State").OnClientEvent:Connect(onState)
-	Net.get("Zones", "PadBeaten").OnClientEvent:Connect(function(p)
-		if typeof(p) ~= "table" or typeof(p.padId) ~= "string" or typeof(p.backIn) ~= "number" then
-			return
-		end
-		local deadline = os.clock() + p.backIn
-		padDeadline[p.padId] = deadline
-		task.delay(p.backIn, function()
-			for source, d in pairs(sources) do
-				if source.Parent and source.Parent:GetAttribute("PadId") == p.padId then
-					restoreSource(source)
-				end
-			end
-		end)
-	end)
+	-- (Zones.PadBeaten retired with the pads at the M3 W3 integration: a beaten roamer's fade and return are
+	-- BossVisuals', from Zones.RoamBeaten; padDeadline stays empty.)
 	Input.onInteract(function()
 		if grabShown then
 			requestGrab()

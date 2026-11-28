@@ -3,7 +3,7 @@
 --   Toasts.show(text, kind?)   kind "info" (white), "warn" (alarm orange), "good" (cash green)
 --   Toasts.notice(kind, n?)    a Profile.Notice kind from Ids.NOTICES, text from Skin.Names.ui.notices
 --   Toasts.reason(reason)      a refusal reason (Result.reason), text from Skin.Names.ui.reasons
--- Wired to Profile.Notice and to every failed Result of the screens' remotes (Bag, Boss, Base, Rebirth, Offline, Shield).
+-- Wired to Profile.Notice and to every failed Result of the screens' remotes (Bag, Boss, Base, Rebirth, Offline).
 -- Not a decision-maker: the server's reason is only shown. At most 3 on screen, 2.6 s each, the oldest goes first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,7 +16,7 @@ local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.N
 local Toasts = { AUTO_START = true }
 local holder = nil
 local MAX, LIFE = 3, 2.6
-local TOAST_W = 260
+local TOAST_W = U.toastW
 
 function Toasts.build(parent: Instance)
 	if holder then
@@ -44,25 +44,30 @@ function Toasts.instance()
 	return holder
 end
 
--- Top centre, in the counter row's height (below the real top bar); under the fight plate while a fight shows, and under the steal / shield-broken
--- alert (Ui/StealAlert, M2-17) while one is on, so a toast never covers it. Re-placed when the alert changes.
+-- Top centre, in the counter row's height (below the real top bar); under the fight plate while a fight shows.
 function Toasts.place()
 	if not holder then
 		return
 	end
 	local top = math.ceil((game:GetService("GuiService").TopbarInset.Max.Y + 10) / Kit.scale())
-	local y = top + (if Hud.fightShowing() then 90 else 0)
-	local ok, alert = pcall(function()
-		local m = script.Parent:FindFirstChild("StealAlert")
-		return m and require(m)
-	end)
-	local ai = ok and alert and alert.instance and alert.instance()
+	-- the event banner slot (top centre) is reserved: while it holds a banner the toasts drop below it
+	local slot = Hud.eventSlot()
+	local banner = slot ~= nil and #slot:GetChildren() > 0
+	local y = top + (if Hud.fightShowing() then 90 else 0) + (if banner then U.eventBannerH + 6 else 0)
+	-- UI look pass: on a narrow phone the slot stack (cells widen to their labels) reaches the centre: slide right to clear it
+	local x = nil
 	local root = Hud.root()
-	if ai and root and alert.isOn() and ai.AbsoluteSize.Y > 0 then
-		local bottom = (ai.AbsolutePosition.Y + ai.AbsoluteSize.Y - root.AbsolutePosition.Y) / Kit.scale()
-		y = math.max(y, math.ceil(bottom) + 6)
+	local tiles = root and root:FindFirstChild("Tiles")
+	if root and tiles and tiles.Visible and tiles.AbsoluteSize.X > 0 then
+		local s = Kit.scale()
+		local rootW = root.AbsoluteSize.X / s
+		local tilesRight = (tiles.AbsolutePosition.X - root.AbsolutePosition.X + tiles.AbsoluteSize.X) / s
+		local want = tilesRight + 8 + TOAST_W / 2
+		if want > rootW / 2 then
+			x = math.min(want, rootW - TOAST_W / 2 - 8)
+		end
 	end
-	holder.Position = UDim2.new(0.5, 0, 0, y)
+	holder.Position = if x then UDim2.new(0, x, 0, y) else UDim2.new(0.5, 0, 0, y)
 end
 
 local order = 0
@@ -86,18 +91,23 @@ function Toasts.show(text: string, kind: string?)
 	local fill = (kind == "warn" and C.alarmOrange) or (kind == "good" and C.cashGreen) or C.white
 	local dark = kind == "info" or kind == nil
 	order += 1
-	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.fromOffset(TOAST_W, 0), studs = false, outline = U.wellOutlinePx })
+	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.fromOffset(TOAST_W, 0), quiet = dark, outline = U.wellOutlinePx }) -- studded (UI look pass: quiet only under ink text; full on green and orange), kit board 03
 	plate.AutomaticSize = Enum.AutomaticSize.Y
 	plate.LayoutOrder = order
 	plate.ZIndex = 61
+	-- UI look pass: the padding lives on the label, so the stud tile covers the whole (automatic-height) plate
+	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, color = dark and C.ink or C.white, plain = dark, body = true, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 0, 0) })
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
-	pad.Parent = plate
-	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, color = dark and C.ink or C.white, plain = dark, body = true, sizeU = UDim2.new(1, 0, 0, 0) })
+	pad.Parent = label
 	label.TextWrapped = true
 	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.ZIndex = 62
+	for _, d in ipairs(plate:GetChildren()) do
+		if d.Name == "Studs" then
+			d.ZIndex = 61
+		end
+	end
 	Kit.popScale(plate, 1.06, 0.06, 0.1)
 	task.delay(LIFE, function()
 		if plate.Parent then
@@ -116,7 +126,7 @@ function Toasts.notice(kind: string, n: number?)
 	if not text then
 		return
 	end
-	local warn = kind == "notSaving" or kind == "saveFailed" or kind == "promptBusy" or kind == "stealSafe"
+	local warn = kind == "notSaving" or kind == "saveFailed" or kind == "promptBusy"
 	Toasts.show(Hud.fill(text, { n = n }), warn and "warn" or "info")
 end
 
@@ -130,14 +140,6 @@ function Toasts.start(ctx)
 		return
 	end
 	Toasts.build(root)
-	local okA, alert = pcall(function()
-		return require(script.Parent.StealAlert)
-	end)
-	if okA and alert and type(alert.onChange) == "function" then
-		alert.onChange(function()
-			task.defer(Toasts.place) -- after the alert has laid out
-		end)
-	end
 	task.spawn(function()
 		local function listen(family, name, fn)
 			local ok, r = pcall(Net.get, family, name)
@@ -150,7 +152,7 @@ function Toasts.start(ctx)
 				Toasts.notice(p.kind, if typeof(p.n) == "number" then p.n else nil)
 			end
 		end)
-		for _, fam in ipairs({ { "Bag", "Result" }, { "Boss", "Result" }, { "Base", "Result" }, { "Offline", "Result" }, { "Shield", "Result" } }) do
+		for _, fam in ipairs({ { "Bag", "Result" }, { "Boss", "Result" }, { "Base", "Result" }, { "Offline", "Result" } }) do
 			listen(fam[1], fam[2], function(p)
 				if typeof(p) == "table" and p.ok == false then
 					Toasts.reason(p.reason)

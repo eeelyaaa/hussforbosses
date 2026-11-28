@@ -1,12 +1,12 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-11: gate row S6 (brief system 6): six hazards on the server clock, always a way through, the hit test in the
--- player's favour, carry speed and Fast Carry, drop, push, grab, grace, the movement check, a stolen carry never
--- dropped. PLAY MODE, one call per phase, installed into ServerStorage.TmpChecks next to CheckLib:
+-- player's favour, carry speed and Fast Carry, drop, push, grab, grace, the movement check, a fourth carry
+-- origin refused (M3-F8). PLAY MODE, one call per phase, installed into ServerStorage.TmpChecks next to CheckLib:
 --   { phase = "a" }  the six paths against the brief's numbers, "always leaves a way through" (sampled every 0.05 s over
 --                    a period at every stud of the band), the tolerance edge, the six models registered.
 --   { phase = "b" }  the server's hit test in play: each hazard drops a carried boss and pushes the carrier 6 studs
 --                    along the lane; a non-carrier gets the small push; LogForce clear / hit; grab inside the grace, the
---                    boss gone after it; a stolen carry ends instead of dropping and cannot be grabbed.
+--                    boss gone after it; an unknown origin refused by Carry.begin (M3-F8).
 --   { phase = "c" }  carry speed 12 / 16 with Fast Carry (PassOwned), a teleport and an over-speed pulled back, a real
 --                    walk not pulled back.
 -- Needs studio/BuildHazards.lua run after BuildSlice + BuildStrip. Every pass is forced off with PassOwned first (the
@@ -107,7 +107,7 @@ if ctx.phase == "a" then
 		L.check(ctx, ("%d always leaves a way through: narrowest clear stretch >= %d studs"):format(id, H.MIN_WAY), minW >= H.MIN_WAY, ("%s studs at %s"):format(s(minW), tostring(at)))
 	end
 
-	-- the tolerance: 0.9 inside a volume is not a hit, 1.1 inside is (in the player's favour)
+	-- the tolerance: HAZARD_TOLERANCE - 0.1 inside a volume is not a hit, + 0.1 inside is (in the player's favour)
 	local times = { 0.5, 0.5, 0.3, 0.5, 0.85, 0.3 }
 	for id = 1, 6 do
 		local track = Hazards.track(id) or SH.makeTrack(CFrame.new())
@@ -118,9 +118,9 @@ if ctx.phase == "a" then
 			local a = v.a + (if v.a <= 0 then 1 else -1) * (ext + SH.BODY_RADIUS - depth)
 			return track.home.Position + track.across * a + track.along * v.l + Vector3.yAxis * (footY + SH.ROOT_TO_FEET)
 		end
-		local shallow = v and SH.hitsId(id, track, at(0.9), times[id])
-		local deep = v and SH.hitsId(id, track, at(1.1), times[id])
-		L.check(ctx, ("%d tolerance: 0.9 studs into it is not a hit, 1.1 is"):format(id), v ~= nil and shallow == false and deep == true, ("%s / %s"):format(tostring(shallow), tostring(deep)))
+		local shallow = v and SH.hitsId(id, track, at(H.HAZARD_TOLERANCE - 0.1), times[id])
+		local deep = v and SH.hitsId(id, track, at(H.HAZARD_TOLERANCE + 0.1), times[id])
+		L.check(ctx, ("%d tolerance: 0.1 inside HAZARD_TOLERANCE (1.5) is not a hit, 0.1 beyond is"):format(id), v ~= nil and shallow == false and deep == true, ("%s / %s"):format(tostring(shallow), tostring(deep)))
 	end
 
 elseif ctx.phase == "b" then
@@ -160,7 +160,7 @@ elseif ctx.phase == "b" then
 			local track = Hazards.track(id)
 			local moved = ctx.hrp.Position - hit.pos
 			local alongMoved = math.abs(moved:Dot(track.along))
-			L.check(ctx, ("%d push: about 6 studs along the lane, no stun (WalkSpeed 16)"):format(id), near(alongMoved, Config.Carry.DROP_PUSH, 0.6) and ctx.hum.WalkSpeed == Config.Carry.WALK, ("along %s, across %s, speed %s"):format(s(alongMoved), s(math.abs(moved:Dot(track.across))), s(ctx.hum.WalkSpeed)))
+			L.check(ctx, ("%d push: about 6 studs along the lane, no stun (WalkSpeed Carry.WALK)"):format(id), near(alongMoved, Config.Carry.DROP_PUSH, 0.6) and ctx.hum.WalkSpeed == Config.Carry.WALK, ("along %s, across %s, speed %s"):format(s(alongMoved), s(math.abs(moved:Dot(track.across))), s(ctx.hum.WalkSpeed)))
 			L.check(ctx, ("%d grace: graceEnds 5 s after the hit, dropPos where the carrier stood"):format(id), near(d.graceEnds - hit.at, Config.Carry.GRAB_S, 0.1) and L.flat(d.dropPos, hit.pos) < 0.01, s(d.graceEnds - hit.at))
 			if id == 3 and not grabbed then
 				grabbed = true
@@ -203,15 +203,8 @@ elseif ctx.phase == "b" then
 	workspace:SetAttribute("HFB_LogForce", nil)
 	L.tp(ctx, Vector3.new(206, 0.2 + L.rootY(ctx), 180))
 	clearCarry()
-	-- a stolen carry: never dropped, never grabbable; its end reaches the listener with the reason
-	local seen
-	Carry.onChanged(function(pl, state, c, why) if pl == p and c and c.origin == "stolen" and state == "none" then seen = why end end)
-	Carry.begin(p, "z1_t3", { origin = "stolen", uid = "0-1", level = 4, stolenFrom = 99 })
-	local cs = Carry.get(p)
-	hits0 = #Hazards.stats.hits
-	standIn(4, function() return Carry.get(p) == nil end)
-	L.check(ctx, "a stolen carry hit by a hazard ends (never 'dropped'), the listener sees why = 'hazard' [M2-02 M8]", cs and cs.level == 4 and Carry.get(p) == nil and seen == "hazard", tostring(seen))
-	L.check(ctx, "Carry.Grab on that uid refused 'state'", Carry.tryGrab(p, "0-1") == "state")
+	-- M3-F8: the fourth carry origin is gone; Carry.begin refuses it
+	L.check(ctx, "Carry.begin refuses any origin but fight, crate and spot (M3-F8: the fourth is gone)", Carry.begin(p, "z1_t3", { origin = "other", uid = "0-1", level = 4 }) == nil and Carry.get(p) == nil)
 	L.tp(ctx, Vector3.new(206, 0.2 + L.rootY(ctx), 180))
 
 elseif ctx.phase == "c" then
@@ -222,10 +215,11 @@ elseif ctx.phase == "c" then
 	clearCarry()
 	Carry.begin(p, "z1_t1")
 	task.wait(0.2)
-	L.check(ctx, "carry speed 12 without Fast Carry (server WalkSpeed, Carry.speed)", ctx.hum.WalkSpeed == 12 and Carry.speed(p) == 12, ctx.hum.WalkSpeed)
+	L.check(ctx, "carry speed Config.Carry.CARRY (18) without Fast Carry (server WalkSpeed, Carry.speed)", ctx.hum.WalkSpeed == Config.Carry.CARRY and Carry.speed(p) == Config.Carry.CARRY, ctx.hum.WalkSpeed)
 	passesOff({ pass_fast_carry = "on" })
 	task.wait(0.2)
-	L.check(ctx, "carry speed 16 with Fast Carry", ctx.hum.WalkSpeed == 16 and Carry.speed(p) == 16, ctx.hum.WalkSpeed)
+	local zoom = Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult -- M3-FC-1: pet_zoom = Fast Carry, x1.25 at full run speed
+	L.check(ctx, "carry speed WALK x 1.25 (30) with Fast Carry (pet_zoom)", ctx.hum.WalkSpeed == zoom and Carry.speed(p) == zoom, ctx.hum.WalkSpeed)
 	passesOff()
 	task.wait(0.2)
 	-- a teleport: one step of 30 studs
@@ -249,7 +243,7 @@ elseif ctx.phase == "c" then
 		maxDist = math.max(maxDist, L.flat(ctx.hrp.Position, start))
 	end
 	task.wait(0.1)
-	L.check(ctx, "30 studs/s in small steps: over the 1 s window (12 x 1.25 + 2 = 17), pulled back", Carry.stats.overSpeed > os0 and maxDist < 30, ("got %s studs at most"):format(s(maxDist)))
+	L.check(ctx, "30 studs/s in small steps: over the 1 s window (CARRY x 1.25 + 2 = 24.5), pulled back", Carry.stats.overSpeed > os0 and maxDist < 30, ("got %s studs at most"):format(s(maxDist)))
 	-- a real walk at carry speed: never pulled back
 	L.tp(ctx, yard)
 	task.wait(0.5)
@@ -258,23 +252,13 @@ elseif ctx.phase == "c" then
 	ctx.hum:MoveTo(start + Vector3.new(0, 0, 24))
 	task.wait(2.2)
 	L.check(ctx, "a real walk (Humanoid:MoveTo, 2.2 s) is not pulled back", Carry.stats.pulledBack == pb1 and L.flat(ctx.hrp.Position, start) > 15, ("%s studs walked"):format(s(L.flat(ctx.hrp.Position, start))))
-	-- M2-11b: the server slow seam (Iron Grip stagger): x0.5 for 0.5 s, then back; the movement check keeps 12
+	-- M3-F8: the server slow seam (the stagger) is gone; a carrier is held to the carry speed only
 	L.tp(ctx, yard)
 	task.wait(0.3)
-	Carry.setSlow(p, 0.5, 0.5)
-	task.wait(0.1)
-	local slowed, cap = ctx.hum.WalkSpeed, Carry.speed(p)
-	task.wait(0.6)
-	L.check(ctx, "Carry.setSlow(p, 0.5, 0.5): WalkSpeed 6 at once, 12 again after 0.5 s; Carry.speed stays 12 (M2-11b)", slowed == 6 and cap == 12 and ctx.hum.WalkSpeed == 12, ("%s -> %s"):format(s(slowed), s(ctx.hum.WalkSpeed)))
-	Carry.setSlow(p, 0.5, 5)
-	task.wait(0.1)
+	L.check(ctx, "no slow seam: Carry.setSlow is gone and Carry.walkSpeed is Carry.speed (M3-F8)", Carry.setSlow == nil and Carry.walkSpeed(p) == Carry.speed(p), s(Carry.walkSpeed(p)))
 	clearCarry()
 	task.wait(0.2)
-	L.check(ctx, "the carry ending during a slow: WalkSpeed back to 16, the slow cleared", ctx.hum.WalkSpeed == 16 and Carry.walkSpeed(p) == 12, ctx.hum.WalkSpeed)
-	L.check(ctx, "Carry.setSlow refuses bad numbers by clearing (NaN, 0, > 1)", (function() Carry.setSlow(p, 0 / 0, 1); local a = Carry.walkSpeed(p); Carry.setSlow(p, 2, 1); return a == Carry.speed(p) and Carry.walkSpeed(p) == Carry.speed(p) end)())
-	clearCarry()
-	task.wait(0.2)
-	L.check(ctx, "carry ended: WalkSpeed back to 16", ctx.hum.WalkSpeed == 16, ctx.hum.WalkSpeed)
+	L.check(ctx, "carry ended: WalkSpeed back to Carry.WALK", ctx.hum.WalkSpeed == Config.Carry.WALK, ctx.hum.WalkSpeed)
 end
 
 clearCarry()

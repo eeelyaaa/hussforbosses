@@ -121,20 +121,30 @@ end
 -- M2-28: where to stand for a fight against the pad's boss as it patrols (up to 14 studs from the pad centre): inside the ring (what the
 -- real client's Huss press tests: RingRadius round the ring centre) and within the server's start range of the boss NOW (RingRadius + 2
 -- + 1.5 round the boss), as near to the boss as the ring allows but not nearer than 3 studs.
-function L.nearBoss(ctx, padId, ringPart)
-	padId = padId or "z1_fixed"
-	local pad = L.Zones.pad(padId)
-	local ring = ringPart or (pad and pad.ring) or workspace.Zones.Z1.Pads.Fixed.Ring
-	local bp = pad and pad.anchor and L.Zones.bossPosition(padId, L.Zones.now()) or nil
-	if not bp then return L.onPart(ctx, ring, 1, 1) end
-	local top = ring.Position.Y + ring.Size.Y / 2 + L.rootY(ctx)
-	local radius = ring:GetAttribute("RingRadius") or (pad and pad.radius) or 10
-	local d = Vector3.new(bp.X - ring.Position.X, 0, bp.Z - ring.Position.Z)
-	if d.Magnitude < 3.01 then
-		return Vector3.new(bp.X, top, bp.Z) + pad.anchor.LookVector * 3
-	end
-	local reach = math.min(d.Magnitude - 3, radius - 1)
-	return Vector3.new(ring.Position.X, top, ring.Position.Z) + d.Unit * reach
+-- M3 W3 integration (scripter-integ, 2026-11-28): the pads are retired; every fight is on a roamer. L.BOSS is the zone 1
+-- anchor (always the zone's Common z1_t1, Power 25: what z1_fixed was). A pad id ('z<n>_fixed' / 'z<n>_roll<k>') given
+-- by an older check maps to that zone's anchor. L.nearBoss returns a root position `ahead` studs (default the boss's
+-- ground half-extent + 1) in front of the roamer's SERVER position now, on its leg's heading, so its walk brings it
+-- closer for the next few seconds (in range for Fight.Start and for the client's FIGHT ring). ringPart is ignored.
+L.Roam = require(SSS.Systems.Roam)
+L.RoamMath = require(ReplicatedStorage.Shared.Roam)
+L.BOSS = "z1_anchor"
+function L.roamerOf(id)
+	if type(id) ~= "string" then return L.BOSS end
+	if L.Ids.parseRoamer(id) then return id end
+	local z = tonumber(id:match("^z(%d)_"))
+	return z and L.Ids.roamer(z, "anchor") or L.BOSS
+end
+function L.nearBoss(ctx, padId, _ringPart, ahead)
+	local id = L.roamerOf(padId)
+	local pos = L.Roam.positionAt(id, L.Zones.now())
+	assert(pos, "CheckLib.nearBoss: roamer " .. id .. " is not live")
+	local raw = L.Roam.raw(id)
+	local dir = raw and raw.leg and L.RoamMath.heading(raw.leg) or nil
+	if not dir or dir.Magnitude < 1e-3 then dir = Vector3.new(0, 0, 1) end
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+	local d = ahead or (L.Roam.extent(id).half + 1)
+	return pos + dir * d + Vector3.new(0, L.rootY(ctx), 0)
 end
 
 function L.check(ctx, label, ok, detail)
@@ -199,9 +209,18 @@ function L.snap(ctx)
 	local spots = {}
 	for i = 1, 10 do local s = pr.spots[i]; spots[i] = s and s.uid or "-" end
 	local c = L.Carry.get(ctx.p)
-	return ("power=%s cash=%s spots=%s carry=%s/%s fight=%s hearts=%s health=%s"):format(
+	-- W3 integration: the W2/W3 saved state too (Upgrades.Buy levels, Pets.Show list), so a refusal that changes them shows
+	local up = {}
+	if type(pr.upgrades) == "table" then
+		local keys = {}
+		for k in pairs(pr.upgrades) do table.insert(keys, k) end
+		table.sort(keys)
+		for _, k in ipairs(keys) do table.insert(up, k .. ":" .. L.s(pr.upgrades[k])) end
+	end
+	local shown = type(pr.petsShown) == "table" and table.concat(pr.petsShown, "+") or "-"
+	return ("power=%s cash=%s spots=%s carry=%s/%s fight=%s hearts=%s health=%s upgrades=%s pets=%s"):format(
 		L.s(pr.power), L.s(pr.cash), table.concat(spots, ","), c and c.state or "none", c and tostring(c.uid) or "-",
-		f and tostring(f.fightId) or "none", f and tostring(f.hearts) or "-", f and L.s(f.health) or "-")
+		f and tostring(f.fightId) or "none", f and tostring(f.hearts) or "-", f and L.s(f.health) or "-", table.concat(up, ","), shown)
 end
 
 -- reports from the client since index i0, by name

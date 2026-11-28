@@ -24,7 +24,7 @@ local BEAT = require(ReplicatedStorage.Shared.Config).Punch.BEAT
 
 local function setHook(name, v) workspace:SetAttribute("HFB_" .. name, v) end
 local function clearHooks()
-	for _, n in ipairs({ "ReportBeats", "AutoTap", "FrameCap", "SetSpeed", "AutoMix" }) do setHook(n, nil) end
+	for _, n in ipairs({ "ReportBeats", "AutoTap", "AutoRelease", "FrameCap", "SetSpeed", "AutoMix" }) do setHook(n, nil) end
 end
 
 local player = Players:GetPlayers()[1]
@@ -66,11 +66,13 @@ local function run(cap)
 		char:PivotTo(CFrame.new(ring.Position + Vector3.new(1, ring.Size.Y / 2 + 3, 1)))
 		task.wait(0.4)
 	end
-	setHook("AutoTap", "good")
+	-- M4 integration (M4-INT-1): the ring's AutoTap good is a near release now (two hussies, singles, no F); the burst this test
+	-- was written for (F once, three beats, three thuds) is the release huss's perfect three
+	setHook("AutoRelease", "perfect")
 	local t0 = os.clock()
 	local want = if _G.HFB_SYNC_FIGHT then 3 else BURSTS + 1
 	while #cur.beats < want and os.clock() - t0 < PHASE_TIMEOUT do task.wait(0.25) end
-	setHook("AutoTap", nil)
+	setHook("AutoRelease", nil)
 	task.wait(1.5) -- the last audio report
 	setHook("FrameCap", nil)
 	local ph = cur

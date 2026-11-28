@@ -12,6 +12,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --     computing, not by nesting Motor6Ds. Body anchored, the rest unanchored, massless, no collision; Body.PivotOffset = the feet.
 --   * Textured MeshParts: Color white, SmoothPlastic, Reflectance 0 (M1-17); TextureID = Models.lua creatures.<id>.textureId (the shared owned atlas),
 --     replacing the importer's own copy.
+--   * M3-F1-2 (TEAM CALL M3-R1): after the six, builds ServerStorage.BossStandIns.Boss_<id> for the 30 standIn rows (scaled clones, H = the tier's).
 -- Re-runnable: replaces the boss on each pad. Needs BuildSlice.lua and BuildStrip.lua first.
 --   require(game.ServerStorage.DevSync:Clone()).run("SetupBosses.lua")
 local HttpService = game:GetService("HttpService")
@@ -209,6 +210,49 @@ end
 for _, B in ipairs(BOSSES) do
 	local ok, err = pcall(setup, B)
 	if not ok then check(B.id .. " setup ran without error", false, tostring(err)) end
+end
+-- M3-F1-2 (TEAM CALL M3-R1): the 30 stand-ins. Each standIn row of Skins/brickbrawl/Models.lua becomes a template ServerStorage.BossStandIns.Boss_<id>:
+-- a clone of its zone's modelled boss (Boss_<baseId>, built above), ScaleTo(row.scale) about the feet, attributes CreatureId = the id, BodyType, H = the tier's
+-- height (BossMoves reads H), StandIn = true, BaseId. Not tagged HFB_Boss (the tag is the pad's); the spawn path / client clone these. Re-runnable.
+do
+	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
+	local okM, M = pcall(function() return require(mod) end)
+	local old = ServerStorage:FindFirstChild("BossStandIns")
+	if old then old:Destroy() end
+	if not (okM and type(M) == "table") then
+		check("stand-ins: Skins/brickbrawl/Models loadable (sync src/ first)", false)
+	else
+		local folder = Instance.new("Folder"); folder.Name = "BossStandIns"
+		local built, ids = 0, {}
+		for id, row in pairs(M.creatures) do if row.standIn == true then table.insert(ids, id) end end
+		table.sort(ids)
+		for _, id in ipairs(ids) do
+			local row = M.creatures[id]
+			local zoneOf = tonumber(row.baseId:match("^z(%d+)_"))
+			local fixed = zoneOf and workspace.Zones:FindFirstChild("Z" .. zoneOf) and workspace.Zones["Z" .. zoneOf].Pads:FindFirstChild("Fixed")
+			local base = fixed and fixed:FindFirstChild("Boss_" .. row.baseId)
+			if not base then
+				check("stand-in " .. id .. ": base Boss_" .. row.baseId .. " is on its Fixed pad", false)
+			else
+				local m = base:Clone()
+				m.Name = "Boss_" .. id
+				CollectionService:RemoveTag(m, "HFB_Boss")
+				m:ScaleTo(row.scale)
+				m:SetAttribute("CreatureId", id)
+				m:SetAttribute("BaseId", row.baseId)
+				m:SetAttribute("StandIn", true)
+				m:SetAttribute("H", row.heightStuds)
+				m.Parent = folder
+				built += 1
+				local _, bsz = m:GetBoundingBox()
+				local baseSz = select(2, base:GetBoundingBox())
+				check("stand-in " .. id .. ": scaled " .. ("%.3f"):format(row.scale) .. " of " .. row.baseId .. ", bounding height " .. ("%.2f"):format(bsz.Y) .. " = base " .. ("%.2f"):format(baseSz.Y) .. " x scale",
+					math.abs(bsz.Y - baseSz.Y * row.scale) <= 0.02 * baseSz.Y * row.scale)
+			end
+		end
+		folder.Parent = ServerStorage
+		check("stand-ins: 30 templates built in ServerStorage.BossStandIns", built == 30 and #ids == 30, built .. " built, " .. #ids .. " rows")
+	end
 end
 say(("SetupBosses: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))
 ServerStorage:SetAttribute("SetupBossesLog", table.concat(LOG, string.char(10)))

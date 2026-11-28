@@ -2,17 +2,16 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- M2-14: gate rows S12 / S19 (brief system 12: rebirth as one save operation) and S20 (the bought mark), and the build
 -- plan's M2 exit checks "rebirth" and "the bought mark". PLAY MODE, installed into ServerStorage.TmpChecks:
 --   { phase = "a" }  Config.Rebirth.RESET / KEPT name every schema key once [M2-02 M2]; refusals (confirmed not exactly
---                    true, power, max, carrying, a boss locked by a thief [M5], a uid pending from a steal, cooldown)
---                    with nothing changed; the rebirth itself: every reset key, every kept key, the buyer's own bought
---                    bosses (a spin boss on a spot, a pack boss in the crate, one stolen from a stand-in and stolen
---                    back) at their levels re-placed lowest spot first, pad cash 0, the earned bosses and a bought
---                    boss stolen from the stand-in's buyer removed; written to the store at once; multipliers and spots.
+--                    true, power, max, carrying, cooldown) with nothing changed; the rebirth itself: every reset key,
+--                    every kept key, the buyer's own bought bosses (a spin boss on a spot, a pack boss in the crate) at
+--                    their levels re-placed lowest spot first, pad cash 0, the earned bosses removed; written to the
+--                    store at once; multipliers and spots. (M3-F8: the cross-player cases went with Data/Transfer.)
 --   { phase = "b" }  overflow: 15 own bought bosses, rebirth 2 with Extra Spots: spots 1..12, 16, 17 then the crate;
 --                    the bought-cash rule through buy, earn, spend, rebirth [M2-02 M1].
 --   { phase = "c" }  the bought mark [S20]: BoughtMark.grant sets { source, buyer } and puts the boss in the crate; a bad
 --                    source or creature is refused; a plain mutate cannot add, change or clear a mark or write
 --                    boughtCash; Session.set refuses boughtCash; the GrantBoss hook's bought= path (to=head refused);
---                    the mark moves unchanged with a transfer; no remote's payload names bought or boughtCash; no
+--                    no remote's payload names bought or boughtCash; no
 --                    script outside Data/ and Systems/BoughtMark claims "BoughtMark" or writes a mark.
 -- Every pass forced off with PassOwned first. Leaves the profile wiped and every hook cleared.
 local ARGS = ...
@@ -109,16 +108,13 @@ if ctx.phase == "a" then
 		#Config.Rebirth.REQUIRED == 10 and Config.Rebirth.REQUIRED[1] == 10e6 and Config.Rebirth.REQUIRED[10] == 650e6 and Config.Rebirth.POWER_MULT(3) == 4 and Config.Rebirth.INCOME_MULT(3) == 2.5)
 
 	-- build the run
-	local stand = Session.standIn(-31)
-	L.waitFor(function() return Session.get(stand) ~= nil end, 5)
 	Session.addCash(p, 5000, true) -- bought (as the Starter Pack would)
 	Session.addCash(p, 45000) -- earned
 	Session.mutate(p, function(q)
 		q.strengthLevel, q.speedLevel = 7, 4
-		q.spinTickets, q.breakerCharges = 3, 2
-		q.shieldReadyAt = Zones.now() + 40
+		q.spinTickets = 3
 		q.flags.FirstBossPlaced = true
-		q.settings = { music = 0.5, effects = 0.75 }
+		q.settings = { music = 0.5, effects = 0.75, shake = false, reducedMotion = true } -- M4-INT-1: the M3 Feel options are required booleans (Schema.validate)
 	end)
 	Session.addZoneBeaten(p, 1)
 	Session.addZoneBeaten(p, 2)
@@ -128,26 +124,7 @@ if ctx.phase == "a" then
 	Session.mutate(p, function(q) for _, b in ipairs(q.bosses) do if b.uid == uSpin then b.padCash = 200 end end end)
 	local uPack = boughtAt("z1_t4", nil, 3, "pack")
 	local uEarnedCrate = earnedAt("z1_t2", nil, 2)
-	-- a boss bought by the stand-in, stolen by this player: reset at this player's rebirth
-	local uTheirs = BoughtMark.grant(stand, "z3_t2", "spin", { level = 4 })
-	local okT1 = Session.transfer(uTheirs, stand, p, function(q, e)
-		e.spot = 2; e.padCash = 0; e.padStamp = Zones.now(); table.insert(q.bosses, e)
-	end)
-	-- a boss this player bought, stolen by the stand-in, then stolen back: kept
-	local uBack = boughtAt("z2_t5", 6, 9, "spin")
-	local okT2 = Session.transfer(uBack, p, stand, function(q, e)
-		e.spot = 1; e.padCash = 0; e.padStamp = Zones.now(); table.insert(q.bosses, e)
-	end)
-	local inStand = find(Session.get(stand).bosses, uBack)
-	L.check(ctx, "the stand-in stole a bought boss: the mark moved unchanged (buyer still this player)", okT1 and okT2 and inStand and inStand.bought and inStand.bought.buyer == me and inStand.bought.source == "spin", inStand and j(inStand.bought))
-	local okT3 = Session.transfer(uBack, stand, p, function(q, e)
-		table.insert(q.crate, { uid = e.uid, creatureId = e.creatureId, level = e.level, bought = e.bought })
-	end)
-	L.waitFor(function()
-		local T = SSS.Data:FindFirstChild("Transfer") and require(SSS.Data.Transfer)
-		return T and not T.isPending(p, uTheirs) and not T.isPending(p, uBack)
-	end, 10)
-	L.check(ctx, "setup: 4 own/other bought bosses and 2 earned ones in place", okT3 and find(prof().bosses, uTheirs) and find(prof().crate, uBack) and #prof().bosses == 3 and #prof().crate == 3,
+	L.check(ctx, "setup: 2 own bought bosses and 2 earned ones in place", #prof().bosses == 2 and #prof().crate == 2,
 		("bosses %d crate %d"):format(#prof().bosses, #prof().crate))
 
 	-- refusals, each with nothing changed
@@ -168,11 +145,6 @@ if ctx.phase == "a" then
 	local r5 = req({ confirmed = true })
 	clearCarry()
 	L.check(ctx, "carrying a boss: refused 'state', nothing changed", not r5.ok and r5.reason == "state" and same(before, snapshot()), r5.reason)
-	Base.setLockCheck(function(uid) return uid == uSpin end)
-	before = snapshot()
-	local r6 = req({ confirmed = true })
-	Base.setLockCheck(require(game:GetService("ServerScriptService").Systems.Steal).isLocked) -- the real seam back (M2-15)
-	L.check(ctx, "[M5] a boss held or carried off by a thief: refused 'state', nothing changed", not r6.ok and r6.reason == "state" and same(before, snapshot()), r6.reason)
 	L.hook(ctx, "SetRebirths", 10)
 	task.wait(0.1)
 	local r7 = req({ confirmed = true })
@@ -186,35 +158,34 @@ if ctx.phase == "a" then
 	local t0 = Zones.now()
 	local r = req({ confirmed = true })
 	local q = prof()
-	L.check(ctx, "accepted: Rebirth.Result ok, rebirths 1, 3 placed, 0 crated", r.ok and r.rebirths == 1 and r.placed == 3 and r.crated == 0, j(r))
-	L.check(ctx, "reset: Power 0, Strength 1, Speed 1, shield cooldown 0", q.power == 0 and q.strengthLevel == 1 and q.speedLevel == 1 and q.shieldReadyAt == 0, ("%s %d %d %s"):format(s(q.power), q.strengthLevel, q.speedLevel, s(q.shieldReadyAt)))
+	L.check(ctx, "accepted: Rebirth.Result ok, rebirths 1, 2 placed, 0 crated", r.ok and r.rebirths == 1 and r.placed == 2 and r.crated == 0, j(r))
+	L.check(ctx, "reset: Power 0, Strength 1, Speed 1", q.power == 0 and q.strengthLevel == 1 and q.speedLevel == 1, ("%s %d %d"):format(s(q.power), q.strengthLevel, q.speedLevel))
 	L.check(ctx, "cash = min(cash, boughtCash): $50,000 with $5,000 bought -> $5,000; boughtCash 5,000 kept", q.cash == 5000 and q.boughtCash == 5000, ("%s / %s"):format(s(q.cash), s(q.boughtCash)))
 	local keptOk, keptBad = true, {}
 	for _, k in ipairs(Config.Rebirth.KEPT) do
 		if k ~= "rebirths" and k ~= "lock" and not same(before[k], q[k]) then keptOk = false; table.insert(keptBad, k) end
 	end
-	L.check(ctx, "kept exactly: version, boughtCash, zonesBeaten {1,2}, 3 tickets, 2 charges, starterPackGiven, purchases, transferNote, nextUid, leftAt, flags, settings",
-		keptOk and q.rebirths == before.rebirths + 1 and j(q.zonesBeaten) == "[1,2]" and q.spinTickets == 3 and q.breakerCharges == 2 and q.starterPackGiven == true and q.settings.music == 0.5,
+	L.check(ctx, "kept exactly: version, boughtCash, zonesBeaten {1,2}, 3 tickets, starterPackGiven, purchases, nextUid, leftAt, flags, settings",
+		keptOk and q.rebirths == before.rebirths + 1 and j(q.zonesBeaten) == "[1,2]" and q.spinTickets == 3 and q.starterPackGiven == true and q.settings.music == 0.5,
 		table.concat(keptBad, ","))
-	local b1, b2, b3 = Base.bossAt(q, 1), Base.bossAt(q, 2), Base.bossAt(q, 3)
-	L.check(ctx, "own bought bosses back lowest spot first: the spin boss (was spot 4) on 1, then the crate's in order: pack boss on 2, stolen-back boss on 3",
-		b1 and b1.uid == uSpin and b2 and b2.uid == uPack and b3 and b3.uid == uBack and #q.bosses == 3 and #q.crate == 0,
-		("%s %s %s"):format(tostring(b1 and b1.uid), tostring(b2 and b2.uid), tostring(b3 and b3.uid)))
-	L.check(ctx, "at their levels (7, 3, 9), marks unchanged (spin/pack, buyer me), pads 0 from now",
-		b1.level == 7 and b2.level == 3 and b3.level == 9 and b1.bought.source == "spin" and b2.bought.source == "pack" and b3.bought.buyer == me
+	local b1, b2 = Base.bossAt(q, 1), Base.bossAt(q, 2)
+	L.check(ctx, "own bought bosses back lowest spot first: the spin boss (was spot 4) on 1, then the crate's: pack boss on 2",
+		b1 and b1.uid == uSpin and b2 and b2.uid == uPack and #q.bosses == 2 and #q.crate == 0,
+		("%s %s"):format(tostring(b1 and b1.uid), tostring(b2 and b2.uid)))
+	L.check(ctx, "at their levels (7, 3), marks unchanged (spin/pack, buyer me), pads 0 from now",
+		b1.level == 7 and b2.level == 3 and b1.bought.source == "spin" and b2.bought.source == "pack" and b2.bought.buyer == me
 			and b1.padCash == 0 and b2.padCash == 0 and b1.padStamp >= t0 - 1 and b1.padStamp <= Zones.now() + 0.1)
-	L.check(ctx, "removed: the earned bosses (spot and crate) and the bought boss stolen from its buyer",
-		not find(q.bosses, uEarned1) and not find(q.crate, uEarnedCrate) and not find(q.bosses, uTheirs) and not find(q.crate, uTheirs))
+	L.check(ctx, "removed: the earned bosses (spot and crate)",
+		not find(q.bosses, uEarned1) and not find(q.crate, uEarnedCrate))
 	L.check(ctx, "after: income x1.5, bag Power x2, 11 spots", Income.mult(p) == 1.5 and Bag.mult(p) == 2 and select(2, Base.unlocked(p)) == 11, ("%s %s %s"):format(s(Income.mult(p)), s(Bag.mult(p)), s(select(2, Base.unlocked(p)))))
 	local rec = L.waitFor(function()
 		local _, x = Session._test.rawRead(me)
 		return type(x) == "table" and x.rebirths == 1 and x
 	end, 8)
-	L.check(ctx, "one save operation: the store's record already holds the rebirth (rebirths 1, 3 bosses, cash 5,000)", rec and #rec.bosses == 3 and rec.cash == 5000 and #rec.crate == 0, rec and ("%d bosses cash %s"):format(#rec.bosses, s(rec.cash)))
+	L.check(ctx, "one save operation: the store's record already holds the rebirth (rebirths 1, 2 bosses, cash 5,000)", rec and #rec.bosses == 2 and rec.cash == 5000 and #rec.crate == 0, rec and ("%d bosses cash %s"):format(#rec.bosses, s(rec.cash)))
 	setPower(20e6)
 	local rc = req({ confirmed = true })
 	L.check(ctx, "a second request within 5 s: refused 'cooldown'", not rc.ok and rc.reason == "cooldown", rc.reason)
-	Session.removeStandIn(stand)
 elseif ctx.phase == "b" then
 	-- M2-28: the per-player rebirth cooldown lives in memory and survives a Wipe: phase a (the same play session in the gate run) just rebirthed
 	task.wait(Config.Rebirth.COOLDOWN_S + 0.2)
@@ -280,7 +251,7 @@ elseif ctx.phase == "c" then
 	L.hook(ctx, "GrantBoss", "z1_t5,to=3,level=6,bought=spin,buyer=-77")
 	task.wait(0.3)
 	local h = Base.bossAt(prof(), 3)
-	L.check(ctx, "GrantBoss bought=spin,buyer=-77,to=3: placed with that mark (the steal-test seam)", h and h.level == 6 and h.bought and h.bought.buyer == -77 and h.bought.source == "spin", h and j(h))
+	L.check(ctx, "GrantBoss bought=spin,buyer=-77,to=3: placed with that mark", h and h.level == 6 and h.bought and h.bought.buyer == -77 and h.bought.source == "spin", h and j(h))
 	local nBefore = #prof().crate
 	L.hook(ctx, "GrantBoss", "z1_t5,to=head,bought=pack")
 	task.wait(0.3)

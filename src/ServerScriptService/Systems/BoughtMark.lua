@@ -5,8 +5,7 @@
 -- A bought mark is `{ source = "spin" | "pack", buyer = <userId> }` on a saved boss (in `bosses` or `crate`). It is
 -- set once, here, when the Lucky Spin (M2-18 Systems/Spin) or the Starter Pack (M2-18) grants a boss, and it never
 -- changes afterwards: Session.mutate refuses any change to an existing mark without this module's claim, and this
--- module only ever adds NEW bosses with a mark. A stolen boss carries its mark unchanged (Session.transfer moves the
--- entry as it is). A boss beaten in a fight never has one. No remote reads or writes it.
+-- module only ever adds NEW bosses with a mark. A boss beaten in a fight never has one. No remote reads or writes it.
 --
 -- API (server):
 --   BoughtMark.grant(player, creatureId, source, opts?) -> uid?

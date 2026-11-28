@@ -1,5 +1,9 @@
 --!strict
--- Data/Schema: the saved record, version 1 (m2-contract.md section D). Pure: no services, no yields.
+-- Data/Schema: the saved record, version 3 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
+-- M3-FC-2: `upgrades`, `petsShown`, the boss entry's optional `variant`, m3-feedback-contract.md section 0). Pure: no
+-- services, no yields.
+-- v3 ids and caps are read at call time from Ids.UPGRADE_TRACKS_NEW, Config.Training.TRACKS[k].max, Ids.PETS,
+-- Config.Pets.FOLLOW_MAX and Ids.VARIANTS (M3-FC-1); no number is copied here.
 -- The runtime profile is the record minus `lock`, plus two runtime-only keys the M1 systems use (`carry`, `spots`),
 -- which are never saved. Content is saved by id only (creature ids `z<zone>_t<tier>`, uids, purchase ids).
 --
@@ -12,30 +16,33 @@ local Ids = require(Shared.Ids)
 
 local Schema = {}
 
-Schema.VERSION = 1
+Schema.VERSION = 3
 
 -- Every saved key and its default (deep-copied per profile; never share a nested default).
 Schema.DEFAULTS = {
-	version = 1,
+	version = 3,
 	power = 0,
 	cash = 0,
 	boughtCash = 0,
 	strengthLevel = 1,
 	speedLevel = 1,
 	rebirths = 0,
-	bosses = {}, -- { uid, creatureId, level, spot, padCash, padStamp, bought? }
-	crate = {}, -- { uid, creatureId, level, bought? }
+	bosses = {}, -- { uid, creatureId, level, spot, padCash, padStamp, bought?, variant? }
+	crate = {}, -- { uid, creatureId, level, bought?, variant? }
 	zonesBeaten = {},
 	spinTickets = 0,
-	breakerCharges = 0,
 	starterPackGiven = false,
 	purchases = {},
-	transferNote = {}, -- { uid, to }
 	nextUid = 1,
 	leftAt = 0,
-	shieldReadyAt = 0,
 	flags = {},
-	settings = { music = 1, effects = 1 },
+	settings = { music = 1, effects = 1, shake = true, reducedMotion = false }, -- shake / reducedMotion: M3 Feel options (booleans)
+	-- v3 (M3-FC-2). Every track of Ids.UPGRADE_TRACKS_NEW at level 1 (filled by Schema.defaultUpgrades; the table
+	-- here stays empty so the track list has one source). Written only by Systems/Training (claim "Training").
+	upgrades = {},
+	-- v3: 0 .. Config.Pets.FOLLOW_MAX distinct pet ids that follow the player (ownership is the pass, never saved).
+	-- Empty = the Pets system's default choice. Written only by Systems/Pets (claim "Pets"). Kept through rebirth.
+	petsShown = {},
 } :: { [string]: any }
 
 -- Written only by the API that owns them (M2-02 M1). `bought` (on a boss) is checked separately.
@@ -45,10 +52,22 @@ Schema.PROTECTED = {
 	zonesBeaten = true,
 	purchases = true,
 	nextUid = true,
-	transferNote = true,
 	starterPackGiven = true,
 	lock = true,
+	upgrades = true,
+	petsShown = true,
 }
+
+-- The owners of the v3 protected keys: Session merges these into its claim table (Session.claim(name) -> token).
+Schema.CLAIMS = {
+	Training = { upgrades = true },
+	Pets = { petsShown = true },
+}
+
+-- v3 keys a rebirth resets (D 3.3, Q16), as data. Systems/Training applies them with its claim from
+-- Rebirth.onRebirth: Session.mutate(player, Schema.rebirthReset, Session.claim("Training")). Config.Rebirth.RESET
+-- names them too (the Rebirth check asserts RESET + KEPT cover every key once).
+Schema.REBIRTH_RESET = { "upgrades" }
 
 -- Sent to the owner in Profile.Changed (the keys named in Net's Profile.Changed payload).
 Schema.PUBLIC = {
@@ -59,10 +78,11 @@ Schema.PUBLIC = {
 	speedLevel = true,
 	rebirths = true,
 	spinTickets = true,
-	breakerCharges = true,
 	zonesBeaten = true,
 	flags = true,
 	settings = true,
+	upgrades = true,
+	petsShown = true,
 }
 
 -- Runtime-only keys (never saved, never validated as schema).
@@ -99,8 +119,63 @@ function Schema.equal(a: any, b: any): boolean
 	return true
 end
 
+-- v3 lookups (call time; an error here means M3-FC-1's Ids/Config did not land, and the load fails safe: temp
+-- profile, nothing written).
+function Schema.tracks(): { string }
+	local t = (Ids :: any).UPGRADE_TRACKS_NEW
+	assert(type(t) == "table" and #t > 0, "Schema: Ids.UPGRADE_TRACKS_NEW missing (M3-FC-1)")
+	return t
+end
+function Schema.trackMax(k: string): number
+	local T = (Config :: any).Training
+	local row = T and T.TRACKS and T.TRACKS[k]
+	assert(type(row) == "table" and type(row.max) == "number" and row.max >= 1, "Schema: Config.Training.TRACKS." .. tostring(k) .. ".max missing")
+	return row.max
+end
+function Schema.followMax(): number
+	local P = (Config :: any).Pets
+	assert(P and type(P.FOLLOW_MAX) == "number", "Schema: Config.Pets.FOLLOW_MAX missing (M3-FC-1)")
+	return P.FOLLOW_MAX
+end
+-- `x` is one of an id list (an array of ids, or a map keyed by id).
+local function member(list: any, x: any): boolean
+	if type(list) ~= "table" or type(x) ~= "string" then
+		return false
+	end
+	if #list > 0 then
+		return table.find(list, x) ~= nil
+	end
+	return list[x] ~= nil and list[x] ~= false
+end
+function Schema.isPet(x: any): boolean
+	return member((Ids :: any).PETS, x)
+end
+function Schema.isVariant(x: any): boolean
+	return member((Ids :: any).VARIANTS, x)
+end
+
+function Schema.defaultUpgrades(): { [string]: number }
+	local u = {}
+	for _, k in ipairs(Schema.tracks()) do
+		u[k] = 1
+	end
+	return u
+end
+
+-- Rebirth's v3 part (pure, on a profile-shaped table): every Schema.REBIRTH_RESET key back to its default.
+function Schema.rebirthReset(q: { [string]: any })
+	for _, k in ipairs(Schema.REBIRTH_RESET) do
+		if k == "upgrades" then
+			q.upgrades = Schema.defaultUpgrades()
+		else
+			q[k] = Schema.copy(Schema.DEFAULTS[k])
+		end
+	end
+end
+
 function Schema.fresh(): { [string]: any }
 	local r = Schema.copy(Schema.DEFAULTS)
+	r.upgrades = Schema.defaultUpgrades()
 	r.power = Config.Bag.START_POWER
 	r.strengthLevel = Config.Bag.DEFAULT_STRENGTH
 	r.speedLevel = Config.Bag.DEFAULT_SPEED
@@ -127,7 +202,72 @@ function Schema.reconcile(r: { [string]: any }): { [string]: any }
 			r[k] = nil
 		end
 	end
+	local fixes = Schema.clamp(r)
+	if #fixes > 0 then
+		warn("[HFB] Schema.reconcile clamped: " .. table.concat(fixes, ", "))
+	end
 	return r
+end
+
+-- Load-time repair of the v3 keys only (the v1/v2 keys keep their rule: an invalid one refuses the load, temp
+-- profile, nothing written). A v3 value that cannot be right is brought to the nearest valid one instead, because
+-- refusing would cost the player the whole record over one level: a non-table `upgrades` -> all 1; a missing,
+-- non-number or NaN level -> 1; a fraction -> floor; below 1 -> 1; above the track's max -> max (a lowered cap);
+-- unknown track keys dropped. `petsShown`: non-table -> {}; non-pet ids and repeats dropped, first FOLLOW_MAX kept.
+-- A boss or crate `variant` that is not in Ids.VARIANTS is dropped (the boss stays). Returns what it changed.
+function Schema.clamp(r: { [string]: any }): { string }
+	local fixes = {}
+	local u = r.upgrades
+	if type(u) ~= "table" then
+		table.insert(fixes, "upgrades not a table")
+		u = {}
+	end
+	local out = {}
+	for _, k in ipairs(Schema.tracks()) do
+		local v, max = u[k], Schema.trackMax(k)
+		local n = if type(v) == "number" and v == v and math.abs(v) ~= math.huge then math.clamp(math.floor(v), 1, max) else 1
+		if v ~= nil and n ~= v then
+			table.insert(fixes, "upgrades." .. k .. " " .. tostring(v) .. "->" .. n)
+		end
+		out[k] = n
+	end
+	for k in pairs(u) do
+		if out[k] == nil then
+			table.insert(fixes, "upgrades." .. tostring(k) .. " dropped")
+		end
+	end
+	r.upgrades = out
+	local ps = r.petsShown
+	local list, seen = {}, {}
+	if type(ps) == "table" then
+		for _, id in ipairs(ps) do
+			if Schema.isPet(id) and not seen[id] and #list < Schema.followMax() then
+				seen[id] = true
+				table.insert(list, id)
+			end
+		end
+		local n = 0
+		for _ in pairs(ps) do
+			n += 1
+		end
+		if n ~= #list then
+			table.insert(fixes, "petsShown " .. n .. "->" .. #list)
+		end
+	elseif ps ~= nil then
+		table.insert(fixes, "petsShown not a table")
+	end
+	r.petsShown = list
+	for _, name in ipairs({ "bosses", "crate" }) do
+		if type(r[name]) == "table" then
+			for i, b in ipairs(r[name]) do
+				if type(b) == "table" and b.variant ~= nil and not Schema.isVariant(b.variant) then
+					table.insert(fixes, name .. "[" .. i .. "].variant " .. tostring(b.variant) .. " dropped")
+					b.variant = nil
+				end
+			end
+		end
+	end
+	return fixes
 end
 
 local function finite(x: any): boolean
@@ -188,6 +328,9 @@ function Schema.validate(r: any): (boolean, string?)
 		if not num(b.padCash, 0) or not num(b.padStamp, 0) or not boughtOk(b.bought) then
 			return false, "bosses[" .. i .. "].pad/bought"
 		end
+		if b.variant ~= nil and not Schema.isVariant(b.variant) then
+			return false, "bosses[" .. i .. "].variant"
+		end
 		if uids[b.uid] or spots[b.spot] then
 			return false, "bosses[" .. i .. "] duplicate uid or spot"
 		end
@@ -210,6 +353,9 @@ function Schema.validate(r: any): (boolean, string?)
 		if not int(b.level, 1, L.bossLevelMax) or not boughtOk(b.bought) then
 			return false, "crate[" .. i .. "].level/bought"
 		end
+		if b.variant ~= nil and not Schema.isVariant(b.variant) then
+			return false, "crate[" .. i .. "].variant"
+		end
 		if uids[b.uid] then
 			return false, "crate[" .. i .. "] duplicate uid"
 		end
@@ -225,8 +371,8 @@ function Schema.validate(r: any): (boolean, string?)
 		end
 		seenZ[z] = true
 	end
-	if not int(r.spinTickets, 0) or not int(r.breakerCharges, 0) then
-		return false, "tickets/charges"
+	if not int(r.spinTickets, 0) then
+		return false, "spinTickets"
 	end
 	if type(r.starterPackGiven) ~= "boolean" then
 		return false, "starterPackGiven"
@@ -239,38 +385,11 @@ function Schema.validate(r: any): (boolean, string?)
 			return false, "purchases"
 		end
 	end
-	if type(r.transferNote) ~= "table" then
-		return false, "transferNote"
-	end
-	-- { uid, to, entry? } = this boss left to user `to` (entry: the boss as it left, until the load resolves it);
-	-- { uid, from } = this boss arrived from user `from` (the owner's load reads it to know the move landed).
-	for _, n in ipairs(r.transferNote) do
-		if type(n) ~= "table" or not str(n.uid, 40) then
-			return false, "transferNote"
-		end
-		local hasTo, hasFrom = int(n.to, -1e12, 1e15), int(n.from, -1e12, 1e15)
-		if hasTo == hasFrom then
-			return false, "transferNote to/from"
-		end
-		if n.at ~= nil and not num(n.at, 0) then
-			return false, "transferNote at"
-		end
-		if n.server ~= nil and not str(n.server, 64) then
-			return false, "transferNote server"
-		end
-		local e = n.entry
-		if e ~= nil and (not hasTo or type(e) ~= "table" or e.uid ~= n.uid or Ids.parseCreature(e.creatureId) == nil or not int(e.level, 1, L.bossLevelMax) or not boughtOk(e.bought)) then
-			return false, "transferNote entry"
-		end
-	end
 	if not int(r.nextUid, 1) then
 		return false, "nextUid"
 	end
 	if r.leftAt ~= nil and not num(r.leftAt, 0) then
 		return false, "leftAt"
-	end
-	if not num(r.shieldReadyAt, 0) then
-		return false, "shieldReadyAt"
 	end
 	if type(r.flags) ~= "table" then
 		return false, "flags"
@@ -281,10 +400,45 @@ function Schema.validate(r: any): (boolean, string?)
 		end
 	end
 	local s = r.settings
-	if type(s) ~= "table" or not num(s.music, 0, 1) or not num(s.effects, 0, 1) then
+	if type(s) ~= "table" or not num(s.music, 0, 1) or not num(s.effects, 0, 1) or type(s.shake) ~= "boolean" or type(s.reducedMotion) ~= "boolean" then
 		return false, "settings"
 	end
-	-- Keys outside the v1 rules (a stand-in newer version in the migration check): plain finite values only.
+	-- v3: upgrades has exactly the tracks of Ids.UPGRADE_TRACKS_NEW, each an int in [1, max].
+	local u = r.upgrades
+	if type(u) ~= "table" then
+		return false, "upgrades"
+	end
+	local nT = 0
+	for _, k in ipairs(Schema.tracks()) do
+		if not int(u[k], 1, Schema.trackMax(k)) then
+			return false, "upgrades." .. k
+		end
+		nT += 1
+	end
+	local nU = 0
+	for _ in pairs(u) do
+		nU += 1
+	end
+	if nU ~= nT then
+		return false, "upgrades has a key that is not a track"
+	end
+	-- v3: petsShown an array of <= FOLLOW_MAX distinct pet ids.
+	local ps = r.petsShown
+	if type(ps) ~= "table" or #ps > Schema.followMax() then
+		return false, "petsShown"
+	end
+	local nP, seenP = 0, {}
+	for _, id in pairs(ps) do
+		if not Schema.isPet(id) or seenP[id] then
+			return false, "petsShown"
+		end
+		seenP[id] = true
+		nP += 1
+	end
+	if nP ~= #ps then
+		return false, "petsShown is not an array"
+	end
+	-- Keys outside the v3 rules (a stand-in newer version in the migration check): plain finite values only.
 	for k, v in pairs(r) do
 		if type(v) == "number" and not finite(v) then
 			return false, tostring(k)
@@ -293,99 +447,24 @@ function Schema.validate(r: any): (boolean, string?)
 	return true
 end
 
--- The record to write: a deep copy of the profile's saved keys, lists trimmed, `exclude` uids left out
--- (M2-02 M6: a stolen boss whose owner's write has not succeeded yet).
-function Schema.toRecord(p: { [string]: any }, exclude: { [string]: any }?): { [string]: any }
+-- The record to write: a deep copy of the profile's saved keys, the purchase list trimmed.
+function Schema.toRecord(p: { [string]: any }): { [string]: any }
 	local r = {}
 	for k in pairs(Schema.DEFAULTS) do
 		r[k] = Schema.copy(p[k])
 	end
-	if exclude and next(exclude) then
-		for _, list in ipairs({ r.bosses, r.crate }) do
-			for i = #list, 1, -1 do
-				if exclude[list[i].uid] then
-					table.remove(list, i)
-				end
-			end
-		end
-		-- the arrival note goes out with the boss, never before it
-		for i = #r.transferNote, 1, -1 do
-			local n = r.transferNote[i]
-			if n.from ~= nil and exclude[n.uid] then
-				table.remove(r.transferNote, i)
-			end
-		end
-	end
-	local P, N = Config.Data.PURCHASES_KEPT, Config.Data.TRANSFER_NOTES_KEPT
-	while #r.purchases > P do
+	while #r.purchases > Config.Data.PURCHASES_KEPT do
 		table.remove(r.purchases, 1)
 	end
-	Schema.trimNotes(r.transferNote, N)
 	r.version = Schema.VERSION
 	return r
-end
-
--- Trims transfer notes (M2-27 MF1): resolved "left" notes (no entry) keep the newest `n`; a "left" note that still
--- carries its boss is never trimmed; arrival notes are kept by age (Config.Data.ARRIVAL_KEEP_S), with a safety cap.
-function Schema.trimNotes(notes: { any }, n: number)
-	local now = os.time()
-	local keepS, cap = Config.Data.ARRIVAL_KEEP_S, Config.Data.ARRIVAL_MAX
-	for i = #notes, 1, -1 do
-		local x = notes[i]
-		if x.from ~= nil and type(x.at) == "number" and now - x.at > keepS then
-			table.remove(notes, i)
-		end
-	end
-	local function trim(pred: (any) -> boolean, max: number)
-		local count = 0
-		for _, x in ipairs(notes) do
-			if pred(x) then
-				count += 1
-			end
-		end
-		local i = 1
-		while count > max and i <= #notes do
-			if pred(notes[i]) then
-				table.remove(notes, i)
-				count -= 1
-			else
-				i += 1
-			end
-		end
-	end
-	trim(function(x)
-		return x.to ~= nil and x.entry == nil
-	end, n)
-	trim(function(x)
-		return x.from ~= nil
-	end, cap)
-end
-
--- Drops from bosses and crate every uid this record's own transferNote says has left (contract D).
-function Schema.dropNoted(r: { [string]: any })
-	local gone = {}
-	for _, n in ipairs(r.transferNote or {}) do
-		if n.to ~= nil then
-			gone[n.uid] = true
-		end
-	end
-	if not next(gone) then
-		return
-	end
-	for _, list in ipairs({ r.bosses or {}, r.crate or {} }) do
-		for i = #list, 1, -1 do
-			if gone[list[i].uid] then
-				table.remove(list, i)
-			end
-		end
-	end
 end
 
 -- M1 compat: the `spots` map the M1 systems read ({ [spot] = { uid, creatureId, level, stamp } }), from bosses.
 function Schema.spotsFrom(bosses: { any }): { [number]: any }
 	local m = {}
 	for _, b in ipairs(bosses) do
-		m[b.spot] = { uid = b.uid, creatureId = b.creatureId, level = b.level, stamp = b.padStamp }
+		m[b.spot] = { uid = b.uid, creatureId = b.creatureId, level = b.level, stamp = b.padStamp, variant = b.variant }
 	end
 	return m
 end
@@ -407,6 +486,7 @@ function Schema.bossesFromSpots(spots: { [number]: any }, old: { any }): { any }
 			padCash = prev and prev.padCash or 0,
 			padStamp = s.stamp or (prev and prev.padStamp) or 0,
 			bought = prev and Schema.copy(prev.bought) or nil,
+			variant = s.variant or (prev and prev.variant) or nil,
 		})
 	end
 	table.sort(out, function(a, b)

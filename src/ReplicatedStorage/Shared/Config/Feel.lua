@@ -1,0 +1,177 @@
+--!strict
+-- Config.Feel: every number of the client Feel layer (M3, the manager's F11; team/requirements/m3-feel.md).
+-- Read by Controllers/Feel only. Colours are the skin's (Skin.Effects.feel); nothing here is shown to a player.
+-- Units: studs, degrees, seconds, 0..1 shares. Tests override at runtime, never by editing this file.
+--
+-- Scale: shake stays special. Only five things move the camera hard: a three (perfect release), being hit, the last
+-- heart, a boss defeated, a boss placed (a light thud). Everything else answers with UI motion, particles and haptics.
+local Feel = {}
+
+-- ------------------------------------------------------------------------------------------------ camera shake
+-- Trauma model: events ADD trauma (0..1, capped at MAX_TRAUMA); shake = trauma ^ EXPONENT; trauma falls DECAY per second.
+-- Offsets are smooth noise at FREQ_HZ, applied on top of whatever the camera owner wrote this frame (RenderStep
+-- priority Camera + 1); when trauma is 0 the camera is exactly the owner's.
+Feel.SHAKE = {
+	MAX_TRAUMA = 1,
+	EXPONENT = 2,
+	DECAY = 1.8, -- trauma per second (a full 1.0 is gone in 0.55 s)
+	MAX_POS = 0.55, -- studs at trauma 1 (x and y, camera space)
+	MAX_ROLL = 1.4, -- degrees at trauma 1
+	MAX_PITCH_YAW = 0.9, -- degrees at trauma 1
+	FREQ_HZ = 16,
+	REDUCED_MULT = 0, -- Reduced motion: shake x this (0 = none)
+	DIR_DECAY = 9, -- directional kick: exp(-DIR_DECAY t), studs
+	DIR_FREQ_HZ = 11, -- the kick wobbles once or twice as it settles
+	MAX_DIR = 0.6, -- studs, cap of a directional kick
+	REST_EPS = 1e-4, -- below this the shake counts as at rest
+}
+
+-- ------------------------------------------------------------------------------------------------ camera punch
+-- A one-shot bump: offset = peak * sin(pi * t / dur) for t < dur, exactly 0 after. pos along the camera's look (+ = in),
+-- up (+ = up); pitch/roll in degrees. Several punches add; the sum is capped at MAX_POS / MAX_ANGLE.
+Feel.PUNCH = {
+	MAX_POS = 0.8,
+	MAX_ANGLE = 3,
+	SLOTS = 6, -- pooled punch slots (the oldest is reused)
+}
+
+-- ------------------------------------------------------------------------------------------------ hit stop
+-- Client time feel only: the LOCAL character's playing AnimationTracks are held at SPEED for the length, then given back
+-- their own speed; the Feel layer's own motion (pops, shake phase) holds too. Never a clock, never gameplay timing,
+-- never the hold bar, never another player's character, never a boss (BossMoves owns its tweens).
+Feel.HITSTOP = {
+	MAX_S = 0.16, -- a request is capped here
+	MIN_GAP_S = 0.25, -- a second request inside this is dropped (no stutter on a combo)
+	REDUCED = false, -- Reduced motion cuts hit stop
+}
+
+-- ------------------------------------------------------------------------------------------------ screen overlays
+-- Full-screen UI effects (EXEMPT from the stud-tile rule: they are not panels, they are the screen's edge; style guide
+-- 6 "Scaling" covers panels and plates). Drawn in their own ScreenGui UNDER the HUD (DisplayOrder below Hud's), so the
+-- Huss button, the hold bar and its perfect zone always draw on top. Edges only: the middle 100 - 2 x EDGE_SHARE of the
+-- screen is never tinted. Hard steps, no soft glow (style guide 7): STEPS bands from the edge inwards.
+Feel.OVERLAY = {
+	DISPLAY_ORDER = 0, -- the HUD is 1
+	EDGE_SHARE = 0.18, -- each edge band reaches this share of the screen's short side in
+	STEPS = 3, -- hard bands inside an edge (the outer one strongest)
+	MIN_GAP_S = 0.34, -- photosensitivity: at most one overlay pulse start per 0.34 s (under 3 a second)
+	REDUCED_ALPHA_MULT = 0.35, -- Reduced motion: pulses are this strong and never pulse (one soft step)
+	DESAT_S = 0.28, -- desaturate on a hit: in and back out over this
+	DESAT = -0.55, -- ColorCorrection Saturation at the peak
+}
+
+-- ------------------------------------------------------------------------------------------------ number pops
+Feel.POPS = {
+	POOL = 10, -- damage numbers (BillboardGuis, sized in studs: they shrink with distance like the world)
+	SIZE_H = 0.22, -- a number's height = boss H x this, studs (min MIN_STUDS)
+	MIN_STUDS = 1.6,
+	RISE_H = 0.25, -- rises boss H x this over LIFE_S
+	LIFE_S = 0.55,
+	POP_SCALE = 1.35, -- first frame scale, settling to 1 in 0.08 s (style: snap and pop)
+	CRIT_SCALE = 1.4, -- the big huss (beat 3 of a three): number size x this
+	SPREAD = 0.6, -- random sideways offset, studs x boss H x this / 4
+	SHARDS = 4, -- a broken heart throws this many square shards
+	SHARD_POOL = 16,
+	SHARD_PX = 6,
+	SHARD_FLY_PX = 34,
+	SHARD_S = 0.35,
+	CARD_S = 1.3, -- the boss-defeated card: in 0.12 s (Back Out to 1.12, then 1), held, out 0.15 s
+	CARD_IN_S = 0.12,
+	CARD_OUT_S = 0.15,
+	CARD_Y = 0.22, -- card centre, share of the screen height from the top: below the counter row, above the hold bar and the button (phone 874 x 402: y 49..127 at the 1.12 peak; the bar starts at 136). The fight plate is hidden by then (the win ends the fight)
+}
+
+-- ------------------------------------------------------------------------------------------------ particles
+-- One pooled emitter each, moved to the spot and Emit(n). Counts are phone-safe: never over 24 for a hit, 60 for a
+-- celebration (style guide 7).
+Feel.PARTICLES = {
+	DUST = { size = 0.35, speed = { 4, 7 }, life = { 0.3, 0.45 }, spread = 50 },
+	CONFETTI = { size = 0.3, speed = { 10, 16 }, life = { 0.6, 0.9 }, spread = 70 },
+	CUBES = { size = 0.4, speed = { 6, 10 }, life = { 0.35, 0.5 }, spread = 60 },
+	MAX_HIT = 24,
+	MAX_CELEBRATION = 60,
+}
+
+-- ------------------------------------------------------------------------------------------------ haptics
+-- Gamepad: HapticService motors (Large) where IsMotorSupported. Touch: a HapticEffect (pcall'd; absent = nothing).
+-- strength 0..1, length seconds; kind is the HapticEffectType tried for touch.
+Feel.HAPTIC = {
+	ENABLED = true,
+	MIN_GAP_S = 0.05,
+}
+
+-- ------------------------------------------------------------------------------------------------ bag recoil, gloves
+Feel.BAG = {
+	FIND_RADIUS = 30, -- the bag within this of the avatar is the one hit
+	TILT_DEG = { 3, 5, 9 }, -- by beat: 1, 2, 3 (beat 3 of a three is the big one)
+	SQUASH = { 0.96, 0.94, 0.9 }, -- height x this, width x (2 - this) (style guide 5: never under 0.85)
+	RECOIL_S = 0.14, -- out in 30 percent, back in the rest
+	DUST = { 2, 3, 4 },
+}
+Feel.GLOVE = {
+	POP = { one = 1.08, two = 1.12, three = 1.2 }, -- style guide: a fist may pop to 1.2 on its impact frame
+	POP_S = 0.09,
+}
+
+-- ------------------------------------------------------------------------------------------------ the events
+-- Each row: what the Feel layer does for one event. Missing keys = nothing of that kind.
+--   trauma       added to the shake
+--   dir          a directional kick, studs (away from `from`; or straight back)
+--   punch        { pos, up, pitch, roll, dur }
+--   hitStop      seconds
+--   slowmo       { speed, dur }: local tracks at this speed (after the hit stop)
+--   edge         { color = Effects.feel key, alpha (0..1 opacity of the outer band), dur }
+--   pulse        heartbeat edge: { color, alpha, period }
+--   desat        true: the hit desaturate
+--   haptic       { strength, dur, kind }
+--   dust/coins/confetti/cubes   particle counts
+--   bar          true: the hold bar's outline flashes (never covers the bar)
+--   glove        'one'|'two'|'three'
+Feel.EVENTS = {
+	-- the release huss (Hold 'released')
+	hussThree = { trauma = 0.42, punch = { pos = 0.28, up = 0, pitch = -0.7, roll = 0, dur = 0.12 }, bar = true, glove = "three", haptic = { strength = 0.55, dur = 0.07, kind = "GameplayCollision" } },
+	hussNear = { punch = { pos = 0.1, up = 0, pitch = -0.25, roll = 0, dur = 0.09 }, glove = "two", haptic = { strength = 0.3, dur = 0.04, kind = "UIClick" } },
+	hussTap = { glove = "one", haptic = { strength = 0.15, dur = 0.03, kind = "UIClick" } },
+	hussOver = { haptic = { strength = 0.1, dur = 0.03, kind = "UIClick" } },
+	-- each landed beat on the own bag (BurstClock.onBeat, context bag)
+	bagHit = { haptic = { strength = 0.12, dur = 0.025, kind = "UIClick" } }, -- bag recoil + dust from Feel.BAG
+	bagHitBig = { trauma = 0.12, haptic = { strength = 0.35, dur = 0.05, kind = "GameplayCollision" } }, -- beat 3 of a three
+	-- the player hits the boss (Fight.Beat): damage number always; the rest by size
+	bossHit = { haptic = { strength = 0.2, dur = 0.03, kind = "UIClick" } },
+	bossHitPerfect = { hitStop = 0.06, punch = { pos = 0.18, up = 0, pitch = -0.4, roll = 0, dur = 0.1 }, haptic = { strength = 0.5, dur = 0.06, kind = "GameplayCollision" } }, -- beat 3 of a three
+	-- the boss winds up an attack (BossMoves onMove windup on the fight boss)
+	bossWindup = { edge = { color = "warn", alpha = 0.32, dur = 0.3 }, punch = { pos = -0.12, up = 0, pitch = 0, roll = 0.9, dur = 0.3 } },
+	-- the player is hit (Fight.Heart, at the attack's impact frame)
+	playerHit = { trauma = 0.62, dir = 0.42, edge = { color = "hit", alpha = 0.55, dur = 0.32 }, desat = true, haptic = { strength = 0.9, dur = 0.16, kind = "GameplayExplosion" } },
+	lastHeart = { trauma = 0.8, dir = 0.55, edge = { color = "hit", alpha = 0.7, dur = 0.4 }, desat = true, pulse = { color = "hit", alpha = 0.28, period = 0.85 }, haptic = { strength = 1, dur = 0.25, kind = "GameplayExplosion" } },
+	-- a hazard knocks the carried boss off (Carry.State carrying -> dropped)
+	hazardHit = { trauma = 0.5, dir = 0.35, edge = { color = "hit", alpha = 0.45, dur = 0.3 }, haptic = { strength = 0.7, dur = 0.12, kind = "GameplayExplosion" } },
+	-- the boss is beaten (Fight.State win)
+	bossDefeated = { trauma = 0.7, hitStop = 0.12, slowmo = { speed = 0.35, dur = 0.3 }, punch = { pos = -0.6, up = 0.25, pitch = 0, roll = 0, dur = 0.55 }, confetti = 48, card = true, haptic = { strength = 0.8, dur = 0.22, kind = "GameplayExplosion" } },
+	-- carry and base
+	carryPickup = { punch = { pos = 0, up = -0.12, pitch = 0, roll = 0, dur = 0.12 }, dust = 4, haptic = { strength = 0.35, dur = 0.05, kind = "GameplayCollision" } },
+	bossPlaced = { trauma = 0.28, dust = 6, coins = 14, haptic = { strength = 0.5, dur = 0.08, kind = "GameplayCollision" } },
+	incomeCollect = { coins = 8, haptic = { strength = 0.2, dur = 0.03, kind = "UIClick" } },
+	-- menus
+	upgradeBought = { confetti = 24, haptic = { strength = 0.3, dur = 0.04, kind = "UINotification" } },
+	petEquipped = { confetti = 16, haptic = { strength = 0.25, dur = 0.04, kind = "UINotification" } },
+	zoneEntered = { edge = { color = "white", alpha = 0.18, dur = 0.45 }, punch = { pos = -0.2, up = 0.05, pitch = 0, roll = 0, dur = 0.45 } },
+	refusal = { shakeButton = true, haptic = { strength = 0.25, dur = 0.06, kind = "UIClick" } },
+	-- M4-05 (m4-f10-banner.md "Needs from others"): Ui/EventBanner plays this as each server announcement's stage starts (info = { key, kind }:
+	-- the announcement key and 'titan' | 'rush'). Light on purpose: a small notification buzz; the banner's own drop-in is the visual and
+	-- Controllers/Audio plays the stinger straight from Events.Announce (so a stinger is heard even while a fight hides the big plate).
+	eventAnnounce = { haptic = { strength = 0.25, dur = 0.05, kind = "UINotification" } },
+	-- M4-F10-3 (applied at M4 integration): a Titan lands within 80 studs (BossFx.arrive plays it; the row animator-titan specified)
+	titanArrive = { trauma = 0.5, punch = { pos = -0.3, up = 0.1, pitch = 0, roll = 0, dur = 0.4 }, haptic = { strength = 0.6, dur = 0.15, kind = "GameplayExplosion" } },
+}
+
+-- Refusals the Feel layer answers with a shake of the button last pressed (the Upgrades screen shakes its own rows).
+Feel.REFUSAL_REMOTES = { { "Base", "Result" }, { "Boss", "Result" }, { "Pets", "Result" }, { "Rebirth", "Result" }, { "Shop", "SpinResult" } }
+Feel.REFUSAL_BUTTON_S = 1.5 -- a refusal within this of a press shakes that button
+Feel.BUTTON_SHAKE = { px = 6, times = 2 } -- style guide: a disabled tap shakes 6 px twice
+
+Feel.ZONE_POLL_S = 0.5 -- the avatar's zone is read this often (zone entered)
+Feel.HEART_IMPACT_WAIT_S = 0.6 -- Fight.Heart waits this long for the attack's impact frame, else plays at FALLBACK
+Feel.HEART_IMPACT_FALLBACK_S = 0.21
+
+return Feel

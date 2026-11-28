@@ -7,6 +7,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.TmpChecks.CoreLoop)({ phase = "a", skin = "brickbrawl" })   steps 1-4 (+ step 9 on them)
 --   require(game.ServerStorage.TmpChecks.CoreLoop)({ phase = "b", skin = "brickbrawl" })   steps 5-8 (+ step 9 on them)
 -- skin = "stub" for the skin check part 2 (CheckSkin armed HFB_ForceSkin = "stub" before play started).
+-- M3-03: the punch steps moved from the ring to the release huss (m3-contract.md B, E, H): the client is driven by
+-- AutoRelease (near / perfect / tap) instead of AutoTap, punches come through Punch.Huss, a near release is two hussies
+-- (2/2), a perfect three (2/2/4), a tap one (+1); the fight's Fair zone is zoneMult 1. Needs M3-04's client.
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 local L = {}
@@ -16,6 +19,9 @@ local s = L.s
 
 local ctx = L.begin("CoreLoop", ARGS)
 local p, hrp, hum = ctx.p, ctx.hrp, ctx.hum
+-- Punch.Huss is not in CheckLib's observer list yet (M3-07): count it here
+ctx.remotes["Punch.Huss"] = 0
+table.insert(ctx.conns, L.Net.get("Punch", "Huss").OnServerEvent:Connect(function(pl) if pl == p then ctx.remotes["Punch.Huss"] += 1 end end))
 local plot = workspace.Plots.Plot1
 local fixed = workspace.Zones.Z1.Pads.Fixed
 local ringPart = fixed.Ring
@@ -44,10 +50,9 @@ local function phaseA()
 	local dsp = L.flat(hrp.Position, sp.Position)
 	L.check(ctx, "1 join: character at SpawnPoint (flat < 3)", dsp < 3, ("%.2f studs, after %.2f s"):format(dsp, tSpawn))
 	L.rootY(ctx)
-	local pads = Zones.padsPayload()
-	local zp
-	for _, e in ipairs(pads) do if e.padId == "z1_fixed" then zp = e end end
-	L.check(ctx, "1 join: Zones.Pads lists z1_fixed -> z1_t1, Power 25", zp ~= nil and zp.creatureId == "z1_t1" and zp.power == 25, zp and (zp.creatureId .. " " .. s(zp.power)))
+	-- W3 integration: the pads are retired; the first boss is the zone 1 anchor roamer (always z1_t1, Power 25)
+	local zp = L.Roam.get(L.BOSS)
+	L.check(ctx, "1 join: the zone 1 anchor roamer is z1_t1, Power 25", zp ~= nil and zp.creatureId == "z1_t1" and zp.power == 25, zp and (zp.creatureId .. " " .. s(zp.power)))
 	L.hook(ctx, "ReportBeats", true)
 	ctx.expect = "hook"
 	-- Zones.Clock reaches the client: a ClockOffset of 5 must come back in the client's log report as its offset
@@ -73,24 +78,22 @@ local function phaseA()
 	L.tp(ctx, L.onPart(ctx, plot.BagPad))
 	L.waitFor(function() return Punch.stats.schedules > sch0 end, 2)
 	local sch = Punch.stats.lastSchedule[p.UserId]
-	L.check(ctx, "2 Punch.Schedule sent on the bag pad: ring 1.05, cycle 1.66 (M2, P2)", sch and math.abs(sch.ringClose - 1.05) < 1e-9 and math.abs(sch.cycle - 1.66) < 1e-9, sch and (s(sch.ringClose) .. "/" .. s(sch.cycle)))
+	L.check(ctx, "2 Punch.Schedule sent on the bag pad: T 1.05, zone 80/200 ms, context bag (M3)", sch and math.abs(sch.T - 1.05) < 1e-9 and math.abs(sch.w3 - 0.08) < 1e-9 and sch.context == "bag", sch and (s(sch.T) .. "/" .. s(sch.w3)))
 	local log0 = #Punch.stats.log
-	local rem0 = ctx.remotes["Punch.Report"]
-	L.hook(ctx, "AutoTap", "good")
+	local rem0 = ctx.remotes["Punch.Huss"]
+	L.hook(ctx, "AutoRelease", "near")
 	local b1 = L.waitFor(function()
 		local bs = L.burstsSince(ctx, log0, "bag")
-		for _, b in ipairs(bs) do if #b.beats == 3 then return b end end
+		for _, b in ipairs(bs) do if #b.beats == 2 then return b end end
 	end, 6)
-	workspace:SetAttribute("HFB_AutoTap", nil)
-	local rings = ringReports(rep0, "bag")
-	L.check(ctx, "2 the client's ring was drawn from that schedule (close 1.05)", #rings > 0 and math.abs((rings[1].close or 0) - 1.05) < 0.001, rings[1] and rings[1].close)
-	if L.check(ctx, "2 one Good burst applied by the server", b1 ~= nil and b1.beats[1].grade == "good", b1 and b1.beats[1].grade) then
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	if L.check(ctx, "2 one near release (two hussies) applied by the server", b1 ~= nil and b1.beats[1].grade == "two", b1 and b1.beats[1].grade) then
 		local offs, lateOk = {}, true
 		for k, e in ipairs(b1.beats) do
 			table.insert(offs, ("%.3f(+%.1fms)"):format(e.due - e.t0, e.late * 1000))
 			if math.abs((e.due - e.t0) - Config.Punch.BEAT[k]) > 1e-6 or e.late < 0 or e.late > 0.020 then lateOk = false end
 		end
-		L.check(ctx, "2 beats applied at 0 / 0.213 / 0.401 s (+/- 20 ms, server clock)", lateOk, table.concat(offs, " "))
+		L.check(ctx, "2 beats applied at 0 / 0.213 s (+/- 20 ms, server clock)", lateOk, table.concat(offs, " "))
 		local res = Punch.stats.lastResult[p.UserId]
 		L.check(ctx, "2 Punch.Result accepted for the burst", res and res.accepted == true and (res.seq == b1.seq or res.seq > b1.seq), res and tostring(res.accepted))
 		local pw = {}
@@ -98,35 +101,34 @@ local function phaseA()
 			local e = ctx.ledger[i]
 			if e.key == "power" and #pw < 3 then table.insert(pw, e.value) end
 		end
-		L.check(ctx, "2 Power 1, 2, then 4 after the third beat (4 x strength value 1)", pw[1] == 1 and pw[2] == 2 and pw[3] == 4, table.concat(pw, ","))
+		L.check(ctx, "2 Power 2, then 4 after the second huss (2 + 2 x strength value 1)", pw[1] == 2 and pw[2] == 4, table.concat(pw, ","))
 	end
-	L.check(ctx, "2 the burst came through the Punch.Report remote", ctx.remotes["Punch.Report"] > rem0, ctx.remotes["Punch.Report"] - rem0)
+	L.check(ctx, "2 the release came through the Punch.Huss remote", ctx.remotes["Punch.Huss"] > rem0, ctx.remotes["Punch.Huss"] - rem0)
 
-	-- 3. Burst: Perfect = 8, Miss = nothing and the next ring 0.61 s later
+	-- 3. Burst: a perfect release = three hussies, 8; a tap = one huss, 1
 	task.wait(0.7)
 	local pBefore = L.power(ctx)
 	local log1 = #Punch.stats.log
-	L.hook(ctx, "AutoTap", "perfect")
+	L.hook(ctx, "AutoRelease", "perfect")
 	local b2 = L.waitFor(function()
 		for _, b in ipairs(L.burstsSince(ctx, log1, "bag")) do if #b.beats == 3 then return b end end
 	end, 6)
-	workspace:SetAttribute("HFB_AutoTap", nil)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
 	task.wait(0.05)
-	if L.check(ctx, "3 one Perfect burst applied", b2 ~= nil and b2.beats[1].grade == "perfect", b2 and b2.beats[1].grade) then
+	if L.check(ctx, "3 one perfect release (three hussies) applied", b2 ~= nil and b2.beats[1].grade == "three", b2 and b2.beats[1].grade) then
 		local v = b2.beats[1].value + b2.beats[2].value + b2.beats[3].value
 		L.check(ctx, "3 Perfect: Power +8 (2/2/4)", v == 8 and L.power(ctx) - pBefore >= 8, ("%s/%s/%s, power %s -> %s"):format(s(b2.beats[1].value), s(b2.beats[2].value), s(b2.beats[3].value), s(pBefore), s(L.power(ctx))))
 	end
 	task.wait(0.7)
 	local pMiss = L.power(ctx)
 	local log2 = #Punch.stats.log
-	local rep2 = #ctx.reports
-	L.hook(ctx, "AutoTap", "miss")
-	local mr = L.waitFor(function()
-		for _, r in ipairs(ringReports(rep2, "bag")) do if r.cause == "miss" then return r end end
+	L.hook(ctx, "AutoRelease", "tap")
+	local tb = L.waitFor(function()
+		for _, b in ipairs(L.burstsSince(ctx, log2, "bag")) do if #b.beats == 1 then return b end end
 	end, 6)
-	workspace:SetAttribute("HFB_AutoTap", nil)
-	L.check(ctx, "3 Miss: the next ring starts 0.61 s after the miss", mr ~= nil and math.abs((mr.gap or 0) - 0.61) <= 0.035, mr and mr.gap)
-	L.check(ctx, "3 Miss: no burst applied and no Power", #L.burstsSince(ctx, log2, "bag") == 0 and L.power(ctx) == pMiss, ("bursts %d, power %s -> %s"):format(#L.burstsSince(ctx, log2, "bag"), s(pMiss), s(L.power(ctx))))
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	task.wait(0.05)
+	L.check(ctx, "3 tap: one huss (grade one, how tap), +1 Power per tap", tb ~= nil and tb.beats[1].grade == "one" and tb.beats[1].how == "tap" and tb.beats[1].value == 1 and L.power(ctx) > pMiss, tb and (tostring(tb.beats[1].how) .. " +" .. s(L.power(ctx) - pMiss)))
 
 	-- 4. 25 Power
 	task.wait(0.3)
@@ -135,14 +137,14 @@ local function phaseA()
 	L.waitFor(function() return L.power(ctx) == 24 end, 2)
 	ctx.expect = nil
 	local log3 = #Punch.stats.log
-	L.hook(ctx, "AutoTap", "good")
+	L.hook(ctx, "AutoRelease", "near")
 	L.waitFor(function()
-		for _, b in ipairs(L.burstsSince(ctx, log3, "bag")) do if #b.beats == 3 then return b end end
+		for _, b in ipairs(L.burstsSince(ctx, log3, "bag")) do if #b.beats == 2 then return b end end
 	end, 6)
-	workspace:SetAttribute("HFB_AutoTap", nil)
-	task.wait(0.05)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	task.wait(0.3)
 	local pw4 = L.power(ctx)
-	L.check(ctx, "4 SetPower 24 then one Good burst: Power >= 25", pw4 >= 25, pw4)
+	L.check(ctx, "4 SetPower 24 then one near release: Power >= 25", pw4 >= 25, pw4)
 	local ratio = zp and zp.power / pw4 or math.huge
 	local band = Config.Fight.band(ratio)
 	L.check(ctx, "4 the pad's number is green for the player (band easy or fair from Config.Fight.BANDS)", band.id == "easy" or band.id == "fair", ("r=%.2f %s"):format(ratio, band.id))
@@ -166,23 +168,29 @@ local function phaseB()
 	local plog0 = #Punch.stats.log
 	local rep0 = #ctx.reports
 	local start0 = ctx.remotes["Fight.Start"]
-	L.hook(ctx, "AutoTap", "good")
-	L.tp(ctx, L.nearBoss(ctx, "z1_fixed", ringPart)) -- next to where the boss patrols now (M2-28)
-	local started = L.waitFor(function()
-		for i = flog0 + 1, #Fight.stats.log do if Fight.stats.log[i].kind == "started" then return Fight.stats.log[i] end end
-	end, 5)
+	L.hook(ctx, "AutoRelease", "near")
+	-- W3 integration: stand ahead of the walking anchor roamer and stay with it (a fresh spot every 0.6 s) until the real
+	-- client's Huss press (AutoRelease presses once a second in a boss's FIGHT range) has sent Fight.Start
+	local started
+	local tStart = os.clock()
+	while not started and os.clock() - tStart < 6 do
+		L.tp(ctx, L.nearBoss(ctx, L.BOSS))
+		started = L.waitFor(function()
+			for i = flog0 + 1, #Fight.stats.log do if Fight.stats.log[i].kind == "started" then return Fight.stats.log[i] end end
+		end, 0.6)
+	end
 	local f = Fight.get(p)
 	L.check(ctx, "5 the client's Huss press sent Fight.Start (remote)", ctx.remotes["Fight.Start"] > start0, ctx.remotes["Fight.Start"] - start0)
 	if L.check(ctx, "5 Fight.State started", started ~= nil and f ~= nil) then
-		L.check(ctx, "5 r = 1.0, band fair, windows 130/55 ms (M2, P2)", f.ratio == 1 and f.band == "fair" and f.goodMs == 130 and f.perfectMs == 55, ("%s %s %s/%s"):format(s(f.ratio), f.band, s(f.goodMs), s(f.perfectMs)))
+		L.check(ctx, "5 r = 1.0, band fair, zoneMult 1.00 (M3)", f.ratio == 1 and f.band == "fair" and f.zoneMult == 1, ("%s %s %s"):format(s(f.ratio), f.band, s(f.zoneMult)))
 		L.check(ctx, "5 health 250 (10 x 25), hearts 3", f.health == 250 and f.maxHealth == 250 and f.hearts == 3, ("%s/%s hearts %s"):format(s(f.health), s(f.maxHealth), s(f.hearts)))
 		local fid = f.fightId
 		local won = L.waitFor(function()
 			for i = flog0 + 1, #Fight.stats.log do local e = Fight.stats.log[i]; if e.fightId == fid and e.kind ~= "started" and e.kind ~= "beat" and e.kind ~= "heart" then return e end end
 		end, 10)
-		workspace:SetAttribute("HFB_AutoTap", nil)
+		workspace:SetAttribute("HFB_AutoRelease", nil)
 		L.check(ctx, "5 the fight ended in a win", won ~= nil and won.kind == "win", won and won.kind)
-		task.wait(0.6) -- burst 3's punch 3 is applied (or not) at t0 + 0.401, after the win on punch 2; its client report follows
+		task.wait(0.6) -- release 3's huss 2 is applied (or not) at t0 + 0.213, after the win on huss 1; its client report follows
 		local seqs, beats, hearts = {}, {}, 0
 		for i = flog0 + 1, #Fight.stats.log do
 			local e = Fight.stats.log[i]
@@ -194,30 +202,29 @@ local function phaseB()
 			end
 		end
 		local str = table.concat(beats, " ")
-		L.check(ctx, "5 server health beat by beat: 225 200 150 | 125 100 50 | 25 0W (won on burst 3 punch 2)", str == "1.1:225 1.2:200 1.3:150 2.1:125 2.2:100 2.3:50 3.1:25 3.2:0W", str)
-		L.check(ctx, "5 no Miss in the fight (all bursts Good)", hearts == 0, hearts)
+		L.check(ctx, "5 server health beat by beat: 200 150 | 100 50 | 0W (two hussies of 50; won on release 3 huss 1)", str == "1.1:200 1.2:150 2.1:100 2.2:50 3.1:0W", str)
+		L.check(ctx, "5 no heart lost in the fight (all releases two hussies)", hearts == 0, hearts)
 		local grades, third = {}, nil
 		for _, b in ipairs(L.burstsSince(ctx, plog0, "fight")) do
 			table.insert(grades, b.beats[1].grade)
-			if b.seq == seqs[3] then third = b.beats[3] end
+			if b.seq == seqs[3] then third = b.beats[2] end
 		end
-		L.check(ctx, "5 the client reported Good on every burst (grade only)", #grades == 3 and grades[1] == "good" and grades[2] == "good" and grades[3] == "good", table.concat(grades, ","))
-		L.check(ctx, "5 B22: burst 3 punch 3 dealt nothing (no contact, value 0)", third ~= nil and third.contact == false and third.value == 0, third and tostring(third.contact))
+		L.check(ctx, "5 the server judged two hussies on every release", #grades == 3 and grades[1] == "two" and grades[2] == "two" and grades[3] == "two", table.concat(grades, ","))
+		L.check(ctx, "5 B22: release 3 huss 2 dealt nothing (no contact, value 0)", third ~= nil and third.contact == false and third.value == 0, third and tostring(third.contact))
 		local cb
 		for _, r in ipairs(L.reportsSince(ctx, rep0, "beats")) do if r.data.c == "fight" then cb = r.data end end
-		L.check(ctx, "5 B22 on the client: the last fight burst's beat 3 carried noContact", cb ~= nil and cb.b[3] ~= nil and cb.b[3][6] == true, cb and cb.b[3] and tostring(cb.b[3][6]))
-		local fr = ringReports(rep0, "fight")
-		L.check(ctx, "5 the client's fight rings used the band's windows 130/55", #fr > 0 and fr[1].win[1] == 130 and fr[1].win[2] == 55, fr[1] and (s(fr[1].win[1]) .. "/" .. s(fr[1].win[2])))
-		local open, left = Zones.isOpen(p, "z1_fixed")
-		L.check(ctx, "5 Zones.PadBeaten backIn = 10 (pad closed to the player ~10 s)", not open and left > 9 and left <= 10, ("%.2f"):format(left))
+		L.check(ctx, "5 B22 on the client: the last fight release's beat 2 carried noContact (M3-04's beats report)", cb ~= nil and cb.b[2] ~= nil and cb.b[2][6] == true, cb and cb.b[2] and tostring(cb.b[2][6]))
+		local hz = Punch.stats.lastHold[p.UserId]
+		L.check(ctx, "5 the fight's holds used the Fair zone 80/200 ms (Punch.Hold)", hz and hz.zone and math.abs(hz.zone.w3 - 0.08) < 1e-9 and math.abs(hz.zone.w2 - 0.2) < 1e-9, hz and hz.zone and s(hz.zone.w3))
+		L.check(ctx, "5 the anchor is beaten for the player after the win (Roam.isBeaten; back in ROAM.ANCHOR_BACK_S; the carry refuses first)", L.Roam.isBeaten(p, L.BOSS), tostring(Fight.canStart(p, L.BOSS)))
 	end
-	workspace:SetAttribute("HFB_AutoTap", nil)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
 
 	-- 6. Carry
 	local c = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 2)
 	L.check(ctx, "6 Carry.State carrying z1_t1 after the win", c ~= nil and c.creatureId == "z1_t1", c and c.creatureId)
 	task.wait(0.2)
-	L.check(ctx, "6 carry speed 12 (server WalkSpeed)", hum.WalkSpeed == Config.Carry.CARRY, hum.WalkSpeed)
+	L.check(ctx, ("6 carry speed %s (server WalkSpeed)"):format(s(Config.Carry.CARRY)), hum.WalkSpeed == Config.Carry.CARRY, hum.WalkSpeed)
 	local cr = L.waitFor(function() local d = lastReport("carry"); return d and d.st == "carrying" and d.carried and d end, 3)
 	L.check(ctx, "6 the client shows the boss carried", cr ~= nil, cr and cr.st)
 	local track = Hazards.track(1)
@@ -336,9 +343,9 @@ local function phaseB()
 		end
 	end
 	L.check(ctx, "9 every fight damage beat has an applied Punch beat (server queue) behind it", beatsOk)
-	L.check(ctx, "9 results carried by remotes: Punch.Report, Fight.Start, Carry.Grab, Base.Place each > 0",
-		ctx.remotes["Punch.Report"] > 0 and ctx.remotes["Fight.Start"] > 0 and ctx.remotes["Carry.Grab"] > 0 and ctx.remotes["Base.Place"] > 0,
-		("%d/%d/%d/%d"):format(ctx.remotes["Punch.Report"], ctx.remotes["Fight.Start"], ctx.remotes["Carry.Grab"], ctx.remotes["Base.Place"]))
+	L.check(ctx, "9 results carried by remotes: Punch.Huss, Fight.Start, Carry.Grab, Base.Place each > 0",
+		ctx.remotes["Punch.Huss"] > 0 and ctx.remotes["Fight.Start"] > 0 and ctx.remotes["Carry.Grab"] > 0 and ctx.remotes["Base.Place"] > 0,
+		("%d/%d/%d/%d"):format(ctx.remotes["Punch.Huss"], ctx.remotes["Fight.Start"], ctx.remotes["Carry.Grab"], ctx.remotes["Base.Place"]))
 end
 
 local ok, err = xpcall(function()

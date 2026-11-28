@@ -1,0 +1,333 @@
+{
+ "_doc": "Muscle Mole (pet_power). Art-director block-out M3-F9-1, hop. Benefit 2x Power: both arms raised in a flex, red sweatband (Huss red = your punch).",
+ "id": "pet_power",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "fur": "#6B5A7A",
+  "fur2": "#7B6A8C",
+  "belly": "#E9D2C0",
+  "pink": "#F4A3B4",
+  "pink2": "#EE93A6",
+  "band": "#E02A2A",
+  "blush": "#E98AA6"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    0,
+    5
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    4,
+    0,
+    4
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    -4,
+    0,
+    4
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    1,
+    -3,
+    0,
+    3,
+    0,
+    1
+   ],
+   "c": [
+    "pink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    2,
+    4,
+    2,
+    4
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -3,
+    2,
+    3,
+    3,
+    4
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -2,
+    1,
+    3,
+    2,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -2,
+    -3,
+    2,
+    2,
+    -2,
+    4
+   ],
+   "c": [
+    "belly"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -5,
+    -3,
+    6,
+    5,
+    2,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    6,
+    4,
+    3,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -3,
+    5,
+    4,
+    2,
+    12
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -5,
+    -4,
+    10,
+    5,
+    3,
+    11
+   ],
+   "c": [
+    "band"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    8,
+    3,
+    -3,
+    10
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -4,
+    9,
+    3,
+    -3,
+    10
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -4,
+    6,
+    1,
+    -3,
+    7
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    7,
+    2,
+    -3,
+    8
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -4,
+    7,
+    4,
+    -3,
+    8
+   ],
+   "c": [
+    "blush"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -5,
+    7,
+    1,
+    -4,
+    9
+   ],
+   "c": [
+    "pink"
+   ]
+  },
+  {
+   "g": "FistL",
+   "box": [
+    4,
+    -1,
+    3,
+    7,
+    1,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    6,
+    -1,
+    5,
+    8,
+    1,
+    8
+   ],
+   "c": [
+    "fur",
+    "fur2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    5,
+    -2,
+    8,
+    9,
+    1,
+    11
+   ],
+   "c": [
+    "pink",
+    "pink2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  }
+ ]
+}

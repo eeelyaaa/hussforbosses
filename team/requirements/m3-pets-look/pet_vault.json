@@ -1,0 +1,462 @@
+{
+ "_doc": "Vault Hamster (pet_vault). Art-director block-out M3-F9-1, hop. Benefit +4 h pad cap: hugs a small safe whose door swings open on cash green.",
+ "id": "pet_vault",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "fur": "#D4A46E",
+  "fur2": "#C8975F",
+  "stripe": "#7A5A44",
+  "cream": "#F7E9D2",
+  "pink": "#F4A3B4",
+  "blush": "#E98AA6",
+  "safe": "#5C6BA8",
+  "safe2": "#53609A",
+  "door": "#3E4A86",
+  "dial": "#F2F5F8",
+  "handle": "#FFC21A",
+  "cash": "#2FB341"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    -1,
+    6
+   ]
+  },
+  "Sig": {
+   "pivot": [
+    -2,
+    -8,
+    3
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    1,
+    -3,
+    0,
+    3,
+    -1,
+    1
+   ],
+   "c": [
+    "pink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    2,
+    4,
+    2,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -3,
+    2,
+    3,
+    3,
+    5
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -2,
+    1,
+    3,
+    2,
+    6
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -1,
+    -3,
+    1,
+    1,
+    3,
+    6
+   ],
+   "c": [
+    "stripe"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -5,
+    -3,
+    7,
+    5,
+    1,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    7,
+    4,
+    2,
+    11
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -3,
+    6,
+    4,
+    1,
+    12
+   ],
+   "c": [
+    "fur",
+    "fur",
+    "fur2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -3,
+    11,
+    1,
+    2,
+    12
+   ],
+   "c": [
+    "stripe"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    4,
+    -3,
+    6,
+    6,
+    0,
+    9
+   ],
+   "c": [
+    "fur",
+    "fur2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -2,
+    -4,
+    7,
+    2,
+    -3,
+    9
+   ],
+   "c": [
+    "cream"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -4,
+    8,
+    1,
+    -3,
+    9
+   ],
+   "c": [
+    "pink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -4,
+    7,
+    1,
+    -3,
+    8
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    9,
+    3,
+    -3,
+    11
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -4,
+    10,
+    3,
+    -3,
+    11
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -4,
+    8,
+    4,
+    -3,
+    9
+   ],
+   "c": [
+    "blush"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -1,
+    12,
+    5,
+    1,
+    13
+   ],
+   "c": [
+    "fur2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -1,
+    12,
+    4,
+    0,
+    13
+   ],
+   "c": [
+    "pink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -7,
+    2,
+    3,
+    -3,
+    7
+   ],
+   "c": [
+    "safe",
+    "safe",
+    "safe2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -2,
+    -7,
+    3,
+    2,
+    -6,
+    6
+   ],
+   "c": [
+    "cash"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    2,
+    -7,
+    2,
+    3,
+    -3,
+    3
+   ],
+   "c": [
+    "handle"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    2,
+    -7,
+    6,
+    3,
+    -3,
+    7
+   ],
+   "c": [
+    "handle"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    3,
+    -6,
+    4,
+    5,
+    -3,
+    6
+   ],
+   "c": [
+    "fur"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -2,
+    -8,
+    3,
+    2,
+    -7,
+    6
+   ],
+   "c": [
+    "door"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -1,
+    -9,
+    4,
+    1,
+    -8,
+    6
+   ],
+   "c": [
+    "dial"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -1,
+    -9,
+    4,
+    0,
+    -8,
+    5
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    1,
+    -8,
+    4,
+    2,
+    -7,
+    5
+   ],
+   "c": [
+    "handle"
+   ]
+  }
+ ]
+}

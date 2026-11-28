@@ -6,8 +6,7 @@ Fight.HEARTS = 3
 Fight.HEALTH_PER_POWER = 10 -- boss health = 10 x the boss's Power
 Fight.KNOCKDOWN_S = 2 -- a lost fight: down for 2 s
 Fight.PAD_COOLDOWN_S = 5 -- after a loss, that boss can't be challenged by that player for 5 s
-Fight.FIXED_BACK_S = 10 -- after a win the fixed pad is back for that player in 10 s (hook PadFastBack overrides)
-Fight.RING_SLACK = 2 -- Fight.Start: inside the pad's RingRadius + 2 studs
+Fight.RING_SLACK = 2 -- the loss knockback lands this far (+2) past the boss's fight range (Systems/Fight.finish)
 Fight.RING_RETRY_S = 0.25 -- TEAM CALL M1-26b: a press while walking in can reach the server before the character
 -- does (refused "ring"); the client asks once more after this long if it is still in the ring
 Fight.STALL_SLACK_S = 0.5 -- TEAM CALL M1-P4: no report by RING[level] + 0.5 s after a landing = one Miss (kept at M2)
@@ -16,6 +15,8 @@ Fight.STALL_SLACK_S = 0.5 -- TEAM CALL M1-P4: no report by RING[level] + 0.5 s a
 -- SIDE_DEG to one side and raised ELEV_DEG, then the distance is solved so the boss's whole bounding box (8 corners,
 -- so any tier's size) fits the screen band below, whatever the viewport. Fractions of the viewport, 0 = top/left.
 Fight.CAMERA = {
+	SETTLE_S = 1.2, -- M4-INT-4: the camera follows the framing this long after the start while a roaming boss settles and turns
+	SETTLE_LERP = 0.25, -- share of the way to the new framing each frame while settling
 	SIDE_DEG = 60, -- turn from the player-boss line; positive puts the avatar at the lower left of the frame (Huss button is lower right)
 	ELEV_DEG = 25, -- raise above the boss's centre height
 	BAND_LEFT = 0.06,
@@ -80,6 +81,33 @@ function Fight.band(ratio: number): { id: string, maxRatio: number, goodMs: numb
 		end
 	end
 	return Fight.BANDS[#Fight.BANDS]
+end
+
+-- M3 (m3-contract.md section E; keys by M3-02, values from m3-release-huss-numbers.md section 5; M3-03 owns them
+-- after). PROVISIONAL Q5 (TEAM CALL M3-P7): the M2 rhythm and hearts stay. After each busy time a slot opens; a
+-- slot with no Punch.Press by busy end + BAR_END + STALL_SLACK_S (above, 0.5) is a Miss: a heart (why 'stall') and
+-- the boss's attack, busy BURST_LEN, then the next slot. A held press is never a Miss (it auto-releases). A one-huss
+-- release (tap, early, late, over) from ONE_HUSS_HEART_FROM up costs a heart after it lands (why 'tap'; Q1 restated).
+-- Retire with M3-03: the bands' goodMs / perfectMs, UNTIMED_HEART_FROM (-> ONE_HUSS_HEART_FROM), untimedCostsHeart.
+Fight.W3_FLOOR_MS = 25 -- the fight's perfect half-width floor (the bag's is Config.Punch.ZONE.W3_FLOOR_MS)
+Fight.ONE_HUSS_HEART_FROM = "hard"
+Fight.ZONE_MULT = { easy = 1.15, fair = 1.00, hard = 0.75, veryHard = 0.60, brutal = 0.48, impossible = 0.40 }
+for _, b in ipairs(Fight.BANDS) do
+	(b :: any).zoneMult = Fight.ZONE_MULT[b.id]
+end
+
+-- True when a one-huss release in this band costs a heart (ONE_HUSS_HEART_FROM and every band after it).
+function Fight.oneHussCostsHeart(bandId: string): boolean
+	local iFrom, iBand
+	for i, b in ipairs(Fight.BANDS) do
+		if b.id == Fight.ONE_HUSS_HEART_FROM then
+			iFrom = i
+		end
+		if b.id == bandId then
+			iBand = i
+		end
+	end
+	return iFrom ~= nil and iBand ~= nil and iBand >= iFrom
 end
 
 return Fight

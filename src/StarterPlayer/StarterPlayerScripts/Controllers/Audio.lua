@@ -1,40 +1,75 @@
---!strict
--- Controllers/Audio (M1-13, audio-specialist). The player's own sounds for the punch family (m1-contract.md D, F;
--- sound-direction.md, "The punch family" and "Keeping sound and the three hit frames together").
---   * ONE F voice per burst: a pool of two Sounds created once and preloaded; playBurst(grade) is called by
---     BurstClock in the same frame as t0 and calls Play() at once. PlaybackSpeed is 1.0 and never changed (the
---     fatigue rule and Auto Punch, later, change Volume only).
---   * A refused tap (BurstClock.cancel "refused") fades F over 30 ms, Run or knockdown over 40 ms.
---   * Perfect: the stand-in sting at the same instant as F; the three thuds 2 dB louder.
---   * A thud on every beat that touches (not on a B22 noContact beat); takes rotate, never the same twice in a row.
---   * A soft swish on a bag Miss; none on a fight Miss (the boss's wind-up marks it, M4).
---   * Audio.singleHuss(): strict alternation 02 A / 01 A, 01 A at x singleHuss01Gain (exported for the M2 thief punch).
--- Mix groups (M1-04): "Burst" (F and the singles) and "Effects" (thuds, sting, swish), SoundGroups under SoundService.
--- Own-player cues only, all 2D. Ids come only through Shared/Skin (Skin.Sounds, Skin.assetUrl).
+--!nonstrict
+-- Controllers/Audio (M1-13, audio-specialist; M4-05, scripter-sound). The player's sounds.
+--
+-- M1 (kept exactly; the manager's huss recordings and their timing are untouched):
+--   * ONE F voice per burst: a pool of two Sounds created once and preloaded; playBurst(grade) is called by BurstClock in the same
+--     frame as t0 and calls Play() at once. PlaybackSpeed is 1.0 and never changed (fatigue and Auto Punch change Volume only).
+--   * A refused tap fades F over 30 ms, Run or knockdown over 40 ms. Perfect: the sting at the same instant as F (M4: the
+--     `perfect_sting` key when wired, else the M1 stand-in); the three thuds 2 dB louder. A thud on every beat that touches.
+--   * Audio.singleHuss(): strict alternation 02 A / 01 A, 01 A at x singleHuss01Gain.
+--   * Groups "Burst" and "Effects" (M1-04), now inside "Gameplay".
+-- M4 (team/requirements/m4-sound-map.md, 83 keys; ids etc. in Skin.Sounds.m4, numbers in Config.Audio):
+--   Audio.play(key, opts?) -> Sound?      the play-by-key API. opts = { pos = Vector3? (3D at that point), speed = x, db = dB, gain = x,
+--                                         take = n, own = bool }. Returns nil (silently) when the key has no wired id (id 0), when
+--                                         its voices are all busy (counted in Audio.dropped) or when a higher-priority sound holds
+--                                         the group's voices. Never an error, never a warning, never an Instance for an id 0.
+--   Audio.setVolumes(music, effects)      Settings sliders: Music and Ambience groups <- music, UI, Gameplay, Pets, Events <- effects.
+--   Audio.duck(name, mult, hold?) / Audio.release(name)   Music ducking (the lowest running multiplier wins; Ambience never).
+--   Audio.setZone(z)                      ambience bed by zone (0 = hub), crossfade; driven by ZoneLighting.onZone.
+--   Audio.snapshot()                      counts, dropped, instances, ducks, groups (for checks).
+--   Audio._setup{ dry, sounds } / Audio.handlers   test seams (below).
+-- Voices: every key has a small pool of Sounds built once (tier A at start and preloaded; the rest on first use and loaded then), one
+-- Sound per take, duplicated up to the key's `max`; a play takes an idle one, so nothing is created per play at steady state.
+-- A voice is busy for its length (TimeLength, else Config.Audio.KEYS[key].len) / PlaybackSpeed. A group has a voice cap (UI 3,
+-- Gameplay 8): a higher-priority key takes over the lowest running voice, else the new sound is dropped. Space: a key whose skin row says
+-- 3D plays from a pooled invisible Part (linear rolloff min / max studs); 2D keys play from their SoundGroup.
+-- Subscribed from here (nothing edits the others): Feel.onEvent, BossMoves.onMove, BurstClock.onBeat, Fight.State / Heart, Bag.State,
+-- Profile.Changed, Events.Announce, Offline.Result, Shop.Grant / SpinResult, Upgrades.State, Carry.State, Kit.onSound,
+-- ZoneLighting.onZone, Settings.onChange. Ids come only through Shared/Skin (Skin.Sounds, Skin.assetUrl).
 -- Test seam: when the ReportBeats hook is on, each finished burst sends a Profile.TestReport "audio" (below).
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
+local Config = require(Shared:WaitForChild("Config"))
+local Ids = require(Shared:WaitForChild("Ids"))
 local BurstClock = require(script.Parent:WaitForChild("BurstClock"))
-local Ring = require(script.Parent:WaitForChild("Ring"))
 
-local PERFECT_THUD_GAIN = 10 ^ (2 / 20) -- +2 dB (sound-direction, "The punch family")
+local CFG = Config.Audio
+local PERFECT_THUD_GAIN = 10 ^ (CFG.PERFECT_THUD_DB / 20) -- +2 dB (sound-direction, "The punch family")
+local function dbGain(db: number): number
+	return 10 ^ (db / 20)
+end
 
 local Audio = {}
 Audio.stats = { fPlays = 0, played = 0, fades = 0, thuds = 0, stings = 0, swishes = 0, singles = 0 }
 Audio.fLog = {} :: { { at: number, grade: string, burstId: number? } } -- every F Play() (for the sync test)
 Audio.loadReport = {} :: { [string]: { status: string, length: number } } -- name -> PreloadAsync result
 Audio.groups = {} :: { [string]: SoundGroup }
+Audio.counts = {} :: { [string]: number } -- accepted plays per requested key (M4)
+Audio.resolved = {} :: { [string]: number } -- accepted plays per key actually played (after a fall-back)
+Audio.requested = {} :: { [string]: number }
+Audio.dropped = {} :: { [string]: number } -- all voices busy, or outranked in the group
+Audio.silent = {} :: { [string]: number } -- asked for, not wired (id 0): nothing played, nothing made
+Audio.targets = {} :: { [string]: number } -- group volume targets (checks read these, not the tween)
+Audio.log = {} :: { { key: string, take: number, speed: number, volume: number, space: string, at: number } } -- ring of 120
+Audio.dead = {} :: { [string]: boolean } -- content ids a preload reported failed
+Audio.loaded = false
 
 type Handle = { sound: Sound, gen: number, base: number }
 
 local Sounds: any = Skin.Sounds
 local volumes: any = Sounds.volumes
+local M4: any = Sounds.m4 or {}
+local dry = false -- _setup: nothing is really played; voices stay busy for their length on os.clock
+local clock: () -> number = os.clock
+local rng = Random.new()
 
 local built = false
 local fVoices: { Sound } = {}
@@ -48,18 +83,33 @@ local singleSounds: { Sound } = {}
 local nextSingle = 1
 local pendingF: { count: number, at: number }? = nil -- F plays since the last beat 1
 local fByBurst: { [number]: { count: number, at: number } } = {}
+local fPlayingUntil = 0 -- F (the burst voice) is playing until this clock time (boss voices play 3 dB lower meanwhile)
 
-local function group(name: string, volume: number): SoundGroup
-	local g = SoundService:FindFirstChild("HFB_" .. name)
+local function isDry(): boolean
+	return dry or TestHooks.get("AudioDry") == true
+end
+
+-- ================================================================================================ groups
+local function group(name: string, volume: number, parent: Instance?): SoundGroup
+	local g = SoundService:FindFirstChild("HFB_" .. name, true)
 	if not g then
 		local ng = Instance.new("SoundGroup")
 		ng.Name = "HFB_" .. name
 		ng.Volume = volume
-		ng.Parent = SoundService
+		ng.Parent = parent or SoundService
 		g = ng
 	end
 	Audio.groups[name] = g :: SoundGroup
 	return g :: SoundGroup
+end
+
+local function buildGroups()
+	for _, name in ipairs(CFG.GROUPS) do
+		group(name, 1)
+	end
+	local gameplay = Audio.groups.Gameplay
+	group("Burst", 1, gameplay)
+	group("Effects", 1, gameplay)
 end
 
 local function makeSound(name: string, id: any, volume: number, g: SoundGroup): Sound?
@@ -78,14 +128,47 @@ local function makeSound(name: string, id: any, volume: number, g: SoundGroup): 
 	return s
 end
 
+-- ================================================================================================ M1 pools
+local function preloadList(all: { Instance })
+	if #all == 0 then
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(ContentProvider.PreloadAsync, ContentProvider, all, function(contentId: string, status: Enum.AssetFetchStatus)
+			for _, s in ipairs(all) do
+				if s:IsA("Sound") and s.SoundId == contentId then
+					Audio.loadReport[s.Name] = { status = status.Name, length = s.TimeLength }
+					if status ~= Enum.AssetFetchStatus.Success then
+						Audio.dead[contentId] = true
+						if RunService:IsStudio() then
+							warn(("[HFB] Audio: %s (%s) did not load: %s"):format(s.Name, contentId, status.Name))
+						end
+					end
+				end
+			end
+		end)
+		if not ok then
+			warn("[HFB] Audio: PreloadAsync failed: " .. tostring(err))
+		end
+		for _, s in ipairs(all) do
+			local r = s:IsA("Sound") and Audio.loadReport[s.Name]
+			if r then
+				r.length = (s :: Sound).TimeLength
+			end
+		end
+		Audio.loaded = true
+	end)
+end
+
 local function build()
 	if built then
 		return
 	end
 	built = true
-	local burstG = group("Burst", 1)
-	local fxG = group("Effects", 1)
-	local all: { Sound } = {}
+	buildGroups()
+	local burstG = Audio.groups.Burst
+	local fxG = Audio.groups.Effects
+	local all: { Instance } = {}
 	local function add(s: Sound?)
 		if s then
 			table.insert(all, s)
@@ -120,25 +203,618 @@ local function build()
 	stingSound = makeSound("Sting", Sounds.sting, volumes.sting, fxG)
 	add(swishSound)
 	add(stingSound)
-	task.spawn(function()
-		local ok, err = pcall(ContentProvider.PreloadAsync, ContentProvider, all, function(contentId: string, status: Enum.AssetFetchStatus)
-			for _, s in ipairs(all) do
-				if s.SoundId == contentId then
-					Audio.loadReport[s.Name] = { status = status.Name, length = s.TimeLength }
+	preloadList(all)
+end
+
+-- ================================================================================================ M4 key voices
+local rows: { [string]: any } = {} -- key -> { ids = { {take, id} ... } } (wired takes only)
+local pools: { [string]: any } = {} -- key -> pool
+local groupActive: { [string]: { any } } = {} -- group -> running voice records
+local lastStep: { [string]: number } = {}
+local lastTake: { [string]: number } = {}
+local lastResultAt = -1e9 -- clock time of the last accepted non-UI sound (a press that also plays a result is dropped)
+local emitterFolder: Folder? = nil
+local made = { sounds = 0, parts = 0 }
+
+local function wiredTakes(key: string): { { take: number, id: number } }
+	local r = rows[key]
+	if r then
+		return r
+	end
+	local out = {}
+	local row = M4[key]
+	if type(row) == "table" and type(row.ids) == "table" then
+		for i, id in ipairs(row.ids) do
+			if type(id) == "number" and id > 0 and not Audio.dead[Skin.assetUrl(id) :: string] then
+				table.insert(out, { take = i, id = id })
+			end
+		end
+	end
+	rows[key] = out
+	return out
+end
+
+local function isWired(key: string): boolean
+	return #wiredTakes(key) > 0
+end
+
+-- The upload list's fall-backs (same family only). Returns the key to play and a PlaybackSpeed multiplier; nil = silence.
+local function resolve(key: string): (string?, number)
+	if isWired(key) then
+		return key, 1
+	end
+	if string.match(key, "^voice_z%d$") then
+		if isWired(CFG.FALLBACK_VOICE) then
+			return CFG.FALLBACK_VOICE, 1
+		end
+		return nil, 1
+	end
+	local prefix, bt = string.match(key, "^(%a+_b)(%d)$")
+	if prefix and (prefix == "windup_b" or prefix == "impact_b" or prefix == "step_b") then
+		local n = tonumber(bt) :: number
+		local base = prefix .. "1"
+		if n > 1 and isWired(base) then
+			return base, math.max(0.5, 1 - (n - 2) * CFG.BODY_PITCH_STEP)
+		end
+		return nil, 1
+	end
+	if string.match(key, "^bed_z%d$") and isWired(CFG.FALLBACK_BED) then
+		return CFG.FALLBACK_BED, 1
+	end
+	return nil, 1
+end
+
+local function folder(): Folder
+	if emitterFolder and emitterFolder.Parent then
+		return emitterFolder
+	end
+	-- M4 integration (TEAM CALL M4-INT-2): this client's own folder, held by reference; never looked up by name in the
+	-- streamed Workspace (check_streaming). A new one is made only when ours is gone (destroyed by a check's cleanup).
+	local f = Instance.new("Folder")
+	f.Name = "HFB_Audio"
+	f.Parent = workspace
+	emitterFolder = f
+	return f
+end
+
+local function emitterFor(voice: any): BasePart
+	if voice.part and voice.part.Parent then
+		return voice.part
+	end
+	local p = Instance.new("Part")
+	p.Name = "E_" .. voice.sound.Name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Parent = folder()
+	made.parts += 1
+	voice.part = p
+	return p
+end
+
+-- Builds a key's pool once: one Sound per wired take, duplicated (first takes first) up to the key's max. Returns nil for an id-0 key.
+local function ensurePool(key: string): any
+	local pool = pools[key]
+	if pool then
+		return pool
+	end
+	local takes = wiredTakes(key)
+	if #takes == 0 then
+		return nil
+	end
+	local row = M4[key]
+	local cfg = CFG.KEYS[key] or { max = 1, len = 0.5 }
+	buildGroups()
+	local g = Audio.groups[row.group] or Audio.groups.Gameplay
+	pool = { key = key, voices = {}, group = g, cfg = cfg, row = row }
+	local count = math.max(cfg.max, #takes)
+	for j = 1, count do
+		local t = takes[(j - 1) % #takes + 1]
+		local s = Instance.new("Sound")
+		s.Name = key .. "_" .. j
+		s.SoundId = Skin.assetUrl(t.id) :: string
+		s.Volume = row.volume
+		s.PlaybackSpeed = 1
+		s.RollOffMode = Enum.RollOffMode.Linear
+		s.RollOffMinDistance = 8
+		s.RollOffMaxDistance = 60
+		s.SoundGroup = g
+		s.Parent = g
+		made.sounds += 1
+		table.insert(pool.voices, { sound = s, take = t.take, id = t.id, busyUntil = 0, in3D = false, part = nil, rec = nil })
+	end
+	-- M4-INT-5: a key that can play in 3D gets its emitter parts with the pool (one per voice), so the pool is whole at first use
+	if cfg.rolloff or cfg.rolloffOther then
+		for _, v in ipairs(pool.voices) do
+			emitterFor(v)
+		end
+	end
+	pools[key] = pool
+	return pool
+end
+
+local function pruneGroup(gname: string, now: number): { any }
+	local list = groupActive[gname]
+	if not list then
+		list = {}
+		groupActive[gname] = list
+	end
+	for i = #list, 1, -1 do
+		if list[i].busyUntil <= now then
+			table.remove(list, i)
+		end
+	end
+	return list
+end
+
+local function variation(key: string, cfg: any): (number, number)
+	local v = CFG.VARY[cfg.vary]
+	if not v then
+		return 1, 0
+	end
+	if v.steps then
+		local n = #v.steps
+		local i = rng:NextInteger(1, n)
+		if n > 1 and i == lastStep[key] then
+			i = i % n + 1
+		end
+		lastStep[key] = i
+		return v.steps[i], (rng:NextNumber() * 2 - 1) * (v.db or 0)
+	elseif v.spread then
+		return 1 + (rng:NextNumber() * 2 - 1) * v.spread, (rng:NextNumber() * 2 - 1) * (v.db or 0)
+	end
+	return 1, 0
+end
+
+local function listenerPos(): Vector3?
+	local cam = workspace.CurrentCamera
+	return cam and cam.CFrame.Position or nil
+end
+
+local duckFor: (string) -> () -- forward (ducking below)
+
+function Audio.play(key: string, opts: any?): Sound?
+	opts = opts or {}
+	Audio.requested[key] = (Audio.requested[key] or 0) + 1
+	local rk, fallSpeed = resolve(key)
+	if not rk then
+		Audio.silent[key] = (Audio.silent[key] or 0) + 1
+		return nil
+	end
+	local pool = ensurePool(rk)
+	if not pool then
+		Audio.silent[key] = (Audio.silent[key] or 0) + 1
+		return nil
+	end
+	local now = clock()
+	local cfg, row = pool.cfg, pool.row
+	local gname = row.group
+	local pos: Vector3? = opts.pos
+	local space3D = pos ~= nil and opts.own ~= true
+	-- distance cull: a sound whose rolloff ends before the listener never starts (it would only take a voice)
+	if space3D then
+		local lp = listenerPos()
+		local ro = cfg.rolloff or cfg.rolloffOther
+		if lp and ro and (pos :: Vector3 - lp).Magnitude > ro[2] then
+			return nil
+		end
+	end
+	-- the take: never the same twice running, an idle voice of that take first, else any idle voice
+	local takes = wiredTakes(rk)
+	local wantTake = opts.take
+	if not wantTake then
+		if #takes > 1 then
+			local i = rng:NextInteger(1, #takes)
+			if takes[i].take == lastTake[rk] then
+				i = i % #takes + 1
+			end
+			wantTake = takes[i].take
+		else
+			wantTake = takes[1].take
+		end
+	end
+	local busyN = 0
+	for _, v in ipairs(pool.voices) do
+		if v.busyUntil > now then
+			busyN += 1
+		end
+	end
+	if busyN >= cfg.max then -- the key's own limit (the map's "max instances")
+		Audio.dropped[key] = (Audio.dropped[key] or 0) + 1
+		return nil
+	end
+	local voice = nil
+	for _, v in ipairs(pool.voices) do
+		if v.busyUntil <= now and v.take == wantTake then
+			voice = v
+			break
+		end
+	end
+	if not voice then
+		for _, v in ipairs(pool.voices) do
+			if v.busyUntil <= now then
+				voice = v
+				break
+			end
+		end
+	end
+	if not voice then
+		Audio.dropped[key] = (Audio.dropped[key] or 0) + 1
+		return nil
+	end
+	-- the group's voice cap: a higher-priority key takes over the lowest running voice, else this one is dropped
+	local cap = CFG.GROUP_VOICES[gname]
+	if cap then
+		local list = pruneGroup(gname, now)
+		if #list >= cap then
+			local lowest, li = nil, 0
+			for i, rec in ipairs(list) do
+				if not lowest or rec.prio < lowest.prio then
+					lowest, li = rec, i
 				end
 			end
-		end)
-		if not ok then
-			warn("[HFB] Audio: PreloadAsync failed: " .. tostring(err))
-		end
-		for _, s in ipairs(all) do
-			local r = Audio.loadReport[s.Name]
-			if r then
-				r.length = s.TimeLength
+			if lowest and cfg.prio > lowest.prio then
+				table.remove(list, li)
+				lowest.voice.busyUntil = 0
+				if not isDry() then
+					lowest.voice.sound:Stop()
+				end
+				Audio.bumped = (Audio.bumped or 0) + 1
+			else
+				Audio.dropped[key] = (Audio.dropped[key] or 0) + 1
+				return nil
 			end
 		end
-		Audio.loaded = true
+	end
+	-- speed and level
+	local vSpeed, vDb = variation(rk, cfg)
+	local speed = math.clamp((opts.speed or 1) * fallSpeed * vSpeed, 0.2, 4)
+	local gain = (opts.gain or 1) * dbGain((opts.db or 0) + vDb)
+	local volume = row.volume * gain
+	local s = voice.sound
+	s.PlaybackSpeed = speed
+	s.Volume = volume
+	if space3D then
+		local part = emitterFor(voice)
+		part.CFrame = CFrame.new(pos :: Vector3)
+		local ro = cfg.rolloff or cfg.rolloffOther or { 8, 60 }
+		s.RollOffMode = Enum.RollOffMode.Linear
+		s.RollOffMinDistance = ro[1]
+		s.RollOffMaxDistance = ro[2]
+		if s.Parent ~= part then
+			s.Parent = part
+		end
+		voice.in3D = true
+	elseif voice.in3D or s.Parent ~= pool.group then
+		s.Parent = pool.group
+		s.RollOffMaxDistance = 0
+		voice.in3D = false
+	end
+	local len = if s.TimeLength > 0 then s.TimeLength else cfg.len
+	voice.busyUntil = now + len / speed + 0.01
+	lastTake[rk] = voice.take
+	if cap then
+		local rec = { voice = voice, prio = cfg.prio, busyUntil = voice.busyUntil }
+		table.insert(groupActive[gname], rec)
+	end
+	if gname ~= "UI" and gname ~= "Ambience" and gname ~= "Music" then
+		lastResultAt = now
+	end
+	if not isDry() then
+		s.TimePosition = 0
+		s:Play()
+	end
+	Audio.counts[key] = (Audio.counts[key] or 0) + 1
+	Audio.resolved[rk] = (Audio.resolved[rk] or 0) + 1
+	table.insert(Audio.log, { key = rk, take = voice.take, speed = speed, volume = volume, space = if space3D then "3D" else "2D", at = now })
+	if #Audio.log > 120 then
+		table.remove(Audio.log, 1)
+	end
+	duckFor(key)
+	return s
+end
+
+-- ================================================================================================ volumes and ducking
+local settingMusic, settingEffects = 1, 1
+local ducks: { [string]: { mult: number, token: number } } = {}
+local duckToken = 0
+local duckMult = 1
+local groupTweens: { [string]: Tween } = {}
+
+local function setGroup(name: string, v: number, tweenS: number?)
+	Audio.targets[name] = v
+	local g = Audio.groups[name]
+	if not g then
+		return
+	end
+	local old = groupTweens[name]
+	if old then
+		old:Cancel()
+		groupTweens[name] = nil
+	end
+	if tweenS and tweenS > 0 and not isDry() then
+		local tw = TweenService:Create(g, TweenInfo.new(tweenS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Volume = v })
+		groupTweens[name] = tw
+		tw:Play()
+	else
+		g.Volume = v
+	end
+end
+
+local function applyVolumes(tweenS: number?)
+	for _, name in ipairs(CFG.GROUPS) do
+		if CFG.MUSIC_GROUPS[name] then
+			local duck = if name == "Music" or CFG.DUCKS_AMBIENCE then duckMult else 1
+			setGroup(name, settingMusic * duck, if duck ~= 1 or tweenS then tweenS else nil)
+		else
+			setGroup(name, settingEffects)
+		end
+	end
+end
+
+function Audio.setVolumes(music: number?, effects: number?)
+	if type(music) == "number" then
+		settingMusic = math.clamp(music, 0, 1)
+	end
+	if type(effects) == "number" then
+		settingEffects = math.clamp(effects, 0, 1)
+	end
+	buildGroups()
+	applyVolumes(nil)
+end
+
+local function recomputeDuck()
+	local now = clock()
+	local m = 1
+	for name, d in pairs(ducks) do
+		if d.mult < m then
+			m = d.mult
+		end
+	end
+	if m ~= duckMult then
+		local attack = m < duckMult
+		duckMult = m
+		buildGroups()
+		applyVolumes(if attack then CFG.DUCK_ATTACK_S else CFG.DUCK_RELEASE_S)
+	end
+	Audio.duckMult = duckMult
+	return now
+end
+
+-- Duck Music (and Ambience if Config says so) to `mult` of its setting. hold = seconds; nil = until Audio.release(name).
+function Audio.duck(name: string, mult: number, hold: number?)
+	duckToken += 1
+	local my = duckToken
+	ducks[name] = { mult = mult, token = my }
+	recomputeDuck()
+	if hold then
+		task.delay(hold, function()
+			local d = ducks[name]
+			if d and d.token == my then
+				ducks[name] = nil
+				recomputeDuck()
+			end
+		end)
+	end
+end
+
+function Audio.release(name: string)
+	if ducks[name] then
+		ducks[name] = nil
+		recomputeDuck()
+	end
+end
+
+duckFor = function(key: string)
+	local d = CFG.DUCK[key]
+	if d then
+		Audio.duck(key, d[1], d[2])
+	end
+end
+
+-- ================================================================================================ ambience beds
+local beds: { [string]: { sound: Sound, fade: Tween? } } = {}
+local currentBed: string? = nil
+Audio.bed = nil :: string?
+
+local function bedFade(b: any, to: number, stopAfter: boolean)
+	if b.fade then
+		b.fade:Cancel()
+		b.fade = nil
+	end
+	if isDry() then
+		b.sound.Volume = to
+		return
+	end
+	local tw = TweenService:Create(b.sound, TweenInfo.new(CFG.BED_FADE_S, Enum.EasingStyle.Linear), { Volume = to })
+	b.fade = tw
+	tw.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed and stopAfter and b.sound.Volume <= 0.001 then
+			b.sound:Pause()
+		end
 	end)
+	tw:Play()
+end
+
+function Audio.setZone(zone: number)
+	local want = if zone == 0 then "bed_hub" else "bed_z" .. tostring(zone)
+	local rk = resolve(want)
+	if rk == currentBed then
+		return
+	end
+	local old = currentBed and beds[currentBed]
+	currentBed = rk
+	Audio.bed = rk
+	if old then
+		bedFade(old, 0, true)
+	end
+	if not rk then
+		return
+	end
+	local b = beds[rk]
+	if not b then
+		local row = M4[rk]
+		local takes = wiredTakes(rk)
+		buildGroups()
+		local s = Instance.new("Sound")
+		s.Name = rk
+		s.SoundId = Skin.assetUrl(takes[1].id) :: string
+		s.Looped = true
+		s.Volume = 0
+		s.RollOffMaxDistance = 0
+		s.SoundGroup = Audio.groups[row.group] or Audio.groups.Ambience
+		s.Parent = s.SoundGroup
+		made.sounds += 1
+		b = { sound = s }
+		beds[rk] = b
+		local url = s.SoundId
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+		end)
+	end
+	if not isDry() then
+		b.sound:Resume()
+		if not b.sound.IsPlaying then
+			b.sound:Play()
+		end
+	end
+	bedFade(b, M4[rk].volume, false)
+	Audio.counts[rk] = (Audio.counts[rk] or 0) + 1
+end
+
+-- ================================================================================================ boss helpers
+local controllers: { [string]: any } = {}
+local function ctl(name: string): any
+	local c = controllers[name]
+	if c ~= nil then
+		return c or nil
+	end
+	local inst = script.Parent:FindFirstChild(name)
+	local ok, mod = false, nil
+	if inst then
+		ok, mod = pcall(require, inst)
+	end
+	controllers[name] = if ok and type(mod) == "table" then mod else false
+	return controllers[name] or nil
+end
+
+local function ownBoss(model: Instance?): boolean
+	local Fight = ctl("Fight")
+	local f = Fight and type(Fight.active) == "function" and Fight.active()
+	return f ~= nil and f ~= false and f.boss ~= nil and f.boss == model
+end
+
+local function bossFacts(model: Instance?, cidOverride: string?): (number, number, number, boolean)
+	local cid = cidOverride or (model and model:GetAttribute("CreatureId"))
+	local zone, tier = Ids.parseCreature(cid)
+	local row = if cid then Skin.creature(cid) else nil
+	local titan = model ~= nil and model:GetAttribute("Variant") == "titan"
+	return zone or 1, tier or 3, (row and row.bodyType) or 1, titan
+end
+
+local function bossPoint(model: Instance?): Vector3?
+	if model and model.Parent and model:IsA("Model") then
+		return model:GetPivot().Position
+	end
+	return nil
+end
+
+local function selfPoint(): Vector3?
+	local c = Players.LocalPlayer and Players.LocalPlayer.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	return r and r.Position or nil
+end
+
+-- A boss's voice (call, grunt, defeat, gloat) at its tier pitch; 2D in the player's own fight, else 3D at the boss. -3 dB while F plays.
+local function bossVoice(model: Instance?, cid: string?, use: string, extraSpeed: number?, extraDb: number?)
+	local zone, tier = bossFacts(model, cid)
+	local speed = (CFG.TIER_VOICE[tier] or 1) * (extraSpeed or 1)
+	local gain = 1
+	if clock() < fPlayingUntil then
+		gain = CFG.F_VOICE_DUCK
+	end
+	local own = model == nil or ownBoss(model)
+	local pos = if own then nil else bossPoint(model)
+	if not own and not pos then
+		return nil
+	end
+	return Audio.play("voice_z" .. zone, { speed = speed, db = extraDb, gain = gain, pos = pos, own = own })
+end
+Audio.bossVoice = bossVoice
+
+-- ================================================================================================ M1 sounds, extended
+local bag = { tier = 1, level = 1 }
+
+-- One thud per beat that touches; takes rotate, never the same twice in a row.
+local function thud(perfect: boolean)
+	if #thudSounds == 0 then
+		return
+	end
+	local i = math.random(1, #thudSounds)
+	if #thudSounds > 1 and i == lastThud then
+		i = i % #thudSounds + 1
+	end
+	lastThud = i
+	local s = thudSounds[i]
+	s.Volume = volumes.thud * (if perfect then PERFECT_THUD_GAIN else 1)
+	if not isDry() then
+		s:Play()
+	end
+	Audio.stats.thuds += 1
+end
+
+-- The bag's thud of the current tier: thud_bag<tier> when uploaded (its PlaybackSpeed steps 1.04 .. 0.96 across the tier's five
+-- levels), else the M1 stand-in set. Beat 3 of a three: x0.90 speed, +3 dB and the shared brick thump.
+local function bagThud(ev: any)
+	local perfect = ev.grade == "three" or ev.grade == "perfect"
+	local big = ev.n == 3 and ev.grade == "three"
+	local key = if bag.tier >= 2 then "thud_bag" .. bag.tier else nil
+	if key and isWired(key) then
+		local step = (bag.level - 1) % 5
+		local s = Audio.play(key, {
+			speed = (1.04 - step * 0.02) * (if big then CFG.BIG_THUD.speed else 1),
+			db = (if perfect then CFG.PERFECT_THUD_DB else 0) + (if big then CFG.BIG_THUD.db else 0),
+			own = true,
+		})
+		if s then
+			Audio.stats.thuds += 1
+		end
+	else
+		thud(perfect)
+	end
+	if big then
+		Audio.play("brick_thump", { own = true })
+	end
+end
+
+local function anyHitWired(): boolean
+	return isWired("hit_small") or isWired("hit_medium") or isWired("hit_large")
+end
+
+-- A landed punch in a fight, at the beat (the avatar's contact frame): the body-hit set, size by the release grade; the M1 thud
+-- until the set is uploaded.
+local function fightHit(ev: any)
+	if not anyHitWired() then
+		thud(ev.grade == "three" or ev.grade == "perfect")
+		return
+	end
+	local big = ev.n == 3 and ev.grade == "three"
+	local order = if big then { "hit_large", "hit_medium", "hit_small" } elseif ev.grade == "three" then { "hit_medium", "hit_small", "hit_large" } else { "hit_small", "hit_medium", "hit_large" }
+	for _, k in ipairs(order) do
+		if isWired(k) then
+			if Audio.play(k, { own = true }) then
+				Audio.stats.thuds += 1
+			end
+			break
+		end
+	end
+	if big then
+		Audio.play("brick_thump", { own = true })
+	end
 end
 
 -- The F voice. Called by BurstClock in the same frame as t0 (step 2 of the burst order).
@@ -151,11 +827,14 @@ function Audio.playBurst(grade: string): Handle?
 	nextVoice = nextVoice % #fVoices + 1
 	fGen[s] += 1
 	local base = volumes.burst
-	s:Stop()
-	s.Volume = base
-	s.TimePosition = 0
-	s:Play()
 	local at = os.clock()
+	if not isDry() then
+		s:Stop()
+		s.Volume = base
+		s.TimePosition = 0
+		s:Play()
+	end
+	fPlayingUntil = at + (if s.TimeLength > 0 then s.TimeLength else 0.6)
 	Audio.stats.fPlays += 1
 	table.insert(Audio.fLog, { at = at, grade = grade })
 	if #Audio.fLog > 300 then
@@ -166,10 +845,20 @@ function Audio.playBurst(grade: string): Handle?
 	else
 		pendingF = { count = 1, at = at }
 	end
-	if grade == "perfect" and stingSound then
-		stingSound.Volume = volumes.sting
-		stingSound:Play()
-		Audio.stats.stings += 1
+	if grade == "three" or grade == "perfect" then
+		-- the M4 sting when uploaded (the key also ducks the music), else the M1 stand-in; never both
+		if isWired("perfect_sting") then
+			if Audio.play("perfect_sting", { own = true }) then
+				Audio.stats.stings += 1
+			end
+		elseif stingSound then
+			stingSound.Volume = volumes.sting
+			if not isDry() then
+				stingSound:Play()
+			end
+			Audio.stats.stings += 1
+			duckFor("perfect_sting")
+		end
 	end
 	return { sound = s, gen = fGen[s], base = base }
 end
@@ -194,23 +883,7 @@ function Audio.fadeBurst(handle: Handle?, ms: number)
 	tween:Play()
 end
 
--- One thud per beat that touches; takes rotate, never the same twice in a row.
-local function thud(perfect: boolean)
-	if #thudSounds == 0 then
-		return
-	end
-	local i = math.random(1, #thudSounds)
-	if #thudSounds > 1 and i == lastThud then
-		i = i % #thudSounds + 1
-	end
-	lastThud = i
-	local s = thudSounds[i]
-	s.Volume = volumes.thud * (if perfect then PERFECT_THUD_GAIN else 1)
-	s:Play()
-	Audio.stats.thuds += 1
-end
-
--- Single huss for a punch thrown alone (the M2 thief punch): 02 A then 01 A, strictly alternating; 01 A is x gain.
+-- Single huss for a punch thrown alone: 02 A then 01 A, strictly alternating; 01 A is x gain.
 function Audio.singleHuss(): Sound?
 	build()
 	if #singleSounds == 0 then
@@ -220,30 +893,447 @@ function Audio.singleHuss(): Sound?
 	nextSingle = nextSingle % #singleSounds + 1
 	local s = singleSounds[i]
 	s.Volume = volumes.single * (if i == 2 then Sounds.singleHuss01Gain else 1)
-	s:Play()
+	if not isDry() then
+		s:Play()
+	end
 	Audio.stats.singles += 1
 	return s
 end
 
+-- ================================================================================================ event handlers (M4)
+local handlers = { feel = {}, net = {} } :: any
+Audio.handlers = handlers
+
+local lastRefuseAt = -1e9
+local lastHoverAt = -1e9
+local lastTickAt = { green = -1e9, dot = -1e9 }
+local collectChain = { n = 0, at = -1e9 }
+local fightHearts = { hearts = 0 }
+local carriedCid: string? = nil
+local lastHeartImpactAt = -1e9
+local heartToken = 0
+local lastAffordable = false
+
+local function refuse()
+	local now = clock()
+	if now - lastRefuseAt < CFG.REFUSE_GAP_S then
+		return
+	end
+	lastRefuseAt = now
+	Audio.play("ui_refuse", { own = true })
+end
+
+local function stopHeartbeat()
+	heartToken += 1
+end
+
+local function startHeartbeat()
+	heartToken += 1
+	local my = heartToken
+	local H = CFG.HEARTBEAT
+	task.spawn(function()
+		while heartToken == my do
+			Audio.play("heartbeat", { own = true, take = 1 })
+			task.wait(H.dubGap)
+			if heartToken ~= my then
+				break
+			end
+			Audio.play("heartbeat", { own = true, take = 2, gain = H.dubGain })
+			task.wait(H.period - H.dubGap)
+		end
+	end)
+end
+
+-- Feel events (Controllers/Feel.onEvent: every event, after its feedback). Each handler says which keys it plays; the rest are
+-- covered elsewhere on purpose (listed in verification/m4-05-sound-wiring.md).
+handlers.feel.bossHit = function(info)
+	-- the grunt on punch 1 only; the hit itself plays at the beat (fightHit), not when the server confirms
+	if info and info.n == 1 then
+		bossVoice(info.boss, nil, "grunt", nil, nil)
+	end
+end
+handlers.feel.bossHitPerfect = function(info)
+	bossVoice(info and info.boss, nil, "grunt", 0.88, 3)
+end
+handlers.feel.playerHit = function(_info)
+	Audio.play("heart_lost", { own = true })
+	if fightHearts.hearts == 1 then
+		startHeartbeat() -- one heart left: lub-dub until the fight ends
+	end
+end
+handlers.feel.lastHeart = function(_info)
+	stopHeartbeat()
+	lastHeartImpactAt = clock()
+end
+handlers.feel.hazardHit = function(_info)
+	Audio.play("hazard_hit", { own = true })
+	if carriedCid then
+		bossVoice(nil, carriedCid, "grunt")
+	end
+end
+handlers.feel.bossDefeated = function(info)
+	local boss = info and info.boss
+	local cid = info and info.creatureId
+	bossVoice(boss, cid, "defeat")
+	local D = CFG.DEFEAT
+	task.delay(D.hit, function()
+		Audio.play("hit_large", { own = true })
+	end)
+	task.delay(D.sting, function()
+		Audio.play("boss_defeat", { own = true })
+	end)
+	task.delay(D.pop, function()
+		Audio.play("pop_lift", { own = true })
+	end)
+end
+handlers.feel.carryPickup = function(_info)
+	Audio.play("pop_lift", { own = true })
+end
+handlers.feel.bossPlaced = function(info)
+	Audio.play("brick_thump", { pos = info and info.at or selfPoint() })
+	Audio.play("cash_tick", { own = true })
+end
+handlers.feel.incomeCollect = function(_info)
+	local now = clock()
+	if now - collectChain.at > CFG.COLLECT_RESET_S then
+		collectChain.n = 0
+	end
+	collectChain.n = math.min(collectChain.n + 1, CFG.COLLECT_MAX_STEPS)
+	collectChain.at = now
+	Audio.play("cash_collect", { own = true, speed = 1 + (collectChain.n - 1) * CFG.COLLECT_STEP })
+end
+handlers.feel.upgradeBought = function(_info)
+	Audio.play("upgrade_buy", { own = true })
+end
+handlers.feel.petEquipped = function(_info)
+	Audio.play("pet_equip", { own = true })
+end
+handlers.feel.refusal = function(_info)
+	refuse()
+end
+-- Silent on purpose / covered elsewhere (a name here means "seen, nothing to play from this event"): the release huss and the bag
+-- beats are played by BurstClock's beat path in the same frame (no second sound from Feel), bossWindup's sound is the wind-up cue
+-- BossMoves announces, zoneEntered is the bed crossfade (ZoneLighting.onZone), eventAnnounce is Events.Announce read directly,
+-- titanArrive (M4 integration) is the camera and haptic of BossFx.arrive: its sound is titan_arrive from Events.Announce titanHere.
+for _, name in ipairs({ "hussThree", "hussNear", "hussTap", "hussOver", "bagHit", "bagHitBig", "bossWindup", "zoneEntered", "eventAnnounce", "titanArrive" }) do
+	handlers.feel[name] = handlers.feel[name] or function() end
+end
+
+function Audio.onFeel(name: string, info: any)
+	local h = handlers.feel[name]
+	if h then
+		h(info or {})
+	end
+end
+
+-- BossMoves.onMove(boss, moveName, phase). Cheap and synchronous.
+local lastBossStep: { [Instance]: number } = {} -- strong (never weak-keyed by Instance); swept of dead models when it grows
+local lastBossStepN = 0
+local function attackCue(model: Model, kind: string, moveName: string, phase: string)
+	local zone, tier, bt = bossFacts(model)
+	local own = ownBoss(model)
+	local pos = if own then nil else bossPoint(model)
+	if not own and not pos then
+		return
+	end
+	local speed = CFG.TIER_ATTACK[tier] or 1
+	local db = 0
+	if kind == "impact" then
+		if moveName == "lastHeart" then
+			speed *= CFG.LAST_HEART_IMPACT.speed
+			db = CFG.LAST_HEART_IMPACT.db
+		elseif phase == "impact2" then
+			speed *= CFG.SECOND_IMPACT.speed
+			db = CFG.SECOND_IMPACT.db
+		end
+	end
+	Audio.play(kind .. "_b" .. bt, { speed = speed, db = db, pos = pos, own = own })
+	if kind == "impact" and phase == "impact" then
+		local cid = model:GetAttribute("CreatureId")
+		local okM, Moves = pcall(require, Shared:WaitForChild("Moves"))
+		local sig = if okM and type(cid) == "string" then Moves.sig(cid) else nil
+		if sig and sig[moveName] then
+			Audio.play("element_z" .. zone, { speed = speed, pos = pos, own = own }) -- a signature move: the zone's element layer
+		end
+	end
+end
+
+function Audio.onMove(model: any, moveName: string, phase: string)
+	if not model then
+		return
+	end
+	if moveName == "walk" then
+		if phase ~= "step" then
+			return
+		end
+		local now = clock()
+		if now - (lastBossStep[model] or -1e9) < CFG.STEP_PER_BOSS_S then
+			return
+		end
+		local zone, tier, bt, titan = bossFacts(model)
+		local pos = bossPoint(model)
+		if not pos then
+			return
+		end
+		local lp = listenerPos()
+		local range = if titan then CFG.TITAN_STEP_RANGE else CFG.STEP_RANGE
+		if lp and (pos - lp).Magnitude > range then
+			return
+		end
+		if lastBossStep[model] == nil then
+			lastBossStepN += 1
+			if lastBossStepN > 48 then -- sweep bosses that are gone
+				for m in pairs(lastBossStep) do
+					if not m.Parent then
+						lastBossStep[m] = nil
+						lastBossStepN -= 1
+					end
+				end
+			end
+		end
+		lastBossStep[model] = now
+		local speed = if tier >= CFG.STEP_SLOW_TIER then CFG.STEP_SLOW else 1
+		if titan then
+			-- heavier than a boss step; until titan_step is uploaded the body type's own step plays (Titans are never silent walkers)
+			if not Audio.play("titan_step", { pos = pos, speed = speed }) and not isWired("titan_step") then
+				Audio.play("step_b" .. bt, { pos = pos, speed = speed * 0.9 })
+			end
+		else
+			Audio.play("step_b" .. bt, { pos = pos, speed = speed })
+		end
+	elseif moveName == "attack" or moveName == "lastHeart" then
+		if phase == "windup" then
+			attackCue(model, "windup", moveName, phase)
+		elseif phase == "impact" or phase == "impact2" then
+			if phase == "impact2" and moveName ~= "attack" then
+				return
+			end
+			attackCue(model, "impact", moveName, phase)
+		end
+	elseif moveName == "enrageRoar" and phase == "start" then
+		local _, tier = bossFacts(model)
+		if tier >= 4 then
+			Audio.play("enrage_roar", { pos = bossPoint(model) })
+		end
+	end
+end
+
+-- Net handlers (the s2c remotes this controller reads; also called by checks as handlers.net["Family.Name"](payload)).
+local ANNOUNCE = {
+	titanSoon = "titan_soon", titanHere = "titan_arrive", titanBeaten = "announce", titanMore = "announce", titanLeaving = "titan_leaving",
+	rushStart = "rush_start", rushEnd = "rush_end", titanBeatenGlobal = "announce",
+}
+handlers.net["Events.Announce"] = function(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	local key = ANNOUNCE[p.key]
+	if key then
+		Audio.play(key, { own = true }) -- 2D, the whole server on purpose (as the banner)
+	end
+end
+handlers.net["Fight.State"] = function(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	if p.state == "started" then
+		fightHearts.hearts = if typeof(p.hearts) == "number" then p.hearts else 0
+		stopHeartbeat()
+		Audio.duck("fight", CFG.DUCK.fight[1], 600) -- released by the fight's end; 600 s is only a failsafe
+		Audio.play("fight_start", { own = true })
+		bossVoice(nil, p.creatureId, "call")
+		-- the boss it is in: the model is drawn by the time the call matters; the voice is 2D (own fight)
+	elseif p.state == "loss" or p.state == "run" then
+		stopHeartbeat()
+		Audio.release("fight")
+		local wait = math.max(0, lastHeartImpactAt + CFG.LAST_HEART_IMPACT.lossAfter - clock())
+		if wait > 0 then
+			task.delay(wait, function()
+				Audio.play("fight_lost", { own = true })
+			end)
+		else
+			Audio.play("fight_lost", { own = true })
+		end
+	elseif p.state == "win" then
+		stopHeartbeat()
+		Audio.release("fight")
+	end
+end
+handlers.net["Fight.Heart"] = function(p)
+	if typeof(p) == "table" and typeof(p.hearts) == "number" then
+		fightHearts.hearts = p.hearts
+	end
+end
+handlers.net["Bag.State"] = function(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	local tier = if typeof(p.tier) == "number" then p.tier else bag.tier
+	if typeof(p.strengthLevel) == "number" then
+		bag.level = p.strengthLevel
+	end
+	if tier ~= bag.tier then
+		local was = bag.tier
+		bag.tier = tier
+		if tier > was and bag.seen then
+			Audio.play("brick_snap", { pos = selfPoint() }) -- the next bag: a snap at the bag
+		end
+	end
+	bag.seen = true
+end
+handlers.net["Profile.Changed"] = function(p)
+	if typeof(p) == "table" and typeof(p.strengthLevel) == "number" then
+		bag.level = p.strengthLevel
+		bag.tier = math.clamp(math.ceil(p.strengthLevel / (Config.Bag.LEVELS_PER_TIER or 5)), 1, 6)
+	end
+end
+handlers.net["Carry.State"] = function(p)
+	if typeof(p) == "table" then
+		if p.state == "carrying" and typeof(p.creatureId) == "string" then
+			carriedCid = p.creatureId
+		elseif p.state == "none" or p.state == "placed" then
+			carriedCid = nil
+		end
+	end
+end
+handlers.net["Offline.Result"] = function(p)
+	if typeof(p) == "table" and p.ok then
+		Audio.play("cash_big", { own = true })
+		Audio.play("coin_run", { own = true })
+	end
+end
+handlers.net["Shop.Grant"] = function(p)
+	if typeof(p) == "table" and p.ok then
+		Audio.play("cash_big", { own = true })
+		-- M4-INT-5: the coin run is for cash PACKS (product_cash_*), not every key with "cash" in it (the 2x Cash pass)
+		if typeof(p.key) == "string" and string.sub(p.key, 1, 8) == "product_" and string.find(p.key, "cash", 1, true) then
+			Audio.play("coin_run", { own = true })
+		end
+	end
+end
+handlers.net["Shop.SpinResult"] = function(p)
+	if typeof(p) == "table" and p.ok then
+		local t = if typeof(p.tier) == "number" then math.clamp(math.floor(p.tier), 1, 6) else 1
+		Audio.play("upgrade_buy", { own = true, speed = CFG.SPIN_SPEED[t] })
+		Audio.duck("spin", CFG.DUCK.spin[1], CFG.DUCK.spin[2])
+	end
+end
+handlers.net["Upgrades.State"] = function(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	local aff = p.affordable == true
+	if aff and not lastAffordable then
+		local now = clock()
+		local Fight = ctl("Fight")
+		local fighting = Fight and Fight.active and Fight.active()
+		if now - lastTickAt.dot >= CFG.CASH_TICK_DOT_S and not fighting then
+			lastTickAt.dot = now
+			Audio.play("cash_tick", { own = true })
+		end
+	end
+	lastAffordable = aff
+end
+
+-- Kit sounds (Ui/Kit.onSound): one sound per press; a press that also plays a result plays only the result.
+local function kitSound(kind: string, _obj: any)
+	if kind == "press" then
+		local at = clock()
+		if CFG.PRESS_DEFER then
+			task.defer(function()
+				if lastResultAt >= at - CFG.PRESS_RESULT_WINDOW_S then
+					return
+				end
+				Audio.play("ui_press", { own = true })
+			end)
+		else
+			Audio.play("ui_press", { own = true })
+		end
+	elseif kind == "refuse" then
+		refuse()
+	elseif kind == "toggle" then
+		Audio.play("ui_toggle", { own = true })
+	elseif kind == "open" then
+		Audio.play("ui_open", { own = true })
+	elseif kind == "close" then
+		Audio.play("ui_close", { own = true })
+	elseif kind == "hover" then
+		local now = clock()
+		if now - lastHoverAt >= CFG.HOVER_GAP_S then
+			lastHoverAt = now
+			Audio.play("ui_hover", { own = true })
+		end
+	end
+end
+handlers.kit = kitSound
+
+-- A burst's beat (BurstClock.onBeat): beat 1 closes the F count of that burst; a beat that touches plays the bag's thud (tier set, M1
+-- stand-in until uploaded) or, in a fight, the body-hit set. Same frame as the avatar's contact.
+function Audio.onBeat(ev: any)
+	if ev.n == 1 then
+		if pendingF then
+			fByBurst[ev.burstId] = pendingF
+			pendingF = nil
+		end
+	end
+	if not ev.noContact then
+		if ev.context == "fight" then
+			fightHit(ev)
+		else
+			bagThud(ev)
+		end
+	end
+end
+
+-- ================================================================================================ wiring
+local conns: { any } = {}
 local started = false
+
+local function netOn(family: string, name: string, fn: (any) -> ())
+	handlers.net[family .. "." .. name] = handlers.net[family .. "." .. name] or fn
+	task.spawn(function()
+		local Net = require(Shared:WaitForChild("Net"))
+		local ok, r = pcall(Net.get, family, name)
+		if ok and r and r.OnClientEvent then
+			table.insert(conns, r.OnClientEvent:Connect(function(p)
+				local ok2, err = pcall(handlers.net[family .. "." .. name], p)
+				if not ok2 then
+					warn(("[HFB] Audio: %s.%s handler failed: %s"):format(family, name, tostring(err)))
+				end
+			end))
+		end
+	end)
+end
+
+-- Preload tier A only (the rest loads when first used). Builds those keys' pools now so the first play makes nothing.
+function Audio.preload()
+	local all: { Instance } = {}
+	for _, key in ipairs(CFG.TIER_A) do
+		if key ~= "music" and key ~= "bed_hub" then
+			local pool = ensurePool(key)
+			if pool then
+				for _, v in ipairs(pool.voices) do
+					table.insert(all, v.sound)
+				end
+			end
+		end
+	end
+	if not isDry() then
+		preloadList(all)
+	end
+	return #all
+end
+
 function Audio.init()
 	if started then
 		return
 	end
 	started = true
 	build()
+	buildGroups()
+	Audio.setVolumes(1, 1)
 	local lastBurst = 0
-	BurstClock.onBeat(function(ev)
-		if ev.n == 1 then
-			if pendingF then
-				fByBurst[ev.burstId] = pendingF
-				pendingF = nil
-			end
-		end
-		if not ev.noContact then
-			thud(ev.grade == "perfect")
-		end
-	end)
+	BurstClock.onBeat(Audio.onBeat)
 	BurstClock.onDone(function(burstId: number, entries: { any })
 		local rec = fByBurst[burstId]
 		fByBurst[burstId] = nil
@@ -269,17 +1359,147 @@ function Audio.init()
 			})
 		end
 	end)
-	-- A bag Miss: a soft swish. A fight Miss: nothing (the boss's wind-up marks it).
-	Ring.onEvent(function(kind: string, data: any)
-		if kind == "graded" and data.grade == "miss" then
-			local cur = Ring.current()
-			if cur and cur.context == "bag" and swishSound then
-				swishSound.Volume = volumes.swish
-				swishSound:Play()
-				Audio.stats.swishes += 1
+	-- M3: the bag has no Miss any more (an over-held bar lets go as one huss), and a fight Miss is silent (the boss's
+	-- wind-up marks it), so the swish is not played from here (the sound stays loaded; no new sound ids).
+
+	-- M4: every other source. Each connect is guarded: a missing module only means that source stays silent.
+	task.spawn(function()
+		Audio.preload()
+		local Feel = ctl("Feel")
+		if Feel and type(Feel.onEvent) == "function" then
+			table.insert(conns, Feel.onEvent(Audio.onFeel))
+		end
+		local BM = ctl("BossMoves")
+		if BM and BM.onMove and type(BM.onMove.Connect) == "function" then
+			table.insert(conns, BM.onMove:Connect(Audio.onMove))
+		end
+		local zl = ctl("ZoneLighting")
+		if zl and type(zl.onZone) == "function" then
+			table.insert(conns, zl.onZone(Audio.setZone))
+		end
+		local ui = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("Ui")
+		local kitMod = ui and ui:WaitForChild("Kit", 10)
+		if kitMod then
+			local ok, Kit = pcall(require, kitMod)
+			if ok and type(Kit) == "table" and type(Kit.onSound) == "function" then
+				table.insert(conns, Kit.onSound(kitSound))
+			end
+		end
+		local settingsMod = ui and ui:WaitForChild("Settings", 10)
+		if settingsMod then
+			local ok, Settings = pcall(require, settingsMod)
+			if ok and type(Settings) == "table" and type(Settings.onChange) == "function" then
+				table.insert(conns, Settings.onChange(function(music, effects)
+					Audio.setVolumes(music, effects)
+				end))
 			end
 		end
 	end)
+	for _, r in ipairs({
+		{ "Events", "Announce" }, { "Fight", "State" }, { "Fight", "Heart" }, { "Bag", "State" }, { "Profile", "Changed" }, { "Carry", "State" },
+		{ "Offline", "Result" }, { "Shop", "Grant" }, { "Shop", "SpinResult" }, { "Upgrades", "State" },
+	}) do
+		netOn(r[1], r[2], handlers.net[r[1] .. "." .. r[2]])
+	end
+	-- Studio hook: AudioShow = '<key>' plays it once, 2D, and clears itself
+	if RunService:IsStudio() then
+		local function onShow()
+			local v = TestHooks.get("AudioShow")
+			if typeof(v) == "string" and v ~= "" then
+				workspace:SetAttribute(TestHooks.PREFIX .. "AudioShow", nil)
+				Audio.play(v, { own = true })
+			end
+		end
+		table.insert(conns, workspace:GetAttributeChangedSignal(TestHooks.PREFIX .. "AudioShow"):Connect(onShow))
+		task.defer(onShow)
+	end
+end
+
+-- ================================================================================================ test seams
+local function resetM4()
+	for _, pool in pairs(pools) do
+		for _, v in ipairs(pool.voices) do
+			if v.part then
+				v.part:Destroy()
+			end
+			v.sound:Destroy()
+		end
+	end
+	for _, b in pairs(beds) do
+		b.sound:Destroy()
+	end
+	pools, rows, beds, groupActive, lastStep, lastTake = {}, {}, {}, {}, {}, {}
+	currentBed, Audio.bed = nil, nil
+	made.sounds, made.parts = 0, 0
+	lastResultAt, lastRefuseAt, lastHoverAt = -1e9, -1e9, -1e9
+	collectChain.n, collectChain.at = 0, -1e9
+	ducks, duckMult, Audio.duckMult = {}, 1, 1
+	stopHeartbeat()
+	fightHearts.hearts, carriedCid, lastAffordable, lastHeartImpactAt = 0, nil, false, -1e9
+	lastTickAt.green, lastTickAt.dot = -1e9, -1e9
+	bag.tier, bag.level, bag.seen = 1, 1, nil
+	lastBossStep, lastBossStepN = {}, 0
+	for _, t in ipairs({ Audio.counts, Audio.resolved, Audio.requested, Audio.dropped, Audio.silent }) do
+		table.clear(t)
+	end
+	table.clear(Audio.log)
+	Audio.bumped = 0
+end
+
+-- Audio._setup{ dry = bool, sounds = m4 table?, clock = fn? }: fresh pools and counters. dry: nothing is really played (a voice
+-- stays busy for its length on the clock). sounds: a replacement for Skin.Sounds.m4 (a check wires fake ids to test the limits).
+function Audio._setup(o: any?)
+	o = o or {}
+	resetM4()
+	dry = o.dry == true
+	clock = o.clock or os.clock
+	M4 = o.sounds or Sounds.m4 or {}
+	buildGroups()
+	return Audio
+end
+
+function Audio._advance() end -- placeholder so a check can call it; the clock is the checker's own function
+
+function Audio.snapshot()
+	local sounds, parts = 0, 0
+	for _, g in pairs(Audio.groups) do
+		for _, d in ipairs(g:GetDescendants()) do
+			if d:IsA("Sound") then
+				sounds += 1
+			end
+		end
+	end
+	local f = if emitterFolder and emitterFolder.Parent then emitterFolder else nil
+	if f then
+		parts = #f:GetChildren()
+		for _, d in ipairs(f:GetDescendants()) do
+			if d:IsA("Sound") then
+				sounds += 1
+			end
+		end
+	end
+	return {
+		sounds = sounds, parts = parts, made = table.clone(made), counts = table.clone(Audio.counts), dropped = table.clone(Audio.dropped),
+		silent = table.clone(Audio.silent), duck = duckMult, targets = table.clone(Audio.targets), bumped = Audio.bumped or 0, bed = Audio.bed,
+	}
+end
+
+function Audio.isWired(key: string): boolean
+	return isWired(key)
+end
+
+function Audio.destroy()
+	for _, c in ipairs(conns) do
+		if type(c) == "function" then
+			pcall(c)
+		elseif typeof(c) == "RBXScriptConnection" then
+			c:Disconnect()
+		elseif type(c) == "table" and type(c.Disconnect) == "function" then
+			c:Disconnect()
+		end
+	end
+	table.clear(conns)
+	started = false
 end
 
 return Audio

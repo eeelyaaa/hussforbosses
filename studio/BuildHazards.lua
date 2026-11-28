@@ -1,6 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M2-11 (scripter-hazardsbase): the stand-in hazards of zones 2..6 and the base's spots 11..17. Greybox only (M3 builds
--- the real hazards). Run AFTER BuildSlice.lua and BuildStrip.lua (BuildSlice wipes Plots and Zones; run this again after
+-- M2-11 (scripter-hazardsbase): the hazards of zones 2..6 and the base's spots 11..17. M3-18 (builder-closeA, 2026-11-28): the six hazards are
+-- restyled to the style guide (the Rolling Log is a voxel log of 21 parts, each hazard has a striped Track_<n> Model beside it, colours from
+-- Skins Dressing.hazards); the hit shapes, names, tags, attributes and the parts the client poses are unchanged. Run AFTER BuildSlice.lua and BuildStrip.lua (BuildSlice wipes Plots and Zones; run this again after
 -- it). Idempotent: removes what it made (attribute BuiltBy = "BuildHazards") and rebuilds.
 --   require(game.ServerStorage.DevSync:Clone()).run("BuildHazards.lua")
 -- Hazards: zone n's throat is Z0 .. Z0 + 30 with Z0 = 236 + 120 (n - 1) (the strip, verification/m2-10b-six-zones.md); the
@@ -23,7 +24,12 @@ if not tokMod then error("BuildHazards: ReplicatedStorage.Skins.brickbrawl.Token
 local Tokens = require(tokMod)
 local C = Tokens.colors
 local VARIANT = Tokens.stud.variantName
+local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "StudLook" -- the one stud-look helper (studio/lib/StudLook.lua, M3-11)
+	m.Source = game:GetService("HttpService"):GetAsync("http://127.0.0.1:34874/studio/lib/StudLook.lua", true)
+	return require(m) end)()
 local SH = require(RS.Shared.Hazards)
+local Dressing = require(skins.brickbrawl.Dressing)
+if not (Dressing.hazards and Dressing.hazards.log) then error("BuildHazards: Skins.brickbrawl.Dressing.hazards missing; run the DevSync sync first", 0) end
 
 local fails = 0
 local function check(label, ok, detail)
@@ -56,64 +62,220 @@ local function part(parent, name, cf, size, col, shape)
 	p.Size = size
 	p.CFrame = cf
 	p.Color = col
-	p.Material = Enum.Material.SmoothPlastic
-	p.MaterialVariant = VARIANT
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
+	StudLook.apply(p)
 	p.Parent = parent
 	return p
 end
 
--- ============ hazards 2..6
+-- ============ the six hazards (M3-18): model + its static track (Track_<n>, a sibling Model: the client poses only the hazard model)
 local LANE_TOP = 0.2
-local built = 0
+local CX = 206
+local DH = Dressing.hazards
+local OR, INK, KERB = C.alarmOrange, C.ink, C.kerbWhite
+local counts = { models = 0, track = 0 }
+local function slab(parent, name, x0, z0, x1, z1, y0, y1, col, tr)
+	local p = part(parent, name, CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Vector3.new(x1 - x0, y1 - y0, z1 - z0), col)
+	if tr then p.Transparency = tr end
+	return p
+end
+local function trackModel(n)
+	local t = Instance.new("Model")
+	t.Name = "Track_" .. n
+	t:SetAttribute("BuiltBy", "BuildHazards")
+	t:SetAttribute("TrackOf", n)
+	return t
+end
+-- the striped run strip (style guide: "its path is drawn on the ground, striped the same"): an ink base plate with alarm-orange squares on it every 4 studs
+local function stripe(parent, prefix, x0, z0, x1, z1)
+	local base = slab(parent, prefix .. "Base", x0, z0, x1, z1, LANE_TOP, LANE_TOP + 0.2, INK)
+	local k = 0
+	for x = x0, x1 - 2, 4 do
+		k += 1
+		slab(parent, prefix .. "Stripe_" .. k, x, z0, x + 2, z1, LANE_TOP + 0.2, LANE_TOP + 0.4, OR)
+	end
+	return k + 1
+end
+
+local LOGC = require(RS.Shared.Config).Hazards.LOG
+local Zone1 = Zones.Z1
+do -- 1 Rolling Log: the voxel log, 21 parts (stepped octagon slabs). Frame F: local X is the log's axis (turned to world Z), local Z across the lane.
+	local old = Zone1:FindFirstChild("Hazard_Log")
+	if old then old:Destroy() end
+	local F = CFrame.new(CX, LANE_TOP + LOGC.thickness / 2, 248) * CFrame.Angles(0, math.rad(90), 0)
+	local m = Instance.new("Model")
+	m.Name = "Hazard_Log"
+	m:SetAttribute("BuiltBy", "BuildHazards")
+	m:SetAttribute("HazardId", 1)
+	m.WorldPivot = F
+	-- cross-sections of the octagon: A = 6 across x 2 up, M = 4 x 4, B = 2 x 6 (all whole studs, so the studs line up); the three of a ring end at
+	-- different lengths so no two end faces share a plane (the z-fighting rule)
+	local SEC = { A = { 6, 2 }, M = { 4, 4 }, B = { 2, 6 } }
+	local function piece(name, ty, s0, s1, col)
+		local w, h = SEC[ty][1], SEC[ty][2]
+		local cf = F * CFrame.new((s0 + s1) / 2, 0, 0) * CFrame.Angles(0, 0, math.pi / 2) -- the part's Y is the log's axis, X up, Z across
+		part(m, name, cf, Vector3.new(h, s1 - s0, w), col)
+	end
+	piece("Trunk_A", "A", -4, 4, DH.log.trunk)
+	piece("Trunk_M", "M", -3.75, 3.75, DH.log.trunk)
+	piece("Trunk_B", "B", -3.5, 3.5, DH.log.trunk)
+	local END = {
+		{ "Band1", "A", 4, 5, OR }, { "Band1", "M", 3.75, 4.75, OR }, { "Band1", "B", 3.5, 4.5, OR },
+		{ "Band2", "A", 5, 5.75, INK }, { "Band2", "M", 4.75, 5.5, INK }, { "Band2", "B", 4.5, 5.25, INK },
+		{ "Ring", "A", 5.75, 6, DH.log.pale }, { "Ring", "M", 5.5, 5.875, DH.log.pale }, { "Ring", "B", 5.25, 5.625, DH.log.pale },
+	}
+	for e, sg in ipairs({ 1, -1 }) do
+		for _, r in ipairs(END) do
+			local a, b = r[3] * sg, r[4] * sg
+			piece(("End%d_%s_%s"):format(e, r[1], r[2]), r[2], math.min(a, b), math.max(a, b), r[5])
+		end
+	end
+	m.Parent = Zone1
+	CollectionService:AddTag(m, "HFB_Hazard")
+	counts.models += 1
+	-- the track: the run strip across the lane (the log's centre travels X 191..221) and kerb-white stop blocks where its ends wait
+	local t = trackModel(1)
+	counts.track += stripe(t, "Run", 191, 254, 221, 256) -- just in front of the log (a plate under it would share the lane plane with the trunk's underside)
+	slab(t, "StopL", 194, 245, 195, 251, LANE_TOP, LANE_TOP + 1, KERB)
+	slab(t, "StopR", 217, 245, 218, 251, LANE_TOP, LANE_TOP + 1, KERB)
+	counts.track += 2
+	t.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	t.Parent = Zone1
+end
+
+-- ============ hazards 2..6: the same models as before (the client poses Body / Chain / Shadow / Tile_k), restyled, plus a static track beside them
+local built = 1
 for n = 2, 6 do
 	local zone = Zones:FindFirstChild("Z" .. n)
 	local z0 = 236 + 120 * (n - 1)
-	local home = CFrame.new(206, LANE_TOP, z0 + 15)
+	local zc = z0 + 15
+	local home = CFrame.new(CX, LANE_TOP, zc)
 	local m = Instance.new("Model")
 	m.Name = "Hazard_" .. n
 	m:SetAttribute("BuiltBy", "BuildHazards")
 	m:SetAttribute("HazardId", n)
 	m:SetAttribute("TrackHome", home)
 	local track = SH.makeTrack(home)
-	local col = if n == 5 then C.alarmOrange else (C["zone" .. n] and C["zone" .. n].structure) or C.alarmOrange
+	local t = trackModel(n)
 	if n == 5 then
-		-- six tiles, 0.2 thick, 0.2 above the lane (the z-fighting rule), named Tile_1..6
+		-- six tiles, 0.2 thick, 0.2 above the lane (the z-fighting rule), named Tile_1..6 (the client recolours them every frame)
 		local V = require(RS.Shared.Config).Hazards.LAVA
 		local tw = track.laneWidth / V.tiles
 		for k = 1, V.tiles do
 			local a = -track.laneWidth / 2 + tw * (k - 0.5)
-			part(m, "Tile_" .. k, CFrame.new(home.Position + Vector3.new(a, 0.2 + 0.1, 0)), Vector3.new(tw, 0.2, V.tile_along), C.alarmOrange).Transparency = 0.2
+			part(m, "Tile_" .. k, CFrame.new(home.Position + Vector3.new(a, 0.2 + 0.1, 0)), Vector3.new(tw, 0.2, V.tile_along), OR).Transparency = 0.2
 		end
 		m.PrimaryPart = m:FindFirstChild("Tile_1") :: BasePart
+		-- the striped frame of the row, on the two ends of the tiles' depth (the tiles keep the lane between them)
+		local d = V.tile_along / 2
+		slab(t, "FrameN", 189, zc - d - 1, 223, zc - d, LANE_TOP, LANE_TOP + 0.2, OR)
+		slab(t, "FrameS", 189, zc + d, 223, zc + d + 1, LANE_TOP, LANE_TOP + 0.2, INK)
+		counts.track += 2
 	else
 		local v = SH.volumes(n, track, if n == 2 then 0.5 else 0)[1]
 		assert(v, "no volume at rest for hazard " .. n)
 		local cf = SH.toWorld(track, v)
 		local body
 		if v.shape == "ball" then
-			body = part(m, "Body", cf, Vector3.one * (2 * v.r), col, Enum.PartType.Ball)
+			body = part(m, "Body", cf, Vector3.one * (2 * v.r), if n == 2 then DH.cactus.body else DH.meteor.body, Enum.PartType.Ball)
 		else
-			body = part(m, "Body", cf, Vector3.new(2 * v.ha, 2 * v.hy, 2 * v.hl), col)
+			body = part(m, "Body", cf, Vector3.new(2 * v.ha, 2 * v.hy, 2 * v.hl), if n == 3 then DH.anchor.body else DH.ice.body)
+			if n == 4 then body.Transparency = 0.2 end
 		end
 		m.PrimaryPart = body
-		if n == 3 then
+		if n == 2 then
+			-- the zigzag marked by striped plates down the lane: the cactus's own path at five moments of its run, alternate orange / ink
+			for k = 1, 5 do
+				local w = SH.toWorld(track, SH.volumes(2, track, 0.2 + 0.4 * (k - 1))[1])
+				local x, z = math.floor(w.Position.X + 0.5), math.floor(w.Position.Z + 0.5)
+				slab(t, "Chevron_" .. k, x - 2, z - 1, x + 2, z + 1, LANE_TOP, LANE_TOP + 0.2, if k % 2 == 1 then OR else INK)
+				counts.track += 1
+			end
+		elseif n == 3 then
 			local A = require(RS.Shared.Config).Hazards.ANCHOR
 			local top = home.Position + Vector3.new(0, A.pivot_height, 0)
 			local bottom = cf.Position + Vector3.new(0, v.hy, 0)
 			local len = (top - bottom).Magnitude
-			part(m, "Chain", CFrame.lookAt((top + bottom) / 2, bottom) , Vector3.new(0.6, 0.6, len), C.kerbWhite)
+			part(m, "Chain", CFrame.lookAt((top + bottom) / 2, bottom), Vector3.new(0.6, 0.6, len), DH.anchor.chain)
+			-- the plank gantry over the lane: two posts in the wall slots and a beam whose underside is the chain's pivot
+			slab(t, "GantryPostL", 192, zc - 1, 194, zc + 1, LANE_TOP + 0.2, top.Y, DH.anchor.gantry)
+			slab(t, "GantryPostR", 218, zc - 1, 220, zc + 1, LANE_TOP + 0.2, top.Y, DH.anchor.gantry)
+			slab(t, "GantryBeam", 192, zc - 1, 220, zc + 1, top.Y, top.Y + 2, DH.anchor.gantry)
+			counts.track += 3
+			counts.track += stripe(t, "Sweep", 194, zc - 1, 218, zc + 1) -- the middle 24 studs the head sweeps
+		elseif n == 4 then
+			local V = require(RS.Shared.Config).Hazards.ICE
+			local h = V.size / 2
+			-- the slick strip: deep-ice rails either side of the block's run, each edged with a stripe (a plate under the block would share its plane)
+			slab(t, "IceN", 189, zc - h - 3, 223, zc - h - 1, LANE_TOP, LANE_TOP + 0.2, DH.ice.plate)
+			slab(t, "IceS", 189, zc + h + 1, 223, zc + h + 3, LANE_TOP, LANE_TOP + 0.2, DH.ice.plate)
+			slab(t, "EdgeN", 189, zc - h - 1, 223, zc - h, LANE_TOP, LANE_TOP + 0.2, OR)
+			slab(t, "EdgeS", 189, zc + h, 223, zc + h + 1, LANE_TOP, LANE_TOP + 0.2, INK)
+			counts.track += 4
 		elseif n == 6 then
-			-- the shadow under the rock: a flat disc 0.2 above the lane
-			part(m, "Shadow", CFrame.new(cf.Position.X, LANE_TOP + 0.25, cf.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.1, 2 * v.r, 2 * v.r), C.ink or C.alarmOrange, Enum.PartType.Cylinder).Transparency = 0.5
+			part(m, "Shadow", CFrame.new(cf.Position.X, LANE_TOP + 0.25, cf.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.1, 2 * v.r, 2 * v.r), DH.meteor.shadow, Enum.PartType.Cylinder).Transparency = 0.5
+			-- the circle marked in striped plates: eight 2 x 2 squares round the orbit, alternate orange / ink
+			local R = require(RS.Shared.Config).Hazards.METEOR.circle_r
+			for k = 0, 7 do
+				local a = math.rad(45 * k)
+				local x, z = math.floor(CX + R * math.cos(a) + 0.5), math.floor(zc + R * math.sin(a) + 0.5)
+				slab(t, "Orbit_" .. (k + 1), x - 1, z - 1, x + 1, z + 1, LANE_TOP, LANE_TOP + 0.2, if k % 2 == 0 then OR else INK)
+				counts.track += 1
+			end
 		end
 	end
 	m.Parent = zone
 	CollectionService:AddTag(m, "HFB_Hazard")
+	t.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	t.Parent = zone
 	built += 1
 end
-check("hazard models 2..6 built", built == 5, built)
+check("hazard models 1..6 built", built == 6 and counts.models == 1, built)
+local function countParts(root)
+	local c = 0
+	for _, d in ipairs(root:GetDescendants()) do if d:IsA("BasePart") then c += 1 end end
+	return c
+end
+do -- the new parts, the budget line (hazards at most +60; the old stand-ins' 6 parts of hazard 1 gone)
+	local nm, nt = 0, 0
+	for _, d in ipairs(CollectionService:GetTagged("HFB_Hazard")) do nm += countParts(d) end
+	for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("Model") and d:GetAttribute("TrackOf") then nt += countParts(d) end end
+	check(("hazard parts: %d in the six models, %d in the six Track models (track parts built %d)"):format(nm, nt, counts.track), nt == counts.track and nm + nt <= 80, nm + nt)
+	print(("BuildHazards: hazard parts %d"):format(nm + nt))
+end
+-- the log's extents (in its own frame) equal Config within 0.1 stud: 12 long, 6 across, 6 up
+do
+	local m
+	for _, d in ipairs(CollectionService:GetTagged("HFB_Hazard")) do if d:GetAttribute("HazardId") == 1 then m = d end end
+	local F = m:GetPivot()
+	local lo, hi = Vector3.one * 1e9, Vector3.one * -1e9
+	for _, d in ipairs(m:GetChildren()) do
+		if d:IsA("BasePart") then
+			for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+				local c = F:PointToObjectSpace(d.CFrame:PointToWorldSpace(Vector3.new(sx * d.Size.X / 2, sy * d.Size.Y / 2, sz * d.Size.Z / 2)))
+				lo = Vector3.new(math.min(lo.X, c.X), math.min(lo.Y, c.Y), math.min(lo.Z, c.Z))
+				hi = Vector3.new(math.max(hi.X, c.X), math.max(hi.Y, c.Y), math.max(hi.Z, c.Z))
+			end end end
+		end
+	end
+	local ext = hi - lo
+	check(("Rolling Log extents %.2f x %.2f x %.2f = Config LOG %g long x %g thick within 0.1 (pivot on the lane centre, rolling axis height %g)"):format(ext.X, ext.Y, ext.Z, LOGC.length, LOGC.thickness, F.Position.Y),
+		math.abs(ext.X - LOGC.length) <= 0.1 and math.abs(ext.Y - LOGC.thickness) <= 0.1 and math.abs(ext.Z - LOGC.thickness) <= 0.1 and math.abs(F.Position.X - CX) < 1e-3 and math.abs(F.Position.Y - (LANE_TOP + LOGC.thickness / 2)) < 1e-3)
+end
+-- hazards 2..6: the body's size equals the server's volume at rest within 0.1
+do
+	local ok, why = true, {}
+	for n = 2, 6 do
+		if n ~= 5 then
+			local m
+			for _, d in ipairs(CollectionService:GetTagged("HFB_Hazard")) do if d:GetAttribute("HazardId") == n then m = d end end
+			local body = m and m:FindFirstChild("Body")
+			local v = SH.volumes(n, SH.trackOf(m), if n == 2 then 0.5 else 0)[1]
+			local want = if v.shape == "ball" then Vector3.one * 2 * v.r else Vector3.new(2 * v.ha, 2 * v.hy, 2 * v.hl)
+			if not (body and (body.Size - want).Magnitude <= 0.1) then ok = false; table.insert(why, tostring(n)) end
+		end
+	end
+	check("hazards 2, 3, 4, 6: Body size = the server's volume shape within 0.1 (tiles 6 for hazard 5 as before)", ok, table.concat(why, ","))
+end
 
 -- every id 1..6 has exactly one tagged model with a TrackHome or a pivot, in its own zone's throat
 for id = 1, 6 do
@@ -160,10 +322,7 @@ for _, plot in ipairs(Plots:GetChildren()) do
 			p.Size = Vector3.new(w, h, d)
 			p.CFrame = CFrame.fromMatrix(centre, ex, Vector3.yAxis)
 			p.Color = col
-			p.Material = Enum.Material.SmoothPlastic
-			p.MaterialVariant = VARIANT
-			p.TopSurface = Enum.SurfaceType.Smooth
-			p.BottomSurface = Enum.SurfaceType.Smooth
+			StudLook.apply(p)
 			for k, v in pairs(attrs) do p:SetAttribute(k, v) end
 			p:SetAttribute("BuiltBy", "BuildHazards")
 			p.Parent = plot

@@ -100,7 +100,7 @@ local function build(body: Frame, m)
 	local total = 0
 	for i, o in ipairs(SpinTable.ODDS) do
 		local id = Ids.creature(selected(), o.tier)
-		local col = Kit.Plate(body, { name = "Outcome" .. o.tier, fill = C.tier[o.tier], size = UDim2.fromOffset(cw, colH), position = UDim2.fromOffset((i - 1) * (cw + gap), y), studs = false })
+		local col = Kit.Plate(body, { name = "Outcome" .. o.tier, fill = C.tier[o.tier], size = UDim2.fromOffset(cw, colH), position = UDim2.fromOffset((i - 1) * (cw + gap), y), quiet = true })
 		col.ZIndex = 3
 		if shownResult and shownResult.tier == o.tier and shownResult.zone == selected() then
 			col.Outline.Color = C.flashYellow
@@ -109,7 +109,7 @@ local function build(body: Frame, m)
 		local nm = Kit.Text(col, { name = "Name", text = string.upper(N.creatures[id] or id), size = TY.small, position = UDim2.fromOffset(4, 6), sizeU = UDim2.new(1, -8, 0, 40) })
 		nm.TextWrapped = true
 		nm.ZIndex = 4
-		local chip = Kit.Plate(col, { name = "TierChip", fill = C.ink, size = UDim2.new(1, -12, 0, U.tierChipH or 24), position = UDim2.new(0, 6, 0, 52), studs = false, outline = U.wellOutlinePx })
+		local chip = Kit.Plate(col, { name = "TierChip", fill = C.ink, size = UDim2.new(1, -2, 0, U.tierChipH or 24), position = UDim2.new(0, 1, 0, 52), quiet = true, outline = U.wellOutlinePx }) -- UI look pass: 10 px wider, UNCOMMON fits at the 640x300 floor size
 		chip.ZIndex = 4
 		local ct = Kit.Text(chip, { name = "Tier", text = string.upper(N.tiers[o.tier]), size = TY.small })
 		ct.ZIndex = 5
@@ -132,7 +132,7 @@ local function build(body: Frame, m)
 	else
 		line = N.ui.spin.note
 	end
-	local well = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), studs = false, outline = U.wellOutlinePx })
+	local well = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local nt = Kit.Text(well, { name = "Text", text = line, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0) })
 	nt.TextWrapped = true
@@ -142,7 +142,7 @@ local function build(body: Frame, m)
 	-- 4. tickets, SPIN, the three ticket products: all greyed unless the odds above were listed
 	local sc = ctl()
 	local canTrade = listedOk and sc.available()
-	local tk = Kit.Plate(body, { name = "Tickets", fill = C.shopGold, size = UDim2.fromOffset(140, th), position = UDim2.fromOffset(0, y), studs = false })
+	local tk = Kit.Plate(body, { name = "Tickets", fill = C.shopGold, size = UDim2.fromOffset(140, th), position = UDim2.fromOffset(0, y), quiet = true })
 	tk.ZIndex = 3
 	local tt = Kit.Text(tk, { name = "Text", text = Hud.fill(N.ui.spin.tickets, { n = sc.tickets() }), size = TY.name, color = C.ink, plain = true, sizeU = UDim2.new(1, -8, 1, 0), position = UDim2.fromOffset(4, 0) })
 	tt.ZIndex = 4

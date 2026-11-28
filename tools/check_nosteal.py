@@ -1,0 +1,98 @@
+"""No-stealing scan (M3-F8; gate row G18, `team/requirements/m3-gate.md`).
+
+The manager's feedback of 2026-11-27 (F8): "change to NO STEALING allowed. that includes removing passes shields
+anything like that". This scan proves nothing of stealing, the lock shield or their shop items is left in the code,
+the checks, the tools or the player docs.
+
+Run from anywhere:   python tools/check_nosteal.py      exit 0 = clean, 1 = hits
+
+Scanned: src/, studio/, tools/, docs/, team/test-hooks.md (every text file). Not scanned: team/ history (decisions,
+build-state, verification, requirements, lessons, assets, board), which records what was removed and why.
+
+A hit is a word from WORDS (case-insensitive). ALLOWED lists the few lines that must keep a word, each with its reason;
+PENDING lists lines in files other roles own right now (the Punch scripters' files): they print as PENDING and do not
+fail the scan, so the owner can clear them; the orchestrator re-runs the scan after that wave.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCAN = [ROOT / "src", ROOT / "studio", ROOT / "tools", ROOT / "docs", ROOT / "team" / "test-hooks.md"]
+WORDS = re.compile(
+    r"steal|stole|thief|shield|breaker|iron[_ ]?grip|quick[_ ]?hands|long[_ ]?lock|lockboard|lock board|"
+    r"transfernote|tradingallowed|policytrading|savefailbetween",
+    re.I,
+)
+
+# (path suffix, substring of the line) -> reason
+ALLOWED = [
+    ("src/ServerScriptService/Data/Migrations.lua", "", "the v1 -> v2 step must name the keys it drops"),
+    ("studio/checks/Saving.lua", "transferNote", "phase c loads a pre-removal v1 record (the migration check)"),
+    ("studio/checks/Saving.lua", "shieldReadyAt", "phase c loads a pre-removal v1 record (the migration check)"),
+    ("studio/checks/Saving.lua", "breakerCharges", "phase c loads a pre-removal v1 record (the migration check)"),
+    ("studio/checks/ShopClient.client.lua", "retired shop key is unknown", "asserts the retired keys are gone"),
+    ("studio/checks/Policy.lua", "no trading flag", "asserts the trading flag is gone"),
+    ("tools/blender/make_m2_bosses.py", "shield-shaped chest plate", "a boss model's shape, not the mechanic"),
+    ("tools/check_nosteal.py", "", "this scan"),
+    ("studio/RemoveRetiredPlotParts.lua", "", "removes the retired plot parts from the place"),
+    ("tools/gate_scans.py", "", "the gate's driver runs this scan by name (M3-50)"),
+    ("studio/checks/GateData.lua", "check_nosteal", "the gate row names the scan (M3-50)"),
+    ("studio/checks/GateData.lua", "steal", "the gate row text names the retired mechanic (M3-50)"),
+    ("studio/BuildPlots.lua", "asserts the retired", "the plot check asserts the retired parts and tags are gone (W3 integration)"),
+]
+PENDING = [
+    ("src/ReplicatedStorage/Shared/Net.lua", "Steal.OwnerPunch", "a comment in the Punch family entry (Punch owners)"),
+    ("src/StarterPlayer/StarterPlayerScripts/Controllers/Audio.lua", "thief punch", "comments (huss audio owners)"),
+    ("src/StarterPlayer/StarterPlayerScripts/Controllers/Hold.lua", "Steal punch", "a comment (Hold owners)"),
+]
+
+
+def match(rules, rel, line):
+    for suffix, sub, why in rules:
+        if rel.endswith(suffix) and (sub == "" or sub in line):
+            return why
+    return None
+
+
+def files():
+    for base in SCAN:
+        if base.is_file():
+            yield base
+        elif base.is_dir():
+            for p in sorted(base.rglob("*")):
+                if p.is_file() and p.suffix in (".lua", ".py", ".md", ".json", ".txt"):
+                    yield p
+
+
+def main():
+    hits, allowed, pending, n = [], [], [], 0
+    for p in files():
+        n += 1
+        rel = p.relative_to(ROOT).as_posix()
+        try:
+            text = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if not WORDS.search(line):
+                continue
+            why = match(ALLOWED, rel, line)
+            if why:
+                allowed.append((rel, i, why))
+                continue
+            why = match(PENDING, rel, line)
+            if why:
+                pending.append((rel, i, why, line.strip()[:110]))
+                continue
+            hits.append((rel, i, line.strip()[:140]))
+    for rel, i, why, line in pending:
+        print(f"PENDING {rel}:{i} ({why}): {line}")
+    for rel, i, line in hits:
+        print(f"HIT {rel}:{i}: {line}")
+    print(f"check_nosteal: {n} files, {len(hits)} hits, {len(pending)} pending in other owners' files, {len(allowed)} allowed lines")
+    return 1 if hits else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

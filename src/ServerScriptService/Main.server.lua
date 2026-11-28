@@ -20,7 +20,9 @@ local Data = ServerScriptService:WaitForChild("Data")
 -- Hazards, Base, Income, and later milestones') starts after these, in the order of ORDER_AFTER then by name, so
 -- adding a system needs no edit here unless its order matters.
 local ORDER = { Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems.Punch }
-local ORDER_AFTER = { "Hazards", "Carry", "Base", "Income" }
+-- M3-FC-1 (m3-feedback-contract.md section 6): Boosts first (its pets provider and the Passes hook), then the feedback
+-- systems (stubs until W3/M4 fill them; each has a safe start()). Roam after Zones, Events after Roam.
+local ORDER_AFTER = { "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events" }
 
 local started: { [Instance]: boolean } = {}
 local function startOne(m: Instance)

@@ -1,8 +1,8 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-32 BOSS REVIEW LINE (the manager's ask). STUDIO ONLY: never runs or exists in a live server (the guard script removes it there).
 -- Builds Workspace.ReviewLine: a plain floor away from the play area (z -400, 100 up), CLONES of every Boss_<id> model in zone order,
--- an R15 and an R6 dummy at the end, name plates and "now playing" plates (studs, Ui/WorldLabel), a go pad by the hub spawn and a
--- return pad at the line. Runtime: LocalScript HFB_ReviewLine + ModuleScript HFB_ReviewLineDriver (StarterPlayerScripts, from
+-- an R15 and an R6 dummy at the end, name plates and "now playing" plates (studs, Ui/WorldLabel), a go pad in the hub's front-left corner (hold a prompt) and a
+-- return pad at the line (hold a prompt). Runtime: LocalScript HFB_ReviewLine + ModuleScript HFB_ReviewLineDriver (StarterPlayerScripts, from
 -- studio/review/) loop every boss through its moves and the dummies through the avatar clips, 1 s break between moves; Script
 -- HFB_ReviewLineGuard (ServerScriptService) does the pads in Studio and deletes all of this in a live server.
 -- Re-runnable: rebuilds from the current Boss_* models (run again after the bosses are re-imported / SetupBosses is re-run).
@@ -29,6 +29,9 @@ end
 local Tokens = require(RS.Skins.brickbrawl.Tokens)
 local Names = require(RS.Skins.brickbrawl.Names)
 local C = Tokens.colors
+local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "StudLook" -- the one stud-look helper (studio/lib/StudLook.lua, M3-11)
+	m.Source = game:GetService("HttpService"):GetAsync("http://127.0.0.1:34874/studio/lib/StudLook.lua", true)
+	return require(m) end)()
 local WorldLabel = require(SPS.Ui.WorldLabel)
 
 -- sources: the gameplay bosses on the pads (not clones, not inside the line)
@@ -120,24 +123,28 @@ local line1 = x
 local fx0, fx1, fz0, fz1 = line0 - 20, line1 + 20, Z0 - 25, Z0 + 70
 local floor = Instance.new("Part") floor.Name = "Floor" floor.Anchored = true
 floor.Size = Vector3.new(fx1 - fx0, 2, fz1 - fz0) floor.Position = Vector3.new((fx0 + fx1) / 2, FLOOR_TOP - 1, (fz0 + fz1) / 2)
-floor.Color = C.laneGrey floor.Material = Enum.Material.SmoothPlastic floor.TopSurface = Enum.SurfaceType.Smooth floor.BottomSurface = Enum.SurfaceType.Smooth
-floor.MaterialVariant = Tokens.stud.variantName floor.Parent = root
-local function pad(name, cx, y, z, title)
-	local p = Instance.new("Part") p.Name = name p.Anchored = true p.Size = Vector3.new(8, 0.4, 8) p.Position = Vector3.new(cx, y + 0.2, z)
-	p.Color = C.arrowYellow p.Material = Enum.Material.SmoothPlastic p.TopSurface = Enum.SurfaceType.Smooth p.BottomSurface = Enum.SurfaceType.Smooth p.Parent = root
-	local g = WorldLabel.new({ adornee = p, name = "Sign", studsW = 9, studsH = 2.2, offset = Vector3.new(0, 3, 0) })
+floor.Color = C.laneGrey StudLook.apply(floor) floor.Parent = root
+-- A pad is a 6 x 6 x 0.4 plate with a stud-sized sign and a HOLD ProximityPrompt (no Touched: walking over a pad does nothing; the guard script teleports on Triggered).
+local function pad(name, cx, y, z, title, objectText, actionText)
+	local p = Instance.new("Part") p.Name = name p.Anchored = true p.CanCollide = false p.Size = Vector3.new(6, 0.4, 6) p.Position = Vector3.new(cx, y + 0.2, z)
+	p.Color = C.arrowYellow StudLook.apply(p) p.Parent = root
+	local g = WorldLabel.new({ adornee = p, name = "Sign", studsW = 9, studsH = 2.2, offset = Vector3.new(0, 4, 0) })
 	textLabel(g, "Title", title, C.plateBlue, C.white)
+	local pr = Instance.new("ProximityPrompt") pr.Name = "Prompt" pr.ObjectText = objectText pr.ActionText = actionText
+	pr.HoldDuration = 1.2 pr.MaxActivationDistance = 8 pr.RequiresLineOfSight = false pr.KeyboardKeyCode = Enum.KeyCode.E pr.Parent = p
 	return p
 end
 local mid = (line0 + line1) / 2
 local ls = anchorPart("LineSpawn", CFrame.new(mid - 15, FLOOR_TOP + 0.4, Z0 + 45), Vector3.new(1, 1, 1), root)
-pad("ReturnPad", mid + 15, FLOOR_TOP, Z0 + 45, "Back to the game")
+pad("ReturnPad", mid + 15, FLOOR_TOP, Z0 + 45, "Back to the game", "Back to the game", "Return")
 local sp = workspace:FindFirstChild("SpawnLocation")
 local hx, hy, hz = sp and sp.Position.X or 206, sp and sp.Position.Y or 0, sp and sp.Position.Z or 112
 anchorPart("HomeSpawn", CFrame.new(hx, hy + 1, hz), Vector3.new(1, 1, 1), root)
-local track = workspace:FindFirstChild("Hub") and workspace.Hub:FindFirstChild("Track")
-local trackTop = track and (track.Position.Y + track.Size.Y / 2) or (hy + 0.5)
-pad("GoPad", hx + 12, trackTop, hz, "Boss review line") -- sits on the hub track beside the spawn, opposite faces (no coplanar pair)
+-- The pad to GO to the line: off every walking route, in the hub's front-left corner behind plot 1's back fence (X 18..24, Z 225..231: the floor strip between the
+-- fence line Z 222 and the front-wall blockers from Z 232, clear of the front bushes at X 8..17 and the flowers at X 28; the dead end is reached only by walking past the
+-- fence corner, no route crosses it). It only acts on a held prompt (1.2 s), never on touch. TEAM CALL M3-close-1.
+local GOX, GOZ = 21, 228
+pad("GoPad", GOX, 0, GOZ, "Boss review line", "Boss review line", "Visit")
 
 -- scripts
 local function mkScript(cls, name, file, parent)
@@ -158,9 +165,13 @@ root.Parent = workspace
 -- checks
 check("review line root is a Persistent Model (M2-34)", root:IsA("Model") and root.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)
 check("floor clear of the play area", fz1 < 0 and floor.Position.Y > 50)
-local ov = workspace:GetPartBoundsInBox(CFrame.new(hx + 12, trackTop + 1.5, hz), Vector3.new(8, 2, 8))
-local others = 0 for _, p in ipairs(ov) do if not p:IsDescendantOf(root) and p ~= workspace.Terrain then if not (p.Name == "Track" and p.Parent == workspace.Hub) then others += 1 end end end
-check("go pad overlaps nothing in the hub", others == 0, others .. " parts overlap")
+local ov = workspace:GetPartBoundsInBox(CFrame.new(GOX, 1.5, GOZ), Vector3.new(6, 2, 6))
+local others = 0 for _, p in ipairs(ov) do if not p:IsDescendantOf(root) and p ~= workspace.Terrain then others += 1 end end
+check("go pad overlaps nothing in the hub (box 6 x 2 x 6 above the pad)", others == 0, others .. " parts overlap")
+local route = 0 -- no walking route: the track X 188..224, the footpaths, the plot driveways and the spawn are all far from X 18..24 Z 225..231
+for _, p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(GOX, 3, GOZ), Vector3.new(14, 6, 14))) do if p.Name:match("^Path") or p.Name == "Track" or p.Name == "Driveway" then route += 1 end end
+check("go pad is on no footpath, track or driveway", route == 0, route .. " found")
+check("go pad has a hold prompt (>= 1 s), no Touched hook in the guard", root.GoPad:FindFirstChildOfClass("ProximityPrompt") ~= nil and root.GoPad.Prompt.HoldDuration >= 1 and root.ReturnPad:FindFirstChildOfClass("ProximityPrompt") ~= nil)
 for _, s in ipairs(slots) do
 	local cf, sz = s.m:GetBoundingBox()
 	check(s.name .. " feet on floor", math.abs((cf.Y - sz.Y / 2) - FLOOR_TOP) < 0.1, ("%.3f"):format(cf.Y - sz.Y / 2 - FLOOR_TOP))

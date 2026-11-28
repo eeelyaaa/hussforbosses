@@ -21,12 +21,17 @@
 -- blendIn: seconds a loop eases in from nothing (so starting a guard does not pop).
 -- perfectScale: p and r are multiplied by this when play is given opts.perfect.
 -- flashAt: seconds at which the whole boss flashes white for 0.05 s. impactAt: seconds at which onImpact fires.
+-- strike: the group that lands the blow (attack, lastHeart). beatsAt: seconds of authored ground or tail slams inside a move
+-- (pad2); each fires onMove "beat". Eases: Quad (out), QuadIn, Sine (in and out), Back, Linear.
 local Moves = {}
 
-Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "lastHeart", "gloat", "defeat", "halfIdle", "carryRock" }
+Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "lastHeart", "gloat", "defeat", "halfIdle", "carryRock",
+	-- M3-F2-1 / F3-1: the walk loop, the four pad extras, the two pad reactions (`cheer` is the set's `gloat`) and the enrage roar
+	"walk", "pad1", "pad2", "pad3", "pad4", "notice", "cheer", "enrageRoar" }
 -- Upper (the rearing swayer's upper body), TailA and TailB (the tailed striker's tail) are M2's; a boss without a group
 -- skips it. All joints hang off Body (B11), so a group riding another is made flat in Moves/_lib.lua.
-Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB" }
+-- LegL and LegR are optional (M3-F2-1): a boss with separate leg groups gets leg swing keys; none of the built six has them.
+Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR" }
 -- The brief's lengths (style guide section 5); loops have no brief length.
 Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45, lastHeart = 1.0, gloat = 0.35, defeat = 0.8 }
 
@@ -58,6 +63,12 @@ function Moves.get(bodyType: number, creatureId: string?)
 	return set
 end
 
+-- The group that lands the blow of an attack move (the move's `strike` field; default FistR). BossFx finds the Part by name.
+function Moves.strikeOf(bodyType: number, creatureId: string?, name: string): string
+	local mv = Moves.resolve(bodyType, creatureId, name)
+	return (mv and mv.strike) or "FistR"
+end
+
 function Moves.sig(creatureId: string)
 	local folder = script:FindFirstChild("sig")
 	local m = folder and creatureId and folder:FindFirstChild(creatureId)
@@ -73,7 +84,8 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 	return set and set[name] or nil
 end
 
-local EASES = { Quad = true, Back = true, Sine = true }
+-- Quad eases out, QuadIn eases in (a landing), Sine eases in and out, Back overshoots, Linear is for sampled curves.
+local EASES = { Quad = true, QuadIn = true, Back = true, Sine = true, Linear = true }
 
 local function vec3ok(v, what, out)
 	if type(v) ~= "table" or type(v[1]) ~= "number" or type(v[2]) ~= "number" or type(v[3]) ~= "number" then

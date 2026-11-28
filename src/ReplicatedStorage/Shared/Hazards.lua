@@ -302,9 +302,11 @@ function Hazards.nearest(id: number, track: Track, rootPos: Vector3, t: number):
 end
 
 -- Does hazard `id` hit a character whose root is at rootPos, at time t? Tolerance in the player's favour. Pure.
-function Hazards.hitsId(id: number, track: Track, rootPos: Vector3, t: number): (boolean, Volume?)
+-- tolerance: studs (M3-F6-1: the server passes Config.Hazards.toleranceFor(the player's carry speed)); default
+-- Config.Hazards.HAZARD_TOLERANCE.
+function Hazards.hitsId(id: number, track: Track, rootPos: Vector3, t: number, tolerance: number?): (boolean, Volume?)
 	local v, gap = Hazards.nearest(id, track, rootPos, t)
-	return gap < -Config.Hazards.HAZARD_TOLERANCE, v
+	return gap < -(tolerance or Config.Hazards.HAZARD_TOLERANCE), v
 end
 
 -- Half the along-lane depth of the band hazard `id` ever sweeps (for the strip test and the check). Pure.

@@ -25,13 +25,13 @@ local function strike(windup, endT)
 	return keys
 end
 
-local attack = { length = 0.45, impactAt = 0.21, haloFlashAt = 0.04, keys = Lib.sorted(strike(0.15, 0.45)) }
+local attack = { length = 0.45, impactAt = 0.21, strike = "FistR", haloFlashAt = 0.04, keys = Lib.sorted(strike(0.15, 0.45)) }
 
 local lastKeys = strike(0.2, 0.65)
 for _, k in ipairs(Biped.gloatKeys(0.65)) do
 	table.insert(lastKeys, k)
 end
-local lastHeart = { length = 1.0, impactAt = 0.26, haloFlashAt = 0.05, keys = Lib.sorted(lastKeys) }
+local lastHeart = { length = 1.0, impactAt = 0.26, strike = "FistR", haloFlashAt = 0.05, keys = Lib.sorted(lastKeys) }
 
 local base = Biped.build(geo, { orbit = "Sig" })
 

@@ -11,3 +11,8 @@ tools/audio/out/
 *.rbxlx.lock
 .DS_Store
 Thumbs.db
+
+# M4 audio: renders are regenerable (tools/audio/m4_build.py); the upload set is assets-src/audio/m4/final/
+assets-src/audio/m4/candidates/
+assets-src/audio/m4/music_raw/
+assets-src/audio/m4/_raw/

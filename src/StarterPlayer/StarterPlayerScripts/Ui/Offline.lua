@@ -33,7 +33,7 @@ end
 
 local function build(body: Frame)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-	local well = Kit.Plate(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, 110), studs = false, outline = U.wellOutlinePx })
+	local well = Kit.Plate(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, 110), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local icon = Kit.Icon(well, "cash", { size = 64, position = UDim2.new(0, 14, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.cashGreen })
 	icon.ZIndex = 4

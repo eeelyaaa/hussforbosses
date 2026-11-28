@@ -32,6 +32,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Skin = require(Shared.Skin)
 local Clock = require(script.Parent.Clock)
 local BossVisuals = require(script.Parent.BossVisuals)
+local PlacedLod = require(script.Parent.PlacedLod)
 local Input = require(script.Parent.Input)
 local Kit = require(script.Parent.Parent.Ui.Kit)
 local WorldLabel = require(script.Parent.Parent.Ui.WorldLabel)
@@ -124,6 +125,7 @@ local function removePlaced(key: string)
 		if moves and v.model.Parent then
 			call(moves, "stop", v.model)
 		end
+		PlacedLod.remove(v.model)
 		v.model:Destroy()
 		placed[key] = nil
 	end
@@ -139,8 +141,21 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 	if not model then
 		return
 	end
+	-- M4-F10-3 (applied at M4 integration): a placed Titan keeps its tint and the modest placed aura; its size stays the plot's
+	if data.variant == "titan" then
+		model:SetAttribute("Variant", "titan")
+		local okF, Fx = pcall(require, script.Parent.BossFx)
+		if okF and type(Fx) == "table" and type(Fx.add) == "function" then
+			pcall(Fx.add, model)
+		end
+	end
 	local rest = standOn(spot, partOf(plotId, "CashPad_", i))
 	placed[key] = { model = model, uid = data.uid }
+	-- the draw budget (M3-50): the player's own plot in full, the others by distance and count (Config.Perf.PLACED)
+	PlacedLod.add(model, function()
+		local pl = plots[plotId]
+		return pl ~= nil and pl.owner == Players.LocalPlayer.UserId
+	end)
 	if not landing then
 		model:PivotTo(rest)
 		call(moves, "loop", model, "halfIdle")

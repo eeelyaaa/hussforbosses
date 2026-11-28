@@ -4,6 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- Builds the HUD and the wave C screens (shop, Lucky Spin, Starter Pack offer, the bag panel's Perfect Auto Punch row) into StarterGui at five
 -- viewports, drives each with the contract's payloads through the modules' own handlers (Shop.onState / onQuotes / onProfile, Spin.onResult,
 -- StarterOffer.onOffer: no remote, no hook, no purchase), reads layout back in screen px.
+-- M3-33: every surface in the shop, spin and offer carries the stud tile (strictStuds below, wells and chips included); the Pets card replaces the three pet passes.
 -- On-screen mode: set workspace attribute ScreensCShow to
 --   shop | shopNoAuto | shopRestricted | spin | spinNone | spinResult | spinRestricted | starter | bag | bagNoAuto
 -- (and ScreensCVp to phone | small | tablet | desktop | desktop2); the run builds that one screen, LEAVES it in StarterGui for a look, and clears
@@ -67,10 +68,38 @@ local function shown(o, stop)
 	return true
 end
 
+-- M3-33: no flat surface (manager 2026-11-26). Stricter than Kit.studAudit: wells, chips, tags and glyph plates count too. Every Frame / TextButton with an ink
+-- UIStroke, 20 px or more both ways, must hold a "Studs" child; only the kit's lips, hit areas and dims are exempt. Returns checked, flat (names).
+local function strictStuds(container)
+	local checked, flat = 0, {}
+	for _, d in ipairs(container:GetDescendants()) do
+		if (d:IsA("Frame") or d:IsA("TextButton")) and d:FindFirstChildWhichIsA("UIStroke") and d.AbsoluteSize.X >= 20 and d.AbsoluteSize.Y >= 20
+			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" then
+			checked += 1
+			if not d:FindFirstChild("Studs") then
+				table.insert(flat, d:GetFullName())
+			end
+		end
+	end
+	return checked, flat
+end
+local studTotal, studOk = 0, 0
+local function studCheck(tag, container)
+	local n, flat = strictStuds(container)
+	studTotal += n
+	studOk += n - #flat
+	check(n > 0 and #flat == 0, tag .. ": every surface carries the stud tile (" .. (n - #flat) .. " of " .. n .. ")", flat[1])
+	local k = Kit.studAudit(container)
+	check(#k.flat == 0, tag .. ": Kit.studAudit finds no flat surface", k.flat[1])
+end
+
 local smallest = math.huge
 -- every shown label under `container`: text >= 13 px on screen, fits its box, inside its parent (cards and wells), every shown button >= 43.5 px.
 -- Content inside the scrolling list is checked against its own card, not the screen (the list scrolls).
-local function audit(tag, root, container, touch)
+local function audit(tag, root, container, touch, noStuds)
+	if not noStuds then
+		studCheck(tag, container)
+	end
 	for _, o in ipairs(container:GetDescendants()) do
 		if o:IsA("TextLabel") and o.Text ~= "" and shown(o, root) then
 			local px = o.TextSize * Kit.scale()
@@ -156,18 +185,17 @@ local QUOTES = { packs = {
 	product_cash_huge = { amount = 216000, quoteKey = "q4", expiresAt = workspace:GetServerTimeNow() + 300 },
 } }
 local function state(passes, restricted, starterGiven)
-	return { passes = passes, policy = { randomItemsRestricted = restricted, tradingAllowed = true }, starterPackGiven = starterGiven or false, promptOpen = false }
+	return { passes = passes, policy = { randomItemsRestricted = restricted }, starterPackGiven = starterGiven or false, promptOpen = false }
 end
 local function drive(show)
 	Shop.setPlot(nil)
-	Shop.onShieldState({ plotId = 3, state = "ready" })
 	ShopCtl._onQuotes(QUOTES)
 	local owned = { pass_auto_punch = true, pass_2x_power = true }
 	if show == "shopNoAuto" or show == "bagNoAuto" then
 		owned = { pass_2x_power = true }
 	end
 	ST(state(owned, show == "shopRestricted" or show == "spinRestricted"))
-	PR({ boughtCash = 5000, spinTickets = if show == "spinNone" then 0 else 2, breakerCharges = 0, zonesBeaten = if show == "spinNone" then {} else { 1, 2 } })
+	PR({ boughtCash = 5000, spinTickets = if show == "spinNone" then 0 else 2, zonesBeaten = if show == "spinNone" then {} else { 1, 2 } })
 	if show == "shop" or show == "shopNoAuto" or show == "shopRestricted" then
 		ShopCtl.open()
 	elseif show == "spin" or show == "spinNone" or show == "spinResult" or show == "spinRestricted" then
@@ -196,10 +224,19 @@ if type(show) == "string" and show ~= "" then
 	print(("ScreensC: left %s on screen at %s (run again with neither attribute set to remove it)"):format(show, v.name))
 else
 	local ok, err = pcall(function()
+		-- 2x Power, 2x Cash and Fast Carry are sold as pets now (Ui/Pets): the shop has the Pets card instead of those three cards
+		local PET_PASSES = { "pass_2x_power", "pass_2x_cash", "pass_fast_carry" }
+		for _, k in ipairs(Ids.PET_PASSES_NEW) do table.insert(PET_PASSES, k) end -- W3: the four new pet passes are in Ids.PASSES; sold on the Pets screen
 		local EXPECT_CARDS = {}
 		for _, k in ipairs(Ids.SHOP_KEYS) do
-			if not table.find(Ids.SPIN_PRODUCTS, k) then
+			if not table.find(Ids.SPIN_PRODUCTS, k) and not table.find(PET_PASSES, k) then
 				EXPECT_CARDS[k] = true
+			end
+		end
+		EXPECT_CARDS.pets_card = true
+		local function noPetPassCards(keys, tag)
+			for _, k in ipairs(PET_PASSES) do
+				check(keys[k] == nil, tag .. ": no card for " .. k .. " (a pet, not listed twice)")
 			end
 		end
 		local function cardKeys(frame)
@@ -226,7 +263,7 @@ else
 				task.wait()
 				local f0 = modalFrame("Shop")
 				local k0, n0 = cardKeys(f0)
-				check(k0.spin_card == nil and n0 == 15, tag .. ": before State: no Spin card (15 cards, no Perfect)", n0)
+				check(k0.spin_card == nil and n0 == 8, tag .. ": before State: no Spin card (8 cards: Auto Punch, Extra Spots, Starter Pack, Pets, 4 packs)", n0)
 				local w0 = {}
 				for _, o in ipairs(f0:GetDescendants()) do
 					if o:IsA("TextLabel") then table.insert(w0, string.lower(o.Text)) end
@@ -243,7 +280,7 @@ else
 			Shop.setPlot(nil)
 			ShopCtl._onQuotes(QUOTES)
 			ST(state({ pass_auto_punch = true, pass_2x_power = true }, false))
-			PR({ boughtCash = 5000, spinTickets = 2, breakerCharges = 0, zonesBeaten = { 1, 2 } })
+			PR({ boughtCash = 5000, spinTickets = 2, zonesBeaten = { 1, 2 } })
 			check(Hud.layer() ~= nil and root:FindFirstChild("Tiles") and root.Tiles:FindFirstChild("Tile_shop") ~= nil, tag .. ": SHOP tile in the tile row")
 			ShopCtl.open()
 			task.wait()
@@ -251,20 +288,23 @@ else
 			check(f ~= nil and Shop.isOpen(), tag .. ": shop opens")
 			if f then
 				local keys, n = cardKeys(f)
-				check(n == 17, tag .. ": 17 cards (16 products + the Lucky Spin card), Auto Punch owner", n)
+				check(n == 10, tag .. ": 10 cards (4 passes with Perfect + the Pets card + 4 packs + the Lucky Spin card), Auto Punch owner", n)
+				noPetPassCards(keys, tag)
+				check(keys.pets_card ~= nil and btnText(keys.pets_card, "Buy") == "SEE THE PETS" and not disabled(keys.pets_card, "Buy"), tag .. ": the Pets card opens the Pets screen (SEE THE PETS, enabled)", btnText(keys.pets_card, "Buy"))
+				check(keys.pets_card.Title.Text == "PETS", tag .. ": Pets card title")
+				check(#f:GetDescendants() > 0 and print(("ScreensC: %s shop instances %d"):format(tag, #f:GetDescendants())) == nil, tag .. ": shop instance count measured")
 				for k in pairs(EXPECT_CARDS) do
 					check(keys[k] ~= nil, tag .. ": card for " .. k)
 				end
 				check(keys.spin_card ~= nil, tag .. ": Lucky Spin card shown (not restricted)")
 				check(f:FindFirstChild("BoughtCash", true) ~= nil, tag .. ": the bought-cash well")
 				check(f:FindFirstChild("BoughtCash", true).Value.Text == "$5,000", tag .. ": bought cash $5,000", f:FindFirstChild("BoughtCash", true).Value.Text)
-				-- the three spin products complete the 19: their buttons are on the Spin screen (below)
+				-- the three spin products complete the 14: their buttons are on the Spin screen (below)
 				local function cb(k) return btnText(keys[k], "Buy") end
 				local function cdis(k) return disabled(keys[k], "Buy") end
 				check(cb("pass_auto_punch") == "OWNED" and cdis("pass_auto_punch"), tag .. ": Auto Punch OWNED, greyed", cb("pass_auto_punch"))
-				check(cb("pass_2x_power") == "OWNED" and cdis("pass_2x_power"), tag .. ": 2x Power OWNED")
 				check(cb("pass_perfect_auto_punch") == "R$ 399" and not cdis("pass_perfect_auto_punch"), tag .. ": Perfect Auto Punch R$ 399 for an Auto Punch owner", cb("pass_perfect_auto_punch"))
-				local want = { pass_2x_cash = 349, pass_fast_carry = 149, pass_extra_spots = 249, pass_starter_pack = 99, pass_long_lock = 199, pass_quick_hands = 199, pass_iron_grip = 299, product_instant_shield = 19 }
+				local want = { pass_extra_spots = 249, pass_starter_pack = 99 }
 				for k, p in pairs(want) do
 					check(cb(k) == "R$ " .. p and not cdis(k), tag .. ": " .. k .. " R$ " .. p, cb(k))
 				end
@@ -272,10 +312,9 @@ else
 				check(cb("product_cash_medium") == "$18K  R$ 79", tag .. ": medium pack", cb("product_cash_medium"))
 				check(cb("product_cash_large") == "$72K  R$ 199", tag .. ": large pack", cb("product_cash_large"))
 				check(cb("product_cash_huge") == "$216K  R$ 399", tag .. ": huge pack", cb("product_cash_huge"))
-				check(cb("product_shield_breaker") == "BUY AT A SHIELD" and cdis("product_shield_breaker"), tag .. ": Shield Breaker explained, bought at a shield")
 				check(cb("spin_card") == "SEE THE ODDS" and not cdis("spin_card"), tag .. ": Lucky Spin card SEE THE ODDS")
 				-- text from the skin: titles
-				check(keys.pass_2x_power.Title.Text == "2X POWER" and keys.product_cash_medium.Title.Text == "MEDIUM CASH PACK", tag .. ": card titles from the skin")
+				check(keys.pass_extra_spots.Title.Text == "EXTRA SPOTS" and keys.product_cash_medium.Title.Text == "MEDIUM CASH PACK", tag .. ": card titles from the skin", keys.pass_extra_spots.Title.Text)
 				check(keys.pass_starter_pack.DescWell.Desc.Text == "$5,000 and a Headbutt Ram. Kept through rebirth.", tag .. ": Starter Pack text")
 				-- the list scrolls and ends inside its canvas
 				local sc = f:FindFirstChild("Scroll", true)
@@ -296,22 +335,6 @@ else
 				local k2 = cardKeys(f2)
 				check(btnText(k2.product_cash_small, "Buy") == "..." and disabled(k2.product_cash_small, "Buy"), tag .. ": no live quote: greyed, no amount")
 				ShopCtl._onQuotes(QUOTES)
-				-- an own shield up greys Instant Shield
-				Shop.setPlot(3)
-				Shop.onShieldState({ plotId = 3, state = "up", endsAt = workspace:GetServerTimeNow() + 40, breakable = true })
-				task.wait()
-				k2 = cardKeys(modalFrame("Shop"))
-				check(btnText(k2.product_instant_shield, "Buy") == "SHIELD IS UP" and disabled(k2.product_instant_shield, "Buy"), tag .. ": Instant Shield greyed 'Shield is up'")
-				Shop.onShieldState({ plotId = 3, state = "cooldown", readyAt = workspace:GetServerTimeNow() + 40 })
-				task.wait()
-				k2 = cardKeys(modalFrame("Shop"))
-				check(btnText(k2.product_instant_shield, "Buy") == "R$ 19", tag .. ": Instant Shield buyable again with the shield down")
-				-- a stored Shield Breaker charge is told
-				PR({ breakerCharges = 2 })
-				task.wait()
-				k2 = cardKeys(modalFrame("Shop"))
-				check(k2.product_shield_breaker.DescWell.Desc.Text:find("You have 2 stored.", 1, true) ~= nil, tag .. ": stored Shield Breaker charges shown")
-				PR({ breakerCharges = 0 })
 			end
 
 			-- no Auto Punch: no Perfect card
@@ -319,7 +342,7 @@ else
 			task.wait()
 			do
 				local keys, n = cardKeys(modalFrame("Shop"))
-				check(keys.pass_perfect_auto_punch == nil and n == 16, tag .. ": no Perfect Auto Punch card without Auto Punch", n)
+				check(keys.pass_perfect_auto_punch == nil and n == 9, tag .. ": no Perfect Auto Punch card without Auto Punch", n)
 				check(btnText(keys.pass_auto_punch, "Buy") == "R$ 249" and not disabled(keys.pass_auto_punch, "Buy"), tag .. ": Auto Punch buyable when not owned")
 			end
 			-- Perfect owned: it shows OWNED
@@ -345,7 +368,7 @@ else
 			task.wait()
 			local fr = modalFrame("Shop")
 			local after, na = cardKeys(fr)
-			check(after.spin_card == nil and na == 16, tag .. ": restricted: no Spin card", na)
+			check(after.spin_card == nil and na == 9 and after.pets_card ~= nil, tag .. ": restricted: no Spin card (9 cards, the Pets card stays)", na)
 			for k in pairs(before) do
 				if k ~= "spin_card" then
 					check(after[k] ~= nil, tag .. ": restricted: card kept " .. k)
@@ -406,7 +429,7 @@ else
 				check(body.Tickets.Text.Text == "TICKETS 2", tag .. ": tickets owned", body.Tickets.Text.Text)
 				check(not disabled(sf, "Zone1") and not disabled(sf, "Zone2") and disabled(sf, "Zone3") and disabled(sf, "Zone6"), tag .. ": zones beaten are pressable, the rest greyed")
 				check(body.Note.Text.Text == "Every spin gives one of these six bosses. The odds never change.", tag .. ": the note", body.Note.Text.Text)
-				-- all 19 products are reachable: 16 shop cards + the 3 ticket products above
+				-- all 14 products are reachable: 11 shop cards + the 3 ticket products above
 				local pr = rect(root, sf.Panel)
 				check(pr.x0 >= -0.5 and pr.y0 >= -0.5 and pr.x1 <= rr.x1 + 0.5 and pr.y1 <= rr.y1 + 0.5, tag .. ": spin panel inside the screen", fmt(pr))
 				audit(tag .. " spin", root, sf, touch)
@@ -484,7 +507,16 @@ else
 			check(not StarterOffer.isOpen(), tag .. ": the offer waits for the shop to close")
 			ShopCtl.close()
 			task.wait(1.3)
-			check(StarterOffer.isOpen(), tag .. ": the offer appears after the screens close (controller -> Ui/StarterOffer.show)")
+			local function offerWhy() -- what holds the offer back (M4 integration: the row printed no detail)
+				local mods = {}
+				local layer = Hud.layer()
+				for _, c in ipairs(layer and layer:GetChildren() or {}) do
+					if string.sub(c.Name, 1, 6) == "Modal_" then table.insert(mods, c.Name) end
+				end
+				local okA, ask = pcall(ShopCtl.canAsk)
+				return ("shopOpen=%s canAsk=%s fight=%s modals=%s"):format(tostring(ShopCtl.isOpen()), tostring(okA and ask), tostring(Hud.fightShowing()), table.concat(mods, ","))
+			end
+			check(StarterOffer.isOpen(), tag .. ": the offer appears after the screens close (controller -> Ui/StarterOffer.show)", offerWhy())
 			local of = modalFrame("StarterOffer")
 			check(of ~= nil and StarterOffer.isOpen(), tag .. ": the offer shows")
 			if of then
@@ -529,7 +561,7 @@ else
 				ShopCtl._onGrant({ key = "pass_2x_cash", ok = false, reason = "needAuto" })
 				task.wait()
 				check(toasts() == n0 + 1, tag .. ": a refused purchase gives one toast", toasts() - n0)
-				for _, r in ipairs({ "cancelled", "stale", "busy", "owned", "restricted", "needAuto", "state", "shieldUp", "unknown" }) do
+				for _, r in ipairs({ "cancelled", "stale", "busy", "owned", "restricted", "needAuto", "state", "unknown" }) do
 					check(N.ui.reasons[r] ~= nil, tag .. ": Names.ui.reasons." .. r)
 				end
 			end
@@ -555,7 +587,7 @@ else
 			if rows[4] then
 				check(rows[4].Title.Text == N.ui.bag.perfect, tag .. ": Perfect row title")
 				check(rows[4].Right.Buy.Face.Label.Text == "R$ 399", tag .. ": Perfect row shows R$ 399", rows[4].Right.Buy.Face.Label.Text)
-				audit(tag .. " bag perfect row", root, rows[4], touch)
+				audit(tag .. " bag perfect row", root, rows[4], touch, true) -- the bag is M3-31's
 			end
 			BagPanel.close()
 			BagPanel.onState({ autoOwned = false, perfectOwned = false })
@@ -570,12 +602,12 @@ else
 			ShopCtl._onQuotes(QUOTES)
 			-- Config.Shop.PRICES wins over the skin's fallback
 			local had = Config.Shop.PRICES
-			Config.Shop.PRICES = { pass_2x_power = 111 }
+			Config.Shop.PRICES = { pass_extra_spots = 111 }
 			ShopCtl.open()
 			task.wait()
 			local keys = cardKeys(modalFrame("Shop"))
-			check(btnText(keys.pass_2x_power, "Buy") == "R$ 111", "Config.Shop.PRICES wins over the skin's price", btnText(keys.pass_2x_power, "Buy"))
-			check(btnText(keys.pass_fast_carry, "Buy") == "R$ 149", "a price missing from Config.Shop.PRICES falls back to the skin")
+			check(btnText(keys.pass_extra_spots, "Buy") == "R$ 111", "Config.Shop.PRICES wins over the skin's price", btnText(keys.pass_extra_spots, "Buy"))
+			check(btnText(keys.pass_starter_pack, "Buy") == "R$ 99", "a price missing from Config.Shop.PRICES falls back to the skin")
 			Config.Shop.PRICES = had
 			ShopCtl.close()
 			-- both skins have the same keys in every new table
@@ -596,13 +628,14 @@ else
 			end
 			-- every shop key has a price and a description
 			for k in pairs(EXPECT_CARDS) do
-				check(N.ui.prices[k] ~= nil, "price for " .. k)
+				-- the Pets card opens the Pets screen (a link, no price of its own; each pet's pass price is the Pets screen's): W3
+				if k ~= "pets_card" then check(N.ui.prices[k] ~= nil, "price for " .. k) end
 				check(N.ui.shop.desc[k] ~= nil, "description for " .. k)
 			end
 			for _, k in ipairs(Ids.SPIN_PRODUCTS) do
 				check(N.ui.prices[k] ~= nil, "price for " .. k)
 			end
-			check(N.ui.shop.desc.spin_card ~= nil, "description for the Spin card")
+			check(N.ui.shop.desc.spin_card ~= nil and N.ui.shop.desc.pets_card ~= nil and N.ui.shop.petsTitle ~= nil and N.ui.shop.seePets ~= nil, "description, title and button text for the Spin and Pets cards")
 			-- no urgent, discount or countdown wording anywhere in the new text
 			local function walk(t, out)
 				for _, v in pairs(t) do
@@ -625,13 +658,16 @@ else
 			for _, name in ipairs({ "Shop", "Spin", "StarterOffer" }) do
 				check(not src(name):find("PromptProductPurchase") and not src(name):find("PromptGamePassPurchase"), "Ui/" .. name .. " never prompts a purchase itself")
 			end
+			-- the Pets entry calls Pets.open (guarded); the repo scan covers the removed items; the shop has exactly the 14 keys of Ids
+			check(src("Shop"):find("Pets.open()", 1, true) ~= nil and src("Shop"):find("pets_card", 1, true) ~= nil, "Ui/Shop: the Pets entry calls Pets.open()")
+			check(#Ids.SHOP_KEYS == 18, "Ids.SHOP_KEYS has 18 keys (11 passes incl. the 4 pet passes, W3; 7 products)", #Ids.SHOP_KEYS)
 			check(src("Spin"):find("SpinTable.ODDS", 1, true) ~= nil, "Ui/Spin reads the one odds table (Shared/SpinTable)")
 			check(not src("Spin"):find("percent%s*=%s*%d"), "Ui/Spin holds no odds number of its own")
 			for _, name in ipairs({ "Shop", "Spin", "StarterOffer" }) do
 				check(not src(name):find("FireServer"), "Ui/" .. name .. " sends no remote itself (the controllers do)")
 			end
 		end
-		print(("ScreensC: smallest text on screen %.1f px"):format(smallest))
+		print(("ScreensC: smallest text on screen %.1f px; stud tile on %d of %d surfaces"):format(smallest, studOk, studTotal))
 	end)
 	if not ok then
 		failed += 1

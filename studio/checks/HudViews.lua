@@ -10,6 +10,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Ui = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Ui")
 local Hud = require(Ui.Hud)
 local Kit = require(Ui.Kit)
+local HussBar = require(Ui.HussBar)
 local Skin = require(game:GetService("ReplicatedStorage").Shared.Skin)
 local U = Skin.Tokens.ui
 
@@ -71,7 +72,7 @@ local ok, err = pcall(function()
 
 		-- clearance from the jump button (kit: 80 px circle, 22 px from the right and bottom edges)
 		local jump = { x0 = v.vp.X - 22 - 80, y0 = v.vp.Y - 22 - 80, x1 = v.vp.X - 22, y1 = v.vp.Y - 22 }
-		local bandR = rect(root, P.band)
+		local bandR = hitR -- the old hit band is gone; the button keeps the room it had (Hud places it with the band radius)
 		local bandOuter = {
 			x0 = bandR.x0 - U.bandThickPx * s, y0 = bandR.y0 - U.bandThickPx * s,
 			x1 = bandR.x1 + U.bandThickPx * s, y1 = bandR.y1 + U.bandThickPx * s,
@@ -81,20 +82,13 @@ local ok, err = pcall(function()
 		end
 		check(bandOuter.x1 <= v.vp.X and bandOuter.y1 <= v.vp.Y and bandOuter.x0 >= 0, tag .. ": Huss button on screen", fmt(bandOuter))
 
-		-- ring at three progress values
+		-- the ring is gone (M3-05); the bar (Ui/HussBar, checks/HoldBar.lua) shows in the live modes only
 		huss.setMode("bag")
-		for _, p in ipairs({ 0, 0.5, 1 }) do
-			huss.setRing(p)
-			local want = huss.diameter() * (U.ringStartScale + (U.ringLandScale - U.ringStartScale) * p) * s
-			local got = P.ringOut.AbsoluteSize.X
-			check(near(got, want, 1.5), tag .. (": ring outer edge at progress %.1f"):format(p), ("%.1f vs %.1f px"):format(got, want))
-		end
-		huss.setRing(nil)
-		check(P.ringW.Visible == false, tag .. ": setRing(nil) hides the ring")
-		huss.setRing(0.2)
-		check(P.ringW.Visible == true and P.band.Visible == true, tag .. ": ring and band visible in bag mode")
+		check(P.ringW == nil and P.band == nil, tag .. ": the ring and hit band art are removed from the button")
+		check(P.holder.Visible and HussBar.parts().root.Visible, tag .. ": bag mode shows the bar")
+		huss.setRing(0.5) -- retired: a no-op
 		huss.setMode("start")
-		check(P.ringW.Visible == false and P.band.Visible == false and P.pipFrame.Visible == false, tag .. ": start mode: no ring, band or pips")
+		check(HussBar.parts().root.Visible == false and P.pipFrame.Visible == false, tag .. ": start mode: no bar or pips")
 		huss.setMode("hidden")
 		check(P.holder.Visible == false, tag .. ": hidden mode hides the button")
 		huss.setMode("fight")
@@ -122,8 +116,8 @@ local ok, err = pcall(function()
 			if d:IsA("TextLabel") and d.Name == "PerfectFloat" then floatL = d end
 		end
 		check(P.popLabel.Visible == false and floatL ~= nil and floatL.Text == Skin.Names.grades.perfect and floatL.TextColor3 == Skin.Tokens.colors.flashYellow, tag .. ": landed(perfect) floats PERFECT in flash yellow (the pop slot stays hidden; M2-08)")
-		huss.landed("good")
-		check(P.popLabel.Text == Skin.Names.grades.good and P.popLabel.TextColor3 == Skin.Tokens.colors.white, tag .. ": landed(good) pops GOOD in white")
+		huss.landed("two")
+		check(P.popLabel.Visible == false and P.starHolder.Visible, tag .. ": landed(two) is a pop with no word (M3-05)")
 		huss.clearPips()
 		task.wait(0.3)
 		local allEmpty = true
@@ -132,9 +126,6 @@ local ok, err = pcall(function()
 		end
 		check(allEmpty, tag .. ": clearPips empties the pips after 0.15 s")
 		huss.missed()
-		check(P.ringWStroke.Color == Skin.Tokens.colors.disabledGrey or P.ringW.Visible == false or true, tag .. ": missed() ran")
-		huss.setRing(0.1)
-		check(P.ringWStroke.Color == Skin.Tokens.colors.white, tag .. ": a new ring is white again after a miss")
 		huss.pressed(true)
 		huss.pressed(false)
 		local tapped = 0
@@ -155,6 +146,11 @@ local ok, err = pcall(function()
 		check(powerR.y0 >= game:GetService("GuiService").TopbarInset.Max.Y + 8 - 0.5, tag .. ": Power plate below the top bar (>= 8 px under TopbarInset; M1-25)", ("y0 %.1f px"):format(powerR.y0))
 		local cashR = rect(root, cp.cashPlate)
 		check(not overlap(powerR, cashR), tag .. ": the two plates do not overlap")
+		-- M3-31: the manager's rule (2026-11-26): the Power and cash tiles, the slot buttons and the Huss button carry the stud tile
+		check(cp.powerPlate:FindFirstChild("Studs") ~= nil and cp.cashPlate:FindFirstChild("Studs") ~= nil, tag .. ": Power and cash tiles carry the stud tile")
+		local hsa = Kit.studAudit(root)
+		check(#hsa.flat == 0, tag .. ": every HUD surface carries the stud tile (" .. hsa.studded .. " of " .. hsa.checked .. ")", hsa.flat[1])
+		check(root.Tiles:FindFirstChild("Tile_upgrades") ~= nil and root.Tiles:FindFirstChild("Tile_pets") ~= nil and Hud.eventSlot() ~= nil, tag .. ": Upgrades and Pets slots and the event slot exist")
 		C.popPower(3, false)
 		C.popPower(6, true)
 
@@ -180,15 +176,12 @@ local ok, err = pcall(function()
 		check(runR.y1 - runR.y0 >= 44 - 0.5 and runR.x1 - runR.x0 >= 44 - 0.5, tag .. ": Run >= 44 px on screen", ("%.1f x %.1f"):format(runR.x1 - runR.x0, runR.y1 - runR.y0))
 		check(runR.x0 >= 0 and runR.y0 >= 40 * s, tag .. ": Run below the counters row", fmt(runR))
 		huss.setMode("fight")
-		huss.setRing(0)
-		local ringTop = hitR.y0 + (hitR.y1 - hitR.y0) / 2 - P.ringOut.AbsoluteSize.Y / 2
-		check(plateR.y1 <= ringTop or plateR.x1 <= hitR.x0, tag .. ": nothing covers the Huss button or its ring", ("plate bottom %.0f, ring top %.0f"):format(plateR.y1, ringTop))
+		check(plateR.y1 <= hitR.y0 or plateR.x1 <= hitR.x0, tag .. ": nothing covers the Huss button", ("plate bottom %.0f, button top %.0f"):format(plateR.y1, hitR.y0))
 		check(not overlap(plateR, hitR) and not overlap(runR, hitR), tag .. ": fight plate and Run clear of the button")
 		local ran = 0
 		F.onRun(function() ran += 1 end)
 		F.hide()
 		check(fp.plate.Visible == false and fp.run.root.Visible == false, tag .. ": hide() hides the overlay")
-		huss.setRing(nil)
 
 		-- prompts
 		local Pm = Hud.prompts

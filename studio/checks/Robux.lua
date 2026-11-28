@@ -1,16 +1,15 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M2-18: gate rows S13, S17, S20 (Robux part) and the build plan's M2 "Robux" and "attacking set" (Shield Breaker)
--- exit checks. PLAY MODE, installed into ServerStorage.TmpChecks next to CheckLib (CheckAll "install", then this file
--- added from the sync server). No real purchase: Shop.setPromptFn replaces Roblox's dialog for the whole check, and
+-- M2-18: gate rows S13, S17, S20 (Robux part) and the build plan's M2 "Robux" exit check (M3-F8: the attacking set
+-- and its two products are gone; phase b now checks that a late receipt for a retired product id is answered safely).
+-- PLAY MODE, installed into ServerStorage.TmpChecks next to CheckLib (CheckAll "install", then this file added from the sync server). No real purchase: Shop.setPromptFn replaces Roblox's dialog for the whole check, and
 -- grants go through the FakeReceipt hook (the one ProcessReceipt handler) and the PassOwned hook.
 --   { phase = "a" }  receipts (same id once), cash pack quotes (held amount, formula without a prompt, stale and
 --                    expired keys), one prompt at a time (cancel and the S3 timeout free it), the guard (carry real;
---                    fight and alert through their module seams), owned / needAuto / Perfect Auto Punch alone, every
---                    pass read through Systems/Passes, a purchase hint confirmed by Roblox, Instant Shield, the
---                    restricted hook (spin products gone, rest unchanged), bad keys.
---   { phase = "b" }  Shield Breaker at the shield: prompt, receipt breaks, 'recent', a late receipt stores a charge, a
---                    client-opened prompt stores a charge, the charge used free, 'joining', 'instant', 'range'; a real
---                    "shield broken" alert blocks prompts; charges kept by rebirth (Config.Rebirth.KEPT).
+--                    fight through its module seam), owned / needAuto / Perfect Auto Punch alone, every pass read
+--                    through Systems/Passes, a purchase hint confirmed by Roblox, the restricted hook (spin products
+--                    gone, rest unchanged), bad keys.
+--   { phase = "b" }  retired product ids (Config.Shop.RETIRED_PRODUCT_IDS): PurchaseGranted, nothing granted, the same
+--                    id again also granted (no loop), an unknown id still NotProcessedYet; the shop has 14 keys.
 --   { phase = "c" }  the Starter Pack: offer once after the session's first upgrade, waiting for the guard; OfferSeen
 --                    once (StarterPackShown); contents once (cash bought, the Ram with the pack mark); web buyer on
 --                    join; the Studio guard (TEAM CALL M2-18-3); a rebirth drops the quotes (S4).
@@ -31,9 +30,8 @@ local Shop = require(SSS.Systems.Shop)
 local Passes = require(SSS.Systems.Passes)
 local Receipts = require(SSS.Systems.Receipts)
 local StarterPack = require(SSS.Systems.StarterPack)
-local Shield = require(SSS.Systems.Shield)
-local Steal = require(SSS.Systems.Steal)
 local Plots = require(SSS.Systems.Plots)
+local Schema = require(SSS.Data.Schema)
 local Policy = require(SSS.Systems.Policy)
 local Funnel = require(SSS.Systems.Funnel)
 local Upgrades = require(SSS.Systems.Upgrades)
@@ -115,7 +113,6 @@ end
 local function rootAt(plot, x, y)
 	return seam.plotPoint(plot, x, y, Base.spotPart(plot, 1).Position.Y + 0.5 + L.rootY(ctx))
 end
-local function clock(n) L.hook(ctx, "ShieldClock", n); task.wait(0.12) end
 
 local phase = ctx.phase
 local ok, err = pcall(function()
@@ -211,13 +208,8 @@ local ok, err = pcall(function()
 		L.Fight.get = function() return { fightId = 0 } end
 		C("22 no prompt during a fight: 'busy' (Fight.get seam)", Shop.busyReason(p) == "fight" and buy("pass_2x_power") == "busy" and #opened == nOpen)
 		L.Fight.get = origGet
-		local origAlert = Steal.alertOn
-		Steal.alertOn = function() return true end
-		C("23 no prompt during a steal or shield-broken alert: 'busy' (Steal.alertOn seam; real alert in phase b)", Shop.busyReason(p) == "alert" and buy("pass_2x_power") == "busy" and #opened == nOpen)
-		Steal.alertOn = origAlert
 		C("24 guard clear: the pass prompt opens (kind pass)", Shop.busyReason(p) == nil and buy("pass_2x_power") == nil and opened[#opened].kind == "pass" and opened[#opened].id == Shop.id("pass_2x_power"))
 		close("pass_2x_power", false)
-		C("25 Shield Breaker is never bought through Shop.Buy ('state': bought at the shield)", buy("product_shield_breaker") == "state")
 		-- passes
 		passes({ pass_2x_power = "on" })
 		C("26 an owned pass: 'owned'", buy("pass_2x_power") == "owned")
@@ -236,34 +228,33 @@ local ok, err = pcall(function()
 			for _, k2 in ipairs(Ids.PASSES) do if k2 ~= k and Bag.owns(p, k2) then others = true end end
 			if not (Bag.owns(p, k) and Passes.owns(p, k) and not others and Passes.source(p, k) == "hook") then allOk = false; table.insert(bad, k) end
 		end
-		C("30 each of the 10 passes is read through Systems/Passes (Bag.owns follows it, one at a time)", allOk, table.concat(bad, ","))
+		C("30 each of the 7 passes is read through Systems/Passes (Bag.owns follows it, one at a time)", allOk, table.concat(bad, ","))
 		passes({ pass_fast_carry = "on", pass_2x_cash = "on", pass_extra_spots = "on" })
 		local m1 = Income.mult(p)
-		C("31 pass effects through the cache: Fast Carry 16, 2x Cash x2, Extra Spots unlocks 16 and 17", Carry.speed(p) == Config.Carry.FAST_CARRY and m1 == 2 * Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] == true and Base.unlocked(p)[17] == true, ("%s %s"):format(s(Carry.speed(p)), s(m1)))
+		C("31 pass effects through Boosts: Fast Carry (pet_zoom) WALK x 1.25, 2x Cash x2, Extra Spots unlocks 16 and 17", Carry.speed(p) == Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult and m1 == 2 * Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] == true and Base.unlocked(p)[17] == true, ("%s %s"):format(s(Carry.speed(p)), s(m1)))
 		passes()
 		C("32 and back off: 12, x1, 16 locked", Carry.speed(p) == Config.Carry.CARRY and Income.mult(p) == Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] ~= true)
+		-- W3 integration: the four new pet passes are in Ids.PASSES with id 0 (stand-in): never asked of Roblox
+		local nReal = 0
+		for _, k in ipairs(Ids.PASSES) do if Shop.id(k) > 0 then nReal += 1 end end
 		local nk = 0
 		L.waitFor(function()
 			nk = 0
 			for _ in pairs(Passes.stats.roblox[p.UserId] or {}) do nk += 1 end
-			return nk == 10
+			return nk == nReal
 		end, 6)
-		C("33 on join every pass was asked of Roblox (10 answers cached)", nk == 10, nk)
+		C(("33 on join every pass with a Roblox id was asked of Roblox (%d answers cached; id-0 pet passes never asked)"):format(nReal), nk == nReal, nk)
 		-- a purchase hint: the hook names the pass off -> not owned; no hook entry -> Roblox confirms
 		local sN = #sent
-		fake("pass_iron_grip")
+		fake("pass_fast_carry")
 		task.wait(0.3)
-		C("34 a purchase hint alone never makes a pass owned (PassOwned says off)", not Passes.owns(p, "pass_iron_grip") and lastSent("Shop.Grant", function(x) return x.key == "pass_iron_grip" and x.ok end, sN) == nil)
-		passes(nil, "pass_iron_grip")
+		C("34 a purchase hint alone never makes a pass owned (PassOwned says off)", not Passes.owns(p, "pass_fast_carry") and lastSent("Shop.Grant", function(x) return x.key == "pass_fast_carry" and x.ok end, sN) == nil)
+		passes(nil, "pass_fast_carry")
 		local asks = Passes.stats.asks
-		fake("pass_iron_grip")
-		local conf = L.waitFor(function() return Passes.owns(p, "pass_iron_grip") end, 12)
-		C("35 a hint confirmed by UserOwnsGamePassAsync (the test account owns it): owned, Shop.Grant ok", conf and Passes.stats.asks > asks and Passes.source(p, "pass_iron_grip") == "roblox" and lastSent("Shop.Grant", function(x) return x.key == "pass_iron_grip" and x.ok end) ~= nil, Passes.stats.asks - asks)
+		fake("pass_fast_carry")
+		local conf = L.waitFor(function() return Passes.owns(p, "pass_fast_carry") end, 12)
+		C("35 a hint confirmed by UserOwnsGamePassAsync (the test account owns it): owned, Shop.Grant ok", conf and Passes.stats.asks > asks and Passes.source(p, "pass_fast_carry") == "roblox" and lastSent("Shop.Grant", function(x) return x.key == "pass_fast_carry" and x.ok end) ~= nil, Passes.stats.asks - asks)
 		passes()
-		-- Instant Shield
-		C("36 Instant Shield while the base's shield is up (joining): 'shieldUp'", Shield.isUp(p) and buy("product_instant_shield") == "shieldUp")
-		local r6 = fake("product_instant_shield", "chk-" .. RUN .. "-5")
-		C("37 an Instant Shield receipt: the base gets the unbreakable instant shield after the write", r6 and r6.decision == "granted" and Shield.stateOf(Plots.of(p)) == "instant", Shield.stateOf(Plots.of(p)))
 		-- restricted
 		L.hook(ctx, "PolicyRandom", "on")
 		task.wait(0.3)
@@ -274,8 +265,8 @@ local ok, err = pcall(function()
 		local qr = lastSent("Shop.Quotes")
 		C("40 restricted: the rest of the shop is unchanged (4 quotes, a cash pack and a pass open)", qr and qr.packs.product_cash_large ~= nil and buy("product_cash_large", quote("product_cash_large").quoteKey) == nil)
 		close("product_cash_large", false)
-		C("41 restricted: a pass still opens", buy("pass_long_lock") == nil)
-		close("pass_long_lock", false)
+		C("41 restricted: a pass still opens", buy("pass_extra_spots") == nil)
+		close("pass_extra_spots", false)
 		local tk, cr = prof().spinTickets, #prof().crate
 		local r7 = fake("product_spin_3", "chk-" .. RUN .. "-6")
 		C("42 restricted: a late spin receipt becomes kept tickets (+3), never a spin", r7 and r7.decision == "granted" and prof().spinTickets == tk + 3 and #prof().crate == cr)
@@ -290,7 +281,13 @@ local ok, err = pcall(function()
 		local b3 = Shop.buy(p, { key = "product_cash_small", quoteKey = string.rep("x", 41) })
 		local b4 = Shop.buy(p, { key = "product_cash_small", quoteKey = 12 })
 		C("44 malformed Buy (unknown key, number key, long or number quoteKey): 'bad', nothing opened", b1 == "bad" and b2 == "bad" and b3 == "bad" and b4 == "bad" and #opened == nOpen)
-		C("45 the 19 shop keys all have a Roblox id (Config.Shop.IDS)", (function() for _, k in ipairs(Ids.SHOP_KEYS) do if Shop.id(k) <= 0 then return false end end return #Ids.SHOP_KEYS == 19 end)())
+		C("45 the 14 live shop keys all have a Roblox id (Config.Shop.IDS); the 4 new pet passes are id 0 until the manager creates them (Q12)", (function()
+			for _, k in ipairs(Ids.SHOP_KEYS) do
+				local isNewPet = table.find(Ids.PET_PASSES_NEW, k) ~= nil
+				if isNewPet ~= (Shop.id(k) <= 0) then return false end
+			end
+			return #Ids.SHOP_KEYS == 14 + #Ids.PET_PASSES_NEW
+		end)())
 		C("46 every product id maps back to its key (the handler's lookup)", (function() for _, k in ipairs(Ids.PRODUCTS) do if Receipts.keyFor(Shop.id(k)) ~= k then return false end end return Receipts.keyFor(123) == nil end)())
 		-- M2-27 SF2: the held amount survives a failed write
 		L.hook(ctx, "Wipe", true)
@@ -381,73 +378,32 @@ local ok, err = pcall(function()
 		C("55 SF4: too little cash: 'cash', nothing changed", res and res.reason == "cash" and prof().strengthLevel == lv1)
 		Bag.nearOwnPad = origNear
 	elseif phase == "b" then
-		local P8 = clonePlot(8, -120)
-		local P2 = clonePlot(2, -240)
-		task.wait(0.2)
-		local A = seam.addPlayer(-91, { shield = "ready" })
-		stands[#stands + 1] = A
-		C("1 setup: the stand-in owner holds plot 8, shield ready", Plots.of(A) == P8 and Shield.stateOf(P8) == "ready", Shield.stateOf(P8))
-		Shield.raise(A, "button")
-		C("2 the owner raises the shield: up, breakable", Shield.stateOf(P8) == "up" and (Shield.breakable(P8)) == true)
-		L.tp(ctx, rootAt(P8, 25, -10))
-		task.wait(0.15)
-		local nOpen = #opened
-		C("3 Break shield at 10 studs: Shield.BuyBreaker prompts through Shop.prompt", Shield.tryBuyBreaker(p, 8) == nil and #opened == nOpen + 1 and opened[#opened].id == Shop.id("product_shield_breaker"))
-		local c0 = prof().breakerCharges
-		local nb = #Shield.stats.broken
-		local r1 = fake("product_shield_breaker", "chk-" .. RUN .. "-b1")
-		close("product_shield_breaker", true)
-		local br = Shield.stats.broken[#Shield.stats.broken]
-		C("4 the receipt breaks the held target after the write: cooldown, by the buyer, no charge stored", r1 and r1.decision == "granted" and #Shield.stats.broken == nb + 1 and br.plotId == 8 and br.by == p.UserId and Shield.stateOf(P8) == "cooldown" and prof().breakerCharges == c0)
-		local g = lastSent("Shop.Grant", function(x) return x.key == "product_shield_breaker" end)
-		C("5 Shop.Grant ok, not a charge", g and g.ok and not g.charge)
-		clock(61)
-		Shield.raise(A, "button")
-		C("6 raised again within 5 minutes: 'recent', nothing prompted", Shield.stateOf(P8) == "up" and Shield.tryBuyBreaker(p, 8) == "recent" and #opened == nOpen + 1)
-		clock(302)
-		Shield.raise(A, "button")
-		C("7 after 5 minutes: breakable again", Shield.stateOf(P8) == "up" and (Shield.breakable(P8)) == true)
-		C("8 Break shield prompts again (target held)", Shield.tryBuyBreaker(p, 8) == nil)
-		-- somebody broke it before the purchase arrived (here: the visitor's own charge)
-		L.hook(ctx, "SetCharges", 1)
-		task.wait(0.3)
-		Shield.tryUseCharge(p, 8)
-		C("9 setup: the shield broke before the receipt (a charge used, 1 -> 0)", Shield.stateOf(P8) == "cooldown" and prof().breakerCharges == 0)
-		nb = #Shield.stats.broken
-		local r2 = fake("product_shield_breaker", "chk-" .. RUN .. "-b2")
-		close("product_shield_breaker", true)
-		g = lastSent("Shop.Grant", function(x) return x.key == "product_shield_breaker" end)
-		C("10 a receipt that arrives too late: saved as one Shield Breaker charge, nothing broken", r2 and r2.decision == "granted" and prof().breakerCharges == 1 and #Shield.stats.broken == nb and g and g.charge == true)
-		C("11 the breakerCharged notice with the count", lastSent("Profile.Notice", function(x) return x.kind == "breakerCharged" and x.n == 1 end) ~= nil)
-		local r3 = fake("product_shield_breaker", "chk-" .. RUN .. "-b3")
-		C("12 a client-opened Breaker prompt (no held target): one charge (1 -> 2)", r3 and r3.decision == "granted" and prof().breakerCharges == 2)
-		clock(700)
-		Shield.raise(A, "button")
-		nOpen = #opened
-		C("13 the stored charge is used free on the next press: breaks, 2 -> 1, no prompt", Shield.tryUseCharge(p, 8) == nil and prof().breakerCharges == 1 and #opened == nOpen and Shield.stateOf(P8) == "cooldown")
-		local B = seam.addPlayer(-92, {})
-		stands[#stands + 1] = B
-		L.tp(ctx, rootAt(P2, 25, -10))
-		task.wait(0.15)
-		C("14 a joining shield: 'joining', nothing prompted", Plots.of(B) == P2 and Shield.tryBuyBreaker(p, 2) == "joining" and #opened == nOpen, Plots.of(B) and Plots.of(B).Name)
-		Shield.raiseInstant(A)
-		L.tp(ctx, rootAt(P8, 25, -10))
-		task.wait(0.15)
-		C("15 an Instant Shield: 'instant'", Shield.tryBuyBreaker(p, 8) == "instant" and #opened == nOpen)
-		clock(1400)
-		Shield.raise(A, "button")
-		L.tp(ctx, rootAt(P8, 25, -20))
-		task.wait(0.15)
-		C("16 20 studs from the shield: 'range'", Shield.tryBuyBreaker(p, 8) == "range" and #opened == nOpen)
-		-- a real "shield broken" alert on the buyer blocks every prompt
-		local myPlot = Plots.of(p)
-		Shield.raise(p, "button")
-		C("17 setup: the real player's own shield is up", Shield.stateOf(myPlot) == "up", Shield.stateOf(myPlot))
-		Shield.breakFor(A, { plotId = myPlot:GetAttribute("PlotId"), ownerUserId = p.UserId, at = Shield.clock() })
-		C("18 the real player's shield broken by a visitor: the alert is on and Buy is 'busy' (alert)", Shield.brokenAlertOn(p) and Steal.alertOn(p) and Shop.busyReason(p) == "alert" and buy("pass_2x_power") == "busy")
-		clock(1412)
-		C("19 the alert over: the guard clears", not Shield.brokenAlertOn(p) and Shop.busyReason(p) == nil)
-		C("20 Shield Breaker charges and spin tickets are kept by rebirth (Config.Rebirth.KEPT)", table.find(Config.Rebirth.KEPT, "breakerCharges") ~= nil and table.find(Config.Rebirth.KEPT, "spinTickets") ~= nil)
+		-- M3-F8: the two retired developer products. Their ids are no shop key any more; a late receipt is answered
+		-- PurchaseGranted with nothing granted (TEAM CALL M3-F8-4), so Roblox stops redelivering it.
+		local GRANTED = Enum.ProductPurchaseDecision.PurchaseGranted
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		local retired = Config.Shop.RETIRED_PRODUCT_IDS
+		C("1 two retired product ids are listed, and neither maps to a shop key", type(retired) == "table" and #retired == 2 and Receipts.keyFor(retired[1]) == nil and Receipts.keyFor(retired[2]) == nil)
+		local before = Schema.copy(prof())
+		before.spots, before.carry = nil, nil
+		local nGrant = #Shop.stats.grants
+		local d1 = Receipts.process({ PlayerId = p.UserId, ProductId = retired[1], PurchaseId = "chk-" .. RUN .. "-r1", CurrencySpent = 19 })
+		local d2 = Receipts.process({ PlayerId = p.UserId, ProductId = retired[2], PurchaseId = "chk-" .. RUN .. "-r2", CurrencySpent = 39 })
+		local d3 = Receipts.process({ PlayerId = p.UserId, ProductId = retired[1], PurchaseId = "chk-" .. RUN .. "-r1", CurrencySpent = 19 })
+		local after = Schema.copy(prof())
+		after.spots, after.carry = nil, nil
+		C("2 a retired receipt (each id): PurchaseGranted", d1 == GRANTED and d2 == GRANTED)
+		C("3 the same retired receipt again: PurchaseGranted again (never a NotProcessedYet loop)", d3 == GRANTED)
+		C("4 nothing granted: the profile is unchanged and no Shop.Grant was sent", Schema.equal(before, after) and #Shop.stats.grants == nGrant)
+		local lastLog = Receipts.stats.log[#Receipts.stats.log]
+		C("5 logged as retired", lastLog and lastLog.why == "retired" and lastLog.decision == "granted")
+		local dPlayerGone = Receipts.process({ PlayerId = 1, ProductId = retired[2], PurchaseId = "chk-" .. RUN .. "-r3", CurrencySpent = 39 })
+		C("6 a retired receipt for a player not in the server: PurchaseGranted too (nothing to deliver later)", dPlayerGone == GRANTED)
+		local dUnknown = Receipts.process({ PlayerId = p.UserId, ProductId = 123, PurchaseId = "chk-" .. RUN .. "-r4", CurrencySpent = 1 })
+		C("7 an id that is neither a product nor retired: still NotProcessedYet", dUnknown == NOT_YET)
+		C("8 the shop has 11 passes (7 + the 4 pet passes, W3) and 7 products, none of the retired six", #Ids.PASSES == 11 and #Ids.PRODUCTS == 7 and #Ids.SHOP_KEYS == 18)
+		task.wait(0.3) -- the warn lines above arrive through LogService a moment later
+		ctx.errs = (function() local k = {} for _, m in ipairs(ctx.errs) do if not m:find("retired product", 1, true) and not m:find("unknown product", 1, true) then table.insert(k, m) end end return k end)()
 	elseif phase == "c" then
 		local KEY = "pass_starter_pack"
 		local offers0 = #StarterPack.stats.offers
@@ -459,12 +415,12 @@ local ok, err = pcall(function()
 		local uid = prof().bosses[1].uid
 		L.tp(ctx, L.onPart(ctx, Base.spotPart(Plots.of(p), 1), 0, 0))
 		task.wait(0.2)
-		local origAlert = Steal.alertOn
-		Steal.alertOn = function() return true end
+		local origGet = L.Fight.get
+		L.Fight.get = function() return { fightId = 0 } end
 		local up1 = Upgrades.tryUpgrade(p, uid)
 		task.wait(1.6)
-		C("2 the first upgrade during an alert: no offer yet (it waits for the guard)", up1 == nil and #StarterPack.stats.offers == offers0 and lastSent("Shop.Offer") == nil, tostring(up1))
-		Steal.alertOn = origAlert
+		C("2 the first upgrade while the guard is up (Fight.get seam): no offer yet (it waits for the guard)", up1 == nil and #StarterPack.stats.offers == offers0 and lastSent("Shop.Offer") == nil, tostring(up1))
+		L.Fight.get = origGet
 		local got = L.waitFor(function() return lastSent("Shop.Offer") end, 3)
 		C("3 the guard clear: Shop.Offer { key = pass_starter_pack } once", got and got.key == KEY and #StarterPack.stats.offers == offers0 + 1)
 		Upgrades.tryUpgrade(p, uid)

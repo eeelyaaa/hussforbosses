@@ -1,19 +1,24 @@
 --!strict
 -- Controllers/TestClient: the client test hooks (m1-contract.md section L; team/test-hooks.md). Studio only:
 -- every hook is read through Shared/TestHooks, which returns nil outside Studio, so nothing here runs live.
---   AutoTap   "perfect" | "good" | "miss" | "mix" (weights from AutoMix "p,g,m"): taps through the real path
---             (Input.fire "punch") at landing + 0 (Perfect), + 70 ms (Good), never (Miss). The tap goes out on
---             the frame nearest the target time (now + half a frame >= target), so a 15 fps frame errs <= 33 ms.
---             Two extra values for the client's own checks (M1-07): "busy" = a Good tap, then one tap 100 ms
---             into the burst (must be ignored); "early" = a tap 0.5 s before landing (ignored), then a Good tap;
---             "lag" = a Good tap, then one frame held 0.45 s right after it, so beats 2 and 3 fire late, together.
---             With AutoTap set, standing in a boss ring with no fight presses Huss once a second (starts the fight).
+--   AutoRelease (M3, replaces AutoTap) "perfect" | "near" | "far" | "tap" | "over" | "mash" | "mix" | "early" | "double":
+--             presses through the real path (Input.fire "punch" with a rawId, then Input.release on that rawId) the moment
+--             the bar can start, and lets go at: the centre of the client's perfect zone (perfect), the middle of the near
+--             band (near), 0.05 s past the near band (far), 0.05 s (tap), never (over: the client's bar-end release is
+--             suppressed so the server's expiry resolves it), press+release every 0.1 s (mash), by AutoMix
+--             "perfect,near,far,tap" (mix), a press 0.1 s into its own burst (early: kept, the bar starts at the busy end),
+--             a second down with no release (double: the server refuses it 'holding'). The release goes out on the frame
+--             nearest the target time (now + half a frame >= target).
+--   AutoTap   RETIRING (M3-07 removes it): mapped onto AutoRelease: perfect -> perfect, good -> near, untimed -> tap,
+--             miss -> no press, mash -> mash, busy and early -> early, lag -> near then one frame held 0.45 s.
+--   SendLag   (read by Controllers/Hold) "pressMs,releaseMs": each edge is sent that much later (order kept).
+--   With either hook set, standing in a boss ring with no fight presses Huss once a second (starts the fight).
 --   ForceInput read by Input.kind(); on every change (with ReportBeats on) the "input" report is sent.
 --   FrameCap  60, 30 or 15: a busy-wait in Heartbeat holds each frame to at least 1/cap s (see init: RenderStepped
 --             runs too rarely in a Studio play client to hold anything).
---   ReportBeats true: Profile.TestReport "beats" after each burst (BurstClock entries), "ring" after each graded
---             ring (cause, gap since the burst or miss, grade), "ignored" on an ignored tap, "input" on a
---             ForceInput change. Payloads stay under 1 KB.
+--   ReportBeats true: Profile.TestReport "beats" after each burst (BurstClock entries), "hold" after each release
+--             (seq, context, grade, how, h, offMs, zone, the server's grade when it answered), "ignored" on an ignored
+--             press, "refused" on a server refusal, "input" on a ForceInput change. Payloads stay under 1 KB.
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,10 +27,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
 local Net = require(Shared:WaitForChild("Net"))
 local BurstClock = require(script.Parent:WaitForChild("BurstClock"))
-local Ring = require(script.Parent:WaitForChild("Ring"))
+local Hold = require(script.Parent:WaitForChild("Hold"))
 local Input = require(script.Parent:WaitForChild("Input"))
-
-local OFFSET = { perfect = 0, good = 0.070 }
 
 local TestClient = {}
 TestClient.sent = 0
@@ -55,84 +58,153 @@ TestClient.report = report
 
 local function pickMix(): string
 	local mix = TestHooks.get("AutoMix")
-	local p, g, m = 45, 45, 10
+	local p, n, f, t = 30, 40, 20, 10
 	if typeof(mix) == "string" then
-		local a, b, c = string.match(mix, "^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+		local a, b, c, d = string.match(mix, "^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
 		if a then
-			p, g, m = tonumber(a) :: number, tonumber(b) :: number, tonumber(c) :: number
+			p, n, f, t = tonumber(a) :: number, tonumber(b) :: number, tonumber(c) :: number, tonumber(d) :: number
 		end
 	end
-	local roll = math.random() * math.max(p + g + m, 1)
+	local roll = math.random() * math.max(p + n + f + t, 1)
 	if roll < p then
 		return "perfect"
-	elseif roll < p + g then
-		return "good"
+	elseif roll < p + n then
+		return "near"
+	elseif roll < p + n + f then
+		return "far"
 	end
-	return "miss"
+	return "tap"
 end
 
--- AutoTap: one plan per ring.
-local plannedRing = -1
-local plan: { any } = {}
+local AUTOTAP_MAP = { perfect = "perfect", good = "near", untimed = "tap", mash = "mash", busy = "early", early = "early", lag = "near", mix = "mix" }
+
+local plan: any = nil -- { seq, rawId, releaseAt, lag, done }
 local lagPending = false
 local lastStartPress = -math.huge
 local lastMash = -math.huge
+local lastRelease = -math.huge
 local lastDt = 1 / 60
+local pressN = 0
 
-local function planFor(mode: string, landing: number, r0: number?, goodMs: number?): { any }
-	local grade = if mode == "mix" then pickMix() else mode
-	if grade == "untimed" then
-		-- M2: one tap 0.3 s into the ring, kept inside it (after the 0.15 s grace, before the Good window opens)
-		local start = r0 or (landing - 1)
-		local latest = landing - (goodMs or 150) / 1000 - 0.04
-		return { { at = math.max(start + 0.17, math.min(start + 0.3, latest)), done = false } }
+-- the h (s) a mode lets go at, for the zone of the open hold; nil = never
+local function targetFor(mode: string, z: any): number?
+	if mode == "perfect" or mode == "early" or mode == "double" then
+		return z.centre
+	elseif mode == "near" then
+		return z.centre - (z.w3 + z.w2) / 2
+	elseif mode == "far" then
+		return z.centre - z.w2 - 0.05
+	elseif mode == "tap" then
+		return 0.05
 	end
-	if grade == "perfect" or grade == "good" then
-		return { { at = landing + OFFSET[grade], done = false } }
-	elseif grade == "busy" then
-		return { { at = landing + OFFSET.good, done = false }, { at = landing + OFFSET.good + 0.100, done = false } }
-	elseif grade == "lag" then
-		return { { at = landing + OFFSET.good, done = false, lag = true } }
-	elseif grade == "early" then
-		return { { at = landing - 0.5, done = false }, { at = landing + OFFSET.good, done = false } }
-	end
-	return {} -- "miss": no tap; the ring times out and reports a Miss with no tap time
+	return nil
 end
 
-local function autoTap(now: number)
-	local mode = TestHooks.get("AutoTap")
-	if typeof(mode) ~= "string" then
-		plannedRing = -1
-		plan = {}
+-- Lets go of a hold the hook opened at its planned time, after the hook was cleared (M3 gate fix 2026-11-28: clearing
+-- the hook mid-hold used to drop the plan, so the hold ran to the bar's end and landed one/over, which the server's
+-- byGrade counted as a stray 'one' in Huss e "AutoRelease perfect").
+local function finishPlan(now: number)
+	local cur = Hold.current()
+	if not (plan and not plan.done and plan.releaseAt and cur.phase == "holding" and cur.seq == plan.seq) then
+		plan = nil
 		return
 	end
+	local h = targetFor(plan.m, cur.zone)
+	plan.releaseAt = if h then cur.startLocal + h else plan.releaseAt
+	if now + lastDt / 2 >= plan.releaseAt then
+		plan.done = true
+		lastRelease = now
+		Input.release("auto", now, plan.rawId)
+	end
+end
+
+local function makePlan(cur: any, mode: string, legacy: boolean)
+	plan = { seq = cur.seq, rawId = cur.rawId, done = false }
+	plan.m = if mode == "mix" then pickMix() else mode
+	plan.lag = legacy and TestHooks.get("AutoTap") == "lag"
+	local h = targetFor(plan.m, cur.zone)
+	plan.releaseAt = if h then cur.startLocal + h else nil
+	if mode == "double" then
+		Hold.forgeDown({ context = cur.context })
+	end
+end
+
+local function autoRelease(now: number)
+	local mode = TestHooks.get("AutoRelease")
+	local legacy = false
+	if typeof(mode) ~= "string" then
+		local old = TestHooks.get("AutoTap")
+		if typeof(old) ~= "string" then
+			Hold.testNoBarUp = false
+			finishPlan(now)
+			return
+		end
+		legacy = true
+		if old == "miss" then
+			return
+		end
+		mode = AUTOTAP_MAP[old] or "perfect"
+	end
+	Hold.testNoBarUp = mode == "over"
 	-- Standing in a boss ring with no fight: the Huss press that starts it, once a second at most.
 	local Fight = require(script.Parent:WaitForChild("Fight")) :: any
 	if not Fight.active() and Fight.inStartRing() and now - lastStartPress > 1 then
 		lastStartPress = now
-		Input.fire("punch", "auto", now)
+		pressN += 1
+		local rawId = "test" .. pressN
+		Input.fire("punch", "auto", now, rawId)
+		task.delay(0.05, function()
+			Input.release("auto", os.clock(), rawId)
+		end)
 		return
 	end
-	local ring = Ring.current()
+	local cur = Hold.current()
 	if mode == "mash" then
-		-- M2: a tap every 0.1 s through the real path, whatever the ring is doing (the mash-versus-timing check)
-		if now - lastMash >= 0.1 then
+		-- a press and a release every 0.1 s through the real path, whatever the bar is doing
+		if now - lastMash >= 0.1 and cur.context ~= nil then
 			lastMash = now
-			Input.fire("punch", "auto", now)
+			pressN += 1
+			local rawId = "test" .. pressN
+			Input.fire("punch", "auto", now, rawId)
+			Input.release("auto", now, rawId)
 		end
 		return
 	end
-	if ring.phase == "ring" and ring.n ~= plannedRing then
-		plannedRing = ring.n
-		plan = planFor(mode, ring.landing, ring.r0, ring.windows and ring.windows.goodMs)
-	end
-	for _, step in ipairs(plan) do
-		if not step.done and now + lastDt / 2 >= step.at then
-			step.done = true
-			Input.fire("punch", "auto", now)
-			if step.lag then
+	if cur.phase == "holding" then
+		if cur.auto then
+			return
+		end
+		if not plan or plan.seq ~= cur.seq then
+			makePlan(cur, mode, legacy)
+		end
+		-- follow the hold as it is now: Punch.Hold may snap the zone, a busy end may move the start (as the drawn bar does)
+		local h = targetFor(plan.m, cur.zone)
+		plan.releaseAt = if h then cur.startLocal + h else nil
+		if plan.releaseAt and not plan.done and now + lastDt / 2 >= plan.releaseAt then
+			plan.done = true
+			lastRelease = now
+			Input.release("auto", now, plan.rawId)
+			if plan.lag then
 				lagPending = true
 			end
+		end
+		return
+	end
+	plan = nil
+	if cur.context == nil then
+		return
+	end
+	local canPress = now >= cur.busyUntil
+	if mode == "early" and cur.phase == "busy" and now - lastRelease >= 0.1 then
+		canPress = true -- 0.1 s into its own burst: kept, the bar starts when the busy time ends
+	end
+	if canPress and (mode ~= "early" or now - lastRelease >= 0.1) then
+		pressN += 1
+		Input.fire("punch", "auto", now, "test" .. pressN)
+		-- plan the release in the press's own frame: a hook cleared before the next frame still lets go on time
+		local after = Hold.current()
+		if after.phase == "holding" and not after.auto then
+			makePlan(after, mode, legacy)
 		end
 	end
 end
@@ -190,7 +262,7 @@ function TestClient.init()
 		lastDt = math.max(dt, now - lastFrame)
 		lastFrame = now
 		TestClient.heartbeats += 1
-		autoTap(now)
+		autoRelease(now)
 	end)
 
 	BurstClock.onDone(function(burstId: number, entries: { any })
@@ -209,28 +281,26 @@ function TestClient.init()
 		})
 	end)
 
-	Ring.onEvent(function(kind: string, data: any)
-		if kind == "graded" then
-			local e = Ring.log[#Ring.log] or {}
-			report("ring", {
-				n = e.n,
+	Hold.onEvent(function(kind: string, data: any)
+		if kind == "released" then
+			local e = Hold.log[#Hold.log] or {}
+			report("hold", {
+				seq = e.seq,
 				ctx = e.ctx,
-				cause = e.cause,
-				gap = r3(e.gap),
-				close = r3(e.close),
-				grade = data.grade,
-				tapped = data.tapped,
-				dMs = data.dMs and math.floor(data.dMs + 0.5),
-				off = data.offMs and math.floor(data.offMs + 0.5),
+				grade = e.grade,
+				how = e.how,
+				auto = e.auto,
+				hMs = e.h and math.floor(e.h * 1000 + 0.5),
+				off = e.offMs and math.floor(e.offMs + 0.5),
+				win = { e.w3 and math.floor(e.w3 * 1000 + 0.5), e.w2 and math.floor(e.w2 * 1000 + 0.5) },
 				dt = math.floor(lastDt * 1000 + 0.5),
-				win = { e.goodMs, e.perfectMs },
-				ign = Ring.ignored,
 				kind = Input.kind(),
+				counts = Hold.counts,
 			})
 		elseif kind == "ignored" then
-			report("ignored", { why = data.why, src = data.source, n = data.n, ign = Ring.ignored })
+			report("ignored", { why = data.why, src = data.source, counts = Hold.counts })
 		elseif kind == "refused" then
-			report("refused", { seq = data.seq, reason = data.reason, burst = data.burstId })
+			report("refused", { seq = data.seq, reason = data.reason, phase = data.phase, burst = data.burstId })
 		end
 	end)
 

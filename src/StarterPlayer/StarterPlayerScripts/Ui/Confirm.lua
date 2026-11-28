@@ -1,6 +1,6 @@
 --!nonstrict
 -- Ui/Confirm: the one shared confirm dialog for Sell and Swap (M2-17; brief screen 11; ui-kit/phone-confirm-sell.png, phone-confirm-swap-bought.png),
--- plain function version built on Hud.modal (same frame as the rebirth confirm).
+-- function version built on Hud.modal (same frame as the rebirth confirm). Every plate, chip and tag carries the quiet stud tile (manager 2026-11-26).
 --   Confirm.sell(info)    "SELL THIS BOSS?"  CANCEL / SELL $n (green). The carried boss is sold; sends Base.Sell {}.
 --   Confirm.swap(info)    "SWAP BOSSES?"     CANCEL / SWAP (orange). The placed boss is sold, the carried one takes its spot; sends Base.Swap { spotIndex }.
 --   info = { creatureId, level, amount, bought = true|'spin'|'pack'|false, spotIndex? (swap) }
@@ -77,24 +77,25 @@ local function open(kind: string, info)
 		m.title.Text = string.upper(if isSwap then cn.swapTitle else cn.sellTitle)
 		local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 		local contentH = 150
-		local pic = Kit.Plate(body, { name = "Pic", fill = C.padStone, size = UDim2.fromOffset(120, contentH), studs = false, outline = U.wellOutlinePx })
+		local pic = Kit.Plate(body, { name = "Pic", fill = C.padStone, size = UDim2.fromOffset(120, contentH), quiet = true, outline = U.wellOutlinePx })
 		pic.ZIndex = 3
 		local nm = Kit.Text(pic, { name = "BossName", text = vals.boss, size = TY.name, color = C.ink, plain = true, position = UDim2.fromOffset(6, 8), sizeU = UDim2.new(1, -12, 0, 70) })
 		nm.TextWrapped = true
 		nm.ZIndex = 4
-		local chip = Kit.Plate(pic, { name = "TierChip", fill = C.tier[tier or 1], size = UDim2.new(1, -16, 0, U.tierChipH), position = UDim2.new(0, 8, 1, -(U.tierChipH + 8)), studs = false, outline = U.wellOutlinePx })
+		local chip = Kit.Plate(pic, { name = "TierChip", fill = C.tier[tier or 1], size = UDim2.new(1, -4, 0, U.tierChipH), position = UDim2.new(0, 2, 1, -(U.tierChipH + 8)), quiet = true, outline = U.wellOutlinePx }) -- UI look pass: 12 px wider so LEGENDARY fits at the 640x300 floor size
 		chip.ZIndex = 4
 		local ct = Kit.Text(chip, { name = "Text", text = string.upper(N.tiers[tier or 1]), size = TY.small, color = C.ink, plain = true })
 		ct.ZIndex = 5
 		local y = 0
 		if bought then
-			local tag = Kit.Plate(body, { name = "BoughtTag", fill = C.shopGold, size = UDim2.fromOffset(84, U.tierChipH + 4), position = UDim2.fromOffset(128, 0), studs = false, outline = U.wellOutlinePx })
+			local tag = Kit.Plate(body, { name = "BoughtTag", fill = C.shopGold, size = UDim2.fromOffset(84, U.tierChipH + 4), position = UDim2.fromOffset(128, 0), quiet = true, outline = U.wellOutlinePx })
 			tag.ZIndex = 4
 			local tl = Kit.Text(tag, { name = "Text", text = N.ui.bought, size = TY.small, color = C.ink, plain = true })
 			tl.ZIndex = 5
 			y = U.tierChipH + 4 + 6
 		end
-		Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, -128, 0, contentH - y), position = UDim2.fromOffset(128, y), text = text, textSize = TY.small })
+		local tb = Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, -128, 0, contentH - y), position = UDim2.fromOffset(128, y), text = text, textSize = TY.small })
+		if not tb.well:FindFirstChild("Studs") then Kit.StudTile(tb.well, nil, nil, true) end -- (UI look pass: Hud.textBox already carries it; never a second copy) Hud.textBox draws a smooth well; every surface carries the tile (manager 2026-11-26), the quiet one under the line of text
 		local cancel = Kit.Button(body, { name = "Cancel", text = cn.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, contentH + 12) })
 		cancel.root.ZIndex = 3
 		cancel.onActivated(Confirm.close)

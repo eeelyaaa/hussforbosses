@@ -1,168 +1,414 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M2-07: client probe for the untimed punch, the ring rules, the routing of every input source, and the fight camera numbers.
--- Installed as StarterPlayerScripts.HFB_ClientPunchProbe for the check only, removed after. The server side of the run
--- (set Power, stand the player on the bag pad, then at Power 25 in Chomp Frog's ring) is in the check's play-mode calls.
--- Workspace.HFB_M207Phase (check-only switch): "bag" (ring rules) or "fight" (camera). Results go out as
--- Profile.TestReport m207_<n> (the server prints them) and print().
--- LIMIT: real key/mouse/touch events can not be injected from Studio scripts (VirtualInputManager needs RobloxScript
--- capability, measured M2-07): every source goes through Input.fire (what the InputBegan handler and the Huss button call)
--- and the routing table through Input.route (what the handler calls); a real F / click / tap is on the manager's checklist.
+-- M3-04: client probe for the release huss (Controllers/Hold, BurstClock 1/2/3, Input edges, AutoHold, the fight hold).
+-- (Replaces the M2-07 ring probe, renamed in place; the M2-07 camera and defeat rows are FightCameraProbe's and M3-07's.)
+-- Installed as StarterPlayerScripts.HFB_ClientPunchProbe for the check only, removed after. The server side (stand the
+-- player on the bag pad or in Chomp Frog's ring, set Power, the PassOwned hook) is in the check's play-mode calls.
+-- Workspace.HFB_M304Phase (check-only switch): "bag" (A-E grades, beats, lag correction) and "bag2" (F-G stand-in server answers, touch path), "hooks1".."hooks3" (AutoRelease modes), "fight" (the fight hold and
+-- the slot Miss), "auto" (AutoHold and the takeover). Results go out as Profile.TestReport m304_<n> and print() "M304|".
+-- LIMIT: real key / mouse / touch events can not be injected (VirtualInputManager needs RobloxScript capability): edges go
+-- through Input.fire / Input.release (what the handlers and the button call), and the edge TRACKING (rawId claims, TouchEnded,
+-- InputEnded) through Input._began / Input._ended with stand-in InputObject tables. A real finger is on the manager's list.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
 local C = script.Parent:WaitForChild("Controllers")
-local Ring = require(C:WaitForChild("Ring"))
+local Hold = require(C:WaitForChild("Hold"))
 local Fight = require(C:WaitForChild("Fight"))
 local Input = require(C:WaitForChild("Input"))
 local BurstClock = require(C:WaitForChild("BurstClock"))
 local Audio = require(C:WaitForChild("Audio"))
+local AutoHold = require(C:WaitForChild("AutoHold"))
 local Config = require(RS.Shared:WaitForChild("Config"))
 local Net = require(RS.Shared:WaitForChild("Net"))
+local P = Config.Punch
 local lp = Players.LocalPlayer
 local n = 0
+local passN, failN = 0, 0
 local function report(line)
 	n += 1
-	print("M207|" .. line)
-	Net.get("Profile", "TestReport"):FireServer({ name = "m207_" .. n, json = HttpService:JSONEncode({ line = line:sub(1, 900) }) })
+	print("M304|" .. line)
+	Net.get("Profile", "TestReport"):FireServer({ name = "m304_" .. n, json = HttpService:JSONEncode({ line = line:sub(1, 900) }) })
 	task.wait(0.25)
 end
-local function waitUntil(t) while os.clock() < t do RunService.Heartbeat:Wait() end end
-local function waitRing(nAfter)
-	repeat RunService.Heartbeat:Wait() until Ring.current().phase == "ring" and Ring.current().n > nAfter
-	return Ring.current()
+local function check(name, cond, detail)
+	if cond then passN += 1 else failN += 1 end
+	report(("%s %s%s"):format(cond and "PASS" or "FAIL", name, detail and (" | " .. detail) or ""))
 end
-local function lastLog() return Ring.log[#Ring.log] end
-local phase = tostring(workspace:GetAttribute("HFB_M207Phase") or "bag")
-repeat task.wait(0.5) until lp.Character and Net.get("Punch", "Report")
-task.wait(1)
+local function waitUntil(t) while os.clock() < t do RunService.Heartbeat:Wait() end end
+local function kv(t) local o = {} for k, v in pairs(t) do if v ~= 0 then table.insert(o, k .. "=" .. tostring(v)) end end table.sort(o) return table.concat(o, " ") end
+local function fmt(x) return x and string.format("%.3f", x) or "nil" end
 
-if phase == "bag" then
-	report(("config RING1=%s GRACE=%s untimedValue=%s"):format(tostring(Config.Punch.RING[1]), tostring(Config.Punch.RING_GRACE_S), tostring(Config.Punch.GRADE_VALUE.untimed)))
-	-- routing table (the handler's own function)
-	local r = {}
-	for _, kc in ipairs({ Enum.KeyCode.F, Enum.KeyCode.ButtonR2, Enum.KeyCode.E, Enum.KeyCode.Backspace }) do r[kc.Name] = Input.route(kc, Enum.UserInputType.Keyboard) or "none" end
-	r.MouseButton1 = Input.route(Enum.KeyCode.Unknown, Enum.UserInputType.MouseButton1) or "none"
-	report("route " .. HttpService:JSONEncode(r))
-	local cur = waitRing(0)
-	-- ring A: grace tap (ignored), untimed (keyboard), spent tap (ignored)
-	local ig0 = Ring.ignored.grace
-	waitUntil(cur.r0 + 0.04); Input.fire("punch", "keyboard")
-	report(("A grace tap: ignored.grace +%d, log grade %s, phase %s"):format(Ring.ignored.grace - ig0, tostring(lastLog().grade), Ring.current().phase))
-	local s0 = Audio.stats.singles
-	local bursts0 = #BurstClock.log
-	waitUntil(cur.r0 + 0.30); Input.fire("punch", "keyboard")
-	task.wait(0.05)
-	report(("A untimed: grade %s phase %s singles +%d burstBeats +%d (0 expected) results-sent seq %s"):format(tostring(lastLog().grade), Ring.current().phase, Audio.stats.singles - s0, #BurstClock.log - bursts0, tostring(lastLog().seq)))
-	local sp0 = Ring.ignored.spent
-	waitUntil(cur.r0 + 0.45); Input.fire("punch", "keyboard")
-	report(("A second tap in the spent ring: ignored.spent +%d, phase %s"):format(Ring.ignored.spent - sp0, Ring.current().phase))
-	waitUntil(cur.landing + 0.05); Input.fire("punch", "keyboard")
-	local landing = cur.landing
-	local nxt = waitRing(cur.n)
-	report(("A next ring opens at landing+%.3f (want 0.610 = MISS_RESTART), cause %s"):format(nxt.r0 - landing, tostring(lastLog().cause)))
-	-- ring B: perfect via the button source (burst)
-	waitUntil(nxt.landing); Input.fire("punch", "button")
-	task.wait(0.05)
-	report(("B perfect (button): grade %s dMs %.1f beats %d"):format(tostring(lastLog().grade), lastLog().dMs or -1, #BurstClock.log - bursts0))
-	local nb = waitRing(nxt.n)
-	report(("B next ring after burst: gap %.3f (want 0.61), cause %s"):format(lastLog().gap or -1, tostring(lastLog().cause)))
-	-- ring C: untimed (gamepad), ring D: good (touch)
-	waitUntil(nb.r0 + 0.3); Input.fire("punch", "gamepad")
-	report(("C untimed (gamepad): grade %s"):format(tostring(lastLog().grade)))
-	local nd = waitRing(nb.n)
-	waitUntil(nd.landing + 0.07); Input.fire("punch", "touch")
-	task.wait(0.05)
-	report(("D good (touch): grade %s dMs %.1f"):format(tostring(lastLog().grade), lastLog().dMs or -1))
-	local ne = waitRing(nd.n)
-	-- ring E: no tap: miss
-	waitUntil(ne.landing + Config.Punch.BAG_WINDOWS.goodMs / 1000 + 0.1)
-	report(("E no tap: grade %s"):format(tostring(Ring.log[ne.n] and Ring.log[#Ring.log].grade)))
-	report("counts " .. HttpService:JSONEncode(Input.counts) .. " ignored " .. HttpService:JSONEncode(Ring.ignored))
-	report("done")
-elseif phase == "win" then
-	-- one defeat per win (m1-sync-test.md finding 1): wrap BossMoves.play and count "defeat" calls on a win
-	local BM = require(C:WaitForChild("BossMoves"))
-	local calls = {}
-	local orig = BM.play
-	BM.play = function(model, name, opts) table.insert(calls, { name = name, t = os.clock() }) return orig(model, name, opts) end
-	repeat task.wait(0.2) until Fight.inStartRing()
-	Input.fire("punch", "keyboard")
+-- a spy on the bar view: forwards every call to the real view and records it
+local realView = Hold.getView()
+local calls = {}
+local spy = setmetatable({}, { __index = function(_, k)
+	return function(...)
+		table.insert(calls, { k, ... })
+		local f = realView and realView[k]
+		if type(f) == "function" then return f(...) end
+	end
+end })
+Hold.setView(spy)
+local function countCalls(name, arg1)
+	local c = 0
+	for _, e in ipairs(calls) do if e[1] == name and (arg1 == nil or e[2] == arg1) then c += 1 end end
+	return c
+end
+
+-- beats per burst
+local beats = {}
+BurstClock.onBeat(function(ev) beats[ev.burstId] = beats[ev.burstId] or {}; table.insert(beats[ev.burstId], { ev.n, ev.firedAt, ev.noContact }) end)
+local function beatsOf(id) return beats[id] or {} end
+
+local seqN = 0
+local function waitIdle() while Hold.current().phase ~= "idle" or os.clock() < Hold.busyEnd() do RunService.Heartbeat:Wait() end end
+local function serverResult(seq, timeout)
 	local t0 = os.clock()
-	repeat task.wait(0.1) until Fight.active() or os.clock() - t0 > 4
-	local lastTapped = -1
-	while Fight.active() and os.clock() - t0 < 20 do
-		local ring = Ring.current()
-		if ring.phase == "ring" and ring.n ~= lastTapped then
-			lastTapped = ring.n
-			waitUntil(ring.landing); Input.fire("punch", "keyboard")
-		end
-		RunService.Heartbeat:Wait()
+	while os.clock() - t0 < (timeout or 2.5) do
+		for _, r in ipairs(Hold.results) do if r.kind == "result" and r.seq == seq then return r end end
+		task.wait(0.05)
 	end
-	task.wait(2.5)
-	local d = 0
-	for _, c in ipairs(calls) do if c.name == "defeat" then d += 1 end end
-	report(("win: fight active %s, defeat calls %d (want 1); all plays %s"):format(tostring(Fight.active() ~= nil), d, (function() local t = {} for _, c in ipairs(calls) do table.insert(t, c.name) end return table.concat(t, ",") end)()))
-	report("done")
-else
-	local cam = workspace.CurrentCamera
-	repeat task.wait(0.2) until Fight.inStartRing()
-	Input.fire("punch", "keyboard")
-	local t0 = os.clock()
-	repeat task.wait(0.1) until Fight.active() or os.clock() - t0 > 4
-	task.wait(1)
-	local f = Fight.active()
-	if not f then report("FAIL no fight started") report("done") return end
-	local boss = f.boss
-	local bbCf, bbSize = boss:GetBoundingBox()
-	local function rectOf(points, camLike, cf)
-		local vp, fov = camLike.ViewportSize, camLike.FieldOfView
-		local tanV = math.tan(math.rad(fov) / 2); local tanH = tanV * vp.X / vp.Y
-		local u0, v0, u1, v1 = 9, 9, -9, -9
-		for _, p in ipairs(points) do
-			local l = cf:PointToObjectSpace(p)
-			local d = math.max(-l.Z, 0.1)
-			local u = 0.5 + l.X / (d * tanH) / 2; local v = 0.5 - l.Y / (d * tanV) / 2
-			u0, v0, u1, v1 = math.min(u0, u), math.min(v0, v), math.max(u1, u), math.max(v1, v)
-		end
-		return u0, v0, u1, v1
+end
+local function logOf(seq) for i = #Hold.log, 1, -1 do if Hold.log[i].seq == seq then return Hold.log[i] end end end
+local function sentOf(seq, phase) local c = 0 for _, s in ipairs(Hold.sentLog) do if s.seq == seq and s.phase == phase then c += 1 end end return c end
+
+-- one hold through the real edges: press now (or when the bar can start), let go at start + h (nil = never)
+local function holdFor(h, opts)
+	opts = opts or {}
+	if not opts.noWait then waitIdle() end
+	seqN += 1
+	local rawId = "probe" .. seqN
+	Input.fire("punch", opts.source or "keyboard", os.clock(), rawId)
+	local cur = Hold.current()
+	if h then
+		waitUntil(cur.startLocal + h)
+		Input.release(opts.source or "keyboard", os.clock(), rawId)
 	end
-	local bossPts = {}
-	for _, sx in { -0.5, 0.5 } do for _, sy in { -0.5, 0.5 } do for _, sz in { -0.5, 0.5 } do
-		table.insert(bossPts, (bbCf * CFrame.new(bbSize.X * sx, bbSize.Y * sy, bbSize.Z * sz)).Position) end end end
-	local avPts = {}
-	for _, part in ipairs(lp.Character:GetChildren()) do
-		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-			for _, sx in { -0.5, 0.5 } do for _, sy in { -0.5, 0.5 } do for _, sz in { -0.5, 0.5 } do
-				table.insert(avPts, (part.CFrame * CFrame.new(part.Size.X * sx, part.Size.Y * sy, part.Size.Z * sz)).Position) end end end
-		end
+	return cur.seq, cur, rawId
+end
+
+local function settle(sec) task.wait(sec or 0.75) end
+
+repeat task.wait(0.5) until lp.Character and Net.get("Punch", "Huss")
+-- M3 gate fix (2026-11-28): the server side is studio/checks/ClientPunchSetup.lua; it sets HFB_M304Phase once the player
+-- stands where the phase needs. Until then (any other check's play session) this probe does nothing. One phase per session.
+repeat task.wait(0.25) until workspace:GetAttribute("HFB_M304Phase") ~= nil
+task.wait(0.5)
+local phase = tostring(workspace:GetAttribute("HFB_M304Phase"))
+
+local part = tonumber(phase:match("^bag(%d)$")) or 1
+if phase:match("^bag") then
+	local z = P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)
+	report(("config power %s rebirths %s speed %s zone T %s w3 %s w2 %s barEnd %s centre %s"):format(tostring(Hold.current().power), tostring(Hold.current().rebirths), tostring(Hold.current().speed), fmt(z.T), fmt(z.w3), fmt(z.w2), fmt(z.barEnd), fmt(z.centre)))
+	repeat task.wait(0.2) until Hold.onBagPad()
+	check("on the bag pad (client test)", Hold.current().context == "bag")
+	local singles0 = Audio.stats.singles
+
+	local seq, e, bl, r, f0, s0
+	local cur
+	if part == 1 then
+	-- A: tap = one huss
+	f0, s0 = Audio.stats.fPlays, Audio.stats.singles
+	seq, cur = holdFor(0.05)
+	task.wait(0.05)
+	e = logOf(seq)
+	check("A tap: grade one how tap", e and e.grade == "one" and e.how == "tap", e and (e.grade .. "/" .. e.how .. " h " .. fmt(e.h)))
+	check("A tap: one beat, one single huss, no F", #beatsOf(BurstClock.running() or 0) <= 1 and Audio.stats.singles == s0 + 1 and Audio.stats.fPlays == f0)
+	check("A tap: sent one down and one up (no double send)", sentOf(seq, "down") == 1 and sentOf(seq, "up") == 1)
+	check("A tap: view got landed('one') and setSpent(true)", countCalls("landed", "one") >= 1 and countCalls("setSpent", true) >= 1)
+	r = serverResult(seq)
+	check("A tap: server result one", r and r.grade == "one" and r.accepted ~= false, r and (tostring(r.grade) .. "/" .. tostring(r.how) .. " off " .. tostring(r.offMs)) or "no result")
+	settle(0.4)
+	check("A tap: spent look off after the busy time", (function() waitIdle(); task.wait(0.1); return Hold.current().phase == "idle" end)())
+
+	-- B: perfect = three
+	z = Hold.current().zone or P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)
+	f0, s0 = Audio.stats.fPlays, Audio.stats.singles
+	local calls0 = countCalls("landed", "three")
+	seq, cur = holdFor(P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed).centre)
+	local id = logOf(seq) and logOf(seq).t0
+	task.wait(0.55)
+	e = logOf(seq)
+	check("B perfect: grade three", e and e.grade == "three", e and (e.grade .. "/" .. e.how .. " h " .. fmt(e.h) .. " off " .. string.format("%.1f", e.offMs) .. "ms"))
+	check("B perfect: F plays once, no single huss", Audio.stats.fPlays == f0 + 1 and Audio.stats.singles == s0)
+	check("B perfect: view landed('three') (the PERFECT float)", countCalls("landed", "three") == calls0 + 1)
+	local bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	local ok3 = #bl == 3 and bl[1].n == 1 and bl[2].n == 2 and bl[3].n == 3
+	check("B perfect: three beats 1,2,3 at 0 / 0.213 / 0.401", ok3 and math.abs(bl[2].firedAt - 0.213) < 0.05 and math.abs(bl[3].firedAt - 0.401) < 0.05, ok3 and string.format("%.3f %.3f %.3f", bl[1].firedAt, bl[2].firedAt, bl[3].firedAt) or ("n=" .. #bl))
+	r = serverResult(seq)
+	check("B perfect: server result three", r and r.grade == "three", r and (tostring(r.grade) .. " off " .. tostring(r.offMs)) or "no result")
+
 	end
-	local head = boss:FindFirstChild("Head", true)
-	local root = lp.Character.HumanoidRootPart
-	report(("boss %s H %s box %.1f x %.1f x %.1f, stood %.2f from box centre, real cam %.1f from boss"):format(boss.Name, tostring(boss:GetAttribute("H")), bbSize.X, bbSize.Y, bbSize.Z, (Vector3.new(root.Position.X - bbCf.Position.X, 0, root.Position.Z - bbCf.Position.Z)).Magnitude, (cam.CFrame.Position - bbCf.Position).Magnitude))
-	for _, vp in ipairs({ Vector2.new(874, 402), Vector2.new(640, 300), Vector2.new(1280, 720), Vector2.new(cam.ViewportSize.X, cam.ViewportSize.Y) }) do
-		local fake = { ViewportSize = vp, FieldOfView = cam.FieldOfView }
-		local cf = Fight.frameBoss(boss, root.Position, fake)
-		local b = { rectOf(bossPts, fake, cf) }
-		local a = { rectOf(avPts, fake, cf) }
-		local h = head and { rectOf({ head.Position }, fake, cf) } or nil
-		local ox = math.max(0, math.min(a[3], b[3]) - math.max(a[1], b[1])); local oy = math.max(0, math.min(a[4], b[4]) - math.max(a[2], b[2]))
-		local ov = ox * oy / ((b[3] - b[1]) * (b[4] - b[2]))
-		local headIn = h and (h[1] > a[1] and h[1] < a[3] and h[2] > a[2] and h[2] < a[4])
-		report(("vp %dx%d box u %.2f-%.2f v %.2f-%.2f (h %.2f) | avatar u %.2f-%.2f v %.2f-%.2f (h %.2f) | avatar over box %.0f%% head covered %s | cam %.1f studs"):format(vp.X, vp.Y, b[1], b[3], b[2], b[4], b[4] - b[2], a[1], a[3], a[2], a[4], a[4] - a[2], ov * 100, tostring(headIn), (cf.Position - bbCf.Position).Magnitude))
-	end
-	-- the real camera, projected with WorldToViewportPoint
-	local outside = 0
-	for _, p in ipairs(bossPts) do local _, on = cam:WorldToViewportPoint(p); if not on then outside += 1 end end
-	report(("real camera: %d boss corners off screen, camType %s"):format(outside, cam.CameraType.Name))
-	-- one untimed in the fight: boss hit
-	local ring = waitRing(0)
-	waitUntil(ring.r0 + 0.3); Input.fire("punch", "keyboard")
+	if part == 2 then
+	-- C: near miss = two (the middle of one near band), then far / late = one
+	local zc = P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)
+	f0, s0 = Audio.stats.fPlays, Audio.stats.singles
+	seq = holdFor(zc.centre - (zc.w3 + zc.w2) / 2)
 	task.wait(0.4)
-	local lg = lastLog()
-	report(("fight untimed: grade %s ring.phase %s; boss plays %s"):format(tostring(lg.grade), Ring.current().phase, tostring(select(2, require(C:WaitForChild("BossMoves")).current(boss)))))
+	e = logOf(seq)
+	bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	check("C near: grade two, two beats, two single hussies, no F", e and e.grade == "two" and #bl == 2 and Audio.stats.singles == s0 + 2 and Audio.stats.fPlays == f0, e and (e.grade .. " beats " .. #bl .. " singles +" .. (Audio.stats.singles - s0)))
+	r = serverResult(seq)
+	check("C near: server result two", r and r.grade == "two", r and tostring(r.grade) or "no result")
+	seq = holdFor(zc.centre - zc.w2 - 0.05)
+	e = logOf(seq); r = serverResult(seq)
+	check("C far (early): one, how early", e and e.grade == "one" and e.how == "early" and r and r.grade == "one", e and (e.grade .. "/" .. e.how))
+	seq = holdFor(zc.centre + zc.w2 + 0.05)
+	e = logOf(seq); r = serverResult(seq)
+	check("C far (late): one, how late", e and e.grade == "one" and e.how == "late" and r and r.grade == "one", e and (e.grade .. "/" .. e.how))
+
+	-- D: held past the bar: lets go at barEnd as one huss (over); one up only
+	seq, cur = holdFor(nil)
+	waitUntil(cur.startLocal + cur.zone.barEnd + 0.15)
+	e = logOf(seq)
+	check("D over: client lets go at barEnd, one huss how over", e and e.grade == "one" and e.how == "over" and math.abs(e.h - cur.zone.barEnd) < 0.02, e and (e.grade .. "/" .. e.how .. " h " .. fmt(e.h) .. " barEnd " .. fmt(cur.zone.barEnd)))
+	check("D over: sent one down and one up", sentOf(seq, "down") == 1 and sentOf(seq, "up") == 1)
+	r = serverResult(seq)
+	check("D over: server result one", r and r.grade == "one", r and (tostring(r.grade) .. "/" .. tostring(r.how)) or "no result")
+
+	end
+	if part == 3 then
+	local zc = P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)
+	-- E: prediction then correction: the server sees the release 300 ms late (SendLag): mismatch -> its own receipt hold
+	workspace:SetAttribute("HFB_SendLag", "0,300")
+	local down0, dng0, pd0 = Hold.counts.downgraded, Hold.counts.downgraded, Hold.counts.perfectDowngraded
+	seq = holdFor(zc.centre)
+	e = logOf(seq)
+	task.wait(1)
+	workspace:SetAttribute("HFB_SendLag", nil)
+	e = logOf(seq)
+	bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	check("E lag: client predicted three at once", e and e.grade == "three")
+	check("E lag: server answered lower, client corrected (beat 3 cut)", e and e.serverGrade ~= nil and e.serverGrade ~= "three" and Hold.counts.downgraded == dng0 + 1 and #bl == 2, e and ("server " .. tostring(e.serverGrade) .. " beats " .. #bl .. " change " .. tostring(e.change)))
+	check("E lag: the PERFECT float was not retracted, counted", Hold.counts.perfectDowngraded == pd0 + 1)
+
+	-- F: stand-in server answers (no real server): downgrade, upgrade, refusal
+	local realSender = nil
+	Hold.setSender(function() end)
+	settle(0.9)
+	waitIdle()
+	local zz = P.zone(Hold.current().power, Hold.current().rebirths, Hold.current().speed)
+	local fades0 = Audio.stats.fades
+	seq = holdFor(zz.centre)
+	task.wait(0.05)
+	Hold.applyResult({ seq = seq, accepted = true, context = "bag", grade = "one", how = "late", hussies = 1, heldS = 1, offMs = 200, gains = { 1 }, t0 = 0, busyUntil = workspace:GetServerTimeNow() + 0.8 })
+	task.wait(0.5)
+	e = logOf(seq)
+	bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	check("F downgrade three->one: beats fired = 1, F faded", #bl == 1 and Audio.stats.fades >= fades0 + 1, "beats " .. #bl .. " fades +" .. (Audio.stats.fades - fades0))
+	settle(1)
+	waitIdle()
+	seq = holdFor(0.05)
+	task.wait(0.05)
+	Hold.applyResult({ seq = seq, accepted = true, context = "bag", grade = "two", how = "zone", hussies = 2, heldS = 1, offMs = 90, gains = { 2, 2 }, t0 = 0, busyUntil = workspace:GetServerTimeNow() + 0.55 })
+	task.wait(0.5)
+	e = logOf(seq)
+	bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	check("F upgrade one->two: beat 2 added, never a replay", #bl == 2 and bl[1].n == 1 and bl[2].n == 2, "beats " .. #bl)
+	settle(1)
+	waitIdle()
+	fades0 = Audio.stats.fades
+	seq = holdFor(zz.centre)
+	task.wait(0.05)
+	Hold.applyResult({ seq = seq, accepted = false, reason = "rate", context = "bag" })
+	task.wait(0.5)
+	e = logOf(seq)
+	bl = {}
+	for _, ev in ipairs(BurstClock.log) do if ev.t0 == (e and e.t0) then table.insert(bl, ev) end end
+	check("F refusal: burst cancelled (1 beat fired, F faded 30 ms), busy cleared", #bl == 1 and Audio.stats.fades == fades0 + 1 and Hold.current().phase == "idle", "beats " .. #bl)
+	Hold.setSender(nil)
+	settle(1)
+
+	end
+	if part == 4 then
+	-- G: the touch path with stand-in InputObjects (processed GUI touch, TouchEnded of that touch, other fingers, order)
+	local function io(typeName, key) return { UserInputType = Enum.UserInputType[typeName], KeyCode = key or Enum.KeyCode.Unknown, UserInputState = Enum.UserInputState.Begin } end
+	waitIdle()
+	local ioA = io("Touch")
+	local down0s = Hold.counts.downs
+	Input._began(ioA, true) -- UserInputService.InputBegan first (processed: it began on the button)
+	Input.buttonDown(nil) -- then the button's down callback
+	check("G touch (began first): hold open on the button's rawId", Hold.current().phase == "holding" and tostring(Hold.current().rawId):sub(1, 3) == "btn", tostring(Hold.current().rawId))
+	local ioB = io("Touch")
+	Input._began(ioB, false); Input._ended(ioB) -- another finger taps elsewhere
+	check("G touch: another finger's end does not end the hold", Hold.current().phase == "holding")
+	task.wait(0.06)
+	Input._ended(ioA)
+	check("G touch: that touch's TouchEnded ends it (tap, one)", Hold.current().phase ~= "holding" and Hold.counts.downs == down0s + 1, Hold.current().phase)
+	settle(1); waitIdle()
+	local ioC = io("Touch")
+	Input.buttonDown(nil) -- the button first, then UserInputService.InputBegan within 0.1 s
+	Input._began(ioC, true)
+	task.wait(0.06)
+	Input._ended(ioC)
+	check("G touch (button first): claimed and released by its touch", Hold.current().phase ~= "holding" and Input.held and next(Input.held) == nil)
+	settle(1); waitIdle()
+	local ioM = io("MouseButton1")
+	Input._began(ioM, true); Input.buttonDown(nil)
+	local open = Hold.current().phase == "holding"
+	task.wait(0.06)
+	Input._ended(io("MouseButton1"))
+	check("G mouse on the button: click opens, the mouse release ends", open and Hold.current().phase ~= "holding")
+	settle(1); waitIdle()
+	local ioF = io("Keyboard", Enum.KeyCode.F)
+	Input._began(ioF, false)
+	check("G key F: press opens a hold (source keyboard)", Hold.current().phase == "holding")
+	local d1, u1 = Hold.counts.sentDown, Hold.counts.sentUp
+	Input._began(io("MouseButton1"), false) -- a second press while holding: ignored, no second down
+	Input._ended(io("MouseButton1")) -- ...and its release does not end the F hold
+	Input._ended(io("Keyboard", Enum.KeyCode.E))
+	check("G a second input while holding: ignored (no second down), wrong release ignored", Hold.current().phase == "holding" and Hold.counts.sentDown == d1 and Hold.counts.sentUp == u1, ("sentDown +%d sentUp +%d holdingIgnored %d wrongRaw %d"):format(Hold.counts.sentDown - d1, Hold.counts.sentUp - u1, Hold.counts.holdingIgnored, Hold.counts.wrongRaw))
+	task.wait(0.06)
+	Input._ended(io("Keyboard", Enum.KeyCode.F))
+	check("G key F: its release ends the hold", Hold.current().phase ~= "holding")
+	settle(1); waitIdle()
+	Input._began(io("Gamepad1", Enum.KeyCode.ButtonR2), false)
+	local pad = Hold.current().phase == "holding"
+	task.wait(0.06)
+	Input._ended(io("Gamepad1", Enum.KeyCode.ButtonR2))
+	check("G gamepad R2: opens and the release ends it (source gamepad)", pad and Hold.current().phase ~= "holding")
+	settle(1)
+
+	end -- part 4
+	report(("DONE %s: %d PASS %d FAIL"):format(phase, passN, failN))
+
+elseif phase:match("^hooks") then
+	local HOOK_SETS = { hooks1 = { "perfect", "mix" }, hooks2 = { "tap", "double" }, hooks3 = { "early", "mash" } }
+	repeat task.wait(0.2) until Hold.onBagPad()
+	-- H: the AutoRelease hook through the real path
+	for _, mode in ipairs(HOOK_SETS[phase] or { "perfect" }) do
+		waitIdle()
+		local g0 = { one = Hold.counts.one, two = Hold.counts.two, three = Hold.counts.three, taps = Hold.counts.taps, forged = Hold.counts.forged, hi = Hold.counts.holdingIgnored }
+		workspace:SetAttribute("HFB_AutoRelease", mode)
+		if mode == "mix" then workspace:SetAttribute("HFB_AutoMix", "25,25,25,25") end
+		task.wait(if mode == "mash" then 2.5 elseif mode == "tap" or mode == "double" then 4 else 7)
+		workspace:SetAttribute("HFB_AutoRelease", nil)
+		workspace:SetAttribute("HFB_AutoMix", nil)
+		if Hold.current().phase == "holding" then
+			task.wait(1.4)
+		end
+		local d = { one = Hold.counts.one - g0.one, two = Hold.counts.two - g0.two, three = Hold.counts.three - g0.three, taps = Hold.counts.taps - g0.taps, forged = Hold.counts.forged - g0.forged }
+		local ok
+		if mode == "perfect" then ok = d.three >= 2 and d.two == 0 and d.one <= 1 -- one: the hold the hook left open when it was cleared
+		elseif mode == "tap" then ok = d.taps >= 2 and d.three == 0 and d.two == 0
+		elseif mode == "mix" then ok = d.three + d.two + d.one >= 3
+		elseif mode == "double" then ok = d.three >= 1 and d.forged >= 1
+		elseif mode == "early" then ok = d.three >= 2
+		else ok = d.taps >= 5 end
+		check("H AutoRelease=" .. mode, ok, kv(d))
+		settle(1)
+	end
+	report("counts " .. kv(Hold.counts) .. " | input " .. kv(Input.counts))
+	-- every hold got one down and at most one up
+	local dup = 0
+	local seen = {}
+	for _, s in ipairs(Hold.sentLog) do
+		local k = s.seq .. s.phase
+		if seen[k] then dup += 1 end
+		seen[k] = true
+	end
+	check("H no duplicate sends in the last " .. #Hold.sentLog .. " edges", dup == 0, "dups " .. dup)
+	report(("DONE %s: %d PASS %d FAIL"):format(phase, passN, failN))
+
+elseif phase == "fight" then
+	repeat task.wait(0.2) until Fight.inStartRing()
+	Input.fire("punch", "keyboard", os.clock(), "startpress")
+	Input.release("keyboard", os.clock() + 0.05, "startpress")
+	local t0 = os.clock()
+	repeat task.wait(0.1) until Fight.active() or os.clock() - t0 > 5
+	check("F fight started; the hold's context is fight", Fight.active() ~= nil and Hold.current().context == "fight")
+	local cur = Hold.current()
+	local zf = P.zone(cur.power, cur.rebirths, cur.speed, cur.fight and cur.fight.zoneMult or 1, Config.Fight.W3_FLOOR_MS)
+	report(("fight zone power %s zoneMult %s band %s: w3 %s w2 %s centre %s"):format(tostring(cur.power), tostring(cur.fight and cur.fight.zoneMult), tostring(cur.fight and cur.fight.band), fmt(zf.w3), fmt(zf.w2), fmt(zf.centre)))
+	waitIdle()
+	local seq = holdFor(zf.centre)
+	task.wait(0.8)
+	local e = logOf(seq)
+	local r = serverResult(seq)
+	check("F fight: perfect release = three, server three", e and e.grade == "three" and e.ctx == "fight" and r and r.grade == "three", e and (e.grade .. " server " .. tostring(r and r.grade)))
+	local beatsSeen = 0
+	for _, ev in ipairs(Fight.log) do if ev.kind == "beat" then beatsSeen += 1 end end
+	check("F fight: three Fight.Beat events from the server", beatsSeen >= 3, "beats seen " .. beatsSeen)
+	settle(0.3); waitIdle()
+	seq = holdFor(0.05)
+	task.wait(0.3)
+	e = logOf(seq); r = serverResult(seq)
+	check("F fight: a tap = one, server one", e and e.grade == "one" and r and r.grade == "one")
+	-- the slot Miss: no press for the bar's length
+	settle(0.3); waitIdle()
+	local miss0, missCalls0 = Hold.counts.misses, countCalls("missed")
+	local hearts0 = 0
+	for _, ev in ipairs(Fight.log) do if ev.kind == "heart" then hearts0 += 1 end end
+	task.wait(zf.barEnd + 0.6)
+	local hearts = 0
+	for _, ev in ipairs(Fight.log) do if ev.kind == "heart" then hearts += 1 end end
+	check("F fight: a slot with no press draws a Miss (client)", Hold.counts.misses == miss0 + 1 and countCalls("missed") == missCalls0 + 1, "misses +" .. (Hold.counts.misses - miss0))
+	task.wait(1)
+	hearts = 0
+	for _, ev in ipairs(Fight.log) do if ev.kind == "heart" then hearts += 1 end end
+	check("F fight: the server took the heart (Fight.Heart seen)", hearts > hearts0, "hearts events " .. hearts0 .. " -> " .. hearts)
+	-- a hold open when the fight ends is cancelled with no punch
+	settle(0.3); waitIdle()
+	local canc0 = Hold.counts.cancelled
+	local s2, c2 = holdFor(nil)
+	task.wait(0.15)
 	Input.fire("run", "keyboard")
 	task.wait(1)
-	report("done")
+	check("F fight end cancels the open hold (no punch)", Hold.counts.cancelled == canc0 + 1 and Hold.current().fight == nil and Hold.current().phase ~= "holding", "cancelled +" .. (Hold.counts.cancelled - canc0))
+	report(("DONE fight: %d PASS %d FAIL"):format(passN, failN))
+
+elseif phase == "auto" then
+	repeat task.wait(0.2) until Hold.onBagPad()
+	Net.get("Bag", "AutoToggle"):FireServer({ on = true })
+	task.wait(1)
+	local h0 = Hold.counts.two
+	local log0 = #Hold.log
+	task.wait(6)
+	local autos, twos, odd = 0, 0, 0
+	for i = log0 + 1, #Hold.log do
+		local e = Hold.log[i]
+		if e.auto then autos += 1; if e.grade == "two" and not e.takeover then twos += 1 else odd += 1 end end
+	end
+	check("A Auto Punch: auto holds release as two (the server decides)", autos >= 3 and odd == 0, ("auto holds %d (two %d odd %d) refusals %d"):format(autos, twos, odd, AutoHold.stats.refusals))
+	local srvTwo = 0
+	for _, r in ipairs(Hold.results) do if r.kind == "result" and r.grade == "two" then srvTwo += 1 end end
+	check("A server results two for them", srvTwo >= autos - 1, "server two " .. srvTwo)
+	-- takeover: press during an auto hold, let go early: the better of hand and auto (two)
+	repeat RunService.Heartbeat:Wait() until Hold.current().phase == "holding" and Hold.current().auto
+	local cur = Hold.current()
+	local d0 = Hold.counts.sentDown
+	Input.fire("punch", "keyboard", os.clock(), "hand1")
+	local taken = Hold.current().handTaken == true and Hold.counts.sentDown == d0
+	waitUntil(cur.startLocal + 0.4 * cur.zone.centre) -- early: a hand release alone would be one huss
+	Input.release("keyboard", os.clock(), "hand1")
+	task.wait(0.3)
+	check("A takeover: a hand press takes the auto hold, no new down", taken)
+	local e = logOf(cur.seq)
+	check("A takeover: an early hand release still gives the auto two, sent takeover", e and e.grade == "two" and e.takeover == true, e and (e.grade .. " how " .. e.how .. " h " .. fmt(e.h) .. " takeover " .. tostring(e.takeover)))
+	task.wait(0.7)
+	local r = serverResult(cur.seq)
+	check("A takeover: server result two", r and r.grade == "two", r and tostring(r.grade) or "no result")
+	Net.get("Bag", "AutoToggle"):FireServer({ on = false })
+	task.wait(1.5)
+	local g0 = #Hold.log
+	task.wait(2.5)
+	check("A toggled off: no more auto holds", #Hold.log == g0, "new log " .. (#Hold.log - g0))
+	-- Perfect Auto Punch
+	Net.get("Bag", "PerfectToggle"):FireServer({ on = true })
+	task.wait(1)
+	local p0 = #Hold.log
+	task.wait(6)
+	local threes = 0
+	for i = p0 + 1, #Hold.log do if Hold.log[i].auto and Hold.log[i].grade == "three" then threes += 1 end end
+	check("P Perfect Auto Punch: auto holds release as three", threes >= 3, "threes " .. threes .. " refusals " .. AutoHold.stats.refusals)
+	Net.get("Bag", "PerfectToggle"):FireServer({ on = false })
+	task.wait(1.5)
+	report(("DONE auto: %d PASS %d FAIL"):format(passN, failN))
 end

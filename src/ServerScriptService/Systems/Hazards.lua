@@ -99,7 +99,8 @@ local function step()
 					if force == "hit" then
 						hit, vol = true, nil
 					else
-						hit, vol = SharedHazards.hitsId(id, track, pos, t)
+						-- M3-F6-1 (D 3.1): the slack scales with this player's carry speed
+						hit, vol = SharedHazards.hitsId(id, track, pos, t, Config.Hazards.toleranceFor(Carry.speed(player)))
 					end
 					if hit then
 						local fromL = if vol then vol.l else 0

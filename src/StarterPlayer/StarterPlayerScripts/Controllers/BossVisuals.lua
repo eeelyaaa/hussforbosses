@@ -1,20 +1,23 @@
 --!nonstrict
--- Controllers/BossVisuals: clones of a boss model for the carried, dropped and placed boss (client-only visuals of
--- server state), and the hide/show of the pad boss. Templates are taken from the pad bosses at init, before any move
--- touches them (Fight.init defers its pad idle), so a clone is at rest pose.
---   BossVisuals.init()                  capture a template per CreatureId from the tagged pad bosses
---   BossVisuals.make(creatureId, scaleToMax?) -> Model?   a clone in workspace.HFB_ClientFx (tag HFB_Boss removed)
---   BossVisuals.source(creatureId) -> Model?              the pad boss (the original)
---   BossVisuals.hide(model) / BossVisuals.show(model)     LocalTransparencyModifier, this client only
+-- Controllers/BossVisuals: clones of a boss model for the carried, dropped and placed boss, and the ROAMING bosses (client-only
+-- visuals of server state). M3-F5-3 rewrote the pad half: there are no pad bosses and no spawn squares any more.
+--   BossVisuals.init()                  capture a template per CreatureId from the tagged world bosses (the six Persistent Boss_*)
+--   BossVisuals.make(creatureId, scaleToMax?) -> Model?   a clone in workspace.HFB_ClientFx (tag HFB_Boss removed). A stand-in id
+--                                       (Skin.creature standIn) is its base's template at its own tier's height (M3-F1-2)
+--   BossVisuals.source(creatureId, roamerId?) -> Model?   the drawn roamer (the one being fought, else any of that creature)
+--   BossVisuals.hide(model) / BossVisuals.show(model)     LocalTransparencyModifier, this client only (the carry's hop)
 --   BossVisuals.fx() -> Folder
--- M2-12 (the pad bosses): every pad draws its own boss, a client clone named "Boss" under the pad Model (Controllers/Fight
--- finds it there), walking the patrol from the server clock (Shared/Patrol: nothing is replicated per frame) and frozen at
--- Fight.State.bossPos for the fighter. Pads feeds it the Zones.Pads entries:
---   BossVisuals.setEntry(padId, entry)       the pad's creature and patrol (draws, swaps on a new roll)
---   BossVisuals.setPadHidden(padId, hidden)  beaten for this player (ignored while the won boss is the carry's to hide)
---   BossVisuals.padBoss(padId) -> Model?     BossVisuals.source(creatureId, padId?) prefers the pad clone
---   BossVisuals.padState(padId) -> table?    for checks
--- A creature with no model yet draws the same zone's model (a stand-in until its own model is imported; TEAM CALL M2-12-2).
+-- Roamers (Controllers/Pads feeds these from Zones.Roam / Zones.RoamBeaten; nothing here is per-frame traffic):
+--   BossVisuals.roamLeg(leg, isFull)     one Zones.Roam entry { id, c?, v?, a, b, t, s, p, e?, f?, x? }
+--   BossVisuals.roamPrune(idSet)         a full set arrived: drop every roamer not in it
+--   BossVisuals.roamBeaten(p)            Zones.RoamBeaten { full?, beaten = { { id, backAt? } }, cleared? }
+--   BossVisuals.setPower(n)              this player's Power (ring and tag colours follow the difficulty band)
+--   BossVisuals.inRange(rootPos) -> id?  the roamer whose fight range holds `rootPos` (the Huss button reads FIGHT)
+--   BossVisuals.roamBoss(id) -> Model?   the drawn model of a roamer     BossVisuals.roamState(id) / roamIds() / roamStats()  for checks
+--   BossVisuals.hidePads()               the old pad squares and the world's own pad bosses are not drawn (this client only)
+-- Position and heading come from the server's leg and the server clock (Shared/Roam.at), each frame, locally. A boss is drawn
+-- only within CREATE_DIST of the camera (destroyed past DESTROY_DIST), at most WALK_BUDGET are animated (nearest first, the rest
+-- slide in their rest pose), the ground ring shows within ROAM.RING_SHOW studs, a label sized in studs hangs over the head.
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -23,15 +26,82 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
-local Patrol = require(Shared.Patrol)
+local Ids = require(Shared.Ids)
+local Skin = require(Shared.Skin)
+local Roam = require(Shared.Roam)
 local Clock = require(script.Parent.Clock)
 local BossMoves = require(script.Parent.BossMoves)
+local Kit = require(script.Parent.Parent.Ui.Kit)
+local WorldLabel = require(script.Parent.Parent.Ui.WorldLabel)
+
+local T = Skin.Tokens
+local C = T.colors
+local ROAM = Config.Zones.ROAM
+local SHADOW_DIST = Config.Perf.ROAMER_SHADOW_DIST -- M3-50: a roamer beyond this from the camera casts no shadow (shadow draw calls)
+local SHADOW_NEAR = Config.Perf.ROAMER_SHADOW_NEAR -- ... and within this every part casts; between the two only its body groups do
+
+local CREATE_DIST, DESTROY_DIST = 190, 240 -- studs from the camera: drawn / dropped (a zone room is 90 studs deep)
+local WALK_BUDGET = 12 -- animated walkers, nearest first (M3-F5-3 brief); BossMoves has its own per-quality cap on top
+local MAX_CREATES_PER_FRAME = 1 -- M3-41: one clone a frame (each create measured up to 1.7 ms on desktop, the frame's worst spike)
+local LEAVE_S = ROAM.LEAVE_S or 0.5
+local TAG_W, TAG_H = 10, 4.4 -- studs (art director's look review F2, 2026-11-28)
+local TAG_NEAR, TAG_MAXD, TAG_POWER_ONLY_FROM = 30, 90, 45 -- near clamp start; draw distance; past this only the Power row
+local RING_ALPHA = 0.62
+local TAG_NEAREST = 6 -- only the nearest roamers carry a tag; the rest show the rarity dot (look review F2)
+local TAG_STAGGER = 1.0 -- studs of extra height per rank among the text tags, so near tags do not stack on one line
 
 local V = {}
+
+-- ------------------------------------------------------------------------------------------------------ visibility budget
+-- The strip is hub | gate 1 | zone 1 | gate 2 | zone 2 ... along the lane axis; each gate is a 40-tall wall with an opening.
+-- A roamer is worth drawing for a camera only in its own section, or when the sight line crosses every gate wall between the
+-- two inside the opening (the hub sees zone 1's room through gate 1). Everything else is hidden behind a wall: not drawn.
+local LANE = Config.Zones.LANE
+local FALLBACK = ROAM.FALLBACK_AREA
+local VIEW = ROAM.VIEW
+local function gateAlong(n: number): number
+	return FALLBACK.GATE_FIRST + FALLBACK.GATE_STEP * (n - 1)
+end
+local function sectionOf(along: number): number -- 0 = hub, n = the room beyond gate n
+	local s = 0
+	while s < 6 and along >= gateAlong(s + 1) do
+		s += 1
+	end
+	return s
+end
+-- true when `pos` can be seen from `cam` through the gate openings between their sections (or they share a section)
+function V.visibleFrom(cam: Vector3, pos: Vector3): boolean
+	local ca = (cam - LANE.origin):Dot(LANE.axis)
+	local pa = (pos - LANE.origin):Dot(LANE.axis)
+	local sc, sp = sectionOf(ca), sectionOf(pa)
+	if sc == sp then
+		return true
+	end
+	local lo, hi = math.min(sc, sp) + 1, math.max(sc, sp)
+	local across = LANE.axis:Cross(Vector3.yAxis)
+	local cx, px = (cam - LANE.origin):Dot(across), (pos - LANE.origin):Dot(across)
+	local half = VIEW.GATE_HALF + VIEW.MARGIN
+	for g = lo, hi do
+		local k = (gateAlong(g) - ca) / (pa - ca)
+		if math.abs(cx + (px - cx) * k) > half then
+			return false
+		end
+	end
+	return true
+end
+
 local templates = {}
-local padBosses = {} -- padId -> { entry, model (pad), boss, bossFor, rp, raw, written, frozen, winHold, hidden, anchor, groundY }
-local fightPad = {} -- fightId -> padId
-local lastFightPad = nil
+local recs = {} -- roamerId -> rec
+local stats = { created = 0, destroyed = 0, bursts = 0, reused = 0, pooled = 0 }
+-- M3-50 roamer pool (perf M3-41 fix 3): a roamer leaving draw range parks its model (unparented, reset) and the next roamer of the
+-- same creature and scale takes it instead of a Clone. Bounded: POOL_PER_KEY per creature and POOL_TOTAL in all (the rest is destroyed).
+local POOL_PER_KEY, POOL_TOTAL = 3, 12
+local pool = {} -- "<creatureId>|<extra>" -> { Model }
+local poolCount = 0
+local beatenMap = {} -- roamerId -> true | backAt (server time): beaten for this player
+local myPower = 1
+local lastFightRoamer = nil
+local bursts = {}
 
 function V.fx(): Folder
 	local f = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
@@ -43,27 +113,15 @@ function V.fx(): Folder
 	return f
 end
 
-function V.source(creatureId: string, padId: string?): Model?
-	if padId and padBosses[padId] and padBosses[padId].boss and padBosses[padId].bossFor == creatureId then
-		return padBosses[padId].boss
-	end
-	if lastFightPad and padBosses[lastFightPad] and padBosses[lastFightPad].bossFor == creatureId and padBosses[lastFightPad].boss then
-		return padBosses[lastFightPad].boss
-	end
-	for _, d in pairs(padBosses) do
-		if d.boss and d.bossFor == creatureId and d.boss.Parent then
-			return d.boss
-		end
-	end
-	local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
-	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
-		if m:IsA("Model") and m:GetAttribute("CreatureId") == creatureId and not (fx and m:IsDescendantOf(fx)) then
-			return m
-		end
+local function optionalBossFx()
+	local ok, m = pcall(require, script.Parent.BossFx)
+	if ok and type(m) == "table" and type(rawget(m, "add")) == "function" then
+		return m
 	end
 	return nil
 end
 
+-- ------------------------------------------------------------------------------------------------------ templates
 local function sanitize(m: Model)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("Motor6D") then
@@ -109,11 +167,17 @@ local function capture(m: Model): boolean
 	end
 	local t = m:Clone()
 	sanitize(t)
+	-- (a pad sweep may have faded the original already: the template must be clean)
+	for _, d in ipairs(t:GetDescendants()) do
+		if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then
+			d.LocalTransparencyModifier = 0
+		end
+	end
 	templates[id] = t
 	return true
 end
 
--- Waits (up to 15 s) for a pad boss to arrive whole, then takes the template.
+-- Waits (up to 15 s) for a world boss to arrive whole, then takes the template.
 local function watch(m: Instance)
 	if not m:IsA("Model") or m:IsDescendantOf(V.fx()) then
 		return
@@ -126,21 +190,7 @@ local function watch(m: Instance)
 	end)
 end
 
-local inited = false
-local function initPadBosses() end -- defined below
-function V.init()
-	if inited then
-		return
-	end
-	inited = true
-	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
-		watch(m)
-	end
-	CollectionService:GetInstanceAddedSignal("HFB_Boss"):Connect(watch)
-	initPadBosses()
-end
-
--- The template for an id: its own, else (stand-in, TEAM CALL M2-12-2) the template of the same zone nearest in tier.
+-- The template for an id: its own, else (a model not imported yet) the template of the same zone nearest in tier.
 local function templateFor(creatureId: string)
 	local t = templates[creatureId]
 	if t then
@@ -163,27 +213,100 @@ local function templateFor(creatureId: string)
 	return best
 end
 
-function V.make(creatureId: string, maxHeight: number?): Model?
-	local t = templateFor(creatureId)
+function V.source(creatureId: string, roamerId: string?): Model?
+	local r = roamerId and recs[roamerId]
+	if r and r.boss and r.boss.Parent and r.c == creatureId then
+		return r.boss
+	end
+	r = lastFightRoamer and recs[lastFightRoamer]
+	if r and r.boss and r.boss.Parent and r.c == creatureId then
+		return r.boss
+	end
+	for _, rr in pairs(recs) do
+		if rr.boss and rr.boss.Parent and rr.c == creatureId and not rr.dying then
+			return rr.boss
+		end
+	end
+	local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
+	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
+		if m:IsA("Model") and m:GetAttribute("CreatureId") == creatureId and not (fx and m:IsDescendantOf(fx)) then
+			return m
+		end
+	end
+	return nil
+end
+
+local inited = false
+local initRoam = function() end -- defined below
+function V.init()
+	if inited then
+		return
+	end
+	inited = true
+	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
+		watch(m)
+	end
+	CollectionService:GetInstanceAddedSignal("HFB_Boss"):Connect(watch)
+	initRoam()
+end
+
+-- A clone of the creature's model. extra: a further scale (a Titan, 1.3). The clone carries ITS OWN CreatureId (a stand-in's
+-- template says its base's), the H attribute BossMoves and BossFx read, and no leftover fade.
+local function makeModel(creatureId: string, maxHeight: number?, extra: number?, poolKey: string?): Model?
+	if poolKey then
+		local list = pool[poolKey]
+		local pm = list and table.remove(list)
+		if pm then
+			poolCount -= 1
+			stats.reused += 1
+			pm.Parent = V.fx()
+			return pm
+		end
+	end
+	local row = Skin.creature(creatureId)
+	local t = if row then templates[row.baseId] else nil
+	t = t or templateFor(creatureId)
 	if not t then
 		local s = V.source(creatureId)
 		if not s then
 			return nil
 		end
-		capture(s) -- the pad boss may be posed by now; sanitize resets the joints and make() re-poses the body
-		t = templateFor(creatureId)
+		capture(s) -- the world boss may be posed by now; sanitize resets the joints and make() re-poses the body
+		t = (row and templates[row.baseId]) or templateFor(creatureId)
 	end
 	if not t then
 		return nil
 	end
 	local m = t:Clone()
+	m:SetAttribute("CreatureId", creatureId)
 	local h = m:GetAttribute("H")
+	if row and row.standIn then
+		m:ScaleTo(row.scale)
+		h = row.heightStuds
+		m:SetAttribute("H", h)
+	end
+	if extra and extra ~= 1 then
+		m:ScaleTo(m:GetScale() * extra)
+		if typeof(h) == "number" then
+			h = h * extra
+			m:SetAttribute("H", h)
+		end
+	end
 	if maxHeight and typeof(h) == "number" and h > maxHeight then
-		m:ScaleTo(maxHeight / h)
+		m:ScaleTo(m:GetScale() * maxHeight / h)
 		m:SetAttribute("H", maxHeight)
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then
+			d.LocalTransparencyModifier = 0
+		end
 	end
 	m.Parent = V.fx()
 	return m
+end
+
+function V.make(creatureId: string, maxHeight: number?): Model?
+	return makeModel(creatureId, maxHeight, nil)
 end
 
 local function setHidden(model: Instance, on: boolean)
@@ -194,287 +317,677 @@ local function setHidden(model: Instance, on: boolean)
 	end
 end
 function V.hide(model: Instance)
+	model:SetAttribute("CarryHidden", true)
 	setHidden(model, true)
 end
-local resume -- defined below
 function V.show(model: Instance)
-	setHidden(model, false)
-	for _, d in pairs(padBosses) do
-		if d.boss == model and d.winHold then
-			resume(d)
+	model:SetAttribute("CarryHidden", nil)
+	setHidden(model, false) -- (a beaten roamer's fade is put back by the next slow tick)
+end
+
+-- ------------------------------------------------------------------------------------------------------ pads, not drawn
+-- The pads stay in the world until the server retires them (TEAM CALL M3-F15-1), but their squares, labels and the world's own
+-- pad bosses are not drawn on this client. A Boss_* template is left alone until its template is taken.
+local function padHide(pad: Instance)
+	for _, d in ipairs(pad:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local boss = d:FindFirstAncestorOfClass("Model")
+			local pending = false
+			while boss and boss ~= pad do
+				local cid = boss:GetAttribute("CreatureId")
+				if typeof(cid) == "string" and not templates[cid] and CollectionService:HasTag(boss, "HFB_Boss") then
+					pending = true
+					break
+				end
+				boss = boss:FindFirstAncestorOfClass("Model")
+			end
+			if not pending and d.LocalTransparencyModifier ~= 1 then
+				d.LocalTransparencyModifier = 1
+			end
+		elseif (d:IsA("Decal") or d:IsA("Texture")) and d.Transparency ~= 1 then
+			d.Transparency = 1
+		elseif (d:IsA("BillboardGui") or d:IsA("SurfaceGui")) and d.Enabled then
+			d.Enabled = false
 		end
 	end
 end
 
--- ------------------------------------------------------------------------------------------------ the pad bosses
-local function padModelOf(padId: string): Model?
-	for _, m in ipairs(CollectionService:GetTagged("HFB_BossPad")) do
-		if m:IsA("Model") and m:GetAttribute("PadId") == padId then
-			return m
+function V.hidePads()
+	for _, pad in ipairs(CollectionService:GetTagged("HFB_BossPad")) do
+		padHide(pad)
+	end
+end
+
+-- ------------------------------------------------------------------------------------------------------ roamers: views
+local function tierOf(creatureId: string): number
+	local _, tier = Ids.parseCreature(creatureId)
+	return tier or 1
+end
+
+local function powerOf(creatureId: string, variant: string?): number
+	local p = Config.Zones.POWER[creatureId] or 1
+	if variant == "titan" then
+		local TT = Config.Events and Config.Events.TITAN
+		p *= (TT and TT.POWER_MULT) or 1
+	end
+	return p
+end
+
+local function bandOf(creatureId: string, variant: string?): string
+	local r = powerOf(creatureId, variant) / math.max(myPower, 1)
+	return Config.Fight.band(r).id
+end
+
+local function applyColours(rec)
+	if not rec.c then
+		return
+	end
+	local band = bandOf(rec.c, rec.v)
+	local col = C.band[band]
+	if rec.ring then
+		rec.ring.Color = col
+	end
+	if rec.power then
+		rec.power.Text = Kit.commas(powerOf(rec.c, rec.v))
+		rec.power.TextColor3 = col
+	end
+	rec.band = band
+end
+
+local function textLabel(parent: Instance, name: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Size = size
+	label.Position = pos
+	label.FontFace = Kit.Font()
+	label.TextScaled = true
+	label.TextColor3 = colour
+	label.Text = ""
+	label.Parent = parent
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = T.ui.textOutlinePx
+	stroke.Color = C.ink
+	stroke.Parent = label
+	return label
+end
+
+local function buildTag(rec, body: BasePart, lift: number)
+	local gui = WorldLabel.new({
+		name = "RoamTag",
+		adornee = body,
+		studsW = TAG_W,
+		studsH = TAG_H,
+		offset = Vector3.new(0, lift, 0),
+		maxDistance = TAG_MAXD,
+		nearStuds = TAG_NEAR,
+	})
+	local tier = tierOf(rec.c)
+	local home = Ids.homeZone(rec.c)
+	local visitZone = Ids.parseRoamer(rec.id)
+	local tierWord = Skin.get("Names.tiers." .. tier) or ""
+	-- the rarity is a chip plate (a tier-coloured Frame, ink stroke, rounded), as wide as its word + 20%
+	local word = string.upper(tierWord)
+	local nameText = Skin.get("Names.creatures." .. rec.c) or rec.c
+	if rec.v == "titan" then
+		nameText = "TITAN " .. nameText
+	end
+	if home and visitZone and home ~= visitZone then
+		local zn = Skin.get("Names.zones")
+		local zname = zn and zn[home]
+		if zname then
+			nameText = nameText .. " (from " .. zname .. ")"
 		end
 	end
-	return nil
+	local chip = Instance.new("Frame")
+	chip.Name = "Rarity"
+	chip.AnchorPoint = Vector2.new(0.5, 0)
+	local cw = math.clamp((#word * 0.5 * TAG_H * 0.24 * 1.2 + 0.5) / TAG_W, 0.2, 1)
+	chip.Size = UDim2.fromScale(cw, 0.24)
+	chip.Position = UDim2.fromScale(0.5, 0)
+	chip.BackgroundColor3 = C.tier[tier] or C.white
+	chip.BorderSizePixel = 0
+	local chipCorner = Instance.new("UICorner")
+	chipCorner.CornerRadius = UDim.new(0.12, 0)
+	chipCorner.Parent = chip
+	local chipStroke = Instance.new("UIStroke")
+	chipStroke.Thickness = 2
+	chipStroke.Color = C.ink
+	chipStroke.Parent = chip
+	chip.Parent = gui
+	textLabel(chip, "Word", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), C.white).Text = word
+	local top = chip
+	textLabel(gui, "Name", UDim2.fromScale(1, 0.36), UDim2.fromScale(0, 0.24), C.white).Text = nameText
+	rec.power = textLabel(gui, "Power", UDim2.fromScale(1, 0.4), UDim2.fromScale(0, 0.6), C.white)
+	rec.texts = { top, gui:FindFirstChild("Name"), rec.power }
+	-- the rarity dot: what a far roamer shows instead of the text
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.75)
+	dot.Size = UDim2.fromScale(0.09, 0.2)
+	dot.BackgroundColor3 = C.tier[tier] or C.white
+	dot.BorderSizePixel = 0
+	dot.Visible = false
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = dot
+	dot.Parent = gui
+	rec.dot = dot
+	rec.tagLift = lift
+	rec.mode = "full"
+	rec.gui = gui
 end
 
-local function entryOf(padId: string)
-	local d = padBosses[padId]
-	if not d then
-		d = { hidden = false }
-		padBosses[padId] = d
+local function burst(pos: Vector3, colour: Color3, reverse: boolean, size: number)
+	stats.bursts += 1
+	local fx = V.fx()
+	local radius = math.clamp(size * 0.5, 2, 6)
+	local t0 = os.clock()
+	for i = 1, 8 do
+		local ang = (i / 8) * math.pi * 2
+		local dir = Vector3.new(math.cos(ang), 0.6 + (i % 2) * 0.5, math.sin(ang)).Unit
+		local p = Instance.new("Part")
+		p.Name = "RoamBurst"
+		p.Size = Vector3.one * 0.9
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = colour
+		local out = pos + Vector3.new(0, size * 0.5, 0) + dir * radius
+		local inn = pos + Vector3.new(0, size * 0.5, 0)
+		p.CFrame = CFrame.new(if reverse then out else inn)
+		p.Parent = fx
+		table.insert(bursts, { part = p, from = if reverse then out else inn, to = if reverse then inn else out, t0 = t0, spin = i })
 	end
-	return d
 end
 
--- Where the patrol puts this pad's boss at server time t (feet on the ring's top).
-local function patrolCF(d, t: number): CFrame?
-	local e = d.entry
-	if not (e and e.patrol and d.anchor) then
-		return nil
+local function stepBursts(now: number)
+	for i = #bursts, 1, -1 do
+		local b = bursts[i]
+		local a = (now - b.t0) / LEAVE_S
+		if a >= 1 or not b.part.Parent then
+			b.part:Destroy()
+			table.remove(bursts, i)
+		else
+			local p = b.from:Lerp(b.to, a)
+			b.part.CFrame = CFrame.new(p) * CFrame.Angles(a * b.spin, a * 2, 0)
+			b.part.Transparency = math.max(0, a - 0.5) * 1.6
+		end
 	end
-	local pos, facing = Patrol.position(d.anchor, e.patrol, t)
-	pos = Vector3.new(pos.X, d.groundY, pos.Z)
-	local f = Vector3.new(facing.X, 0, facing.Z)
-	return CFrame.lookAt(pos, pos + (if f.Magnitude > 1e-3 then f.Unit else Vector3.zAxis))
 end
 
-local function prepareModel(d)
-	local m = d.model
-	if d.anchor and d.groundY then
-		return true
+local function destroyBoss(rec)
+	if rec.boss then
+		pcall(BossMoves.stop, rec.boss)
+		local fxm = optionalBossFx()
+		if fxm and type(fxm.remove) == "function" then
+			pcall(fxm.remove, rec.boss)
+		end
+		local key = rec.poolKey
+		local list = key and pool[key] or nil
+		if key and rec.boss.Parent and poolCount < POOL_TOTAL and (not list or #list < POOL_PER_KEY) then
+			-- park it clean: no tag, no leftover fade or hide, joints at rest (BossMoves.stop restored them), out of the workspace
+			local m = rec.boss
+			if rec.gui then
+				rec.gui:Destroy()
+			end
+			m:SetAttribute("PadBoss", nil)
+			m:SetAttribute("RoamerId", nil)
+			m:SetAttribute("CarryHidden", nil)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then
+					d.LocalTransparencyModifier = 0
+				end
+			end
+			m.Parent = nil
+			if not list then
+				list = {}
+				pool[key] = list
+			end
+			table.insert(list, m)
+			poolCount += 1
+			stats.pooled += 1
+		else
+			rec.boss:Destroy()
+		end
+		stats.destroyed += 1
 	end
-	if not (m and m.Parent) then
+	if rec.ring then
+		rec.ring:Destroy()
+	end
+	rec.boss, rec.ring, rec.gui, rec.power, rec.anim, rec.faded = nil, nil, nil, nil, nil, nil
+end
+
+local function createBoss(rec, pos: Vector3, arrive: boolean)
+	local extra = if rec.v == "titan" then ((Config.Events and Config.Events.TITAN and Config.Events.TITAN.SCALE) or 1.3) else 1
+	local key = rec.c .. "|" .. tostring(extra)
+	local m = makeModel(rec.c, nil, extra, key)
+	if not m then
 		return false
 	end
-	local a = Patrol.anchor(m, Config.Zones.LANE)
-	local ring = m:FindFirstChild("Ring")
-	if not (a and ring and ring:IsA("BasePart")) then
-		return false
+	rec.poolKey = key
+	rec.shadowOn = nil -- the next slow tick sets it by distance (a pooled model keeps its last)
+	m.Name = rec.id
+	m:SetAttribute("PadBoss", true) -- BossFx's discovery key for client-drawn bosses
+	m:SetAttribute("RoamerId", rec.id)
+	m:SetAttribute("Variant", rec.v)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanTouch = false
+		end
 	end
-	d.anchor = a
-	d.groundY = ring.Position.Y + ring.Size.Y / 2
+	local h = Roam.heading(rec.leg) or rec.head or Vector3.zAxis
+	rec.head = h
+	m:PivotTo(CFrame.lookAt(pos, pos + h))
+	local _, size = m:GetBoundingBox()
+	rec.range = Roam.range(Roam.groundHalf(size.X, size.Z), ROAM.FIGHT_RANGE_PAD)
+	rec.H = m:GetAttribute("H") or size.Y
+	rec.boss = m
+	rec.born = if arrive then os.clock() else nil
+	rec.anim = false
+	local body = m.PrimaryPart
+	if body then
+		local lift = rec.H - (body.Position.Y - pos.Y) + 2.5
+		buildTag(rec, body, lift)
+	end
+	local ring = Instance.new("Part")
+	ring.Name = "RoamRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.2, rec.range * 2, rec.range * 2)
+	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
+	ring.Material = Enum.Material.SmoothPlastic
+	ring.Transparency = 1
+	ring.CFrame = CFrame.new(pos.X, pos.Y + 0.12, pos.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Parent = V.fx()
+	rec.ring = ring
+	applyColours(rec)
+	local fxm = optionalBossFx()
+	if fxm and type(fxm.add) == "function" then
+		pcall(fxm.add, m)
+	end
+	stats.created += 1
+	if arrive then
+		burst(pos, C.tier[tierOf(rec.c)] or C.white, true, rec.H)
+	end
 	return true
 end
 
-local function destroyBoss(d)
-	if d.boss then
-		pcall(BossMoves.stop, d.boss)
-		d.boss:Destroy()
+local function isBeaten(id: string, now: number): boolean
+	local b = beatenMap[id]
+	if b == nil then
+		return false
 	end
-	d.boss, d.bossFor, d.rp, d.raw, d.written, d.frozen, d.winHold = nil, nil, nil, nil, nil, nil, false
+	if b == true then
+		return true
+	end
+	return now < b
 end
 
-local function ensureBoss(d)
-	local e = d.entry
-	if not e or typeof(e.creatureId) ~= "string" then
+-- ------------------------------------------------------------------------------------------------------ roamers: feed
+local function dropRec(id: string)
+	local rec = recs[id]
+	if rec then
+		destroyBoss(rec)
+		recs[id] = nil
+	end
+end
+
+local function validLeg(l): boolean
+	return typeof(l) == "table"
+		and typeof(l.id) == "string"
+		and Ids.parseRoamer(l.id) ~= nil
+		and typeof(l.a) == "Vector3"
+		and typeof(l.b) == "Vector3"
+		and typeof(l.t) == "number"
+		and typeof(l.s) == "number"
+end
+
+function V.roamLeg(leg, isFull: boolean?)
+	if not validLeg(leg) then
 		return
 	end
-	if d.boss and d.boss.Parent and (d.bossFor == e.creatureId or d.frozen or d.winHold) then
-		return -- (a fight or a beaten hold keeps its boss until it is over; a new roll swaps it after)
-	end
-	if not (d.model and d.model.Parent) then
-		d.model = padModelOf(d.padId)
-	end
-	if not (d.model and prepareModel(d)) then
-		return
-	end
-	local target = patrolCF(d, Clock.now())
-	if not target then
-		return
-	end
-	if d.boss then
-		destroyBoss(d)
-	end
-	local m = V.make(e.creatureId)
-	if not m then
-		return
-	end
-	m.Name = "Boss"
-	m:SetAttribute("PadBoss", true)
-	m.Parent = d.model
-	m:PivotTo(target)
-	d.boss, d.bossFor = m, e.creatureId
-	d.rp, d.raw, d.written, d.frozen, d.winHold = target, nil, nil, nil, false
-	-- the world's own stand-in model on this pad is not drawn (this one is the pad's boss)
-	for _, c in ipairs(d.model:GetChildren()) do
-		if c ~= m and c:IsA("Model") and c:GetAttribute("CreatureId") ~= nil then
-			setHidden(c, true)
+	local id = leg.id
+	local rec = recs[id]
+	if leg.x == true then
+		if rec and not rec.dying then
+			rec.leg = leg
+			rec.dying = os.clock()
+			rec.dyingPos = leg.a
+			if rec.boss and not isFull then
+				burst(leg.a, C.tier[tierOf(rec.c)] or C.white, false, rec.H or 6)
+			end
+			if not rec.boss or isFull then
+				dropRec(id)
+			end
 		end
-	end
-	if d.hidden then
-		setHidden(m, true)
-	end
-	BossMoves.startPadIdle(m)
-end
-
--- Re-bases the model onto `target` whatever BossMoves wrote this frame (Controllers/Carry's technique).
-local function place(d, target: CFrame)
-	local m = d.boss
-	local body = m.PrimaryPart
-	if not body then
 		return
 	end
-	local rp = BossMoves.restPivot(m)
-	if not rp then
-		m:PivotTo(target) -- no move running: the model is at rest
-		d.written, d.raw = nil, nil
-		return
+	local newRoll = typeof(leg.c) == "string"
+	if rec and ((newRoll and leg.c ~= rec.c) or (newRoll and rec.dying)) then
+		dropRec(id) -- the next roll under the same id
+		beatenMap[id] = nil
+		rec = nil
 	end
-	if d.written == nil or body.CFrame ~= d.written then
-		d.raw = body.CFrame -- a fresh pose from BossMoves
-	end
-	body.CFrame = target * rp:Inverse() * d.raw
-	d.written = body.CFrame
-end
-
--- Stops the moves, stands the model at `cf`, and starts the base loop again at that pose (BossMoves re-reads its rest
--- pivot from the pose it starts at, so a hop or a scale about the feet stays right wherever the boss stands).
-local function rest(d, cf: CFrame)
-	local m = d.boss
-	if not (m and m.Parent) then
-		return
-	end
-	local base = BossMoves.current(m)
-	BossMoves.stop(m)
-	m:PivotTo(cf)
-	d.written, d.raw = nil, nil
-	if base then
-		BossMoves.loop(m, base)
-	end
-end
-
-resume = function(d)
-	d.frozen, d.winHold = nil, false
-	local cf = patrolCF(d, Clock.now())
-	if cf then
-		rest(d, cf)
-	end
-	if d.boss and not d.hidden then
-		setHidden(d.boss, false)
-	end
-end
-
-local function onFightState(p)
-	if typeof(p) ~= "table" or typeof(p.state) ~= "string" then
-		return
-	end
-	if p.state == "started" and typeof(p.padId) == "string" and typeof(p.fightId) == "number" then
-		fightPad[p.fightId] = p.padId
-		lastFightPad = p.padId
-		local d = padBosses[p.padId]
-		if not (d and d.boss) then
-			return
+	if not rec then
+		if not newRoll then
+			return -- a leg for a boss this client never heard the creature of: the next full set carries it
 		end
-		local pos = if typeof(p.bossPos) == "Vector3" then p.bossPos else nil
-		local cur = patrolCF(d, Clock.now())
-		pos = pos or (cur and cur.Position)
-		if not pos then
-			return
-		end
-		pos = Vector3.new(pos.X, d.groundY, pos.Z)
-		local char = Players.LocalPlayer.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local face = if root then Vector3.new(root.Position.X, pos.Y, root.Position.Z) else pos + Vector3.zAxis
-		d.frozen = if (face - pos).Magnitude > 0.1 then CFrame.lookAt(pos, face) else CFrame.new(pos)
-		d.winHold = false
-		rest(d, d.frozen)
-		return
+		rec = { id = id, c = leg.c, v = if typeof(leg.v) == "string" then leg.v else nil, leg = leg, arrive = not isFull }
+		recs[id] = rec
 	end
-	local pid = fightPad[p.fightId]
-	local d = pid and padBosses[pid]
-	if not d then
-		return
+	if rec.dying and rec.c == leg.c then
+		rec.dying = nil -- (a full set after the leave: alive again)
 	end
-	if p.state == "win" then
-		d.winHold = true -- stays where it was beaten until the carry has hopped it onto the head and it is due back
-	elseif p.state == "loss" or p.state == "run" then
-		resume(d)
+	if typeof(leg.c) == "string" then
+		rec.c = leg.c
+		rec.v = if typeof(leg.v) == "string" then leg.v else rec.v
 	end
+	rec.leg = leg
 end
 
-V._onFightState = onFightState -- for checks (a fake Fight.State)
-
-function V.setEntry(padId: string, entry)
-	local d = entryOf(padId)
-	d.padId = padId
-	d.entry = entry
-	ensureBoss(d)
-end
-
-function V.setPadHidden(padId: string, hidden: boolean)
-	local d = entryOf(padId)
-	d.padId = padId
-	if hidden and (d.winHold or d.frozen) then
-		return -- the fight is on, or the carry hides the beaten boss after its hop
-	end
-	d.hidden = hidden
-	if d.boss then
-		setHidden(d.boss, hidden)
-		if not hidden and d.winHold then
-			resume(d)
+function V.roamPrune(idSet)
+	for id in pairs(table.clone(recs)) do
+		if not idSet[id] then
+			dropRec(id)
 		end
 	end
 end
 
-function V.padBoss(padId: string): Model?
-	local d = padBosses[padId]
-	return d and d.boss or nil
-end
-
-function V.padState(padId: string)
-	local d = padBosses[padId]
-	if not d then
-		return nil
+function V.roamBeaten(p)
+	if typeof(p) ~= "table" then
+		return
 	end
-	local pos = d.boss and d.boss.PrimaryPart and d.boss:GetPivot().Position
-	return { creatureId = d.bossFor, frozen = d.frozen ~= nil, winHold = d.winHold == true, hidden = d.hidden, boss = d.boss, pos = pos, groundY = d.groundY }
+	if p.full == true then
+		table.clear(beatenMap)
+	end
+	if typeof(p.beaten) == "table" then
+		for _, e in ipairs(p.beaten) do
+			if typeof(e) == "table" and typeof(e.id) == "string" then
+				beatenMap[e.id] = if typeof(e.backAt) == "number" then e.backAt else true
+			end
+		end
+	end
+	if typeof(p.cleared) == "table" then
+		for _, id in ipairs(p.cleared) do
+			if typeof(id) == "string" then
+				beatenMap[id] = nil
+			end
+		end
+	end
 end
 
--- wanted: every padId the registry knows
-function V.padIds(): { string }
+function V.setPower(n: number)
+	myPower = n
+	for _, rec in pairs(recs) do
+		applyColours(rec)
+	end
+end
+
+function V.roamBoss(id: string): Model?
+	local rec = recs[id]
+	return rec and rec.boss or nil
+end
+
+function V.roamIds(): { string }
 	local out = {}
-	for id in pairs(padBosses) do
+	for id in pairs(recs) do
 		table.insert(out, id)
 	end
 	table.sort(out)
 	return out
 end
 
-local LOD_NEAR, LOD_FAR, DRAW_MAX = 200, 240, 320
-initPadBosses = function()
+-- For checks and the probe: what this client draws for a roamer.
+function V.roamState(id: string)
+	local rec = recs[id]
+	if not rec then
+		return nil
+	end
+	local now = Clock.now()
+	local want = Roam.at(rec.leg, now)
+	local pos = rec.boss and rec.boss:GetPivot().Position
+	return {
+		id = id, creatureId = rec.c, variant = rec.v, drawn = rec.boss ~= nil, pos = pos, wanted = want,
+		err = if pos then (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(want.X, 0, want.Z)).Magnitude else nil,
+		walking = Roam.walking(rec.leg, now), anim = rec.anim == true, beaten = isBeaten(id, now), held = rec.leg.f == true,
+		frozen = rec.frozen ~= nil, dying = rec.dying ~= nil, range = rec.range, band = rec.band, boss = rec.boss, ring = rec.ring,
+		ringShown = rec.ring ~= nil and rec.ring.Transparency < 1, tag = rec.gui ~= nil, leg = rec.leg,
+		power = rec.power and rec.power.Text, power_color = rec.power and rec.power.TextColor3:ToHex(),
+	}
+end
+
+function V.roamStats()
+	local drawn, anim = 0, 0
+	for _, rec in pairs(recs) do
+		if rec.boss then
+			drawn += 1
+		end
+		if rec.anim then
+			anim += 1
+		end
+	end
+	return { roamers = #V.roamIds(), drawn = drawn, animated = anim, created = stats.created, destroyed = stats.destroyed, reused = stats.reused, pooled = stats.pooled, poolCount = poolCount, bursts = stats.bursts, fxChildren = #V.fx():GetChildren() }
+end
+
+-- Which roamer's fight range holds the player: nearest by range fraction. Not a beaten one, not one that is leaving or arriving.
+function V.inRange(rootPos: Vector3): string?
+	local now = Clock.now()
+	local best, bestF = nil, math.huge
+	for id, rec in pairs(recs) do
+		if rec.boss and rec.range and not rec.dying and not isBeaten(id, now) then
+			local p = Roam.at(rec.leg, now)
+			local d = Vector2.new(rootPos.X - p.X, rootPos.Z - p.Z).Magnitude
+			if d <= rec.range and math.abs(rootPos.Y - p.Y) <= 10 and d / rec.range < bestF then
+				best, bestF = id, d / rec.range
+			end
+		end
+	end
+	return best
+end
+
+-- ------------------------------------------------------------------------------------------------------ fight (the fighter's own)
+local function onFightState(p)
+	if typeof(p) ~= "table" or typeof(p.state) ~= "string" then
+		return
+	end
+	local id = p.padId -- the roamer id (Fight.State.padId carries it)
+	local rec = typeof(id) == "string" and recs[id] or nil
+	if not rec then
+		return
+	end
+	if p.state == "started" then
+		lastFightRoamer = id
+		local now = Clock.now()
+		local pos = if typeof(p.bossPos) == "Vector3" then p.bossPos else Roam.at(rec.leg, now)
+		pos = Vector3.new(pos.X, Roam.at(rec.leg, now).Y, pos.Z)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local face = if root then Vector3.new(root.Position.X, pos.Y, root.Position.Z) else pos + Vector3.zAxis
+		rec.frozen = if (face - pos).Magnitude > 0.1 then CFrame.lookAt(pos, face) else CFrame.new(pos)
+		rec.mine, rec.winHold = true, false
+	elseif p.state == "win" then
+		rec.winHold = true -- stays where it was beaten for the carry's hop, then rejoins its leg as this player's faded copy
+		rec.winUntil = os.clock() + 8
+	elseif p.state == "loss" or p.state == "run" then
+		rec.frozen, rec.mine, rec.winHold = nil, false, false
+	end
+end
+V._onFightState = onFightState -- for checks (a fake Fight.State)
+
+-- ------------------------------------------------------------------------------------------------------ the frame
+local function fadeParts(model: Model, alpha: number)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = alpha
+		end
+	end
+end
+
+local function slowTick(camPos: Vector3?, now: number)
+	-- who is animated: the WALK_BUDGET nearest drawn bosses
+	local list = {}
+	for _, rec in pairs(recs) do
+		if rec.boss and rec.boss.Parent and not rec.dying then
+			local pos = Roam.at(rec.leg, now)
+			table.insert(list, { rec = rec, d = if camPos then (camPos - pos).Magnitude else 0 })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.d < b.d
+	end)
+	for i, e in ipairs(list) do
+		local rec = e.rec
+		if rec.gui and rec.dot then
+			local mode = if i > TAG_NEAREST then "dot" elseif e.d >= TAG_POWER_ONLY_FROM then "power" else "full"
+			if mode ~= rec.mode then
+				rec.mode = mode
+				rec.texts[1].Visible = mode == "full"
+				rec.texts[2].Visible = mode == "full"
+				rec.texts[3].Visible = mode ~= "dot"
+				rec.dot.Visible = mode == "dot"
+			end
+			rec.gui.StudsOffset = Vector3.new(0, rec.tagLift + (if mode == "dot" then 0 else (i - 1) * TAG_STAGGER), 0)
+		end
+		-- shadow: 2 = every part (a roamer within SHADOW_NEAR, the fight ring), 1 = body groups only (up to SHADOW_DIST), 0 = none
+		local sh = if e.d <= SHADOW_NEAR + (if rec.shadowOn == 2 then 8 else 0) then 2 elseif e.d <= SHADOW_DIST + (if rec.shadowOn and rec.shadowOn >= 1 then 8 else 0) then 1 else 0
+		if rec.shadowOn ~= sh then
+			rec.shadowOn = sh
+			for _, d in ipairs(rec.boss:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.CastShadow = sh == 2 or (sh == 1 and (d.Name == "Body" or d.Name == "Upper"))
+				end
+			end
+		end
+		local want = i <= WALK_BUDGET
+		if want and not rec.anim then
+			rec.anim = true
+			if BossMoves.restPivot(rec.boss) == nil then
+				BossMoves.startPadIdle(rec.boss)
+			end
+		elseif not want and rec.anim then
+			rec.anim = false
+			if not rec.mine then
+				BossMoves.stop(rec.boss) -- static: slides in the rest pose
+			end
+		end
+		-- this player's beaten copy is faded (the carry's hop puts its own hide and show on the same model)
+		local body = rec.boss.PrimaryPart
+		if body and rec.boss:GetAttribute("CarryHidden") ~= true then
+			local ghost = isBeaten(rec.id, now)
+			local wantA = if ghost then 0.75 else 0
+			if not rec.dying and not rec.born and body.LocalTransparencyModifier ~= wantA then
+				fadeParts(rec.boss, wantA)
+			end
+		end
+		if rec.ring then
+			local near = e.d <= (ROAM.RING_SHOW or 40) + rec.range
+			local show = near and not isBeaten(rec.id, now) and not rec.dying
+			rec.ring.Transparency = if show then RING_ALPHA else 1
+		end
+		if rec.gui then
+			rec.gui.Enabled = not isBeaten(rec.id, now) and not rec.dying
+		end
+	end
+end
+
+initRoam = function()
 	Net.get("Fight", "State").OnClientEvent:Connect(onFightState)
-	local acc = 0
+	local slowAcc, padAcc = 0, 1.9
+	CollectionService:GetInstanceAddedSignal("HFB_BossPad"):Connect(function(pad)
+		task.defer(padHide, pad)
+	end)
 	RunService.RenderStepped:Connect(function(dt: number)
-		local t = Clock.now()
+		local now = Clock.now()
+		local clk = os.clock()
 		local cam = workspace.CurrentCamera
 		local camPos = cam and cam.CFrame.Position
-		acc += dt
-		local slow = acc >= 0.5
-		if slow then
-			acc = 0
+		stepBursts(clk)
+		slowAcc += dt
+		padAcc += dt
+		if padAcc >= 2 then
+			padAcc = 0
+			V.hidePads() -- the pads stay out of sight (a late stream-in, a rebuilt pad)
 		end
-		for _, d in pairs(padBosses) do
-			if slow and d.entry and not (d.boss and d.boss.Parent) then
-				ensureBoss(d)
+		local slow = slowAcc >= 0.25
+		if slow then
+			slowAcc = 0
+		end
+		local creates = 0
+		for id, rec in pairs(recs) do
+			local leg = rec.leg
+			local pos = Roam.at(leg, now)
+			if rec.dying then
+				local a = (clk - rec.dying) / LEAVE_S
+				if a >= 1 or not rec.boss then
+					dropRec(id)
+					continue
+				end
+				if rec.boss then
+					fadeParts(rec.boss, a)
+				end
 			end
-			local m = d.boss
-			if m and m.Parent then
-				local target = d.frozen or patrolCF(d, t)
-				if target then
-					local dist = if camPos then (camPos - target.Position).Magnitude else 0
-					if slow and not d.frozen and not d.winHold then
-						-- idle loops only near the camera (24 bosses are not 24 animations)
-						local running = BossMoves.restPivot(m) ~= nil
-						if dist < LOD_NEAR and not running then
-							BossMoves.startPadIdle(m)
-						elseif dist > LOD_FAR and running then
-							BossMoves.stop(m)
+			if not rec.boss then
+				local d = if camPos then (camPos - pos).Magnitude else 0
+				if d < CREATE_DIST and not rec.dying and creates < MAX_CREATES_PER_FRAME and (not camPos or V.visibleFrom(camPos, pos)) then
+					creates += 1
+					local arrive = rec.arrive == true and (now - leg.t) < 3
+					rec.arrive = nil
+					createBoss(rec, pos, arrive)
+				end
+			else
+				local m = rec.boss
+				if not m.Parent then
+					destroyBoss(rec)
+				else
+					local d = if camPos then (camPos - pos).Magnitude else 0
+					if slow and camPos and not rec.mine and not rec.dying then
+						-- behind a gate wall for HIDE_AFTER_S: drop it (a sight line that flickers at the opening's edge keeps it)
+						if V.visibleFrom(camPos, pos) then
+							rec.hidSince = nil
+						else
+							rec.hidSince = rec.hidSince or clk
 						end
 					end
-					if dist < DRAW_MAX or d.frozen or d.winHold then
-						place(d, d.frozen or target)
+					if (d > DESTROY_DIST or (rec.hidSince and clk - rec.hidSince > 1.5)) and not rec.mine and not rec.dying then
+						rec.hidSince = nil
+						destroyBoss(rec)
+					else
+						if rec.winHold and clk > (rec.winUntil or 0) then
+							rec.frozen, rec.mine, rec.winHold = nil, false, false
+						end
+						local h = Roam.heading(leg)
+						if h then
+							rec.head = h
+						end
+						local face = rec.head or Vector3.zAxis
+						local target = rec.frozen or CFrame.lookAt(pos, pos + face)
+						if rec.anim and not rec.mine then
+							local walking = Roam.walking(leg, now)
+							BossMoves.walk(m, if walking then leg.s else 0, face)
+						end
+						BossMoves.place(m, target)
+						-- arrival fade-in
+						if rec.born then
+							local a = (clk - rec.born) / LEAVE_S
+							if a >= 1 then
+								rec.born = nil
+								fadeParts(m, 0)
+							else
+								fadeParts(m, 1 - a)
+							end
+						end
+						local ring = rec.ring
+						if ring then
+							local gp = if rec.frozen then rec.frozen.Position else pos
+							ring.CFrame = CFrame.new(gp.X, gp.Y + 0.12, gp.Z) * CFrame.Angles(0, 0, math.pi / 2)
+						end
 					end
 				end
 			end
+		end
+		if slow then
+			slowTick(camPos, now)
 		end
 	end)
 end

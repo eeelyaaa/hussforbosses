@@ -74,9 +74,17 @@ local ok, err = xpcall(function()
 			-- M2-28 (TEAM CALL): the paper figure assumes the tap at the landing (the Perfect cadence). AutoTap "good" taps GOOD_TAP_OFFSET
 			-- (0.070 s, Controllers/TestClient OFFSET.good) after it, so each cycle is that much longer: expect paper x CYCLE / (CYCLE + offset),
 			-- computed, not a constant (Speed 10: 3.92 -> about 3.67, measured 3.665 by M2-07).
-			if want and mode == "good" then
-				local cyc = Config.Punch.CYCLE(speed)
-				want = want * cyc / (cyc + 0.070)
+			-- M4 integration (TEAM CALL M4-INT-1): the ring is gone. AutoTap good/perfect are AutoRelease near/perfect (TestClient):
+			-- near lets go at the middle of the EARLY near band, perfect at the zone centre, and the next press waits the busy time.
+			-- So the release huss's figure is value / (release h + busyAfter), from Config.Punch at the run's starting Power
+			-- (m3-release-huss-numbers.md section 4: all near 3.92 at the band's inner edge, the best early near 4.29, at Speed 10).
+			if mode == "good" or mode == "perfect" then
+				local P = Config.Punch
+				local z = P.zone(p0, prof().rebirths or 0, speed)
+				local grade = mode == "good" and "two" or "three"
+				local h = mode == "good" and (z.centre - (z.w3 + z.w2) / 2) or z.centre
+				local value = mode == "good" and 4 or 8
+				want = value / (h + P.busyAfter(grade, speed))
 			end
 			N(("POWERS speed=%d mode=%s rate=%.3f/s paper=%s accepted=%d refused=%d %s over %.1f s"):format(speed, mode, rate, tostring(want), Punch.stats.accepted - a0, nRef, refs, t1 - t0))
 			if want and mode ~= "mash" and mode ~= "mix" then
@@ -106,10 +114,10 @@ local ok, err = xpcall(function()
 			L.hook(ctx, "AutoTap", nil)
 			task.wait(0.8)
 			Session.set(p, "power", 25 / r)
-			L.tp(ctx, L.nearBoss(ctx, "z1_fixed"))
+			L.tp(ctx, L.nearBoss(ctx, "z1_anchor"))
 			task.wait(0.2)
-			local f = Fight.begin(p, "z1_fixed")
-			if not f then return nil, Fight.canStart(p, "z1_fixed") end
+			local f = Fight.begin(p, "z1_anchor")
+			if not f then return nil, Fight.canStart(p, "z1_anchor") end
 			L.hook(ctx, "AutoTap", mode)
 			local r0 = refusedCopy()
 			L.waitFor(function() return ends[f.fightId] end, 40)

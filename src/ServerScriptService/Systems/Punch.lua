@@ -1,26 +1,38 @@
 --!strict
--- Systems/Punch: the ring schedule, Punch.Report validation, the Heartbeat beat queue, and the stall rule
--- (brief systems 1 and 4; m1-contract.md sections C and D, "Server (Systems/Punch)").
+-- Systems/Punch: the release huss on the server (M3-03; team/requirements/m3-contract.md sections B, C, E, F, G;
+-- numbers m3-release-huss-numbers.md). The manager's words (decisions.md, notes after M2, item 3): tap = one huss;
+-- press and hold fills a bar; let go in the perfect zone = three hussies and PERFECT; a near miss = two; further = one.
+-- The server owns the bar's timing from the press and judges the release.
 --
--- The one client value believed is the report's grade (and tap time, sanity-bounded), bounded by place, state and
--- rate. M2 (the manager's P3, m2-contract.md B, m2-punch-numbers.md section 2), all on receipt time:
---   any report      refused 'busy' while the player's burst runs; 'place'/'state' outside its context.
---   good / perfect  the burst: CYCLE(speed) x RATE_TOLERANCE since the last accepted TIMED report and
---                   UNTIMED_MIN_GAP_S since the last accepted report of any grade, else 'rate'. On accept t0 =
---                   receipt time and punch n applies at t0 + BEAT[n] from one Heartbeat queue (never task.delay).
---   untimed         one punch at once (bag: Bag.value(.., 'untimed', 1); fight: Power x 1), no burst, no BUSY:
---                   UNTIMED_MIN_GAP_S since the last accepted report of any grade (after an untimed one, plus the
---                   context's Good window: TEAM CALL M2-06-1, one report per ring), else 'untimedBusy'. In a fight it
---                   must also fall inside the server's current ring (M2-02 S6, TEAM CALL M2-06-5); the expected
---                   landing then moves on one ring (that ring's landing + MISS_RESTART + RING) and, from the band
---                   Config.Fight.UNTIMED_HEART_FROM up (PROVISIONAL Q1), the punch costs a heart after it lands.
---   miss            as M1 (TEAM CALL M1-06b): not during a burst, Net's 4 a second; in a fight one heart.
---   auto = true     Systems/AutoPunch.refuse (M2-10): never untimed or miss ('grade'); 'pass' without the pass and the
---                   toggle (perfect: Perfect Auto Punch); then every timed rule above (one burst per ring, B20). Auto
---                   bursts mark no funnel event and carry auto = true in Punch.Result and Punch.Burst.
--- Refusal reasons (contract C): rate, place, state, grade, busy, untimedBusy, pass. A malformed payload is dropped
--- and counted (Punch.stats.dropped), never answered and never an error.
--- Every accepted burst or untimed punch is also sent to other players within 150 studs (Punch.Burst, unreliable).
+-- One c2s remote, Punch.Huss { seq, phase 'down'|'up', at, context?, auto?, takeover? } (TEAM CALL M3-02-1), answered
+-- by Punch.Hold (one per down) and Punch.Result (one per accepted up, refused up, expiry or cancel). Per player:
+--   idle -> (down accepted) holding -> (up accepted, refused, expired or cancelled) idle; the busy time after a punch
+--   is a clock (busyEnd), not a state: a down during it is KEPT and its hold starts when the busy time ends.
+-- Two clocks, never mixed (TEAM CALL M3-03-1): the CLAIMED clock (the client's GetServerTimeNow stamps `at`, each
+-- bounded to [receipt - TAP_TIME_PAST_S, receipt + TAP_TIME_FUTURE_S], else the receipt time) and the RECEIPT clock
+-- (the server's GetServerTimeNow when the edge arrived). Hold start = max(down, busy end) on each clock; the judged
+-- hold is the claimed one unless it differs from the receipt one by more than HOLD_SLACK_S (then the receipt one,
+-- stats.holdMismatch += 1, never a refusal). With a steady latency the two agree exactly, chained holds included.
+--   down  refused (Punch.Hold accepted=false): 'state' (no character, dead, carrying, knocked down), 'place' (bag: not on
+--         the own bag pad, or a fight running; fight: no fight running), 'holding' (a hold is open), 'seq' (not greater
+--         than the last accepted down's), then auto: Systems/AutoPunch.refuse ('place' | 'pass' | 'rate').
+--   up    only for the open hold's seq (else dropped unanswered, stats.noHold). Place and state re-checked
+--         ('cancelled'). Judged h < 0 = press and release both inside the busy time: 'busy', no punch. Gap: the up's
+--         receipt at least RATE_TOLERANCE x (busyAfter(previous grade) + minHold(this grade)) after the previous
+--         accepted release's receipt, else 'rate', no punch. The hold closes either way.
+--   expiry no up by startAt + barEnd + OVERHOLD_SLACK_S (receipt clock, Heartbeat): accepted, grade 'one', how 'over'
+--         (an auto hold: its auto grade, TEAM CALL M3-03-3).
+--   cancel Result 'cancelled', no punch: fight start (a bag hold), fight end (a fight hold), death, carry start, leaving
+--         the game (state dropped). Knockdown follows a fight's loss, so the fight end cancels it.
+-- Beats: one Heartbeat queue (never task.delay), hussies beats at t0 + BEAT[n], t0 = the up's receipt. Values: bag
+-- Bag.value (HUSS_VALUE x Strength x Bag.mult, BIG_MULT on beat 3), fight Power x HUSS_VALUE (x BIG_MULT on beat 3).
+-- Fights (section E, Q5's default): a slot opens at fight start and at each busy end; a slot with no accepted down by
+-- slot open + barEnd + Config.Fight.STALL_SLACK_S is a Miss (heart 'stall', busy BURST_LEN, next slot). A one-huss
+-- release from Config.Fight.ONE_HUSS_HEART_FROM up costs a heart after it lands (heart 'one', PROVISIONAL Q1).
+-- Auto (section G): an auto hold's result is exactly its auto grade; takeover = max(hand, auto). Auto releases mark
+-- no funnel event. Funnel: FirstBagPunch on the first accepted hand bag release, FirstPerfectLanded on the first
+-- hand three (a takeover's hand must judge three itself).
+-- A malformed payload is dropped and counted (stats.dropped), never answered and never an error.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,45 +46,78 @@ local Bag = require(script.Parent.Bag)
 local Fight = require(script.Parent.Fight)
 local Funnel = require(script.Parent.Funnel)
 local AutoPunch = require(script.Parent.AutoPunch)
+local Boosts = require(script.Parent.Boosts) -- M3-FC-1: zone (focus track x pet_focus)
 
--- Other players who see a burst (contract C, Punch.Burst: unreliable, 150 studs, not the owner).
+-- Other players who see a burst (Punch.Burst: unreliable, 150 studs, not the owner).
 local BURST_SEEN_STUDS = 150
+local RANK = { one = 1, two = 2, three = 3 }
+
+type Zone = { T: number, w3: number, w2: number, barEnd: number, centre: number }
 
 type Burst = {
 	seq: number,
 	context: string,
 	grade: string,
+	how: string,
+	offMs: number,
+	hussies: number,
 	t0: number,
-	endsAt: number,
-	nextBeat: number, -- 1..3, the next beat to apply; 4 = done
+	nextBeat: number, -- 1..hussies, the next beat to apply; hussies + 1 = done
 	fightId: number,
 	dead: boolean, -- B22: the fight was won on an earlier beat
+	heartAfter: boolean, -- a one-huss release from ONE_HUSS_HEART_FROM up: a heart once it lands
+	auto: boolean,
+}
+
+type Hold = {
+	seq: number,
+	context: string,
+	fightId: number,
+	auto: string?, -- the auto grade ('two'|'three') for an auto hold, nil for a hand hold
+	zone: Zone,
+	speed: number,
+	pressAt: number, -- receipt clock
+	claimedPress: number, -- claimed clock (bounded)
+	startRx: number, -- max(pressAt, busyEndRx)
+	startAt: number, -- max(claimedPress, busyEndAt); sent in Punch.Hold
 }
 
 type State = {
-	lastReport: number?, -- receipt time of the last accepted report (any grade)
-	lastTimed: number?, -- receipt time of the last accepted good/perfect report
-	lastGrade: string?, -- grade of the last accepted report
-	burst: Burst?,
-	-- fight ring tracking for the stall rule
-	nextLanding: number?,
+	lastDownSeq: number?,
+	hold: Hold?,
+	busyEndRx: number, -- end of the last busy time, receipt clock
+	busyEndAt: number, -- the same on the claimed clock
+	lastReleaseRx: number?, -- receipt of the last accepted release
+	lastGrade: string?, -- its grade
+	bursts: { Burst },
+	slotOpen: number?, -- fights: when the current slot opened (receipt clock); nil once it has a press
 }
 
 local Punch = {}
 
 local states: { [Player]: State } = {}
 
--- What checks read (server-side truth): refusals by reason, dropped payloads, and every applied beat.
+-- What checks read (server-side truth).
 Punch.stats = {
-	refused = {} :: { [string]: number },
-	dropped = 0,
-	accepted = 0,
+	refused = {} :: { [string]: number }, -- by reason, downs and ups
+	dropped = 0, -- malformed payloads
+	accepted = 0, -- accepted releases (expiries included)
+	downs = 0, -- accepted downs
 	stalls = 0,
+	holdMismatch = 0,
+	autoEarly = 0, -- auto releases sooner than the grade's minimum hold, graded by the receipt hold (M3-06 SF3)
+	noHold = 0,
+	expired = 0,
+	cancelled = 0,
+	reportDropped = 0, -- Punch.Report payloads ignored (retiring remote, M3-07 deletes it)
+	byGrade = { one = 0, two = 0, three = 0 } :: { [string]: number },
 	schedules = 0,
 	lastSchedule = {} :: { [number]: any },
 	lastResult = {} :: { [number]: any },
-	log = {} :: { any },
+	lastHold = {} :: { [number]: any },
+	log = {} :: { any }, -- one entry per applied beat: userId, seq, context, grade, how, offMs, n, t0, due, appliedAt, late, value, contact
 }
+Punch.log = Punch.stats.log
 
 local function logBeat(e: any)
 	table.insert(Punch.stats.log, e)
@@ -84,7 +129,7 @@ end
 local function state(player: Player): State
 	local s = states[player]
 	if not s then
-		s = {}
+		s = { busyEndRx = -math.huge, busyEndAt = -math.huge, bursts = {} }
 		states[player] = s
 	end
 	return s
@@ -95,19 +140,38 @@ local function speedLevel(player: Player): number
 	return if p then p.speedLevel else Config.Bag.DEFAULT_SPEED
 end
 
-local function ring(player: Player): number
-	local lv = math.clamp(math.floor(speedLevel(player)), 1, #Config.Punch.RING)
-	return Config.Punch.RING[lv]
+-- The zone the server judges with now (Config.Punch.zone; a fight: the band's zoneMult read at fight start and
+-- Config.Fight.W3_FLOOR_MS). Power and rebirths are the server's, at the moment of the call (the press).
+function Punch.zoneFor(player: Player, fight: Fight.FightT?): Zone
+	local p = Session.get(player)
+	local power = if p then p.power else 0
+	local rebirths = if p and typeof(p.rebirths) == "number" then p.rebirths else 0
+	local lv = speedLevel(player)
+	local boost = Boosts.get(player, "zone")
+	if fight then
+		return Config.Punch.zone(power, rebirths, lv, fight.zoneMult, Config.Fight.W3_FLOOR_MS, boost)
+	end
+	return Config.Punch.zone(power, rebirths, lv, nil, nil, boost)
 end
 
--- The Punch.Schedule payload for the player's Speed level.
+-- The Punch.Schedule payload (M3): the zone at the player's Power now, in the context the player is in.
+-- ringClose and cycle are RETIRING fields for the M2 client until M3-04 lands (M3-07 removes them).
 function Punch.schedule(player: Player): any
 	local lv = speedLevel(player)
+	local fight = Fight.get(player)
+	local z = Punch.zoneFor(player, fight)
 	return {
 		speedLevel = lv,
-		ringClose = ring(player),
+		T = z.T,
+		w3 = z.w3,
+		w2 = z.w2,
+		barEnd = z.barEnd,
+		centre = z.centre,
+		oneBusy = Config.Punch.busyAfter("one", lv),
 		burstLen = Config.Punch.BURST_LEN,
-		cycle = Config.Punch.CYCLE(lv),
+		context = if fight then "fight" else "bag",
+		ringClose = z.T, -- RETIRING (M3-07)
+		cycle = Config.Punch.CYCLE(lv), -- RETIRING (M3-07)
 	}
 end
 
@@ -121,279 +185,422 @@ function Punch.sendSchedule(player: Player)
 	Net.get("Punch", "Schedule"):FireClient(player, payload)
 end
 
-local function result(player: Player, seq: number, accepted: boolean, reason: string?, context: string, grade: string, gains: { number }?, t0: number?, auto: boolean?)
+local function refusedCount(reason: string)
+	Punch.stats.refused[reason] = (Punch.stats.refused[reason] or 0) + 1
+end
+
+local function sendHold(player: Player, seq: number, accepted: boolean, reason: string?, h: Hold?)
 	if not accepted and reason then
-		Punch.stats.refused[reason] = (Punch.stats.refused[reason] or 0) + 1
+		refusedCount(reason)
 	end
 	local payload = {
 		seq = seq,
 		accepted = accepted,
 		reason = reason,
-		context = context,
-		grade = grade,
-		gains = gains,
-		t0 = t0,
-		auto = if auto then true else nil,
+		startAt = if h then h.startAt else nil,
+		zone = if h then { T = h.zone.T, w3 = h.zone.w3, w2 = h.zone.w2, barEnd = h.zone.barEnd, centre = h.zone.centre } else nil,
 	}
-	Punch.stats.lastResult[player.UserId] = payload
-	Net.get("Punch", "Result"):FireClient(player, payload)
+	Punch.stats.lastHold[player.UserId] = payload
+	if player.Parent == Players then
+		Net.get("Punch", "Hold"):FireClient(player, payload)
+	end
 end
 
--- Applies every due beat of the player's burst, in order (a late Heartbeat applies all missed beats).
-local function drain(player: Player, now: number)
+-- Punch.Result for a hold that ends with no punch (refused up, cancel).
+local function sendNoPunch(player: Player, h: Hold, reason: string, heldS: number?)
+	if reason == "cancelled" then
+		Punch.stats.cancelled += 1
+	end
+	refusedCount(reason)
 	local s = states[player]
-	local b = s and s.burst
-	if not b then
+	local payload = {
+		seq = h.seq,
+		accepted = false,
+		reason = reason,
+		context = h.context,
+		heldS = heldS,
+		auto = if h.auto then true else nil,
+		busyUntil = if s then s.busyEndAt else nil,
+	}
+	Punch.stats.lastResult[player.UserId] = payload
+	if player.Parent == Players then
+		Net.get("Punch", "Result"):FireClient(player, payload)
+	end
+end
+
+-- Applies every due beat of the player's bursts, in order (a late Heartbeat applies every missed beat).
+local function drain(player: Player, now: number, force: boolean?)
+	local s = states[player]
+	if not s then
 		return
 	end
-	while b.nextBeat <= 3 do
-		local n = b.nextBeat
-		local due = b.t0 + Config.Punch.BEAT[n]
-		if now < due then
-			break
-		end
-		b.nextBeat = n + 1
-		local value = 0
-		local contact = false
-		if not b.dead then
-			if b.context == "bag" then
-				value = Bag.applyBeat(player, b.grade, n)
-				contact = true
-			else
-				local won
-				contact, won = Fight.applyBeat(player, b.fightId, b.seq, b.grade, n)
-				if won then
-					b.dead = true
+	local i = 1
+	while i <= #s.bursts do
+		local b = s.bursts[i]
+		while b.nextBeat <= b.hussies do
+			local n = b.nextBeat
+			local due = b.t0 + Config.Punch.BEAT[n]
+			if now < due and not force then
+				break
+			end
+			b.nextBeat = n + 1
+			local value = 0
+			local contact = false
+			if not b.dead then
+				if b.context == "bag" then
+					value = Bag.applyBeat(player, b.grade, n)
+					contact = true
+				else
+					local won
+					contact, won = Fight.applyBeat(player, b.fightId, b.seq, b.grade, n)
+					if won then
+						b.dead = true
+					end
+				end
+			end
+			logBeat({
+				userId = player.UserId,
+				seq = b.seq,
+				context = b.context,
+				grade = b.grade,
+				how = b.how,
+				offMs = b.offMs,
+				auto = b.auto,
+				n = n,
+				t0 = b.t0,
+				due = due,
+				appliedAt = now,
+				late = now - due,
+				value = value,
+				contact = contact,
+			})
+			-- the one-huss heart lands after the punch (Q1), never after the winning punch
+			if n == b.hussies and b.heartAfter and not b.dead then
+				local f = Fight.get(player)
+				if f and f.fightId == b.fightId then
+					Fight.miss(player, "one")
 				end
 			end
 		end
-		logBeat({
-			userId = player.UserId,
-			seq = b.seq,
-			context = b.context,
-			grade = b.grade,
-			n = n,
-			t0 = b.t0,
-			due = due,
-			appliedAt = now,
-			late = now - due,
-			value = value,
-			contact = contact,
-		})
+		if b.nextBeat > b.hussies then
+			table.remove(s.bursts, i)
+		else
+			i += 1
+		end
 	end
 end
 
-local function isTimed(grade: string): boolean
-	return grade == "good" or grade == "perfect"
-end
-
--- The Good window (s) of the context the report is in: the bag's, or the running fight's band.
-local function goodWindow(context: string, fight: Fight.FightT?): number
-	if context == "fight" and fight then
-		return fight.goodMs / 1000
-	end
-	return Config.Punch.BAG_WINDOWS.goodMs / 1000
-end
-
-local function showOthers(player: Player, context: string, grade: string, t0: number, auto: boolean?)
+local function showOthers(player: Player, context: string, grade: string, hussies: number, t0: number, auto: boolean)
 	local r = Bag.root(player)
 	if r then
 		Net.fireNear("Punch", "Burst", r.Position, BURST_SEEN_STUDS, player, {
 			userId = player.UserId,
 			context = context,
 			grade = grade,
+			hussies = hussies,
 			auto = if auto then true else nil,
 			t0 = t0,
 		})
 	end
 end
 
-local function handleReport(player: Player, p: any)
-	-- Shape first: a malformed payload is dropped silently and counted.
-	if not Net.isInt(p.seq, 0, 2 ^ 31) or not Net.isOneOf(p.context, Ids.CONTEXTS) or not Net.isOneOf(p.grade, Ids.REPORT_GRADES) then
-		Punch.stats.dropped += 1
-		return
+-- 'state' when the player cannot punch at all now (no character, dead, carrying, knocked down), else nil.
+local function stateWhy(player: Player): string?
+	local r = Bag.root(player)
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not r or not hum or hum.Health <= 0 then
+		return "state"
 	end
-	if p.tapServerTime ~= nil and not Net.isNumber(p.tapServerTime) then
-		Punch.stats.dropped += 1
-		return
+	local p = Session.get(player)
+	if not p or p.carry ~= nil then
+		return "state"
 	end
-	if p.auto ~= nil and typeof(p.auto) ~= "boolean" then
-		Punch.stats.dropped += 1
-		return
+	if Fight.knockedDown(player) then
+		return "state"
 	end
-	local seq: number, context: string, grade: string = p.seq, p.context, p.grade
-	local now = workspace:GetServerTimeNow()
-	local s = state(player)
+	return nil
+end
 
-	-- Place: the context the player is actually in (TEAM CALL M1-01: wrong context = place).
-	local fight = Fight.get(player)
-	if Bag.root(player) == nil then
-		return result(player, seq, false, "state", context, grade)
-	end
-	if context == "bag" and not Bag.onOwnPad(player) then
-		return result(player, seq, false, "place", context, grade)
-	end
-	if context == "fight" and not fight then
-		return result(player, seq, false, "place", context, grade)
-	end
-	if context == "bag" and fight then
-		return result(player, seq, false, "state", context, grade)
-	end
-	-- Auto Punch (contract C, M2-10): only good/perfect, the pass owned and the toggle on, on the own bag pad.
-	local auto = p.auto == true
-	if auto then
-		local why = AutoPunch.refuse(player, grade, context)
-		if why then
-			AutoPunch.stats.refused[why] = (AutoPunch.stats.refused[why] or 0) + 1
-			return result(player, seq, false, why, context, grade, nil, nil, true)
-		end
-	end
-	-- Busy: a burst of the player's is still running (every grade, untimed too).
-	if s.burst and now < s.burst.endsAt then
-		return result(player, seq, false, "busy", context, grade)
-	end
-
-	if grade == "miss" then
-		s.lastReport = now
-		s.lastGrade = grade
-		Punch.stats.accepted += 1
-		if context == "fight" then
-			s.nextLanding = now + Config.Punch.MISS_RESTART + ring(player)
-			Fight.miss(player, "report")
-		end
-		return result(player, seq, true, nil, context, grade)
-	end
-
-	-- Rate (m2-punch-numbers.md section 2).
-	local sinceAny = if s.lastReport then now - s.lastReport else math.huge
-	if grade == "untimed" then
-		local need = Config.Punch.UNTIMED_MIN_GAP_S
-		if s.lastGrade == "untimed" then
-			need += goodWindow(context, fight) -- TEAM CALL M2-06-1: a second untimed in the same ring
-		end
-		if sinceAny < need then
-			return result(player, seq, false, "untimedBusy", context, grade)
-		end
-		-- In a fight (M2-02 S6, TEAM CALL M2-06-5): only inside the server's current ring, from RING_GRACE_S after
-		-- it opens (less the clock slack) to its landing (plus the latency slack). Outside it: 'untimedBusy'. So
-		-- every accepted untimed spends one server ring and the expected landing can never run ahead of the clock.
-		if context == "fight" and s.nextLanding then
-			local landing = s.nextLanding :: number
-			local opens = landing - ring(player)
-			if now < opens + Config.Punch.RING_GRACE_S - Config.Punch.UNTIMED_EARLY_SLACK_S or now > landing + Config.Punch.UNTIMED_LATE_SLACK_S then
-				return result(player, seq, false, "untimedBusy", context, grade)
-			end
+-- 'place' when the player is not in this context now (bag: on the own bag pad with no fight; fight: a running fight,
+-- the same one as the hold's when fightId is given), else nil.
+local function placeWhy(player: Player, context: string, fightId: number?): string?
+	local f = Fight.get(player)
+	if context == "bag" then
+		if f or not Bag.onOwnPad(player) then
+			return "place"
 		end
 	else
-		local minTimed = Config.Punch.CYCLE(speedLevel(player)) * Config.Punch.RATE_TOLERANCE
-		if (s.lastTimed and now - s.lastTimed < minTimed) or sinceAny < Config.Punch.UNTIMED_MIN_GAP_S then
-			return result(player, seq, false, "rate", context, grade)
+		if not f or (fightId and f.fightId ~= fightId) then
+			return "place"
 		end
 	end
-	-- Grade: a landed tap (timed or untimed) carries a sane tap time.
-	local tap = p.tapServerTime
-	if tap == nil or tap - now > Config.Punch.TAP_TIME_FUTURE_S or now - tap > Config.Punch.TAP_TIME_PAST_S then
-		return result(player, seq, false, "grade", context, grade)
-	end
+	return nil
+end
 
-	-- Accepted.
-	s.lastReport = now
+-- Bounded claimed time of an edge: the client's stamp if within the sanity window of the receipt, else the receipt.
+local function claimed(at: number, rx: number): number
+	if at - rx > Config.Punch.TAP_TIME_FUTURE_S or rx - at > Config.Punch.TAP_TIME_PAST_S then
+		return rx
+	end
+	return at
+end
+
+-- Ends the open hold with a punch (an accepted up or an expiry): value, beats, busy, funnel, slot, heart rule.
+-- hand = a hand release (a hand hold, or a takeover of an auto hold); handThree = the hand itself judged three.
+local function land(player: Player, s: State, h: Hold, rx: number, at: number, grade: string, how: string, heldS: number, hand: boolean, handThree: boolean)
+	s.hold = nil
+	local hussies = Config.Punch.HUSSIES[grade]
+	local busy = Config.Punch.busyAfter(grade, h.speed)
+	s.busyEndRx = rx + busy
+	s.busyEndAt = at + busy
+	s.lastReleaseRx = rx
 	s.lastGrade = grade
 	Punch.stats.accepted += 1
-	if auto then
+	Punch.stats.byGrade[grade] = (Punch.stats.byGrade[grade] or 0) + 1
+	local isAuto = h.auto ~= nil
+	if isAuto then
 		AutoPunch.stats.accepted += 1
-	else
-		if context == "bag" then
+	end
+	if hand then
+		if h.context == "bag" then
 			Funnel.mark(player, "FirstBagPunch")
 		end
-		if grade == "perfect" then
+		if handThree then
 			Funnel.mark(player, "FirstPerfectLanded")
 		end
 	end
-
-	if grade == "untimed" then
-		-- One punch, applied now (beat 0); no burst, so no busy time.
-		local value = 0
-		local contact = false
-		if context == "bag" then
-			local gains = { Bag.value(player, grade, 1) }
-			result(player, seq, true, nil, context, grade, gains, now)
-			value = Bag.applyBeat(player, grade, 1)
-			contact = true
-		else
-			local ff = fight :: Fight.FightT
-			-- the server's expected landing moves on one ring: THIS ring's landing + MISS_RESTART + RING (never the
-			-- previous estimate pushed again: the window check above keeps this ring's landing within the clock)
-			local landing = s.nextLanding or now
-			s.nextLanding = landing + Config.Punch.MISS_RESTART + ring(player)
-			result(player, seq, true, nil, context, grade, { ff.playerPower * Config.Punch.GRADE_VALUE.untimed }, now)
-			local won
-			contact, won = Fight.applyBeat(player, ff.fightId, seq, grade, 1)
-			if not won and Fight.get(player) == ff and Config.Fight.untimedCostsHeart(ff.band) then
-				Fight.miss(player, "untimed")
-			end
-		end
-		logBeat({
-			userId = player.UserId,
-			seq = seq,
-			context = context,
-			grade = grade,
-			n = 1,
-			t0 = now,
-			due = now,
-			appliedAt = now,
-			late = 0,
-			value = value,
-			contact = contact,
-		})
-		showOthers(player, context, grade, now)
-		return
-	end
-
-	s.lastTimed = now
-	local gains
-	if context == "bag" then
+	local offMs = (heldS - h.zone.centre) * 1000
+	local gains: { number } = {}
+	local fight = Fight.get(player)
+	if h.context == "bag" then
 		gains = Bag.gains(player, grade)
-	else
-		local f = fight :: Fight.FightT
-		local gv = Config.Punch.GRADE_VALUE[grade]
-		gains = { f.playerPower * gv, f.playerPower * gv, f.playerPower * gv * Config.Punch.BIG_MULT }
-		s.nextLanding = now + Config.Punch.BURST_LEN + ring(player)
+	elseif fight then
+		local gv = Config.Punch.HUSS_VALUE[grade]
+		for n = 1, hussies do
+			gains[n] = fight.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1)
+		end
+		s.slotOpen = s.busyEndRx -- the next slot opens when this busy time ends
 	end
-	s.burst = {
-		seq = seq,
-		context = context,
+	-- a burst still queued (never with the gap rule's numbers) lands its remaining beats first
+	drain(player, rx, true)
+	table.insert(s.bursts, {
+		seq = h.seq,
+		context = h.context,
 		grade = grade,
-		t0 = now,
-		endsAt = now + Config.Punch.BURST_LEN,
+		how = how,
+		offMs = offMs,
+		hussies = hussies,
+		t0 = rx,
 		nextBeat = 1,
-		fightId = if fight then fight.fightId else 0,
+		fightId = h.fightId,
 		dead = false,
+		heartAfter = h.context == "fight" and grade == "one" and fight ~= nil and Config.Fight.oneHussCostsHeart(fight.band),
+		auto = isAuto,
+	})
+	local payload = {
+		seq = h.seq,
+		accepted = true,
+		context = h.context,
+		grade = grade,
+		how = how,
+		hussies = hussies,
+		heldS = heldS,
+		offMs = offMs,
+		auto = if isAuto then true else nil,
+		gains = gains,
+		t0 = rx,
+		busyUntil = s.busyEndAt,
 	}
-	result(player, seq, true, nil, context, grade, gains, now, auto)
-	showOthers(player, context, grade, now, auto)
-	drain(player, now) -- beat 1 (BEAT[1] = 0) applies at once
+	Punch.stats.lastResult[player.UserId] = payload
+	if player.Parent == Players then
+		Net.get("Punch", "Result"):FireClient(player, payload)
+	end
+	showOthers(player, h.context, grade, hussies, rx, isAuto)
+	drain(player, rx) -- beat 1 (BEAT[1] = 0) applies at once
 end
 
--- The stall rule (TEAM CALL M1-P4): in a fight, no report by RING[level] + STALL_SLACK_S after the time a ring
--- should have landed counts one Miss on the server.
-local function stallCheck(player: Player, s: State, now: number)
-	if not s.nextLanding then
+local function onDown(player: Player, p: any, rx: number, at: number)
+	local seq: number = p.seq
+	local context: string = p.context
+	local s = state(player)
+	local why = stateWhy(player) or placeWhy(player, context)
+	if not why and s.hold then
+		why = "holding"
+	end
+	if not why and s.lastDownSeq and seq <= s.lastDownSeq then
+		why = "seq"
+	end
+	local autoGrade: string? = nil
+	if not why and p.auto == true then
+		why = AutoPunch.refuse(player, context, rx)
+		if why then
+			AutoPunch.stats.refused[why] = (AutoPunch.stats.refused[why] or 0) + 1
+		else
+			autoGrade = AutoPunch.release(player)
+		end
+	end
+	if why then
+		return sendHold(player, seq, false, why)
+	end
+	local fight = Fight.get(player)
+	local h: Hold = {
+		seq = seq,
+		context = context,
+		fightId = if fight then fight.fightId else 0,
+		auto = autoGrade,
+		zone = Punch.zoneFor(player, if context == "fight" then fight else nil),
+		speed = speedLevel(player),
+		pressAt = rx,
+		claimedPress = at,
+		startRx = math.max(rx, s.busyEndRx),
+		startAt = math.max(at, s.busyEndAt),
+	}
+	s.hold = h
+	s.lastDownSeq = seq
+	s.slotOpen = nil -- a held press is never a Miss
+	Punch.stats.downs += 1
+	if autoGrade then
+		AutoPunch.noteDown(player, rx)
+	end
+	sendHold(player, seq, true, nil, h)
+end
+
+local function onUp(player: Player, p: any, rx: number, at: number)
+	local s = states[player]
+	local h = s and s.hold
+	if not s or not h or p.seq ~= h.seq then
+		Punch.stats.noHold += 1
 		return
 	end
-	if not Fight.get(player) then
-		s.nextLanding = nil
+	-- place and state again: off the pad, the fight gone (or another one), dead, carrying = cancelled
+	if stateWhy(player) or placeWhy(player, h.context, if h.context == "fight" then h.fightId else nil) then
+		s.hold = nil
+		if h.context == "fight" then
+			s.slotOpen = math.max(rx, s.busyEndRx)
+		end
+		return sendNoPunch(player, h, "cancelled")
+	end
+	local claimedH = at - h.startAt
+	local receiptH = rx - h.startRx
+	local hHeld = claimedH
+	local mismatch = math.abs(claimedH - receiptH) > Config.Punch.HOLD_SLACK_S
+	if mismatch then
+		Punch.stats.holdMismatch += 1
+		hHeld = receiptH
+	end
+	if hHeld < 0 then
+		-- press and release both inside the busy time: nothing (button squish only)
+		s.hold = nil
+		if h.context == "fight" then
+			s.slotOpen = s.busyEndRx
+		end
+		return sendNoPunch(player, h, "busy", hHeld)
+	end
+	local judged, how = Config.Punch.judge(hHeld, h.zone)
+	local grade = judged
+	local autoEarly = false
+	if h.auto then
+		if p.takeover == true and RANK[judged] > RANK[h.auto] then
+			grade = judged -- a hand release never makes it worse (with Perfect Auto nothing is better)
+		elseif receiptH < Config.Punch.minHold(h.auto, h.zone) - Config.Punch.HOLD_SLACK_S then
+			-- M3-06 SF3: an auto grade needs its designed minimum hold on the SERVER's clock. A release sooner than that
+			-- (a modified client sending the up straight after the down) is graded by the real elapsed time instead, so
+			-- it can never beat the honest auto rate. The honest AutoHold releases at the centre, far inside this.
+			grade, how = Config.Punch.judge(receiptH, h.zone)
+			hHeld = receiptH
+			autoEarly = true
+			Punch.stats.autoEarly += 1
+		else
+			grade = h.auto
+			how = if p.takeover == true then how else "zone"
+		end
+	end
+	-- the gap rule (numbers 6.3), on receipt time
+	if s.lastReleaseRx then
+		local need = Config.Punch.RATE_TOLERANCE * (Config.Punch.busyAfter(s.lastGrade or "one", h.speed) + Config.Punch.minHold(grade, h.zone))
+		if rx - s.lastReleaseRx < need then
+			s.hold = nil
+			if h.context == "fight" then
+				s.slotOpen = math.max(rx, s.busyEndRx)
+			end
+			return sendNoPunch(player, h, "rate", hHeld)
+		end
+	end
+	local hand = h.auto == nil or p.takeover == true
+	land(player, s, h, rx, if mismatch or autoEarly then rx else at, grade, how, hHeld, hand, hand and judged == "three")
+end
+
+-- The Punch.Huss handler after Net's limiter (8 a second). Shape first; then the phase's rules; no yield anywhere.
+local function handleHuss(player: Player, p: any)
+	if not Net.isInt(p.seq, 0, 2 ^ 31) or (p.phase ~= "down" and p.phase ~= "up") or not Net.isNumber(p.at) then
+		Punch.stats.dropped += 1
 		return
 	end
-	if s.burst and now < s.burst.endsAt then
+	if (p.auto ~= nil and typeof(p.auto) ~= "boolean") or (p.takeover ~= nil and typeof(p.takeover) ~= "boolean") then
+		Punch.stats.dropped += 1
 		return
 	end
-	local deadline = s.nextLanding + ring(player) + Config.Fight.STALL_SLACK_S
-	if now >= deadline then
-		Punch.stats.stalls += 1
-		s.nextLanding = now + Config.Punch.MISS_RESTART + ring(player)
-		Fight.miss(player, "stall")
+	if p.phase == "down" and not Net.isOneOf(p.context, Ids.CONTEXTS) then
+		Punch.stats.dropped += 1
+		return
+	end
+	if p.phase == "up" and p.context ~= nil and not Net.isOneOf(p.context, Ids.CONTEXTS) then
+		Punch.stats.dropped += 1
+		return
+	end
+	local rx = workspace:GetServerTimeNow()
+	local at = claimed(p.at, rx)
+	if p.phase == "down" then
+		onDown(player, p, rx, at)
+	else
+		onUp(player, p, rx, at)
+	end
+end
+
+-- Cancels the player's open hold with no punch (Result 'cancelled'). only = 'bag' | 'fight' cancels only that kind.
+function Punch.cancel(player: Player, only: string?)
+	local s = states[player]
+	local h = s and s.hold
+	if not s or not h or (only and h.context ~= only) then
+		return
+	end
+	s.hold = nil
+	sendNoPunch(player, h, "cancelled")
+end
+
+-- Heartbeat: due beats, the server's expiry of a forgotten hold, and the fight's stall rule.
+local function tick(player: Player, s: State, now: number)
+	if #s.bursts > 0 then
+		drain(player, now)
+	end
+	local h = s.hold
+	if h and now >= h.startRx + h.zone.barEnd + Config.Punch.OVERHOLD_SLACK_S then
+		if stateWhy(player) or placeWhy(player, h.context, if h.context == "fight" then h.fightId else nil) then
+			s.hold = nil
+			sendNoPunch(player, h, "cancelled")
+		else
+			Punch.stats.expired += 1
+			local heldS = now - h.startRx
+			local grade = h.auto or "one" -- TEAM CALL M3-03-3: an auto hold's result is its auto grade, expiry too
+			land(player, s, h, now, now, grade, "over", heldS, h.auto == nil, false)
+		end
+	end
+	if s.slotOpen then
+		local f = Fight.get(player)
+		if not f then
+			s.slotOpen = nil
+		elseif not s.hold then
+			local z = Punch.zoneFor(player, f)
+			if now >= s.slotOpen + z.barEnd + Config.Fight.STALL_SLACK_S then
+				-- a Miss: one heart and the boss's attack, busy BURST_LEN, then the next slot
+				Punch.stats.stalls += 1
+				s.busyEndRx = math.max(s.busyEndRx, now + Config.Punch.BURST_LEN)
+				s.busyEndAt = math.max(s.busyEndAt, now + Config.Punch.BURST_LEN)
+				s.slotOpen = now + Config.Punch.BURST_LEN
+				Fight.miss(player, "stall")
+			end
+		end
 	end
 end
 
@@ -401,44 +608,69 @@ function Punch.state(player: Player): State?
 	return states[player]
 end
 
--- Check seam: the Punch.Report handler after Net's rate limiter (server checks call it with a forged payload).
-Punch.report = handleReport
+-- Check seam (contract H): the Punch.Huss handler after Net's limiter (checks call it with forged downs and ups).
+Punch.huss = handleHuss
+
+-- RETIRING (M3-07 deletes): the M2 Punch.Report seam. The ring is gone; every report is ignored, counted, and answered
+-- nowhere (lastResult says why, for the M2 checks M3-07 has not moved yet).
+function Punch.report(player: Player, _p: any)
+	Punch.stats.reportDropped += 1
+	Punch.stats.lastResult[player.UserId] = { accepted = false, reason = "retired" }
+end
 
 function Punch.start()
-	Net.onServerEvent("Punch", "Report", handleReport)
+	Net.onServerEvent("Punch", "Huss", handleHuss)
+	-- the old client may still send Punch.Report until M3-04 lands: listened to (no queue warning) and ignored
+	Net.onServerEvent("Punch", "Report", Punch.report)
 
 	Fight.onStart(function(player, _f)
 		local s = state(player)
-		s.nextLanding = workspace:GetServerTimeNow() + ring(player)
+		Punch.cancel(player, "bag")
+		s.slotOpen = workspace:GetServerTimeNow()
 		Punch.sendSchedule(player)
 	end)
 	Fight.onEnd(function(player, _f, _state)
 		local s = states[player]
 		if s then
-			s.nextLanding = nil
+			Punch.cancel(player, "fight")
+			s.slotOpen = nil
+		end
+		if player.Parent == Players then
+			Punch.sendSchedule(player)
 		end
 	end)
 	Bag.onEnter(Punch.sendSchedule)
 	Session.onJoin(Punch.sendSchedule)
-	Session.onChanged(function(player, key, _v)
-		if key == "speedLevel" then
+	Session.onChanged(function(player, key, v)
+		if key == "speedLevel" or key == "rebirths" then
 			Punch.sendSchedule(player)
+		elseif key == "carry" and v ~= nil then
+			Punch.cancel(player)
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(p)
-		states[p] = nil
+	local function watchCharacter(player: Player)
+		player.CharacterAdded:Connect(function(c)
+			Punch.cancel(player)
+			local hum = c:WaitForChild("Humanoid", 5) :: Humanoid?
+			if hum then
+				hum.Died:Connect(function()
+					Punch.cancel(player)
+				end)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watchCharacter)
+	for _, pl in ipairs(Players:GetPlayers()) do
+		watchCharacter(pl)
+	end
+	Players.PlayerRemoving:Connect(function(pl)
+		states[pl] = nil
 	end)
 
 	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
 		for player, s in pairs(states) do
-			if s.burst then
-				drain(player, now)
-				if s.burst.nextBeat > 3 and now >= s.burst.endsAt then
-					s.burst = nil
-				end
-			end
-			stallCheck(player, s, now)
+			tick(player, s, now)
 		end
 	end)
 end

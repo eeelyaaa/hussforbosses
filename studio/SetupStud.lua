@@ -20,6 +20,12 @@ local tokMod = skins and skins:FindFirstChild("brickbrawl") and skins.brickbrawl
 if not tokMod then error("SetupStud: ReplicatedStorage.Skins.brickbrawl.Tokens missing; run the DevSync sync first", 0) end
 local Tokens = require(tokMod)
 local S, C, U = Tokens.stud, Tokens.colors, Tokens.ui
+local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "StudLook" -- the one stud-look helper (studio/lib/StudLook.lua, M3-11)
+	m.Source = game:GetService("HttpService"):GetAsync("http://127.0.0.1:34874/studio/lib/StudLook.lua", true)
+	return require(m) end)()
+-- M3-11: the world now wears the legacy stud (Plastic + SurfaceType.Studs, StudLook.apply). The `Stud` MaterialVariant stays for
+-- MeshParts / unions / cylinders, and sets A and B below stay as the variant comparison. Set C (x 640) is the manager's look,
+-- built through the helper, side by side with them.
 local function url(id) return "rbxassetid://" .. tostring(id) end
 
 local function variant(name, normalId)
@@ -56,7 +62,7 @@ local function box(parent, name, x0, z0, x1, z1, y0, h, col, var)
 	p.Position = Vector3.new((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2)
 	p.Color = col; p.Material = Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth; p.BottomSurface = Enum.SurfaceType.Smooth
-	if var then p.MaterialVariant = var end
+	if var == "LEGACY" then StudLook.apply(p) elseif var then p.MaterialVariant = var end
 	p.Parent = parent
 	return p
 end
@@ -120,6 +126,7 @@ local function set(ox, var, title)
 end
 set(440, "StudProof_A", "A  normal map as made")
 set(540, "StudProof_B", "B  normal map flipped")
+set(640, "LEGACY", "C  legacy studs (M3-11)")
 
 local ok = MaterialService:FindFirstChild("Stud") and MaterialService:FindFirstChild("StudProof_A") and MaterialService:FindFirstChild("StudProof_B")
 print(("SetupStud: %s variants Stud (%s), StudProof_A, StudProof_B; Workspace.StudProof has %d parts"):format(ok and "PASS" or "FAIL", PROMOTE and ("maps, " .. PROMOTE) or "plain stand-in", #Proof:GetDescendants()))

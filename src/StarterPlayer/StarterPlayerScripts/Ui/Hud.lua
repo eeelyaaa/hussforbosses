@@ -15,7 +15,11 @@
 --   Hud.tile(name, text, order, fn)  a button in the tile row under the counters (hidden during a fight): returns { button, setVisible, bar }
 --   Hud.textBox(parent, p)           a white well with scrolling, wrapped text: returns { well, label }
 --   Hud.fill(text, values)           "{n}" placeholders
---   Hud.setShield(state, untilTime)  the shield plate, top right (B12: ready = the plate stays, grey "0:00")
+-- M3-31: the HUD slots. The left stack is Kit.IconButton slots (stud square, icon, label), U.hudSlotCols per row, under the counters:
+--   shop, upgrades, pets, rebirth, settings, bag (+ sell while carrying). Slot names: Hud.SLOTS. `upgrades` and `pets` are built by Hud itself; the
+--   screens register on them:  Hud.onOpen(name, fn)  (fn runs when the slot is pressed; several may register)   Hud.open(name)  (press it from code, gamepad)
+--   Hud.badge(name, text?, fill?)  puts a Kit.Badge on a slot (nil clears it; fill = its colour).   Hud.eventSlot()  the reserved top-centre frame (380 x 40 design px) for the M4 event banner:
+--   nothing else is drawn there, toasts drop below it while it holds something, and it is nowhere near the Huss button (bottom right).
 -- Layout (design px, 874 x 402): Power and cash plates top left, to the right of Roblox's own top-bar buttons; the Huss button
 -- bottom right beside the jump button (centre 184 px from the right edge and 142 px above the bottom, as the kit draws it).
 -- The plates sit below Roblox's real top bar: y = GuiService.TopbarInset.Max.Y + 10 screen px (re-laid out when it changes, M1-25). The jump button's rectangle on screen is 80 px at 22 px from the
@@ -40,17 +44,32 @@ Hud.counters = Counters
 Hud.fight = FightOverlay
 Hud.prompts = Prompts
 
-local TOP_GAP_PX = 10 -- screen px between the real top bar (GuiService.TopbarInset) and the plates
+local TOP_GAP_PX = U.safeGapPx -- screen px between the real top bar (GuiService.TopbarInset) and the plates
 local SIDE_PAD = 16 -- design px from the left edge (plus the top bar's own left edge, for a notch)
 local HUSS_FROM_BOTTOM = 142
-local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = 80, 22, 12 -- the kit draws the jump button 80 px across, 22 px from the right edge
+local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = U.jumpPx, U.jumpMarginPx, U.jumpGapPx -- the kit draws the jump button 80 px across, 22 px from the right edge
+
+Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", sell = "sell", event = "event" }
+local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pet_cash", rebirth = "rebirth", settings = "settings", bag = "bagPanel", sell = "cash" } -- pets: the Penny Pig portrait (review F4; the dog icon is rejected: the game has no dog). Id 0 until uploaded: the face then shows the label only
+-- M3 look review F1 (art-director, 2026-11-28): the kit's slots are WHITE stud buttons; the icon carries the colour. Pink is a rarity
+-- tier colour and orange means warning or can't-undo (both on the style guide's Never list for buttons), plate blue is for headers and
+-- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
+-- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
+local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", sell = "cashGreen" }
+local function slotColour(name: string?): Color3
+	if name == "tierMythic" then
+		return C.tier[6]
+	end
+	return (name and C[name]) or C.plateBlue
+end
+local handlers = {} -- slot name -> { fn }, kept across Hud.build so a screen registers once
 
 local gui, handle = nil, nil
+local eventSlot, tilesGrid = nil, nil
 local conn, insetConn, sizeConn = nil, nil, nil
-local layer, tilesRow, shieldPlate = nil, nil, nil
+local layer, tilesRow = nil, nil
 local tiles = {}
 local modalStack = {}
-local shieldInfo = nil
 local fightConn = nil
 local Clock = nil
 
@@ -84,9 +103,8 @@ local function place()
 	if tilesRow then
 		tilesRow.Position = UDim2.fromOffset(cx, cy + U.counterH + 12)
 	end
-	if shieldPlate then
-		local rootW = handle.root.AbsoluteSize.X / s
-		shieldPlate.Position = UDim2.fromOffset(rootW - SIDE_PAD, cy)
+	if eventSlot then
+		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
 	end
 	local h = HussButton.instance()
 	if h then
@@ -188,7 +206,7 @@ function Hud.modal(name: string, p)
 		title.ZIndex = 4
 		title.TextTruncate = Enum.TextTruncate.AtEnd
 		m.title = title
-		local x = Kit.Button(head, { name = "Close", text = N.ui.close, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(36, 36), position = UDim2.new(1, -6, 0.5, 0), anchor = Vector2.new(1, 0.5) })
+		local x = Kit.CloseButton(head, { position = UDim2.new(1, -6, 0.5, 0), anchor = Vector2.new(1, 0.5) })
 		x.root.ZIndex = 5
 		x.onActivated(function()
 			m.close()
@@ -228,6 +246,9 @@ function Hud.modal(name: string, p)
 		if not table.find(modalStack, m) then
 			table.insert(modalStack, m)
 		end
+		if not m.opened and m.name ~= "Offline" then
+			Kit.emitSound("open", m) -- M4-05: Controllers/Audio plays ui_open
+		end
 		m.opened = true
 		build()
 		m.focus = focus
@@ -256,6 +277,9 @@ function Hud.modal(name: string, p)
 		if i then
 			table.remove(modalStack, i)
 		end
+		if m.name ~= "Offline" then
+			Kit.emitSound("close", m) -- M4-05: ui_close
+		end
 		destroyUi()
 		for _, fn in ipairs(table.clone(m.callbacks)) do
 			task.spawn(fn)
@@ -281,7 +305,7 @@ end
 
 -- A white well with wrapped, scrolling ink text. p: size, position, text, textSize, name
 function Hud.textBox(parent: Instance, p)
-	local well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, studs = false, outline = U.wellOutlinePx })
+	local well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, studs = true, quiet = true, outline = U.wellOutlinePx }) -- W3: quiet stud tile under the text
 	well.ZIndex = 3
 	local sf = Instance.new("ScrollingFrame")
 	sf.Name = "Scroll"
@@ -303,8 +327,10 @@ function Hud.textBox(parent: Instance, p)
 	return { well = well, label = label, scroll = sf }
 end
 
--- The tile row under the counters (kit: the Shop and Rebirth tiles). Hidden while a fight plate shows (Run sits there).
-function Hud.tile(name: string, text: string, order: number, fn)
+-- The slot stack under the counters (kit: the Shop and Rebirth buttons; phone-hud-base.png). Every slot is a stud button with its icon and label
+-- (Kit.IconButton). Hidden while a fight plate shows (Run sits there). opts: { icon = key, fill = colour name }. `order` may be fractional.
+-- Returns { button, setVisible, setProgress, holder, bar, barBack }.
+function Hud.tile(name: string, text: string, order: number, fn, opts)
 	if not tilesRow then
 		return nil
 	end
@@ -313,54 +339,159 @@ function Hud.tile(name: string, text: string, order: number, fn)
 		old.scaleConn.Disconnect()
 		old.holder:Destroy()
 	end
-	local TILE_W = 88
-	local holder = Instance.new("Frame")
-	holder.Name = "Tile_" .. name
-	holder.BackgroundTransparency = 1
-	holder.LayoutOrder = order
-	holder.Parent = tilesRow
-	local b = Kit.Button(holder, { name = "Button", text = text, fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(TILE_W, 40) })
-	b.onActivated(function()
+	opts = opts or {}
+	local fillName = opts.fill or SLOT_FILL[name]
+	local ib = Kit.IconButton(tilesRow, { name = "Tile_" .. name, icon = opts.icon or SLOT_ICON[name] or name, fill = slotColour(fillName), text = text })
+	ib.holder.LayoutOrder = math.floor(order * 10 + 0.5)
+	ib.label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		task.defer(Hud.sizeTiles)
+	end)
+	ib.button.onActivated(function()
 		task.spawn(fn)
 	end)
-	local barBack = Instance.new("Frame")
-	barBack.Name = "BarBack"
-	barBack.BackgroundColor3 = C.pipEmpty
-	barBack.BorderSizePixel = 0
-	barBack.Size = UDim2.new(1, 0, 0, 6)
-	barBack.Visible = false
-	barBack.Parent = holder
-	local bar = Instance.new("Frame")
-	bar.Name = "Bar"
-	bar.BackgroundColor3 = C.plateBlue
-	bar.BorderSizePixel = 0
-	bar.Size = UDim2.fromScale(0, 1)
-	bar.Parent = barBack
-	-- The size follows the live scale: the touch floor (44 px on screen) is Kit.minDesign, which is huge while the camera's viewport is
-	-- still unsettled at spawn (a tile built then stayed tall: the "two tall white panels", M2-13 follow-up). Capped at 64 design px.
-	local function resize()
-		if not holder.Parent then
-			return
-		end
-		local h = math.min(64, math.max(U.buttonH - 8, Kit.minDesign(U.touchMin)))
-		b.root.Size = UDim2.fromOffset(TILE_W, h)
-		barBack.Position = UDim2.new(0, 0, 0, h + 7)
-		holder.Size = UDim2.fromOffset(TILE_W, h + 14)
-	end
-	resize()
-	local t = { holder = holder, button = b, barBack = barBack, bar = bar, wanted = true, scaleConn = Kit.onScale(resize) }
+	local t = { holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, wanted = true, scaleConn = { Disconnect = function() end } }
 	function t.setVisible(v: boolean)
 		t.wanted = v
-		holder.Visible = v and not Hud.fightShowing()
+		ib.holder.Visible = v and not Hud.fightShowing()
+		Hud.linkPad()
 	end
 	function t.setProgress(f: number?)
-		barBack.Visible = f ~= nil
+		ib.barBack.Visible = f ~= nil
 		if f then
-			bar.Size = UDim2.fromScale(math.clamp(f, 0, 1), 1)
+			ib.bar.Size = UDim2.fromScale(math.clamp(f, 0, 1), 1)
 		end
 	end
+	t.setSize = ib.setSize
 	tiles[name] = t
+	Hud.sizeTiles()
 	return t
+end
+
+-- Slot face size: iconBtnPx, or more where 44 px on screen needs it (small phones), at most 64 design px. The grid's cell follows.
+-- UI look pass: the cell widens to the widest label (the text floor makes a 14 px label 20 design px on the 640x300 phone, so
+-- UPGRADES no longer fits 84), never narrower than iconBtnCellW.
+function Hud.sizeTiles()
+	local px = math.min(64, math.max(U.iconBtnPx, Kit.minDesign(U.touchMin)))
+	local s = Kit.scale()
+	local cell = U.iconBtnCellW
+	for _, t in pairs(tiles) do
+		local bx = t.label and t.label.TextBounds.X or 0
+		if bx > 0 then
+			cell = math.max(cell, math.ceil(bx / s) + 4)
+		end
+	end
+	if tilesGrid then
+		tilesGrid.CellSize = UDim2.fromOffset(cell, px + U.lipPx + U.iconBtnLabelH + 8)
+	end
+	for _, t in pairs(tiles) do
+		t.setSize(px, cell)
+	end
+	Hud.linkPad()
+end
+
+local padExtra: (() -> GuiObject?)? = nil
+
+-- M3-38 gamepad order: the slots form one grid, row by row in LayoutOrder, hudSlotCols to a row. D-pad left/right walk the row (and wrap
+-- to the next/previous row's end), up/down step a row. Re-linked whenever the slots change size or visibility.
+function Hud.linkPad()
+	local list = {}
+	for _, t in pairs(tiles) do
+		if t.holder and t.holder.Parent and t.holder.Visible and t.button and t.button.face then
+			table.insert(list, t)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.holder.LayoutOrder ~= b.holder.LayoutOrder then
+			return a.holder.LayoutOrder < b.holder.LayoutOrder
+		end
+		return a.holder.Name < b.holder.Name
+	end)
+	local cols = math.max(1, U.hudSlotCols or 3)
+	for i, t in ipairs(list) do
+		local f = t.button.face
+		local function at(j: number): GuiObject?
+			local o = list[j]
+			return o and o.button.face or nil
+		end
+		f.NextSelectionLeft = at(i - 1)
+		f.NextSelectionRight = at(i + 1)
+		f.NextSelectionUp = at(i - cols)
+		f.NextSelectionDown = at(i + cols)
+	end
+	-- M4-05 (event banner): the banner button sits above the slot grid; d-pad up from the first row reaches it, down from it
+	-- returns to the first slot. EventBanner registers the getter with Hud.setPadExtra (nil while no banner shows).
+	local extra: GuiObject? = nil
+	if padExtra then
+		local ok, f = pcall(padExtra)
+		if ok and typeof(f) == "Instance" and f:IsA("GuiObject") and f.Parent and f.Visible then
+			extra = f
+		end
+	end
+	if extra and #list > 0 then
+		extra.NextSelectionDown = list[1].button.face
+		for i = 1, math.min(cols, #list) do
+			list[i].button.face.NextSelectionUp = extra
+		end
+	end
+end
+
+function Hud.setPadExtra(fn: (() -> GuiObject?)?)
+	padExtra = fn
+	Hud.linkPad()
+end
+
+-- A screen registers on a slot: fn runs when it is pressed (or Hud.open(name) is called). Upgrades and Pets are the slots built for the later screens.
+function Hud.onOpen(name: string, fn)
+	handlers[name] = handlers[name] or {}
+	table.insert(handlers[name], fn)
+end
+
+function Hud.open(name: string)
+	local list = handlers[name]
+	if not list or #list == 0 then
+		local t = tiles[name]
+		if t then
+			Kit.shake(t.button.face, 6, 2) -- nothing registered yet: the button answers with a shake, never silence
+		end
+		return false
+	end
+	for _, fn in ipairs(table.clone(list)) do
+		task.spawn(fn)
+	end
+	return true
+end
+
+-- A count or NEW badge on a slot's top-right corner; nil text clears it. fill (W3 integration, fix-up list): a Tokens colour
+-- for the badge (default Kit.Badge's Huss red), e.g. C.cashGreen for "you can afford an upgrade".
+function Hud.badge(name: string, text: string?, fill: Color3?)
+	local t = tiles[name]
+	if not t then
+		return
+	end
+	local old = t.holder:FindFirstChild("Badge", true)
+	-- idempotent (UI look pass): the same text and colour already shown is left alone, so a screen may call this on every update
+	-- (Upgrades no longer caches the last state, which went stale across a HUD rebuild: the W3 gate's badge failure)
+	if old and text and old:GetAttribute("BadgeText") == text and old:GetAttribute("BadgeFill") == tostring(fill) then
+		return
+	end
+	if old then
+		old:Destroy()
+	end
+	if text and text ~= "" then
+		local b = Kit.Badge(t.button.face, { text = text, fill = fill, position = UDim2.new(1, 6, 0, -6), anchor = Vector2.new(1, 0) })
+		b:SetAttribute("BadgeText", text)
+		b:SetAttribute("BadgeFill", tostring(fill))
+		b.ZIndex = 8
+		for _, d in ipairs(b:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 9
+			end
+		end
+	end
+end
+
+function Hud.eventSlot()
+	return eventSlot
 end
 
 function Hud.fightShowing(): boolean
@@ -373,57 +504,8 @@ local function refreshTiles()
 	for _, t in pairs(tiles) do
 		t.holder.Visible = t.wanted and not hide
 	end
+	Hud.linkPad()
 end
-
--- B12 (TEAM CALL M2-13-2): the shield plate is always there. Up: cyan with the time left. Cooldown: grey with the time to ready.
--- Ready (can be raised): grey "0:00". state: "up"|"joining"|"instant"|"cooldown"|"ready"; untilTime = server time it ends.
-local function mmss(sec: number): string
-	sec = math.max(0, math.ceil(sec))
-	return string.format("%d:%02d", sec // 60, sec % 60)
-end
-
-local function paintShield()
-	if not shieldPlate then
-		return
-	end
-	local st = shieldInfo and shieldInfo.state or "ready"
-	local left = 0
-	if shieldInfo and shieldInfo.untilTime then
-		left = shieldInfo.untilTime - (Clock and Clock.now() or 0)
-	end
-	local lit = (st == "up" or st == "joining" or st == "instant") and left > 0
-	shieldPlate.BackgroundColor3 = lit and C.shieldCyan or C.disabledGrey
-	local label = shieldPlate:FindFirstChild("Value") :: TextLabel
-	label.Text = if st == "ready" or left <= 0 then N.ui.shield.ready else mmss(left)
-end
-
-function Hud.setShield(state: string?, untilTime: number?)
-	shieldInfo = { state = state or "ready", untilTime = untilTime }
-	paintShield()
-end
-
-local function wireRemotes()
-	task.spawn(function()
-		local ok, baseState = pcall(Net.get, "Base", "State")
-		local ok2, shieldState = pcall(Net.get, "Shield", "State")
-		if not (ok and ok2) then
-			return
-		end
-		local mine, myPlot = Players.LocalPlayer.UserId, nil
-		baseState.OnClientEvent:Connect(function(p)
-			if typeof(p) == "table" and p.ownerUserId == mine then
-				myPlot = p.plotId
-			end
-		end)
-		shieldState.OnClientEvent:Connect(function(p)
-			if typeof(p) == "table" and p.plotId == myPlot then
-				local st = p.state
-				Hud.setShield(st, if st == "cooldown" or st == "ready" then p.readyAt else p.endsAt)
-			end
-		end)
-	end)
-end
-
 
 function Hud.build(playerGui: Instance, override)
 	Hud.destroy()
@@ -447,35 +529,49 @@ function Hud.build(playerGui: Instance, override)
 		end)
 		return ok and m or nil
 	end)()
-	-- the tile row, the shield plate and the screen layer (above everything the HUD draws)
+	-- the tile row and the screen layer (above everything the HUD draws)
 	tilesRow = Instance.new("Frame")
 	tilesRow.Name = "Tiles"
 	tilesRow.BackgroundTransparency = 1
 	tilesRow.AutomaticSize = Enum.AutomaticSize.XY
 	tilesRow.Size = UDim2.new()
-	local tl = Instance.new("UIListLayout")
+	local tl = Instance.new("UIGridLayout")
 	tl.FillDirection = Enum.FillDirection.Horizontal
+	tl.FillDirectionMaxCells = U.hudSlotCols
 	tl.SortOrder = Enum.SortOrder.LayoutOrder
-	tl.Padding = UDim.new(0, 8)
+	tl.CellPadding = UDim2.fromOffset(2, 2)
+	tl.CellSize = UDim2.fromOffset(U.iconBtnCellW, U.iconBtnPx + U.lipPx + U.iconBtnLabelH + 8)
 	tl.Parent = tilesRow
+	tilesGrid = tl
 	tilesRow.Parent = root
-	shieldPlate = Kit.Plate(root, { name = "ShieldPlate", fill = C.disabledGrey, size = UDim2.fromOffset(118, U.counterH), anchor = Vector2.new(1, 0) })
-	local sv = Kit.Text(shieldPlate, { name = "Value", text = N.ui.shield.ready, size = TY.button, align = Enum.TextXAlignment.Center, position = UDim2.fromOffset(18, 0), sizeU = UDim2.new(1, -18, 1, 0) })
-	sv.ZIndex = 3
-	local si = Kit.Icon(shieldPlate, "lockShield", { name = "Icon", size = U.counterIconPx, position = UDim2.fromOffset(-U.counterIconOverlapPx, (U.counterH - U.counterIconPx) / 2), standIn = C.white })
-	si.ZIndex = 4
+	eventSlot = Instance.new("Frame")
+	eventSlot.Name = "EventSlot"
+	eventSlot.BackgroundTransparency = 1
+	eventSlot.AnchorPoint = Vector2.new(0.5, 0)
+	eventSlot.Size = UDim2.fromOffset(U.eventBannerW, U.eventBannerH)
+	eventSlot.ZIndex = 40
+	eventSlot.Parent = root
 	layer = Instance.new("Frame")
 	layer.Name = "Screens"
 	layer.BackgroundTransparency = 1
 	layer.Size = UDim2.fromScale(1, 1)
 	layer.ZIndex = 50
 	layer.Parent = root
-	paintShield()
 	local fo = FightOverlay.parts()
 	if fo and fo.plate then
 		fightConn = fo.plate:GetPropertyChangedSignal("Visible"):Connect(refreshTiles)
 	end
-	conn = Kit.onScale(place)
+	-- the slots the later screens open from (Upgrades, Pets): built here, so the stack never changes shape when a screen lands
+	Hud.tile("upgrades", N.ui.tiles.upgrades, 1.3, function()
+		Hud.open("upgrades")
+	end)
+	Hud.tile("pets", N.ui.tiles.pets, 1.6, function()
+		Hud.open("pets")
+	end)
+	conn = Kit.onScale(function()
+		Hud.sizeTiles()
+		place()
+	end)
 	local ci = Counters.instance()
 	if ci then
 		sizeConn = ci:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- counters grow with the numbers
@@ -488,16 +584,6 @@ end
 function Hud.start()
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local g = Hud.build(pg)
-	wireRemotes()
-	task.spawn(function() -- the shield plate counts down on the server clock
-		while true do
-			task.wait(0.25)
-			if gui == nil then
-				break
-			end
-			paintShield()
-		end
-	end)
 	UserInputService.InputBegan:Connect(function(io)
 		if io.KeyCode == Enum.KeyCode.ButtonB then
 			Hud.closeTop()
@@ -517,7 +603,7 @@ function Hud.destroy()
 		fightConn:Disconnect()
 		fightConn = nil
 	end
-	modalStack, tiles, layer, tilesRow, shieldPlate = {}, {}, nil, nil, nil
+	modalStack, tiles, layer, tilesRow, eventSlot, tilesGrid = {}, {}, nil, nil, nil, nil
 	if conn then
 		conn.Disconnect()
 		conn = nil

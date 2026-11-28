@@ -1,0 +1,7 @@
+# M3-28 hazard way-through checks (scripter-closeA, 2026-11-28)
+`studio/checks/HazardWay.lua` (edit mode, headless, real tagged models' tracks): **PASS 32 passed, 0 failed.**
+- Six models found by tag with TrackHome; the log model is 12 x 6 x 6 (Config.LOG within 0.1).
+- Way through: over 24 s every 0.1 s, every 2 studs along each hazard's reach, at t and t + 0.6 s (the warned pose): the narrowest clear stretch is 15.0 (log), 14.0 (cactus), 16.0 (anchor), 13.5 (ice), 12.0 (lava), 15.0 (meteor) studs; MIN_WAY is 3.
+- The client draws `volumes(t + WARN_S)` (source scan); the centre of every warned volume (240, 85, 240, 240, 216, 240 samples) is a hit 0.6 s later, 0 exceptions.
+- Walking carrier: 14 studs/s along, steers by the 0.6 s warning, slows or stops if it must, server tolerance: **0 hits on 48 start times for each of the six**. A carrier who ignores the warning and walks the middle: hit on 38% (log), 8% (cactus), 17% (anchor), 44% (ice), 0% (lava), 0% (meteor) of starts. A first, greedy steering model failed 6 to 29% on the cactus and ice because their sideways speed is above a walker's; they pass once the carrier may slow down or wait, which the way-through measure allows.
+- The server hit test on the real play-mode shapes (drop, push, grace) is the existing `checks/Hazards.lua` phases a to c (M2-11), not re-run here: UNVERIFIED against today's models; the orchestrator's gate runs it.

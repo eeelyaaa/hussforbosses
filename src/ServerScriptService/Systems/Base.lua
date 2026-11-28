@@ -5,8 +5,6 @@
 -- Spots: 1..10 always; 11..15 one per rebirth (up to 5); 16 and 17 with the Extra Spots pass (Bag.owns, cached).
 -- Duplicates are allowed (each copy its own uid and level). Every boss op is ONE Session.mutate; refused requests
 -- change nothing and answer Base.Result { action, ok = false, reason } with a reason from Net's list.
--- The boss being stolen ([M2-02 M5]): Systems/Steal (M2-15) registers Base.setLockCheck(fn(uid) -> boolean); while
--- it says true, PickUp, Swap (as the placed boss), Upgrade and Place onto that spot are refused 'locked'.
 --
 -- Where a boss's pad cash goes (TEAM CALL M2-11-2): the save keeps pad cash per boss (padCash), not per spot, so when
 -- a boss leaves its spot for good (placed on another spot, swapped out, sold) the cash on its old pad is collected for
@@ -28,10 +26,6 @@ local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
--- A stolen boss whose transfer is not yet saved on both sides (Data/Transfer.isPending: the thief's arrival note is
--- still waiting for the owner's write) cannot be sold or swapped away (M2-11b): a sale then a crash could leave the
--- cash with the thief and the boss with the owner.
-local Transfer = require(script.Parent.Parent.Data.Transfer)
 local Zones = require(script.Parent.Zones)
 local Bag = require(script.Parent.Bag)
 local Carry = require(script.Parent.Carry)
@@ -45,29 +39,8 @@ Base.stats = { refused = {} :: { [string]: number }, placed = {} :: { any }, res
 -- Internal reasons (kept for the checks; M1 names) -> the reason the client sees (Net: Base.Result).
 local CLIENT_REASON = {
 	bad = "state", state = "state", notCarrying = "state", taken = "spot", spot = "spot", plot = "notYours",
-	notYours = "notYours", range = "range", locked = "locked", full = "full",
+	notYours = "notYours", range = "range", full = "full",
 }
-
-local lockCheck: (string) -> boolean = function(_uid)
-	return false
-end
-local alertCheck: (Player) -> boolean = function(_player)
-	return false
-end
-
--- Systems/Steal: fn(uid) -> true while that boss is held or carried off by a thief.
-function Base.setLockCheck(fn: (string) -> boolean)
-	lockCheck = fn
-end
--- Systems/Steal: fn(player) -> true while that player has a steal or shield-broken alert on (the Extra Spots offer
--- is never shown then).
-function Base.setAlertCheck(fn: (Player) -> boolean)
-	alertCheck = fn
-end
-function Base.isLocked(uid: string): boolean
-	local ok, v = pcall(lockCheck, uid)
-	return ok and v == true
-end
 
 local function result(player: Player, action: string, reason: string?, spotIndex: number?, amount: number?): string?
 	if reason then
@@ -211,8 +184,9 @@ function Base.payload(plot: Model): any
 					income = Income.rate(p, b, mult),
 					stamp = b.padStamp,
 					padCash = b.padCash,
-					capSeconds = Config.Base.PAD_CAP_S,
+					capSeconds = Income.capSeconds(owner), -- M3-F6-1: the owner's pad cap (Pad Vault, pet_vault)
 					bought = if b.bought then b.bought.source else false,
+					variant = b.variant, -- M4-F10-1 ('titan')
 					carried = b.uid == carriedUid,
 					nextCost = Config.Upgrades.COST(base, b.level),
 				}
@@ -235,7 +209,7 @@ local function setGlow(plot: Model)
 	local owner = ownerOf(plot)
 	local p = owner and Session.get(owner)
 	local c = owner and Carry.get(owner)
-	local carrying = c ~= nil and c.state == "carrying" and c.origin ~= "stolen"
+	local carrying = c ~= nil and c.state == "carrying"
 	local unlocked = if owner and p then (Base.unlocked(owner, p)) else table.create(Config.Base.MAX_SPOTS, false)
 	for i = 1, Config.Base.MAX_SPOTS do
 		local s = Base.spotPart(plot, i)
@@ -278,7 +252,7 @@ function Base.sendCrate(player: Player)
 	end
 	local items = {}
 	for _, b in ipairs(p.crate) do
-		table.insert(items, { uid = b.uid, creatureId = b.creatureId, level = b.level, bought = if b.bought then b.bought.source else false })
+		table.insert(items, { uid = b.uid, creatureId = b.creatureId, level = b.level, bought = if b.bought then b.bought.source else false, variant = b.variant })
 	end
 	Net.get("Base", "Crate"):FireClient(player, { items = items })
 end
@@ -304,12 +278,12 @@ end
 -- carry says (the mutate then applies nothing).
 local function placeOp(q: any, c: any, spotIndex: number, now: number, mult: number, collected: { any })
 	if c.origin == "fight" then
-		table.insert(q.bosses, { uid = c.uid, creatureId = c.creatureId, level = c.level, spot = spotIndex, padCash = 0, padStamp = now })
+		table.insert(q.bosses, { uid = c.uid, creatureId = c.creatureId, level = c.level, spot = spotIndex, padCash = 0, padStamp = now, variant = c.variant }) -- M4-F10-1: variant saved
 	elseif c.origin == "crate" then
 		local e, k = byUid(q.crate, c.uid)
 		assert(e and k, "crate boss missing")
 		table.remove(q.crate, k)
-		table.insert(q.bosses, { uid = e.uid, creatureId = e.creatureId, level = e.level, spot = spotIndex, padCash = 0, padStamp = now, bought = e.bought })
+		table.insert(q.bosses, { uid = e.uid, creatureId = e.creatureId, level = e.level, spot = spotIndex, padCash = 0, padStamp = now, bought = e.bought, variant = e.variant })
 	elseif c.origin == "spot" then
 		local b = byUid(q.bosses, c.uid)
 		assert(b, "picked-up boss missing")
@@ -343,9 +317,10 @@ local function sendCollected(player: Player, collected: { any })
 	end
 end
 
--- Sale value of a boss: 20 x its income per second now (level, rebirth, 2x Cash), never 0 for a carried one.
-function Base.sellValue(player: Player, p: any, creatureId: string, level: number): number
-	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level) * Income.mult(player, p)
+-- Sale value of a boss: 20 x its income per second now (level, rebirth, 2x Cash, M4-F10-1: a Titan's x5), never 0
+-- for a carried one.
+function Base.sellValue(player: Player, p: any, creatureId: string, level: number, variant: string?): number
+	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant) * Income.mult(player, p)
 end
 
 -- ------------------------------------------------------------------------------------------------ requests
@@ -363,9 +338,6 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	if not c or c.state ~= "carrying" then
 		return result(player, "place", "notCarrying", spotIndex)
 	end
-	if c.origin == "stolen" then
-		return result(player, "place", "state", spotIndex) -- a steal completes through Systems/Steal
-	end
 	local plot = ownPlot(player)
 	if not plot then
 		return result(player, "place", "plot", spotIndex)
@@ -380,7 +352,7 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	end
 	local occ = Base.bossAt(p, spotIndex)
 	if occ and occ.uid ~= c.uid then
-		return result(player, "place", if Base.isLocked(occ.uid) then "locked" else "taken", spotIndex)
+		return result(player, "place", "taken", spotIndex)
 	end
 	if not inRange(player, part) then
 		return result(player, "place", "range", spotIndex)
@@ -417,9 +389,6 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 	if not b then
 		return result(player, "pickUp", "spot", spotIndex)
 	end
-	if Base.isLocked(b.uid) then
-		return result(player, "pickUp", "locked", spotIndex)
-	end
 	local part = Base.spotPart(plot, spotIndex)
 	if not part then
 		return result(player, "pickUp", "spot", spotIndex)
@@ -438,7 +407,7 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 	end) then
 		return result(player, "pickUp", "state", spotIndex)
 	end
-	if not Carry.begin(player, b.creatureId, { origin = "spot", uid = uid, level = b.level, bought = b.bought, spot = spotIndex }) then
+	if not Carry.begin(player, b.creatureId, { origin = "spot", uid = uid, level = b.level, bought = b.bought, spot = spotIndex, variant = b.variant }) then
 		return result(player, "pickUp", "state", spotIndex)
 	end
 	return result(player, "pickUp", nil, spotIndex)
@@ -456,9 +425,6 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	if not c or c.state ~= "carrying" then
 		return result(player, "swap", "notCarrying", spotIndex)
 	end
-	if c.origin == "stolen" then
-		return result(player, "swap", "state", spotIndex)
-	end
 	local plot = ownPlot(player)
 	if not plot then
 		return result(player, "swap", "plot", spotIndex)
@@ -466,9 +432,6 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	local b = Base.bossAt(p, spotIndex)
 	if not b or b.uid == c.uid then
 		return result(player, "swap", "spot", spotIndex)
-	end
-	if Base.isLocked(b.uid) or Transfer.isPending(player, b.uid) then
-		return result(player, "swap", "locked", spotIndex)
 	end
 	local part = Base.spotPart(plot, spotIndex)
 	if not part then
@@ -479,7 +442,7 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	end
 	local now = Zones.now()
 	local mult = Income.mult(player, p)
-	local value = Base.sellValue(player, p, b.creatureId, b.level)
+	local value = Base.sellValue(player, p, b.creatureId, b.level, b.variant)
 	local soldUid = b.uid
 	local collected = {}
 	table.insert(Base.stats.placed, { userId = player.UserId, spotIndex = spotIndex, uid = c.uid, creatureId = c.creatureId, origin = c.origin, at = now, swap = soldUid })
@@ -509,18 +472,12 @@ function Base.trySell(player: Player): string?
 	if not c or c.state ~= "carrying" then
 		return result(player, "sell", "notCarrying")
 	end
-	if c.origin == "stolen" then
-		return result(player, "sell", "state")
-	end
-	if Transfer.isPending(player, c.uid) then -- any origin: a stolen boss arrives in the crate or on the head (M2-27 MF2)
-		return result(player, "sell", "locked")
-	end
 	if not ownPlot(player) or not Carry.insideOwnPlot(player) then
 		return result(player, "sell", "range")
 	end
 	local now = Zones.now()
 	local mult = Income.mult(player, p)
-	local value = Base.sellValue(player, p, c.creatureId, c.level)
+	local value = Base.sellValue(player, p, c.creatureId, c.level, c.variant)
 	local collected = {}
 	local cc = table.clone(c)
 	if not Session.mutate(player, function(q)
@@ -558,15 +515,12 @@ function Base.tryTakeCrate(player: Player, uid: any): string?
 	if not e then
 		return result(player, "takeCrate", "notYours")
 	end
-	if Transfer.isPending(player, uid) then
-		return result(player, "takeCrate", "locked") -- its steal is not saved on both sides yet (M2-27 MF2)
-	end
 	if not Base.freeSpot(player, p) then
-		local offer = not Bag.owns(player, Config.Base.EXTRA_PASS) and not alertCheck(player)
+		local offer = not Bag.owns(player, Config.Base.EXTRA_PASS)
 		Net.get("Profile", "Notice"):FireClient(player, { kind = if offer then "spotsFullOffer" else "spotsFull" })
 		return result(player, "takeCrate", "full")
 	end
-	if not Carry.begin(player, e.creatureId, { origin = "crate", uid = e.uid, level = e.level, bought = e.bought }) then
+	if not Carry.begin(player, e.creatureId, { origin = "crate", uid = e.uid, level = e.level, bought = e.bought, variant = e.variant }) then
 		return result(player, "takeCrate", "state")
 	end
 	return result(player, "takeCrate", nil)
@@ -589,6 +543,7 @@ end
 local function grantOne(player: Player, o: { [string]: string })
 	local level = tonumber(o.level) or Config.Income.DEFAULT_LEVEL
 	local to = o.to or "head"
+	local variant = if Net.isOneOf(o.variant, Ids.VARIANTS) then o.variant else nil -- M4-F10-1: variant=titan
 	if o.bought then
 		local m = script.Parent:FindFirstChild("BoughtMark")
 		local ok, BM = pcall(function()
@@ -606,7 +561,7 @@ local function grantOne(player: Player, o: { [string]: string })
 		if c then
 			Carry.lose(player, "granted")
 		end
-		Carry.begin(player, o.creatureId, { uid = o.uid, level = level })
+		Carry.begin(player, o.creatureId, { uid = o.uid, level = level, variant = variant })
 		return
 	end
 	local uid = o.uid or Session.newUid(player)
@@ -618,11 +573,11 @@ local function grantOne(player: Player, o: { [string]: string })
 	local spot = tonumber(to)
 	local ok = Session.mutate(player, function(q)
 		if to == "crate" then
-			table.insert(q.crate, { uid = uid, creatureId = o.creatureId, level = level })
+			table.insert(q.crate, { uid = uid, creatureId = o.creatureId, level = level, variant = variant })
 		else
 			assert(spot and Net.isInt(spot, 1, Config.Base.MAX_SPOTS), "bad to=")
 			assert(Base.bossAt(q, spot) == nil, "spot taken")
-			table.insert(q.bosses, { uid = uid, creatureId = o.creatureId, level = level, spot = spot, padCash = 0, padStamp = now })
+			table.insert(q.bosses, { uid = uid, creatureId = o.creatureId, level = level, spot = spot, padCash = 0, padStamp = now, variant = variant })
 			table.sort(q.bosses, function(x, y)
 				return x.spot < y.spot
 			end)

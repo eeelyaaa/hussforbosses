@@ -64,6 +64,7 @@ function B.build(geo, o)
 	o = o or {}
 	local S = {}
 	local lie = (geo and geo.lie) or 0.2
+	local hasSigPad = geo and geo.Sig
 	local lift = ((geo and geo.back) or 0.3) * math.sin(math.rad(12)) -- the 12 degree tilt of the big hit must not sink the rear
 	local function orbit(keys)
 		if o.orbit then
@@ -135,13 +136,101 @@ function B.build(geo, o)
 	S.gloat = { length = 0.35, keys = gloatKeys(0) }
 
 	-- Attack template: the right fist raised behind the head, then down through the target. Impact 0.21 s.
-	S.attack = { length = 0.45, impactAt = 0.21, keys = sorted(B.strike(0.15, 0.45, { "FistR" })) }
+	S.attack = { length = 0.45, impactAt = 0.21, strike = "FistR", keys = sorted(B.strike(0.15, 0.45, { "FistR" })) }
 	do
 		local k = B.strike(0.2, 0.65, { "FistR" })
 		for _, key in ipairs(gloatKeys(0.65)) do
 			table.insert(k, key)
 		end
-		S.lastHeart = { length = 1.0, impactAt = 0.26, keys = sorted(k) }
+		S.lastHeart = { length = 1.0, impactAt = 0.26, strike = "FistR", keys = sorted(k) }
+	end
+
+	-- M3-F2-1 walk (spec section 2): two bobs a cycle (0.025 H), the body leans into the walk (-3) and waddles (r.z +-4, r.y +-5, the
+	-- sign to be judged on screen), the head stays level, the arms swing from rest (the hanging arm, +-26) opposite each other. The
+	-- biped meshes have no separate legs, so the body rocks; LegL and LegR keys load if a later boss has them. A halo (Sig) keeps circling.
+	do
+		local hasSig = geo and geo.Sig
+		S.walk = {
+			length = 1.0, loop = true, blendIn = 0.2,
+			keys = Lib.cycle(12, function(ph)
+				local sn, cs, bob = Lib.sin(ph, 1), Lib.cos(ph, 1), Lib.bob2(ph)
+				local pose = {
+					Body = { p = { 0, 0.025 * bob, 0 }, r = { -3, 5 * sn, 4 * sn } },
+					Head = { p = { 0, -0.012 * bob, 0 }, r = { 3, 0, 0 } },
+					FistL = { r = { 26 * cs, 0, 0 }, p = { 0, 0.01 * bob, 0 } },
+					FistR = { r = { -26 * cs, 0, 0 }, p = { 0, 0.01 * bob, 0 } },
+				}
+				if hasSig then
+					pose.Sig = { r = { 0, 360 * ph, 0 } }
+				end
+				return pose
+			end),
+		}
+	end
+
+	-- M3-F3-1 pad extras: overlays on the half idle, each ending in rest (spec section 3).
+	local function fist(r)
+		return { r = { r, 0, 0 } }
+	end
+	do
+		local look = Lib.lookKeys({ "Head" })
+		S.pad1 = { length = 2.4, keys = sorted(look) }
+		local sw = { 1.04, 0.97, 1.04 }
+		S.pad2 = {
+			length = 2.0,
+			keys = sorted({
+				K(0, "Quad", { FistL = rest(), FistR = rest(), Head = rest(), Body = rest() }),
+				K(0.2, "Quad", { FistL = fist(60), FistR = fist(60), Head = { r = { -8, 0, 0 } } }),
+				K(0.35, "Quad", { FistL = fist(90), FistR = fist(90), Body = { s = sw } }),
+				K(0.45, "Quad", { FistL = fist(60), FistR = fist(60), Body = rest() }),
+				K(0.7, "Quad", { FistL = fist(90), FistR = fist(90), Body = { s = sw } }),
+				K(0.8, "Quad", { FistL = fist(60), FistR = fist(60), Body = rest() }),
+				K(1.7, "Quad", { FistL = fist(60), FistR = fist(60), Head = { r = { -8, 0, 0 } } }),
+				K(2.0, "Back", { FistL = rest(), FistR = rest(), Head = rest() }),
+			}),
+		}
+		S.pad3 = {
+			length = 1.4,
+			keys = sorted({
+				K(0, "Quad", { Body = rest(), FistL = rest(), FistR = rest() }),
+				K(0.2, "Quad", { Body = { p = { 0, -0.02, 0 }, s = { 1.06, 0.88, 1.06 } } }),
+				K(0.45, "Quad", { Body = { p = { 0, 0.12, 0 } }, FistL = fist(120), FistR = fist(120) }),
+				K(0.7, "QuadIn", { Body = { s = { 1.08, 0.9, 1.08 } }, FistL = rest(), FistR = rest() }),
+				K(1.0, "Back", { Body = rest() }),
+				K(1.4, "Quad", { Body = rest() }),
+			}),
+		}
+		if hasSigPad then
+			S.pad4 = {
+				length = 2.0,
+				keys = sorted({
+					K(0, "Quad", { Sig = rest(), Body = rest() }),
+					K(0.3, "Quad", { Sig = { s = 1.2, r = { 0, 0, 0 } }, Body = { s = 1.04 } }),
+					K(0.9, "Linear", { Sig = { s = 1.2, r = { 0, 180, 0 } } }),
+					K(0.9, "Quad", { Body = rest() }),
+					K(1.5, "Linear", { Sig = { s = 1, r = { 0, 360, 0 } } }),
+					K(2.0, "Quad", { Sig = { s = 1, r = { 0, 360, 0 } } }),
+				}),
+			}
+		else
+			S.pad4 = S.gloat
+		end
+	end
+	S.notice = { length = 1.7, keys = sorted(Lib.noticeKeys({ "Head" })) }
+	S.cheer = S.gloat
+	do
+		local keys = Lib.roarKeys()
+		for _, f in ipairs({ "FistL", "FistR" }) do
+			table.insert(keys, K(0, "Quad", { [f] = rest() }))
+			table.insert(keys, K(0.1, "Quad", { [f] = fist(80) }))
+			local sgn = 1
+			for i = 0, 12 do
+				table.insert(keys, K(0.15 + i * 0.025, "Linear", { [f] = { r = { 80, 0, 0 }, p = { sgn * 0.01, 0, 0 } } }))
+				sgn = -sgn
+			end
+			table.insert(keys, K(0.5, "Back", { [f] = rest() }))
+		end
+		S.enrageRoar = { length = 0.5, keys = sorted(keys) }
 	end
 
 	-- Defeat, 0.8 s. The guard is paused for it, so the arms are keyed from the guard's own angle (G) and drop from there.

@@ -1,8 +1,47 @@
 --!strict
--- brickbrawl / Effects: effect shapes and textures (stars, cube bursts, pops). Source: style-guide.md
--- Contract F: `stars` and `cubeBurst` are declared and empty at M1; filled from the pack by the task that owns them
--- (M3/M4, animator-vfx). Same key shape as the stub's Effects.
+-- brickbrawl / Effects: effect shapes, textures and colours (style guide section 7; requirements/m3-boss-motion-and-auras.md section 7).
+-- Contract F: `stars` and `cubeBurst` are declared (filled by their owners). M3-F4-1 (animator-vfx) adds the boss aura and
+-- attack-effect rows below. Same key shape as the stub's Effects (studio/CheckSkin.lua fails on any difference).
+-- Colours come from Tokens, never a literal here; textures are asset strings ("" = ParticleEmitter draws no texture,
+-- the empty-texture test HFB_FxTexture decides whether a white square must be uploaded: team/manager-todo.md).
+local Tokens = require(script.Parent.Tokens)
+local C = Tokens.colors
+local WHITE = C.white
+
+local tierFx = {}
+for t = 1, 6 do
+	local main = C.tier[t]
+	tierFx[t] = { main = main, accent = main:Lerp(WHITE, if t == 6 then 0.65 else 0.45) }
+end
+
 return {
 	stars = {},
 	cubeBurst = {},
+	-- hard-edged white square and 8-point star textures; "" until the manager OKs the upload (requirement section 6)
+	square = "",
+	star = "",
+	-- per rarity tier: main is the tier colour, accent a lighter one (tier 6 near white-pink)
+	tierFx = tierFx,
+	-- per creature override (the Star Golem's gold aura)
+	creatureFx = {
+		z6_t6 = { main = C.shopGold, accent = C.flashYellow },
+	},
+	-- M4-F10-3 the Titan: gold-white (own colours, not a tier colour); tint is what the model's parts move toward
+	titan = { main = C.arrowYellow, accent = C.white, tint = C.arrowYellow },
+	dust = C.padStone:Lerp(C.ink, 0.35),
+	cash = C.cashGreen,
+	enrage = { main = C.alarmOrange, accent = C.alarmOrange:Lerp(WHITE, 0.6) },
+	-- M3 Feel layer (animator-vfx, requirements/m3-feel.md): screen-edge colours, number pops, shards, confetti.
+	feel = {
+		hit = C.hussRed, -- the player is hit: the red edge pulse, the last-heart heartbeat
+		warn = C.alarmOrange, -- a boss wind-up: the edge warning
+		perfect = C.flashYellow, -- the hold bar's outline flash on a three, a perfect damage number
+		ink = C.ink, -- number outlines
+		white = WHITE,
+		damage = WHITE, -- an ordinary damage number
+		shard = C.hussRed, -- the broken heart's shards
+		dust = C.padStone:Lerp(C.ink, 0.35), -- bag hit and thud dust
+		coin = C.cashGreen, -- place / collect / upgrade confetti
+		pet = C.petCard,
+	},
 }

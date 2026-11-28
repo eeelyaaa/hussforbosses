@@ -1,24 +1,10 @@
 --!strict
--- Config.Zones: pads, boss Power and base income by creature id (brief system 4 and 5; m1-contract.md E).
+-- Config.Zones: roll odds, boss Power and base income by creature id, the roaming bosses (brief system 4 and 5; m1-contract.md E).
 -- The whole 36-creature table is the brief's (system 5). Owned by M2-10 (m2-contract.md A).
 local Zones = {}
 
--- Pads by PadId (brief system 5: 4 per zone, 24 in all). The world's pad Models carry the attribute PadId and the tag
--- HFB_BossPad (Workspace.Zones.Z<n>.Pads.<Fixed|Roll1|Roll2|Roll3>). The fixed pad is always the zone's Common; a
--- rolling pad's creatureId is the server's current roll (Systems/Zones). M2-10: all six zones.
-Zones.PADS = {} :: { [string]: { creatureId: string?, zone: number, kind: string, slot: number } }
-for zone = 1, 6 do
-	Zones.PADS[("z%d_fixed"):format(zone)] = { creatureId = ("z%d_t1"):format(zone), zone = zone, kind = "fixed", slot = 0 }
-	for k = 1, 3 do
-		Zones.PADS[("z%d_roll%d"):format(zone, k)] = { zone = zone, kind = "roll", slot = k }
-	end
-end
-
--- Rolling pads (brief system 5): every ROLL_S seconds each pad rolls a new creature from its zone. Hook PadsFast
--- replaces ROLL_S. The three pads of a zone are staggered by ROLL_S / 3 (TEAM CALL M2-10-2) so a zone always has a
--- countdown close to its end.
-Zones.ROLL_S = 45
-Zones.ROLL_STAGGER = true
+-- (PADS, ROLL_S, ROLL_STAGGER and PATROL were retired with the pads at the M3 W3 integration, 2026-11-28: the
+-- roaming bosses are Config.Zones.ROAM below, Systems/Roam.)
 -- Roll odds by zone, percent for tiers 1..6 (Common .. Mythic), each row 100 (brief system 5 table).
 Zones.ROLL_ODDS = {
 	{ 50, 28, 14, 6, 1.7, 0.3 },
@@ -29,11 +15,8 @@ Zones.ROLL_ODDS = {
 	{ 30, 25, 21, 15, 7, 2 },
 }
 
--- Patrol (the manager's P5; m2-contract.md E; Shared/Patrol). Stand-ins until the M3 world gives each boss its region
--- (PROVISIONAL manager-todo Q3: a short walk, 14 studs each way). slack = extra studs on the Fight.Start ring test.
-Zones.PATROL = { halfLen = 14, speed = 4, pauseS = 1.0, slack = 1.5 }
--- The lane's centre line (structure, the test strip's: X 206, running +Z). A pad without a PatrolAnchor part walks
--- along it, facing it at the turns (Shared/Patrol.anchor).
+-- The lane's centre line (structure, the test strip's: X 206, running +Z). Systems/Roam's fallback roam areas are laid
+-- out along it when the world has no HFB_RoamArea box for a zone.
 Zones.LANE = { origin = Vector3.new(206, 0, 0), axis = Vector3.new(0, 0, 1) }
 
 
@@ -59,5 +42,96 @@ Zones.INCOME = {
 
 -- Zones.Clock is re-sent every 30 s (contract C).
 Zones.CLOCK_EVERY_S = 30
+
+-- ================================================================================================================
+-- M3 feedback (M3-FC-1; requirements/m3-feedback-contract.md section 3; numbers m3-feedback-design.md "D" verbatim).
+-- (The pads' PADS / ROLL_S / PATROL are retired: ROAMERS / ROAM below.)
+-- ================================================================================================================
+
+-- ---------------------------------------------------------------- F1 rarity mix (D 1.1, 1.2). Owner: M3-FC-1.
+-- Every roll in zone z: home zone h by ZONE_MIX[z][h] (percent, each row 100), then tier t by ROLL_ODDS[z][t] (above,
+-- the VISITED zone's row). P(z<h>_t<t> in zone z) = ZONE_MIX[z][h] x ROLL_ODDS[z][t] / 100. Power, income, band and
+-- zonesBeaten follow the creature (its home zone), never the zone it stands in (D 1.3).
+-- Rows = zone visited, columns = the creature's home zone 1..6.
+Zones.ZONE_MIX = {
+	{ 96.375, 3, 0.5, 0.1, 0.02, 0.005 },
+	{ 20, 76.38, 3, 0.5, 0.1, 0.02 },
+	{ 7, 20, 69.4, 3, 0.5, 0.1 },
+	{ 2.5, 7, 20, 67, 3, 0.5 },
+	{ 1, 2.5, 7, 20, 66.5, 3 },
+	{ 0.5, 1, 2.5, 7, 20, 69 },
+}
+
+-- ---------------------------------------------------------------- F5 region bounds (D 2.1; M3-R3). Owner: M3-FC-1.
+-- In each zone's own frame: `along` = studs past that zone's gate along the lane axis (Zones.LANE.axis), `across` =
+-- studs from the lane centre line. The gate's position comes from the world (M3-14 / M3-F5-2 builds it); the builder
+-- places one invisible box per zone (tag HFB_RoamArea, attribute Zone) sized from these numbers, never typed into the
+-- build script, and the roam server checks the box against them (within 0.5 stud) at start.
+Zones.REGION = {
+	ROOM_START = 30, -- the pad room runs 30 .. 120 studs past the gate (0 .. 30 is the hazard's walled throat)
+	ROOM_END = 120,
+	ROOM_WIDTH = 76, -- wall to wall
+	THROAT_LEN = 30, -- never entered by a roamer
+	CLEAR_ALONG = 4, -- kept clear of the throat and of the next gate
+	SHOULDER = 4, -- band along each side wall where props stand; roamers never enter it (TEAM CALL M3-FC-1-3)
+	-- So the roam area is along 34 .. 114, across -34 .. +34:
+	ROAM_ALONG_MIN = 34,
+	ROAM_ALONG_MAX = 114,
+	ROAM_HALF_WIDTH = 34,
+	-- Keep-outs: props inside the room become invisible boxes (tag HFB_RoamBlock, prop footprint + BLOCK_PAD each side);
+	-- a roam target inside one is drawn again. The builder reports the blocked share (target under BLOCKED_MAX).
+	BLOCK_PAD = 2,
+	BLOCKED_MAX = 0.15,
+}
+Zones.ROAM_AREA_TAG = "HFB_RoamArea"
+Zones.ROAM_BLOCK_TAG = "HFB_RoamBlock"
+
+-- ---------------------------------------------------------------- F5 roam tunables (D 2.1 to 2.5). Owner: M3-F1-1+F5-1
+-- (W3) from here on; seeded with D's numbers by M3-FC-1 so the roam server starts from the design.
+Zones.ROAM = {
+	ROLLING = 4, -- rolling roamers per zone (z<z>_roam1..4), plus the anchor z<z>_anchor (always the zone's Common)
+	LIFE_S = 60, -- each rolling roamer lives 60 s ...
+	STAGGER_S = 15, -- ... the four staggered by 15 s (a new boss every 15 s per zone; 240 rolls an hour, as M2)
+	ANCHOR_BACK_S = 10, -- the anchor is "beaten" for that player this long (hook PadFastBack overrides)
+	MIN_LEG = 12, -- a new target at least 12 studs away ...
+	TARGET_SPACING = 10, -- ... and at least 10 from every other roamer's current target in the zone
+	TURN_S = 0.3, -- face the target over 0.3 s, then walk
+	LEAVE_S = 0.5, -- end of life: 0.5 s leave (cube burst); the next roll appears ...
+	SPAWN_AWAY = 20, -- ... at a random point of the area at least 20 studs from every player in the zone
+	FIGHT_EXTEND_MAX_S = 30, -- a roamer in a fight stops and stays, its life extended up to +30 s
+	FIGHT_RANGE_PAD = 6, -- FIGHT_RANGE = the boss box's ground half-extent + 6 studs (the Huss button shows FIGHT)
+	RING_SHOW = 40, -- the ground ring (fight range, difficulty colour) shows within 40 studs of the camera
+	SLACK = 1.5, -- extra studs on the server's range test (latency allowance)
+	WATCH_EVERY_S = 0.3, -- non-fighters see a fought boss's reactions at most once per 0.3 s (unchanged rule)
+	-- walk speed (studs/s) and the pause at each target (uniform, s), by tier band; a Titan has its own row
+	SPEED = { [1] = 5, [2] = 5, [3] = 4, [4] = 4, [5] = 3, [6] = 3, titan = 3 },
+	PAUSE = {
+		[1] = { 1.5, 3.5 }, [2] = { 1.5, 3.5 },
+		[3] = { 2, 4 }, [4] = { 2, 4 },
+		[5] = { 2.5, 4.5 }, [6] = { 2.5, 4.5 },
+		titan = { 3, 5 },
+	},
+	-- The client draws a roamer in another section of the strip (hub, zone n) only if the sight line from the camera passes
+	-- through every gate wall between (the wall is 40 tall; the opening is GATE_HALF either side of the lane centre, plus
+	-- a margin so a boss does not pop at the opening's edge). Gate n stands at FALLBACK_AREA.GATE_FIRST + GATE_STEP x (n - 1).
+	VIEW = { GATE_HALF = 18, MARGIN = 6 },
+	MIN_LIVE = 4, -- a zone never has fewer live bosses than this (anchor + 3 rolling; one leave at a time)
+	-- The fallback the performance-optimizer may take after M3-41 (D 2.2): 3 rolling, 45 s (the M2 roll rate exactly).
+	FALLBACK = { ROLLING = 3, LIFE_S = 45 },
+
+	-- M3-F1-1+F5-1 (scripter, 2026-11-28): the server's own tunables, not in D (TEAM CALLs M3-F15-1..4 in decisions.md).
+	TRIES = 24, -- random draws for a target or a spawn point before giving up (stay / farthest draw)
+	TICK_S = 0.1, -- the server's roam clock: lives, leaves, spawns and new legs are checked 10 times a second
+	LAG_S = 0.3, -- Fight.Start range: the nearest of the roamer's server positions over the last LAG_S (the press
+	--              travelled to the server meanwhile); with SLACK this is the latency allowance
+	HOLD_FACE = 0.05, -- a held leg's b - a (studs) pointing at the most recent fighter
+	PLAYER_IN_ZONE = 10, -- a player counts for SPAWN_AWAY when within the roam area grown by this many studs
+	BOX_TOLERANCE = 0.5, -- the HFB_RoamArea box must match REGION within this (studs), else a warning (box still used)
+	-- No HFB_RoamArea box for a zone (the M2 strip, before M3-F5-2 places them): the area is built from REGION on the
+	-- strip's frame, gate of zone n at LANE.origin + LANE.axis x (GATE_FIRST + GATE_STEP x (n - 1)), ground GROUND_Y.
+	FALLBACK_AREA = { GATE_FIRST = 236, GATE_STEP = 120, GROUND_Y = 0 },
+	-- A creature with no template model on the server (Boss_* tagged HFB_Boss): its box from its skin height, this wide.
+	EXTENT_FALLBACK = { WIDTH_PER_H = 1.2 },
+}
 
 return Zones

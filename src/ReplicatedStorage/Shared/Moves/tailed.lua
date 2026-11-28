@@ -205,10 +205,105 @@ function T.build(geo)
 
 	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
 
+	-- M3-F2-1 walk (spec section 2): the guard's S-shaped tail under an overlay. Two bobs a cycle (0.02 H), the body yaws +-6, the head
+	-- leans forward 6, the claws swing +-18, the tail sways against the body (TailA +-14, TailB +-22 lagging 0.12 of a cycle) and
+	-- lifts 4 degrees at each foot contact. The drake lifts about z (tailAxis 3); the sway is about y either way.
+	local function rr(lift, yaw, g) -- a tail angle: the guard's plus a lift about the lift axis and a yaw about y
+		local r = { g[1], g[2], g[3] }
+		r[axis] = r[axis] + lift
+		r[2] = r[2] + yaw
+		return r
+	end
+	S.walk = {
+		length = 1.0, loop = true, blendIn = 0.2,
+		keys = Lib.expand(Lib.cycle(12, function(ph)
+			local sn, cs, bob = Lib.sin(ph, 1), Lib.cos(ph, 1), Lib.bob2(ph)
+			return {
+				Body = { p = { 0, 0.02 * bob, 0 }, r = { 0, 6 * sn, 0 } },
+				Head = { r = { -6, 0, 0 }, p = { 0, -0.01 * bob, 0 } },
+				FistL = { r = { 18 * cs, 0, 0 } },
+				FistR = { r = { -18 * cs, 0, 0 } },
+				TailA = { r = rr(4 * (1 - bob), -14 * sn, gA) },
+				TailB = { r = rr(0, -22 * Lib.sin(ph, 1, 0.12), gB) },
+			}
+		end), geo, NEST),
+	}
+
+	-- M3-F3-1 pad extras: overlays on the half idle, each ending in rest (spec section 3).
+	do
+		local function body0()
+			return merge({ Body = rest() }, tailRest())
+		end
+		S.pad1 = {
+			length = 2.4,
+			keys = Lib.expand(sorted(Lib.lookKeys({ "Head" }, function(h)
+				local y = h / 35 * 15
+				return { TailA = { r = { 0, y, 0 } }, TailB = { r = { 0, y * 0.6, 0 } } }
+			end)), geo, NEST),
+		}
+		-- the slam's tail angles: -35 / -20 below rest for a tail held up behind (the scorpion); a tail that lies low
+		-- (the drake, geo.slam) only comes back down to rest, or it goes through the pad (gate run 2026-11-28: -4.47 studs)
+		local slamA, slamB = (geo.slam and geo.slam[1]) or -35, (geo.slam and geo.slam[2]) or -20
+		local function slam() -- a fresh table each time: expand rewrites a key's pose in place
+			return merge({ Body = { p = { 0, -0.03, 0 } } }, dev(slamA, slamB, 1))
+		end
+		S.pad2 = {
+			length = 2.0, beatsAt = { 0.9 },
+			keys = Lib.expand(sorted({
+				K(0, "Quad", body0()),
+				K(0.6, "Sine", dev(25, 15, 1)),
+				K(0.8, "Sine", dev(25, 15, 1)),
+				K(0.9, "Quad", slam()),
+				K(1.1, "Quad", slam()),
+				K(2.0, "Back", body0()),
+			}), geo, NEST),
+		}
+		S.pad3 = {
+			length = 1.4,
+			keys = Lib.expand(sorted({
+				K(0, "Quad", body0()),
+				K(0.2, "Quad", merge({ Body = { p = { 0, -0.02, 0 }, s = { 1.06, 0.9, 1.06 } } }, dev(0, 0, 1))),
+				K(0.45, "Quad", merge({ Body = { p = { 0, 0.1, 0 } } }, dev(0, 40, 1))),
+				K(0.7, "QuadIn", merge({ Body = { p = { 0, 0, 0 }, s = { 1.08, 0.92, 1.08 } } }, dev(0, -20, 1))),
+				K(1.0, "Back", body0()),
+				K(1.4, "Quad", body0()),
+			}), geo, NEST),
+		}
+		local function curl(yaw)
+			local a, b = { 0, yaw, 0 }, { 0, 0, 0 }
+			a[axis], b[axis] = 30, 60
+			return { TailA = { r = a }, TailB = { r = b } }
+		end
+		S.pad4 = {
+			length = 2.4,
+			keys = Lib.expand(sorted({
+				K(0, "Quad", tailRest()),
+				K(0.5, "Sine", curl(0)),
+				K(1.0, "Sine", curl(0)),
+				K(1.2, "Sine", curl(20)),
+				K(1.4, "Sine", curl(-20)),
+				K(1.6, "Sine", curl(20)),
+				K(1.8, "Sine", curl(-20)),
+				K(2.0, "Sine", curl(0)),
+				K(2.4, "Back", tailRest()),
+			}), geo, NEST),
+		}
+		S.notice = { length = 1.7, keys = sorted(Lib.noticeKeys({ "Head" })) }
+		do
+			local keys = Lib.roarKeys()
+			table.insert(keys, K(0, "Quad", tailRest()))
+			table.insert(keys, K(0.1, "Quad", dev(30, 20, 1)))
+			table.insert(keys, K(0.45, "Quad", dev(30, 20, 1)))
+			table.insert(keys, K(0.5, "Back", tailRest()))
+			S.enrageRoar = { length = 0.5, keys = Lib.expand(sorted(keys), geo, NEST) }
+		end
+		S.cheer = S.gloat
+	end
+
 	-- Attack template: the tail sting, then a claw. Impact at 0.21 s (the heart breaks), the second beat at 0.33 s.
 	do
 		local k = T.strike(geo, 0.15, 0.45)
-		S.attack = { length = 0.45, impactAt = 0.21, impact2At = 0.33, keys = k }
+		S.attack = { length = 0.45, impactAt = 0.21, impact2At = 0.33, strike = "TailB", keys = k }
 	end
 	-- lastHeart: the same, wind-up 0.2 s, the striking part at 1.2, then the 0.35 s gloat (tail raised high) = 1.0 s.
 	do
@@ -217,7 +312,7 @@ function T.build(geo)
 		for _, key in ipairs(g) do
 			table.insert(k, key)
 		end
-		S.lastHeart = { length = 1.0, impactAt = 0.26, impact2At = 0.38, keys = sorted(k) }
+		S.lastHeart = { length = 1.0, impactAt = 0.26, impact2At = 0.38, strike = "TailB", keys = sorted(k) }
 	end
 
 	-- Defeat, 0.8 s: wobbles 10 degrees each way twice, claws drop, the tail droops, flops onto its back (lifted by

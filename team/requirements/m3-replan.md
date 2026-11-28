@@ -1,0 +1,123 @@
+# M3/M4 replan after the manager's feedback of 2026-11-27 (producer, 2026-11-27)
+
+Replaces the wave table of `m3-plan.md` (its task rows stay valid where this file keeps them). Board: `board.md`. Gate: `m3-gate.md` (revised).
+
+## The brief (the manager's words, 2026-11-27; SPEC, outranks the pack where they differ)
+Verbatim in `decisions.md`, "The manager's feedback on what's built so far (2026-11-27)", F1 to F10, with the orchestrator's reading under it. Also spec: the notes of 2026-11-26 ("I like the tall walls and style": tall studded walls, walled lobby, fenced plots; "all these UI elements should defeinitely have the stud UI texture on them as well") and 2026-11-25/26 (release-timing huss; walk speed). The manager is away for hours and judges the result and how the game performs: plan for the best game, not the smallest diff. Stop at M4, then a full review package (M2 to M4).
+
+## Inputs this plan is built AROUND (running now; their content is theirs)
+| Running | Owner (model) | Output this plan reads |
+|---|---|---|
+| Feedback design: rarity mix, roaming rules, cash upgrades incl. hearts and strength multiplier, shop after no-stealing, Robux pets, events | game-designer (opus) | `requirements/m3-feedback-design.md` (called **D** below) |
+| Remove stealing, shields, lock, alerts, steal UI and checks | tech-lead (opus) | `requirements/m3-no-stealing.md` (**NS**), task id **M3-F8-1** |
+| Boss motion research + spec: walk cycles, pad idles, auras | animator-vfx (sonnet) | `requirements/m3-boss-motion-and-auras.md` (**BM**) |
+| M3-03 huss server, M3-04 huss client, M3-08c walk speed applied, M3-12c hub tall walls | scripter (opus / sonnet), builder (sonnet) | their `verification/` files |
+
+Every task below that needs a number or rule says "per D" / "per BM" / "per NS": the specialist reads that file; this plan does not restate or pre-empt it.
+
+## 1. The old M3 plan: dropped, changed, kept
+**Dropped (F8 NO STEALING):**
+- M3-32's steal alerts (owner, thief, shield broken, BOUGHT variants), the break-shield prompt, the steal-hold prompt, the lock board (`Ui/StealAlert.lua`, `Ui/LockBoard.lua`, steal parts of `Ui/Prompts.lua`): removed by M3-F8-1, not rebuilt.
+- M3-13's per-plot lock pad, lock board and lock shield walls; G4's "1 lock pad, 1 lock board, 1 shield" counts; M3-13's "Steal and Shield checks pass on plots 2 to 8".
+- M3-22's owner catch radius (it was the steal chase); M3-43's catch-radius row.
+- OS5 "the shield up, down, Instant (gold rim) and broken".
+- Carryovers: "Toast and steal alert together on a phone"; the queued M2-11b (Iron Grip stagger, selling a stolen boss); the M2-15 steal wiring notes; M2-28 "restore Steal.isLocked"; O7's steal, shield, Break shield and Iron Grip steps (O7 keeps "player 2 sees gloves and punches" and the respawn-while-carrying return).
+- Pack M4: the steal and shield alert sound family, the steal ratchet, the shield raise/drop/break effects, and the M4 checks for them. Pack M5: the qa list's stealing, Shield Breaker and "safe from stealing" items.
+- Shop items: passes Long Lock, Quick Hands, Iron Grip; products Instant Shield, Shield Breaker. Gone from code and the shop (M3-F8-1); taking them off sale on the dashboard is the manager's (manager-todo).
+- Questions Q10 (shield seconds) withdrawn; Q3 (how far a boss walks) answered by F5 ("walk around their region entirely").
+
+**Changed:**
+- M3-13 plots: no lock/shield pieces; **low studded fences** ("fenced area"), well under the 24-stud walls; crate, spots-full sign, name board, bag frame, 17 spots, spawn facing the bag stay.
+- M3-14 lane and zones: each zone is a **walled region** in the tall-wall style (24-stud studded walls, as the hub), wide enough for bosses to roam it whole; the lane runs through it; mountains behind the walls. Region bounds come from Config (M3-FC-1, per D), never typed into the build script.
+- M3-17 pads: the 24 visible 12 x 12 pad plates are **not built** ("that square shouldn't be visible"); spawn anchors are invisible (no part a player sees); stud water and the Clouds sky stay. Countdown labels: per D (no pad means no pad label).
+- M3-40a (distance/update-rate rules for the six) and M3-26 (pad binding) are folded into M3-F2-1/F3-1 and M3-F5-3.
+- M3-31 screens A: shield timer gone; HUD gets slots for UPGRADES and PETS buttons and the event banner; boss panel shows the creature's rarity (per D).
+- M3-33 shop: no steal items; a Pets entry that opens the Pets screen; spin rewards per D/NS (no shields).
+- M3-41 performance: now with roaming bosses on walk cycles, auras, richer pad idles, and pets (8 players x their equipped pets).
+- M3-23 Look review: adds pets, auras, roaming, the Upgrades and Pets screens, the walled zones.
+- M3-43: walk, run and carry times from all 8 bag pads kept; catch radius dropped; the front-wall sight line is moot (front wall 24, M3-12c; the manager decides at the M4 review).
+- G3: walls 24 / 24 / 24 / 24 (M3-12c) instead of 16 / 16 / 16 / 4.
+- The 2-opus cap (M3-P10) becomes "at most 3 opus at once, only when their files don't overlap" (TEAM CALL M3-R5).
+
+**Kept as planned:** M3-01 to M3-07 (release huss), M3-10, M3-11 (stud look), M3-12 (hub, with 12c), M3-15/16 (props, with the shoulder rule below), M3-18 (hazards), M3-19 (bags), M3-20/21 (lighting), M3-27, M3-28, M3-30 (kit layer), M3-34 to M3-39 (icons, uploads, wells, binding, renders), M3-44 (optional paper), M3-45, M3-50 to M3-52. The 30-boss family stays `BLOCKED: manager (yes on the six, at the M4 review)`, with the stand-in rule below.
+
+## 2. The 30 unmodelled creatures under the rarity mix (TEAM CALL M3-R1, recommended option)
+Rarity mixing (F1) can roll any of the 36 ids in any zone, and only z1_t1 ... z6_t6 have models.
+Options weighed: (a) roll only the six modelled ids until the yes: hides F1, rejected; (b) a generic "mystery" voxel stand-in: reads as unfinished, rejected; (c) same-tier stand-in (z<t>_t<t>): mixes zones' colours so a zone-6 creature showing up in zone 1 would not read as from zone 6; (d) **same-zone stand-in**.
+**Pick (d): an unmodelled `z<a>_t<b>` draws its own zone's modelled boss (`z<a>_t<a>`) at tier b's cube size, with its own name, numbers, rarity tag and moves of that body type.** The zone's colours and element are what tell a player "this one is from another zone" under F1, the body type's moves already exist, and size reads tier. Skin only: one `standIn` row per id in `Skins/*/Models.lua` (marked `standIn = true`), resolved by `Shared/Skin.lua`; when the 30 are made after the yes, each row is replaced by the real model and nothing else changes. The gate says "6 modelled + 30 stand-ins (marked), the 30 designs BLOCKED". The M4 review package says so in one line, with screenshots of two stand-ins.
+
+## 3. Other team calls in this plan (logged in `decisions.md`)
+- **M3-R2 one contract first.** Before the systems are built, the tech-lead writes the contract in code for F1, F5, F6/F7, F9, F10 (`requirements/m3-feedback-contract.md`, task M3-FC-1): the Net entries, Ids, Config modules, a `Systems/Boosts.lua` aggregator (upgrades, pets, passes, events each register a provider; Bag, Punch, Fight, Carry read `Boosts` through one touch line each, put in by M3-FC-1), the client interfaces (`BossMoves.walk/stop/onMove`, Hud slots), and stub files for every new module already required from `Main.server.lua` / `Main.client.lua`. The saves change in one task (M3-FC-2, data-engineer). So no later task edits another's system file, and the hot files are edited in one wave by one owner.
+- **M3-R3 props stand on the shoulder.** Each zone region has a "shoulder" band along its walls (width per D/FC-1) where props and landmarks stand; bosses roam the region minus the shoulder and the lane's hazard track (per D's roaming rules). Props never block roaming and need no runtime pathfinding.
+- **M3-R4 ultra-rare event bosses (M4, F10) are event variants of modelled bosses** (bigger, the F4 aura at its strongest, a skin tint and an "ULTRA" tag), not new models, until the manager's yes on the six; if D names something else, D wins.
+- **M3-R5 opus cap 3**, only on non-overlapping files; the orchestrator may run M3-F9-4 a wave later to keep 2.
+- **M3-R6 Studio turns.** Only tasks that must build or import in the place hold the `studio` lock themselves (builders, lighting, imports, performance, and the roam server's play-mode run). Code-only tasks (screens, system modules, move tables) run repo checks (`check_guard.py`, the skin scan) and hand their Studio checks to the orchestrator's **wave gate**: one sync, CheckPlace, CheckSync, then every check the wave's reports list, in one turn. A failing check goes back to its task.
+- **M3-R7 pet models and their upload.** Pets are voxel creatures from `tools/blender/` (no Higgsfield 3D), uploaded under the group by the main session. The approval's box 3 covers "the build plan's asset list"; pets are not on it, but F9 is the manager's own spec asking for them and he said "do what you think is best": treated as covered, logged here, and listed in the review package. Pet Robux products: built with stand-in id 0; created on the dashboard only after the manager's yes on the prices (manager-todo).
+- **M3-R8 new icons.** Upgrades, Pets and events use board-04 icons where one fits; where none does, the gui-designer lists it and it is generated in Higgsfield (small icons under 5 credits each; cost and balance reported), then through FigCraft, as the root rules say.
+- **M3-R9 a Friction pass before the review package.** The pack puts Friction at M5, but the manager judges at M4 and F6, F9 and F5 add screens and a new way to start a fight. A Friction walk-through of the first session with the new features runs at the end of M4 (M4-Q1); its fixes go in before the package.
+
+## 4. New tasks (ids `M3-F<n>-<k>`; M4 ones `M4-*`)
+Studio: **own** = holds the `studio` lock itself; **gate** = its Studio checks run in the orchestrator's wave gate; **none**.
+| Id | Task | Owner | Model | Files owned (only these) | Depends on | Checks | Studio | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| M3-F8-1 | Remove stealing, shields, lock, alerts, steal UI, steal checks, the 5 steal items (RUNNING) | tech-lead | opus | per NS | none | per NS; M1/M2 checks without steal rows pass | own | `verification/m3-f8-no-stealing.md` |
+| M3-FC-1 | Contract in code for F1/F5/F6/F7/F9/F10: Net entries (Zones roam payload, Upgrades, Pets, Events family stubs), Ids (rarity, upgrade, pet, event keys), Config modules with D's numbers (`Training`, `Pets`, `Events`, region bounds and rarity weights in `Zones`), `Systems/Boosts.lua` + one touch line each in Bag/Punch/Fight/Carry, client interfaces, stub modules required from both Main scripts | tech-lead | opus | `Shared/Net.lua`, `Ids.lua`, `Config/init.lua`, new `Config/*.lua`, `Config/Zones.lua` (bounds, weights), `Systems/Boosts.lua`, the touch lines, `Main.server.lua`, `Main.client.lua`, stubs, `requirements/m3-feedback-contract.md` | D, M3-F8-1, M3-03, M3-04 | Refusals still pass; every new remote validated; stubs load | gate | `verification/m3-fc-contract.md` |
+| M3-FC-2 | Save schema: player upgrade levels, pets owned and equipped, event records per D; steal/shield fields retired with a migration (if NS hasn't); old saves load | data-engineer | opus | `Data/Schema.lua`, `Migrations.lua`, `Config/Data.lua`, `studio/checks/Saving.lua` | D, M3-F8-1 | Saving: fresh, M2 save migrates, round trip, session lock | gate | `verification/m3-fc-saving.md` |
+| M3-F1-1 + M3-F5-1 | Server: spawn roll by rarity over all 36 ids per zone (D); bosses roam the whole region minus shoulder/track (D); a fight starts on a roaming boss (it stops, fight spot from its position, clear of walls); respawn rules per D | scripter | opus | `Systems/Zones.lua`, `Shared/Roam.lua` (replaces `Patrol.lua`), `Config/Zones.lua` roam tunables (not bounds), `Systems/Fight.lua` start entry only, `studio/checks/Zones.lua`, new `Roam.lua` check | M3-FC-1, M3-FC-2 | roll distribution over 10,000 rolls within 2% of D's weights; roam never leaves region; fight start refused out of range; CoreLoop passes | own | `verification/m3-f1-f5-server.md` |
+| M3-F1-2 | Stand-ins for the 30 (M3-R1): `standIn` rows, resolver, tier scale at spawn | scripter | sonnet | `Skins/*/Models.lua` boss rows, `Shared/Skin.lua`, `studio/SetupBosses.lua` scale | M3-FC-1 | CheckSkin; all 36 ids resolve; 30 flagged | gate | `verification/m3-f1-standins.md` |
+| M3-F5-2 | Zones as walled regions (= M3-14 changed) | builder | sonnet | as M3-14 | M3-12c, M3-FC-1 | as M3-14 + region bounds equal Config's | own | `verification/m3-14-lane.md` |
+| M3-F5-3 | Client: draw roaming bosses with walk cycles (`BossMoves.walk`), start-a-fight prompt on a roaming boss (all inputs), zone pads binding and `Input.on` (absorbs M3-26) | scripter | sonnet | `Controllers/Pads.lua`, `BossVisuals.lua`, `Controllers/Fight.lua` start, `Input.lua` | M3-F1-1, M3-F2-1 | probe: six zones draw roaming bosses; client position within 1 stud of server; prompt by key, tap, gamepad | gate | `verification/m3-f5-client.md` |
+| M3-F2-1 + M3-F3-1 | Walk cycles per body type (squat, tailed, swayer, biped) and a richer pad idle loop on base, per BM; folds M3-40a's distance and update-rate rules; `BossMoves.onMove` signal for effects | animator-vfx | sonnet | `Shared/Moves/*.lua`, `Controllers/BossMoves.lua`, `Shared/Moves/Settings.lua`, `studio/checks/MovesM3.lua` | BM | MovesM3: each of the six plays walk, idle, guard, hits, signature, defeat, carry rock with no error; idle at ~15 updates/s, random phase; nothing over the Huss button | gate | `verification/m3-f2-f3-motion.md` |
+| M3-F4-1 | Auras around big bosses and attack effects, per BM (research of other games' approach inside BM) | animator-vfx | sonnet | `Controllers/BossFx.lua` (new), `Skins/brickbrawl/Effects.lua`, stub effects rows | BM; `onMove` name agreed with M3-F2-1 | particle counts within style guide limits; aura only on the tiers BM names; off on far bosses | gate | `verification/m3-f4-auras.md` |
+| M3-F6-1 + M3-F7-1 | Cash upgrades server: speed, huss build-up, power, hearts, strength multiplier, and D's extras; costs and caps per D; registers with Boosts | scripter | opus | `Systems/Training.lua` (name per D), `Config/Training.lua` values, `studio/checks/Training.lua` | M3-FC-1, M3-FC-2 | each upgrade: cost charged once, refused without cash, cap, effect measured (walk speed, bar, Power gain, hearts in fight, multiplier); saves | gate | `verification/m3-f6-upgrades-server.md` |
+| M3-F6-2 | Upgrades screen (new), kit + stud tile, opened from the HUD slot | gui-designer | sonnet | `Ui/Upgrades.lua` | M3-FC-1, M3-31 | ScreensUp: 14 px, 44 px, stud tile on every surface, numbers from Config | gate | `verification/m3-f6-upgrades-ui.md` |
+| M3-F9-1 | Pet looks: one concept per pet in D's list, in the style guide's voxel language, originality rule | art-director | opus | `requirements/m3-pets-look.md` | D | one row per pet; a reference sketch or block-out per pet | none | `requirements/m3-pets-look.md` |
+| M3-F9-2 | Pet models from the voxel builder (headless Blender), FBX + atlas, renders for the Pets screen | modeler-3d | sonnet | `tools/blender/build_pet.py`, `studio/data/pet_*.groups.lua`, `assets-src/models/pets/`, `assets-src/renders/pet_*` | M3-F9-1 | triangle count per D/M3-41 budget; renders read at 96 px | none | `verification/m3-f9-pet-models.md` |
+| M3-F9-3 | Import pet meshes and renders under the group; ids into skin | main session | n/a | `Skins/*/Models.lua` pet rows, `Icons.lua` pet portraits, `assets.md` | M3-F9-2 | ids load, owned by the group | own | `verification/m3-f9-pet-import.md` |
+| M3-F9-4 | Pets server: own, equip (slots per D), benefits via Boosts (extra power, damage, 2x cash, 2x speed...), Robux purchase grant in the receipt handler, stand-in id 0 | scripter | opus | `Systems/Pets.lua`, `Config/Pets.lua` values, pet rows in `Systems/Receipts.lua`, `studio/checks/Pets.lua` | M3-FC-1, M3-FC-2 | FakeReceipt grant once (retry safe), equip limits, each benefit measured, saves | gate | `verification/m3-f9-pets-server.md` |
+| M3-F9-5 | Pet follow visuals: pets follow and idle near their owner, other players see them, distance and count limits | scripter | sonnet | `Controllers/Pets.lua`, `studio/SetupPets.lua` | M3-F9-3, M3-F9-4 | probe: follow within D's offset; 8 players x pets; no pet blocks a punch or the camera | gate | `verification/m3-f9-pets-client.md` |
+| M3-F9-6 | Pets screen (shop + equip), opened from the HUD slot and the shop's Pets entry | gui-designer | sonnet | `Ui/Pets.lua` | M3-FC-1, M3-31 | ScreensPets: kit rules, stud tile, prices from Config, `Shop.setPromptFn` stubbed | gate | `verification/m3-f9-pets-ui.md` |
+| M3-F9-7 | Pet price proposal into manager-todo (from D) | producer | sonnet | `manager-todo.md` | D | none | none | `manager-todo.md` |
+| M4-F10-1 | Events server: schedule and triggers per D, ultra-rare boss spawns (M3-R4) through the Zones API, server-wide announcement to every player, test hook to start one | scripter | opus | `Systems/Events.lua`, `Config/Events.lua` values, `studio/checks/Events.lua` | M3 closed | an event starts, spawns, announces to all clients, ends; ultra boss beaten pays per D; saves per D | own | `verification/m4-f10-events-server.md` |
+| M4-F10-2 | Event banner + announcement UI (new), stud tile | gui-designer | sonnet | `Ui/EventBanner.lua` | M4-F10-1 contract | ScreensEvent; never covers the Huss button | gate | `verification/m4-f10-banner.md` |
+| M4-F10-3 | Ultra-rare look: variant scale, tint, strongest aura, arrival effect | animator-vfx | sonnet | `Controllers/BossFx.lua` ultra rows, `Effects.lua` ultra rows | M3-F4-1, M4-F10-1 | particle limits; visible from the zone gate | gate | `verification/m4-f10-ultra-look.md` |
+| M5-F10-4 | NOTED FOR M5: cross-server event announcements (MessagingService, `roblox-server-data` skill) | scripter | opus | later | M4 | later | later | later |
+
+## 5. Waves (no two tasks in a wave edit the same file)
+Hot files and their one owner per wave: `Shared/Net.lua`, `Ids.lua`, `Config/init.lua` (W0: M3-F8-1; W2: M3-FC-1; after W2 frozen, changes go through the tech-lead); `Config/Zones.lua` (W2 bounds: FC-1; W3 roam tunables: F1-1/F5-1); `Skins/*/Tokens.lua` (W2: M3-31; W3: M3-14/F5-2); `Skins/*/Models.lua` (W3: F1-2 boss rows; W4: main session pet rows and M3-19 bag rows in W5); `Skins/*/Dressing.lua` (one builder at a time, per-zone keys; the orchestrator merges after W4); `Skins/*/Effects.lua` (M3-F4-1, then M4-F10-3); `Ui/Kit.lua` (W2: M3-31; frozen after, requests listed in reports); `Ui/Hud.lua` (W2: M3-31 only); `Systems/Zones*`, `Shared/Roam` (W3: F1-1/F5-1); `Systems/Fight.lua` (W0: M3-03; W2: FC-1 touch line; W3: F1-1/F5-1 start entry); client `Controllers/Fight.lua` (W0: M3-04; W4: F5-3; W5: M3-22 raycast sites); Saving `Data/*` (W2: FC-2 only); `Main.*` (W2: FC-1; W4: M3-38).
+| Wave | Starts when | Tasks (model) | Studio-lock holders |
+|---|---|---|---|
+| W0 | running | M3-F8-1 (opus), D (opus), BM (sonnet), M3-03 (opus), M3-04 (sonnet), M3-08c (sonnet), M3-12c (sonnet) | as they are |
+| W1 | now, beside W0 | M3-F9-1 (opus, after D), M3-F2-1+F3-1 (sonnet, after BM), M3-F4-1 (sonnet, after BM), M3-20 lighting (sonnet), M3-35 uploads (main) | M3-20; main session uploads |
+| W2 | NS, D, M3-03, M3-04 landed | M3-FC-1 (opus), M3-FC-2 (opus), M3-13 plots (sonnet), M3-31 screens A + HUD slots (sonnet), M3-F9-2 pet models (sonnet) | M3-13 |
+| W3 | FC-1, FC-2 landed | M3-F1-1+F5-1 (opus), M3-F6-1+F7-1 (opus), M3-F9-4 (opus, or W4 for a 2-opus cap), M3-F1-2 (sonnet), M3-F5-2 = M3-14 (sonnet), M3-32 reduced: `Confirm`, `Prompts` (sonnet), M3-33 shop/spin/starter (sonnet), M3-F6-2 (sonnet), M3-F9-6 (sonnet), M3-F9-3 import (main) | M3-14; M3-F1-1+F5-1 (play run); main import |
+| W4 | W3 landed | M3-F5-3 (sonnet), M3-F9-5 (sonnet), M3-17 water/sky/anchors (sonnet), M3-18 hazards (sonnet), M3-15 + M3-16 props (sonnet x2), M3-21 zone lighting (sonnet), M3-37 wells (sonnet), M3-38 binding + gamepad order (sonnet) | builders queue 17, 18, 15, 16 (short build-and-count turns) |
+| W5 | W4 landed | M3-19 bags (sonnet), M3-22 plots wiring (sonnet), M3-27 section 13 (sonnet), M3-28 hazard checks (sonnet), M3-43 hub measure (sonnet), M3-36 icons in place (gui + main), M3-45 inventory (haiku) | 19, 22, 27, 28, 43 in that order |
+| W6 | W5 landed | M3-41 performance (opus), M3-23 Look review (opus), M3-06 exploit review extended to Training, Pets, roam fight start (opus) if not done | M3-41 |
+| W7 | W6 landed | fixes one model up; M3-50 gate (sonnet); M3-51 on-screen (main); save; M3-52 (producer, sonnet); commit M3 | M3-50, then main |
+| M4-W1 | M3 closed | M4-01 sound map + candidates + listening page (audio, sonnet), M4-F10-1 events server (opus), M4-02 motion and effects (animator, sonnet), M4-03 UI motion states (gui, sonnet) | M4-F10-1 |
+| M4-W2 | M4-W1 landed | M4-F10-2 banner (gui, sonnet), M4-F10-3 ultra look (animator, sonnet), M4-04 uploads of picked/first-candidate sounds (main), M4-05 sound hooks, mix groups, ducking, music `ReplicatedFirst/Music.client.lua` (scripter, sonnet) | main uploads |
+| M4-W3 | M4-W2 landed | M4-06 Feel pass review (animator + audio, sonnet), M4-Q1 Friction walk-through (gui-designer sonnet + game-designer opus), M4-07 sync test again at 60/30/15 (scripter, sonnet), M4-50 gate (scripter, sonnet), M4-51 on-screen (main) | M4-07, M4-50, then main |
+| M4-W4 | M4 gate passes | M4-52 review package M2 to M4 (producer, sonnet; main captures); save; commit M4; STOP | main |
+
+**Batched wave gate (orchestrator, one Studio turn per wave):** sync once; CheckPlace, CheckSync, `check_guard.py`, the skin scan; then every "gate" task's listed checks: W1 MovesM3, auras counts; W2 Refusals, stubs load, Saving, ScreensA, HudViews; W3 Zones/Roam distribution (if F1-1 didn't), Training, Pets, CheckSkin (36 resolve), ScreensC, ScreensUp, ScreensPets; W4 roam client probe, pets probe, MovesM3 on the lane; W5 Plots8, HazardWay. Failures go back to their task by name.
+
+## 6. Quality passes per player-facing feature
+| Feature | Function | Friction | Feel | Look | Manager |
+|---|---|---|---|---|---|
+| Rarity mix (F1) | M3-F1-1, M3-F1-2 | M4-Q1 (can a player tell a rare one?) | M4-01 rare-boss call, M4-02 rare flash | M3-23 | M4 review |
+| Roaming + fight start (F5) | M3-F1-1+F5-1, M3-F5-3 | M4-Q1 (start a fight on a phone with no explanation) | M3-F2-1 walk, M4-01 footsteps | M3-23 | M4 review |
+| Walk cycles, pad idles (F2, F3) | M3-F2-1+F3-1 | n/a | it is Feel; M4-06 reviews | M3-23 | M4 review |
+| Auras and attack effects (F4) | M3-F4-1 | n/a | M4-06, M4-01 attack sounds | M3-23 | M4 review |
+| Cash upgrades (F6, F7) | M3-F6-1+F7-1, M3-F6-2 | M4-Q1 | M4-02 buy motion, M4-01 buy sound | M3-23 | M4 review |
+| No stealing (F8) | M3-F8-1 | M4-Q1 (no dead buttons or orphan text) | n/a | M3-23 | M4 review |
+| Pets (F9) | M3-F9-4, F9-5, F9-6 | M4-Q1 | M4-02 equip motion, M4-01 pet sounds | M3-F9-1 sheet, M3-23 | M4 review + prices |
+| Events (F10) | M4-F10-1, F10-2 | M4-Q1 | M4-F10-3, M4-01 stinger | M4 Look check by art-director in M4-06 | M4 review |
+| World (hub, plots, zones) | M3-12c, 13, 14, 15 to 19 | M3-43 walk times | M4 ambience | M3-23 | M4 review (front wall height) |
+| UI rebuild (all screens) | M3-31, 32, 33, F6-2, F9-6, M4-F10-2 | M4-Q1 | M4-03 | M3-23 + OS1 | M4 review |
+
+## 7. Main-session list
+- **On-screen looks owed** (one session per wave where possible; record or `UNVERIFIED`): OS1 to OS7 as revised in `m3-gate.md` (OS5 replaced: roaming bosses with walk cycles, a fight started on a roaming boss, auras on a big boss's attack, pad idles on the base); the Upgrades and Pets screens at 874 x 402 and 640 x 300 with the stud tile on every surface; pets following at phone size; two stand-in creatures in a zone; M4: the event banner and an ultra boss from the gate; the "Next main-session Play look" list in `build-state.md` minus its steal/shield lines.
+- **File > Save to Roblox:** after every accepted wave gate; after each import (pet meshes, icons, renders, sounds); after each builder run that changes the world; at M3 close and M4 close. Publishing stays the manager's.
+- **Dashboard:** reword the Auto Punch and Perfect Auto Punch descriptions for the release huss (pack-approved passes, main session). Pet products: only after the manager's yes on prices. The 5 steal items off sale: the manager's (manager-todo). Nothing else.
+- **Commits (local, game repo, never pushed):** at M3 close (after M3-51) and at M4 close (after the review package).

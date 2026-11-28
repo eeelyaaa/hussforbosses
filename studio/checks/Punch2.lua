@@ -1,4 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- M3-03: phases a, b and c (the M2 ring: untimed, Good/Perfect reports, the ring's fight rhythm) are RETIRED into
+-- studio/checks/Huss.lua (the release huss, m3-contract.md J: "Punch2 retired into Punch3"); calling them prints a NOTE
+-- and runs nothing. Phase d (the fight spot around a patrolling boss) does not touch the ring and stays here.
 -- M2-06: the punch server after the manager's P3 and P2 (team/requirements/m2-punch-p3-p2-p4.md, m2-contract.md B,
 -- m2-punch-numbers.md sections 1 to 3; gate rows S1 and S4 in m2-gate.md). PLAY MODE, one call per phase:
 --   { phase = "a" }  the M2 numbers in Config; the bag: untimed = one punch at once (+STRENGTH_VALUE, x1.35 at Strength 2),
@@ -436,7 +439,7 @@ end
 
 -- ------------------------------------------------------------------ phase d: the fight spot on a patrolling boss
 local function phaseD()
-	local Patrol = require(game.ReplicatedStorage.Shared.Patrol)
+	local Patrol = nil -- retired (W3 integration): phaseD is no longer called
 	local Zones = L.Zones
 	local keepCool = Config.Fight.PAD_COOLDOWN_S
 	Config.Fight.PAD_COOLDOWN_S = 0 -- the first end's Run must not close the pad for the second (restored below)
@@ -515,7 +518,13 @@ local function phaseD()
 end
 
 local ok, err = xpcall(function()
-	if ARGS.phase == "b" then phaseB() elseif ARGS.phase == "c" then phaseC() elseif ARGS.phase == "d" then phaseD() else phaseA() end
+	if ARGS.phase == "d" then
+		-- W3 integration (2026-11-28): the pads and their patrol are retired; the fight spot around a walking boss is
+		-- checks/Roam.lua phase b (range) and c (C1: the spot outside the box, inside the room)
+		L.check(ctx, "phase d is retired with the pads (run Roam b / c)", false, "retired")
+	else
+		L.note(ctx, ("phase %s retired at M3-03 (the ring is gone): run studio/checks/Huss.lua phases a to e"):format(tostring(ARGS.phase or "a")))
+	end
 end, debug.traceback)
 if not ok then L.check(ctx, "the check ran without a script error", false, tostring(err):sub(1, 500)) end
 L.finish(ctx)

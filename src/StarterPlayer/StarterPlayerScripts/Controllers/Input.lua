@@ -6,9 +6,15 @@
 --   Input.onRun(fn)         Backspace, B, the Run button
 --   Input.onKindChanged(fn) the input in use changed (prompts swap their glyph)
 --   Input.onPressed(fn)     fn(down: boolean) for the Huss button's pressed look on keyboard and gamepad
---   Input.fire(action, src) the one entry every binding goes through (Ui buttons and TestClient's AutoTap use it)
+--   Input.fire(action, src) the one entry every binding goes through (Ui buttons and TestClient's hooks use it)
+--   Input.onPunchRelease(fn) M3 (m3-contract.md I): the release edge of the Huss input, fn(source, t, rawId). The press
+--                           handlers get (source, t, rawId) too: a hold ends only on the release of the SAME rawId.
+--   Input.release(src, t, rawId)  the one entry for a release (TestClient's hooks use it); rawId from the press
+--   Input.buttonDown(io?)   the Huss button's down edge (the view's tap callback calls it): fires the press with a fresh
+--                           rawId and claims THAT touch (or mouse press): the hold ends on that touch's TouchEnded /
+--                           InputEnded, wherever the finger went (pattern touch-holds-end-on-the-touch-and-claim-it)
 --   Input.BINDINGS          the table above as data; Input.route(keyCode, inputType) -> action? for the check
--- Every handler gets (source: string, t: number) where t = os.clock() at the input, taken before anything else.
+-- Every handler gets (source: string, t: number, rawId: string?) where t = os.clock() at the input, taken before anything else.
 -- Only the M1 rows are bound here; the rest come with their systems.
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,7 +46,7 @@ Input.BINDINGS = {
 	},
 }
 
-local listeners: { [string]: { (string, number) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {} }
+local listeners: { [string]: { (string, number, string?) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {}, punchUp = {} }
 
 local function add(list: { any }, fn: any): () -> ()
 	table.insert(list, fn)
@@ -52,8 +58,11 @@ local function add(list: { any }, fn: any): () -> ()
 	end
 end
 
-function Input.onPunch(fn: (string, number) -> ()): () -> ()
+function Input.onPunch(fn: (string, number, string?) -> ()): () -> ()
 	return add(listeners.punch, fn)
+end
+function Input.onPunchRelease(fn: (string, number, string?) -> ()): () -> ()
+	return add(listeners.punchUp, fn)
 end
 function Input.onInteract(fn: (string, number) -> ()): () -> ()
 	return add(listeners.interact, fn)
@@ -68,17 +77,101 @@ function Input.onPressed(fn: (boolean) -> ()): () -> ()
 	return add(listeners.pressed, fn :: any)
 end
 
+-- M3-26 / M3-F5-3: the one generic subscription. Input.on("punch" | "interact" | "run" | "punchUp" | "pressed" | "kind", fn) returns
+-- the disconnect, exactly as the named onX functions do (they stay). Other names ("shop", "sell") are kept for their binding (M3-38). The roam fight prompt needs no binding of its own: FIGHT is the
+-- Huss action in range, so a mouse click or F, the right trigger and a tap on the Huss button all arrive as "punch" and
+-- Main.client routes it to Fight.requestStart; E / X / the prompt button reach it through Prompts.onPress ("start").
+function Input.on(event: string, fn: any): () -> ()
+	-- Base ("sell") and Shop ("shop") already subscribe to events the M3-38 binding will fire; an unknown name just gets its own list.
+	local list = listeners[event]
+	if list == nil then
+		list = {}
+		listeners[event] = list
+	end
+	return add(list, fn)
+end
+
 -- Counts per action and source, for the scripted controls check.
 Input.counts = {} :: { [string]: number }
 
-function Input.fire(action: Action, source: string?, t: number?)
+-- Held raw presses, by rawId: { io, source, keyCode, inputType }. A release edge goes out when the
+-- claimed InputObject ends (TouchEnded / InputEnded / Cancel), or, for a key or button, when that key or button ends.
+type Held = { io: InputObject?, source: string, keyCode: Enum.KeyCode?, inputType: Enum.UserInputType?, claimable: boolean }
+local held: { [string]: Held } = {}
+
+function Input.fire(action: Action, source: string?, t: number?, rawId: string?)
 	local now = t or os.clock()
 	local src = source or "code"
 	local key = action .. ":" .. src
 	Input.counts[key] = (Input.counts[key] or 0) + 1
 	for _, fn in ipairs(table.clone(listeners[action])) do
-		task.spawn(fn, src, now)
+		task.spawn(fn :: any, src, now, rawId)
 	end
+end
+
+-- The release edge of the Huss input (M3). rawId says which press this ends (nil = the code path: ends any hold).
+function Input.release(source: string?, t: number?, rawId: string?)
+	local now = t or os.clock()
+	local src = source or "code"
+	if rawId then
+		held[rawId] = nil
+	end
+	local key = "punchUp:" .. src
+	Input.counts[key] = (Input.counts[key] or 0) + 1
+	for _, fn in ipairs(table.clone(listeners.punchUp)) do
+		task.spawn(fn :: any, src, now, rawId)
+	end
+end
+
+local rawN = 0
+local function newRawId(prefix: string): string
+	rawN += 1
+	return prefix .. rawN
+end
+Input.held = held
+
+local function endHeld(rawId: string, t: number)
+	local h = held[rawId]
+	if not h then
+		return
+	end
+	held[rawId] = nil
+	Input.release(h.source, t, rawId)
+end
+
+-- A touch or click that began on a GuiButton arrives processed; remembered for a moment so the button's own down
+-- callback (before or after it) can claim its InputObject.
+local lastGui: { io: InputObject, t: number }? = nil
+local unclaimed: string? = nil -- a button press that has not found its InputObject yet
+local unclaimedAt = 0
+local CLAIM_WINDOW_S = 0.1
+
+local function claim(rawId: string, io: InputObject)
+	local h = held[rawId]
+	if h then
+		h.io = io
+		h.inputType = io.UserInputType
+		h.claimable = false
+	end
+end
+
+-- The Huss button's down edge. io = the InputObject when the view passes it; otherwise it is found from the
+-- UserInputService.InputBegan of the same touch or click (either order, within 0.1 s).
+function Input.buttonDown(io: InputObject?, t: number?)
+	local now = t or os.clock()
+	local rawId = newRawId("btn")
+	local src = if io and io.UserInputType == Enum.UserInputType.Touch then "touch" elseif io then "keyboard" else Input.kind()
+	held[rawId] = { io = nil, source = src, claimable = true }
+	if io then
+		claim(rawId, io)
+	elseif lastGui and os.clock() - lastGui.t < CLAIM_WINDOW_S then
+		claim(rawId, lastGui.io)
+		lastGui = nil
+	else
+		unclaimed, unclaimedAt = rawId, os.clock()
+	end
+	Input.fire("punch", held[rawId].source, now, rawId)
+	return rawId
 end
 
 -- The input in use. Last real input wins; the ForceInput hook (Studio only) overrides.
@@ -144,29 +237,57 @@ function Input.start()
 	if TestHooks.get("ForceInput") ~= nil or game:GetService("RunService"):IsStudio() then
 		workspace:GetAttributeChangedSignal(TestHooks.PREFIX .. "ForceInput"):Connect(notifyKind)
 	end
-	UserInputService.InputBegan:Connect(function(io: InputObject, processed: boolean)
+	local function began(io: InputObject, processed: boolean)
 		local t = os.clock()
-		-- A tap on a GuiButton (the Huss button itself, menus) arrives processed; the button fires on its own.
+		-- A tap on a GuiButton (the Huss button itself, menus) arrives processed; the button fires on its own, and its
+		-- InputObject is kept so the button's press can claim it (buttonDown).
 		if processed then
+			if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+				if unclaimed and held[unclaimed] and t - unclaimedAt < CLAIM_WINDOW_S then
+					claim(unclaimed, io)
+					unclaimed = nil
+				else
+					lastGui = { io = io, t = t }
+				end
+			end
 			return
 		end
 		local action = Input.route(io.KeyCode, io.UserInputType)
 		if action then
+			local src = kindOf(io.UserInputType) or "keyboard"
+			local rawId: string? = nil
 			if action == "punch" then
 				for _, fn in ipairs(table.clone(listeners.pressed)) do
 					task.spawn(fn :: any, true)
 				end
+				rawId = newRawId("raw")
+				held[rawId] = { io = io, source = src, keyCode = io.KeyCode, inputType = io.UserInputType, claimable = false }
 			end
-			local src = kindOf(io.UserInputType) or "keyboard"
-			Input.fire(action, src, t)
+			Input.fire(action, src, t, rawId)
 		end
-	end)
-	UserInputService.InputEnded:Connect(function(io: InputObject)
+	end
+	UserInputService.InputBegan:Connect(began)
+	local function ended(io: InputObject)
+		local t = os.clock()
 		if Input.route(io.KeyCode, io.UserInputType) == "punch" then
 			for _, fn in ipairs(table.clone(listeners.pressed)) do
 				task.spawn(fn :: any, false)
 			end
 		end
+		-- the touch or click that began a button press ends it; a key or button ends its own press
+		for rawId, h in pairs(table.clone(held)) do
+			local sameType = h.inputType == io.UserInputType and io.UserInputType ~= Enum.UserInputType.Touch
+			local sameKey = h.keyCode ~= nil and h.keyCode ~= Enum.KeyCode.Unknown and h.keyCode == io.KeyCode
+			if h.io == io or sameKey or (sameType and (h.keyCode == nil or h.keyCode == Enum.KeyCode.Unknown)) then
+				endHeld(rawId, t)
+			end
+		end
+	end
+	Input._began, Input._ended = began, ended -- for the client probe: stand-in InputObjects (real touches can not be injected)
+	UserInputService.InputEnded:Connect(ended)
+	-- TouchEnded repeats InputEnded for a touch; endHeld removes the entry, so the second one finds nothing
+	UserInputService.TouchEnded:Connect(function(touch: InputObject)
+		ended(touch)
 	end)
 end
 

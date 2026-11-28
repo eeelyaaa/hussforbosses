@@ -3,8 +3,8 @@
 -- plot and spawn duties (TEAM CALL M1-06a). Built by M2-09 (data-engineer) to the `roblox-data` skill and TEAM
 -- CALL B3: one record per player, the session lock inside the record, one UpdateAsync per write.
 --
--- Pieces: Data/Schema (record v1, validation), Data/Migrations (steps n -> n+1), Data/Store (DataStore or the
--- stand-in memory store, retries), Data/Transfer (the steal by uid), Data/Purchases (the receipt record).
+-- Pieces: Data/Schema (record v2, validation), Data/Migrations (steps n -> n+1), Data/Store (DataStore or the
+-- stand-in memory store, retries), Data/Purchases (the receipt record).
 --
 -- API (M1 names keep working: get, set, onChanged, onJoin, plot, wipe):
 --   get(player) -> Profile?               never yields; nil while loading and after leaving. Read-only by convention.
@@ -17,16 +17,16 @@
 --   addCash(player, n, bought?) -> bool   spendCash(player, n) -> bool (the bought-cash rule)
 --   addZoneBeaten(player, zone) -> bool   newUid(player) -> string?  ("<userId>-<n>", unique for ever)
 --   save(player, reason) -> (bool, string?)  yields: one UpdateAsync that checks and renews the lock
---   transfer(uid, fromPlayer, toPlayer, place(profile, entry)) -> bool   (Data/Transfer; yields for the writes)
 --   recordPurchase(player, purchaseId, grant(profile)) -> "granted" | "already" | "retry"   (Data/Purchases)
---   isSaving(player) -> bool              onLeaving(fn(player))  runs before the final write (thief returns)
---   claim(name) -> token                  for the owners of protected fields: "BoughtMark", "StarterPack"
+--   isSaving(player) -> bool              onLeaving(fn(player))  runs before the final write
+--   claim(name) -> token                  for the owners of protected fields: "BoughtMark", "StarterPack",
+--                                         "Training" (upgrades), "Pets" (petsShown)
 --   ops                                   pure helpers for grants and claimed mutates: ops.addCash(p, n, bought),
 --                                         ops.spendCash(p, n), ops.newUid(p, userId)
 -- Lifecycle: join loads (lock taken in the load's write; a foreign live lock or an error: retried LOAD_TRIES over
 -- 15 s, then a temp profile with Profile.Notice notSaving, still retried in the background until the lease ends;
--- a record newer than this code: temp profile, never written). Autosave every AUTOSAVE_S. Leave: onLeaving, thief
--- bookkeeping, leftAt, final write releasing the lock. BindToClose: every leave in parallel within 25 s.
+-- a record newer than this code: temp profile, never written). Autosave every AUTOSAVE_S. Leave: onLeaving, leftAt,
+-- final write releasing the lock. BindToClose: every leave in parallel within 25 s.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -39,7 +39,6 @@ local TestHooks = require(Shared.TestHooks)
 local Schema = require(script.Parent.Schema)
 local Migrations = require(script.Parent.Migrations)
 local Store = require(script.Parent.Store)
-local Transfer = require(script.Parent.Transfer)
 local Purchases = require(script.Parent.Purchases)
 
 export type Spot = { uid: string, creatureId: string, level: number, stamp: number }
@@ -57,15 +56,12 @@ export type Profile = {
 	crate: { CrateBoss },
 	zonesBeaten: { number },
 	spinTickets: number,
-	breakerCharges: number,
 	starterPackGiven: boolean,
 	purchases: { string },
-	transferNote: { { uid: string, to: number } },
 	nextUid: number,
 	leftAt: number,
-	shieldReadyAt: number,
 	flags: { [string]: boolean },
-	settings: { music: number, effects: number },
+	settings: { music: number, effects: number, shake: boolean, reducedMotion: boolean },
 	-- runtime only (never saved): M1's carry and the M1 spots view of `bosses` (kept in step both ways)
 	carry: { uid: string, creatureId: string }?,
 	spots: { [number]: Spot },
@@ -112,6 +108,10 @@ local CLAIMS: { [string]: { [string]: boolean } } = {
 	BoughtMark = { bought = true, boughtCash = true },
 	StarterPack = { bought = true, boughtCash = true, starterPackGiven = true },
 }
+-- v3 owners (M3-FC-2): "Training" (upgrades), "Pets" (petsShown), from Schema.CLAIMS (one source with PROTECTED).
+for name, set in pairs(Schema.CLAIMS) do
+	CLAIMS[name] = CLAIMS[name] or set
+end
 local tokens: { [any]: { [string]: boolean } } = {}
 local tokenByName: { [string]: any } = {}
 
@@ -396,14 +396,14 @@ function Session.newUid(player: Player): string?
 end
 
 -- Fresh profile for this player (the Wipe hook). Keeps the keys that must never go back (uids, handled purchases,
--- transfer notes, version); every key is re-sent.
+-- version); every key is re-sent.
 function Session.wipe(player: Player)
 	local p = profiles[player]
 	if not p then
 		return
 	end
 	local f = Schema.fresh()
-	f.nextUid, f.purchases, f.transferNote = p.nextUid, Schema.copy(p.purchases), Schema.copy(p.transferNote)
+	f.nextUid, f.purchases = p.nextUid, Schema.copy(p.purchases)
 	f.carry = nil
 	local force = {}
 	for k in pairs(f) do
@@ -495,9 +495,7 @@ local function save(player: any, opts: { [string]: any }): (boolean, string)
 			return
 		end
 		local p = profiles[player]
-		local snap = Transfer.outgoingSnapshot(player)
-		local rec = Schema.toRecord(p, Transfer.excludeFor(player))
-		local landed = Transfer.landedSnapshot(player, rec)
+		local rec = Schema.toRecord(p)
 		local valid, why = Schema.validate(rec)
 		if not valid then
 			warn("[HFB] Session.save: record invalid, not written: " .. tostring(why))
@@ -587,8 +585,6 @@ local function save(player: any, opts: { [string]: any }): (boolean, string)
 					end, ALL)
 				end
 			end
-			Transfer.onSaved(player, snap, tostring(opts.reason))
-			Transfer.onLanded(player, landed)
 			result = { true, status }
 			return
 		end
@@ -613,68 +609,9 @@ end
 
 -- One load attempt on (store, key) as server `sid`. Returns (status, record-without-lock?). Writes only on "ok"
 -- (taking the lock); a locked, newer, corrupt, invalid or unmigratable record is never written over.
-local function hasUid(r: any, uid: string): boolean
-	for _, list in ipairs({ r.bosses or {}, r.crate or {} }) do
-		for _, b in ipairs(list) do
-			if b.uid == uid then
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- For each "left" note that still carries its boss: "drop" (the thief's record has it, or notes its arrival from
--- this user), "restore" (it is not there and that record is not held by a live session: the thief's write never
--- happened), or nil (undecided: the thief's session is live or its record could not be read; asked again next load).
-local function resolveNotes(cur: any, userId: number): { [string]: string }
-	local out = {}
-	if type(cur) ~= "table" or type(cur.transferNote) ~= "table" then
-		return out
-	end
-	for _, n in ipairs(cur.transferNote) do
-		if type(n) == "table" and n.to ~= nil and type(n.entry) == "table" and typeof(n.uid) == "string" then
-			local thiefId = tonumber(n.to)
-			if type(n.at) == "number" and os.time() - n.at >= Config.Data.ARRIVAL_KEEP_S then
-				out[n.uid] = "drop" -- older than the arrival evidence is kept: never restored blind (M2-27 MF1)
-			elseif thiefId and (thiefId > 0 or RunService:IsStudio()) then
-				local okT, tr = Store.forUser(thiefId):read(Store.key(thiefId))
-				if okT then
-					local arrived = false
-					if type(tr) == "table" then
-						arrived = hasUid(tr, n.uid)
-						for _, m in ipairs(tr.transferNote or {}) do
-							if type(m) == "table" and m.uid == n.uid and m.from == userId then
-								arrived = true
-							end
-						end
-					end
-					-- Only the server that made the move can still write it: a live lock from any other server
-					-- loaded the thief's record without the boss, so it can never write it.
-					local lk = type(tr) == "table" and tr.lock or nil
-					local live = type(lk) == "table" and lk.server == n.server and os.time() - (tonumber(lk.stamp) or 0) < Config.Data.LOCK_LEASE_S
-					if arrived then
-						out[n.uid] = "drop"
-					elseif not live then
-						out[n.uid] = "restore"
-					end
-				end
-			end
-		end
-	end
-	return out
-end
-
 local function loadOnce(store: any, key: string, userId: number, sid: string, lease: number?): (string, any)
 	local status, loaded = "error", nil
 	local leaseS = lease or Config.Data.LOCK_LEASE_S
-	-- Notes that carry a boss are resolved from the thief's record, read before the write (a transform cannot yield).
-	local okC, cur = store:read(key)
-	if not okC then
-		warn(("[HFB] Session.load %d failed: %s"):format(userId, tostring(cur)))
-		return "error", nil
-	end
-	local resolve = resolveNotes(cur, userId)
 	local function transform(old: any): (any, any)
 		status, loaded = "error", nil
 		local rec
@@ -701,21 +638,6 @@ local function loadOnce(store: any, key: string, userId: number, sid: string, le
 				return nil
 			end
 			rec = Schema.reconcile(r)
-			if type(rec.transferNote) == "table" then
-				for i = #rec.transferNote, 1, -1 do
-					local n = rec.transferNote[i]
-					local act = type(n) == "table" and n.entry ~= nil and resolve[n.uid] or nil
-					if act == "drop" then
-						n.entry = nil -- resolved: a plain "left" note from here on
-					elseif act == "restore" then
-						table.remove(rec.transferNote, i)
-						if type(rec.crate) == "table" and not hasUid(rec, n.uid) then
-							table.insert(rec.crate, { uid = n.entry.uid, creatureId = n.entry.creatureId, level = n.entry.level, bought = n.entry.bought })
-						end
-					end
-				end
-			end
-			Schema.dropNoted(rec)
 		end
 		rec.lock = nil
 		local okV, why = Schema.validate(rec)
@@ -895,7 +817,6 @@ local function leave(player: any, reason: string): string
 				warn("[HFB] Session.onLeaving fn errored: " .. tostring(errF))
 			end
 		end
-		Transfer.beforeFinal(player)
 		if profiles[player] then
 			apply(player, function(q)
 				q.leftAt = math.max(0, workspace:GetServerTimeNow())
@@ -908,7 +829,6 @@ local function leave(player: any, reason: string): string
 			status = "notSaving:" .. tostring(S.state)
 		end
 		S.finalStatus = status
-		Transfer.forget(player)
 		sessions[player] = nil
 		profiles[player] = nil
 	end)
@@ -947,10 +867,9 @@ local function shutdownAll(): { [string]: any }
 	return { players = n, saved = saved, failed = failed, seconds = os.clock() - t0, left = inflight, results = results }
 end
 
--- Transfer and purchases ----------------------------------------------------------------------------------------------
+-- Purchases ----------------------------------------------------------------------------------------------------------
 
 local core = {}
-core.serverId = SERVER_ID
 function core.isLive(player: any): boolean
 	local S = sessions[player]
 	return S ~= nil and S.state == "live" and S.saving and not S.leaving and profiles[player] ~= nil
@@ -962,31 +881,7 @@ function core.profile(player: any): any
 	return profiles[player]
 end
 core.save = save
-function core.applyOne(player: any, fn: (any) -> ()): boolean
-	return apply(player, fn, ALL)
-end
--- Validates both candidates first, then applies both (no yield in between).
-function core.applyPair(a: any, na: any, b: any, nb: any): boolean
-	local pa, pb = profiles[a], profiles[b]
-	if not pa or not pb then
-		return false
-	end
-	local okA, whyA = prepare(pa, na, ALL)
-	local okB, whyB = prepare(pb, nb, ALL)
-	if not okA or not okB then
-		warn("[HFB] Session.transfer refused: " .. tostring(whyA or whyB))
-		return false
-	end
-	commit(a, na)
-	commit(b, nb)
-	return true
-end
-Transfer.init(core)
 Purchases.init(core)
-
-function Session.transfer(uid: string, fromPlayer: Player, toPlayer: Player, place: (Profile, any) -> ()): boolean
-	return Transfer.transfer(uid, fromPlayer, toPlayer, place :: any)
-end
 
 function Session.recordPurchase(player: Player, purchaseId: string, grant: (Profile) -> ()): string
 	return Purchases.record(player, purchaseId, grant :: any)
@@ -1217,7 +1112,6 @@ if RunService:IsStudio() then
 	T.store = Store
 	T.schema = Schema
 	T.migrations = Migrations
-	T.transfer = Transfer
 	-- A load as another server (a second session): status, and the record only if it took the lock.
 	T.tryLoad = function(userId: number, sid: string)
 		return loadOnce(Store.forUser(userId), Store.key(userId), userId, sid)
@@ -1240,13 +1134,11 @@ if RunService:IsStudio() then
 	-- The check then goes on as a NEW server (a fresh lock id), as a restarted game would.
 	T.crash = function(list: { any })
 		for _, p in ipairs(list) do
-			Transfer.crashReset(p)
 			sessions[p] = nil
 			profiles[p] = nil
 		end
 		SERVER_ID = HttpService:GenerateGUID(false)
 		Session.SERVER_ID = SERVER_ID
-		core.serverId = SERVER_ID
 		T.serverId = SERVER_ID
 	end
 	T.session = function(p)
@@ -1258,6 +1150,34 @@ end
 -- Start ---------------------------------------------------------------------------------------------------------------
 
 local started = false
+-- Profile.Settings: music / effects each 0..1 rounded to 0.05; shake / reducedMotion booleans (M3 Feel options). Each
+-- field is optional, at least one must be present, a wrong type refuses the whole message (false); the fields not sent
+-- keep their saved value. One mutate. Returns whether it was applied.
+function Session.applySettings(player: Player, p: any): boolean
+	if type(p) ~= "table" then
+		return false
+	end
+	local m, e = p.music, p.effects
+	if (m ~= nil and not Net.isNumber(m, 0, 1)) or (e ~= nil and not Net.isNumber(e, 0, 1)) then
+		return false
+	end
+	if (p.shake ~= nil and type(p.shake) ~= "boolean") or (p.reducedMotion ~= nil and type(p.reducedMotion) ~= "boolean") then
+		return false
+	end
+	if m == nil and e == nil and p.shake == nil and p.reducedMotion == nil then
+		return false
+	end
+	return apply(player, function(q)
+		local s = q.settings
+		q.settings = {
+			music = if m ~= nil then math.clamp(math.floor(m / 0.05 + 0.5) * 0.05, 0, 1) else s.music,
+			effects = if e ~= nil then math.clamp(math.floor(e / 0.05 + 0.5) * 0.05, 0, 1) else s.effects,
+			shake = if p.shake ~= nil then p.shake else s.shake,
+			reducedMotion = if p.reducedMotion ~= nil then p.reducedMotion else s.reducedMotion,
+		}
+	end, {}) ~= false
+end
+
 function Session.start()
 	if started then
 		return
@@ -1289,16 +1209,9 @@ function Session.start()
 			end
 		end
 	end)
-	-- Profile.Settings (contract C): each 0..1, rounded to 0.05; one mutate.
+	-- Profile.Settings (contract C): see Session.applySettings.
 	Net.onServerEvent("Profile", "Settings", function(player: Player, p: any)
-		if not Net.isNumber(p.music, 0, 1) or not Net.isNumber(p.effects, 0, 1) then
-			return
-		end
-		local m = math.floor(p.music / 0.05 + 0.5) * 0.05
-		local e = math.floor(p.effects / 0.05 + 0.5) * 0.05
-		apply(player, function(q)
-			q.settings = { music = math.clamp(m, 0, 1), effects = math.clamp(e, 0, 1) }
-		end, {})
+		Session.applySettings(player, p)
 	end)
 	startHooks()
 end

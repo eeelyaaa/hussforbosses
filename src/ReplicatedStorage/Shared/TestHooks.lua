@@ -29,16 +29,16 @@ local HOOKS: { [string]: Hook } = {
 	SetStrength = { kind = "state", type = "number", doc = "Punch Strength level (1..30)" },
 	SetSpeed = { kind = "state", type = "number", doc = "Punch Speed level (1..10); the server re-sends Punch.Schedule" },
 	Wipe = { kind = "state", type = "boolean", doc = "true: the test player's session becomes a fresh profile" },
-	GrantBoss = { kind = "state", type = "string", doc = "'<creatureId>[,key=value...]': that boss is put on the player's head as if beaten (Carry.State carrying). M2 keys: to=head|crate|<spot 1..17>, level=<1..20>, bought=spin|pack, buyer=<userId> (default the player), uid=<uid>" },
+	GrantBoss = { kind = "state", type = "string", doc = "'<creatureId>[,key=value...]': that boss is put on the player's head as if beaten (Carry.State carrying). M2 keys: to=head|crate|<spot 1..17>, level=<1..20>, bought=spin|pack, buyer=<userId> (default the player), uid=<uid>; M4-F10-1: variant=titan" },
 
 	-- M1 config hooks (read while set; the test clears them)
-	PadFastBack = { kind = "config", type = "number", doc = "seconds; replaces Config.Fight.FIXED_BACK_S" },
+	PadFastBack = { kind = "config", type = "number", doc = "seconds; replaces Config.Zones.ROAM.ANCHOR_BACK_S (the zone anchor roamer is back for that player after a win; Systems/Roam)" },
 	LogForce = { kind = "config", type = "string", doc = "'hit' = the log is on the carrier's path now; 'clear' = it never reaches the carrier" },
 	ClockOffset = { kind = "config", type = "number", doc = "seconds added to the server's hazard and pad clock (income, pad timers)" },
 
 	-- M1 client hooks (read by the client, never consumed)
-	AutoTap = { kind = "client", type = "string", doc = "'perfect' | 'good' | 'miss' | 'mix' | 'busy' | 'early' | 'lag' | 'untimed' | 'mash' (M2: untimed = one tap 0.3 s after landing, outside Good; mash = a tap every 0.1 s): the real client path taps at landing + 0 (Perfect), + 70 ms (Good), not at all (Miss); busy = Good tap then a tap 100 ms into the burst (ignored); early = a tap 0.5 s before landing (ignored) then Good; lag = Good tap then one frame held 0.45 s (beats 2 and 3 fire together); with AutoTap set, standing in a boss ring with no fight presses Huss once a second (starts the fight)" },
-	AutoMix = { kind = "client", type = "string", doc = "'perfect,good,miss' percentages for AutoTap = 'mix', e.g. '45,45,10'" },
+	AutoTap = { kind = "client", type = "string", doc = "RETIRING (M3: replaced by AutoRelease; M3-07 removes it once no check sets it). 'perfect' | 'good' | 'miss' | 'mix' | 'busy' | 'early' | 'lag' | 'untimed' | 'mash' (M2: untimed = one tap 0.3 s after landing, outside Good; mash = a tap every 0.1 s): the real client path taps at landing + 0 (Perfect), + 70 ms (Good), not at all (Miss); busy = Good tap then a tap 100 ms into the burst (ignored); early = a tap 0.5 s before landing (ignored) then Good; lag = Good tap then one frame held 0.45 s (beats 2 and 3 fire together); with AutoTap set, standing in a boss ring with no fight presses Huss once a second (starts the fight)" },
+	AutoMix = { kind = "client", type = "string", doc = "'perfect,good,miss' percentages for AutoTap = 'mix', e.g. '45,45,10'; for AutoRelease = 'mix' (M3): 'perfect,near,far,tap', e.g. '30,40,20,10'" },
 	ForceInput = { kind = "client", type = "string", doc = "'touch' | 'gamepad' | 'keyboard': Input.kind() returns this" },
 	FrameCap = { kind = "client", type = "number", doc = "60, 30 or 15: a busy-wait in Heartbeat holds each frame to at least 1/cap s (RenderStepped runs too rarely in a Studio play client)" },
 	AutoInteract = { kind = "client", type = "boolean", doc = "true: the client presses interact (E) through Input.fire every 0.6 s (Grab and Place prompts, M1-14)" },
@@ -50,27 +50,50 @@ local HOOKS: { [string]: Hook } = {
 	SetRebirths = { kind = "state", type = "number", doc = "rebirth count (0..10); multipliers and spot count follow" },
 	SetZonesBeaten = { kind = "state", type = "string", doc = "'1,2,3' (or '' for none): the saved zonesBeaten list" },
 	SetTickets = { kind = "state", type = "number", doc = "spinTickets becomes this" },
-	SetCharges = { kind = "state", type = "number", doc = "breakerCharges becomes this" },
-	ForceRoll = { kind = "state", type = "string", doc = "'<padId>=<creatureId>': that rolling pad rolls this creature now (for every player)" },
 	LeaveAt = { kind = "state", type = "number", doc = "seconds: the saved leftAt becomes now - n and the join's offline computation runs again (Offline.Summary if >= 60 s)" },
 	ForceSave = { kind = "state", type = "boolean", doc = "true: save the test player's profile now; result in TestHooks.reports.save" },
-	Leave = { kind = "state", type = "boolean", doc = "true: run the leave path for the test player (carried or stolen boss returned, leftAt, final save, lock released); the player stays in the server without a profile until Rejoin" },
+	Leave = { kind = "state", type = "boolean", doc = "true: run the leave path for the test player (carried boss returned, leftAt, final save, lock released); the player stays in the server without a profile until Rejoin" },
 	Rejoin = { kind = "state", type = "boolean", doc = "true: load the test player's profile again as a join (lock, migrations, offline)" },
 	Shutdown = { kind = "state", type = "boolean", doc = "true: run the BindToClose save-all path without closing; result in TestHooks.reports.shutdown" },
 	FakeReceipt = { kind = "state", type = "string", doc = "'<shopKey>[,purchaseId]': a product key calls the one ProcessReceipt handler with a fake receipt (same id twice = granted once); a pass key acts as PromptGamePassPurchaseFinished(true); result in TestHooks.reports.receipt" },
-	Steal2 = { kind = "state", type = "string", doc = "a seam command for the stand-in second player (Systems/Plots seam): 'add <userId>', 'hold <userId> <plotId> <uid>', 'cancel <userId>', 'home <userId>', 'punch <fromUserId> <toUserId>', 'remove <userId>'; result in TestHooks.reports.steal2" },
 
 	-- M2 config hooks
-	PadsFast = { kind = "config", type = "number", doc = "seconds; replaces the rolling pads' roll period (Config.Zones, 45 s)" },
-	SaveFailBetween = { kind = "config", type = "boolean", doc = "true: the next steal transfer errors after the owner's write and before the thief's" },
 	PassOwned = { kind = "config", type = "string", doc = "'<passKey>=on|off[,...]': replaces Roblox's answer for those passes (others ask Roblox, or false at id 0)" },
 	PolicyRandom = { kind = "config", type = "string", doc = "ArePaidRandomItemsRestricted: 'on' = restricted, 'off' = not, 'fail' = the call fails (= restricted); '<userId>:on' targets one player, comma-separated" },
-	PolicyTrading = { kind = "config", type = "string", doc = "IsPaidItemTradingAllowed: 'on' = allowed, 'off' = not, 'fail' = the call fails (= not allowed); '<userId>:off' targets one player, comma-separated" },
 	SpinSeed = { kind = "config", type = "number", doc = "seed for the spin's Random (the 100,000-roll test only)" },
-	ShieldClock = { kind = "config", type = "number", doc = "seconds added to the clock the shield, the 60 s safe time and the 5-minute break timer read" },
 
 	-- M2 client hooks
-	AutoPlayer = { kind = "client", type = "string", doc = "'perfect' | 'good' | 'mix' | 'untimed': the TestClient plays the first session by itself at that grade (bag until the nearest beatable boss, fight, carry home, place, collect, upgrade, buy Strength, repeat into zone 2)" },
+	AutoPlayer = { kind = "client", type = "string", doc = "'perfect' | 'good' | 'mix' | 'untimed': the TestClient plays the first session by itself at that grade (bag until the nearest beatable boss, fight, carry home, place, collect, upgrade, buy Strength, repeat into zone 2). M3 (M3-04): also 'near' | 'far' | 'tap'; 'good' = 'near' and 'untimed' = 'tap' until M3-07 renames the callers" },
+
+	-- M3 (M3-02, m3-contract.md section H). Honoured by M3-04 (Controllers/TestClient) unless named otherwise.
+	AutoRelease = { kind = "client", type = "string", doc = "replaces AutoTap for the release huss: 'perfect' | 'near' | 'far' | 'tap' | 'over' | 'mash' | 'mix' | 'early' | 'double'. The real client path (Input.fire press/release) holds to the middle of the client's perfect zone (perfect), the middle of one near band (near), 0.05 s past the near band (far), 0.05 s (tap), never releases (over: the server's expiry), press+release every 0.1 s (mash), by AutoMix percentages (mix), presses 0.1 s into its own burst (early: refused 'busy' or ignored by the client), or presses twice without a release (double: the second refused 'holding'); with AutoRelease set, standing in a boss ring with no fight presses Huss once a second (starts the fight)" },
+	SendLag = { kind = "client", type = "string", doc = "'pressMs,releaseMs': the client waits this long before sending Punch.Press / Punch.Release (simulated latency and jitter between the two; heldS is still the real hold)" },
+	-- M3-F4-1 (Controllers/BossFx): auras and attack effects
+	FxShow = { kind = "client", type = "string", doc = "'<creatureId>:<what>' on the nearest tracked boss of that creature: what = aura (forces the standing aura for 12 s), windup, impact, lastHeart, enrage, defeat; M4-F10-3: titanArrive (makes that boss a Titan, sets its Variant, plays the arrival), titanAura (Titan + forced aura 12 s), titanDefeat. BossFx clears it after use; walk/turn/pad1..4/notice/cheer are left for BossMoves" },
+	FxQuality = { kind = "client", type = "number", doc = "0..3 pins BossFx's quality level and stops its frame-time governor (clear to release): 3 desktop, 2 mid, 1 phone, 0 off" },
+	FxTexture = { kind = "client", type = "string", doc = "'empty' = particle emitters get Texture '' (the empty-texture test), 'square' (or unset) = Skin Effects.square" },
+	FxReport = { kind = "client", type = "string", doc = "WRITTEN by BossFx each second in Studio: 'level=..;full=..;lite=..;emitters=..;particles=..;parts=..;tracked=..;frameMs=..'. Read by studio/checks/BossFx.lua; clearAll clears it" },
+	-- M3-F2-1 / F3-1 (Controllers/BossMoves)
+	MovesReport = { kind = "client", type = "string", doc = "WRITTEN by Controllers/BossMoves each second in Studio while anything animates: 'animated=..;walkers=..;padExtras=..;quality=..;updates=..'. Read by studio/checks/MovesM3.lua; clearAll clears it. BossMoves also honours FxShow (what = walk, turn, pad1..pad4, notice, cheer) and FxQuality (0 counts as 1)" },
+	-- M3-F9-5 (Controllers/Pets)
+	PetForce = { kind = "client", type = "string", doc = "comma list of Ids.PETS (e.g. 'pet_zoom' or all seven): the LOCAL player shows exactly these, the first 3 follow and the rest stand beside the plot bag, whatever the server says (pure visuals; the on-screen look hook). Clear to go back to the server's list" },
+	-- M3-F1-1+F5-1 (Systems/Roam)
+	ForceRoam = { kind = "state", type = "string", doc = "'<roamerId>=<creatureId>' (e.g. 'z1_roam1=z3_t2'): that rolling roamer re-rolls into this creature now, at a new spawn point, for every player" },
+	RoamLife = { kind = "config", type = "number", doc = "seconds (1..3600); replaces Config.Zones.ROAM.LIFE_S for lives that start after it is set" },
+	-- M4-F10-1 (Systems/Events)
+	EventStart = { kind = "state", type = "string", doc = "'titan[,zone=Z][,creature=zZ_tT][,now=1]': titanSoon now and the Titan SOON_S later (now=1: at once, no wait); zone defaults to the highest present zonesBeaten, creature to a TIER_ODDS roll; refused while one is coming or up. 'rush[,zone=Z]': a Rare Rush now (an older rush ends first); zone defaults to a random present zonesBeaten zone, else 1" },
+	EventStop = { kind = "state", type = "string", doc = "'titan' | 'rush' | 'all': ends it now. titan: a coming one is cancelled; an up one closes and Roam takes it away at once (a running fight still finishes and pays); rush: rushEnd now" },
+	EventTimes = { kind = "config", type = "string", doc = "'key=seconds,...' replaces Config.Events timers while set: titanRoll, titanChance (0..1), titanGap, titanSure, titanLife, titanSoon, titanLeaving, rushEvery, rushJitter, rushLife, moreBatch. titanLife is read when a Titan spawns; the rest every 0.25 s" },
+	-- M3 Feel layer (Controllers/Feel, animator-vfx; requirements/m3-feel.md)
+	FeelShow = { kind = "client", type = "string", doc = "an event of Config.Feel.EVENTS (hussThree, hussNear, hussTap, hussOver, bagHit, bagHitBig, bossHit, bossHitPerfect, bossWindup, playerHit, lastHeart, hazardHit, bossDefeated, carryPickup, bossPlaced, incomeCollect, upgradeBought, petEquipped, zoneEntered, refusal, eventAnnounce) or damage | damageCrit | heartBreak | heartbeat | heartbeatOff: Feel plays it once on the fight boss or the nearest boss (else 12 studs ahead of the camera) and clears the attribute" },
+	-- M4-F10-2 (Ui/EventBanner)
+	EventShow = { kind = "client", type = "string", doc = "'<announceKey>[:<zone>[:<creatureId>[:<seconds>]]]' shows that announcement (titanHere and rushStart also set the local state); 'titan:<zone>:<creatureId>:<seconds>' or 'rush:<zone>:<seconds>' set the state only (the late-join banner); 'clear' ends both. Read once and cleared by Ui/EventBanner; display only" },
+	AudioDry = { kind = "client", type = "boolean", doc = "true: Controllers/Audio plays nothing for real: every key request runs its normal voice, group-cap, variation and ducking logic and counts (Audio.counts / dropped / log), but no Sound:Play() is called (M4-05; the check reads the counts because nothing can be heard)" },
+	AudioShow = { kind = "client", type = "string", doc = "an M4 sound key (e.g. 'hit_small', 'boss_defeat', 'ui_open'; a bed follows the zone: use ZoneLightForce): Audio plays it once, 2D, and clears the attribute; a key with no wired id plays nothing (M4-05)" },
+	FeelOptions = { kind = "client", type = "string", doc = "'shake=on|off,reduced=on|off' (either part alone is fine): Feel.setOptions while set; the test clears it (clearing does not reset the options)" },
+	-- M3-21 (Controllers/ZoneLighting)
+	ZoneLightForce = { kind = "client", type = "number", doc = "0..6: ZoneLighting eases to that zone's lighting row (0 = hub = the base) whatever the avatar's position; clear it to follow the position again" },
+	ZoneLightPhone = { kind = "client", type = "boolean", doc = "true applies the phone fallback (DepthOfField off, Bloom and SunRays per Skin.Lighting.phone), false restores what was there; the test clears it" },
 }
 
 local TestHooks = {}

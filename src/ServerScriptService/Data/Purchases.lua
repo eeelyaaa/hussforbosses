@@ -7,7 +7,7 @@
 --   * Otherwise ONE UpdateAsync: the record is built from the live profile, `grant` (a pure op on a profile-shaped
 --     table, no yields, no services) is applied to it, and the id appended, in the same write. Only after that write
 --     succeeds is the same op applied to the live profile (with the id). A failed write returns "retry" and the live
---     profile was never changed. Effects outside the profile (toasts, shields, Shop.Grant) are the caller's, after.
+--     profile was never changed. Effects outside the profile (toasts, Shop.Grant) are the caller's, after.
 --   * `grant` may write the protected fields a purchase owns (cash and boughtCash through Session.ops, crate entries
 --     with a bought mark, starterPackGiven); boughtCash <= cash is enforced after it.
 -- Session wires this module in (Purchases.init(core)).

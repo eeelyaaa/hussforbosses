@@ -5,7 +5,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   { phase = "a" }  spots 10 / +rebirths / +Extra Spots; place, duplicates, refusals with nothing changed, glow; pick up
 --                    (the boss stays saved on its spot while carried, its pad stops filling, its old pad's cash is
 --                    collected when it moves); sell; swap; the crate (take out, kept in the base, a lost carry leaves it
---                    in the crate, placed with its uid and level); spots full; the steal lock seam [M2-02 M5]; a spot
+--                    in the crate, placed with its uid and level); spots full; no lock seam (M3-F8); a spot
 --                    carry that ends by death puts the boss back [M2-02 M8].
 --   { phase = "b" }  income: whole seconds from the stamp, collect by walking on the pad, the 2-hour cap, level,
 --                    rebirth and 2x Cash multipliers, a carried boss does not fill, a stamp from the future pays 0.
@@ -195,61 +195,12 @@ if ctx.phase == "a" then
 	L.check(ctx, "placed from the crate: crate empty, spot 5 holds that uid at level 3", #prof().crate == 0 and at(5) and at(5).uid == ce.uid and at(5).level == 3)
 	L.check(ctx, "funnel Zone2BossPlaced marked (a zone 2 creature placed)", funnelHas("Zone2BossPlaced"))
 
-	-- the steal lock seam
-	local lockUid = at(3).uid
-	Base.setLockCheck(function(uid) return uid == lockUid end)
-	standAt(spot(3))
-	local lp = Base.tryPickUp(p, 3)
-	carryFight("z1_t1")
-	local ls = Base.trySwap(p, 3)
-	local lpl = Base.tryPlace(p, 3)
-	clearCarry()
-	Session.mutate(p, function(q) q.cash = 1e6 end)
-	local lu = Upgrades.tryUpgrade(p, lockUid)
-	Base.setLockCheck(require(game:GetService("ServerScriptService").Systems.Steal).isLocked) -- the real seam back (M2-15)
-	L.check(ctx, "a boss locked by a steal: Pick Up, Swap, Place onto its spot and Upgrade refused 'locked' [M2-02 M5]", lp == "locked" and ls == "locked" and lpl == "locked" and lu == "locked", ("%s %s %s %s"):format(tostring(lp), tostring(ls), tostring(lpl), tostring(lu)))
-	Session.mutate(p, function(q) q.cash = 0 end)
-
-	-- M2-11b: a stolen boss whose transfer is still pending (Data/Transfer.isPending, stubbed for this uid) cannot be
-	-- sold or swapped away; it can still be picked up and moved
-	local Transfer = require(SSS.Data.Transfer)
-	local realPending = Transfer.isPending
-	local pendUid = at(3).uid
-	Transfer.isPending = function(pl, uid) return (pl == p and uid == pendUid) or realPending(pl, uid) end
-	local okP, errP = pcall(function()
-		standAt(spot(3))
-		carryFight("z1_t1")
-		local before3 = bossesKey()
-		local sw3 = Base.trySwap(p, 3)
-		clearCarry()
-		local pk3 = Base.tryPickUp(p, 3)
-		local sl3 = Base.trySell(p)
-		local still = at(3) and at(3).uid == pendUid
-		Carry.lose(p, "check")
-		L.check(ctx, "a pending stolen boss: Swap away and Sell refused 'locked' (client 'locked'), Pick Up allowed, nothing lost (M2-11b)", sw3 == "locked" and pk3 == nil and sl3 == "locked" and lastResult().reason == "locked" and still and bossesKey() == before3, ("%s %s %s"):format(tostring(sw3), tostring(pk3), tostring(sl3)))
-	end)
-	Transfer.isPending = realPending
-	if not okP then L.check(ctx, "pending section ran", false, errP) end
-	-- M2-27 MF2: a pending stolen boss in the crate: Take out refused; a pending boss already on the head as a crate carry
-	-- (how a steal arrives) cannot be sold
+	-- M3-F8: Base has no lock seam any more, and nothing outside the owner's own state refuses a boss op
+	L.check(ctx, "no lock seam: Base.setLockCheck, setAlertCheck and isLocked are gone (M3-F8)", Base.setLockCheck == nil and Base.setAlertCheck == nil and Base.isLocked == nil)
 	grant("z1_t2,to=crate,level=2")
 	local cu = prof().crate[#prof().crate].uid
-	Transfer.isPending = function(pl, uid) return (pl == p and uid == cu) or realPending(pl, uid) end
-	local okC, errC = pcall(function()
-		standAt(spot(5))
-		local before = bossesKey()
-		local tk = Base.tryTakeCrate(p, cu)
-		local tkRes = lastResult().reason
-		clearCarry()
-		Carry.begin(p, "z1_t2", { origin = "crate", uid = cu, level = 2 })
-		local sl = Base.trySell(p)
-		local stillCarry = Carry.isCarrying(p)
-		clearCarry()
-		L.check(ctx, "a pending stolen boss in the crate: Take out refused 'locked'; carried from the crate, Sell refused 'locked'; still in the crate, cash unchanged (M2-27 MF2)", tk == "locked" and tkRes == "locked" and sl == "locked" and stillCarry and bossesKey() == before, ("%s %s"):format(tostring(tk), tostring(sl)))
-	end)
-	Transfer.isPending = realPending
-	if not okC then L.check(ctx, "pending crate section ran", false, errC) end
-	L.check(ctx, "once no longer pending: the same crate boss can be taken out", Base.tryTakeCrate(p, cu) == nil and Carry.get(p) and Carry.get(p).uid == cu)
+	standAt(spot(5))
+	L.check(ctx, "a crate boss can be taken out (no pending-transfer refusal, M3-F8)", Base.tryTakeCrate(p, cu) == nil and Carry.get(p) and Carry.get(p).uid == cu)
 	clearCarry()
 	Session.mutate(p, function(q) for k, b in ipairs(q.crate) do if b.uid == cu then table.remove(q.crate, k) break end end end)
 
@@ -305,8 +256,15 @@ elseif ctx.phase == "b" then
 	Session.mutate(p, function(q) q.rebirths = 2 end)
 	addTime(10)
 	L.check(ctx, "2 rebirths: income x2.0 (1 + 0.5 x 2): $40 in 10 s at level 5", near(Income.mult(p), 2) and near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 40), s(Income.mult(p)))
+	-- M4 integration (TEAM CALL M4-INT-1): since M3-06 SF2 a pass flip first settles every pad at the OLD values (a pass never
+	-- pays for time already past), so the $40 of those 10 s stays $40 and the next 10 s pay x4 = $80 (pad $120).
 	passesOff({ pass_2x_cash = "on" })
-	L.check(ctx, "2x Cash doubles it: $80 for the same 10 s; Base.State income 8/s", near(Income.mult(p), 4) and near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 80) and Base.payload(plot).spots[2].income == 8)
+	task.wait(0.2)
+	local held = Income.onPad(prof(), at(2), Zones.now(), Income.mult(p))
+	L.check(ctx, "2x Cash: the 10 s already past stay $40 (settled at the old x2, SF2)", near(Income.mult(p), 4) and near(held, 40, 1), s(held) .. " mult " .. s(Income.mult(p)))
+	addTime(10)
+	local after = Income.onPad(prof(), at(2), Zones.now(), Income.mult(p))
+	L.check(ctx, "2x Cash doubles what follows: +$80 in the next 10 s (pad $120); Base.State income 8/s", near(after, 120, 1) and Base.payload(plot).spots[2].income == 8, s(after) .. " income " .. s(Base.payload(plot).spots[2].income))
 	passesOff()
 	Income.collect(p, 2)
 	Session.mutate(p, function(q) q.rebirths = 0 end)

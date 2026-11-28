@@ -15,12 +15,12 @@ local Lib = require(script.Parent.Parent._lib)
 local geo = Geo.creatures.z3_t3
 
 local attackKeys = Swayer.strike(geo, 0.15, 0.45, { bite = true })
-local attack = { length = 0.45, impactAt = 0.21, impact2At = 0.29, keys = attackKeys }
+local attack = { length = 0.45, impactAt = 0.21, strike = "Head", impact2At = 0.29, keys = attackKeys }
 
 local lastKeys = Swayer.strike(geo, 0.2, 0.65, { bite = true })
 for _, k in ipairs(Swayer.gloat(geo, 0.65)) do
 	table.insert(lastKeys, k)
 end
-local lastHeart = { length = 1.0, impactAt = 0.26, impact2At = 0.34, keys = Lib.sorted(lastKeys) }
+local lastHeart = { length = 1.0, impactAt = 0.26, strike = "Head", impact2At = 0.34, keys = Lib.sorted(lastKeys) }
 
 return { attack = attack, lastHeart = lastHeart }

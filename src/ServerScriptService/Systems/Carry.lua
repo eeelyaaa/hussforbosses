@@ -11,9 +11,6 @@
 --   spot   : picked up from one of the owner's spots (Base.PickUp). It stays in `bosses` at its spot until the one
 --            mutate that places it elsewhere, swaps or sells it; any other end puts it back on that spot. Its pad
 --            stops filling while it is carried (the pad's stamp is moved to "now" when it comes back).
---   stolen : Systems/Steal (M2-15) lifts another player's boss (Carry.begin with origin "stolen"). It never enters
---            `dropped` and Grab is refused for it: a hazard, a fall, a reset, an over-speed or teleport, or leaving
---            ends it (Carry.lose) and Steal's onChanged listener returns the boss to its owner's spot.
 -- Crate and spot carries are kept inside the owner's plot (brief 7: "a boss that belongs to you cannot be carried
 -- out of your own base"): a carrier more than Config.Carry.BASE_MARGIN outside it is put back where it last stood
 -- inside (TEAM CALL M2-11-3).
@@ -23,11 +20,11 @@
 -- The session's runtime key `carry` = { uid, creatureId, origin, spot } while carrying or dropped (Fight refuses
 -- 'carrying'; Income stops a carried spot boss's pad).
 --
--- Speed: WalkSpeed = Config.Carry.CARRY, FAST_CARRY with the Fast Carry pass (Bag.owns, cached, never yields), put
+-- Speed (M3-FC-1): walking = Boosts walk, carrying = Boosts.carrySpeed (walk x carryShare; pet_zoom is the Fast Carry
+-- pass), never yields, put
 -- back each step if anything changes it. Movement check ([M2-02 M7]) every Heartbeat on the flat: a step longer than
 -- speed x dt x STEP_MULT + STEP_PAD is a teleport; more than speed x WINDOW_MULT + WINDOW_PAD over any WINDOW_S
--- window is over-speed. Either pulls a fight/crate/spot carrier back to its last good position (TEAM CALL M2-11-4)
--- and ends a stolen carry (why "speed").
+-- window is over-speed. Either pulls the carrier back to its last good position (TEAM CALL M2-11-4).
 --
 -- c2s: Carry.Grab { uid }. s2c: Carry.State (owner).
 local Players = game:GetService("Players")
@@ -41,23 +38,25 @@ local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
 local Fight = require(script.Parent.Fight)
 local Bag = require(script.Parent.Bag)
+local Boosts = require(script.Parent.Boosts) -- M3-FC-1: walk, carryShare (walk/carry tracks, pet_zoom = Fast Carry)
+local Ids = require(Shared.Ids) -- M4-F10-1: Ids.VARIANTS
 
 export type CarryT = {
 	state: "carrying" | "dropped",
-	origin: string, -- "fight" | "crate" | "spot" | "stolen"
+	origin: string, -- "fight" | "crate" | "spot"
 	uid: string,
 	creatureId: string,
 	level: number,
 	bought: any?, -- the bought mark { source, buyer } or nil
 	spot: number?, -- origin "spot": the spot it came from
-	stolenFrom: number?, -- origin "stolen": the owner's plot id
+	variant: string?, -- M4-F10-1: nil or one of Ids.VARIANTS ('titan'); Base saves it on the boss
 	dropPos: Vector3?,
 	graceEnds: number?,
 }
 
 local Carry = {}
 
-local ORIGINS = { fight = true, crate = true, spot = true, stolen = true }
+local ORIGINS = { fight = true, crate = true, spot = true }
 
 local carries: { [Player]: CarryT } = {}
 local listeners: { (Player, string, CarryT?, string?) -> () } = {}
@@ -101,10 +100,7 @@ end
 
 -- The walk speed the server holds a carrier to (Fast Carry from the pass cache; never yields).
 function Carry.speed(player: Player): number
-	if Bag.owns(player, Config.Carry.FAST_PASS) then
-		return Config.Carry.FAST_CARRY
-	end
-	return Config.Carry.CARRY
+	return Boosts.carrySpeed(player)
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -172,33 +168,10 @@ local function humanoid(player: Player): Humanoid?
 	return ch and ch:FindFirstChildOfClass("Humanoid")
 end
 
--- Server-set slow-downs (M2-11b; the Iron Grip stagger): while one runs, a carrier's WalkSpeed is the carry speed x
--- factor. The movement check keeps the unslowed Carry.speed (a slowed carrier is never over its limit).
-local slows: { [Player]: { factor: number, untilT: number } } = {}
 local applied: { [Player]: number } = {} -- the WalkSpeed this module last set on a carrier
 
--- Carry.setSlow(player, factor, seconds): slows a carrier to factor x the carry speed for `seconds` (server clock,
--- os.clock). factor in (0, 1]; a later call replaces an earlier one; factor 1 or seconds <= 0 clears it. Never yields.
--- Ends by itself; the carry ending also clears it.
-function Carry.setSlow(player: Player, factor: number, seconds: number)
-	if not Net.isNumber(factor, 0, 1) or not Net.isNumber(seconds) or factor >= 1 or seconds <= 0 or factor <= 0 then
-		slows[player] = nil
-	else
-		slows[player] = { factor = factor, untilT = os.clock() + seconds }
-	end
-	local c = carries[player]
-	if c then
-		Carry.send(player, c.state, c)
-	end
-end
-
--- The walk speed the server holds a carrier to right now (slow included).
+-- The walk speed the server holds a carrier to right now.
 function Carry.walkSpeed(player: Player): number
-	local s = slows[player]
-	if s and os.clock() < s.untilT then
-		return Carry.speed(player) * s.factor
-	end
-	slows[player] = nil
 	return Carry.speed(player)
 end
 
@@ -214,13 +187,11 @@ local function applySpeed(player: Player)
 		end
 		applied[player] = speed
 	else
-		slows[player] = nil
-		local was = applied[player]
 		applied[player] = nil
-		if (hum.WalkSpeed == Config.Carry.CARRY or hum.WalkSpeed == Config.Carry.FAST_CARRY or hum.WalkSpeed == was)
-			and hum.WalkSpeed ~= Config.Carry.WALK then
-			-- back to walking; any other value (a fight's 0) belongs to another system and is left alone
-			hum.WalkSpeed = Config.Carry.WALK
+		local walk = Boosts.get(player, "walk")
+		if hum.WalkSpeed ~= 0 and hum.WalkSpeed ~= walk then
+			-- back to (boosted) walking; a fight's 0 belongs to Systems/Fight and is left alone
+			hum.WalkSpeed = walk
 		end
 	end
 end
@@ -244,12 +215,11 @@ function Carry.send(player: Player, state: string, c: CarryT?)
 		creatureId = c and c.creatureId,
 		level = c and c.level,
 		bought = c and c.bought and c.bought.source or nil,
-		stolenFrom = c and c.stolenFrom,
 		speed = Carry.speed(player),
-		slowSpeed = (slows[player] and Carry.walkSpeed(player)) or nil, -- M2-11b: the stagger's speed while it runs
 		origin = c and c.origin,
 		dropPos = c and c.dropPos,
 		graceEnds = c and c.graceEnds,
+		variant = c and c.variant, -- M4-F10-1 ('titan': the head copy is drawn as the Titan)
 	})
 end
 
@@ -279,8 +249,8 @@ local function set(player: Player, state: string, c: CarryT?, why: string?)
 	end
 end
 
--- Puts a boss on the player's head. opts: { origin = "fight" (default) | "crate" | "spot" | "stolen", uid, level,
--- bought, spot, stolenFrom }. A fight carry with no uid gets one from Session.newUid. Refused while already carrying
+-- Puts a boss on the player's head. opts: { origin = "fight" (default) | "crate" | "spot", uid, level,
+-- bought, spot }. A fight carry with no uid gets one from Session.newUid. Refused while already carrying
 -- or dropped. Returns the carry or nil.
 function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }?): CarryT?
 	local o = opts or {}
@@ -314,14 +284,14 @@ function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }
 		level = level,
 		bought = o.bought,
 		spot = o.spot,
-		stolenFrom = o.stolenFrom,
+		variant = if Net.isOneOf(o.variant, Ids.VARIANTS) then o.variant else nil, -- M4-F10-1
 	}
 	set(player, "carrying", c)
 	return c
 end
 
 -- A hazard hit while carrying. A fight carry's boss lies where it fell for GRAB_S; any other carry ends at once
--- ([M2-02 M8]: crate and spot bosses stay where the profile has them; a stolen one goes back to its owner).
+-- ([M2-02 M8]: crate and spot bosses stay where the profile has them).
 -- Systems/Hazards pushes the carrier. Returns true when the carry was affected.
 function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 	local c = carries[player]
@@ -341,7 +311,7 @@ function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 end
 
 -- The carry ends without placing: a fight boss is gone; a crate boss is still in the crate; a spot boss is back on its
--- spot (its pad starts filling again from now); a stolen one is returned by Systems/Steal's listener.
+-- spot (its pad starts filling again from now).
 function Carry.lose(player: Player, why: string)
 	local c = carries[player]
 	if not c then
@@ -455,10 +425,6 @@ local function checkMove(player: Player, c: CarryT, r: BasePart, clock: number, 
 			Carry.stats.overSpeed += 1
 		end
 		logEvent({ kind = kind, userId = player.UserId, origin = c.origin, moved = stepLen })
-		if c.origin == "stolen" then
-			Carry.lose(player, "speed")
-			return false
-		end
 		Carry.stats.pulledBack += 1
 		putBack(player, r, backTo)
 		return true
@@ -517,7 +483,7 @@ end
 function Carry.start()
 	Fight.onEnd(function(player, f, state)
 		if state == "win" and player.Parent == Players then
-			Carry.begin(player, f.creatureId)
+			Carry.begin(player, f.creatureId, { variant = (f :: any).variant }) -- M4-F10-1: a Titan win carries 'titan'
 		end
 	end)
 
@@ -531,6 +497,7 @@ function Carry.start()
 			Carry.lose(player, "respawn")
 			local hum = ch:WaitForChild("Humanoid", 5) :: Humanoid?
 			if hum then
+				hum.WalkSpeed = Boosts.get(player, "walk") -- M3-08b: Roblox starts at 16; the game walks at Carry.WALK (+ boosts)
 				hum.Died:Connect(function()
 					Carry.lose(player, "died")
 				end)
@@ -539,6 +506,9 @@ function Carry.start()
 		local ch = player.Character
 		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 		if hum then
+			if not Carry.isCarrying(player) and hum.WalkSpeed ~= 0 then
+				hum.WalkSpeed = Boosts.get(player, "walk")
+			end
 			hum.Died:Connect(function()
 				Carry.lose(player, "died")
 			end)
@@ -549,8 +519,7 @@ function Carry.start()
 	for _, p in ipairs(Players:GetPlayers()) do
 		task.spawn(watch, p)
 	end
-	-- Leaving (and the Leave hook, shutdown): the carry ends before the final save, so a spot boss's stamp is right and
-	-- Systems/Steal's listener returns a stolen boss first.
+	-- Leaving (and the Leave hook, shutdown): the carry ends before the final save, so a spot boss's stamp is right.
 	Session.onLeaving(function(player)
 		if carries[player] then
 			Carry.lose(player, "left")
@@ -563,10 +532,11 @@ function Carry.start()
 		carries[player] = nil
 		samples[player] = nil
 		lastInside[player] = nil
-		slows[player] = nil
 		applied[player] = nil
 	end)
 
+	-- M3-FC-1: a walk or carry boost changed (an upgrade, a pet, a rebirth): apply it now.
+	Boosts.onChanged(Carry.refreshSpeed)
 	-- A wipe clears the carry (the session's carry key becomes nil from outside this module).
 	Session.onChanged(function(player, key, value)
 		if key == "carry" and value == nil and carries[player] then

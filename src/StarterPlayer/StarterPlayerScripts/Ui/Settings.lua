@@ -4,6 +4,10 @@
 -- Each row: a slider (drag), "-" and "+" (steps of 0.1, for the gamepad and for fine taps), and the percentage. Changes go to
 -- Profile.Settings { music, effects } 0.5 s after the last change (the server's rate is 2 a second) and when the panel closes.
 -- The server rounds to 0.05 and keeps the number; the mix that uses the numbers is M4 (TEAM CALL M2-01-7).
+-- UI look pass (m3-feel.md, Settings rows): two toggle rows, "Screen shake" (default on) and "Reduced motion" (default off). A press
+-- calls Controllers/Feel.setOptions{ shake, reducedMotion } at once (guarded: no Feel, no error) and sends both booleans in the same
+-- Profile.Settings payload. The server keeps only music and effects until the data owner adds the two keys (Schema DEFAULTS and
+-- validate, Session's handler: team/verification/m3-ui-look-pass.md, "For the data owner"); onProfile reads them back when they exist.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -16,8 +20,27 @@ local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.N
 
 local Settings = { AUTO_START = true }
 local modal, tile = nil, nil
-local vals = { music = 1, effects = 1 }
+local vals = { music = 1, effects = 1, shake = true, reducedMotion = false }
 local dirty, sendToken, dragging = false, 0, false
+
+-- M4-05: Settings.onChange(fn(music, effects)) -> disconnect. Controllers/Audio drives its SoundGroups from it: fn runs at once with the
+-- current values and again on every slider change (live, before the 0.5 s send) and every value the server's Profile.Changed brings.
+local changeFns = {}
+local function notify()
+	for _, fn in ipairs(table.clone(changeFns)) do
+		task.spawn(fn, vals.music, vals.effects)
+	end
+end
+function Settings.onChange(fn)
+	table.insert(changeFns, fn)
+	task.spawn(fn, vals.music, vals.effects)
+	return function()
+		local i = table.find(changeFns, fn)
+		if i then
+			table.remove(changeFns, i)
+		end
+	end
+end
 
 local function snap(v: number): number
 	return math.floor(math.clamp(v, 0, 1) / 0.05 + 0.5) * 0.05
@@ -28,7 +51,7 @@ local function flush()
 		return
 	end
 	dirty = false
-	local payload = { music = snap(vals.music), effects = snap(vals.effects) }
+	local payload = { music = snap(vals.music), effects = snap(vals.effects), shake = vals.shake, reducedMotion = vals.reducedMotion }
 	task.spawn(function()
 		local ok, r = pcall(Net.get, "Profile", "Settings")
 		if ok then
@@ -38,6 +61,7 @@ local function flush()
 end
 
 local function schedule()
+	notify()
 	dirty = true
 	sendToken += 1
 	local my = sendToken
@@ -49,7 +73,7 @@ local function schedule()
 end
 
 local function slider(body: Frame, y: number, h: number, key: string, iconKey: string, label: string)
-	local r = Kit.Plate(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), studs = false, outline = U.wellOutlinePx })
+	local r = Kit.Plate(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	r.ZIndex = 3
 	local icon = Kit.Icon(r, iconKey, { size = 36, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.plateBlue })
 	icon.ZIndex = 4
@@ -110,6 +134,7 @@ local function slider(body: Frame, y: number, h: number, key: string, iconKey: s
 	ks.Color = C.ink
 	ks.Thickness = U.outlinePx
 	ks.Parent = knob
+	Kit.StudTile(knob) -- UI look pass: the knob is a surface too
 	knob.Parent = track
 	pct.Text = string.format("%d", math.floor(vals[key] * 100 + 0.5)) .. N.ui.percent
 
@@ -143,11 +168,44 @@ local function slider(body: Frame, y: number, h: number, key: string, iconKey: s
 	return minus.face
 end
 
+-- Feel is fetched when used (never at load: no require cycle); a missing module or setOptions is skipped.
+local function applyFeel()
+	local ok, Feel = pcall(function()
+		return require(script.Parent.Parent.Controllers.Feel)
+	end)
+	if ok and type(Feel) == "table" and type(Feel.setOptions) == "function" then
+		pcall(Feel.setOptions, { shake = vals.shake, reducedMotion = vals.reducedMotion })
+	end
+end
+Settings._applyFeel = applyFeel
+
+-- A toggle row: quiet-studded white well, the label, an ON / OFF stud button on the right (green ON, white OFF with ink text).
+local function toggleRow(body: Frame, y: number, h: number, key: string, label: string)
+	local r = Kit.Plate(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+	r.ZIndex = 3
+	local t = Kit.Text(r, { name = "Label", text = label, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 0), sizeU = UDim2.new(1, -150, 1, 0) })
+	t.ZIndex = 4
+	local bh = math.max(36, Kit.minDesign(U.touchMin)) -- 44 px on screen at least
+	local on = vals[key] == true
+	local b = Kit.Button(r, { name = "Toggle_" .. key, text = on and N.ui.bag.on or N.ui.bag.off, fill = on and C.cashGreen or C.white, ink = not on, textSize = TY.button, size = UDim2.fromOffset(112, bh), position = UDim2.new(1, -10, 0.5, -bh / 2 - 2), anchor = Vector2.new(1, 0) })
+	b.root.ZIndex = 4
+	b.onActivated(function()
+		vals[key] = not vals[key]
+		applyFeel()
+		schedule()
+		modal.refresh()
+	end)
+	return b
+end
+
 local function build(body: Frame)
 	local h = math.max(66, Kit.minDesign(U.touchMin) + 12)
 	local f1 = slider(body, 0, h, "music", "music", N.ui.settings.music)
 	slider(body, h + 8, h, "effects", "effects", N.ui.settings.effects)
-	return 2 * h + 8, f1
+	local th = math.max(52, Kit.minDesign(U.touchMin) + 4) -- four rows still fit the 640x300 phone's height
+	toggleRow(body, 2 * (h + 8), th, "shake", N.ui.settings.shake)
+	toggleRow(body, 2 * (h + 8) + th + 8, th, "reducedMotion", N.ui.settings.reducedMotion)
+	return 2 * (h + 8) + 2 * th + 8, f1
 end
 
 function Settings.open()
@@ -178,7 +236,7 @@ function Settings.isOpen()
 end
 
 function Settings.values()
-	return { music = vals.music, effects = vals.effects }
+	return { music = vals.music, effects = vals.effects, shake = vals.shake, reducedMotion = vals.reducedMotion }
 end
 
 function Settings.onProfile(p)
@@ -188,6 +246,17 @@ function Settings.onProfile(p)
 				vals[k] = math.clamp(p.settings[k], 0, 1)
 			end
 		end
+		local feelChanged = false
+		for _, k in ipairs({ "shake", "reducedMotion" }) do
+			if typeof(p.settings[k]) == "boolean" and vals[k] ~= p.settings[k] then
+				vals[k] = p.settings[k]
+				feelChanged = true
+			end
+		end
+		if feelChanged then
+			applyFeel()
+		end
+		notify()
 		if modal and modal.isOpen() then
 			modal.refresh()
 		end

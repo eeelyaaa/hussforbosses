@@ -5,10 +5,9 @@
 --
 -- c2s: Shop.Open {}, Shop.Buy { key, quoteKey? }. s2c: Shop.Quotes, Shop.State, Shop.Grant (owner).
 -- API:
---   Shop.prompt(player, key, ctx?) -> boolean   the one way a purchase prompt opens (Shield.BuyBreaker calls it).
+--   Shop.prompt(player, key, ctx?) -> boolean   the one way a purchase prompt opens.
 --                                               false when the guard says no (Shop.busyReason) or the id is 0.
---   Shop.busyReason(player) -> string?          'prompt' (one open: never two) | 'fight' | 'carry' | 'alert' (a steal
---                                               alert or a "shield broken" alert) | nil
+--   Shop.busyReason(player) -> string?          'prompt' (one open: never two) | 'fight' | 'carry' | nil
 --   Shop.amountFor(player, key) -> number       a cash pack's amount now (pure on the profile and the pass cache)
 --   Shop.peekHeld / clearHeld / takeHeld        the amount held when the server prompted that cash pack (Receipts
 --                                               peeks, and clears only after the grant is written: M2-27 SF2)
@@ -31,8 +30,6 @@ local Policy = require(script.Parent.Policy)
 local Fight = require(script.Parent.Fight)
 local Carry = require(script.Parent.Carry)
 local Income = require(script.Parent.Income)
-local Shield = require(script.Parent.Shield)
-local Steal = require(script.Parent.Steal)
 
 local Shop = {}
 
@@ -90,7 +87,7 @@ function Shop.sendState(player: any)
 	local pol = Policy.get(player)
 	Net.fire("Shop", "State", player, {
 		passes = Passes.ownedKeys(player),
-		policy = { randomItemsRestricted = pol.randomItemsRestricted, tradingAllowed = pol.tradingAllowed },
+		policy = { randomItemsRestricted = pol.randomItemsRestricted },
 		starterPackGiven = p ~= nil and p.starterPackGiven == true,
 		promptOpen = Shop.promptOpen(player) ~= nil,
 	})
@@ -129,14 +126,10 @@ function Shop.busyReason(player: any): string?
 	if Carry.get(player) ~= nil then
 		return "carry"
 	end
-	local ok, on = pcall(Steal.alertOn, player)
-	if ok and on then
-		return "alert"
-	end
 	return nil
 end
 
--- The one prompt opener. ctx is the caller's (Shield keeps its own Breaker target). Never yields.
+-- The one prompt opener. ctx is the caller's. Never yields.
 function Shop.prompt(player: any, key: string, ctx: any?): boolean
 	if not Net.isOneOf(key, Ids.SHOP_KEYS) or not Session.get(player) then
 		return false
@@ -177,9 +170,6 @@ function Shop.promptClosed(player: any, id: number, purchased: boolean)
 		local h = held[player]
 		if h then
 			h[pr.key] = nil
-		end
-		if pr.key == "product_shield_breaker" then
-			Shield.takeBreakerTarget(player) -- nothing bought: the held target is dropped
 		end
 		Shop.grant(player, { key = pr.key, ok = false, reason = "cancelled" })
 	end
@@ -287,12 +277,6 @@ function Shop.buy(player: any, payload: any): string?
 	end
 	if key == "pass_perfect_auto_punch" and not Passes.owns(player, "pass_auto_punch") then
 		return refuse(player, key, "needAuto") -- offered in the game only to Auto Punch owners (brief 2, 13)
-	end
-	if key == "product_shield_breaker" then
-		return refuse(player, key, "state") -- bought at the shield: Shield.BuyBreaker
-	end
-	if key == "product_instant_shield" and Shield.isUp(player) then
-		return refuse(player, key, "shieldUp")
 	end
 	local amount: number? = nil
 	if Config.Shop.PACKS[key] then

@@ -1,12 +1,12 @@
 --!strict
 -- Controllers/Fight: the client side of a boss fight (m1-contract.md sections C, H "Fight events -> moves", I;
 -- m1-punch-and-fight.md, M1-07). The server decides every result; this module asks, shows and moves.
---   * In a boss pad's Ring with no fight: the Huss button is in "start" mode and the start prompt shows the glyph
---     of the input in use; a punch (or the prompt) sends Fight.Start { padId }.
---   * Fight.State started: the ring runs with the fight's windows, the overlay shows, the camera frames the boss
+--   * Within a roaming boss's fight range (M3-F5-3) with no fight: the Huss button is in "start" mode (FIGHT) and the start
+--     prompt shows the glyph of the input in use; a punch (or the prompt, tap, gamepad trigger) sends Fight.Start { roamerId }.
+--   * Fight.State started: the Hold controller runs the bar with the band's zone (M3), the overlay shows, the camera frames the boss
 --     and stays put, the player is held in place (B13: the server stands the character at the fight spot and
 --     freezes WalkSpeed/jump; the client only turns AutoRotate off), the boss loops `guard`.
---   * Beats -> hitGood / hitPerfect / hitBig; Fight.Beat won -> cutContact on the later beats (B22);
+--   * Beats -> hitGood / hitPerfect (a three) / hitBig; Fight.Beat won -> cutContact on the later beats (B22);
 --     Fight.Heart -> attack (lastHeart, which ends in the gloat, then idle, when last); win -> defeat; run -> idle.
 --   * Run (Backspace, B, the Run button) sends Fight.Run {}; a loss or run cancels a running burst (F fades 40 ms).
 -- API: Fight.init(views, deps), Fight.active() -> fight?, Fight.inStartRing() -> padId?, Fight.requestStart(),
@@ -20,8 +20,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local Skin = require(Shared:WaitForChild("Skin"))
 local BurstClock = require(script.Parent:WaitForChild("BurstClock"))
-local Ring = require(script.Parent:WaitForChild("Ring"))
+local Hold = require(script.Parent:WaitForChild("Hold"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local BossVisuals = require(script.Parent:WaitForChild("BossVisuals"))
 
 local START_PENDING_S = 2
 local Config = require(Shared:WaitForChild("Config"))
@@ -32,6 +33,7 @@ Fight.lastGlyph = nil :: string?
 
 local views: any = {}
 local moves: any = nil -- Controllers/BossMoves (M1-09), or a no-op
+local fx: any = nil -- Controllers/BossFx (M3-F4-1), or nil: setFighting / setHealth (M3-FC-1 wiring)
 local current: any = nil -- the running fight
 local pendingUntil = 0
 local saved: any = nil -- movement and camera values to restore
@@ -97,7 +99,18 @@ function Fight.active(): any
 	return current
 end
 
--- The pad whose Ring the player stands in (horizontal distance <= RingRadius), when no fight runs.
+-- M3-F5-3: the roaming boss whose fight range holds the player (Shared/Roam.range from its drawn box; the server allows ROAM.SLACK
+-- more), when no fight runs and the player is not carrying a boss. Returns the roamer id. The Huss button reads FIGHT while this is
+-- non-nil, and a punch, the prompt, a tap or the gamepad trigger all go through requestStart.
+local function carrying(): boolean
+	local ok, Carry = pcall(require, script.Parent.Carry) -- (Carry requires Fight, so it is read late)
+	if ok and type(Carry) == "table" and type(Carry.state) == "function" then
+		local good, name = pcall(Carry.state)
+		return good and name == "carrying"
+	end
+	return false
+end
+
 function Fight.inStartRing(): string?
 	if current then
 		return nil
@@ -106,39 +119,28 @@ function Fight.inStartRing(): string?
 	if not root then
 		return nil
 	end
-	for _, pad in ipairs(pads()) do
-		local ring = pad:FindFirstChild("Ring")
-		local radius = ring and ring:GetAttribute("RingRadius")
-		if ring and ring:IsA("BasePart") and typeof(radius) == "number" then
-			-- M2-07: the boss patrols (Shared/Patrol, up to 14 studs from the ring), and the server tests Fight.Start against where
-			-- the boss is now, so the client measures from the pad boss's live position too (the ring centre when it has none).
-			local boss = bossOf(pad)
-			local centre = if boss then boss:GetBoundingBox().Position else ring.Position
-			local d = root.Position - centre
-			if Vector2.new(d.X, d.Z).Magnitude <= radius then
-				local id = pad:GetAttribute("PadId")
-				if typeof(id) == "string" then
-					return id
-				end
-			end
-		end
+	local id = BossVisuals.inRange(root.Position)
+	if id and carrying() then
+		return nil
 	end
-	return nil
+	return id
 end
 
 local retried = false -- one automatic retry per press after a "ring" refusal
+local lastRequested: string? = nil
 
 function Fight.requestStart(isRetry: boolean?)
-	local padId = Fight.inStartRing()
-	if not padId or os.clock() < pendingUntil then
+	local roamerId = Fight.inStartRing()
+	if not roamerId or os.clock() < pendingUntil then
 		return
 	end
 	if not isRetry then
 		retried = false
 	end
 	pendingUntil = os.clock() + START_PENDING_S
-	logEvent("request", { padId = padId })
-	Net.get("Fight", "Start"):FireServer({ padId = padId })
+	lastRequested = roamerId
+	logEvent("request", { padId = roamerId, roamerId = roamerId })
+	Net.get("Fight", "Start"):FireServer({ roamerId = roamerId })
 end
 
 function Fight.run()
@@ -175,6 +177,23 @@ local function hold(boss: Model?, spot: Vector3?)
 			root.CFrame = CFrame.lookAt(at, at + flat.Unit)
 			cam.CameraType = Enum.CameraType.Scriptable
 			cam.CFrame = Fight.frameBoss(boss, root.Position, cam)
+			-- M4 integration (TEAM CALL M4-INT-4): a roaming boss snaps to its held spot and turns to face the player AFTER this
+			-- first framing, so for SETTLE_S the camera follows frameBoss of the boss as it is now (eased; RenderStep at Camera
+			-- priority, between Feel's undo and its shake), then stays still as before. FightCamera/a found the box off screen.
+			local settle = Config.Fight.CAMERA.SETTLE_S or 0
+			if settle > 0 then
+				local t0 = os.clock()
+				local me = saved
+				pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
+				RunService:BindToRenderStep("HFB_FightSettle", Enum.RenderPriority.Camera.Value, function()
+					local r = rootPart()
+					if saved ~= me or os.clock() - t0 > settle or not boss.Parent or not r or cam.CameraType ~= Enum.CameraType.Scriptable then
+						pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
+						return
+					end
+					cam.CFrame = cam.CFrame:Lerp(Fight.frameBoss(boss, r.Position, cam), Config.Fight.CAMERA.SETTLE_LERP or 0.25)
+				end)
+			end
 		end
 	end
 end
@@ -297,6 +316,7 @@ end
 local function release()
 	local s = saved
 	saved = nil
+	pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
 	if not s then
 		return
 	end
@@ -331,7 +351,11 @@ local function endFight(how: string)
 		return
 	end
 	current = nil
-	Ring.setFight(nil)
+	if f.boss then -- M3-FC-1: the boss leaves the fight budget and its enrage ends (BossFx, BossMoves)
+		call(fx, "setFighting", f.boss, false)
+		call(moves, "setEnraged", f.boss, false)
+	end
+	Hold.setFight(nil)
 	release()
 	call(views.FightOverlay, "hide")
 	logEvent("end", { how = how, fightId = f.fightId })
@@ -348,7 +372,7 @@ local function onState(p: any)
 		if p.reason == "ring" and not retried then
 			retried = true
 			task.delay(Config.Fight.RING_RETRY_S, function()
-				if Fight.inStartRing() == p.padId then
+				if Fight.inStartRing() ~= nil and Fight.inStartRing() == (p.roamerId or p.padId or lastRequested) then
 					Fight.requestStart(true)
 				end
 			end)
@@ -360,8 +384,7 @@ local function onState(p: any)
 		if current then
 			endFight("replaced")
 		end
-		local pad = padById(p.padId)
-		local boss = bossOf(pad)
+		local boss = BossVisuals.roamBoss(p.padId) or bossOf(padById(p.padId)) -- the roamer id rides in padId (M3-F5-1)
 		current = {
 			fightId = p.fightId,
 			padId = p.padId,
@@ -370,7 +393,7 @@ local function onState(p: any)
 			maxHealth = p.maxHealth,
 			lastHeartPlaying = false,
 		}
-		Ring.setFight({ goodMs = p.goodMs, perfectMs = p.perfectMs })
+		Hold.setFight({ fightId = p.fightId, zoneMult = p.zoneMult, band = p.band })
 		local info = table.clone(p)
 		info.bossName = Skin.get("Names.creatures." .. tostring(p.creatureId))
 		info.tierWord = tierWord(tostring(p.creatureId))
@@ -381,6 +404,7 @@ local function onState(p: any)
 		hold(boss, p.spot)
 		if boss then
 			call(moves, "loop", boss, "guard")
+			call(fx, "setFighting", boss, true)
 		end
 		return
 	end
@@ -428,6 +452,15 @@ local function onBeat(p: any)
 	end
 	logEvent("beat", { n = p.n, damage = p.damage, health = p.health, won = p.won })
 	call(views.FightOverlay, "setHealth", p.health, f.maxHealth)
+	if f.boss and typeof(p.health) == "number" and typeof(f.maxHealth) == "number" and f.maxHealth > 0 then
+		-- M3-FC-1: enrage at Config.BossFx.ENRAGE_AT for the tiers that have attack effects (BossFx decides its own)
+		call(fx, "setHealth", f.boss, p.health, f.maxHealth)
+		local tier = tonumber(string.match(tostring(f.creatureId), "_t(%d)$") or "") or 0
+		local B = (Config :: any).BossFx
+		if B and p.health > 0 and p.health / f.maxHealth <= B.ENRAGE_AT and tier >= B.ATTACK_MIN_TIER then
+			call(moves, "setEnraged", f.boss, true)
+		end
+	end
 	if p.won == true and typeof(p.n) == "number" then
 		local id = BurstClock.running()
 		if id then
@@ -468,7 +501,7 @@ local function onClientBeat(ev: any)
 	if ev.context ~= "fight" or not f or not f.boss or ev.noContact then
 		return
 	end
-	local perfect = ev.grade == "perfect"
+	local perfect = ev.grade == "three"
 	local name = if ev.n == 3 then "hitBig" elseif perfect then "hitPerfect" else "hitGood"
 	local boss = f.boss
 	call(moves, "play", boss, name, { perfect = perfect, onDone = function()
@@ -478,21 +511,25 @@ local function onClientBeat(ev: any)
 	end })
 end
 
--- An untimed single punch in a fight (M2-07, P3): the boss takes one hit (the server's Beat size 'single' moves the health).
-Ring.onEvent(function(kind: string, data: any)
-	local f = current
-	if kind == "graded" and data.grade == "untimed" and f and f.boss then
-		local boss = f.boss
-		call(moves, "play", boss, "hitGood", { perfect = false, onDone = function()
-			if current == f then
-				call(moves, "loop", boss, "guard")
-			end
-		end })
+-- The Huss button reads FIGHT while a roaming boss is in range (its own label through HussButton.parts(); the word is the skin's).
+local fightWordOn = false
+local function setButtonWord(on: boolean)
+	if on == fightWordOn then
+		return
 	end
-end)
+	local hb = views.HussButton
+	local parts = hb and type(hb.parts) == "function" and hb.parts() or nil
+	local label = parts and parts.label
+	if not (label and label:IsA("TextLabel")) then
+		return
+	end
+	fightWordOn = on
+	label.Text = Skin.get(if on then "Names.hudWords.fight" else "Names.hudWords.huss") or label.Text
+end
 
 local function updatePrompt()
 	local inRing = Fight.inStartRing() ~= nil
+	setButtonWord(inRing)
 	if inRing and not promptShown then
 		promptShown = true
 		Fight.lastGlyph = Input.kind()
@@ -511,6 +548,7 @@ function Fight.init(v: any, deps: any?)
 	started = true
 	views = v or {}
 	moves = deps and deps.BossMoves or nil
+	fx = deps and deps.BossFx or nil
 	Net.get("Fight", "State").OnClientEvent:Connect(onState)
 	Net.get("Fight", "Beat").OnClientEvent:Connect(onBeat)
 	Net.get("Fight", "Heart").OnClientEvent:Connect(onHeart)

@@ -162,4 +162,88 @@ function Lib.carryRock()
 	}
 end
 
+-- M3-F2-1 / F3-1 ------------------------------------------------------------------------------------------------------
+-- A sampled loop of length 1.0: n segments, Linear between keys, fn(phase) -> the pose table at that phase (0 to 1; the
+-- value at 1 must equal the value at 0, which any periodic formula does). Walk cycles are authored as formulas.
+function Lib.cycle(n, fn)
+	local keys = {}
+	for i = 0, n do
+		keys[#keys + 1] = Lib.K(i / n, "Linear", fn(i / n))
+	end
+	return keys
+end
+
+local TAU = 2 * math.pi
+function Lib.sin(phase, k, lag) -- sin of k turns per cycle, lagging by `lag` of a cycle
+	return math.sin(TAU * (k * phase - (lag or 0)))
+end
+function Lib.cos(phase, k)
+	return math.cos(TAU * k * phase)
+end
+-- 0 at contact (phase 0, 0.5), 1 at the two peaks of a step (phase 0.25, 0.75): the up and down of one stride.
+function Lib.bob2(phase)
+	return 0.5 * (1 - math.cos(2 * TAU * phase))
+end
+
+-- The head-turn of `notice`: a hop of 0.05 H, the head(s) turned to Settings.NOTICE_YAW (BossMoves scales that to the
+-- player's direction with opts.ryScale), held 1.2 s, looked back. `groups` are the groups that turn ("Head", and "Sig" on a
+-- squat body, whose jaw shares the hinge); `extra` merges into every key (the swayer keys Upper so Head can be expanded).
+function Lib.noticeKeys(groups, extra)
+	local function pose(r, body)
+		local p = { Body = body }
+		for _, g in ipairs(groups) do
+			p[g] = { r = { 0, r, 0 } }
+		end
+		if extra then
+			for g, v in pairs(extra) do
+				p[g] = v
+			end
+		end
+		return p
+	end
+	return {
+		Lib.K(0, "Quad", pose(0, Lib.rest())),
+		Lib.K(0.12, "Quad", { Body = { p = { 0, 0.05, 0 } } }),
+		Lib.K(0.25, "Quad", pose(70, nil)),
+		Lib.K(0.25, "QuadIn", { Body = Lib.rest() }),
+		Lib.K(1.45, "Sine", pose(70, nil)),
+		Lib.K(1.7, "Sine", pose(0, nil)),
+	}
+end
+
+-- The enrage roar, 0.5 s: Body squeezes then swells, Head throws back 20. Type-specific keys are appended by the caller.
+function Lib.roarKeys()
+	return {
+		Lib.K(0, "Quad", { Body = Lib.rest(), Head = Lib.rest() }),
+		Lib.K(0.1, "Quad", { Body = { s = { 0.95, 1.06, 0.95 } }, Head = { r = { 20, 0, 0 } } }),
+		Lib.K(0.3, "Quad", { Body = { s = { 1.04, 1.04, 1.04 } }, Head = { r = { 20, 0, 0 } } }),
+		Lib.K(0.45, "Quad", { Head = { r = { 20, 0, 0 } } }),
+		Lib.K(0.5, "Back", { Body = Lib.rest(), Head = Lib.rest() }),
+	}
+end
+
+-- A look-around, 2.4 s: Head 0, -35 at 0.5, held to 1.0, +35 at 1.7, 0 at 2.4; Body turns with it (-8 / +8). `groups` turn like
+-- the head (Sig on a squat body); `extra(sign)` adds a type-specific pose at each key (the tailed tail's sway, the swayer's Upper).
+function Lib.lookKeys(groups, extra)
+	local function pose(h, b)
+		local p = { Body = { r = { 0, b, 0 } } }
+		for _, g in ipairs(groups) do
+			p[g] = { r = { 0, h, 0 } }
+		end
+		if extra then
+			for g, v in pairs(extra(h)) do
+				p[g] = v
+			end
+		end
+		return p
+	end
+	return {
+		Lib.K(0, "Sine", pose(0, 0)),
+		Lib.K(0.5, "Sine", pose(-35, -8)),
+		Lib.K(1.0, "Sine", pose(-35, -8)),
+		Lib.K(1.7, "Sine", pose(35, 8)),
+		Lib.K(2.4, "Sine", pose(0, 0)),
+	}
+end
+
 return Lib

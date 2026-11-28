@@ -13,8 +13,8 @@
 --                                          third jab. Seeks to os.clock() - t0 if it starts late. Id 0 = no-op, warns once
 --   Avatar.cancel(character?)              stops both clips (fade 0.04 s)
 --   Avatar.carryHold(on, character?)       arms straight up while carrying (procedural, written after the animation)
---   Avatar.playClip(name, opts?, character?) -> AnimationTrack?  name: flinch | carryHold | stealLift | knockdown | stun
---                                          (M2-23). opts: { hold = seconds } stretches stealLift to the hold; { speed }.
+--   Avatar.playClip(name, opts?, character?) -> AnimationTrack?  name: flinch | carryHold | knockdown | stun
+--                                          (M2-23). opts: { speed }.
 --                                          Id 0 = no-op, warns once. Markers: see team/verification/m2-23-avatar-clips.md
 --   Avatar.stopClip(name, character?)      stops one of those clips (fade 0.1 s)
 --   Avatar.flinch()                        = playClip("flinch")
@@ -364,7 +364,7 @@ function Avatar.startJab(grade: string, t0: number, character: Model?): boolean
 	return true
 end
 
--- ---------------------------------------------------------------- M2-23 clips (flinch, carryHold, stealLift, knockdown, stun)
+-- ---------------------------------------------------------------- M2-23 clips (flinch, carryHold, knockdown, stun)
 local otherTracks: { [Model]: { [string]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
 local CLIP_LOOP = { carryHold = true }
 
@@ -388,9 +388,7 @@ function Avatar.playClip(name: string, opts: any?, character: Model?): Animation
 		set[name] = track
 	end
 	local speed = 1
-	if opts and opts.hold and opts.hold > 0 and name == "stealLift" then
-		speed = track.Length / opts.hold -- 2.0 s clip stretched to the hold (1.0 s with Quick Hands = 2x)
-	elseif opts and opts.speed then
+	if opts and opts.speed then
 		speed = opts.speed
 	end
 	track:Play(0.05, 1, speed)

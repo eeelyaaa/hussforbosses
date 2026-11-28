@@ -1,0 +1,408 @@
+{
+ "_doc": "Rocket Duck (pet_zoom). Art-director block-out M3-F9-1, float with a forward lean. Benefit speed: rocket on the back, goggles. 'flame' and 'flameCore' are Neon at Studio setup.",
+ "id": "pet_zoom",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "teal": "#2FC4B8",
+  "teal2": "#27AFA4",
+  "teal3": "#4ED6CA",
+  "belly": "#E3F7F3",
+  "bill": "#FFA53A",
+  "bill2": "#E88E2A",
+  "lens": "#9FD8F5",
+  "rocket": "#F3F5FA",
+  "flame": "#FF8A1F",
+  "flameCore": "#FFD84A"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    -1,
+    6
+   ]
+  },
+  "Sig": {
+   "pivot": [
+    0,
+    4,
+    6
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    1,
+    -5,
+    0,
+    3,
+    -1,
+    1
+   ],
+   "c": [
+    "bill"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -2,
+    2,
+    4,
+    3,
+    5
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -3,
+    2,
+    3,
+    4,
+    5
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -2,
+    1,
+    3,
+    3,
+    6
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -2,
+    -3,
+    2,
+    2,
+    -2,
+    5
+   ],
+   "c": [
+    "belly"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    4,
+    -1,
+    2,
+    5,
+    3,
+    5
+   ],
+   "c": [
+    "teal2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    4,
+    2,
+    4,
+    5,
+    4,
+    6
+   ],
+   "c": [
+    "teal2"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -3,
+    7,
+    4,
+    1,
+    11
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal3"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -4,
+    7,
+    3,
+    2,
+    11
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal3"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -3,
+    6,
+    3,
+    1,
+    12
+   ],
+   "c": [
+    "teal",
+    "teal",
+    "teal3"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -7,
+    7,
+    3,
+    -4,
+    8
+   ],
+   "c": [
+    "bill2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -3,
+    -7,
+    8,
+    3,
+    -4,
+    9
+   ],
+   "c": [
+    "bill"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -4,
+    9,
+    3,
+    -3,
+    11
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -4,
+    10,
+    3,
+    -3,
+    11
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -4,
+    11,
+    4,
+    2,
+    12
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -5,
+    11,
+    3,
+    -4,
+    13
+   ],
+   "c": [
+    "lens"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -5,
+    12,
+    3,
+    -4,
+    13
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    0,
+    -1,
+    12,
+    1,
+    1,
+    13
+   ],
+   "c": [
+    "teal3"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    0,
+    0,
+    13,
+    1,
+    1,
+    14
+   ],
+   "c": [
+    "teal3"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -2,
+    4,
+    3,
+    2,
+    6,
+    9
+   ],
+   "c": [
+    "rocket"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -1,
+    4,
+    9,
+    1,
+    6,
+    10
+   ],
+   "c": [
+    "rocket"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    2,
+    4,
+    3,
+    3,
+    6,
+    5
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -2,
+    4,
+    2,
+    2,
+    6,
+    3
+   ],
+   "c": [
+    "ink"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -1,
+    4,
+    0,
+    1,
+    6,
+    2
+   ],
+   "c": [
+    "flame",
+    "flame",
+    "flameCore"
+   ]
+  }
+ ]
+}

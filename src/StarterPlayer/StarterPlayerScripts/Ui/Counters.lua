@@ -39,32 +39,7 @@ function Counters.short(n: number): string
 end
 
 local function plate(parent: Instance, name: string, fill: Color3, iconKey: string, standIn: Color3)
-	local f = Kit.Plate(parent, { name = name, fill = fill, size = UDim2.fromOffset(MIN_PLATE_W, U.counterH) })
-	f.AutomaticSize = Enum.AutomaticSize.X
-	local min = Instance.new("UISizeConstraint")
-	min.MinSize = Vector2.new(MIN_PLATE_W, U.counterH)
-	min.Parent = f
-	local pad = Instance.new("UIPadding")
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.Parent = f
-	local value = Kit.Text(f, {
-		name = "Value",
-		text = "0",
-		size = TY.button,
-		align = Enum.TextXAlignment.Left,
-		position = UDim2.fromOffset(U.counterIconPx - U.counterIconOverlapPx + 6, 0),
-		sizeU = UDim2.fromOffset(0, U.counterH),
-	})
-	value.AutomaticSize = Enum.AutomaticSize.X
-	value.ZIndex = 3
-	local icon = Kit.Icon(f, iconKey, {
-		name = "Icon",
-		size = U.counterIconPx,
-		position = UDim2.fromOffset(-U.counterIconOverlapPx, (U.counterH - U.counterIconPx) / 2),
-		standIn = standIn,
-	})
-	icon.ZIndex = 4
-	return f, value
+	return Kit.Counter(parent, { name = name, fill = fill, iconKey = iconKey, standIn = standIn, minWidth = MIN_PLATE_W, text = "0", size = TY.button })
 end
 
 function Counters.build(parent: Instance, position: UDim2?)

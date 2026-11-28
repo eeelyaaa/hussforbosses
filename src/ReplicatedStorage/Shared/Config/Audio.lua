@@ -1,0 +1,182 @@
+--!strict
+-- Config.Audio: every number of the client sound layer (M4-05, scripter-sound; team/requirements/m4-sound-map.md). Read by
+-- Controllers/Audio and ReplicatedFirst/Music.client.lua only. Ids, volumes, group and 2D/3D of each key are the SKIN's
+-- (Skins/<id>/Sounds.lua `m4`); this file holds what is structure: voices, rolloff, variation, priority, ducking, fall-backs.
+-- Tests override at runtime (Audio._setup), never by editing this file.
+local Audio = {}
+
+-- ---------------------------------------------------------------------------------------------- mix groups
+-- SoundGroups under SoundService, named HFB_<name>. Burst and Effects (M1) sit inside Gameplay. Settings: the Music slider drives
+-- Music and Ambience, the Effects slider drives every other group (Ui/Settings -> Audio.setVolumes). Priority when two collide
+-- (the map): F and the Perfect sting, heart lost and heartbeat, hits, boss voices and attacks, cash and UI, others' sounds and
+-- roaming steps, ambience, music: the KEYS rows' `prio` (higher wins).
+Audio.GROUPS = { "UI", "Gameplay", "Pets", "Events", "Ambience", "Music" }
+Audio.MUSIC_GROUPS = { Music = true, Ambience = true } -- the Music slider
+Audio.GROUP_VOICES = { UI = 3, Gameplay = 8 } -- never more at once (the map); a higher `prio` takes over the lowest running voice
+
+-- ---------------------------------------------------------------------------------------------- variation
+-- subtle: PlaybackSpeed steps 0.96 / 1.00 / 1.04 (never the same step twice running), +-1 dB. wide (steps, voices, chirps):
+-- uniform +-5 %, +-1.5 dB. none: one file, played as it is. (upload-list.md, "Can Roblox pitch / volume variation stand in")
+Audio.VARY = {
+	subtle = { steps = { 0.96, 1.0, 1.04 }, db = 1 },
+	wide = { spread = 0.05, db = 1.5 },
+	none = {},
+}
+
+-- ---------------------------------------------------------------------------------------------- pitch by tier (sound-direction.md)
+Audio.TIER_VOICE = { 1.15, 1.08, 1.0, 0.93, 0.86, 0.80 } -- boss voice PlaybackSpeed, tier 1..6
+Audio.TIER_ATTACK = { 1.07, 1.04, 1.0, 0.97, 0.93, 0.90 } -- wind-up / impact PlaybackSpeed, tier 1..6
+Audio.BODY_PITCH_STEP = 0.02 -- a body type without its own file plays body type 1's at x1.0 .. x0.9 (type 2 = 1.0, 3 = 0.98 ...)
+Audio.STEP_SLOW_TIER = 4 -- tier 4+ bosses step at x0.92
+Audio.STEP_SLOW = 0.92
+
+-- ---------------------------------------------------------------------------------------------- the rules the map gives
+Audio.STEP_RANGE = 70 -- a roaming step is heard within this of the camera, studs
+Audio.TITAN_STEP_RANGE = 110
+Audio.STEP_PER_BOSS_S = 0.25
+Audio.OTHERS_GAIN = 0.45 -- a hit or attack of a fight that is not the player's: x this (the map's 0.20 / 0.45)
+Audio.F_VOICE_DUCK = 0.7 -- a boss voice plays x this (-3 dB) while F plays
+Audio.REFUSE_GAP_S = 0.5 -- ui_refuse, at most one per
+Audio.HOVER_GAP_S = 0.06
+Audio.PRESS_DEFER = true -- ui_press waits one frame and is dropped when a result sound played in that frame (a press that also plays a result plays only the result)
+Audio.PRESS_RESULT_WINDOW_S = 0.12
+Audio.COLLECT_STEP = 0.04 -- cash_collect speed steps up 4 % per pad in a row ...
+Audio.COLLECT_RESET_S = 1.5 -- ... and resets after this long
+Audio.COLLECT_MAX_STEPS = 8
+Audio.CASH_TICK_GREEN_S = 5
+Audio.CASH_TICK_DOT_S = 10
+Audio.BED_FADE_S = 1.5 -- ambience crossfade on a zone change
+Audio.PERFECT_THUD_DB = 2 -- the three thuds of a perfect burst
+Audio.BIG_THUD = { speed = 0.90, db = 3 } -- beat 3 of a three
+Audio.HEARTBEAT = { period = 0.85, dubGap = 0.18, dubGain = 0.7 }
+Audio.LAST_HEART_IMPACT = { db = 2, speed = 0.92, lossAfter = 0.05 }
+Audio.SECOND_IMPACT = { speed = 1.10, db = -4 }
+Audio.DEFEAT = { hit = 0.45, sting = 0.50, pop = 0.80 } -- seconds after bossDefeated: voice at 0
+Audio.SPIN_SPEED = { 0.9, 1.0, 1.1, 1.2, 1.3, 1.4 } -- the spin reveal's upgrade_buy by the won tier 1..6
+
+-- ---------------------------------------------------------------------------------------------- ducking (Music; Ambience never)
+-- name = { mult, hold seconds (nil = until released) }. The lowest running multiplier wins; attack and release in seconds.
+Audio.DUCK = {
+	fight = { 0.5 }, -- held while a fight runs
+	perfect_sting = { 0.5, 0.8 },
+	boss_defeat = { 0.5, 1.2 },
+	titan_arrive = { 0.5, 2.2 },
+	rush_start = { 0.5, 1.2 },
+	cash_big = { 0.5, 1.2 },
+	spin = { 0.25, 2.5 }, -- the spin's slow-down and reveal
+}
+Audio.DUCK_ATTACK_S = 0.12
+Audio.DUCK_RELEASE_S = 0.6
+Audio.DUCKS_AMBIENCE = false -- the map: beds are never ducked
+
+-- ---------------------------------------------------------------------------------------------- music (ReplicatedFirst/Music.client.lua)
+Audio.MUSIC_CROSSFADE_S = 2
+Audio.MUSIC_FIRST_FADE_S = 1.5
+
+-- ---------------------------------------------------------------------------------------------- loading
+-- Tier A (upload-list.md): the keys the preload covers; every other key builds its Sounds on first use and loads then.
+Audio.TIER_A = {
+	"perfect_sting", "hit_small", "hit_medium", "hit_large", "heart_lost", "fight_start", "fight_lost", "boss_defeat", "pop_lift", "hazard_hit",
+	"upgrade_buy", "cash_collect", "cash_tick", "cash_big", "ui_press", "ui_open", "ui_close", "ui_refuse", "pet_equip",
+	"brick_thump", "carry_step", "titan_arrive", "rush_start", "announce",
+	"voice_z1", "windup_b1", "impact_b1", "step_b1", "bed_hub", "music",
+}
+
+-- A key with no wired id falls back as the upload list says (same family only). value = { key, speed multiplier }.
+-- Generated rows: thud_bag2..6 -> the M1 thud.bag1 set (Audio code, not a key); voice_z2..6 -> voice_z1; windup_b2..7, impact_b2..7,
+-- step_b2..7 -> body type 1 at BODY_PITCH_STEP per type; element_z* -> silence; perfect_sting -> the M1 sting; music -> silence;
+-- bed_z1..6 -> bed_hub.
+Audio.FALLBACK_VOICE = "voice_z1"
+Audio.FALLBACK_BED = "bed_hub"
+
+-- ---------------------------------------------------------------------------------------------- per key
+-- len = file length in seconds (the voice is busy that long when TimeLength has not loaded yet); max = voices of this key;
+-- vary = a VARY row; prio = collision priority; rolloff = { min, max } studs when the key is heard in space;
+-- rolloffOther = the same for a key that is 2D for the player's own fight but 3D at the boss for anyone else's.
+Audio.KEYS = {
+	perfect_sting = { len = 0.5, max = 1, vary = "none", prio = 100 },
+	hit_medium = { len = 0.24, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	boss_defeat = { len = 1, max = 1, vary = "none", prio = 70, rolloffOther = { 8, 70 } },
+	titan_arrive = { len = 2, max = 1, vary = "none", prio = 70 },
+	rush_start = { len = 1, max = 1, vary = "none", prio = 70 },
+	pet_equip = { len = 0.8, max = 1, vary = "none", prio = 60 },
+	upgrade_buy = { len = 0.8, max = 2, vary = "none", prio = 60 },
+	ui_press = { len = 0.2, max = 2, vary = "none", prio = 60 },
+	music = { len = 30.04, max = 1, vary = "none", prio = 10 },
+	ui_open = { len = 0.4, max = 1, vary = "none", prio = 60 },
+	ui_close = { len = 0.35, max = 1, vary = "none", prio = 60 },
+	ui_refuse = { len = 0.3, max = 1, vary = "none", prio = 60 },
+	ui_toggle = { len = 0.2, max = 1, vary = "none", prio = 60 },
+	ui_hover = { len = 0.1, max = 1, vary = "none", prio = 60 },
+	hit_small = { len = 0.2, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	hit_large = { len = 0.29, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	brick_thump = { len = 0.19, max = 2, vary = "subtle", prio = 80, rolloff = { 8, 60 } },
+	brick_snap = { len = 0.14, max = 2, vary = "subtle", prio = 80, rolloff = { 8, 60 } },
+	pop_lift = { len = 0.29, max = 1, vary = "none", prio = 60 },
+	pop_deflate = { len = 0.25, max = 1, vary = "none", prio = 60 },
+	crate_knock = { len = 0.25, max = 2, vary = "subtle", prio = 60, rolloff = { 8, 60 } },
+	carry_step = { len = 0.3, max = 2, vary = "wide", prio = 40, rolloff = { 6, 45 } },
+	hazard_hit = { len = 0.29, max = 1, vary = "subtle", prio = 70 },
+	heart_lost = { len = 0.45, max = 1, vary = "none", prio = 90 },
+	heartbeat = { len = 0.2, max = 2, vary = "none", prio = 90 },
+	fight_start = { len = 0.6, max = 1, vary = "none", prio = 70 },
+	fight_lost = { len = 0.9, max = 1, vary = "none", prio = 70 },
+	enrage_roar = { len = 0.7, max = 1, vary = "none", prio = 70, rolloff = { 10, 90 } },
+	cash_tick = { len = 0.25, max = 1, vary = "subtle", prio = 60 },
+	cash_collect = { len = 0.7, max = 1, vary = "none", prio = 60 },
+	cash_big = { len = 1.2, max = 1, vary = "none", prio = 60 },
+	coin_run = { len = 0.8, max = 1, vary = "none", prio = 60 },
+	pet_chirp = { len = 0.3, max = 1, vary = "wide", prio = 60, rolloff = { 6, 40 } },
+	titan_soon = { len = 0.8, max = 1, vary = "none", prio = 60 },
+	titan_leaving = { len = 0.5, max = 1, vary = "none", prio = 60 },
+	rush_end = { len = 0.9, max = 1, vary = "none", prio = 60 },
+	announce = { len = 0.6, max = 1, vary = "none", prio = 60 },
+	titan_step = { len = 0.33, max = 1, vary = "wide", prio = 60, rolloff = { 12, 110 } },
+	thud_bag2 = { len = 0.23, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	thud_bag3 = { len = 0.25, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	thud_bag4 = { len = 0.25, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	thud_bag5 = { len = 0.25, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	thud_bag6 = { len = 0.25, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	step_b1 = { len = 0.19, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b2 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b3 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b4 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b5 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b6 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	step_b7 = { len = 0.25, max = 4, vary = "wide", prio = 40, rolloff = { 8, 70 } },
+	windup_b1 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b2 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b3 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b4 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b5 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b6 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	windup_b7 = { len = 0.12, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b1 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b2 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b3 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b4 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b5 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b6 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	impact_b7 = { len = 0.2, max = 3, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	voice_z1 = { len = 0.5, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	voice_z2 = { len = 0.5, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	voice_z3 = { len = 0.5, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	voice_z4 = { len = 0.5, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	voice_z5 = { len = 0.5, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	voice_z6 = { len = 0.36, max = 2, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	element_z1 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	element_z2 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	element_z3 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	element_z4 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	element_z5 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	element_z6 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	bed_hub = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z1 = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z2 = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z3 = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z4 = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z5 = { len = 30, max = 1, vary = "none", prio = 20 },
+	bed_z6 = { len = 33.47, max = 1, vary = "none", prio = 20 },
+}
+
+return Audio

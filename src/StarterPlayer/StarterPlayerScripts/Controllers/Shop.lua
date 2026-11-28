@@ -8,16 +8,16 @@
 --     about to run out; Buy on an expired quote re-asks instead of sending a stale key.
 --   * Buy: Shop.buy(key) -> ok, reason. Local checks only spare a round trip (key known, pass owned, spin while restricted, a cash
 --     pack with no live quote, the prompt guard below); the server re-checks every one.
---   * The client half of the prompt guard: Shop.canAsk() -> ok, reason is false in a fight, while carrying a boss, while a steal alert or
---     the shield-broken alert shows (Ui/StealAlert.isOn), while one prompt is already open or just asked. The server enforces it too.
+--   * The client half of the prompt guard: Shop.canAsk() -> ok, reason is false in a fight, while carrying a boss, while one prompt is
+--     already open or just asked. The server enforces it too.
 --   * Starter Pack: on Shop.Offer, Ui/StarterOffer.show() once the boss panel is closed and nothing blocks; when it reports drawn, send
 --     Shop.OfferSeen {key} once. Never shown when the pass is owned.
---   * Profile.Changed: spinTickets, breakerCharges, zonesBeaten (Spin reads them through here too).
+--   * Profile.Changed: spinTickets, zonesBeaten (Spin reads them through here too).
 -- The screens (Ui/Shop, Ui/StarterOffer, M2-20) subscribe and read: Shop.onChange(fn) (any state, quote, ticket or pending change),
 -- Shop.onGrant(fn(p)) (a Shop.Grant payload), Shop.onOpenChanged(fn(open)). A screen module may expose open()/close()/isOpen() (called
 -- here; its X and the tile call Shop.close()/toggle()), and StarterOffer.show() -> drawn: boolean, StarterOffer.hide().
 -- API: Shop.start(ctx) (AUTO_START), open, close, toggle, isOpen, refresh, buy, canAsk, quotes, quoteFor, owns, policy, restricted,
--- starterPackGiven, promptOpen, pending, spinTickets, breakerCharges, zonesBeaten, state(), plus test seams _onQuotes/_onState/_onGrant/
+-- starterPackGiven, promptOpen, pending, spinTickets, zonesBeaten, state(), plus test seams _onQuotes/_onState/_onGrant/
 -- _onOffer/_onProfile/_noSend/_reset.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -40,11 +40,11 @@ local ctx = nil
 local started = false
 local opened = false
 local passes: { [string]: boolean } = {}
-local policy = { randomItemsRestricted = true, tradingAllowed = true } -- restricted until Shop.State says otherwise (M2-27-1: a slow or failed check counts as restricted)
+local policy = { randomItemsRestricted = true } -- restricted until Shop.State says otherwise (M2-27-1: a slow or failed check counts as restricted)
 local starterGiven = false
 local serverPromptOpen = false
 local packs: { [string]: any } = {} -- the quotes' packs, keyed by shop key
-local tickets, charges = 0, 0
+local tickets = 0
 local zones: { number } = {}
 local pendingKey: string? = nil
 local pendingAt = 0
@@ -127,11 +127,6 @@ local function carrying(): boolean
 	return info ~= nil and info ~= false and info.state ~= nil and info.state ~= "none"
 end
 
-local function alertShowing(): boolean
-	local a = ui("StealAlert")
-	return a ~= nil and type(a.isOn) == "function" and a.isOn() == true
-end
-
 local function isPending(): boolean
 	if pendingKey and os.clock() - pendingAt > PENDING_MAX_S then
 		pendingKey = nil
@@ -139,16 +134,13 @@ local function isPending(): boolean
 	return pendingKey ~= nil
 end
 
--- true, nil = a purchase may be asked now. false, reason: "fight" | "carry" | "alert" | "busy".
+-- true, nil = a purchase may be asked now. false, reason: "fight" | "carry" | "busy".
 function Shop.canAsk(): (boolean, string?)
 	if inFight() then
 		return false, "fight"
 	end
 	if carrying() then
 		return false, "carry"
-	end
-	if alertShowing() then
-		return false, "alert"
 	end
 	if serverPromptOpen or isPending() then
 		return false, "busy"
@@ -187,9 +179,6 @@ function Shop.pending(): string?
 end
 function Shop.spinTickets(): number
 	return tickets
-end
-function Shop.breakerCharges(): number
-	return charges
 end
 function Shop.zonesBeaten(): { number }
 	return table.clone(zones)
@@ -270,7 +259,7 @@ local function refuse(reason: string): (boolean, string)
 end
 
 -- Ask the server to prompt the purchase of `key`. Returns true when the request was sent (the result arrives as Shop.Grant),
--- else false and why. reasons here: unknown | owned | restricted | atShield | stale | fight | carry | alert | busy.
+-- else false and why. reasons here: unknown | owned | restricted | stale | fight | carry | busy.
 function Shop.buy(key: string): (boolean, string?)
 	if typeof(key) ~= "string" or not table.find(Ids.SHOP_KEYS, key) then
 		return refuse("unknown")
@@ -280,9 +269,6 @@ function Shop.buy(key: string): (boolean, string?)
 	end
 	if table.find(Ids.SPIN_PRODUCTS, key) and policy.randomItemsRestricted then
 		return refuse("restricted")
-	end
-	if key == "product_shield_breaker" then
-		return refuse("atShield") -- bought at an enemy shield (Shield.BuyBreaker, Ui/Prompts), never from the shop
 	end
 	local ok, why = Shop.canAsk()
 	if not ok then
@@ -336,7 +322,6 @@ function Shop._onState(p)
 	if typeof(p.policy) == "table" then
 		policy = {
 			randomItemsRestricted = p.policy.randomItemsRestricted == true,
-			tradingAllowed = p.policy.tradingAllowed ~= false,
 		}
 	end
 	if typeof(p.starterPackGiven) == "boolean" then
@@ -378,9 +363,6 @@ function Shop._onProfile(p)
 	if typeof(p.spinTickets) == "number" then
 		tickets = math.max(0, math.floor(p.spinTickets))
 		stats.spinTicketsSeen += 1
-	end
-	if typeof(p.breakerCharges) == "number" then
-		charges = math.max(0, math.floor(p.breakerCharges))
 	end
 	if typeof(p.zonesBeaten) == "table" then
 		local list = {}
@@ -463,9 +445,9 @@ end
 function Shop._reset()
 	opened = false
 	passes, packs, zones = {}, {}, {}
-	policy = { randomItemsRestricted = true, tradingAllowed = true }
+	policy = { randomItemsRestricted = true }
 	starterGiven, serverPromptOpen, offerWanted, offerSent = false, false, false, false
-	tickets, charges = 0, 0
+	tickets = 0
 	pendingKey, lastGrant = nil, nil
 	changed()
 end
@@ -479,7 +461,6 @@ function Shop.state()
 		promptOpen = serverPromptOpen,
 		pending = Shop.pending(),
 		tickets = tickets,
-		charges = charges,
 		zones = zones,
 		packs = packs,
 		offerWanted = offerWanted,

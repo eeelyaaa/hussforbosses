@@ -1,7 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-08 PERFECT float check (gui-designer). Edit mode, studio lock held, after a sync:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/PerfectFloat.lua")
--- Builds the HUD at four viewports, fires landed("perfect") / ("good") / ("untimed"), reads the floating label's rectangle
+-- Builds the HUD at four viewports, fires landed("three") / ("two") / ("one"), reads the floating label's rectangle
 -- (screen px, relative to the HUD root) at start, mid float and end, and prints PASS/FAIL lines. Removes what it built.
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -50,7 +50,7 @@ local ok, err = pcall(function()
 
 		local button = rect(root, P.face)
 		local bandTop = button.y0 - (huss.diameter() * (U.bandOuter - 1) / 2 + 9) * s
-		huss.landed("perfect")
+		huss.landed("three")
 		local fl = floats(P)
 		check(#fl == 1, tag .. ": landed('perfect') makes one floating label", tostring(#fl))
 		local l = fl[1]
@@ -81,17 +81,17 @@ local ok, err = pcall(function()
 			check(not overlap(endR, plateR), tag .. ": the float clears the fight plate", fmt(endR) .. " plate " .. fmt(plateR))
 		end
 		-- two Perfects in a row do not cut each other
-		huss.landed("perfect"); task.wait(0.2); huss.landed("perfect")
+		huss.landed("three"); task.wait(0.2); huss.landed("three")
 		check(#floats(P) == 2, tag .. ": a second Perfect inside the first one's float keeps both", tostring(#floats(P)))
 		task.wait(U.perfectFloatS + 0.2)
 		check(#floats(P) == 0, tag .. ": all floats removed")
 		-- good: the small pop in the slot, no float
-		huss.landed("good")
-		check(#floats(P) == 0 and P.popLabel.Visible and P.popLabel.Text == Skin.Names.grades.good, tag .. ": Good keeps the small GOOD pop")
+		huss.landed("two")
+		check(#floats(P) == 0 and not P.popLabel.Visible, tag .. ": a two-huss release is a pop with no word (M3-05)")
 		task.wait(0.6)
-		check(P.popLabel.Visible == false, tag .. ": GOOD gone after 0.5 s")
+		check(P.starHolder.Visible == false, tag .. ": the two-hit star is gone after 0.6 s")
 		-- untimed: no word at all
-		huss.landed("untimed")
+		huss.landed("one")
 		check(#floats(P) == 0 and not P.popLabel.Visible, tag .. ": untimed single shows no word")
 		task.wait(0.35)
 		check(P.starHolder.Visible == false, tag .. ": untimed star gone")

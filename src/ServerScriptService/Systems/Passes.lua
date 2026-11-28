@@ -1,11 +1,13 @@
 --!strict
--- Systems/Passes: who owns which of the 10 game passes (brief system 13; m2-contract.md C "Purchases", [M2-02 M4]).
--- The one owner of pass ownership: Systems/Bag.owns (and through it Base, Carry, Income, Shield, Steal) reads
+-- Systems/Passes: who owns which of the 7 game passes (brief system 13; m2-contract.md C "Purchases", [M2-02 M4]).
+-- The one owner of pass ownership: Systems/Bag.owns (and through it Base, Carry, Income) reads
 -- Passes.owns once this module exists. Built by M2-18.
 --
 --   Passes.owns(player, key) -> boolean      never yields (remote handlers read this, contract C S5)
 --   Passes.ownedKeys(player) -> { [key]: true }
---   Passes.onChanged(fn(player, key, owned))  a pass's answer changed (join, a confirmed purchase, the hook)
+--   Passes.onChanged(fn(player, key, owned, fresh))  a pass's answer changed (join, a confirmed purchase, the hook);
+--                                            fresh = true when it is the session's first answer for that key (a join or
+--                                            a retry after a failed ask: not a purchase; Boosts settles only when not fresh)
 --   Passes.hint(player, key)                 a purchase hint (PromptGamePassPurchaseFinished(true), or the FakeReceipt
 --                                            hook): confirmed with UserOwnsGamePassAsync, retried (Config.Shop.VERIFY_*)
 --   Passes.source(player, key) -> "hook" | "roblox" | "none"   where the current answer comes from
@@ -28,6 +30,20 @@ local Passes = {}
 
 local cache: { [any]: { [string]: boolean } } = {}
 local listeners: { (any, string, boolean) -> () } = {}
+local purchasedFns: { (any, string) -> () } = {}
+
+-- M3-F9-4 (pet rows): every pass this module asks, watches and confirms = Ids.PASSES plus the four new pet passes
+-- (Ids.PET_PASSES_NEW, stand-in id 0 until the manager creates them, Q12). Since the W3 integration they are in
+-- Ids.PASSES too, so the dedupe below makes this the same list.
+Passes.KEYS = table.clone(Ids.PASSES) :: { string }
+for _, k in ipairs(Ids.PET_PASSES_NEW) do
+	if not table.find(Passes.KEYS, k) then
+		table.insert(Passes.KEYS, k)
+	end
+end
+function Passes.isKey(key: any): boolean
+	return typeof(key) == "string" and table.find(Passes.KEYS, key) ~= nil
+end
 local lastHook: string? = nil
 
 Passes.stats = { asks = 0, failures = 0, hints = {} :: { any }, roblox = {} :: { [number]: { [string]: boolean } } }
@@ -39,7 +55,7 @@ function Passes.id(key: string): number
 end
 
 function Passes.keyFor(passId: number): string?
-	for _, k in ipairs(Ids.PASSES) do
+	for _, k in ipairs(Passes.KEYS) do
 		if Passes.id(k) == passId and passId ~= 0 then
 			return k
 		end
@@ -96,6 +112,18 @@ function Passes.onChanged(fn: (any, string, boolean) -> ())
 	table.insert(listeners, fn)
 end
 
+-- M3-F9-4: fn(player, key) after a purchase HINT is confirmed (Roblox said owned, or the PassOwned hook says on), once
+-- per confirmation; a join's answers never fire it. Systems/Pets uses it to show a newly bought pet (it keeps its own
+-- once-per-session set, so a repeated hint changes nothing).
+function Passes.onPurchased(fn: (any, string) -> ())
+	table.insert(purchasedFns, fn)
+end
+local function purchased(player: any, key: string)
+	for _, fn in ipairs(table.clone(purchasedFns)) do
+		task.spawn(fn, player, key)
+	end
+end
+
 local function lazy(name: string): any
 	local m = script.Parent:FindFirstChild(name)
 	if not m then
@@ -106,7 +134,7 @@ local function lazy(name: string): any
 end
 
 -- Everything that reads a pass is told once (spots, carry speed, the bag panel, then the listeners).
-local function changed(player: any, key: string, owned: boolean)
+local function changed(player: any, key: string, owned: boolean, fresh: boolean?)
 	if typeof(player) == "Instance" and player.Parent == Players then
 		local Base, Carry, Bag = lazy("Base"), lazy("Carry"), lazy("Bag")
 		if Base and Base.refresh then
@@ -120,7 +148,7 @@ local function changed(player: any, key: string, owned: boolean)
 		end
 	end
 	for _, fn in ipairs(table.clone(listeners)) do
-		task.spawn(fn, player, key, owned)
+		task.spawn(fn, player, key, owned, fresh == true)
 	end
 end
 
@@ -159,10 +187,11 @@ local function store(player: any, key: string, value: boolean)
 		cache[player] = c
 	end
 	local before = Passes.owns(player, key)
+	local fresh = c[key] == nil -- no answer yet this session: a join's (or a retry's) first answer, not a purchase
 	c[key] = value
 	local after = Passes.owns(player, key)
 	if before ~= after then
-		changed(player, key, after)
+		changed(player, key, after, fresh)
 	end
 end
 
@@ -225,8 +254,8 @@ function Passes.retryFailed(player: any)
 end
 
 local function fetchAll(player: any)
-	local left = #Ids.PASSES
-	for _, k in ipairs(Ids.PASSES) do
+	local left = #Passes.KEYS
+	for _, k in ipairs(Passes.KEYS) do
 		task.spawn(function()
 			askAndStore(player, k)
 			left -= 1
@@ -246,7 +275,7 @@ end
 
 -- A purchase hint: owned only once Roblox (or the hook, in Studio) says so. Yields in a spawned thread.
 function Passes.hint(player: any, key: string)
-	if not Ids.isPass(key) then
+	if not Passes.isKey(key) then
 		return
 	end
 	table.insert(Passes.stats.hints, { userId = player.UserId, key = key, at = os.clock() })
@@ -261,6 +290,9 @@ function Passes.hint(player: any, key: string)
 			if hookOwned(key) ~= nil then
 				-- Studio: the hook is the answer; still tell the readers (a hint after the hook was set)
 				changed(player, key, Passes.owns(player, key))
+				if Passes.owns(player, key) then
+					purchased(player, key)
+				end
 				return
 			end
 			local v = ask(player, key)
@@ -269,6 +301,7 @@ function Passes.hint(player: any, key: string)
 					failed[player][key] = nil
 				end
 				store(player, key, true)
+				purchased(player, key)
 				return
 			end
 			if i < Config.Shop.VERIFY_TRIES then
@@ -293,9 +326,9 @@ function Passes.start()
 	end
 	-- And once more when the profile is live, so listeners that need the profile (the Starter Pack) see the answers.
 	Session.onJoin(function(player)
-		for _, k in ipairs(Ids.PASSES) do
+		for _, k in ipairs(Passes.KEYS) do
 			if Passes.owns(player, k) then
-				changed(player, k, true)
+				changed(player, k, true, true)
 			end
 		end
 	end)
@@ -320,7 +353,7 @@ function Passes.start()
 		lastHook = TestHooks.get("PassOwned")
 		local new = parseHook(lastHook)
 		for _, p in ipairs(Players:GetPlayers()) do
-			for _, k in ipairs(Ids.PASSES) do
+			for _, k in ipairs(Passes.KEYS) do
 				local c = cache[p]
 				local cached = c ~= nil and c[k] == true
 				local before = if old[k] ~= nil then old[k] else cached

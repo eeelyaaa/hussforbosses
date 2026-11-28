@@ -197,6 +197,7 @@ end
 S.attack = {
 	length = 0.45,
 	impactAt = 0.21,
+	strike = "Sig",
 	keys = (function()
 		local k = S._strike(0.15)
 		table.insert(k, { t = 0.45, ease = "Back", pose = { Body = rest(), Head = rest() } })
@@ -210,6 +211,7 @@ S.attack = {
 S.lastHeart = {
 	length = 1.0,
 	impactAt = 0.26,
+	strike = "Sig",
 	keys = (function()
 		local k = S._strike(0.2)
 		table.insert(k, { t = 0.65, ease = "Back", pose = { Body = rest(), Head = rest() } })
@@ -243,5 +245,92 @@ S.defeat = {
 		{ t = 0.80, ease = "Back", pose = { Body = rest(), FistL = rest(), FistR = rest() } },
 	}),
 }
+
+-- M3-F2-1 walk: a hop-walk, one hop each half cycle (spec section 2). Crouch on contact, up and a little long in the air, down
+-- into the crouch; the body tips forward at the top, the head lags 0.05 s, the fists swing +-12 opposite each other.
+do
+	local Lib = require(script.Parent._lib)
+	local K = Lib.K
+	local crouch = { 1.08, 0.9, 1.08 }
+	local air = { 0.96, 1.05, 0.96 }
+	local function hop(t0)
+		return {
+			K(t0 + 0.0, "Quad", { Body = { p = { 0, 0, 0 }, r = { 0, 0, 0 }, s = crouch } }),
+			K(t0 + 0.2, "Quad", { Body = { p = { 0, 0.07, 0 }, r = { -6, 0, 0 }, s = air } }),
+			K(t0 + 0.45, "QuadIn", { Body = { p = { 0, 0, 0 }, r = { 0, 0, 0 }, s = crouch } }),
+		}
+	end
+	local keys = {}
+	for _, k in ipairs(hop(0)) do
+		table.insert(keys, k)
+	end
+	for _, k in ipairs(hop(0.5)) do
+		table.insert(keys, k)
+	end
+	table.insert(keys, K(1.0, "Quad", { Body = { p = { 0, 0, 0 }, r = { 0, 0, 0 }, s = crouch } }))
+	local lag = { p = { 0, -0.02, 0 } }
+	for _, k in ipairs({
+		K(0, "Sine", { Head = rest(), Sig = rest(), FistL = { r = { 12, 0, 0 } }, FistR = { r = { -12, 0, 0 } } }),
+		K(0.25, "Sine", { Head = lag, Sig = lag }),
+		K(0.5, "Sine", { Head = rest(), Sig = rest(), FistL = { r = { -12, 0, 0 } }, FistR = { r = { 12, 0, 0 } } }),
+		K(0.75, "Sine", { Head = lag, Sig = lag }),
+		K(1.0, "Sine", { Head = rest(), Sig = rest(), FistL = { r = { 12, 0, 0 } }, FistR = { r = { -12, 0, 0 } } }),
+	}) do
+		table.insert(keys, k)
+	end
+	S.walk = { length = 1.0, loop = true, blendIn = 0.2, keys = sorted(keys) }
+
+	-- Pad extras (spec section 3).
+	local look = Lib.lookKeys({ "Head", "Sig" })
+	for _, k in ipairs(look) do
+		k.pose.Body.r[3] = k.pose.Body.r[2] / 2 -- waddle: r.z +-4 with the turn
+	end
+	S.pad1 = { length = 2.4, keys = sorted(look) }
+	do
+		local stomp = {}
+		local up, land = { p = { 0, 0.04, 0 } }, { p = { 0, 0, 0 }, s = { 1.1, 0.88, 1.1 } }
+		table.insert(stomp, K(0, "Quad", { Body = rest() }))
+		for i = 0, 2 do
+			local t0 = i * 0.5
+			table.insert(stomp, K(t0 + 0.2, "Quad", { Body = up }))
+			table.insert(stomp, K(t0 + 0.4, "QuadIn", { Body = land }))
+			table.insert(stomp, K(t0 + 0.5, "Quad", { Body = rest() }))
+		end
+		table.insert(stomp, K(1.7, "Quad", { Body = rest() }))
+		S.pad2 = { length = 1.7, beatsAt = { 0.4, 0.9, 1.4 }, keys = sorted(stomp) }
+	end
+	S.pad3 = {
+		length = 1.4,
+		keys = sorted({
+			K(0, "Quad", { Body = rest() }),
+			K(0.2, "Quad", { Body = { p = { 0, -0.02, 0 }, s = { 1.1, 0.88, 1.1 } } }),
+			K(0.45, "Quad", { Body = { p = { 0, 0.15, 0 }, s = { 0.95, 1.08, 0.95 } } }),
+			K(0.7, "QuadIn", { Body = { p = { 0, 0, 0 }, s = { 1.1, 0.88, 1.1 } } }),
+			K(1.0, "Back", { Body = rest() }),
+			K(1.4, "Quad", { Body = rest() }),
+		}),
+	}
+	do -- three chomps of the jaw (Sig opens -25), a little hop on each, the last one closes with the jaw at 1.2
+		local keys4 = { K(0, "Quad", { Sig = rest(), Body = rest() }) }
+		for i = 0, 2 do
+			local t0 = 0.15 + i * 0.3
+			table.insert(keys4, K(t0, "Quad", { Sig = { r = { -25, 0, 0 } }, Body = { p = { 0, 0.02, 0 } } }))
+			table.insert(keys4, K(t0 + 0.15, "Quad", { Sig = { r = { 0, 0, 0 }, s = i == 2 and 1.2 or 1 }, Body = rest() }))
+		end
+		table.insert(keys4, K(1.1, "Quad", { Sig = { r = { 0, 0, 0 }, s = 1.2 } }))
+		table.insert(keys4, K(1.4, "Back", { Sig = rest() }))
+		S.pad4 = { length = 1.4, keys = sorted(keys4) }
+	end
+	S.notice = { length = 1.7, keys = sorted(Lib.noticeKeys({ "Head", "Sig" })) }
+	do
+		local keys = Lib.roarKeys()
+		for _, t in ipairs({ 0.1, 0.45 }) do
+			table.insert(keys, K(t, "Quad", { Sig = { r = { 20, 0, 0 } } }))
+		end
+		table.insert(keys, K(0.5, "Back", { Sig = rest() }))
+		S.enrageRoar = { length = 0.5, keys = sorted(keys) }
+	end
+end
+S.cheer = S.gloat
 
 return S

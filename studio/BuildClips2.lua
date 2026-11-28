@@ -1,7 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M2-23 (animator-vfx), B14: the avatar's other five clips, built from the numbers below as KeyframeSequences.
+-- M2-23 (animator-vfx), B14: the avatar's other four clips (a fifth, the lift, was retired at M3-F8), built from the numbers below as KeyframeSequences.
 -- Edit mode, holding the studio lock:  require(game.ServerStorage.DevSync:Clone()).run("BuildClips2.lua")
--- Run again any time: it replaces only its own ten sequences (and their copies in the rigs' AnimSaves) in
+-- Run again any time: it replaces only its own eight sequences (and their copies in the rigs' AnimSaves) in
 -- ServerStorage.HFB_Clips; the jab clips of studio/BuildClips.lua are left alone. (BuildClips.lua deletes the whole
 -- HFB_Clips folder: run it first, this one after.)
 --
@@ -12,9 +12,6 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                       way in the boss's carry-rock stride (1.0 s, Moves/squat carryRock). Trunk and head poses have
 --                       weight 0, so the run animation keeps the legs and hips; R15 rocks the upper torso, R6 (whose
 --                       torso is the root joint) rocks through the arms.
---   StealLift   2.0 s   reach down for the boss, grip (marker "Grip"), lift in 4 steps (marker "Step" 1..4 at the start
---                       of each rise) that end with the arms straight up at 2.0 (marker "LiftDone"). The code stretches
---                       it to the hold: track:AdjustSpeed(2.0 / holdSeconds) (1.0 s with Quick Hands = speed 2).
 --   Knockdown   2.0 s   falls back in 0.2 s (marker "Dust" at the landing: the grey cubes), lies still to 1.6 s (marker
 --                       "GetUp"), up in the last 0.4 s.
 --   Stun        1.5 s   standing wobble, arms down, head drooped and circling; marker "Dizzy" at 0 (the three white
@@ -77,31 +74,6 @@ local CARRYHOLD = {
 	{ 0.75, carry(-3, -3), SINE },
 	{ 1.00, carry(0, 0), SINE },
 }
-
--- ---- Steal lift (2.0 s): reach 0.4, grip 0.2, then 4 lift steps of 0.35 s (rise 0.12, hold 0.23)
-local REACH = P({ R = arm(55, 20), L = arm(55, 20), lean = -15, step = -0.25 })
-local GRIP = P({ R = arm(60, 65), L = arm(60, 65), lean = -15, step = -0.25 })
-local STAGES = {
-	P({ R = arm(85, 55), L = arm(85, 55), lean = -10, step = -0.2 }),
-	P({ R = arm(115, 35), L = arm(115, 35), lean = -4, step = -0.1 }),
-	P({ R = arm(145, 15), L = arm(145, 15), lean = 0 }),
-	P({ R = arm(CARRY_DEG, 0), L = arm(CARRY_DEG, 0), lean = 3 }), -- the carry pose
-}
-local STEALLIFT = {
-	{ 0.00, P({}), SMOOTH },
-	{ 0.40, REACH, SMOOTH },
-	{ 0.55, GRIP, SNAP, "Grip" },
-	{ 0.60, GRIP, SNAP, "Step", 1 },                 -- marker "Step n" = the start of rise n (the ratchet click)
-}
-for i, pose in ipairs(STAGES) do
-	local t = 0.60 + 0.35 * (i - 1)
-	table.insert(STEALLIFT, { t + 0.12, pose, SNAP })                                    -- rise
-	if i < #STAGES then
-		table.insert(STEALLIFT, { t + 0.35, pose, SNAP, "Step", i + 1 })                -- hold, then the next rise starts
-	else
-		table.insert(STEALLIFT, { t + 0.35, pose, SNAP, "LiftDone" })                   -- 2.0 s: off the spot
-	end
-end
 
 -- ---- Knockdown (2.0 s): the lying drop is set per rig below (DROP)
 local KD_HIT = P({ R = arm(50, 40), L = arm(50, 40), lean = 10, head = 8 })
@@ -256,7 +228,7 @@ if not seqFolder then
 	seqFolder.Parent = root
 end
 
-local MINE = { "Flinch", "CarryHold", "StealLift", "Knockdown", "Stun" }
+local MINE = { "Flinch", "CarryHold", "Knockdown", "Stun" }
 local function isMine(n)
 	for _, c in ipairs(MINE) do if n:sub(1, #c + 1) == c .. "_" then return true end end
 	return false
@@ -316,7 +288,6 @@ for _, rigType in ipairs({ "R15", "R6" }) do
 	local sets = {
 		{ "Flinch", FLINCH, false, {} },
 		{ "CarryHold", CARRYHOLD, true, { trunk = true, head = true } },
-		{ "StealLift", STEALLIFT, false, { head = true } },
 		{ "Knockdown", knockdownKeys(DROP), false, {} },
 		{ "Stun", STUN, false, {} },
 	}
@@ -348,21 +319,16 @@ for _, rigType in ipairs({ "R15", "R6" }) do
 	-- ---- read-back
 	local lens = {}
 	for _, n in ipairs(MINE) do lens[n] = lengthOf(built[n]) end
-	log(("INFO %s lengths: Flinch %.3f, CarryHold %.3f (loop %s), StealLift %.3f, Knockdown %.3f, Stun %.3f"):format(
-		rigType, lens.Flinch, lens.CarryHold, tostring(built.CarryHold.Loop), lens.StealLift, lens.Knockdown, lens.Stun))
+	log(("INFO %s lengths: Flinch %.3f, CarryHold %.3f (loop %s), Knockdown %.3f, Stun %.3f"):format(
+		rigType, lens.Flinch, lens.CarryHold, tostring(built.CarryHold.Loop), lens.Knockdown, lens.Stun))
 	check(math.abs(lens.Flinch - 0.25) < 1e-6, rigType .. " Flinch is 0.25 s")
 	check(math.abs(lens.CarryHold - 1.0) < 1e-6 and built.CarryHold.Loop, rigType .. " CarryHold is a 1.0 s loop")
-	check(math.abs(lens.StealLift - 2.0) < 1e-6, rigType .. " StealLift is 2.0 s (stretched to the hold in code)")
 	check(math.abs(lens.Knockdown - 2.0) < 1e-6, rigType .. " Knockdown is 2.0 s")
 	check(math.abs(lens.Stun - 1.5) < 1e-6, rigType .. " Stun is 1.5 s")
 
-	local mf, ms, mk, mst = markersOf(built.Flinch), markersOf(built.StealLift), markersOf(built.Knockdown), markersOf(built.Stun)
-	log(("INFO %s markers: Flinch %s | StealLift %s | Knockdown %s | Stun %s"):format(rigType, markerStr(mf), markerStr(ms), markerStr(mk), markerStr(mst)))
+	local mf, mk, mst = markersOf(built.Flinch), markersOf(built.Knockdown), markersOf(built.Stun)
+	log(("INFO %s markers: Flinch %s | Knockdown %s | Stun %s"):format(rigType, markerStr(mf), markerStr(mk), markerStr(mst)))
 	check(near(markerAt(mf, "Impact"), 0.05), rigType .. " Flinch Impact at 0.05")
-	check(near(markerAt(ms, "Grip"), 0.55) and near(markerAt(ms, "LiftDone"), 2.0), rigType .. " StealLift Grip 0.55, LiftDone 2.0")
-	local steps = 0
-	for _, m in ipairs(ms) do if m.name == "Step" then steps += 1 end end
-	check(steps == 4, rigType .. " StealLift has 4 Step markers")
 	check(near(markerAt(mk, "Dust"), 0.2) and near(markerAt(mk, "GetUp"), 1.6), rigType .. " Knockdown Dust 0.2, GetUp 1.6 (up in the last 0.4 s)")
 
 	-- ---- read-back by forward kinematics (studs rel root; forward is -z, up is +y, back is +z)
@@ -372,9 +338,6 @@ for _, rigType in ipairs({ "R15", "R6" }) do
 	check(headFl.Z > headRest.Z + 0.6, ("%s Flinch snaps the head back %.2f studs (z %.2f -> %.2f)"):format(rigType, headFl.Z - headRest.Z, headRest.Z, headFl.Z))
 	local hCarry = at(handName, carry(0, 0))
 	check(hCarry.Y > headRest.Y + UP, ("%s CarryHold hand is %.2f above the head (hand y %.2f, head y %.2f)"):format(rigType, hCarry.Y - headRest.Y, hCarry.Y, headRest.Y))
-	local hReach, hGrip, hTop = at(handName, REACH), at(handName, GRIP), at(handName, STAGES[4])
-	check(hGrip.Z < -1.2, ("%s StealLift grip: hand %.2f forward of the root"):format(rigType, -hGrip.Z))
-	check(hTop.Y > headRest.Y + UP, ("%s StealLift ends with the hand above the head (y %.2f vs %.2f)"):format(rigType, hTop.Y, headRest.Y))
 	local layPose = P({ lay = 90, drop = DROP })
 	local lyHead, lyTrunk, lyLow = at("Head", layPose), at(trunkName, layPose), at(lowName, layPose)
 	check(lyHead.Y - floorY < 1.3 and lyHead.Y - floorY > 0.2,

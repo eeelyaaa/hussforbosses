@@ -3,103 +3,95 @@
 The orchestrator rewrites this file before and after every wave. A new session reads it first and trusts files and
 `git status` over anything written here about work "in flight".
 
-Updated: 2026-11-25
-Milestone: M2 (All version 1 systems, and the first six bosses) — CLOSED 2026-11-26 (gate 27/27 scripted; on-screen O2-O4 PASS, O1/O5-O8 + crate on the manager playtest list)
-Stop at: M2 (`/build huss-for-bosses until M2`)
+Updated: 2026-11-28 (producer reconcile; plan `requirements/m3-close-plan.md`)
+Milestone: M3 (World and UI), IN PROGRESS since 2026-11-26. M1 and M2 records: git history (M1 a70ff0f, M2 02d1d52, M2 state 764b242); evidence in `verification/m1-*`, `m2-*`, `board-archive.md`.
+Stop at: M4 (`/build huss-for-bosses until M4`), then a full review package covering M2 to M4 (`team/review-m4.md`; contents in the close plan, section 4).
 
 ## Next action
-M2 is closed and committed; the build stopped here as asked (`until M2`). Next: the manager reviews (review line, six-boss sheet, M2 playtest list, Q1-Q4 in manager-todo), then starts M3 with `/build huss-for-bosses` (or `until M3`). The M3 producer reads `requirements/m2-carryover.md` first. Studio and computer locks are free; no agent is running.
-
-## M1 record (closed, commit a70ff0f)
-- M1 plan: board + 10 requirement files incl. `m1-contract.md`, producer (sonnet). TEAM CALLs M1-P1..P6.
-- M1-01 contract in code, tech-lead (opus): `verification/m1-01-contract.md`
-- M1-02 skin keys, gui-designer (sonnet): `verification/m1-02-skin-keys.md`
-- M1-04 audio tools and measurements, audio-specialist (sonnet): `verification/m1-04-audio.md`
-- M1-05 stud maps and greybox, builder (sonnet): `verification/m1-greybox.md` (all within 2% of the layout). The manager saw z-fighting on the greybox (floors 0.05 above the Baseplate): fix in M1-12.
-- M1-03 voxel builder, gloves, Chomp Frog in Blender, modeler-3d (sonnet): `verification/m1-chomp-frog.md`. Picture match FAILED by the orchestrator's look (head reads as a flat box with a cap; picture has a domed head, angry V brow, jutting jaw, splayed legs). Redo queued on opus.
-- After wave 1: sync 31 files; CheckPlace PASS, CheckSync PASS, check_skin 0 hits, check_guard 0 missing; CheckSkin 11/13 (the 2 FAILs are keys owed by M1-10/M1-12). Stub hook disarmed.
-- MS-A1 audio uploads (manager's yes in chat for the license agreement on these 8 files): F 127740860120528, 02A 133382295573645, 01A 87792871818595 listed under the group; ids written to `Sounds.lua` and `assets.md`. The 5 stand-ins appeared after ~2 min of listing lag; all 8 ids in `Sounds.lua` and `assets.md`.
-- M1-06 server punch/fight/zones/session, scripter (opus): `verification/m1-06-server.md` (60 PASS)
-- M1-08 HUD views, gui-designer (sonnet): `verification/m1-08-hud.md` (270 PASS at 4 sizes; on-screen looks owed)
-- M1-07 client input/ring/burst clock/fight controller, scripter (opus): `verification/m1-07-client.md` (beats 0/0.215/0.401-0.417 against the real server; on-screen looks owed)
-- M1-01b Skin.assetUrl + loader swaps modules after a sync, tech-lead (sonnet): `verification/m1-01b-fixes.md`
-- M1-03b Chomp Frog redo, modeler-3d (opus): `verification/m1-chomp-frog.md`, 6,584 tris; ACCEPTED for M1 by the orchestrator's look (V brow, nostrils, jaw wedge, splayed feet, cuffs match). Notes for the M2 six-boss pass: outer brow ends read like ear bumps; eyes set wide. Pivots moved (hinge 0,2.2,0.6; fists +-1.4,1.8,-1.0); `m1-09-moves.md` and the rig test still show the old numbers.
-- M1-11 server carry/log/base/income, scripter (opus): `verification/m1-11-server.md` (54 PASS); contract C updated (Base.State spots dense array)
-- M1-12 real slice, z-fighting check 0 pairs, Baseplate deleted, stud proof strip A/B, Setup scripts, builder (sonnet): `verification/m1-12-slice.md`
-- M1-13 Audio controller, all 8 ids load, uploaded-F probe -6/+14/+7 ms (B21 not triggered), sync test PASS at 60/30/15, audio (sonnet): `verification/m1-13-audio.md`
-- M1-15 UI stud proof at 0.75/1.0/1.65 (StarterGui.StudProofUi), gui (sonnet): `verification/m1-ui-stud.md`
-- MS-B1 4 clips published under the group via Explorer "Save to Roblox" (manager allowed computer access to Studio for this): jab3 R15 107079293119205, bigThird R15 85557599926728, jab3 R6 131510122151794, bigThird R6 112874224987934; read back with markers; wired in Models.lua
-- MS-A3 imported under the group: z1_t1_atlas (5 meshes), gloves_atlas (2), z1_t1_perrole (23); atlas texture 116542096217311; SetupBosses + SetupGloves PASS on real meshes. Cream reads grey-green in Studio: M1-17 investigating.
-- M1-17 frog in Studio, modeler (sonnet): `verification/m1-17-chomp-frog-studio.md`. B4 = shared atlas (5 parts vs 23, same 6,584 tris); B5 one FBX per boss; grey-green was the importer's grey Color tinting the texture, fixed in SetupBosses/SetupGloves (Color white); jaw opens down, no sign flip; mesh + texture ids wired in Models.lua. Orchestrator looked: cream reads cream (`verification/m1-onscreen.md`).
-- M1-14 client carry/log/base, scripter (sonnet): `verification/m1-14-client.md` (log 0.000 studs from server; carry, drop, grab, place, pad cash follow the server)
-- M1-01c tech-lead follow-ups (FrameCap doc, AutoTap docs, Config.Hazards/Carry constants): appended to `verification/m1-01b-fixes.md`
-- UI proof GUI hidden (Enabled=false) at the manager's note that it covered the viewport; re-enable only for the capture.
-- M1-16 gate scripts, scripter (opus): `verification/m1-16-gate.md`. CORE LOOP GATE PASSES: CoreLoop 22+36 PASS (also under the stub skin), Refusals 6+19+32, BurstValues 31+26, NoDelay 8, 0 FAIL; CheckSkin A2/B fail on 4 missing keys (routed to M1-24). Findings: no client draws Zones.Pads (M1-24); NoDelay 2 losses, 1 lastHeart (M1-20).
-- M1-21 stud checks + Hazard_Log rebuilt to Config size, builder (sonnet): `verification/m1-stud.md`
-- Stud proof sheet taken by the main session and sent to the manager: `verification/m1-stud/stud-proof-sheet.png`; A/B question in manager-todo (wall: B raised like ref 8; ground: A matches the style-guide L).
-- M1-20 moves/avatar on real assets, animator (sonnet): `verification/m1-20-moves-avatar.md` (lastHeart finding was the check's buffer read, fixed in NoDelay; clips markers within a frame on R15/R6; gloves 1.05x head)
-- M1-24 pad number client + skin keys, scripter (sonnet): `verification/m1-24-pads-and-keys.md` (CheckSkin 13/13 PASS). Easy/Fair share #6BE04A per style guide line 189 (correct). Open for M3: skull icon for Near impossible has no skin key.
-- STUD PROOF ANSWERED by the manager: "B on both". Promoted: MaterialService.Stud uses the flipped normal 95643445290942 (SetupStud PASS).
-- The manager's notes for M3/M4 (walled voxel zone lanes, a better-looking log) and the push request are in manager-todo / decisions.
-- M1-18 first session, game-designer (sonnet): `verification/m1-first-session.md` (fight tap counts match the brief in every cell; walks/carry within 2%; cumulative times are a no-reaction floor; M2 tuning notes: 'about six bursts' is 4-5, typical r=1 fight 3.5-5.0 s, Good windows at r>=2 need a human playtest)
-- MS-A2 stud images (Decal uploads, Image ids used): color 106741057264448, normal 106077758301166, normal flipped 95643445290942, rough 106124900748892, UI tile 70915382854444; in `Tokens.stud` and `assets.md`.
-- M1-09 Chomp Frog moves on a box rig, animator (sonnet): `verification/m1-09-moves.md` (lengths within a frame; jaw direction on the real mesh UNVERIFIED).
-- M1-10 gloves stand-in, 4 clips built by script, Avatar controller, animator (sonnet): `verification/m1-10-avatar.md` (publish brief inside; clip ids 0 until MS-B1).
+Spec: the manager's feedback of 2026-11-27 (decisions.md, F1 to F10) and the note of 2026-11-28 (F11 feel). Close M3 with `requirements/m3-close-plan.md`: 39 tasks DONE, 3 agents RUNNING, 20 LEFT. Order: let the running agents land -> main session uploads (below) -> wave 1 (W1-A builder: hazards, bags, water, sky; W1-B zone lighting; W1-C settings save keys) -> sync + world looks -> wave 2 (W2-A hazard/plots/hub checks, W2-B icons/wells/binding/Settings rows, W2-C performance opus, W2-D Look review opus, W2-E inventory, W2-F section 13 + board) -> M3-50 gate, M3-51 looks, save, local commit -> M4 waves -> review package, stop.
+Cuts recommended in the plan (to log as TEAM CALLs): M3-15/16 dropped as tasks (M3-14 built 6 props a zone; G6 amended); hub + plots 3,000 sub-budget superseded by the 6,000 total (lever: `FLOOR_CELL` 16 in BuildHub); new world parts capped at +150.
 
 ## In flight (spawned, not yet checked)
-- none
-Done and checked this milestone: M2-30 on-screen (team/verification/m2-30-onscreen.md: O2 O3 O4 PASS + review line, HUD, streaming, patrol, shutdown save; O1 O5 O6 O7 O8 + crate UNVERIFIED -> manager playtest list); M2-07d S24 FightCamera 16/0 + 16/0 (gate 27/27); place saved 03:42; biped defeat flop margin (lie+0.02) + Frost Byte wind-up lift; MovesM2Real biped 3x PASS; M2-28 GATE RUN: 26/27 PASS (11,431 PASS lines), 1 FAIL S24 FightCamera a (stale probe vs patrol) -> M2-07d; MovesM2Real z6 flop flake -> animator; how to run: m2-gate.md; M2-07c no client bug: Good at Speed 10 is 3.67 by the late-tap cadence (check expectation wrong; Curves row fix sent to the gate run); M2-27b S25 PASS (code half), S20 PASS, no must-fix open; M5 notes R1 (>500 arrivals in 60 days pushes out unresolved evidence) and R2 (boss dropped after 60 days if the thief's save never landed); SF2/SF3/SF4 fixed (Robux a 57/0, b 22/0, c 18/0, Spin 21/0, Bag 48/0); M2-26 curves (1 FAIL: Good at Speed 10 -6.5%, client ring skip -> M2-07c; income 4-7x brief at min 30 -> Q4 PROVISIONAL no change; zone 3 at 14:45-15:57 vs 11:00; no tunings); MF1 fixed (Saving d 34/0, a 51/0, Steal c 8/0; TEAM CALL M2-09-10); MF2 fixed (Base a 39/0, b 14/0, c 4/0, Steal a 54/0); SF1 shop client defaults to restricted (ShopClient 42/0); M2-15c server stagger slow (Steal 88/0, Shield 40/0); NEXT: after SF2-4 land, the reviewer (M2-27 agent) re-reads MF1, MF2 and the should-fixes for S25; M2-16b client stagger slow removed, slowSpeed look only (StealClient 21/0); M2-27 exploit review: all ten M2-02 items landed; S20 PASS; S25 FAIL until MF1 (duplicate via trimmed notes, M2-09) and MF2 (pending sale via crate, M2-11b) are fixed and re-read by the reviewer (resume it after). Should-fix still open: SF2 held cash-pack amount consumed before the write (M2-18), SF3 failed pass check on join = not owned all session (M2-18), SF4 level buy is two mutates, refund loses bought-cash status (M2-10) -> do before the gate close; M2-11b Carry.setSlow + pending-sale block (Hazards 66/0, Base 55/0, Upgrades 18/0, Steal a 54/0); M2-20 shop/spin/starter screens (ScreensC 5742/0; on-screen via ScreensCShow/ScreensCVp); M2-21 funnel + arrow (FirstSession 28/0, S21 PASS); M2-15b Shield check stubbed (Shield 40/0, Steal 86/0, Policy 18/0, Base 37/0, Rebirth 21/0); M2-19 shop client (probe 40/0; Input.on still missing, key fallback); M2-09c shutdown save was a counting bug, fixed; PlayStop check PASS (real Play stop saves); Saving a 51/0; HFB_PlayStopValue to add to test-hooks.md (M2-28); M2-18 robux server (Robux 88/0, Spin 20/0; published-only checks listed in m2-18); ORCHESTRATOR LOOK 01:44 (real Play): review line PASS (plates change halfIdle/stun -> break/stealLift, nothing covers a boss, all face the viewer); zone 6 Star Golem on the ring PASS; HUD tiles PASS; place saved 01:44. Crate TAKE moved to M2-30. Found: shutdown save "0 saved, 1 failed" -> M2-09c; M2-34 streaming fix (probe 0 failed); M2-09b transfer gap closed (Saving d 28/0) + Plots.pick; M2-16 steal client (StealClient 20/0; two-client looks owed); M2-15 steal/shield/policy/plots (Steal 86/0, Shield 36/0, Policy 18/0, Base 36/0, Rebirth 21/0); IN FLIGHT: SF1 screens read Spin.available (screens sonnet), M2-28 gate wiring + run (sonnet). ORCHESTRATOR LOOK 01:27: HUD tiles fixed (no white panels) PASS; review line plates above figures, nothing covers PASS; plates stuck "starting..." + all bosses "has no Body" on client FAIL -> streaming (StreamingEnabled true, Default model streaming) -> M2-34; M2-17c no duplicate toast source (ScreensB 2164/0); M2-12b all six zones draw pad bosses (BossVisuals no longer requires Sig; cactus/lava probes pass); M2-13b Rebirth/BossPanel guards, white panels (tiles resize, cap 64), Offline resend ignore, toasts under StealAlert (ScreensA 1944/0; Play look owed); M2-25b/M2-22b S22 on fixed meshes: all five PASS after the tailed hitBig claw drop -0.2 H -> -0.1 H; M2-32 review line fixed (client probe: plates change; plates above figures; all face +Z; UNVERIFIED by look; R6 dummy read "- break -" twice, watch it); M2-17b Prompts nil fix (ScreensB 2159/0, Play look owed); M2-14 offline/rebirth/bought mark (Offline 29/0, Rebirth 36/0, BoughtScan 2/0); M2-24 fix pass accepted by look + re-imported; M2-32 review line built (Workspace.ReviewLine, z -400 y 100; timings 1.000-1.018 s; UNVERIFIED on screen, client start not confirmed; rebuild with studio/BuildReviewLine.lua after SetupBosses; RemoveReviewLine.lua before any publish); M2-11 hazards/carry/base/income/upgrades (Hazards 63/0, Base 54/0, Upgrades 18/0, BuildHazards 11/0; place holds 19 BuildHazards pieces: save); M2-25 six bosses on pads (SetupBosses PASS, MovesM2Real S22 PASS; re-run SetupBosses after the fix-pass re-import, deleting old BossScratch models first); M2-09 data layer (Saving 99/0, SkinCheck3 12/0); M2-06b fight spot follows patrol (Punch2 77/0; Refusals/BurstValues/CoreLoop/NoDelay need near-boss teleport, M2-28); M2-10b six-zone strip (Zones 42/0 on real pads, ZFIGHT 0); M2-17 screens B (2159/0); M2-10 bag/zones/patrol (Bag 54/0, Zones 42/0; auto Power/s within 0.2% of paper; patrol 14 studs, 4 st/s, 16 s); M2-22 boss moves on box rigs (MovesM2 PASS; on-screen needs real meshes); boss atlas uploaded (decal 97710172015828); M2-01b S5/S7/N3 applied (smoke: Refusals 19/0, 63/63 remotes; CheckSync not seen); M2-08b setSpent (PerfectFloat 74/0; on-screen: dimmed button looks spent); M2-06 punch server (Punch2 64/0, Refusals 51/0, BurstValues 57/0, CoreLoop 58/0, NoDelay 9/0; S6 fixed); M2-13 screens A (ScreensA 1929/0, on-screen owed: set Workspace ScreensAShow/ScreensAVp and run the check); M2-02 contract review: B and C may start, 10 must-fix applied to the contract, code items routed per task in audits/m2-02-contract-review.md (S6 sent to M2-06); M2-ART redo (opus) accepted by look; M2-07 client punch + camera (avatar 0.39 of screen); M2-08 PERFECT float (66/0); M2-23 avatar clips (10, unpublished; publish brief in verification/m2-23); stub creature keys (CheckSkin 13/0); HFB_ForceSkin cleared by the orchestrator; M2-01 contract + skeletons (smoke PASS; real shop ids in Config/ShopIds.lua), M2 plan (producer), M2-00 (dashboard: 19 items, server 8), M2-03 numbers (paper), M2-04 stud fix (baked map uploaded: image 134322499090979, preload failed right after upload; re-check, then run SetupStud), M2-05 world labels (on-screen owed), M2-29 stub skin (CoreLoop 22/0 + 36/0; part B fixed by adding the stub key, re-run owed).
-- (M1 note) devsync may still be running on 127.0.0.1:34874 (restart: `python tools/devsync.py` from the game repo root).
+- UI look pass (gui-designer opus, L `gui-lookpass`): HUD tiles show no studs and are inconsistent (Pets/Rebirth/Settings plain white), ScreensUp 1731/45 (13.2 px text at 640x300, slot badge), ScreensPets 414/1 (Strip.Hint 13.2 px). Covers M3-31, M3-F6-2, M3-F9-6.
+- Gate fixes (scripter sonnet, L `scripter-gatefix`): Roam a 17/2, RoamClient 19/1 (hub draws zone 1 roamers), ClientPunch fight 9/1, Huss e (split to fit the 60 s call) and ShopClient re-run.
+- M3-06 exploit review (qa opus, read-only): `audits/m3-06-exploit-review.md` (release huss, Training, Pets, roam start).
 
-## Next main-session Play look (one session, computer + studio)
-- Review line (landing pad beside hub spawn): plates change, readable, nothing covers a boss; R6 dummy not stuck on "- break -".
-- HUD at spawn: no white panels; no client errors in output (Prompts:140, Rebirth:235, Base:767 all fixed in code).
-- Zone 6 pad bosses: ~0.4 studs above the ring per M2-12 (SetupBosses says feet within 0.05) — the client probe tolerance was widened to 0.6, so judge by eye; route to M2-12/M2-25 if real.
-- Crate TAKE by hand with E, X and tap (scripted prompt never showed).
-- Fight camera, PERFECT float, world labels at phone size; bosses patrolling.
-- One refused shield action shows one toast (no duplicate) in a real session.
-- Save the place after.
+## Done since M2 (one line each; the board has the rows)
+- M3-00 baselines `m3-00-baseline/`; M3-01 `requirements/m3-release-huss-numbers.md`; M3-02 `m3-02-contract.md`
+- M3-03 huss server `m3-03-huss-server.md`; M3-04 client `m3-04-huss-client.md`; M3-05 hold bar `m3-05-hold-bar.md`
+- M3-08c walk speed `m3-walk-speed.md`; M3-10 `m3-10-stud-diagnosis.md`; M3-11 `m3-11-stud-look.md`
+- M3-12d hub (24-40 stud walls, BuildHub PASS) `m3-12-hub.md`, look `m3-w3-look/`; M3-WL spec `requirements/m3-world-look.md`
+- M3-13 plots (BuildPlots PASS, ZFIGHT 0) `m3-13-plots.md`; M3-14 six walled zones (BuildZones PASS, 5,757/6,000 parts) `m3-14-lane.md`
+- M3-F8-1 no stealing `m3-no-stealing.md`; M3-FB feedback design `requirements/m3-feedback-design.md`; BM `requirements/m3-boss-motion-and-auras.md`
+- M3-F2-1/F3-1 walk cycles and idles `m3-f2-f3-motion.md`; M3-F4-1 auras `m3-f4-auras.md`; M3-F11-1 Feel layer (50/0) `m3-feel.md`
+- M3-20 lighting (43/0) `m3-20-lighting.md`; M3-FC-1 contract `m3-fc-contract.md`; M3-FC-2 save v3 `m3-fc-saving.md`
+- M3-31/32/33 HUD and screens `m3-31-screens-a.md`, `m3-33-shop-screens.md`; M3-F6-2 `m3-f6-upgrades-ui.md`; M3-F9-6 `m3-f9-pets-ui.md`
+- M3-F1-1/F5-1 roam server `m3-f1-f5-server.md`; M3-F5-3 roam client `m3-f5-client.md`; M3-F1-2 stand-ins `m3-f1-standins.md`
+- M3-F6-1/F7-1 upgrades server `m3-f6-upgrades-server.md`; M3-F9-1 `requirements/m3-pets-look.md`; M3-F9-2 `m3-f9-pet-models.md`; M3-F9-3 import `m3-f9-pet-import.md`; M3-F9-4 `m3-f9-pets-server.md`; M3-F9-5 `m3-f9-pets-client.md`
+- M3-30 kit `m3-30-kit-layer.md`; M3-34 icons `m3-34-icons.md`; M3-39 renders `m3-39-renders.md`; M3-36 art for 7 new icons (2.0 credits) `m3-36-new-icons.md`
+- W2/W3 integration gate (E2E 20/0, play start clean, pads retired server-side) `m3-w3-gate.md`; W0/W1 gate `m3-w1-gate.md`; orchestrator play look `m3-w4-look/`
+- The place was saved to Roblox at 05:09 (after the integration run). Repo edits since are not synced.
 
-## Notes to carry into later briefs
-- Every check that can reach Shop.prompt stubs Shop.setPromptFn and restores it; all 10 passes now read Roblox (true for the Studio account): force every pass with PassOwned (M2-18).
-- QUEUED for the next opus slot: M2-11b (resume the M2-11 scripter): a slow-down hook in Carry for the Iron Grip stagger; Base refuses selling a stolen boss whose save is pending.
-- M2-28: Base and Rebirth checks switch the steal lock off for the rest of their play session — restore Steal.isLocked after.
-- M2-01 note: Shield.State also carries ownerUserId (Net comment).
-- Two-client checks owed by the main session (M2-15): steal with banner/arrow/BOUGHT + owner punch snaps back; greyed prompt with PolicyTrading off; push-out on shield raise; Break shield + "shield broken" alert; Iron Grip stagger.
-- Next main-session Studio turn (after the boss fix pass): delete old BossScratch z3/z4/z5/z6 (+ z2 if changed), re-upload boss-atlas.png, import the changed FBX, rewire Models.lua, run SetupBosses, BuildReviewLine, then LOOK at the review line (client start unconfirmed) and the bosses on pads, then save the place.
-- M2-28: CoreLoop a 20/2 because it does not force PassOwned off (real 2x Power): fix in the gate wiring. Refusals/BurstValues/CoreLoop/NoDelay need the near-boss teleport (patrol).
-- M2-15 (next opus slot): Base.setLockCheck(Steal.isLocked), Base.setAlertCheck; Carry.begin(thief, cid, {origin="stolen", uid, level, bought, stolenFrom}); Carry.onChanged(player,"none",c,why) to return; settleOp the owner's pad on a steal; send Steal.Alert, Steal.Result, Shield.Broken, Shield.State{breakable,reason}, Carry.State.stolenFrom for the M2-17 screens; transfer seam on Session.standIn.
-- M2-18: Bag's pass cache asks Roblox about 3 passes only; build Systems/Passes for all 10; after a pass purchase call Base.refresh and Carry.refreshSpeed; grants are pure Session.ops, answer NotProcessedYet on "retry".
-- M2-26: the M2-11 income run is high ($11.75/s at 3 min vs brief $5) because the script reaches zones on a timetable without Power gating: re-measure with real progression.
-- Every check reading pass-dependent values sets `PassOwned` =off per pass: the Studio account (group owner) owns Auto Punch, Perfect Auto Punch, 2x Power for real (M2-10).
-- M2-11/M2-12: Bag.State and Zones.Pads resent 1 s after spawn; bag tier = plot attribute BagTier; draw patrol with Patrol.position(Patrol.anchor(pad, Config.Zones.LANE), entry.patrol, serverTime), frozen at Fight.State.bossPos for the fighter; pad entry {zone, rollEndsAt, beaten}.
-- M2-12: client auto ring (B23): Punch.Report {grade good|perfect, auto=true, tapServerTime} once per ring; stop when autoOn and perfectOn are false.
-- M2-10, M2-14: Bag.State and Offline.Summary are sent once on join and can be missed; resend on request or on client ready (M2-13).
-- M2-12: must call BossPanel.open(info) and BagPanel.open() (M2-13).
-- M2-28: M1 HudViews expects full separators >= 10,000, now stale (B16 short numbers); AutoTap `early` lands as untimed at low Speed, drop or redo (M2-07).
-- M2-10: auto good/perfect is refused `pass` until M2-10 wires Auto Punch (M2-06-2); rebirth/pass multipliers via Bag.value.
-- M2-16: Fight.Watch not built; Punch.Burst to players within 150 studs (M2-06).
+## Owed by the main session
+- UPLOADS (no Chrome connected: Studio Asset Manager bulk import via computer use, group-owned): 7 icons (`assets-src/icons/` pets, focus, vault, mult, event, titan, rareRush) + 7 pet portraits (`assets-src/renders/pet_<id>.png`) + the sell icon (decal 90875514344468, read the Image id). Ids into `verification/m3-35-uploads/images.txt`, `assets.md`; the gui wires `Skins/*/Icons.lua`.
+- ON-SCREEN looks per OS row with hooks (close plan section 3): OS1 screens (`ScreensUpShow`, `ScreensPetsShow`), OS2 zones, OS4/OS5 (`HFB_FxShow`, `HFB_ForceRoam`, `HFB_GrantBoss`), OS6 hold bar, OS7 stud pair, OS8 (`HFB_PetForce`), Feel (`HFB_FeelShow`, `HFB_FeelOptions`; `m3-feel.md` list), lighting L1/L13. Photos feed M3-23.
+- Play-look items still true: review line plates change and an R6 dummy is not stuck on "- break -"; no white HUD panels and no client errors; crate TAKE by hand (E, X, tap); fight camera and PERFECT float at phone size; world labels at phone size; bosses roaming; respawn while carrying returns the boss; player 2 sees gloves and punches.
+- File > Save to Roblox after uploads, wave 1 and the gate; local commit at M3 close (large unstaged diff; stage by area; never push); reword Auto Punch and Perfect Auto Punch dashboard descriptions for the release huss.
+- Manager's, not the team's: take the 5 steal items off sale (manager-todo 2a); pet prices Q12; stray `C:/team/verification/m1-chomp-frog/` and `C:ssets-src` folders.
 
-## Waiting for a Studio turn (on-screen checks the main session owes)
-- The 11 UNVERIFIED looks in `verification/m1-exit-checks.md` (carry/log/place on screen, phone emulator, R6 gloves, stud quality levels and rotated tiles, sync by eye and ear). Folded into the M3-M5 passes and the manager's optional M1 playtest.
+## Fix-up list (open items only)
+- Gate open rows (RUNNING): Roam a (Rare Rush own pays 55 vs the check's 51.4; minLivePerZone 2 vs 3: settle with M4-F10-1), RoamClient hub-draw row (zone 1 room is within the 190-stud draw distance), ClientPunch fight Miss row, Huss e and ShopClient not run, NoDelay/BurstValues/Curves/FightCamera/MovesM2Real/Spin/Policy/Offline not run (M3-50, M3-07).
+- Settings rows (Screen shake, Reduced motion) + save keys `settings.shake`, `settings.reducedMotion` (W1-C, W2-B; spec `requirements/m3-feel.md`).
+- Roam traffic: `Zones.Roam` 398 B/s per player measured; M3-41 reports it against 2x the contract and per 8 players.
+- Re-run `studio/SetStreamingModes.lua` after the plots/zones rebuilds (W1-A). Hub jump test again after any hub build.
+- HUD Pets icon is a black square until the icon upload and wiring (W2-B).
+- Hub + plots 3,434 parts vs the 3,000 sub-budget (recommend superseding; see close plan).
+- Feel client effects in play are UNVERIFIED (the MCP shows the server console only); haptics UNVERIFIED (phone and pad).
+- Q-FEEL1: hit stop, defeat slow-mo, camera pull are ON past the style guide (manager's call at the M4 review). Q-FX1, Q-FX2 in manager-todo.
+- The review line world label floats in the hub (remove before publish: `studio/RemoveReviewLine.lua`).
+- The M2 carryover list (`requirements/m2-carryover.md`) minus steal items; the M2 UNVERIFIED looks (`verification/m1-exit-checks.md`, `m2-30-onscreen.md`) fold into the OS rows and the M4 review.
+- Held for the manager at M4: front wall height, hub size (Q9 note), Chomp Frog and Star Golem notes, the 30 bosses (BLOCKED).
+
+## Notes to carry into briefs (still true)
+- UI STUDS (manager, 2026-11-26): every HUD/screen element gets the stud tile, no flat surface; strict audit in `Kit.studAudit`. Put it in every UI brief.
+- MAP STYLE (manager, 2026-11-26): tall studded walls, a walled lobby, fenced plots. Principles only; read the 2026-11-26 scout observations first.
+- Walk speed 24; the Studio account owns the real passes (walks 30 in play): checks force `PassOwned` off, and stub `Shop.setPromptFn` and restore it.
+- World labels in studs, never constant screen size. Streaming on. The skin rule (no names, colours or asset ids outside `Skins/`).
+- Zone/roam facts: gate of zone n at Z 236 + 120 (n-1); pad Models stay as invisible data; roamer ids `z<z>_anchor`, `z<z>_roam<k>`, `z<z>_titan`; run `BuildSlice -> BuildStrip -> BuildHazards -> BuildZones` in that order.
+- Client console is not visible through the Studio MCP; `run_code` runs in the edit DataModel even during play; a play call stops near 60 s: split long checks.
+- Stand-ins: `Skin.creature(id)` and `Skin.standInIds()`; a stand-in is the same-zone base model at tier size.
+- A sync pulls everyone's files: report a broken file you do not own; the orchestrator syncs once per wave.
 
 ## Exists only in the place (hand-built; needs a save)
-- the `HussForBosses` marker on Workspace, `ServerStorage.DevSync` loader, and the synced scripts (rebuild steps in `team/CLAUDE.md`); manager asked to save the place
-
-## Blocked on the manager (also in `team/manager-todo.md`)
-- RESOLVED 2026-11-26: the manager said "Go ahead with Studio"; import, publish and the stud look are done. Waiting on it: boss import (boss atlas already uploaded: decal 97710172015828, image id to read via InsertService), avatar clip publish, on-screen looks, then M2-25 and M2-32. Do not re-ask in the same turn.
-- Stray folder `C:/team/verification/m1-chomp-frog/` (4 duplicate renders written by a wrong path in M1-03); deleting it was blocked by a safety check, so the manager removes it by hand.
-- Each future audio upload needs the Audio Upload License Agreement ticked: the manager's yes covered M1's 8 files only.
-
-## Team calls since the last handoff
-Count: 0 so far in the build (pack's brief and B-series carried in by reference)
-
-## Spend
-Higgsfield credits used in the build: 0. Balance at approval: 34.96.
+- The `HussForBosses` marker on Workspace, the `ServerStorage.DevSync` loader and the synced scripts (rebuild steps in `team/CLAUDE.md`).
+- The seven imported pet meshes in `ServerStorage.PetScratch` (uploaded assets live on Roblox); `ReplicatedStorage.PetTemplates` is built by `studio/SetupPets.lua`.
+- The boss review line and its driver (rebuilt by `studio/BuildReviewLine.lua`; remove before publish).
 
 ## Milestones
 | # | Status | Checked how | Commit |
 |---|---|---|---|
-| M0 | done | exit checks in `team/verification/m0-setup.md` | 96bbb68 |
-| M1 | done | `verification/m1-exit-checks.md`: 30 PASS, 0 FAIL, 11 UNVERIFIED (looks/listens); Core loop gate PASS (`m1-26-fight-camera.md` M1-26b CheckAll) | a70ff0f |
-| M2 | done | `verification/m2-gate.md` 27/27 scripted PASS; `verification/m2-30-onscreen.md` (O2-O4 PASS; O1, O5-O8, crate UNVERIFIED -> playtest) | 02d1d52 |
+| M0 | done | `verification/m0-setup.md` | 96bbb68 |
+| M1 | done | `verification/m1-exit-checks.md` | a70ff0f |
+| M2 | done | `verification/m2-gate.md` | 02d1d52 |
+| M3 | in progress | `verification/m3-gate.md` (to write) | |
+
+## Spend
+Higgsfield credits used in the build: 2.0 (7 icons). Balance 32.96. TEAM CALLs: see `decisions.md` (many since M2).
+
+## Orchestrator addendum 2026-11-28 (after the producer's rewrite)
+- THE PLAN for the rest of M3 and M4: `requirements/m3-close-plan.md`. Accepted its cuts: M3-15/16 folded (G6 = 6 props a zone), world budget 6,000 total (lever FLOOR_CELL 16), M3-44 deferred.
+- IN FLIGHT: UI look pass (gui opus, `gui-lookpass`); gate fixes + settings save keys = W1-C (scripter sonnet, `scripter-gatefix`); M3-06 exploit review (qa opus); W1-A hazards/bags/water/sky (builder sonnet, `builder-closeA`); W1-B zone lighting controller (scripter sonnet, `scripter-zonelight`).
+- NEXT: wave 2 of the close plan after these + the uploads (main session: 7 icons + 7 pet portraits by Studio Asset Manager; no Chrome connected).
+- 2026-11-28 06:04 (orchestrator): LANDED + Studio-verified: UI look pass (HUD studs PASS by look, verification/m3-w5-look/), gate fixes (all 5), exploit SF1-SF3 fixed (audits/m3-06-exploit-review.md "Fixes"), W1-A hazards/bags/water/sky (World 30/0, world 5,797/6,000), zones in play (roamers + rarity tags seen). W1-B zone lighting code-only (check not run). PLACE SAVED 06:04.
+- IN FLIGHT: look fixes + W2-A (scripter sonnet, `scripter-closeA`): label near-clamp, pets smaller/wider, BagSwap into src, ZoneLighting check, hazard/plot/walk-time checks; M3-41 performance (opus, `perf-m341`); M3-23 Look review (art-director opus, read-only) -> audits/m3-23-look-review.md.
+- THEN: W2-B gui (wire uploaded icon/portrait ids, wells, gamepad order) after the main session uploads (Studio Asset Manager); apply the Look review's M3 fixes; M3-50 gate (sonnet); on-screen looks at phone sizes (emulator) incl. FIGHT on the Huss button, a fight, auras (`HFB_FxShow`), feel (`HFB_FeelShow`), Pets/Shop/Settings screens; save; commit M3; then M4 per the close plan.
+- 2026-11-28 06:52 (orchestrator): Studio-verified: look fixes (tags, pets 0.75, BagSwap in src, ZoneLighting 32/0, HazardWay 32/0, Plots8 20/0, walk 5.7-7.0 s), HUD white stud buttons (UiLook 346/0; phone look PASS verification/m3-w6-look/), world rebuild (World 30/0). M3-41 performance MEASURED (verification/m3-41-performance.md): FAIL at full hub: 763k triangles with 136 placed bosses (budget 300k), shadow draw calls 196 (120); everything else PASS (scripts <= 1.05 ms, server 0.06 ms, roam 420 B/s per player). PLACE SAVED 06:52.
+- IN FLIGHT: performance fixes (scripter sonnet `scripter-perf` + builder part in the same task): placed-boss distance/LOD budget, floor CastShadow off, roamer pooling; then M3-50 GATE (sonnet).
+- OWED by the main session: uploads (6 icons + 7 pet portraits; the dog `pets` icon is rejected, Pets slot uses the pet_cash portrait); phone looks of the Huss button/FIGHT/fight/auras/feel/Pets/Shop/Settings; commit M3 after the gate.
+- M4 STARTED EARLY (2026-11-28, beside the M3 gate run): M4-01 sound map + candidates + listening page (audio sonnet); M4-F10-1 events server: Titan + Rare Rush + announcements (scripter opus, `scripter-events`); M4-F10-2 event banner UI (gui sonnet, `gui-banner`). M3 is NOT closed until verification/m3-gate-run.md is in, fixed, and committed.
+- 2026-11-28 (orchestrator): M4 LANDED: M4-01 sound map (83 keys, listening page assets-src/audio/m4/candidates/index.html, upload tiers assets-src/audio/m4/upload-list.md; Higgsfield 8.72 credits, balance 24.24; MUSIC LICENCE open: music id stays 0 until the manager answers); M4-F10-1 events server (Titan + Rare Rush + announcements; all phases PASS in Studio; first Titan >= 15 min after the first player; two-real-player Titan fight UNVERIFIED); M4-F10-2 banner (ScreensEvent 356/0; no zone arrow: Arrow has no aiming API).
+- IN FLIGHT: perf fixes + M3 gate (`scripter-perfgate`); M4-F10-3 Titan look (animator sonnet, `animator-titan`); M4-05 sound wiring + banner hooks (scripter sonnet, `scripter-sound`).
+- OWED by the main session: uploads = 6 icons + 7 pet portraits + audio tier A (29 files) by Studio Asset Manager (no Chrome connected); paste ids into Icons.lua / Sounds.lua (both skins); looks: Huss button/FIGHT/fight/auras/feel/Pets/Shop/Settings/banner/Titan on phone; M3 commit after the gate.
+- 2026-11-28 (orchestrator): M3-50 GATE RUN (verification/m3-gate-run.md): 16 PASS, 3 FAIL (G2 old checks alone: Bag/b, Base/b, Rebirth/a, Curves, FightCamera a/b + check_streaming hits Audio.lua 271/1465; G9 ScreensA pets expectation + ScreensC starter offer; G15 Feel shake peak 13.67 vs 2.5 studs), 3 UNVERIFIED (G10 no Assets check, G21, G22). PERF FIXED: 136 placed, phone profile: triangles 765k -> 215k, shadow calls 158 -> 73, script 1.92 -> 0.89 ms (PlacedLod + Config/Perf, ApplyShadows, roamer pool). Place UNSAVED since 06:52 (ApplyShadows + BuildHub re-run applied).
+- IN FLIGHT: INTEGRATION 2 (scripter opus, `scripter-integ2`): gate FAILs, UNVERIFIED rows, first runs of AudioM4 / SyncTest / Titan fx / Events + banner together, Titan patches, extended end-to-end, perf re-measure -> verification/m4-integration.md.
+- THEN (main session): Studio turn: uploads, looks on phone (Huss button, FIGHT, fight, auras, feel, Titan, banner, Pets/Shop/Settings, far placed bosses = coloured blocks: OS4 look), save, COMMIT M3 (+M4 code) locally; M4 remainder: Feel pass review (animator + audio), Friction walk-through M4-Q1 (gui sonnet + game-designer opus), M4 gate, review package (producer), final save + commit, STOP.

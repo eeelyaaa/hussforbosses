@@ -31,7 +31,7 @@ local function build(body: Frame)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	local colH = 130
 	local half = (W - gap) / 2
-	local cash = Kit.Plate(body, { name = "CashWell", fill = C.cashGreen, size = UDim2.fromOffset(half, colH), studs = false })
+	local cash = Kit.Plate(body, { name = "CashWell", fill = C.cashGreen, size = UDim2.fromOffset(half, colH), quiet = true })
 	cash.ZIndex = 3
 	local ci = Kit.Icon(cash, "cash", { size = 44, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0), standIn = C.white })
 	ci.ZIndex = 4
@@ -43,11 +43,11 @@ local function build(body: Frame)
 	local id = Config.Shop.STARTER_CREATURE
 	local _, tier = string.match(id, "z(%d+)_t(%d+)")
 	tier = tonumber(tier) or 4
-	local ram = Kit.Plate(body, { name = "BossWell", fill = C.tier[tier], size = UDim2.fromOffset(half, colH), position = UDim2.fromOffset(half + gap, 0), studs = false })
+	local ram = Kit.Plate(body, { name = "BossWell", fill = C.tier[tier], size = UDim2.fromOffset(half, colH), position = UDim2.fromOffset(half + gap, 0), quiet = true })
 	ram.ZIndex = 3
 	local nm = Kit.Text(ram, { name = "Name", text = string.upper(N.creatures[id] or id), size = TY.button, position = UDim2.fromOffset(4, 10), sizeU = UDim2.new(1, -8, 0, 28) })
 	nm.ZIndex = 4
-	local chip = Kit.Plate(ram, { name = "TierChip", fill = C.ink, size = UDim2.fromOffset(110, U.tierChipH), position = UDim2.new(0.5, -55, 0, 46), studs = false, outline = U.wellOutlinePx })
+	local chip = Kit.Plate(ram, { name = "TierChip", fill = C.ink, size = UDim2.fromOffset(110, U.tierChipH), position = UDim2.new(0.5, -55, 0, 46), quiet = true, outline = U.wellOutlinePx })
 	chip.ZIndex = 4
 	local ct = Kit.Text(chip, { name = "Tier", text = string.upper(N.tiers[tier]), size = TY.small })
 	ct.ZIndex = 5
@@ -56,7 +56,7 @@ local function build(body: Frame)
 	ev.ZIndex = 4
 	local y = colH + gap
 
-	local note = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), studs = false, outline = U.wellOutlinePx })
+	local note = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	note.ZIndex = 3
 	local nt = Kit.Text(note, { name = "Text", text = N.ui.starter.note, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0) })
 	nt.TextWrapped = true

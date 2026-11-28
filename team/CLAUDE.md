@@ -28,10 +28,11 @@ the brief doesn't contain.
 ## The game
 A Roblox simulator about punching. Stand at your bag and tap once as the timing ring lands: the avatar throws three
 jabs to the manager's own "huss huss huss" recording. Power grows; fight zone bosses (voxel creatures, 6 zones x 6
-tiers), carry the beaten boss home past each zone's hazard, place it on your base where it earns cash; upgrade,
-steal from and defend other bases (lock shield), rebirth. Full shop (10 passes, 9 developer products). Look: "Brick
-Brawl", a stud world with voxel bosses. Audience, numbers and every rule: `pack/brief.md`.
-Fairness line: paid advantages are allowed, including attacking products (brief, "Who it is for").
+tiers), carry the beaten boss home past each zone's hazard, place it on your base where it earns cash; upgrade, rebirth.
+No stealing: nobody can take, lock or defend a base (the manager's F8, 2026-11-27; `requirements/m3-no-stealing.md`).
+Shop: 7 passes, 7 developer products (the six steal and shield items are retired). Look: "Brick Brawl", a stud world
+with voxel bosses. Audience, numbers and every rule: `pack/brief.md` (where it still describes stealing, F8 wins).
+Fairness line: paid advantages are allowed (brief, "Who it is for"); there are no attacking products any more.
 
 ## Owner and place
 - Owner: the Roblox group **Huss for Bosses**, community id **432262304** (owned by the manager's account).

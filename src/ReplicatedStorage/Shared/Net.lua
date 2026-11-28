@@ -48,7 +48,8 @@ local function s2cUnrel(payload: string, owner: string): Spec
 	return { kind = "unreliable", dir = "s2c", payload = payload, owner = owner }
 end
 
--- The 13 families (build plan "Remotes, by family"; m1-contract.md C, m2-contract.md C). Reasons in results are the
+-- The 14 families (build plan "Remotes, by family"; m1-contract.md C, m2-contract.md C; M3-FC-1 added Upgrades, Pets,
+-- Events, m3-feedback-contract.md section 1). Reasons in results are the
 -- short strings listed per family; a client shows a toast or a greyed button from the reason, never a server text.
 Net.FAMILIES = {
 	Punch = {
@@ -67,16 +68,51 @@ Net.FAMILIES = {
 		Result = ev("s2c", "{ seq: number, accepted: boolean, reason: string?, context: string, grade: string, auto: boolean?, gains: {number}?, t0: number? }"),
 		-- s2c, players within 150 studs except the owner, one per accepted burst or untimed punch (M2-06 sends, M2-16 plays).
 		Burst = unrel("s2c", "{ userId: number, context: string, grade: string, auto: boolean?, t0: number }", "M2-06 sends, M2-16 plays"),
+
+		-- M3 (m3-contract.md section C, M3-02; numbers m3-release-huss-numbers.md): the release huss (the manager's
+		-- note 3 of 2026-11-26). Schedule and Report above are RETIRING: M3-03 drops the Report handler and sends the M3
+		-- Schedule payload, M3-04 drops the Report sender, M3-07 deletes the Report entry once no check calls it.
+		-- Punch.Schedule M3 payload (on join, bag pad, fight start, Speed, rebirth): { speedLevel: number, T: number,
+		--   w3: number, w2: number, barEnd: number, oneBusy: number, burstLen: number, context: 'bag'|'fight' }
+		--   (seconds; Config.Punch.zone at the player's Power then; the client recomputes with the same function).
+		-- c2s, ONE remote for both edges of the Huss input (TEAM CALL M3-02-1: one remote keeps press and release in
+		-- order on the wire; rate 8 = 4 press/release pairs a second). Only on the own bag pad or in a running fight;
+		-- elsewhere the press does what it did (Fight.Start) and opens no hold.
+		--   phase 'down': opens ONE hold. at = client GetServerTimeNow() at the input (context only; bounded by
+		--     TAP_TIME_FUTURE_S / TAP_TIME_PAST_S against receipt, else the receipt time). Hold start = max(press,
+		--     the server's busy end): a press during the busy time is KEPT and its bar starts when the busy ends.
+		--     Zone frozen from the server's Power, rebirths, Speed and the fight band (Config.Punch.zone). seq strictly
+		--     greater than the last down's. auto=true: Systems/AutoPunch.refuse first (bag only, pass + toggle, one
+		--     per AutoPunch.CYCLE_TOLERANCE x CYCLE). Answered by Punch.Hold. Refused: 'place'|'state'|'holding'|
+		--     'rate'|'pass'|'seq'.
+		--   phase 'up': seq = the open hold's (else dropped, counted noHold, unanswered). at = client server time at
+		--     the input. Judged hold = at - client hold start, unless it differs from the receipt-time hold by more
+		--     than HOLD_SLACK_S (then the receipt-time hold; counted holdMismatch). takeover=true: a hand release of
+		--     an auto hold (the better of hand and auto). Answered by Punch.Result.
+		Huss = c2s("{ seq: number, phase: 'down'|'up', at: number, context: ('bag'|'fight')?, auto: boolean?, takeover: boolean? }", 8, "M3-03 handles, M3-04 sends"),
+		-- s2c to owner, answering every accepted or refused 'down'. startAt = the server's hold start (server time;
+		-- later than the press when it came during the busy time); zone in seconds (Config.Punch.zone's table).
+		Hold = s2c("{ seq: number, accepted: boolean, reason: string?, startAt: number?, zone: { T: number, w3: number, w2: number, barEnd: number, centre: number }? }", "M3-03 sends, M3-04/M3-05 read"),
+		-- Punch.Result M3 payload (same remote; M3-03 sends after each 'up' or a server-resolved hold):
+		--   { seq, accepted, reason?, context, grade: 'one'|'two'|'three', how: 'tap'|'early'|'late'|'over'|'zone',
+		--     hussies: 1|2|3, heldS: number (judged), offMs: number (h - centre), auto?, gains: {number}, t0, busyUntil }
+		--   reason: 'rate'|'cancelled'|'state'|'place'|'busy' (down and up both inside the busy time: no punch). A hold the server cancels (fight start or end, left the pad,
+		--   died, carrying, knocked down, left the game) sends accepted=false reason='cancelled', no punch. A hold with
+		--   no release by barEnd + OVERHOLD_SLACK_S is resolved by the server: accepted, grade 'one', how 'over'.
+		-- Punch.Burst M3 payload: { userId, context, grade (release grade), hussies, auto?, t0 }.
 	},
 	Fight = {
-		-- c2s. Inside the boss's PATROL position at Zones.now() (RingRadius + RING_SLACK + Config.Zones.PATROL.slack),
-		-- not carrying, not knocked down, not on that pad's PAD_COOLDOWN_S, no fight running (contract E).
-		Start = ev("c2s", "{ padId: string }"),
+		-- c2s. roamerId = a live roamer (Ids.parseRoamer). Within its fight range of the roamer's SERVER position (ground
+		-- half-extent + Config.Zones.ROAM.FIGHT_RANGE_PAD + SLACK, over the last LAG_S), not carrying, not knocked down,
+		-- not beaten by this player, not on its PAD_COOLDOWN_S, no fight running (Systems/Fight.canStartRoamer).
+		-- M3 W3 integration: the pads are retired; a { padId } payload starts nothing.
+		Start = ev("c2s", "{ roamerId: string }"),
 		-- c2s. Ends the running fight as a loss with no knockdown ('run').
 		Run = ev("c2s", "{}"),
 		-- s2c to owner, at start, win, loss, run (and refused). band: 'easy'|'fair'|'hard'|'veryHard'|'brutal'|'impossible'.
 		-- M2: bossPos (started) = where the server froze the boss for this fight (the patrol position at start).
-		State = ev("s2c", "{ fightId: number, state: 'started'|'win'|'loss'|'run'|'refused', reason: string?, padId: string, creatureId: string, bossPower: number, playerPower: number, ratio: number, band: string, goodMs: number, perfectMs: number, health: number, maxHealth: number, hearts: number, spot: Vector3?, bossPos: Vector3? }"),
+		State = ev("s2c", "{ fightId: number, state: 'started'|'win'|'loss'|'run'|'refused', reason: string?, padId: string, creatureId: string, bossPower: number, playerPower: number, ratio: number, band: string, goodMs: number, perfectMs: number, health: number, maxHealth: number, hearts: number, spot: Vector3?, bossPos: Vector3?, roamerId: string?, variant: string? }"),
+		-- (padId carries the roamer id too, for the M2 readers; roamerId and variant 'titan' added at the W3 integration)
 		-- s2c to owner, one per applied punch at its beat. won=true on the punch that empties the bar (B22).
 		-- M2: size 'single' = an untimed punch (damage = Power x 1, contract B2).
 		Beat = ev("s2c", "{ fightId: number, burstSeq: number, n: number, size: 'good'|'perfect'|'single', big: boolean, damage: number, health: number, won: boolean }"),
@@ -84,6 +120,20 @@ Net.FAMILIES = {
 		Heart = ev("s2c", "{ fightId: number, hearts: number, last: boolean }"),
 		-- s2c, players within 150 studs except the fighter; at most one per 0.3 s per boss. kind: 'hit'|'attack'|'defeat'|'win'.
 		Watch = unrel("s2c", "{ padId: string, userId: number, kind: string, size: string? }", "M2-06 sends, M2-16 plays"),
+		-- M3 (m3-contract.md section E; M3-03 sends): Fight.State started drops goodMs/perfectMs (no ring windows) and
+		-- gains zoneMult (the band's). Fight.Beat.size = the release grade 'one'|'two'|'three'; n = 1..hussies.
+		-- Fight.Heart gains why: 'stall' (no press by busy end + barEnd + STALL_SLACK_S) | 'one' (a one-huss release
+		-- from Config.Fight.ONE_HUSS_HEART_FROM up).
+		-- M3-FC-1 (m3-feedback-contract.md section 1; F5, D 2.4), handled by M3-F1-1+F5-1 (Fight start entry):
+		-- Fight.Start on a ROAMING boss: payload { roamerId: string } (Ids.parseRoamer must accept it; padId RETIRES with
+		--   the pads, accepted until F1-1 lands). Server rules, in order: roamerId parses and is live (Systems/Roam has it)
+		--   -> 'bad'; not carrying -> 'carrying'; no fight running -> 'running'; not beaten by this player (anchor: inside
+		--   Config.Zones.ROAM.ANCHOR_BACK_S; a roll: once per roll) -> 'beaten'; the root's flat distance to the roamer's
+		--   SERVER position at receipt time (Roam.positionAt(roamerId, now)) <= boss ground half-extent +
+		--   Config.Zones.ROAM.FIGHT_RANGE_PAD + ROAM.SLACK -> 'ring'; the player's own roam start cooldown -> 'closed'.
+		--   On start the roamer stops (Roam.hold(roamerId, fightId)) and its life extends up to ROAM.FIGHT_EXTEND_MAX_S;
+		--   bossPos = the roamer's position then; spot = a fight spot from it, clear of the region walls and keep-outs.
+		-- Fight.State gains: roamerId?, hearts = Boosts hearts (up to 8), variant? ('titan').
 	},
 	Bag = {
 		-- c2s. Own plot, within Config.Bag.PAD_RANGE (14) of own bag pad, level < cap (30 / 10), cash >= server cost; one mutate.
@@ -100,6 +150,7 @@ Net.FAMILIES = {
 	Base = {
 		-- s2c to every player, on join and on change of that plot. Cash on a pad = min(padCash + income * (now - stamp),
 		-- income * capSeconds). bought = the mark's source or false (the BOUGHT tag). ownerUserId 0 = plot free.
+		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of each spots[n] entry); absent on every other boss.
 		State = ev("s2c", "{ plotId: number, ownerUserId: number, spotsCap: number, crateCount: number, spots: { [number]: { uid: string, creatureId: string, level: number, income: number, stamp: number, padCash: number, capSeconds: number, bought: 'spin'|'pack'|false }? } }"),
 		-- c2s. Carrying, the plot and spot are the player's, the spot is empty and unlocked, within Config.Base.PLACE_RANGE.
 		Place = ev("c2s", "{ spotIndex: number }"),
@@ -107,7 +158,7 @@ Net.FAMILIES = {
 		Collected = ev("s2c", "{ spotIndex: number, amount: number }"),
 		-- c2s. Own plot, boss on that spot, within PLACE_RANGE, not carrying; the pad's cash stays on the pad (brief 8).
 		PickUp = c2s("{ spotIndex: number }", 4, "M2-11"),
-		-- c2s. Carrying (own boss, or a stolen one already home), spot occupied, own plot, in range: the placed boss is
+		-- c2s. Carrying, spot occupied, own plot, in range: the placed boss is
 		-- sold (server value), the carried one takes the spot; one mutate. The client asked its one confirm first.
 		Swap = c2s("{ spotIndex: number }", 4, "M2-11"),
 		-- c2s. Carrying, inside own plot. Value = Config.Base.SELL_MULT (20) x income/s at its level, server computed.
@@ -115,9 +166,10 @@ Net.FAMILIES = {
 		-- c2s. uid is in the caller's crate, not carrying, inside own plot: the boss goes on the head (Carry.State).
 		TakeCrate = c2s("{ uid: string }", 4, "M2-11"),
 		-- s2c to owner, on join and on change. bought = source or false.
+		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of each items[n] entry); absent on every other boss.
 		Crate = s2c("{ items: { { uid: string, creatureId: string, level: number, bought: 'spin'|'pack'|false } } }", "M2-11"),
 		-- s2c to owner, after each c2s. action: 'place'|'pickUp'|'swap'|'sell'|'takeCrate';
-		-- reason: 'range'|'state'|'spot'|'full'|'notYours'|'locked'. amount = cash from a sale or a swap.
+		-- reason: 'range'|'state'|'spot'|'full'|'notYours'. amount = cash from a sale or a swap.
 		Result = s2c("{ action: string, ok: boolean, reason: string?, spotIndex: number?, amount: number? }", "M2-11"),
 	},
 	Boss = {
@@ -128,57 +180,85 @@ Net.FAMILIES = {
 	},
 	Carry = {
 		-- s2c to owner. graceEnds = server time the dropped boss is gone (Config.Carry.GRAB_S).
-		-- M2: stolenFrom = the plot a stolen boss came from (until the steal succeeds); speed = the server's carry cap.
-		State = ev("s2c", "{ state: 'none'|'carrying'|'dropped'|'placed', uid: string?, creatureId: string?, level: number?, bought: string?, stolenFrom: number?, speed: number?, dropPos: Vector3?, graceEnds: number? }"),
+		-- M2: speed = the server's carry cap.
+		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of the payload); absent on every other boss.
+		State = ev("s2c", "{ state: 'none'|'carrying'|'dropped'|'placed', uid: string?, creatureId: string?, level: number?, bought: string?, speed: number?, dropPos: Vector3?, graceEnds: number? }"),
 		-- c2s. Only the player who dropped it, within Config.Carry.GRAB_RANGE, before graceEnds.
 		Grab = ev("c2s", "{ uid: string }"),
 	},
-	Steal = {
-		-- c2s. Another player's plot, owner in the server, shield not up, boss placed there, not safe-timed (60 s),
-		-- caller within Config.Steal.HOLD_RANGE (6), not carrying, not in a fight, not policy-locked (contract H).
-		HoldStart = c2s("{ plotId: number, uid: string }", 2, "M2-15"),
-		-- c2s. Cancels only the caller's own hold.
-		HoldCancel = c2s("{}", 4, "M2-15"),
-		-- c2s. Caller owns the carried boss, within Config.Steal.PUNCH_RANGE (8) of that thief, >= 0.8 s since the last.
-		OwnerPunch = c2s("{ thiefUserId: number }", 3, "M2-15"),
-		-- s2c to owner, when a hold completes (the boss is lifted). bought = the boss has a bought mark.
-		Alert = s2c("{ uid: string, creatureId: string, thiefUserId: number, bought: boolean }", "M2-15"),
-		-- s2c to thief and owner. holdEndsAt with 'held'. reason with 'cancelled'|'refused':
-		-- 'moved'|'punched'|'shield'|'range'|'state'|'safe'|'locked'|'policy'|'left'|'hazard'|'speed'.
-		Result = s2c("{ state: 'held'|'cancelled'|'carried'|'stagger'|'dropped'|'returned'|'success'|'refused', reason: string?, uid: string, holdEndsAt: number? }", "M2-15"),
-		-- s2c to each non-owner player, on join and on change: the greyed "Can't be stolen" flag for that viewer.
-		Flag = s2c("{ uid: string, locked: boolean }", "M2-15"),
-		-- s2c, players within 150 studs: an owner's punch at a thief (picture and the single huss). hit: 'drop'|'stagger'.
-		Punch = s2cUnrel("{ fromUserId: number, toUserId: number, hit: string }", "M2-15 sends, M2-16 plays"),
-	},
-	Shield = {
-		-- c2s. Caller inside own plot, shield 'ready'. (Stepping on the lock pad is server-side, no remote.)
-		Raise = c2s("{}", 2, "M2-15"),
-		-- c2s. Within Config.Shield.BREAK_RANGE (15) of that plot's shield, breakable (not joining, not instant, not
-		-- broken in the last 5 min), caller holds a charge. One mutate (charge -1) then the break.
-		UseCharge = c2s("{ plotId: number }", 1, "M2-15"),
-		-- c2s. Same checks without the charge; then the server opens the Shield Breaker product prompt (Shop guard,
-		-- contract C.Shop) and remembers the target for the receipt (M2-18 grants; late = one stored charge).
-		BuyBreaker = c2s("{ plotId: number }", 1, "M2-15"),
-		-- s2c to every player, on join and on change. reason when not breakable: 'joining'|'instant'|'recent'|'down'.
-		-- ownerUserId = the UserId of the player whose shield this is (the plot's owner while a shield is up or cooling), 0 when no shield is running.
-		State = s2c("{ plotId: number, state: 'up'|'cooldown'|'ready'|'joining'|'instant', endsAt: number?, readyAt: number?, breakable: boolean, reason: string?, brokenUntil: number?, ownerUserId: number }", "M2-15"),
-		-- s2c to owner: "[name] broke your shield!".
-		Broken = s2c("{ plotId: number, byUserId: number }", "M2-15"),
-		-- s2c to caller. action: 'raise'|'useCharge'|'buyBreaker'; reason: 'state'|'range'|'joining'|'instant'|'recent'|'charge'|'busy'.
-		Result = s2c("{ action: string, ok: boolean, reason: string?, plotId: number? }", "M2-15"),
-	},
 	Zones = {
-		-- s2c to each player (per player: rolls and beaten differ), on join and on change. patrol: contract E.
-		Pads = ev("s2c", "{ { padId: string, zone: number, creatureId: string, power: number, kind: 'fixed'|'roll', rollEndsAt: number?, beaten: boolean, patrol: { phase: number, halfLen: number, speed: number, pauseS: number } } }"),
-		-- s2c to owner, after a win: the pad is back for that player in backIn seconds.
-		PadBeaten = ev("s2c", "{ padId: string, backIn: number }"),
+		-- (Pads and PadBeaten retired with the pads at the M3 W3 integration: Zones.Roam / RoamBeaten replace them.)
 		-- s2c to every player, on join and every Config.Zones.CLOCK_EVERY_S. Hazards and patrol re-anchor only here.
 		Clock = ev("s2c", "{ serverTime: number }"),
+
+		-- M3-FC-1 (m3-feedback-contract.md section 1; F1 + F5, D 2.3/2.5). Sent by Systems/Roam (M3-F1-1+F5-1), drawn by
+		-- Controllers/Roam (M3-F5-3). RoamBeaten carries the anchor's backAt.
+		-- s2c to EVERY player (roamers are shared: same creature, same place for everyone). Server-owned legs; clients
+		-- tween. One message carries every leg that changed in that server step (batched, at most one send per
+		-- Heartbeat); full=true is the whole set (on join to that player only, and after a Titan arrives or leaves).
+		--   legs[i] = { id: roamerId ('z3_roam2'), c: creatureId?, v: variant? ('titan'), a: Vector3 (from), b: Vector3
+		--     (to), t: number (server time the leg starts walking, after the turn), s: number (studs/s; 0 = standing),
+		--     p: number (server time the pause at b ends), e: number? (server time this roamer's life ends; nil = anchor),
+		--     f: boolean? (held by a fight: standing still until a new leg), x: boolean? (gone: leave burst, drop it) }
+		--   c and v are sent when the roll is new (and in a full set); a leg-only update leaves them out.
+		-- Size budget (roblox-networking "rate x bytes x recipients"): a leg about 60 B; 30 roamers x one leg each 5 to
+		-- 12 s = about 3 legs/s per server, 8 players: about 1.5 KB/s total; a full set about 2 KB, once per join. Reliable
+		-- (a lost leg would leave a boss in the wrong place), so not Unreliable.
+		-- Position at time T (both sides, Shared/Roam.at): before t: a; t..t+|b-a|/s: lerp; after: b.
+		Roam = s2c("{ full: boolean?, legs: { { id: string, c: string?, v: string?, a: Vector3, b: Vector3, t: number, s: number, p: number, e: number?, f: boolean?, x: boolean? } } }", "M3-F1-1+F5-1 sends, M3-F5-3 reads"),
+		-- s2c to owner: which roamers this player has beaten (faded to them only, refused 'beaten'). On join (full) and on
+		-- each change. backAt = server time an anchor is fightable again for this player (nil for a roll: once per roll).
+		RoamBeaten = s2c("{ full: boolean?, beaten: { { id: string, backAt: number? } }, cleared: { string }? }", "M3-F1-1+F5-1 sends, M3-F5-3 reads"),
+	},
+	-- M3-FC-1 (m3-feedback-contract.md section 1; F6/F7, D 3). The cash upgrade tracks of Ids.UPGRADE_TRACKS_NEW
+	-- (strength and speed keep Bag.BuyStrength / Bag.BuySpeed). Handled and sent by Systems/Training (M3-F6-1);
+	-- shown by Ui/Upgrades (M3-F6-2).
+	Upgrades = {
+		-- c2s. track one of Ids.UPGRADE_TRACKS_NEW ('bad'); level < Config.Training.TRACKS[track].max ('cap'); cash >= the
+		-- server's Config.Training.cost(track, level) ('cash'); not in a fight ('fight') and not carrying ('carrying') per
+		-- Config.Training.REFUSE_*; track 'carry' refused for a pet_zoom owner ('included'); expect (optional) = the level
+		-- the client thinks it is buying FROM: if given and different, refused 'stale' (no double buy from a double tap).
+		-- One mutate: spend (earned cash first, the bought-cash rule) and level up; then Boosts.refresh(player).
+		Buy = c2s("{ track: string, expect: number? }", 5, "M3-F6-1"),
+		-- s2c to owner, on join and after every change (a buy, a rebirth, a pet that changes what is shown).
+		--   levels: every new track's level; next: the server's price of the next purchase (absent at the cap);
+		--   hidden: tracks not shown to this player ('carry' with pet_zoom); affordable: any purchase affordable now (the
+		--   HUD tile's green dot). "now -> next" is drawn from Config.Training; the live values are the Boost_<key> attributes.
+		State = s2c("{ levels: { [string]: number }, next: { [string]: number }, hidden: { [string]: boolean }, affordable: boolean }", "M3-F6-1"),
+		-- s2c to owner, after each Buy. reason: 'bad'|'cap'|'cash'|'fight'|'carrying'|'included'|'stale'|'save'.
+		Result = s2c("{ track: string, ok: boolean, reason: string?, level: number? }", "M3-F6-1"),
+	},
+	-- M3-FC-1 (m3-feedback-contract.md section 1; F9, D 5). Pets are passes: buying goes through Shop.Buy with the pet's
+	-- pass key (Config.Pets.PASS); ownership is Systems/Passes. Handled and sent by Systems/Pets (M3-F9-4); followers drawn
+	-- by Controllers/Pets (M3-F9-5); the screen is Ui/Pets (M3-F9-6).
+	Pets = {
+		-- c2s. shown = the pets that follow, in order: an array of 0..Config.Pets.FOLLOW_MAX distinct Ids.PETS the player
+		-- OWNS ('bad' for a malformed list, 'notOwned', 'tooMany'). Saved as profile.petsShown (one mutate). Changes
+		-- nothing a pet does (every owned benefit is always on).
+		Show = c2s("{ shown: { string } }", 2, "M3-F9-4"),
+		-- s2c to owner, on join and on change: owned pet ids, and the followers.
+		State = s2c("{ owned: { string }, shown: { string } }", "M3-F9-4"),
+		-- s2c to EVERY player, on join (full=true, to that player) and on change: who has which followers, for drawing
+		-- other players' pets. Stand-on-plot pets are drawn from the same list (owned minus shown, on the owner's plot).
+		Followers = s2c("{ full: boolean?, players: { { userId: number, shown: { string }, owned: { string } } } }", "M3-F9-4"),
+		-- s2c to owner, after each Show. reason: 'bad'|'notOwned'|'tooMany'|'save'.
+		Result = s2c("{ ok: boolean, reason: string?, shown: { string }? }", "M3-F9-4"),
+	},
+	-- M3-FC-1 (m3-feedback-contract.md section 1; F10, D 6). One-server events. Sent by Systems/Events (M4-F10-1), shown
+	-- by Ui/EventBanner (M4-F10-2). Nothing c2s: no client starts or affects an event.
+	Events = {
+		-- s2c to every player, on join (to that player) and on change: the running events.
+		--   titan: { zone, creatureId, roamerId, endsAt } while one is up; soonAt = server time one is announced to come.
+		--   rush: { zone, endsAt } while a Rare Rush runs.
+		State = s2c("{ titan: { zone: number, creatureId: string, roamerId: string, endsAt: number }?, soonAt: number?, rush: { zone: number, endsAt: number }? }", "M4-F10-1"),
+		-- s2c to every player: one announcement. key from Ids.EVENT_ANNOUNCES; args fill the skin text's {slots} by id
+		-- (zone number, creatureId, the player's userId for {player}: the client shows the DISPLAY name, never a
+		-- server-built text), count, seconds, minutes. The banner queues them (Config.Events.BANNER_S each).
+		Announce = s2c("{ key: string, zone: number?, creatureId: string?, userId: number?, count: number?, seconds: number?, minutes: number? }", "M4-F10-1"),
 	},
 	Rebirth = {
 		-- c2s. confirmed must be exactly true (the second press). Power >= requirement, rebirths < 10, not carrying,
-		-- no hold or steal on the player's bosses, no fight; at most one per Config.Rebirth.COOLDOWN_S (5); one save op.
+		-- no fight; at most one per Config.Rebirth.COOLDOWN_S (5); one save op.
 		Request = c2s("{ confirmed: true }", 1, "M2-14"),
 		-- s2c to owner. reason: 'power'|'max'|'state'|'cooldown'|'save'.
 		Result = s2c("{ ok: boolean, reason: string?, rebirths: number?, placed: number?, crated: number? }", "M2-14"),
@@ -190,8 +270,7 @@ Net.FAMILIES = {
 		Quotes = s2c("{ packs: { [string]: { amount: number, quoteKey: string, expiresAt: number } } }", "M2-18"),
 		-- c2s. key from Ids.PASSES / Ids.PRODUCTS. quoteKey required for a cash pack and must be the live quote (else
 		-- 'stale' + new Quotes). Refused: not listed, pass owned, spin while restricted, Perfect Auto Punch without
-		-- Auto Punch, Shield Breaker (use Shield.BuyBreaker), Instant Shield while a shield is up, a prompt already
-		-- open, or the player in a fight, carrying, or with a steal or shield-broken alert on. The server prompts.
+		-- Auto Punch, a prompt already open, or the player in a fight or carrying. The server prompts.
 		Buy = c2s("{ key: string, quoteKey: string? }", 1, "M2-18"),
 		-- c2s. zone 1..6 on the saved zonesBeaten list, spinTickets >= 1, not restricted; ticket and boss one mutate.
 		Spin = c2s("{ zone: number }", 1, "M2-18"),
@@ -199,10 +278,10 @@ Net.FAMILIES = {
 		-- after the server sent Shop.Offer.
 		OfferSeen = c2s("{ key: string }", 1, "M2-18"),
 		-- s2c to owner, on join and on change. passes: owned keys only.
-		State = s2c("{ passes: { [string]: boolean }, policy: { randomItemsRestricted: boolean, tradingAllowed: boolean }, starterPackGiven: boolean, promptOpen: boolean }", "M2-18"),
+		State = s2c("{ passes: { [string]: boolean }, policy: { randomItemsRestricted: boolean }, starterPackGiven: boolean, promptOpen: boolean }", "M2-18"),
 		-- s2c to owner, after a prompt closes or a receipt is granted. reason: 'cancelled'|'stale'|'busy'|'owned'|
-		-- 'restricted'|'needAuto'|'state'|'shieldUp'|'unknown'. charge=true: a late Shield Breaker stored as a charge.
-		Grant = s2c("{ key: string, ok: boolean, reason: string?, amount: number?, uid: string?, creatureId: string?, charge: boolean? }", "M2-18"),
+		-- 'restricted'|'needAuto'|'state'|'unknown'.
+		Grant = s2c("{ key: string, ok: boolean, reason: string?, amount: number?, uid: string?, creatureId: string? }", "M2-18"),
 		-- s2c to owner. reason: 'zone'|'tickets'|'restricted'.
 		SpinResult = s2c("{ ok: boolean, reason: string?, zone: number, creatureId: string?, tier: number?, uid: string? }", "M2-18"),
 		-- s2c to owner. The Starter Pack offer, once per session after the first upgrade, until bought; the client
@@ -220,18 +299,19 @@ Net.FAMILIES = {
 	Profile = {
 		-- s2c to owner, partial: only the fields that changed (all of them once on join). After each applied bag beat:
 		-- the new power. saving=false: the profile failed to load and is a temp profile (Profile.Notice notSaving).
-		Changed = ev("s2c", "{ power: number?, cash: number?, boughtCash: number?, strengthLevel: number?, speedLevel: number?, rebirths: number?, spinTickets: number?, breakerCharges: number?, zonesBeaten: {number}?, flags: { [string]: boolean }?, settings: { music: number, effects: number }?, saving: boolean? }"),
+		Changed = ev("s2c", "{ power: number?, cash: number?, boughtCash: number?, strengthLevel: number?, speedLevel: number?, rebirths: number?, spinTickets: number?, zonesBeaten: {number}?, flags: { [string]: boolean }?, settings: { music: number, effects: number, shake: boolean, reducedMotion: boolean }?, saving: boolean?, upgrades: { [string]: number }?, petsShown: { string }? }"),
+		-- M3-FC-1: upgrades and petsShown join the public keys (Schema.PUBLIC, M3-FC-2).
 		-- c2s, STUDIO ONLY (ignored unless RunService:IsStudio()); json <= 1 KB; stored in TestHooks.reports[name].
 		-- studioOnly (M2-02 N3): not created on a live server, so nothing queues on a remote nobody listens to.
 		TestReport = { kind = "event", dir = "c2s", payload = "{ name: string, json: string }", studioOnly = true },
 		-- c2s. Each 0..1, rounded to 0.05 by the server; one mutate (M2-09 handles it).
-		Settings = c2s("{ music: number, effects: number }", 2, "M2-09"),
+		Settings = c2s("{ music: number?, effects: number?, shake: boolean?, reducedMotion: boolean? } (each optional, at least one; the rest keep their saved value)", 2, "M2-09"),
 		-- s2c to owner: a toast the server decides. kind from Ids.NOTICES; n = the number it shows, if any.
 		Notice = s2c("{ kind: string, n: number? }", "any system"),
 	},
 } :: { [string]: { [string]: Spec } }
 
-Net.FAMILY_COUNT = 13
+Net.FAMILY_COUNT = 14
 
 local CLASS = { event = "RemoteEvent", unreliable = "UnreliableRemoteEvent", ["function"] = "RemoteFunction" }
 

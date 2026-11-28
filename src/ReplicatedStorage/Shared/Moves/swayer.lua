@@ -155,16 +155,80 @@ function W.build(geo)
 
 	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
 
+	-- M3-F2-1 walk (spec section 2): a slither. The body swings in an S (p.x +-0.02, r.y +-8 just behind it), bobs twice a cycle
+	-- (0.01 H); the upper body leans side to side 0.12 of a cycle later (r.z +-7, r.x -4), the head counters (r.y -+6), the fins swing +-10.
+	S.walk = {
+		length = 1.0, loop = true, blendIn = 0.2,
+		keys = Lib.expand(Lib.cycle(12, function(ph)
+			local sn, cs, bob, lag = Lib.sin(ph, 1), Lib.cos(ph, 1), Lib.bob2(ph), Lib.sin(ph, 1, 0.12)
+			return {
+				Body = { p = { 0.02 * sn, 0.01 * bob, 0 }, r = { 0, 8 * Lib.sin(ph, 1, 0.06), 0 } },
+				Upper = { r = { -4, 0, 7 * lag } },
+				Head = { r = { 0, -6 * lag, 0 } },
+				FistL = { r = { 10 * cs, 0, 0 } },
+				FistR = { r = { -10 * cs, 0, 0 } },
+			}
+		end), geo, NEST),
+	}
+
+	-- M3-F3-1 pad extras: overlays on the half idle, each ending in rest (spec section 3).
+	do
+		S.pad1 = {
+			length = 2.4,
+			keys = Lib.expand(sorted(Lib.lookKeys({ "Head" }, function(h)
+				return { Upper = { r = { 0, 0, h / 35 * 6 } } }
+			end)), geo, NEST),
+		}
+		S.pad2 = {
+			length = 1.4,
+			keys = Lib.expand(sorted({
+				K(0, "Quad", { Upper = rest() }),
+				K(0.5, "Sine", { Upper = { r = { 20, 0, 0 }, s = 1.04 } }),
+				K(0.9, "Sine", { Upper = { r = { 20, 0, 0 }, s = 1.04 } }),
+				K(1.4, "Back", { Upper = rest() }),
+			}), geo, NEST),
+		}
+		S.pad3 = {
+			length = 1.4,
+			keys = Lib.expand(sorted({
+				K(0, "Quad", { Body = rest(), Upper = rest() }),
+				K(0.3, "Quad", { Body = { s = { 1.08, 0.9, 1.08 } }, Upper = rest() }),
+				K(0.6, "Quad", { Body = rest(), Upper = { p = { 0, 0.1, 0 } } }),
+				K(1.0, "Back", { Body = rest(), Upper = rest() }),
+				K(1.4, "Quad", { Body = rest(), Upper = rest() }),
+			}), geo, NEST),
+		}
+		do
+			local keys = { K(0, "Quad", { Upper = rest(), Head = rest() }) }
+			for i = 0, 5 do
+				local sg = (i % 2 == 0) and 1 or -1
+				table.insert(keys, K(0.2 + i * 0.4, "Sine", { Upper = { r = { 0, 0, 14 * sg } }, Head = { r = { 0, 0, -10 * sg } } }))
+			end
+			table.insert(keys, K(2.6, "Back", { Upper = rest(), Head = rest() }))
+			S.pad4 = { length = 2.6, keys = Lib.expand(sorted(keys), geo, NEST) }
+		end
+		S.notice = { length = 1.7, keys = Lib.expand(sorted(Lib.noticeKeys({ "Head" }, { Upper = rest() })), geo, NEST) }
+		do
+			local keys = Lib.roarKeys()
+			for _, t in ipairs({ 0, 0.1, 0.3, 0.45, 0.5 }) do
+				local reared = t >= 0.1 and t <= 0.45
+				table.insert(keys, K(t, t == 0.5 and "Back" or "Quad", { Upper = reared and { r = { 20, 0, 0 } } or rest() }))
+			end
+			S.enrageRoar = { length = 0.5, keys = Lib.expand(sorted(keys), geo, NEST) }
+		end
+		S.cheer = S.gloat
+	end
+
 	do
 		local k = W.strike(geo, 0.15, 0.45)
-		S.attack = { length = 0.45, impactAt = 0.21, keys = k }
+		S.attack = { length = 0.45, impactAt = 0.21, strike = "Head", keys = k }
 	end
 	do
 		local k = W.strike(geo, 0.2, 0.65)
 		for _, key in ipairs(Lib.expand(gloatKeys(0.65), geo, NEST)) do
 			table.insert(k, key)
 		end
-		S.lastHeart = { length = 1.0, impactAt = 0.26, keys = sorted(k) }
+		S.lastHeart = { length = 1.0, impactAt = 0.26, strike = "Head", keys = sorted(k) }
 	end
 
 	-- Defeat, 0.8 s: wobbles, fins drop, flops onto its back (lifted by `lie`; the upper body curls forward, which is up

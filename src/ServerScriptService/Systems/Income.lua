@@ -4,15 +4,19 @@
 -- settled). The cash on its pad at server time `now`, in whole seconds (TEAM CALL M1-11e) and capped at two hours of
 -- its income (brief 8):
 --     rate   = Config.Zones.INCOME[creatureId] x LEVEL_MULT(level) x REBIRTH_MULT(rebirths) x (2 with 2x Cash)
---     secs   = clamp(floor(now - padStamp), 0, PAD_CAP_S)      (a stamp from the future counts 0: M2-02 N7)
---     onPad  = max(padCash, min(padCash + rate x secs, rate x PAD_CAP_S))
+--     secs   = clamp(floor(now - padStamp), 0, cap)            (a stamp from the future counts 0: M2-02 N7)
+--     onPad  = max(padCash, min(padCash + rate x secs, rate x cap))
+--     cap    = the owner's Boosts padCap (M3-F6-1: Config.Base.PAD_CAP_S + Pad Vault track + pet_vault, 2 h .. 10 h);
+--              callers may pass it, else it is the owner's found from the boss uid ("<userId>-<n>", Session.newUid).
 -- Settling writes onPad into padCash and moves padStamp on by secs (or to now when the pad is full, so it stopped
--- filling at the cap). The multipliers apply to the whole unsettled stretch when it settles (M2-02 N5, design).
+-- filling at the cap). The multipliers apply to the whole unsettled stretch when it settles (M2-02 N5), EXCEPT that
+-- anything raising income or padCap settles every pad at the old values first: Training's cash/vault buys, and a pass
+-- bought or flipped (M3-06 SF2, TEAM CALL M3-06-SF2: Income.settleAt through Boosts.refresh's settle).
 -- A boss its owner is carrying (picked up, origin "spot") earns nothing while carried: its rate is 0.
 -- Collect: the owner's root within COLLECT_RANGE of the cash pad (server-side test each Heartbeat): one mutate settles
 -- that pad and moves its padCash to cash (Session.ops.addCash, earned). Sends Base.Collected; the first collect > 0
 -- marks the funnel's FirstCashCollected.
--- For other systems (Offline M2-14, Steal M2-15, Rebirth M2-14): Income.mult, Income.rate, Income.settleOp (pure, on a
+-- For other systems (Offline M2-14, Rebirth M2-14): Income.mult, Income.rate, Income.settleOp (pure, on a
 -- profile table inside their own mutate), Income.onPad.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -25,21 +29,30 @@ local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
 local Bag = require(script.Parent.Bag)
 local Funnel = require(script.Parent.Funnel)
+local Boosts = require(script.Parent.Boosts) -- M3-FC-1: income (Cash Boost track, pet_cash = the 2x Cash pass)
 
 local Income = {}
 
 -- Studs above the cash pad's top the root may be and still collect (a jump onto the pad counts).
 local PAD_HEIGHT = 8
 
-Income.stats = { collects = {} :: { any } }
+Income.stats = { collects = {} :: { any }, settles = {} :: { any } }
 
--- Cash a second of one boss at a level, before the player's multipliers (M1 name).
-function Income.perSecond(creatureId: string, level: number): number
+-- M4-F10-1: a boss variant's income factor (a Titan: Config.Events.TITAN.INCOME_MULT, D 6.1); 1 for an ordinary boss.
+function Income.variantMult(variant: string?): number
+	if variant == "titan" then
+		return Config.Events.TITAN.INCOME_MULT
+	end
+	return 1
+end
+
+-- Cash a second of one boss at a level, before the player's multipliers (M1 name). variant: the saved boss's (M4-F10-1).
+function Income.perSecond(creatureId: string, level: number, variant: string?): number
 	local base = Config.Zones.INCOME[creatureId]
 	if typeof(base) ~= "number" then
 		return 0
 	end
-	return base * Config.Income.LEVEL_MULT(level)
+	return base * Config.Income.LEVEL_MULT(level) * Income.variantMult(variant)
 end
 
 -- The rebirth multiplier for a rebirth count (Config.Rebirth.INCOME_MULT wins when M2-14 sets one).
@@ -51,12 +64,12 @@ function Income.rebirthMult(rebirths: number): number
 	return Config.Income.REBIRTH_MULT(rebirths)
 end
 
--- The player's multiplier on every boss: rebirth x 2x Cash (from the pass cache; never yields).
+-- The player's multiplier on every boss: rebirth x Boosts income (Cash Boost track x pet_cash, which is the 2x Cash
+-- pass: Boosts counts it, this module no longer checks the pass). Never yields.
 function Income.mult(player: Player?, p: any?): number
 	local prof = p or (player and Session.get(player))
 	local n = if prof and typeof(prof.rebirths) == "number" then prof.rebirths else 0
-	local pass = player ~= nil and Bag.owns(player, Config.Income.CASH_PASS)
-	return Income.rebirthMult(n) * (if pass then Config.Income.CASH_PASS_MULT else 1)
+	return Income.rebirthMult(n) * (if player ~= nil then Boosts.get(player, "income") else 1)
 end
 
 -- Is this boss on its owner's head (picked up)? Reads the profile's runtime carry.
@@ -70,22 +83,40 @@ function Income.rate(p: any, boss: any, mult: number): number
 	if carried(p, boss) then
 		return 0
 	end
-	return Income.perSecond(boss.creatureId, boss.level) * mult
+	return Income.perSecond(boss.creatureId, boss.level, boss.variant) * mult
 end
 
--- Whole seconds the pad has filled for, capped. Pure.
-function Income.secondsOn(stamp: number, now: number): number
-	return math.clamp(math.floor(now - stamp), 0, Config.Base.PAD_CAP_S)
+-- M3-F6-1: a player's pad cap in seconds (Boosts padCap: the Pad Vault track and pet_vault). Never yields.
+function Income.capSeconds(player: Player?): number
+	if player ~= nil then
+		return Boosts.get(player, "padCap")
+	end
+	return Config.Base.PAD_CAP_S
+end
+
+-- The cap of a boss's owner when the caller did not pass one: the owner is the user id in the uid (every boss uid is
+-- Session.newUid's "<userId>-<n>"); an owner not in this server (or a uid of another shape) gets the base cap.
+local function ownerCap(boss: any): number
+	local uid = boss and boss.uid
+	local id = if typeof(uid) == "string" then tonumber(string.match(uid, "^(%-?%d+)%-%d+$")) else nil
+	return Income.capSeconds(if id then Players:GetPlayerByUserId(id) else nil)
+end
+
+-- Whole seconds the pad has filled for, capped (cap: seconds, default the base cap). Pure.
+function Income.secondsOn(stamp: number, now: number, cap: number?): number
+	return math.clamp(math.floor(now - stamp), 0, cap or Config.Base.PAD_CAP_S)
 end
 
 -- Settles one boss's pad in place (pure on the table; call inside a mutate). Returns the cash now on the pad.
-function Income.settleOp(p: any, boss: any, now: number, mult: number): number
+-- capS: the owner's pad cap in seconds (Income.capSeconds); nil = found from the boss uid.
+function Income.settleOp(p: any, boss: any, now: number, mult: number, capS: number?): number
 	if now <= boss.padStamp then
 		return boss.padCash
 	end
-	local secs = Income.secondsOn(boss.padStamp, now)
+	local capSecs = capS or ownerCap(boss)
+	local secs = Income.secondsOn(boss.padStamp, now, capSecs)
 	local rate = Income.rate(p, boss, mult)
-	local cap = rate * Config.Base.PAD_CAP_S
+	local cap = rate * capSecs
 	local full = boss.padCash + rate * secs
 	if full >= cap then
 		boss.padCash = math.max(boss.padCash, cap)
@@ -97,23 +128,45 @@ function Income.settleOp(p: any, boss: any, now: number, mult: number): number
 	return boss.padCash
 end
 
+-- M3-06 SF2: settles every placed pad of the player at OLD boost values (old = the previous published Boosts values,
+-- { income, padCap, ... }), in one mutate, before a pass's new income or cap applies. Never yields.
+function Income.settleAt(player: Player, old: { [string]: number })
+	local p = Session.get(player)
+	if not p or typeof(old.income) ~= "number" or typeof(old.padCap) ~= "number" then
+		return
+	end
+	local now = Zones.now()
+	local mult = Income.rebirthMult(if typeof(p.rebirths) == "number" then p.rebirths else 0) * old.income
+	local cap = old.padCap
+	local ok = Session.mutate(player, function(q: any)
+		for _, b in ipairs(q.bosses) do
+			Income.settleOp(q, b, now, mult, cap)
+		end
+	end)
+	table.insert(Income.stats.settles, { userId = player.UserId, at = now, mult = mult, cap = cap, ok = ok })
+	if #Income.stats.settles > 50 then
+		table.remove(Income.stats.settles, 1)
+	end
+end
+Boosts.setSettle(Income.settleAt)
+
 -- Cash on a boss's pad now, without changing anything. onPad(p, boss, now, mult); the M1 form onPad(spotView, now?)
 -- (a `spots` view entry { uid, creatureId, level, stamp }, as M1's checks call it) is still answered, for that boss
 -- found in its owner's profile, at multiplier 1.
-function Income.onPad(p: any, boss: any, now: number?, mult: number?): number
+function Income.onPad(p: any, boss: any, now: number?, mult: number?, capS: number?): number
 	if boss == nil or type(boss) == "number" then
 		local view = p
 		if type(view) ~= "table" then
 			return 0
 		end
 		local t = (boss :: number?) or Zones.now()
-		local entry = { uid = view.uid, creatureId = view.creatureId, level = view.level, padCash = view.padCash or 0, padStamp = view.stamp or view.padStamp or t }
+		local entry = { uid = view.uid, creatureId = view.creatureId, level = view.level, padCash = view.padCash or 0, padStamp = view.stamp or view.padStamp or t, variant = view.variant }
 		return Income.settleOp(nil, entry, t, 1)
 	end
 	now = now or Zones.now()
 	mult = mult or 1
-	local copy = { uid = boss.uid, creatureId = boss.creatureId, level = boss.level, padCash = boss.padCash, padStamp = boss.padStamp }
-	return Income.settleOp(p, copy, now, mult)
+	local copy = { uid = boss.uid, creatureId = boss.creatureId, level = boss.level, padCash = boss.padCash, padStamp = boss.padStamp, variant = boss.variant }
+	return Income.settleOp(p, copy, now, mult, capS)
 end
 
 local function bossAt(p: any, spotIndex: number): any

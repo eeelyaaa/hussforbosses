@@ -82,3 +82,131 @@ Server size (Maximum Visitor Count) set to 8 on place 139279056607944, read back
 | Mesh | z4_t4_atlas.fbx | Body 121945055273244, Head 116859351158815, FistL 72856501334740, FistR 87415690784851 | `creatures.z4_t4.groups` |
 | Mesh | z5_t5_atlas.fbx | Body 105363820205535, Head 73984879618041, FistL 127795680987940, FistR 75544402492491, TailA 81054688719818, TailB 91636845515290 | `creatures.z5_t5.groups` |
 | Mesh | z6_t6_atlas.fbx | Body 80783494035999, Head 118805192049060, FistL 87353624750499, FistR 120847069623083, Sig 104123716997259 | `creatures.z6_t6.groups` |
+
+## M3-35 icons and portraits (main session, 2026-11-26)
+| Kind | Source | Asset id | Skin key | Uploaded | Checked |
+|---|---|---|---|---|---|
+| Image | `assets-src/icons/...` (HFB icon autoPunch) | 138194846781544 (decal 127619644097214) | `Icons.autoPunch` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon bagPanel) | 104421072154107 (decal 128954154404001) | `Icons.bagPanel` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon bossBeaten) | 105282164389938 (decal 76149615167984) | `Icons.bossBeaten` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cash) | 126151825903225 (decal 134833070251151) | `Icons.cash` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cash2x) | 88019184782182 (decal 109954504651287) | `Icons.cash2x` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cashPackHuge) | 138001964813033 (decal 96277097220129) | `Icons.cashPackHuge` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cashPackLarge) | 138053984030623 (decal 115153435527620) | `Icons.cashPackLarge` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cashPackMedium) | 105323927285557 (decal 100599149918435) | `Icons.cashPackMedium` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon cashPackSmall) | 117149089084348 (decal 82612026321462) | `Icons.cashPackSmall` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon deliveryCrate) | 123310103253095 (decal 131935866922463) | `Icons.deliveryCrate` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon done) | 138349905212979 (decal 123426759952850) | `Icons.done` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon effects) | 140238127360913 (decal 105790925022621) | `Icons.effects` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon extraSpots) | 133354880442454 (decal 108083229080885) | `Icons.extraSpots` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon fastCarry) | 98348462521276 (decal 140256022454794) | `Icons.fastCarry` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon firstArrow) | 100307652968977 (decal 96259368473865) | `Icons.firstArrow` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon grab) | 75424280607118 (decal 97083116735217) | `Icons.grab` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon hazard) | 101042558997044 (decal 134206549188537) | `Icons.hazard` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon heart) | 119057200600744 (decal 104611876016763) | `Icons.heart` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon heartLost) | 108800188745526 (decal 111268545987814) | `Icons.heartLost` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon hussGlove) | 118747318102429 (decal 70845457254514) | `Icons.hussGlove` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon instantShield) | 87972976499165 (decal 102650281082490) | `Icons.instantShield` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon ironGrip) | 108985595336674 (decal 121246717714650) | `Icons.ironGrip` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon lockShield) | 121536416738414 (decal 90076440425378) | `Icons.lockShield` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon locked) | 74986762936208 (decal 138651549865728) | `Icons.locked` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon longLock) | 94154770168559 (decal 119239230161954) | `Icons.longLock` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon luckySpin) | 99361683185175 (decal 97826149426937) | `Icons.luckySpin` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon music) | 134157430540930 (decal 111067999987983) | `Icons.music` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon nearImpossible) | 79487562487117 (decal 107539471589324) | `Icons.nearImpossible` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon offlineEarnings) | 121966438590143 (decal 136025903568365) | `Icons.offlineEarnings` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon perfectAutoPunch) | 104250534482294 (decal 123160282239083) | `Icons.perfectAutoPunch` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon pickUp) | 107472873534686 (decal 85711958742715) | `Icons.pickUp` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon place) | 94275799823338 (decal 109026476983396) | `Icons.place` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon pointerArrow) | 138024492390632 (decal 114754747145351) | `Icons.pointerArrow` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ1T1) | 126143243315634 (decal 127865588400296) | `Icons.portraitZ1T1` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ2T2) | 88124053544007 (decal 103890037041722) | `Icons.portraitZ2T2` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ3T3) | 87170047847650 (decal 79843920168030) | `Icons.portraitZ3T3` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ4T4) | 85681916312676 (decal 77634778251134) | `Icons.portraitZ4T4` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ5T5) | 137706149120103 (decal 139551023693698) | `Icons.portraitZ5T5` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/renders/...` (HFB Portrait portraitZ6T6) | 72871339135327 (decal 95082311844067) | `Icons.portraitZ6T6` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon power) | 82071932816615 (decal 102400689865724) | `Icons.power` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon power2x) | 130777104391363 (decal 133392592669726) | `Icons.power2x` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon punchSpeed) | 104952071993793 (decal 132667889958048) | `Icons.punchSpeed` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon punchStrength) | 125546664966908 (decal 83994376789288) | `Icons.punchStrength` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon quickHands) | 129143425359631 (decal 72618577180415) | `Icons.quickHands` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon rebirth) | 139930723470300 (decal 74629865484522) | `Icons.rebirth` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon rebirthStar) | 135891431610914 (decal 133684287160756) | `Icons.rebirthStar` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon run) | 71249295797054 (decal 87294550319504) | `Icons.run` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon settings) | 124286286375967 (decal 88815944164865) | `Icons.settings` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon shield) | 127995858536970 (decal 125005324983962) | `Icons.shield` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon shieldBreaker) | 130014557210647 (decal 121269712365234) | `Icons.shieldBreaker` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon shieldBroken) | 77903073898222 (decal 99359463640619) | `Icons.shieldBroken` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon shieldDown) | 89742623437213 (decal 131031333522873) | `Icons.shieldDown` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon shop) | 116721983549020 (decal 92008284459698) | `Icons.shop` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon spin1) | 134991103228967 (decal 110244688509632) | `Icons.spin1` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon spin10) | 118178266570645 (decal 118795745908623) | `Icons.spin10` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon spin3) | 104906166296444 (decal 135009549067154) | `Icons.spin3` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon spinTicket) | 96504042106611 (decal 76534684111472) | `Icons.spinTicket` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon starterPack) | 139800779542807 (decal 86357891870471) | `Icons.starterPack` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon steal) | 125367290981656 (decal 90472119456278) | `Icons.steal` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon stealAlert) | 134951521241021 (decal 123419923806664) | `Icons.stealAlert` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon swap) | 95490131328337 (decal 140691434862582) | `Icons.swap` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon timer) | 90427216800712 (decal 92226771675620) | `Icons.timer` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon upgrade) | 136198210679466 (decal 132954126371388) | `Icons.upgrade` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone1) | 76894666508647 (decal 107058467172865) | `Icons.zone1` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone2) | 127703203806453 (decal 106700014748400) | `Icons.zone2` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone3) | 94282983023579 (decal 98936813418901) | `Icons.zone3` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone4) | 80652271733611 (decal 72550071117741) | `Icons.zone4` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone5) | 84739132931779 (decal 106963222334154) | `Icons.zone5` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/...` (HFB icon zone6) | 109110102742892 (decal 87518133795512) | `Icons.zone6` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/sell.png` (HFB icon sell) | PENDING (decal 90875514344468; first upload silently missing, re-uploaded) | `Icons.sell` (0 until resolved) | main session, 2026-11-26 | image id to read at the next Studio turn |
+
+Dashboard: the 19 pass/product icons (`assets-src/icons/dashboard/*.png`, 512 px) set on each pass and developer product page (Basic Settings, Change image, Save), 2026-11-26; prices and managed pricing unchanged; thumbnails pending moderation.
+
+## Unused since M3-F8, no stealing (tech-lead, 2026-11-27)
+Still uploaded and owned by the group; no code or skin references them any more (`requirements/m3-no-stealing.md`).
+Nothing is deleted; reuse or archive is the manager's call.
+- Shop items, still ON SALE until the manager takes them off (`manager-todo.md`): passes Long Lock 2100348165, Quick
+  Hands 2101224215, Iron Grip 2101823523; products Instant Shield 3736424920, Shield Breaker 3736425030 (the two product
+  ids stay in `Config.Shop.RETIRED_PRODUCT_IDS` so a late receipt is answered).
+- Icons (M3-35 uploads, image ids): steal 125367290981656, lockShield 121536416738414, shield 127995858536970,
+  shieldDown 89742623437213, shieldBroken 77903073898222, stealAlert 134951521241021, longLock 94154770168559,
+  quickHands 129143425359631, ironGrip 108985595336674, instantShield 87972976499165, shieldBreaker 130014557210647.
+  The three pass icons and two product icons are also set on their dashboard items.
+- Animation: StealLift R15 98967342912981, R6 112279758563479 (MS-B1 / M2-23).
+
+## M3-F9-3 pet models (main session, 2026-11-28) — see `verification/m3-f9-pet-import.md` for the id table
+7 pets, 25 meshes, 7 atlas copies, imported under the group into `ServerStorage.PetScratch`. To wire into `Skins/*/Models.lua` pet rows by M3-F9-5.
+
+## Pets: meshes and textures (M3-F9-3 import, 2026-11-28; recorded at M4 integration from Skins/brickbrawl/Models.lua)
+Imported through Studio by the manager's account: **owned by the user 28683760, not the group** (checks/Assets.lua, 2026-11-28). They load; re-upload under the group is open (manager-todo).
+| Pet | Group / texture | Asset id |
+|---|---|---|
+| pet_power | Body | 83900062237181 |
+| pet_power | Head | 81555873851374 |
+| pet_power | FistL | 126418237717738 |
+| pet_power | FistR | 133062544417882 |
+| pet_power | textureId | 110221857072688 |
+| pet_cash | Body | 87262301729968 |
+| pet_cash | Head | 115980511955986 |
+| pet_cash | WingL | 120256733943318 |
+| pet_cash | WingR | 75492084214465 |
+| pet_cash | textureId | 126367386882295 |
+| pet_zoom | Body | 132643929359479 |
+| pet_zoom | Head | 90286052640387 |
+| pet_zoom | Sig | 82927700775504 |
+| pet_zoom | SigFlame | 109583608307031 |
+| pet_zoom | textureId | 82677085445930 |
+| pet_brawler | Body | 123802319162478 |
+| pet_brawler | Head | 110336607731639 |
+| pet_brawler | FistL | 81029143070633 |
+| pet_brawler | FistR | 107855578339173 |
+| pet_brawler | textureId | 81191028060902 |
+| pet_guard | Body | 103025947236096 |
+| pet_guard | Head | 87385762018804 |
+| pet_guard | Sig | 118536482003718 |
+| pet_guard | textureId | 105246990030462 |
+| pet_focus | Body | 113916653140794 |
+| pet_focus | Head | 131446435277638 |
+| pet_focus | Sig | 85921863847787 |
+| pet_focus | textureId | 107058375766290 |
+| pet_vault | Body | 84116227671432 |
+| pet_vault | Head | 101457264987030 |
+| pet_vault | Sig | 81295943938305 |
+| pet_vault | textureId | 100991053607070 |

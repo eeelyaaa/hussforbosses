@@ -19,8 +19,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
+local Ids = require(Shared.Ids)
 local Session = require(script.Parent.Parent.Data.Session)
 local Funnel = require(script.Parent.Funnel)
+local Boosts = require(script.Parent.Boosts) -- M3-FC-1: power (mult track, pet_power = the 2x Power pass)
 
 local Bag = {}
 
@@ -165,22 +167,31 @@ local function rebirthMult(p: any): number
 	return 1 + n -- brief system 12: bag Power x(1 + rebirths)
 end
 
--- The multiplier on every bag punch: rebirth x 2x Power pass (brief system 2's formula).
+-- The multiplier on every bag punch: rebirth x Boosts power (the Strength Multiplier track x pet_power, which is the
+-- 2x Power pass: Boosts counts it, this module no longer checks the pass; m3-feedback-contract.md section 4).
 function Bag.mult(player: Player): number
 	local p = Session.get(player)
-	return rebirthMult(p) * (if Bag.owns(player, "pass_2x_power") then 2 else 1)
+	return rebirthMult(p) * Boosts.get(player, "power")
 end
 
--- Value of punch n (1..3) of a burst on the bag (an untimed tap is n = 1).
+-- Value of huss n (1..hussies) of a release on the bag (M3-03, m3-contract.md B): Config.Punch.HUSS_VALUE[grade] x
+-- Strength value x Bag.mult, BIG_MULT on beat 3 only (one 1; two 2 + 2; three 2 + 2 + 4). The M2 grades
+-- (good/perfect/untimed) still price through GRADE_VALUE for the checks M3-07 has not moved yet (retiring).
 function Bag.value(player: Player, grade: string, n: number): number
 	local p = Session.get(player)
 	local level = if p then p.strengthLevel else Config.Bag.DEFAULT_STRENGTH
-	local gv = Config.Punch.GRADE_VALUE[grade] or 0
+	local gv = Config.Punch.HUSS_VALUE[grade] or Config.Punch.GRADE_VALUE[grade] or 0
 	return Config.Bag.STRENGTH_VALUE(level) * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Bag.mult(player)
 end
 
+-- The value of every huss of a release (one value per huss: 1, 2 or 3 entries; an M2 grade gives three).
 function Bag.gains(player: Player, grade: string): { number }
-	return { Bag.value(player, grade, 1), Bag.value(player, grade, 2), Bag.value(player, grade, 3) }
+	local n = Config.Punch.HUSSIES[grade] or 3
+	local out = {}
+	for i = 1, n do
+		out[i] = Bag.value(player, grade, i)
+	end
+	return out
 end
 
 -- Applies one bag punch; returns the value added. Power only rises (brief 3): nothing in this module lowers it.
@@ -257,9 +268,8 @@ local function buy(player: Player, which: string)
 	if not p or root(player) == nil then
 		return Bag.result(player, action, false, "state")
 	end
-	if not Bag.nearOwnPad(player) then
-		return Bag.result(player, action, false, "place")
-	end
+	-- No pad rule (TEAM CALL in build-state.md "Fix-up list", 2026-11-28): Strength and Speed are bought from the
+	-- Upgrades screen anywhere. Cash, cap and Net's rate limit still decide.
 	local level = (p :: any)[which] :: number
 	local cost = if which == "strengthLevel" then Config.Bag.nextStrengthCost(level) else Config.Bag.nextSpeedCost(level)
 	if not cost then
@@ -307,8 +317,8 @@ function Bag.isOnPad(player: Player): boolean
 end
 
 local function firstBossPower(): number
-	local def = Config.Zones.PADS.z1_fixed
-	return Config.Zones.POWER[(def and def.creatureId) or "z1_t1"] or 25
+	-- the zone 1 anchor roamer is always the zone's Common (Systems/Roam); the pads are retired
+	return Config.Zones.POWER[Ids.creature(1, 1)] or 25
 end
 
 local function checkPowerMilestone(player: Player)

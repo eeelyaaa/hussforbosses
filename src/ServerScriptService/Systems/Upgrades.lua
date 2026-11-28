@@ -1,9 +1,9 @@
 --!strict
 -- Systems/Upgrades: boss upgrades to level 20 (brief system 9; m2-contract.md C "Boss.Upgrade" with [M2-02 M5]).
 --   Income at level L = base x (1 + 0.25 x (L - 1)); cost from L to L + 1 = round(30 x base x 1.3 ^ (L - 1)); cap 20.
--- The level belongs to that copy (uid) and travels with it (moves, swaps, steals, the crate).
+-- The level belongs to that copy (uid) and travels with it (moves, swaps, the crate).
 -- c2s Boss.Upgrade { uid }: the uid is on one of the caller's spots (not on the caller's head), the caller within
--- PLACE_RANGE of that spot, not locked by a steal, level < 20, cash >= the server's cost. One mutate: the pad is
+-- PLACE_RANGE of that spot, level < 20, cash >= the server's cost. One mutate: the pad is
 -- settled at the old level first (the new rate counts from now), then the cost is spent (earned cash first, the
 -- bought-cash rule) and the level goes up. s2c Boss.Result { uid, ok, reason, level, nextCost }.
 -- Funnel FirstBossUpgraded on the first accepted upgrade.
@@ -43,7 +43,7 @@ local function answer(player: Player, uid: string, reason: string?, level: numbe
 	return reason
 end
 
--- Returns nil on success or the refusal reason ('state'|'notYours'|'range'|'locked'|'cap'|'cash').
+-- Returns nil on success or the refusal reason ('state'|'notYours'|'range'|'cap'|'cash').
 function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	if not Net.isShortString(uid, 40) then
 		Upgrades.stats.refused.bad = (Upgrades.stats.refused.bad or 0) + 1
@@ -68,9 +68,6 @@ function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	end
 	if p.carry and p.carry.uid == uid then
 		return answer(player, uid, "state", boss.level)
-	end
-	if Base.isLocked(uid) then
-		return answer(player, uid, "locked", boss.level)
 	end
 	local part = Base.spotPart(plot, boss.spot)
 	local r = Bag.root(player)

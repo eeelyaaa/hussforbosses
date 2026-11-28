@@ -9,7 +9,7 @@
 -- floored to whole cash. Shown (Offline.Summary) only when away >= MIN_AWAY_S and the total > 0.
 -- Offline.Collect {} (only while a summary is pending, once): ONE mutate settles each listed boss's pad and moves
 -- min(earned, padCash) from that pad to cash (earned cash). A boss no longer on the same spot (sold, picked up and
--- placed elsewhere, stolen, rebirth) pays 0, and a pad already walked over pays only what is left on it, so the
+-- placed elsewhere, rebirth) pays 0, and a pad already walked over pays only what is left on it, so the
 -- summary can never pay on top of the pads. Auto Punch and Power never run offline (nothing here touches them).
 --
 -- API: Offline.compute(player) -> summary?   Offline.pending(player) -> summary?   Offline.collect(player) -> number?

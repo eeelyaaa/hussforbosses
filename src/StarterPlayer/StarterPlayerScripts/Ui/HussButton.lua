@@ -1,24 +1,22 @@
 --!nonstrict
--- Ui/HussButton: the round Huss button, its timing ring and hit band, the impact star, the GOOD/PERFECT pop and the three pips.
--- A view: plain values in, nothing read from the network or the clock (m1-contract.md section I).
---   setMode("bag"|"fight"|"start"|"hidden")   setRing(progress|nil)   landed(grade)   missed()   pressed(bool)
---   landed("perfect") floats PERFECT up above the button (M2-08, manager P3); landed("good") keeps the small GOOD pop;
---   landed("untimed") is the small pop of a single untimed punch: a short star and a squash, no word (m2-contract B2).
+-- Ui/HussButton: the round Huss button, the hold bar beside it (Ui/HussBar), the impact star, the PERFECT float and the three pips.
+-- A view: plain values in, nothing read from the network (m1-contract.md section I; m3-contract.md section I).
+--   setMode("bag"|"fight"|"start"|"hidden")   landed("one"|"two"|"three")   missed()   pressed(bool)   setSpent(bool)
+--   holdStart(startAt, zone)  holdEnd(grade, how)  setZone(zone)  cancelHold()   the bar (HussBar): fills once, linearly, to zone.barEnd
+--   setHoldHint(bool)   the press-and-hold glyph (an icon, no words) pulsing on the face until the first two- or three-huss release
+--   landed("three") floats PERFECT up above the button (M2-08, manager P3); landed("two") is a two-hit pop (the star twice, at the burst's
+--   first two beats); landed("one") is the small pop of a single huss: a short star and a squash, no word. The M2 names still work:
+--   "perfect" = three, "good" = two, "untimed" = one. setRing is retired (M3-05): a no-op until the old controller is gone.
 --   pips(n)   clearPips()   onTap(fn)
--- Style guide 6, "The Huss button, timing ring and pips". The button is 120 design px, never under 96 px on screen
--- (the diameter grows when the scale is small). All sizes come from Tokens.ui.
---
--- How the ring is drawn (TEAM CALL, gui-designer): three transparent round Frames, each a UIStroke (strokes sit outside the
--- frame): ink (2 px, inner line), white (6 px, the ring), ink (2 px, outer line). setRing resizes the three; no image and no
--- rotation, so it is sharp at every scale. The white ring's OUTER edge is the ring's size: 1.6 x the button at progress 0,
--- Tokens.ui.ringLandScale x the button at progress 1 (centre of the hit band). The band is a round frame whose stroke is
--- bandThickPx thick, starting at the button's outline.
---
--- Taps fire on the touch or click going DOWN (the grade is judged at the tap, not the release): TEAM CALL.
+-- The button is 120 design px, never under 96 px on screen (the diameter grows when the scale is small). All sizes come from Tokens.ui.
+-- The ring and the yellow hit band are gone: the bar is the timing UI. The button does not move (Hud places it with the band's radius).
+-- Taps fire on the touch or click going DOWN: TEAM CALL.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
+local HussBar = require(script.Parent.HussBar)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
 
 local HussButton = {}
@@ -40,18 +38,8 @@ local function round(parent: Instance, name: string, z: number): Frame
 	return f
 end
 
-local function ringFrame(parent: Instance, name: string, color: Color3, thick: number, z: number)
-	local f = round(parent, name, z)
-	f.BackgroundTransparency = 1
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thick
-	stroke.Parent = f
-	return f, stroke
-end
-
 local function hussPx(): number
-	return math.max(U.hussButtonPx, Kit.minDesign(U.hussButtonMinPx))
+	return Kit.hussDiameter()
 end
 
 local function paintFace()
@@ -68,25 +56,6 @@ local function paintFace()
 	S.face.Position = UDim2.new(0.5, 0, 0.5, S.pressed and U.pressedDropPx or 0)
 end
 
-local function drawRing()
-	local mode = S.mode
-	local live = mode == "bag" or mode == "fight"
-	S.band.Visible = live
-	local show = live and S.progress ~= nil
-	S.ringIn.Visible, S.ringW.Visible, S.ringOut.Visible = show, show, show
-	if not show then
-		return
-	end
-	local p = math.clamp(S.progress, 0, 1)
-	local sc = U.ringStartScale + (U.ringLandScale - U.ringStartScale) * p
-	local outer = S.H * sc
-	local white = outer - 2 * U.ringThickPx
-	S.ringOut.Size = UDim2.fromOffset(outer, outer)
-	S.ringW.Size = UDim2.fromOffset(white, white)
-	S.ringIn.Size = UDim2.fromOffset(white - 2 * U.ringLineOutlinePx, white - 2 * U.ringLineOutlinePx)
-	S.ringWStroke.Color = S.missed and C.disabledGrey or C.white
-end
-
 local function layout()
 	local H = hussPx()
 	S.H = H
@@ -96,7 +65,6 @@ local function layout()
 	S.face.Size = UDim2.fromOffset(faceD, faceD)
 	S.lip.Size = UDim2.fromOffset(faceD, faceD)
 	S.lip.Position = UDim2.new(0.5, 0, 0.5, U.hussLipPx)
-	S.band.Size = UDim2.fromOffset(H, H)
 	S.hit.Size = UDim2.fromOffset(H, H)
 	local a = H
 	S.starHolder.Size = UDim2.fromOffset(a, a)
@@ -110,7 +78,9 @@ local function layout()
 	S.pipFrame.Position = UDim2.new(0.5, 0, 0.5, -bandTop)
 	S.floatBase = bandTop + U.pipPx + 4 -- where a floating grade word starts (just above the pips)
 	S.popLabel.Position = UDim2.new(0.5, 0, 0.5, -S.floatBase)
-	drawRing()
+	HussBar.layout(H)
+	S.glyph.Size = UDim2.fromOffset(U.holdGlyphPx, U.holdGlyphPx)
+	S.glyph.Position = UDim2.new(0.5, 0, 0.5, math.floor(H * 0.27))
 	paintFace()
 end
 
@@ -127,7 +97,8 @@ local function applyMode()
 	S.holder.Visible = mode ~= "hidden"
 	local live = mode == "bag" or mode == "fight"
 	S.pipFrame.Visible = live
-	drawRing()
+	HussBar.setLive(live)
+	S.glyph.Visible = live and S.hint == true
 end
 
 function HussButton.build(parent: Instance, position: UDim2?)
@@ -136,7 +107,7 @@ function HussButton.build(parent: Instance, position: UDim2?)
 		mode = "bag",
 		progress = nil,
 		lastP = nil,
-		missed = false,
+		hint = false,
 		pressed = false,
 		flash = false,
 		pipN = 0,
@@ -179,14 +150,8 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	S.starA = square("YellowA", C.flashYellow, 0, 2)
 	S.starB = square("YellowB", C.flashYellow, 45, 2)
 
-	-- ring: ink, white, ink (outside strokes); drawn by setRing
-	S.ringOut = ringFrame(holder, "RingInkOuter", C.ink, U.ringLineOutlinePx, 2)
-	S.ringW, S.ringWStroke = ringFrame(holder, "Ring", C.white, U.ringThickPx, 2)
-	S.ringIn = ringFrame(holder, "RingInkInner", C.ink, U.ringLineOutlinePx, 2)
-	S.ringOut.Visible, S.ringW.Visible, S.ringIn.Visible = false, false, false
-
-	-- hit band
-	S.band = ringFrame(holder, "HitBand", C.flashYellow, U.bandThickPx, 3)
+	-- the hold bar, beside the button
+	HussBar.build(holder)
 
 	-- button: lip, face, label
 	local lip = round(holder, "Lip", 4)
@@ -208,6 +173,22 @@ function HussButton.build(parent: Instance, position: UDim2?)
 
 	S.label = Kit.Text(face, { name = "Label", text = N.hudWords.huss, size = TY.huss })
 	S.label.ZIndex = 6
+
+	-- press-and-hold glyph (an icon, no words; TEAM CALL M3-05-3): a ring around a solid dot on the face under the label.
+	-- Drawn from frames, so it is sharp at every scale and carries no asset id. It sits on the face and takes no input.
+	local glyph = round(face, "HoldGlyph", 6)
+	glyph.AnchorPoint = ZERO
+	glyph.BackgroundColor3 = C.white
+	glyph.Visible = false
+	local gs = Instance.new("UIStroke")
+	gs.Color = C.ink
+	gs.Thickness = U.wellOutlinePx
+	gs.Parent = glyph
+	Kit.StudTile(glyph, 0.5) -- UI look pass: the hold glyph's disc carries the tile (round clip)
+	local dot = round(glyph, "Dot", 7)
+	dot.BackgroundColor3 = C.ink
+	dot.Size = UDim2.fromScale(0.34, 0.34)
+	S.glyph = glyph
 
 	-- hit area (a plain TextButton; the press is read from the input going down)
 	local hit = Instance.new("TextButton")
@@ -256,6 +237,7 @@ function HussButton.build(parent: Instance, position: UDim2?)
 		st.Color = C.ink
 		st.Thickness = U.pipOutlinePx
 		st.Parent = cell
+		Kit.StudTile(cell) -- UI look pass: combo pips are surfaces too
 		local line = Instance.new("Frame")
 		line.Name = "TopLine"
 		line.BorderSizePixel = 0
@@ -294,6 +276,7 @@ function HussButton.destroy()
 	if S.scaleConn then
 		S.scaleConn.Disconnect()
 	end
+	HussBar.destroy()
 	S.holder:Destroy()
 	S = nil
 end
@@ -320,19 +303,68 @@ function HussButton.setMode(mode: string)
 	applyMode()
 end
 
-function HussButton.setRing(progress: number?)
+-- Retired (M3-05): the ring is gone. Kept as a no-op so the M2 controller (Ring.lua) does not error until M3-04 replaces it.
+function HussButton.setRing(_progress: number?) end
+
+-- The bar (HussBar): see its header. holdStart takes (startAt, zone) or (zone, startAt).
+function HussButton.holdStart(a, b)
+	if S then
+		HussBar.holdStart(a, b)
+	end
+end
+
+function HussButton.holdEnd(grade: string?, how: string?)
+	if S then
+		HussBar.holdEnd(grade, how)
+	end
+end
+
+function HussButton.setZone(zone)
+	if S then
+		HussBar.setZone(zone)
+	end
+end
+
+function HussButton.cancelHold()
+	if S then
+		HussBar.cancel()
+	end
+end
+
+-- The press-and-hold glyph: on until the first two- or three-huss release (the controller turns it off). It pulses (a scale breathing
+-- on the glyph, never the button, so the tap area stays put).
+function HussButton.setHoldHint(on: boolean)
 	if not S then
 		return
 	end
-	if S.missed and (progress == nil or (S.lastP ~= nil and progress < S.lastP)) then
-		S.missed = false
+	S.hint = on == true
+	S.pulseGen = (S.pulseGen or 0) + 1
+	local gen = S.pulseGen
+	local live = S.mode == "bag" or S.mode == "fight"
+	S.glyph.Visible = S.hint and live
+	local sc = S.glyph:FindFirstChild("Pulse")
+	if not sc then
+		sc = Instance.new("UIScale")
+		sc.Name = "Pulse"
+		sc.Parent = S.glyph
 	end
-	S.lastP = progress
-	S.progress = progress
-	drawRing()
+	sc.Scale = 1
+	if S.hint then
+		task.spawn(function()
+			while S and S.pulseGen == gen and sc.Parent do
+				Kit.tween(sc, { Scale = 1.25 }, U.holdGlyphPulseS / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				task.wait(U.holdGlyphPulseS / 2)
+				if not (S and S.pulseGen == gen and sc.Parent) then
+					break
+				end
+				Kit.tween(sc, { Scale = 1 }, U.holdGlyphPulseS / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+				task.wait(U.holdGlyphPulseS / 2)
+			end
+		end)
+	end
 end
 
--- Dim the button while the ring is spent (after an untimed tap, until the next ring opens). Taps still fire.
+-- Dim the button while it is spent (the one-huss busy time after a release). Taps still fire.
 function HussButton.setSpent(on: boolean)
 	if not S then
 		return
@@ -383,13 +415,39 @@ local function floatPerfect()
 	return lbl
 end
 
+local ALIAS = { perfect = "three", good = "two", untimed = "one" } -- the M2 names, until the old controller is gone
+
+-- One star pop behind the button: from `from` to `to` in `t` seconds, hidden again after `hide` seconds unless another pop came.
+local function starPop(from: number, to: number, t: number, hide: number)
+	local sc = S.starHolder:FindFirstChild("Pop")
+	if not sc then
+		sc = Instance.new("UIScale")
+		sc.Name = "Pop"
+		sc.Parent = S.starHolder
+	end
+	S.starHolder.Visible = true
+	sc.Scale = from
+	Kit.tween(sc, { Scale = to }, t)
+	S.popGen += 1
+	local pg = S.popGen
+	task.delay(hide, function()
+		if S and S.popGen == pg then
+			S.starHolder.Visible = false
+		end
+	end)
+end
+
+-- 'one' | 'two' | 'three': how many hussies the release gave (the controller calls this at the release, the same frame the burst starts).
+-- three: the flash, the big star, PERFECT floats. two: two small hits at the burst's first two beats, no word. one: the small pop, no word.
 function HussButton.landed(grade: string)
 	if not S then
 		return
 	end
-	local untimed = grade == "untimed"
-	-- the button flashes flash-yellow for 0.08 s (an untimed single does not: it is the small one)
-	if not untimed then
+	grade = ALIAS[grade] or grade
+	S.landGen = (S.landGen or 0) + 1
+	local lg = S.landGen
+	S.popLabel.Visible = false
+	if grade == "three" then
 		S.flashGen += 1
 		local gen = S.flashGen
 		S.flash = true
@@ -400,51 +458,29 @@ function HussButton.landed(grade: string)
 				paintFace()
 			end
 		end)
-	end
-	-- the 8-point star pops behind the button (bigger on the third punch: the controller passes grade only, so the pips decide;
-	-- smaller still for an untimed single)
-	local big = S.pipN >= 3
-	local sc = S.starHolder:FindFirstChild("Pop")
-	if not sc then
-		sc = Instance.new("UIScale")
-		sc.Name = "Pop"
-		sc.Parent = S.starHolder
-	end
-	S.starHolder.Visible = true
-	sc.Scale = untimed and 0.4 or 0.5
-	Kit.tween(sc, { Scale = untimed and U.untimedStarScale or (big and 1.5 or 1.15) }, untimed and 0.1 or 0.12)
-	S.popGen += 1
-	local pg = S.popGen
-	if untimed then
-		Kit.popScale(S.face, U.untimedPopScale, 0.05, 0.08)
-		S.popLabel.Visible = false
-	elseif grade == "perfect" then
-		S.popLabel.Visible = false
+		-- bigger on the third punch: the pips decide (the controller passes the grade only)
+		starPop(0.5, S.pipN >= 3 and 1.5 or 1.15, 0.12, 0.3)
 		floatPerfect()
+	elseif grade == "two" then
+		local second = (Config.Punch.BEAT[2] or 0.213)
+		starPop(0.45, U.twoStarScale, 0.08, 0.14)
+		Kit.popScale(S.face, U.twoPopScale, 0.05, 0.08)
+		task.delay(second, function()
+			if S and S.landGen == lg then
+				starPop(0.45, U.twoStarScale, 0.08, 0.14)
+				Kit.popScale(S.face, U.twoPopScale, 0.05, 0.08)
+			end
+		end)
 	else
-		S.popLabel.Text = N.grades[grade] or string.upper(grade)
-		S.popLabel.TextColor3 = C.white
-		S.popLabel.Visible = true
-		Kit.popScale(S.popLabel, 1.2, 0.08, 0.1)
+		starPop(0.4, U.oneStarScale, 0.1, 0.2)
+		Kit.popScale(S.face, U.onePopScale, 0.05, 0.08)
 	end
-	task.delay(untimed and 0.2 or 0.3, function()
-		if S and S.popGen == pg then
-			S.starHolder.Visible = false
-		end
-	end)
-	task.delay(0.5, function()
-		if S and S.popGen == pg then
-			S.popLabel.Visible = false
-		end
-	end)
 end
 
 function HussButton.missed()
 	if not S then
 		return
 	end
-	S.missed = true
-	drawRing()
 	Kit.shake(S.face, 6, 2)
 end
 

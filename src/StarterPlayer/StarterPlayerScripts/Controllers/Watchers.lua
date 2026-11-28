@@ -1,18 +1,15 @@
 --!nonstrict
--- Controllers/Watchers (M2-16; m2-contract.md C "Punch.Burst", "Fight.Watch", "Steal.Punch"): what a client shows of OTHER players,
+-- Controllers/Watchers (M2-16; m2-contract.md C "Punch.Burst", "Fight.Watch"): what a client shows of OTHER players,
 -- and the respawn-while-carrying carryover from M1. Everything here is cosmetic, local and unreliable by design; no result
 -- comes from it.
 --   * Punch.Burst { userId, context, grade, auto, t0 } (players within 150 studs, not the puncher): their avatar throws the
---     jab clip on their character (a single cut after the first punch for 'untimed'), the burst voice plays from them at a lowered
+--     jab clip on their character (M3: grade 'one' | 'two' | 'three', hussies 1..3; a one or two is cut before the next punch), the burst voice plays from them at a lowered
 --     level (VOICE_GAIN of the burst volume, spatial) with at most two watcher voices at once, and in a
 --     fight the boss they face reacts on the beats (hitGood / hitPerfect, the third hitBig) at most once per 0.3 s per boss.
 --   * Fight.Watch { padId, userId, kind, size } (reserved: the server does not send it yet): the same boss reaction by pad.
---   * Steal.Punch { fromUserId, toUserId, hit } (players within 150 studs of the thief): the owner's jab and the single huss
---     (not for the local player's own punch: Controllers/Steal played it at the tap); the thief's flinch (hit 'stagger') or the
---     stun clip (hit 'drop') on any character, the local one included.
 --   * A respawn while carrying: the server ends the carry (Carry.lose 'respawn' / 'died'); here the carry-hold arms follow the
 --     state again on the new character and the local clips stop.
--- API: Watchers.start(ctx) (AUTO_START), Watchers.state(), Watchers.onBurst(p), Watchers.onSteal(p) (also the check's seams).
+-- API: Watchers.start(ctx) (AUTO_START), Watchers.state(), Watchers.onBurst(p) (also the check's seam).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -22,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 local Skin = require(Shared:WaitForChild("Skin"))
+local BossVisuals = require(script.Parent:WaitForChild("BossVisuals"))
 
 local Watchers = { AUTO_START = true }
 
@@ -36,7 +34,7 @@ local voices = {} -- { sound, kind }
 local jabGen = {} -- character -> number
 local ctx = nil
 local built = false
-local stats = { bursts = 0, jabs = 0, voices = 0, voiceSkipped = 0, reactions = 0, reactSkipped = 0, stealPunch = 0, clips = 0, respawns = 0, noBoss = 0 }
+local stats = { bursts = 0, jabs = 0, voices = 0, voiceSkipped = 0, reactions = 0, reactSkipped = 0, clips = 0, respawns = 0, noBoss = 0 }
 
 local function call(target, method, ...)
 	if target and type(target[method]) == "function" then
@@ -157,20 +155,21 @@ local function playSingle(from: BasePart?)
 end
 
 -- ------------------------------------------------------------------ the jab on another character
-local function throwJab(char: Model, grade: string, localT0: number, single: boolean)
+local function throwJab(char: Model, grade: string, localT0: number, hussies: number)
 	local avatar = ctx.Avatar
 	if not (avatar and type(avatar.startJab) == "function") then
 		return
 	end
 	jabGen[char] = (jabGen[char] or 0) + 1
 	local gen = jabGen[char]
-	local ok = pcall(avatar.startJab, if grade == "perfect" then "perfect" else "good", localT0, char)
+	local ok = pcall(avatar.startJab, grade, localT0, char)
 	if not ok then
 		return
 	end
 	stats.jabs += 1
-	if single then
-		local cutAt = localT0 + Config.Punch.BEAT[2] - 0.015
+	if hussies < 3 then
+		-- a one or a two: cut before the next punch's wind-up (BurstClock's own cut, for another player's avatar)
+		local cutAt = if hussies == 1 then localT0 + Config.Punch.BEAT[2] - 0.015 else localT0 + Config.Punch.BEAT[3] - Config.Avatar.BIG_LEAD - 0.02
 		task.delay(math.max(0, cutAt - os.clock()), function()
 			if jabGen[char] == gen and char.Parent then
 				pcall(avatar.cancel, char)
@@ -198,10 +197,11 @@ local function isMyFightBoss(boss: Model): boolean
 	return cur ~= nil and cur.boss == boss
 end
 
+-- M3-F5-3: the bosses are the roamers Controllers/BossVisuals draws (the pads' bosses are gone); a Fight.Watch padId is a roamer id.
 local function bossNear(pos: Vector3): Model?
 	local best, bestD = nil, WATCH_RANGE
-	for _, pad in ipairs(CollectionService:GetTagged("HFB_BossPad")) do
-		local boss = bossOf(pad)
+	for _, id in ipairs(BossVisuals.roamIds()) do
+		local boss = BossVisuals.roamBoss(id)
 		if boss and boss.Parent and not isMyFightBoss(boss) then
 			local d = flat(pos, boss:GetPivot().Position)
 			if d <= bestD then
@@ -213,12 +213,7 @@ local function bossNear(pos: Vector3): Model?
 end
 
 local function padBoss(padId: string): Model?
-	for _, pad in ipairs(CollectionService:GetTagged("HFB_BossPad")) do
-		if pad:GetAttribute("PadId") == padId then
-			return bossOf(pad)
-		end
-	end
-	return nil
+	return BossVisuals.roamBoss(padId)
 end
 
 local function react(boss: Model, name: string, perfect: boolean)
@@ -263,14 +258,20 @@ function Watchers.onBurst(p)
 		return
 	end
 	stats.bursts += 1
-	local single = p.grade == "untimed"
+	local hussies = if typeof(p.hussies) == "number" then math.clamp(math.floor(p.hussies), 1, 3) else (Config.Punch.HUSSIES[p.grade] or 1)
+	local single = hussies == 1
 	local age = math.clamp(now() - p.t0, 0, MAX_LATE_S)
 	local localT0 = os.clock() - age
-	throwJab(char, p.grade, localT0, single)
-	if single then
-		playSingle(r)
-	else
+	throwJab(char, p.grade, localT0, hussies)
+	if hussies >= 3 then
 		playVoice("burst", r)
+	else
+		playSingle(r)
+		if hussies == 2 then
+			task.delay(math.max(0, localT0 + Config.Punch.BEAT[2] - os.clock()), function()
+				playSingle(r)
+			end)
+		end
 	end
 	if p.context == "fight" then
 		local boss = bossNear(r.Position)
@@ -278,15 +279,18 @@ function Watchers.onBurst(p)
 			stats.noBoss += 1
 			return
 		end
-		local perfect = p.grade == "perfect"
-		local beats = if single then { 1 } else { 1, 2, 3 }
+		local perfect = p.grade == "three"
+		local beats = {}
+		for n = 1, hussies do
+			table.insert(beats, n)
+		end
 		for _, n in ipairs(beats) do
 			local at = localT0 + Config.Punch.BEAT[n]
 			if at >= os.clock() - 0.05 then
 				table.insert(queue, {
 					at = at,
 					boss = boss,
-					name = if n == 3 and not single then "hitBig" elseif perfect then "hitPerfect" else "hitGood",
+					name = if n == 3 then "hitBig" elseif perfect then "hitPerfect" else "hitGood",
 					perfect = perfect,
 				})
 			end
@@ -308,41 +312,17 @@ function Watchers.onWatch(p)
 	end
 end
 
--- The owner's punch at a thief, and what it did to the thief.
-function Watchers.onSteal(p)
-	if typeof(p) ~= "table" or typeof(p.fromUserId) ~= "number" or typeof(p.toUserId) ~= "number" then
-		return
-	end
-	stats.stealPunch += 1
-	local me = Players.LocalPlayer.UserId
-	if p.fromUserId ~= me then
-		local r, char = rootOf(p.fromUserId)
-		if r and char then
-			throwJab(char, "good", os.clock(), true)
-			playSingle(r)
-		end
-	end
-	local _, thiefChar = rootOf(p.toUserId)
-	if thiefChar then
-		local clip = if p.hit == "drop" then "stun" elseif p.hit == "stagger" then "flinch" else nil
-		if clip then
-			stats.clips += 1
-			call(ctx.Avatar, "playClip", clip, nil, thiefChar)
-		end
-	end
-end
-
 -- ------------------------------------------------------------------ respawn while carrying
 local function onRespawn(char: Model)
 	stats.respawns += 1
 	task.spawn(function()
 		char:WaitForChild("HumanoidRootPart", 10)
 		char:WaitForChild("Head", 10)
-		for _, name in ipairs({ "stealLift", "stun", "flinch", "knockdown" }) do
+		for _, name in ipairs({ "stun", "flinch", "knockdown" }) do
 			call(ctx.Avatar, "stopClip", name, char)
 		end
-		-- the arms follow the server's carry state on the new character (the server ends the carry on a respawn, but a
-		-- stolen boss lifted just as the character loads arrives after this: the next Carry.State sets it again)
+		-- the arms follow the server's carry state on the new character (the server ends the carry on a respawn; the
+		-- next Carry.State sets it again)
 		local carry = ctx.Carry
 		local s = carry and carry.state and carry.state()
 		call(ctx.Avatar, "carryHold", s == "carrying")
@@ -363,7 +343,6 @@ function Watchers.start(c)
 	if okW then
 		watch.OnClientEvent:Connect(Watchers.onWatch)
 	end
-	Net.get("Steal", "Punch").OnClientEvent:Connect(Watchers.onSteal)
 	RunService.Heartbeat:Connect(step)
 	local lp = Players.LocalPlayer
 	lp.CharacterAdded:Connect(onRespawn)

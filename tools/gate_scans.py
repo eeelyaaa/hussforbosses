@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2-28: the M2 gate's repo scans (no Studio). Runs check_guard, check_skin, check_labels, check_streaming and prints
+"""M2-28: the M2 gate's repo scans (no Studio). Runs check_guard, check_skin, check_labels, check_streaming, check_nosteal and prints
 one `GATE row scan:<name>|<pass>|<fail>|<detail>|<secs>` line each (the same row format the Studio runner prints), then
 a total. Exit 0 only when every scan exits 0. Run from the game repo root:  python tools/gate_scans.py
 Paste the GATE row lines into Workspace.HFB_GateRows (';;'-separated) for the Gate summary (studio/checks/Gate.lua)."""
@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCANS = ["check_guard", "check_skin", "check_labels", "check_streaming"]
+SCANS = ["check_guard", "check_skin", "check_labels", "check_streaming", "check_nosteal"]
 
 
 def main() -> int:

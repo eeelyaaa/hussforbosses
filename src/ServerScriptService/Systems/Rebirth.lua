@@ -4,24 +4,21 @@
 --
 -- Rebirth.Request { confirmed = true } (the confirm screen's second press). Refused, with nothing changed, and
 -- Rebirth.Result { ok = false, reason }:
---   'state'    confirmed is not exactly true; no profile; carrying anything (a fight boss, a picked-up boss, a stolen
---              one); in a fight; any of the player's bosses held or carried off by a thief (Base.isLocked) or still
---              pending arrival from a steal (Data/Transfer)
+--   'state'    confirmed is not exactly true; no profile; carrying anything (a fight boss, a picked-up boss, a crate
+--              boss); in a fight
 --   'save'     the profile is not saving (a temp profile: a rebirth there would be lost)
 --   'max'      10 rebirths already            'power'  Power below Config.Rebirth.REQUIRED[rebirths + 1]
 --   'cooldown' an accepted rebirth less than COOLDOWN_S ago
 -- Accepted: ONE Session.mutate applies the whole reset (Rebirth.op, the table in Config.Rebirth.RESET / KEPT), then
 -- Session.save writes it at once. Reset: Power, cash to min(cash, boughtCash) (bought cash not spent comes with you,
--- earned cash does not), Strength 1, Speed 1, every boss beaten or stolen wherever it is (a bought boss stolen from
--- its buyer too), the shield cooldown (shieldReadyAt). Kept: the player's OWN bought bosses (bought.buyer == this
--- player, which includes one the buyer stole back) at their levels, put back on spots lowest first (placed ones in
+-- earned cash does not), Strength 1, Speed 1, every beaten boss wherever it is. Kept: the player's OWN bought bosses
+-- (bought.buyer == this player) at their levels, put back on spots lowest first (placed ones in
 -- spot order, then the crate's in crate order) with their pads at 0 from now, the rest into the crate; and every key
 -- in KEPT (rebirths + 1). A plain mutate is enough: no mark is changed, the bought ones move with their marks as they
 -- are, the others leave with theirs.
 -- After it: Rebirth.Result { ok, rebirths, placed, crated }; Base re-sends the plot and the crate (Session.onChanged),
 -- Bag its tier; Offline.cancel closes a pending "While you were away" (its pads are gone); listeners of
--- Rebirth.onRebirth(fn(player, info)) run (M2-18: drop the player's cash-pack quotes, [M2-02 S4]; M2-15: the shield's
--- runtime cooldown).
+-- Rebirth.onRebirth(fn(player, info)) run (M2-18: drop the player's cash-pack quotes, [M2-02 S4]).
 -- Hook SetRebirths (state, Studio): the rebirth count becomes n (0..10).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,7 +28,6 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
-local Transfer = require(script.Parent.Parent.Data.Transfer)
 local Zones = require(script.Parent.Zones)
 local Carry = require(script.Parent.Carry)
 local Fight = require(script.Parent.Fight)
@@ -84,7 +80,6 @@ function Rebirth.op(q: any, userId: number, now: number, unlockedFor: (number) -
 	q.cash = math.min(q.cash, q.boughtCash)
 	q.strengthLevel = Config.Bag.DEFAULT_STRENGTH
 	q.speedLevel = Config.Bag.DEFAULT_SPEED
-	q.shieldReadyAt = 0
 	q.rebirths += 1
 	local unlocked = unlockedFor(q.rebirths)
 	local bosses, crate = {}, {}
@@ -105,17 +100,6 @@ function Rebirth.op(q: any, userId: number, now: number, unlockedFor: (number) -
 	return #bosses, #crate
 end
 
-local function lockedBoss(player: Player, p: any): boolean
-	for _, list in ipairs({ p.bosses, p.crate }) do
-		for _, b in ipairs(list) do
-			if Base.isLocked(b.uid) or Transfer.isPending(player, b.uid) then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 -- Why a rebirth would be refused now, or nil.
 function Rebirth.refusal(player: Player): string?
 	local p = Session.get(player)
@@ -132,7 +116,7 @@ function Rebirth.refusal(player: Player): string?
 	if not need or p.power < need then
 		return "power"
 	end
-	if Carry.get(player) ~= nil or p.carry ~= nil or Fight.get(player) ~= nil or lockedBoss(player, p) then
+	if Carry.get(player) ~= nil or p.carry ~= nil or Fight.get(player) ~= nil then
 		return "state"
 	end
 	local last = lastAt[player]

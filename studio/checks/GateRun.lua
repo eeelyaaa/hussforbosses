@@ -112,9 +112,11 @@ local function runOne(call)
 		end
 		local mod = require(TMP[call.module])
 		if call.ids then _G.M222_ONLY = call.ids end
+		for k, v in pairs(call.globals or {}) do _G[k] = v end -- M3-50: checks that read _G (MovesM3's M3_ONLY / M3_GLOBAL, HubMeasure's PADS)
 		if call.phaseArg then mod(call.arg) else mod(call.arg or {}) end
 	end)
 	_G.M222_ONLY = nil
+	for k in pairs(call.globals or {}) do _G[k] = nil end
 	task.wait(0.1)
 	conn:Disconnect()
 	local p, f = t.sumPass or t.pass, t.sumFail or t.fail

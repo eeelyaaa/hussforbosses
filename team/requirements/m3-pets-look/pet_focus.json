@@ -1,0 +1,343 @@
+{
+ "_doc": "Zen Panda (pet_focus). Art-director block-out M3-F9-1, float, seated. Benefit wider perfect zone: a flash-yellow ring at its waist (flash yellow = the timing band and Perfect). 'ring' is Neon at Studio setup.",
+ "id": "pet_focus",
+ "cube": 0.25,
+ "palette": {
+  "ink": "#14151C",
+  "white": "#F2F5F8",
+  "white2": "#E2E6EC",
+  "dark": "#22262E",
+  "pad": "#F4A3B4",
+  "ring": "#FFF36B"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    0,
+    6
+   ]
+  },
+  "Sig": {
+   "pivot": [
+    0,
+    0,
+    4
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "box": [
+    -5,
+    -4,
+    0,
+    5,
+    1,
+    2
+   ],
+   "c": [
+    "dark"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    3,
+    -4,
+    0,
+    5,
+    -3,
+    1
+   ],
+   "c": [
+    "pad"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -4,
+    -1,
+    2,
+    4,
+    2,
+    5
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -2,
+    2,
+    3,
+    3,
+    5
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    -3,
+    -1,
+    1,
+    3,
+    2,
+    6
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Body",
+   "box": [
+    3,
+    -3,
+    2,
+    5,
+    1,
+    6
+   ],
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Body",
+   "box": [
+    -2,
+    -4,
+    2,
+    2,
+    -2,
+    4
+   ],
+   "c": [
+    "dark"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -5,
+    -2,
+    7,
+    5,
+    2,
+    11
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -3,
+    7,
+    4,
+    3,
+    11
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    -4,
+    -2,
+    6,
+    4,
+    2,
+    12
+   ],
+   "c": [
+    "white",
+    "white",
+    "white2"
+   ]
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -3,
+    8,
+    3,
+    -2,
+    10
+   ],
+   "c": [
+    "dark"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -3,
+    9,
+    4,
+    -2,
+    11
+   ],
+   "c": [
+    "dark"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -3,
+    9,
+    3,
+    -2,
+    10
+   ],
+   "c": [
+    "white"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    -1,
+    -3,
+    8,
+    1,
+    -2,
+    9
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -3,
+    7,
+    2,
+    -2,
+    8
+   ],
+   "c": [
+    "ink"
+   ],
+   "paint": true,
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -1,
+    12,
+    5,
+    1,
+    13
+   ],
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -7,
+    -6,
+    4,
+    7,
+    -5,
+    5
+   ],
+   "c": [
+    "ring"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -7,
+    5,
+    4,
+    7,
+    6,
+    5
+   ],
+   "c": [
+    "ring"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    -7,
+    -5,
+    4,
+    -6,
+    5,
+    5
+   ],
+   "c": [
+    "ring"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    6,
+    -5,
+    4,
+    7,
+    5,
+    5
+   ],
+   "c": [
+    "ring"
+   ]
+  }
+ ]
+}
