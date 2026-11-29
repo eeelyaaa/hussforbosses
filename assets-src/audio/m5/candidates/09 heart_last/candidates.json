@@ -1,0 +1,14 @@
+{
+ "event": "The last heart lost (fight lost follows 0.05 s later, as in M4)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot power_down/fall, cut to 0.6 s [DEFAULT]",
+   "length": "0.60 s",
+   "notes": "1 take(s); peak -9.1 dBFS at 0.087 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "event": "Boss wind-up cue, heavy bodies (type 4)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot rise/reverse [DEFAULT]",
+   "length": "1.00 s",
+   "notes": "1 take(s); peak -1.3 dBFS at 0.889 s; LUFS -14.0; lead 0 ms; tail CUT"
+  }
+ ]
+}

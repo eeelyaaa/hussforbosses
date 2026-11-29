@@ -116,6 +116,22 @@ answer only where you want something else.
 - **Q-M5-7 The punching-bag boss.** Default name "Bag Brute"; it is the tutorial's first fight (Power 10) and always
   stands in zone 1 as a starter boss.
 - **Q-M5-8 Shop "!".** Default: only for unused spin tickets and newly on-sale items, never to push an offer.
+- **Q-M5-9 Pace in the longer zones.** Default: as fast as the M4 build you played (zones 2 to 6 at about 2, 8, 20, 36 and
+  58 minutes for an efficient player), done by raising boss income in zones 2 to 6 about 1.25x to 1.8x
+  (`requirements/m5-economy.md`). Other option: the brief's slower line (zone 4 at 30 min, zone 6 at 2 h); say "brief pace".
 - **Later, after the game has been live one day (yours: a dashboard change the pack did not approve):** Creator Hub,
   the experience, Engagement, Referral Rewards: create one banner with the text in `requirements/m5-design.md` section
   5.3 (it must describe what the game really does), publish it.
+
+## M5 plan (producer, 2026-11-28): questions, nothing waits on them
+- **The six bosses (Q8, still open).** You have seen them and said nothing against them; the team needs a yes before the
+  other 30 are designed and modelled. Default: the 30 stay stand-ins through M5.
+- **Commits.** Your approval allows local commits at milestones. The team recommends a local commit after each accepted
+  wave (six smaller commits, safer across usage limits). Default: one commit at the M5 close. Say "commit per wave" to change.
+- **Group join setting (yours: group settings).** For the group reward to work in one tap, the group "Huss for Bosses"
+  should let anyone join: Roblox, Communities, Huss for Bosses, Configure, Settings, set joining to "Anyone can join".
+  Default: the card handles "your request is waiting for approval".
+- **Cross-server Titan callouts and Titan Hour** (M5-F10-4): now or after M5? Default: after M5.
+- **The boss review line**: remove now or at M6? Default: M6.
+- Still open from before: Higgsfield music licence (no music meanwhile), pet prices Q12, the five steal items off sale
+  (2a), the Referral Rewards banner after one day live.

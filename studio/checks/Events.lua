@@ -219,7 +219,7 @@ local function phaseS2()
 	L.check(ctx, "S2 sure spawn: spawn-to-spawn = sure + soon (5.25 s) + under a roll", math.abs(mean - 5.5) <= 0.5, ("%.2f"):format(mean))
 	local starts, ends = logSince(tR, "rushStart"), logSince(tR, "rushEnd")
 	local okZ, okSpace, okLife = true, true, true
-	local gaps = {}
+	local gaps, lives = {}, {}
 	for i, e in ipairs(starts) do
 		if e.zone ~= 4 then okZ = false end
 		if i > 1 then
@@ -227,12 +227,18 @@ local function phaseS2()
 			table.insert(gaps, ("%.2f"):format(g))
 			if g < 2 - 0.3 or g > 4 + 0.6 then okSpace = false end
 		end
-		local en = ends[i]
+		-- M5 G0: the end that follows this start (a rush already running when the window opened ends inside it: a
+		-- profile with zones beaten from earlier sessions, e.g. the gate's stand-in record, made ends[i] the wrong one)
+		local en = nil
+		for _, x in ipairs(ends) do
+			if x.at >= e.at then en = x break end
+		end
+		if en then table.insert(lives, ("%.2f"):format(en.at - e.at)) end -- M5 G0: the lives in the line
 		if en and math.abs((en.at - e.at) - 1) > 0.4 then okLife = false end
 	end
 	L.check(ctx, "S2 Rare Rush starts once a zone is beaten, only in that zone (4)", #starts >= 3 and okZ, ("%d starts"):format(#starts))
 	L.check(ctx, "S2 Rare Rush start to start = EVERY +/- JITTER (3 +/- 1 s)", okSpace, table.concat(gaps, ","))
-	L.check(ctx, "S2 each rush lasts LIFE (1 s)", okLife and #ends >= #starts - 1)
+	L.check(ctx, "S2 each rush lasts LIFE (1 s)", okLife and #lives >= #starts - 1, ("lives %s; %d starts %d ends"):format(table.concat(lives, ","), #starts, #ends))
 	setv("EventTimes", QUIET)
 	stopAll()
 end

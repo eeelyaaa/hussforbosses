@@ -1,3 +1,5 @@
+> 2026-11-28 (M5-S-1): tier A is uploaded. Upload order now: the M5 set first, then tiers B and C below: see `assets-src/audio/m5/upload-list.md` (exact lists, true counts 29 + 109).
+
 # M4 upload list (audio-specialist, 2026-11-28)
 Files are in `assets-src/audio/m4/final/` as `<key>_<n>.wav`. Cap: see "Cap" below (UNVERIFIED for today). Upload by tier; stop when the session or the cap says so; each tier works without the next.
 

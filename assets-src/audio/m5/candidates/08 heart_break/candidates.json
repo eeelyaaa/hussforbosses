@@ -1,0 +1,28 @@
+{
+ "event": "A heart lost to a strike (replaces heart_lost for the fight-back hit; hearts left 2 or more)",
+ "feel": "group Gameplay",
+ "question": "Which one is a heart 'cracking' (short, not a shatter that startles)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot bulb/burst [DEFAULT]",
+   "length": "0.40 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.026 s; LUFS -15.8; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot glass/break, cut to 0.4 s",
+   "length": "0.40 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.014 s; LUFS -15.9; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot ice/crack",
+   "length": "0.40 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.188 s; LUFS -19.4; lead 0 ms; tail clean"
+  }
+ ]
+}

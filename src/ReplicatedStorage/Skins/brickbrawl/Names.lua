@@ -18,11 +18,14 @@ return {
 		z4_t1 = "Waddle Penguin", z4_t2 = "Tusk Walrus", z4_t3 = "Flurry Fox", z4_t4 = "Frost Byte", z4_t5 = "Glacier Mammoth", z4_t6 = "Aurora Owl",
 		z5_t1 = "Cinder Newt", z5_t2 = "Ash Bat", z5_t3 = "Coal Boar", z5_t4 = "Molten Gorilla", z5_t5 = "Ember Drake", z5_t6 = "Magma Hydra",
 		z6_t1 = "Moon Mite", z6_t2 = "Orbit Jelly", z6_t3 = "Comet Hound", z6_t4 = "Nebula Ray", z6_t5 = "Void Mantis", z6_t6 = "Star Golem",
+		z1_t0 = "Bag Brute", -- M5 (D 3, Q-M5-7 default): the punching-bag boss, rarity Starter, never rolled
 	},
 
 	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor" },
 
 	bags = { "Starter Bag", "Sand Bag", "Plank Bag", "Ice Bag", "Lava Bag", "Star Bag" },
+
+	rarity = { starter = "Starter" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers)
 
 	-- Fight difficulty words (brief, system 4), in the order of Tokens.colors.band
 	bands = {
@@ -114,7 +117,7 @@ return {
 		perSecond = "/s",
 		cashPrefix = "$",
 		percent = "%",
-		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS" },
+		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS" }, -- rewards: M5 (D 10, the BAG tile's slot)
 		robuxPrefix = "R$ ", -- Kit.Price (the Robux glyph stand-in, kit board 02)
 		-- M2-12 (scripter, TEAM CALL M2-12-3): the plain words of the base and bag interact prompts and the Sell button.
 		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE" },
@@ -317,6 +320,12 @@ return {
 			buy = "BUY R$ {n}",
 		},
 		-- M4-Q1 fix 5: Ui/Toasts on a lost fight (Fight.State loss, not a death or leave)
+		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
+		fightBack = { counter = "COUNTER!", dodge = "DODGE!" },
+		boosts = { power2x = "2x POWER", income2x = "2x CASH", left = "{n}m" },
+		rewards = { title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again." },
+		tutorial = { walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! LET GO to counter!", counterRetry = "Let go while it's red!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
+		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN" },
 		toasts = { fightLost = "Too strong! Get more Power at your bag." },
 		reasons = {
 			zone = "Beat a boss in that zone first.",

@@ -1,6 +1,7 @@
 --!strict
--- Data/Schema: the saved record, version 3 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
--- M3-FC-2: `upgrades`, `petsShown`, the boss entry's optional `variant`, m3-feedback-contract.md section 0). Pure: no
+-- Data/Schema: the saved record, version 4 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
+-- M3-FC-2: `upgrades`, `petsShown`, the boss entry's optional `variant`, m3-feedback-contract.md section 0; v3 -> v4,
+-- M5-C-1: daily, boosts, group, referral, invites, tutorial, zonesSeen, m5-contract.md section 0). Pure: no
 -- services, no yields.
 -- v3 ids and caps are read at call time from Ids.UPGRADE_TRACKS_NEW, Config.Training.TRACKS[k].max, Ids.PETS,
 -- Config.Pets.FOLLOW_MAX and Ids.VARIANTS (M3-FC-1); no number is copied here.
@@ -16,11 +17,11 @@ local Ids = require(Shared.Ids)
 
 local Schema = {}
 
-Schema.VERSION = 3
+Schema.VERSION = 4
 
 -- Every saved key and its default (deep-copied per profile; never share a nested default).
 Schema.DEFAULTS = {
-	version = 3,
+	version = 4,
 	power = 0,
 	cash = 0,
 	boughtCash = 0,
@@ -47,6 +48,19 @@ Schema.DEFAULTS = {
 	-- follow"; without it (a new player, or a record from before this key: the load's reconcile fills false) an empty list
 	-- means the default. Written only by Systems/Pets (claim "Pets"). Kept through rebirth. No version bump: reconcile fills it.
 	petsChosen = false,
+	-- v4 (M5-C-1, m5-contract.md section 0; D 4 to 8). Every key protected, kept through rebirth, sent by its own
+	-- family's State remote (not PUBLIC).
+	daily = { lastDay = 0, nextIndex = 1, weeks = 0 }, -- D 4.2: UTC day of the last claim, next card 1..7, weeks done (Rewards)
+	boosts = {}, -- D 4.1: { [Config.Boosts.TIMED key] = unix expiry } (Boosts)
+	groupRewarded = false, -- D 5.2: the once-flag, set in the grant's write (Rewards)
+	referredBy = 0, -- D 5.3: the inviter's user id, set once on the first ever join; 0 = none (Rewards)
+	referralWelcomed = false, -- D 5.3: the invitee's welcome gift given (Rewards)
+	referralDone = false, -- D 5.3: this invitee's credit written for the inviter (Rewards)
+	invites = { total = 0, day = 0, today = 0, lastAt = 0 }, -- D 5.3: the inviter's credits; today = on UTC day `day` (Rewards)
+	tutorialStep = 0, -- D 8: 0 = not started, 1..14 (Tutorial)
+	tutorialDone = false, -- D 8: finished or skipped; the T14 reward is granted in the write that sets it (Tutorial)
+	welcomePadCash = false, -- D 8 T9: the first pad's $25 given (Base, with the Tutorial claim)
+	zonesSeen = {}, -- D 7: zones whose first-time card was shown (Zones)
 } :: { [string]: any }
 
 -- Written only by the API that owns them (M2-02 M1). `bought` (on a boss) is checked separately.
@@ -61,12 +75,29 @@ Schema.PROTECTED = {
 	upgrades = true,
 	petsShown = true,
 	petsChosen = true,
+	-- v4 (M5-C-1)
+	daily = true,
+	boosts = true,
+	groupRewarded = true,
+	referredBy = true,
+	referralWelcomed = true,
+	referralDone = true,
+	invites = true,
+	tutorialStep = true,
+	tutorialDone = true,
+	welcomePadCash = true,
+	zonesSeen = true,
 }
 
 -- The owners of the v3 protected keys: Session merges these into its claim table (Session.claim(name) -> token).
 Schema.CLAIMS = {
 	Training = { upgrades = true },
 	Pets = { petsShown = true, petsChosen = true },
+	-- v4 (M5-C-1, m5-contract.md section 0)
+	Rewards = { daily = true, groupRewarded = true, referredBy = true, referralWelcomed = true, referralDone = true, invites = true },
+	Boosts = { boosts = true },
+	Tutorial = { tutorialStep = true, tutorialDone = true, welcomePadCash = true },
+	Zones = { zonesSeen = true },
 }
 
 -- v3 keys a rebirth resets (D 3.3, Q16), as data. Systems/Training applies them with its claim from
@@ -199,6 +230,16 @@ function Schema.reconcile(r: { [string]: any }): { [string]: any }
 		for k, d in pairs(Schema.DEFAULTS.settings) do
 			if r.settings[k] == nil then
 				r.settings[k] = d
+			end
+		end
+	end
+	-- v4 tables with fixed fields: a missing field gets its default (a record written before a field existed)
+	for _, name in ipairs({ "daily", "invites" }) do
+		if type(r[name]) == "table" then
+			for k, d in pairs(Schema.DEFAULTS[name]) do
+				if r[name][k] == nil then
+					r[name][k] = d
+				end
 			end
 		end
 	end
@@ -447,10 +488,78 @@ function Schema.validate(r: any): (boolean, string?)
 	if r.petsChosen ~= nil and type(r.petsChosen) ~= "boolean" then
 		return false, "petsChosen"
 	end
+	-- v4 (M5-C-1, m5-contract.md section 0)
+	local ok4, why4 = Schema.validateV4(r)
+	if not ok4 then
+		return false, why4
+	end
 	-- Keys outside the v3 rules (a stand-in newer version in the migration check): plain finite values only.
 	for k, v in pairs(r) do
 		if type(v) == "number" and not finite(v) then
 			return false, tostring(k)
+		end
+	end
+	return true
+end
+
+-- v4 keys (m5-contract.md section 0). A key that is nil passes (a record from before v4 is reconciled on load).
+-- Bounds come from Config at call time: #Config.Rewards.DAILY, #Config.Tutorial.STEPS, Config.Boosts.TIMED.
+function Schema.validateV4(r: { [string]: any }): (boolean, string?)
+	local C = Config :: any
+	local d = r.daily
+	if d ~= nil then
+		local nDays = if C.Rewards and type(C.Rewards.DAILY) == "table" then #C.Rewards.DAILY else 7
+		if type(d) ~= "table" or not int(d.lastDay, 0) or not int(d.nextIndex, 1, nDays) or not int(d.weeks, 0) then
+			return false, "daily"
+		end
+	end
+	local b = r.boosts
+	if b ~= nil then
+		if type(b) ~= "table" then
+			return false, "boosts"
+		end
+		local timed = C.Boosts and C.Boosts.TIMED or {}
+		for k, v in pairs(b) do
+			if type(k) ~= "string" or timed[k] == nil or not num(v, 0) then
+				return false, "boosts." .. tostring(k)
+			end
+		end
+	end
+	for _, k in ipairs({ "groupRewarded", "referralWelcomed", "referralDone", "tutorialDone", "welcomePadCash" }) do
+		if r[k] ~= nil and type(r[k]) ~= "boolean" then
+			return false, k
+		end
+	end
+	if r.referredBy ~= nil and not int(r.referredBy, 0, 1e15) then
+		return false, "referredBy"
+	end
+	local inv = r.invites
+	if inv ~= nil then
+		if type(inv) ~= "table" or not int(inv.total, 0) or not int(inv.today, 0) or not int(inv.day, 0) or not num(inv.lastAt, 0) then
+			return false, "invites"
+		end
+	end
+	if r.tutorialStep ~= nil then
+		local nSteps = if C.Tutorial and type(C.Tutorial.STEPS) == "table" then #C.Tutorial.STEPS else 14
+		if not int(r.tutorialStep, 0, nSteps) then
+			return false, "tutorialStep"
+		end
+	end
+	local zs = r.zonesSeen
+	if zs ~= nil then
+		if type(zs) ~= "table" then
+			return false, "zonesSeen"
+		end
+		local n, seen = 0, {}
+		for _, z in pairs(zs) do
+			if not int(z, 1, Config.Data.LIMITS.zones) or seen[z] then
+				return false, "zonesSeen"
+			end
+			seen[z] = true
+			n += 1
+		end
+		if n ~= #zs then
+			return false, "zonesSeen is not an array"
 		end
 	end
 	return true

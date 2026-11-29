@@ -1,0 +1,429 @@
+{
+ "_doc": "BLOCK-OUT by the art-director (M5-A-1, 2026-11-28) for the punching-bag boss z1_t0 ('Bag Brute', Starter). Same data format as tools/blender/bosses/*.json (build_boss.py): cube indices, x left/right (centred -4..3 for the bag), y depth (front = -y), z up (base z=0), fills painted in order, mirror = x -> -x-1. Body type 5 (rearing swayer): Body = the weighted base, Upper = the lower bag (pivot on the base's top), Head = the upper bag with the eyes and the white cap, FistL/FistR = the gloves, Sig = the snapped chain and hook (rides Head). The modeler (M5-B-1) copies this to tools/blender/bosses/z1_t0.json and may refine cube by cube inside requirements/m5-bag-boss-look.md; silhouette, colours and group pivots are the spec.",
+ "id": "z1_t0",
+ "cube": 0.27,
+ "height_cubes": 15,
+ "palette": {
+  "r1": "#E02A2A",
+  "r2": "#C92424",
+  "r3": "#EE4A3C",
+  "seam": "#A81C22",
+  "white": "#F2F5F8",
+  "ink": "#14151C",
+  "base": "#3A3F4B",
+  "base2": "#5E5560",
+  "b1": "#2F6FD8",
+  "b2": "#2458B8",
+  "chain": "#9AA3B2"
+ },
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "Upper": {
+   "pivot": [
+    0,
+    0,
+    2
+   ]
+  },
+  "Head": {
+   "pivot": [
+    0,
+    1,
+    8
+   ]
+  },
+  "Sig": {
+   "pivot": [
+    0,
+    0,
+    13
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    4,
+    -2,
+    5
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    -4,
+    -2,
+    5
+   ]
+  }
+ },
+ "fills": [
+  {
+   "g": "Body",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.4,
+    0,
+    1
+   ],
+   "c": [
+    "base",
+    "base",
+    "base2"
+   ]
+  },
+  {
+   "g": "Body",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.0,
+    1,
+    2
+   ],
+   "c": [
+    "ink"
+   ]
+  },
+  {
+   "g": "Upper",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.0,
+    2,
+    8
+   ],
+   "c": [
+    "r1",
+    "r1",
+    "r2",
+    "r3"
+   ]
+  },
+  {
+   "g": "Upper",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.0,
+    2,
+    3
+   ],
+   "c": [
+    "seam"
+   ]
+  },
+  {
+   "g": "Upper",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.0,
+    6,
+    7
+   ],
+   "c": [
+    "seam"
+   ]
+  },
+  {
+   "g": "Upper",
+   "paint": true,
+   "box": [
+    -3,
+    -4,
+    4,
+    3,
+    -1,
+    5
+   ],
+   "c": [
+    "ink"
+   ]
+  },
+  {
+   "g": "Upper",
+   "paint": true,
+   "box": [
+    -3,
+    -4,
+    3,
+    -2,
+    -1,
+    6
+   ],
+   "c": [
+    "white"
+   ]
+  },
+  {
+   "g": "Upper",
+   "paint": true,
+   "box": [
+    -1,
+    -4,
+    3,
+    0,
+    -1,
+    6
+   ],
+   "c": [
+    "white"
+   ]
+  },
+  {
+   "g": "Upper",
+   "paint": true,
+   "box": [
+    1,
+    -4,
+    3,
+    2,
+    -1,
+    6
+   ],
+   "c": [
+    "white"
+   ]
+  },
+  {
+   "g": "Head",
+   "cyl": [
+    "z",
+    0,
+    0,
+    4.0,
+    8,
+    12
+   ],
+   "c": [
+    "r1",
+    "r1",
+    "r2",
+    "r3"
+   ]
+  },
+  {
+   "g": "Head",
+   "cyl": [
+    "z",
+    0,
+    0,
+    3.0,
+    12,
+    13
+   ],
+   "c": [
+    "white"
+   ]
+  },
+  {
+   "g": "Head",
+   "paint": true,
+   "box": [
+    1,
+    -4,
+    8,
+    4,
+    -1,
+    11
+   ],
+   "c": [
+    "white"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "paint": true,
+   "box": [
+    1,
+    -4,
+    8,
+    2,
+    -1,
+    10
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    1,
+    -5,
+    11,
+    2,
+    -4,
+    12
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    2,
+    -4,
+    11,
+    3,
+    -3,
+    12
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    3,
+    -3,
+    11,
+    4,
+    -2,
+    12
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "Head",
+   "box": [
+    0,
+    -5,
+    10,
+    1,
+    -4,
+    11
+   ],
+   "c": [
+    "ink"
+   ],
+   "mirror": true
+  },
+  {
+   "g": "FistL",
+   "box": [
+    4,
+    -5,
+    3,
+    7,
+    -1,
+    7
+   ],
+   "c": [
+    "b1",
+    "b1",
+    "b2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    4,
+    -4,
+    4,
+    5,
+    -1,
+    6
+   ],
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "FistL",
+   "box": [
+    3,
+    -6,
+    4,
+    5,
+    -5,
+    6
+   ],
+   "c": [
+    "b2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistR"
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    0,
+    13,
+    1,
+    1,
+    14
+   ],
+   "c": [
+    "ink"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    0,
+    0,
+    14,
+    1,
+    1,
+    15
+   ],
+   "c": [
+    "chain"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    1,
+    0,
+    14,
+    3,
+    1,
+    15
+   ],
+   "c": [
+    "chain"
+   ]
+  },
+  {
+   "g": "Sig",
+   "box": [
+    2,
+    0,
+    12,
+    3,
+    1,
+    14
+   ],
+   "c": [
+    "chain"
+   ]
+  }
+ ]
+}

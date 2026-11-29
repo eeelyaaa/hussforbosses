@@ -1,0 +1,24 @@
+{
+ "_doc": "BLOCK-OUT by the art-director (M5-A-1, 2026-11-28) for the voxel guide arrow (G1). Same data format as tools/blender/bosses/*.json. One group (Body), pivot = the tip (model origin), pointing down (-z). x centred (-6..5), y depth 4 cubes (-2..1), z up from the tip. Head = 6 stepped rows (2, 4, 6, 8, 10, 12 wide), shaft 6 wide x 10 tall. A 1-cube amber rim on the silhouette, yellow inside in three shades, one row of lighter cubes on the shaft's left (the 'shine', matte).",
+ "id": "arrow",
+ "cube": 0.35,
+ "height_cubes": 16,
+ "palette": {"y1": "#FFD84A", "y2": "#F5C52E", "y3": "#FFE680", "rim": "#C98A12", "white": "#FFF6CF"},
+ "groups": {"Body": {"pivot": [0, 0, 0]}},
+ "fills": [
+  {"g": "Body", "box": [0, -2, 0, 1, 2, 1], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 1, 2, 2, 2], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 2, 3, 2, 3], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 3, 4, 2, 4], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 4, 5, 2, 5], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 5, 6, 2, 6], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 6, 3, 2, 16], "c": ["rim"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 1, 1, 2, 2], "c": ["y1", "y2"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 2, 2, 2, 3], "c": ["y1", "y2", "y1"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 3, 3, 2, 4], "c": ["y1", "y2", "y1"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 4, 4, 2, 5], "c": ["y1", "y2", "y1", "y3"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 5, 2, 2, 6], "c": ["y1", "y2", "y1", "y3"], "mirror": true},
+  {"g": "Body", "box": [0, -2, 6, 2, 2, 15], "c": ["y1", "y2", "y1", "y3"], "mirror": true},
+  {"g": "Body", "box": [-2, -2, 7, -1, 2, 14], "c": ["white"]}
+ ]
+}

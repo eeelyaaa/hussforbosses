@@ -1,0 +1,14 @@
+{
+ "event": "CLAIMED / OWNED / MAX stamp slams onto a card (Kit stamp)",
+ "feel": "group UI",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot stamp/press [DEFAULT]",
+   "length": "0.30 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.007 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

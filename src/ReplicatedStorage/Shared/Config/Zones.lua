@@ -28,6 +28,7 @@ Zones.POWER = {
 	z4_t1 = 25000, z4_t2 = 40000, z4_t3 = 65000, z4_t4 = 100000, z4_t5 = 150000, z4_t6 = 225000,
 	z5_t1 = 250000, z5_t2 = 400000, z5_t3 = 650000, z5_t4 = 1000000, z5_t5 = 1500000, z5_t6 = 2250000,
 	z6_t1 = 2500000, z6_t2 = 4000000, z6_t3 = 6500000, z6_t4 = 10000000, z6_t5 = 15000000, z6_t6 = 22500000,
+	z1_t0 = 10, -- M5 (D 3): the punching-bag boss, rarity Starter (health 100); never rolled
 }
 
 -- Base income, cash per second at boss level 1 (brief system 5 table).
@@ -38,6 +39,7 @@ Zones.INCOME = {
 	z4_t1 = 450, z4_t2 = 900, z4_t3 = 1800, z4_t4 = 3600, z4_t5 = 9000, z4_t6 = 27000,
 	z5_t1 = 3500, z5_t2 = 7000, z5_t3 = 14000, z5_t4 = 28000, z5_t5 = 70000, z5_t6 = 210000,
 	z6_t1 = 28000, z6_t2 = 56000, z6_t3 = 112000, z6_t4 = 224000, z6_t5 = 560000, z6_t6 = 1680000,
+	z1_t0 = 0.5, -- M5 (D 3): half a Chomp Frog; first upgrade COST(0.5, 1) = $15
 }
 
 -- Zones.Clock is re-sent every 30 s (contract C).
@@ -133,5 +135,92 @@ Zones.ROAM = {
 	-- A creature with no template model on the server (Boss_* tagged HFB_Boss): its box from its skin height, this wide.
 	EXTENT_FALLBACK = { WIDTH_PER_H = 1.2 },
 }
+
+-- ================================================================================================================
+-- M5 zones: longer, a little wider, fewer bosses (G7; M5-C-1, m5-contract.md section 3; m5-design.md 2.1 to 2.3
+-- verbatim). NOT LIVE YET: the world is still the M4 strip (gates 236 + 120 n), so REGION / ROAM above keep the M4
+-- numbers and the place plays as before.
+--   * Builders (M5-Z-1) build from Zones.M5.* directly (REGION, FALLBACK_AREA, LANE_END_Z), never from literals.
+--   * M5-Z-2 (owner of this file in W1) flips M5_LAYOUT to true in the SAME wave as Z-1's rebuild; then the block below
+--     copies every M5 value into REGION and ROAM in place (tables keep their identity, so every reader, client and
+--     server, gets the M5 bounds with no other edit), and the G1 gate runs the coordinate sweep on the new world.
+-- ================================================================================================================
+Zones.M5_LAYOUT = false
+
+Zones.M5 = {
+	-- D 2.1: along = studs past the zone's gate, across = from the lane centre (X 206). Throat and hazards unchanged.
+	REGION = {
+		ROOM_START = 30, -- the throat stays 0 .. 30
+		ROOM_END = 200, -- GATE_STEP: the room runs 30 .. 200 (170 long; was 90)
+		ROOM_WIDTH = 92, -- wall to wall, +8 each side (was 76)
+		THROAT_LEN = 30,
+		CLEAR_ALONG = 4,
+		SHOULDER = 4,
+		ROAM_ALONG_MIN = 34,
+		ROAM_ALONG_MAX = 196,
+		ROAM_HALF_WIDTH = 42,
+		BLOCK_PAD = 2,
+		BLOCKED_MAX = 0.15,
+	},
+	-- Gate of zone n at Z = GATE_FIRST + GATE_STEP x (n - 1): 236, 436, 636, 836, 1036, 1236.
+	FALLBACK_AREA = { GATE_FIRST = 236, GATE_STEP = 200, GROUND_Y = 0 },
+	LANE_END_Z = 1436, -- the lane's end wall (was 956)
+	-- D 2.3 roam numbers (copied into ROAM on the flip; every other ROAM key keeps its value).
+	ROAM = {
+		ROLLING = 2, -- rolling roamers per zone (z<z>_roam1..2)
+		LIFE_S = 60,
+		STAGGER_S = 30, -- a new roll every 30 s per zone if nobody captures
+		ANCHOR_BACK_S = 10, -- an anchor beaten by you is gone for you this long, then comes back with the spawn burst
+		TARGET_SPACING = 20,
+		SPAWN_AWAY = 20,
+		MIN_LIVE = 3, -- anchor + 2 rolling; zone 1: MIN_LIVE_BY_ZONE
+		MIN_LIVE_BY_ZONE = { [1] = 4 }, -- zone 1: 2 anchors (the bag boss and Chomp Frog) + 2 rolling
+	},
+	-- D 2.3 "if captured it respawns" (TEAM CALL M5-GD-3): a rolling roamer's first win captures it for everyone (after
+	-- every running fight on it ends); a new roll appears RESPAWN_S later, SPAWN_AWAY from every player, fresh LIFE_S.
+	RESPAWN_S = 6,
+	-- Anchors per zone, in roamer order (Ids.roamer(z, "anchor", k)): k = 1 the zone's Common (as today); zone 1 adds k = 2,
+	-- the punching-bag boss (D 3): leash LEASH studs around (ALONG, ACROSS), walk SPEED studs/s (heavy).
+	ANCHORS = {
+		[1] = {
+			{ creatureId = "z1_t1" },
+			{ creatureId = "z1_t0", ALONG = 50, ACROSS = -14, LEASH = 30, SPEED = 3 },
+		},
+	},
+	-- D 2.3 events: a Rare Rush zone runs RUSH_ROLLING rolling roamers (two extra spawn at the start; at the end the extras
+	-- finish their life and are not replaced). A Titan spawns in the far half, TITAN_AWAY from every player.
+	RUSH_ROLLING = 4,
+	TITAN_SPAWN = { ALONG_MIN = 110, ALONG_MAX = 190, AWAY = 30 },
+	-- D 7: the zone pop-up. Zones.Entered goes out on the inward crossing of gate n's line (+Z), not carrying, not in a
+	-- fight, at most once per zone per ENTERED_DEBOUNCE_S; never on the way out.
+	ENTERED_DEBOUNCE_S = 20,
+	CARD_FIRST_S = 4.0, -- the first-time card (tap closes it after CARD_TAP_AFTER_S)
+	CARD_TAP_AFTER_S = 0.8,
+	CARD_REPEAT_S = 2.0, -- the repeat banner
+}
+
+-- The flip (M5-Z-2, W1). In place, so held references (BossVisuals' FALLBACK, Feel, ZoneLighting, Roam) see it.
+if Zones.M5_LAYOUT then
+	for k, v in pairs(Zones.M5.REGION) do
+		Zones.REGION[k] = v
+	end
+	for k, v in pairs(Zones.M5.FALLBACK_AREA) do
+		Zones.ROAM.FALLBACK_AREA[k] = v
+	end
+	for k, v in pairs(Zones.M5.ROAM) do
+		Zones.ROAM[k] = v
+	end
+end
+
+-- Whether the M5 layout is live (readers that must branch, e.g. a check that runs on both worlds).
+function Zones.m5Live(): boolean
+	return Zones.M5_LAYOUT == true
+end
+
+-- The gate Z of zone n on the live layout (one formula; checks and builders read this, never 236 + 120 n).
+function Zones.gateZ(n: number): number
+	local F = Zones.ROAM.FALLBACK_AREA
+	return F.GATE_FIRST + F.GATE_STEP * (n - 1)
+end
 
 return Zones

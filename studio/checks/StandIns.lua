@@ -102,8 +102,11 @@ do
 		end
 	end
 	result(#bad == 0 and SkinMod.creature("z9_t9") == nil and SkinMod.creature(5) == nil, "Skin.creature resolves all 36 (6 at scale 1, 30 to their zone boss), nil for a bad id", table.concat(bad, "; "))
-	result(#stand == 30, "Skin.standInIds() lists 30", tostring(#stand))
-	result(#Ids.CREATURES == 36, "Ids.CREATURES has 36 ids", tostring(#Ids.CREATURES))
+	-- M5-C-1: + z1_t0, the punching-bag boss, a stand-in (base z3_t3) until M5-B-2 imports it (then 30 again, and B-2 changes this line)
+	local bagRow = SkinMod.creature("z1_t0")
+	result(#stand == 31 and table.find(stand, "z1_t0") ~= nil, "Skin.standInIds() lists 31 (the 30 + z1_t0 until M5-B-2)", tostring(#stand))
+	result(bagRow ~= nil and bagRow.baseId == "z3_t3" and bagRow.standIn == true, "z1_t0 resolves to the swayer z3_t3 at tier 1 height (stand-in)", bagRow and tostring(bagRow.baseId))
+	result(#Ids.CREATURES == 37 and #Ids.ROLLABLE == 36 and Ids.CREATURES[37] == "z1_t0", "Ids.CREATURES has 37 ids (36 ROLLABLE + z1_t0 last)", tostring(#Ids.CREATURES))
 end
 
 -- D. the built templates

@@ -23,6 +23,12 @@ for zone = 1, 6 do
 		table.insert(Ids.CREATURES, Ids.creature(zone, tier))
 	end
 end
+-- M5-C-1 (m5-contract.md section 2; D 3, G8): the 36 a roll can give (ZONE_MIX x ROLL_ODDS, the spin, the zone card's
+-- odds) are ROLLABLE; the 37th creature is the punching-bag boss "z1_t0", rarity Starter, tier 0: never rolled, zone 1's
+-- second anchor only. It is appended LAST so every index of the 36 stays where it was.
+Ids.ROLLABLE = table.clone(Ids.CREATURES)
+Ids.STARTER_CREATURE = "z1_t0"
+table.insert(Ids.CREATURES, Ids.STARTER_CREATURE)
 
 -- Product keys (brief, system 13; build plan, "During the build", step 1). The Roblox ids for these come
 -- from the manager (team/manager-todo.md) and live in Config.Shop at M2; until then 0 = stand-in, no call.
@@ -72,6 +78,9 @@ Ids.RELEASE_GRADES = { "one", "two", "three" }
 Ids.RELEASE_HOW = { "tap", "early", "late", "over", "zone" }
 -- Why a fight heart was lost (Fight.Heart.why, M3): no press in the slot, or a one-huss release from Hard up.
 Ids.HEART_WHY = { "stall", "one" }
+-- M5 (D 1.2/1.7): 'hit' = an unanswered strike, the only heart loss once M5-F-1 lands; 'stall' and 'one' retire then
+-- (F-1 removes them here through the gate once no check reads them).
+table.insert(Ids.HEART_WHY, "hit")
 
 -- The bought mark's source (brief systems 7, 12). Set only by Systems/BoughtMark (M2-14).
 Ids.BOUGHT_SOURCES = { "spin", "pack" }
@@ -156,6 +165,9 @@ Ids.VARIANTS = { "titan" }
 -- "z<zone>_roam<k>"; a Titan is "z<zone>_titan". These replace the pad ids "z<zone>_fixed" / "z<zone>_roll<k>".
 function Ids.roamer(zone: number, kind: string, k: number?): string
 	if kind == "anchor" then
+		if k == 2 then
+			return ("z%d_anchor2"):format(zone) -- M5: the second anchor (zone 1's bag boss)
+		end
 		return ("z%d_anchor"):format(zone)
 	elseif kind == "titan" then
 		return ("z%d_titan"):format(zone)
@@ -170,6 +182,11 @@ function Ids.parseRoamer(id: any): (number?, string?, number?)
 	local z = tonumber(string.match(id, "^z(%d)_anchor$") or "")
 	if z and z >= 1 and z <= 6 then
 		return z, "anchor", nil
+	end
+	-- M5 (D 2.3): a zone's second anchor "z<z>_anchor2" (zone 1: the punching-bag boss, Config.Zones.M5.ANCHORS)
+	z = tonumber(string.match(id, "^z(%d)_anchor2$") or "")
+	if z and z >= 1 and z <= 6 then
+		return z, "anchor", 2
 	end
 	z = tonumber(string.match(id, "^z(%d)_titan$") or "")
 	if z and z >= 1 and z <= 6 then
@@ -187,9 +204,14 @@ end
 Ids.BOOST_KEYS = { "power", "damage", "zone", "hearts", "income", "walk", "carryShare", "padCap" }
 
 -- "z3_t5" -> 3, 5; nil, nil for anything else (validates a creature id from any source).
+-- M5: "z1_t0" (the punching-bag boss) -> 1, 0. Tier 0 exists for zone 1 only; a caller that indexes a 1..6 tier table
+-- (tier colours, speeds, sounds) must handle it (m5-contract.md section 2 lists the call sites for M5-B-2).
 function Ids.parseCreature(id: any): (number?, number?)
 	if typeof(id) ~= "string" or #id > 8 then
 		return nil, nil
+	end
+	if id == Ids.STARTER_CREATURE then
+		return 1, 0
 	end
 	local z, t = string.match(id, "^z(%d)_t(%d)$")
 	local zone, tier = tonumber(z), tonumber(t)
@@ -204,6 +226,60 @@ function Ids.homeZone(creatureId: any): number?
 	local z = Ids.parseCreature(creatureId)
 	return z
 end
+
+-- M5 (D 3): the starter creature is not rollable; its rarity key is "starter" (below common).
+function Ids.isStarter(id: any): boolean
+	return id == Ids.STARTER_CREATURE
+end
+function Ids.isRollable(id: any): boolean
+	return typeof(id) == "string" and table.find(Ids.ROLLABLE, id) ~= nil
+end
+Ids.RARITY_STARTER = "starter"
+-- The rarity key of a creature: "starter" for z1_t0, Ids.RARITY[tier] for the 36, nil for a bad id.
+function Ids.rarityOf(id: any): string?
+	local _, tier = Ids.parseCreature(id)
+	if tier == 0 then
+		return Ids.RARITY_STARTER
+	end
+	return if tier then Ids.RARITY[tier] else nil
+end
+
+-- ================================================================================================================
+-- M5-C-1 (requirements/m5-contract.md section 2; numbers m5-design.md "D"). Ids only; words are in Names.
+-- ================================================================================================================
+
+-- Fight-back (D 1.2, 1.7): Fight.Attack states, and the mode switch (Config.Fight.ATTACK.MODE; D 1.8).
+Ids.ATTACK_STATES = { "windup", "countered", "hit", "moved" }
+Ids.ATTACK_MODES = { "counter", "dodge" }
+
+-- Timed boosts (D 4.1, 5.2, 5.3, 8): keys of profile.boosts and Config.Boosts.TIMED.
+Ids.TIMED_BOOSTS = { "power2x", "income2x" }
+
+-- Rewards (D 4, 5). Daily card kinds (Config.Rewards.DAILY[i].kind); the reward sources (Rewards.Result.action and
+-- the Rewards funnel / economy names map to these).
+Ids.DAILY_KINDS = { "cash", "boost", "boss" }
+Ids.REWARD_ACTIONS = { "daily", "group", "inviteWelcome", "inviteCredit", "tutorial" }
+-- What the client reports about Roblox's own prompts (analytics only; never grants anything).
+Ids.GROUP_PROMPT_STAGES = { "cardShown", "promptShown", "result" }
+Ids.GROUP_PROMPT_STATUS = { "Joined", "AlreadyMember", "JoinRequestPending", "None", "error" }
+Ids.INVITE_STAGES = { "pressed", "promptShown", "unavailable", "closed", "error" }
+
+-- Tutorial (D 8): the 14 steps in order (T1..T14); Config.Tutorial.STEPS[i].id is TUTORIAL_STEPS[i].
+Ids.TUTORIAL_STEPS = {
+	"walkToBag", "firstHuss", "holdRelease", "powerGoal", "goToBoss", "counter", "win",
+	"carryHome", "place", "collect", "bossUpgrade", "upgradesScreen", "petsRebirth", "done",
+}
+
+-- Alerts (D 6, G9): the HUD tiles that can carry the "!" and why (Config/Alerts rules key on these; Settings never).
+Ids.ALERT_SLOTS = { "shop", "upgrades", "pets", "rebirth", "rewards", "settings" }
+Ids.ALERT_REASONS = {
+	shop = { "spinTicket", "newItem" },
+	upgrades = { "newAffordable" },
+	pets = { "newPet", "neverChosen" },
+	rebirth = { "eligible" },
+	rewards = { "dailyReady", "groupUnclaimed" },
+	settings = {},
+}
 
 function Ids.isPet(key: any): boolean
 	return typeof(key) == "string" and table.find(Ids.PETS, key) ~= nil

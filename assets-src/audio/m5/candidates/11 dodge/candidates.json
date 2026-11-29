@@ -1,0 +1,14 @@
+{
+ "event": "ATTACK.MODE = dodge only: a strike dodged (fallback mode; silent in counter mode)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot swish/fast [DEFAULT]",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -1.5 dBFS at 0.368 s; LUFS -14.0; lead 1 ms; tail clean"
+  }
+ ]
+}

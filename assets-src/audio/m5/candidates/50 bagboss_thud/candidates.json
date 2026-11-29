@@ -1,0 +1,28 @@
+{
+ "event": "Bag Brute hit: a thump (leather, heavier than the bag tiers)",
+ "feel": "group Gameplay",
+ "question": "Which one is a boxing bag taking a hit?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot thump/book [DEFAULT]",
+   "length": "0.16 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.016 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot thump/appear",
+   "length": "0.06 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.022 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot bag/drop",
+   "length": "0.30 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.025 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

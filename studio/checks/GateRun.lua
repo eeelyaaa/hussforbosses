@@ -26,6 +26,14 @@ local budget = ARGS.budget or 50
 local T0 = os.clock()
 local KEEP = { HFB_ForceSkin = true, HFB_PlayStopValue = true }
 
+-- M5 G0 (scripter-g0, 2026-11-28; STANDING RULE: never wipe the manager's Studio profile): every run moves the player to
+-- the stand-in store first (checks/StandIn.lua; set Workspace.HFB_SaveOff = true in edit mode before starting play so the
+-- real profile is never loaded). { standIn = false } skips it (only for a check that must see the real record).
+if ARGS.standIn ~= false then
+	assert(TMP:FindFirstChild("StandIn"), "GateRun: TmpChecks.StandIn missing (Gate mode 'install')")
+	require(TMP.StandIn)()
+end
+
 local function newTally()
 	return { pass = 0, fail = 0, fails = {}, sumPass = nil, sumFail = nil, sumFails = nil }
 end
@@ -146,7 +154,9 @@ end
 local n = ARGS.start or 1
 while n <= #list do
 	-- a call starts only if its measured length (GateData est, seconds) still fits in the budget; the first call of a run always starts
-	if n > (ARGS.start or 1) and os.clock() - T0 + (list[n].est or 30) > budget then
+	-- M5 G0: a call marked `fresh` (GateData) runs only as the first call of a session: it fails after some other calls in the
+	-- same server (Huss b-e2 after Huss/a: 'seq'; NoDelay after BurstValues; FirstSession after Robux/Spin), passes alone
+	if n > (ARGS.start or 1) and (list[n].fresh or os.clock() - T0 + (list[n].est or 30) > budget) then
 		print(("GATE next %d  (%d of %d calls run in %.0f s)"):format(n, n - (ARGS.start or 1), #list, os.clock() - T0))
 		return
 	end

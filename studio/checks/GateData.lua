@@ -14,7 +14,7 @@ GATE_DATA = {
 		{ est = 17, id = "Refusals/b", module = "Refusals", arg = { phase = "b" } },
 		{ est = 41, id = "BurstValues/a", module = "BurstValues", arg = { phase = "a" } },
 		{ est = 35, id = "BurstValues/b", module = "BurstValues", arg = { phase = "b" } },
-		{ est = 45, id = "NoDelay/a", module = "NoDelay", arg = { phase = "a", seconds = 30 } },
+		{ est = 45, fresh = true, id = "NoDelay/a", module = "NoDelay", arg = { phase = "a", seconds = 30 } },
 		{ est = 15, id = "Punch2/a", module = "Punch2", arg = { phase = "a" } },
 		{ est = 26, id = "Punch2/b", module = "Punch2", arg = { phase = "b" } },
 		{ est = 41, id = "Punch2/c", module = "Punch2", arg = { phase = "c" } },
@@ -39,7 +39,7 @@ GATE_DATA = {
 		{ id = "Robux/b", module = "Robux", arg = { phase = "b" } },
 		{ id = "Robux/c", module = "Robux", arg = { phase = "c" } },
 		{ id = "Spin/a", module = "Spin", arg = { phase = "a" } },
-		{ id = "FirstSession/all", module = "FirstSession", arg = { phase = "all" } },
+		{ fresh = true, id = "FirstSession/all", module = "FirstSession", arg = { phase = "all" } },
 		{ id = "Saving/a", module = "Saving", arg = "a", phaseArg = true },
 		{ id = "Saving/b", module = "Saving", arg = "b", phaseArg = true },
 		{ id = "Saving/c", module = "Saving", arg = "c", phaseArg = true },
@@ -65,11 +65,11 @@ GATE_DATA = {
 		{ est = 20, id = "Pets/c", module = "Pets", arg = { phase = "c" } },
 		{ est = 35, id = "Pets/d", module = "Pets", arg = { phase = "d" } }, -- M4-GATE-1: a fresh profile and Roblox's real pass answers
 		{ est = 15, id = "Huss/a", module = "Huss", arg = { phase = "a" } },
-		{ est = 20, id = "Huss/b", module = "Huss", arg = { phase = "b" } },
-		{ est = 25, id = "Huss/c", module = "Huss", arg = { phase = "c" } },
-		{ est = 25, id = "Huss/d", module = "Huss", arg = { phase = "d" } },
-		{ est = 24, id = "Huss/e", module = "Huss", arg = { phase = "e" } },
-		{ est = 30, id = "Huss/e2", module = "Huss", arg = { phase = "e2" } },
+		{ est = 20, fresh = true, id = "Huss/b", module = "Huss", arg = { phase = "b" } },
+		{ est = 25, fresh = true, id = "Huss/c", module = "Huss", arg = { phase = "c" } },
+		{ est = 25, fresh = true, id = "Huss/d", module = "Huss", arg = { phase = "d" } },
+		{ est = 24, fresh = true, id = "Huss/e", module = "Huss", arg = { phase = "e" } },
+		{ est = 30, fresh = true, id = "Huss/e2", module = "Huss", arg = { phase = "e2" } },
 		-- M3-50 (scripter-perfgate, 2026-11-28): G12 (MovesM3, split as its header says) and G16 (Training)
 		{ est = 25, id = "Training/a", module = "Training", arg = { phase = "a" } },
 		{ est = 30, id = "Training/b", module = "Training", arg = { phase = "b" } },
@@ -93,6 +93,8 @@ GATE_DATA = {
 		{ est = 45, id = "SyncTest/60", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 60 } } },
 		{ est = 45, id = "SyncTest/30", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 30 } } },
 		{ est = 50, id = "SyncTest/15", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 15 } } },
+		-- M5 G0 (scripter-g0, 2026-11-28): Saving/c then the real v3 -> v4 step on a copy of the manager's v3 record (ProfileGuard backup)
+		{ est = 30, id = "MigrateV3/savingC", module = "MigrateV3", arg = { savingC = true } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

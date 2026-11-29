@@ -1,0 +1,28 @@
+{
+ "event": "Tutorial strip: the line changes to the next step (Kit tut_step). A step done is ui_pop",
+ "feel": "group UI",
+ "question": "Which one is a small 'next' tick (14 times in a first session, so it must stay light)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot tock/glass [DEFAULT]",
+   "length": "0.20 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.003 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot note/celesta, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -8.5 dBFS at 0.030 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot note/kalimba, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.005 s; LUFS -16.2; lead 0 ms; tail clean"
+  }
+ ]
+}

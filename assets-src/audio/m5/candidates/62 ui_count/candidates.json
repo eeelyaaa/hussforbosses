@@ -1,0 +1,28 @@
+{
+ "event": "Kit tick: one step of a non-cash count-up (at most 6 a roll; wiring steps the speed up 4 % per tick)",
+ "feel": "group UI",
+ "question": "Which one is one tick of a number counting up?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot tick/soft [DEFAULT]",
+   "length": "0.04 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.004 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot dial/click, cut to 0.2 s",
+   "length": "0.20 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.026 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot tick/wood",
+   "length": "0.15 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.004 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

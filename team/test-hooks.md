@@ -125,3 +125,19 @@ Retired at the M3 W3 integration (2026-11-28, scripter-integ) with the pads: `Fo
 | ZoneLightForce | `HFB_ZoneLightForce` | client | number | 0..6: eases to that zone's `Skin.Lighting.zones` row (0 = hub = the base values captured at start) whatever the avatar's position. Clear it to follow the position again | `Controllers/ZoneLighting` |
 | ZoneLightPhone | `HFB_ZoneLightPhone` | client | boolean | true applies the phone fallback (DepthOfField off, Bloom intensity and SunRays per `Skin.Lighting.phone`); false restores what was there. The test clears it | `Controllers/ZoneLighting` |
 Seams (no attribute): `ZoneLighting.setup{ lighting, skin, manual, touch }`, `.step(dt)`, `.setZone(z)`, `.state()`, `.destroy()` (used by `studio/checks/ZoneLighting.lua`).
+
+## M5 (M5-C-1, `requirements/m5-contract.md` section 5)
+Declared in `Shared/TestHooks.lua` by the contract; each is honoured by the task named once it lands (until then setting
+it does nothing). **Tutorial and reward checks never touch the manager's saved profile** (TEAM CALL M5-PL-9): they use
+`TutorialReset` (a fresh in-memory profile) or `SaveOff`, never `Wipe`.
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| FightAttack | `HFB_FightAttack` | config | boolean | `false`: bosses never attack (no `Fight.Attack`, no `hit` hearts), for the M3/M4 fight checks. Unset or `true` = the M5 fight-back | M5 | `Systems/Fight` (M5-F-1) |
+| FightWindup | `HFB_FightWindup` | config | number | Seconds (0.2..5): every wind-up lasts this long instead of `Config.Fight.ATTACK.WINDUP_S` x the rebirth factor (the on-screen look uses 2.0) | M5 | `Systems/Fight` (M5-F-1) |
+| DailyDay | `HFB_DailyDay` | config | number | A UTC day number: Rewards treats it as today (else `floor(os.time()/86400)`): the 7-day track, the pause, the invite day cap | M5 | `Systems/Rewards` (M5-R-1) |
+| DailyReset | `HFB_DailyReset` | state | boolean | The test player's daily track back to day 1, never claimed (works on an in-memory profile) | M5 | `Systems/Rewards` (M5-R-1) |
+| GroupMember | `HFB_GroupMember` | config | boolean | Replaces `player:IsInGroupAsync` at a GroupClaim: `true` member, `false` not yet (Studio only) | M5 | `Systems/Rewards` (M5-R-1) |
+| ReferredBy | `HFB_ReferredBy` | config | number | A user id read as `GetJoinData().ReferredByPlayerId` on a first ever join (Studio join data is empty); set it, then `TutorialReset` | M5 | `Systems/Rewards` (M5-R-1) |
+| TutorialStep | `HFB_TutorialStep` | state | number | 1..14: the tutorial jumps to that step (`tutorialDone` false); 0 = not started. Saved only if saving is on: use it on a `TutorialReset` or `SaveOff` profile | M5 | `Systems/Tutorial` (M5-T-1) |
+| TutorialReset | `HFB_TutorialReset` | state | boolean | The test player's session becomes a FRESH IN-MEMORY profile that is never saved (tutorial at step 1, every flag clear) and the join path runs again; the saved record is never read or written by it. Leaving play ends it | M5 | `Systems/Tutorial` + `Data/Session` (M5-T-1) |
+| ZoneCardShow | `HFB_ZoneCardShow` | client | string | `<zone>[:first\|repeat][:rush][:titan]`: the zone card (first, default) or banner from Config as if `Zones.Entered` came; read once and cleared; display only | M5 | `Ui/ZoneCard` (M5-ZC-1) |

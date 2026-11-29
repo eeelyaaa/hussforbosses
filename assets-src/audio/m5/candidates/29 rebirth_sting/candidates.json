@@ -1,0 +1,28 @@
+{
+ "event": "The rebirth card (music is already ducked to 0 under rebirth, so this plays alone)",
+ "feel": "group Gameplay",
+ "question": "Which one is a big fresh-start moment?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot swell/gong, cut to 2.5 s [DEFAULT]",
+   "length": "2.50 s",
+   "notes": "1 take(s); peak -5.2 dBFS at 1.589 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot riser/tone, cut to 2.5 s",
+   "length": "2.50 s",
+   "notes": "1 take(s); peak -1.9 dBFS at 2.023 s; LUFS -14.0; lead 15 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot logo/duo",
+   "length": "2.50 s",
+   "notes": "1 take(s); peak -7.7 dBFS at 0.274 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

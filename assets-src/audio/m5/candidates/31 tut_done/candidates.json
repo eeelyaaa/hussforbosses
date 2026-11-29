@@ -1,0 +1,28 @@
+{
+ "event": "Tutorial complete (T14): reward $100 + 2x Power 10 min",
+ "feel": "group Gameplay",
+ "question": "Which one is 'you finished the lesson'? Plays once per profile.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot level_up/fanfare [DEFAULT]",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -5.2 dBFS at 0.310 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot success/triad",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -5.2 dBFS at 0.247 s; LUFS -14.0; lead 1 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot logo/motif",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -6.6 dBFS at 0.361 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

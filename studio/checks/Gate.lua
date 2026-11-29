@@ -45,7 +45,9 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- M3-50 (scripter-perfgate, 2026-11-28): Training reads TmpChecksTraining.CheckLib (install() runs checks/Training.lua too), MovesM3 reads _G.M3_*
 	"Training", "MovesM3",
 	-- M4 integration (scripter-integ2, 2026-11-28): the events server (its client probe HFB_EventsProbe is installed below) and the sync test
-	"Events", "SyncTest" }
+	"Events", "SyncTest",
+	-- M5 G0 (scripter-g0, 2026-11-28): the stand-in profile (GateRun calls it first; set HFB_SaveOff in edit mode before play)
+	"StandIn", "MigrateV3" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)

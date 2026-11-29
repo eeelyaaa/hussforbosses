@@ -1,0 +1,28 @@
+{
+ "event": "Kit.celebrate opens: the reward card moment",
+ "feel": "group Gameplay",
+ "question": "Which one is a bright 'you got something' without repeating the cash sounds?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot success/click [DEFAULT]",
+   "length": "0.31 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.101 s; LUFS -70.0; lead 1 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot like/twinkle, cut to 0.7 s",
+   "length": "0.70 s",
+   "notes": "1 take(s); peak -6.1 dBFS at 0.106 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot note/glockenspiel, cut to 0.7 s",
+   "length": "0.70 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.009 s; LUFS -14.1; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -19,6 +19,7 @@ return {
 		disabledGrey = g(0.55), disabledText = g(0.85), pipEmpty = g(0.25), petCard = g(0.92),
 		laneGrey = g(0.6), kerbWhite = g(0.95), arrowYellow = g(0.85), padStone = g(0.78), dirt = g(0.3), bagRed = g(0.35), fencePost = g(0.36), fenceRail = g(0.66),
 		tier = { g(0.6), g(0.55), g(0.5), g(0.45), g(0.4), g(0.35) },
+		rarity = { starter = g(0.65) }, -- M5-C-1 (brickbrawl's key shape)
 		band = { easy = g(0.8), fair = g(0.8), hard = g(0.7), veryHard = g(0.6), brutal = g(0.5), impossible = g(0.5) },
 		zone1 = zone(), zone2 = zone(), zone3 = zone(), zone4 = zone(), zone5 = zone("accentCore"), zone6 = zone("accentCyan"),
 	},

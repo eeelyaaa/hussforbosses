@@ -1,0 +1,28 @@
+{
+ "event": "Bag Brute defeated: the chain snaps, the bag thuds down and flops",
+ "feel": "group Gameplay",
+ "question": "Which one is 'the chain snaps and it drops'?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot chain/rattle then heavy_drop/floor at 0.30 s [DEFAULT]",
+   "length": "1.74 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.324 s; LUFS -16.4; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: earshot metal/drop then bag/drop at 0.25 s",
+   "length": "1.02 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.030 s; LUFS -14.6; lead 6 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot heavy_drop/floor alone",
+   "length": "1.51 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.017 s; LUFS -18.6; lead 3 ms; tail clean"
+  }
+ ]
+}

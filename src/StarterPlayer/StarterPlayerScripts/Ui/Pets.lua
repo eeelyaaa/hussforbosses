@@ -215,15 +215,32 @@ local function headerH(): number
 end
 
 local CARD_H_BASE = 112 -- name row, benefit, one-line well, then the buttons
+local DESC_WELL_MIN = 40 -- the one-line well's height; M5 G0: grows to the measured description (TextFit at 640 x 300)
+local PORTRAIT_W = 108
 
-local function cardH(): number
-	return math.max(CARD_H_BASE + thH() + 8, 156)
+-- M5 G0 (M5-P45 TextFit fail): the DescWell's height for the widest description of every pet at this card width,
+-- measured with Kit.measure at the text floor (the Desc label is the well minus 10 x 4), so no description is cut.
+local function descWellH(cardW: number): number
+	local S = SECTION()
+	local cw = cardW - (8 + PORTRAIT_W + 8) - 8
+	local h = DESC_WELL_MIN
+	for _, petId in ipairs(Config.Pets.ORDER) do
+		local text = S.desc[petId]
+		if text and text ~= "" then
+			h = math.max(h, math.ceil(Kit.measure(text, TY.small, cw - 10, true).Y) + 4)
+		end
+	end
+	return h
+end
+
+local function cardH(wellH: number?): number
+	return math.max(CARD_H_BASE + ((wellH or DESC_WELL_MIN) - DESC_WELL_MIN) + thH() + 8, 156)
 end
 
 local STRIP_H = 30
 
 -- One card. Returns the card and its first pressable face (the gamepad's start).
-local function card(parent: Instance, petId: string, x: number, y: number, w: number, h: number)
+local function card(parent: Instance, petId: string, x: number, y: number, w: number, h: number, wellH: number)
 	local S = SECTION()
 	local f = Kit.Plate(parent, { name = "Card_" .. petId, fill = C.panelGrey, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y) }) -- M5 P4 (gui-designer): the card is a studded surface; its body text sits in the DescWell text well
 	f.ZIndex = 3
@@ -234,7 +251,7 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 
 	-- the portrait: the petCard ground (quiet stud tile: the manager's "no flat surface", M3-33-1) with the render on it, or while the id is 0 the same well carrying the pet's name
 	local ground = C.petCard or Kit.lighten(C.panelGrey, 0.5)
-	local pw, ph = 108, h - 34 - 8
+	local pw, ph = PORTRAIT_W, h - 34 - 8
 	local id = Skin.Icons[petId] -- Icons.pet_<id>; 0 until the portraits are uploaded
 	local portrait
 	if id and id ~= 0 then
@@ -254,14 +271,14 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 	local ben = Kit.Text(f, { name = "Benefit", text = S.benefit[petId] or "", size = TY.button, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(cx, 30), sizeU = UDim2.fromOffset(cw, 24) })
 	ben.TextTruncate = Enum.TextTruncate.AtEnd
 	ben.ZIndex = 4
-	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, 40), position = UDim2.fromOffset(cx, 56), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, wellH), position = UDim2.fromOffset(cx, 56), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 4
 	local d = Kit.Text(well, { name = "Desc", text = S.desc[petId] or "", size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(5, 2), sizeU = UDim2.new(1, -10, 1, -4) })
 	d.TextWrapped = true
 	d.TextTruncate = Enum.TextTruncate.AtEnd
 	d.ZIndex = 5
 
-	local by = 56 + 40 + 6
+	local by = 56 + wellH + 6
 	local th = thH()
 	local first = nil
 	if Pets.owned(petId) then
@@ -301,14 +318,15 @@ local function layout(scroll: ScrollingFrame, W: number)
 	local gap = 8
 	local cols = 2
 	local cw = math.floor((W - gap * (cols - 1)) / cols)
-	local ch = cardH()
+	local wellH = descWellH(cw)
+	local ch = cardH(wellH)
 	local first = nil
 	local rows = 0
 	for i, petId in ipairs(Config.Pets.ORDER) do
 		local col = (i - 1) % cols
 		local row = (i - 1) // cols
 		rows = math.max(rows, row + 1)
-		local _, face = card(scroll, petId, col * (cw + gap), row * (ch + gap), cw, ch)
+		local _, face = card(scroll, petId, col * (cw + gap), row * (ch + gap), cw, ch, wellH)
 		first = first or face
 	end
 	return rows * (ch + gap) - gap, first

@@ -558,7 +558,10 @@ refreshBanner = function()
 	local y = yOffset()
 	local hroot = Hud.root()
 	local slotTop = hroot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
-	local w, dx = fit(340, false, rightLimit(slotTop + y, slotTop + y + 50))
+	-- M5 G0: the arrival pop scales the banner to 1.06 about its centre, so keep half of that growth (6% of 340 / 2,
+	-- rounded up) clear of the Huss button too (ScreensEvent E10 measured 2 px of overlap mid-pop at 874x402 and 640x300)
+	local lim = rightLimit(slotTop + y, slotTop + y + 50)
+	local w, dx = fit(340, false, lim and (lim - 11) or nil)
 	banner.root.Size = UDim2.fromOffset(w, BANNER_H)
 	banner.root.Position = UDim2.new(0.5, dx, 0, y)
 	local was = banner.root.Visible

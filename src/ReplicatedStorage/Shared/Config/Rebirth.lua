@@ -34,6 +34,10 @@ Rebirth.RESET = { "power", "cash", "strengthLevel", "speedLevel", "bosses", "cra
 Rebirth.KEPT = {
 	"version", "rebirths", "boughtCash", "zonesBeaten", "spinTickets", "starterPackGiven",
 	"purchases", "nextUid", "leftAt", "flags", "settings", "lock", "petsShown", "petsChosen",
+	-- v4 (M5-C-1, m5-contract.md section 0): every M5 key is kept (D 4.2: daily and boosts kept through rebirth; the
+	-- once-flags and the tutorial must never come back; zonesSeen like zonesBeaten)
+	"daily", "boosts", "groupRewarded", "referredBy", "referralWelcomed", "referralDone", "invites",
+	"tutorialStep", "tutorialDone", "welcomePadCash", "zonesSeen",
 }
 
 return Rebirth

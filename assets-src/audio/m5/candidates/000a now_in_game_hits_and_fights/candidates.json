@@ -1,0 +1,78 @@
+{
+ "listen_only": true,
+ "event": "NOW IN THE GAME (uploaded 2026-11-28, nobody has heard these yet): Hits, hearts, fights, defeat (from the M4 set)",
+ "feel": "judge each: too loud, too long, wrong character? Reply with the key names to change",
+ "question": "Nothing to pick. Name any key that sounds wrong (and in what way) and the team re-renders it.",
+ "candidates": [
+  {
+   "label": "1",
+   "file": "perfect_sting.wav",
+   "source": "perfect_sting  |  Roblox audio asset id 119305121482932",
+   "length": "0.50 s",
+   "notes": "peak -1.0 dBFS; LUFS -16.4; tail clean"
+  },
+  {
+   "label": "2",
+   "file": "hit_small.wav",
+   "source": "hit_small  |  Roblox audio asset id 99826381498558",
+   "length": "0.20 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "3",
+   "file": "hit_medium.wav",
+   "source": "hit_medium  |  Roblox audio asset id 89071751147163",
+   "length": "0.24 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "4",
+   "file": "hit_large.wav",
+   "source": "hit_large  |  Roblox audio asset id 129967830095813",
+   "length": "0.29 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "5",
+   "file": "heart_lost.wav",
+   "source": "heart_lost  |  Roblox audio asset id 80741075047686",
+   "length": "0.45 s",
+   "notes": "peak -11.4 dBFS; LUFS -14.0; tail clean"
+  },
+  {
+   "label": "6",
+   "file": "fight_start.wav",
+   "source": "fight_start  |  Roblox audio asset id 85493863688259",
+   "length": "0.60 s",
+   "notes": "peak -9.2 dBFS; LUFS -14.0; tail CUT"
+  },
+  {
+   "label": "7",
+   "file": "fight_lost.wav",
+   "source": "fight_lost  |  Roblox audio asset id 92441557593681",
+   "length": "0.90 s",
+   "notes": "peak -1.0 dBFS; LUFS -15.3; tail CUT"
+  },
+  {
+   "label": "8",
+   "file": "boss_defeat.wav",
+   "source": "boss_defeat  |  Roblox audio asset id 84071918054298",
+   "length": "1.00 s",
+   "notes": "peak -5.6 dBFS; LUFS -14.0; tail clean"
+  },
+  {
+   "label": "9",
+   "file": "pop_lift.wav",
+   "source": "pop_lift  |  Roblox audio asset id 106268678305677",
+   "length": "0.29 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "10",
+   "file": "hazard_hit.wav",
+   "source": "hazard_hit  |  Roblox audio asset id 140097614664275",
+   "length": "0.29 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  }
+ ]
+}

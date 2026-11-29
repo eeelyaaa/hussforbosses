@@ -1,0 +1,28 @@
+{
+ "event": "Kit pop: a bar full, a button turning affordable, a pip filling, and the tutorial's step done",
+ "feel": "group UI",
+ "question": "Which one is a small happy pop?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot like/pop [DEFAULT]",
+   "length": "0.30 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.010 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot tock/wood",
+   "length": "0.23 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.003 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot note/marimba, cut to 0.3 s",
+   "length": "0.30 s",
+   "notes": "1 take(s); peak -2.7 dBFS at 0.037 s; LUFS -70.0; lead 1 ms; tail CUT"
+  }
+ ]
+}

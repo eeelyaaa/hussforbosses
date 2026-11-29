@@ -402,7 +402,7 @@ else
 		local okS = Session.save(p, "check")
 		L.check(ctx, "bought: walk 3, carry 2, focus 2, hearts 2, mult 3, cash 2, vault 2; saved", okS == true and lv("walk") == 3 and lv("mult") == 3, want)
 		local _, rec = Session._test.rawRead(p.UserId)
-		L.check(ctx, "the saved record holds upgrades with those levels (schema v3)", type(rec) == "table" and type(rec.upgrades) == "table" and rec.upgrades.walk == 3 and rec.upgrades.vault == 2 and rec.version == 3, rec and rec.version)
+		L.check(ctx, "the saved record holds upgrades with those levels (schema v3)", type(rec) == "table" and type(rec.upgrades) == "table" and rec.upgrades.walk == 3 and rec.upgrades.vault == 2 and rec.version >= 3, rec and rec.version) -- M5-C-1: v4 since M5
 		TestHooks.reports.leave = nil
 		L.hook(ctx, "Leave", true)
 		local lvR = L.waitFor(function() local x = TestHooks.reports.leave; return x and x.userId == p.UserId and x end, 15)

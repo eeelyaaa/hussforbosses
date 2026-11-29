@@ -51,4 +51,15 @@ do
 		end
 	end
 end
+-- M5-C-1 (m5-contract.md section 2; D 3): the 37th creature z1_t0, the punching-bag boss (swayer, body type 5, a tier 1 boss's
+-- height). STAND-IN until M5-B-2 imports its voxel model (B-1 builds it): it draws the modelled swayer z3_t3 at tier 1's height,
+-- like the 30. B-2 replaces this row with a full row (model, groups Body/Head/FistL/FistR/Sig = chain and hook, standIn false).
+do
+	local C = M.creatures
+	local base = C.z3_t3
+	C.z1_t0 = {
+		model = base.model, bodyType = base.bodyType, heightStuds = C.z1_t1.heightStuds, groups = base.groups, textureId = base.textureId,
+		standIn = true, baseId = "z3_t3", scale = C.z1_t1.heightStuds / base.heightStuds,
+	}
+end
 return M

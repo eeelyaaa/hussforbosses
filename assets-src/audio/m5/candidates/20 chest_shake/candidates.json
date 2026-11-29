@@ -1,0 +1,21 @@
+{
+ "event": "Daily claim: the chest card shakes before it opens (Kit chest_shake)",
+ "feel": "group UI",
+ "question": "Which one is a chest rattling before it opens?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot rumble/quake, cut to 0.5 s [DEFAULT]",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -4.2 dBFS at 0.281 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot keys/jingle, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -3.3 dBFS at 0.313 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "event": "Bag Brute wind-up: the chain rattles as it swings back",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot chain/rattle, cut to 0.9 s [DEFAULT]",
+   "length": "0.90 s",
+   "notes": "2 take(s); peak -8.2 dBFS at 0.287 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "event": "Boss wind-up cue, winged and light bodies (types 6, 7)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot wings/flap, cut to 1.0 s [DEFAULT]",
+   "length": "1.00 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.123 s; LUFS -18.4; lead 0 ms; tail clean"
+  }
+ ]
+}

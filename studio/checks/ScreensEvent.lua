@@ -341,7 +341,8 @@ local ok, err = pcall(function()
 		local run = Hud.fight.parts().run and Hud.fight.parts().run.root
 		local rr = run and rect(root, run)
 		check(not rr or not overlap(br2, rr), tag .. ": E10 banner clear of the fight Run strip", rr and (fmt(br2) .. " vs " .. fmt(rr)))
-		check(not overlap(br2, rect(root, Hud.huss.instance())), tag .. ": E10 banner clear of the Huss button in a fight")
+		local hr3 = rect(root, Hud.huss.instance())
+		check(not overlap(br2, hr3), tag .. ": E10 banner clear of the Huss button in a fight", fmt(br2) .. " vs " .. fmt(hr3)) -- M5 G0: rects in the line
 		check(not barR or not overlap(br2, barR), tag .. ": E10 banner clear of the hold bar in a fight")
 		print(("ScreensEvent: INFO %s fight: plate %s banner %s"):format(tag, fmt(fr), fmt(br2)))
 		Hud.fight.hide()

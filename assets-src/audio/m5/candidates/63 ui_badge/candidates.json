@@ -1,0 +1,14 @@
+{
+ "event": "Kit badge: a red '!' appears on a tile (at most one per 2 s; none in the tutorial)",
+ "feel": "group UI",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot pop/soft [DEFAULT]",
+   "length": "0.15 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.011 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

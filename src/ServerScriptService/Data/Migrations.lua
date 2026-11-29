@@ -106,6 +106,45 @@ Migrations.steps[2] = function(rec: { [string]: any }): { [string]: any }
 	return rec
 end
 
+-- v3 -> v4 (M5-C-1, m5-contract.md section 0; D 4 to 8). Adds the M5 keys at their defaults (frozen here as they
+-- were at v4: a step is history), then three seeds (TEAM CALL M5-C1-4): a player who already placed a boss
+-- (flags.FirstBossPlaced, everyone from before M5) never sees the tutorial and gets no first-pad welcome cash; every
+-- zone they have beaten a boss from counts as seen (no "NEW ZONE!" card for a zone they walked).
+Migrations.steps[3] = function(rec: { [string]: any }): { [string]: any }
+	local function default(k: string, v: any)
+		if rec[k] == nil then
+			rec[k] = v
+		end
+	end
+	default("daily", { lastDay = 0, nextIndex = 1, weeks = 0 })
+	default("boosts", {})
+	default("groupRewarded", false)
+	default("referredBy", 0)
+	default("referralWelcomed", false)
+	default("referralDone", false)
+	default("invites", { total = 0, day = 0, today = 0, lastAt = 0 })
+	default("tutorialStep", 0)
+	default("tutorialDone", false)
+	default("welcomePadCash", false)
+	if type(rec.zonesSeen) ~= "table" then
+		local seen = {}
+		if type(rec.zonesBeaten) == "table" then
+			for _, z in ipairs(rec.zonesBeaten) do
+				if type(z) == "number" and not table.find(seen, z) then
+					table.insert(seen, z)
+				end
+			end
+		end
+		rec.zonesSeen = seen
+	end
+	if type(rec.flags) == "table" and rec.flags.FirstBossPlaced == true then
+		rec.tutorialDone = true
+		rec.tutorialStep = 14
+		rec.welcomePadCash = true
+	end
+	return rec
+end
+
 -- Runs every step from the record's version up to `target`. Errors (the load then keeps a temp profile and writes
 -- nothing) when a step is missing or the record is newer than `target`.
 function Migrations.run(rec: { [string]: any }, target: number): { [string]: any }

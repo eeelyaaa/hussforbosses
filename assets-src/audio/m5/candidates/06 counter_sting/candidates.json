@@ -1,0 +1,28 @@
+{
+ "event": "Fight.Attack countered: a counter lands, the boss is staggered (with the COUNTER! pop)",
+ "feel": "group Gameplay",
+ "question": "Which one says 'you beat its attack' (a clean parry, not a punch)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot clash/sword [DEFAULT]",
+   "length": "0.50 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.072 s; LUFS -17.5; lead 17 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot shield/block",
+   "length": "0.50 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.002 s; LUFS -14.5; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot hit/crit",
+   "length": "0.50 s",
+   "notes": "2 take(s); peak -1.4 dBFS at 0.050 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

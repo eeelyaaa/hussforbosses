@@ -94,6 +94,17 @@ local HOOKS: { [string]: Hook } = {
 	-- M3-21 (Controllers/ZoneLighting)
 	ZoneLightForce = { kind = "client", type = "number", doc = "0..6: ZoneLighting eases to that zone's lighting row (0 = hub = the base) whatever the avatar's position; clear it to follow the position again" },
 	ZoneLightPhone = { kind = "client", type = "boolean", doc = "true applies the phone fallback (DepthOfField off, Bloom and SunRays per Skin.Lighting.phone), false restores what was there; the test clears it" },
+
+	-- M5 (M5-C-1, m5-contract.md section 5). Honoured by the task named in team/test-hooks.md.
+	FightAttack = { kind = "config", type = "boolean", doc = "false: bosses never attack (no Fight.Attack, no 'hit' hearts): the M3/M4 fight checks run with it false. Unset or true = the M5 fight-back (Systems/Fight, M5-F-1)" },
+	FightWindup = { kind = "config", type = "number", doc = "seconds (0.2..5): every wind-up lasts this long instead of Config.Fight.ATTACK.WINDUP_S x the rebirth factor (Systems/Fight, M5-F-1; the on-screen look uses 2.0)" },
+	DailyDay = { kind = "config", type = "number", doc = "a UTC day number: Systems/Rewards treats it as today (floor(os.time()/86400) otherwise), for the 7-day track, the pause and the invite day cap (M5-R-1)" },
+	DailyReset = { kind = "state", type = "boolean", doc = "true: the test player's daily track goes back to day 1, never claimed (daily = defaults), with the Rewards claim; works on an in-memory profile too (M5-R-1)" },
+	GroupMember = { kind = "config", type = "boolean", doc = "replaces player:IsInGroupAsync at a GroupClaim (Studio only: the real call answers for the Studio account); true = member, false = not yet (M5-R-1)" },
+	ReferredBy = { kind = "config", type = "number", doc = "a user id: the join reads it as GetJoinData().ReferredByPlayerId (Studio join data is empty); read on a first ever join only, so set it with TutorialReset (M5-R-1)" },
+	TutorialStep = { kind = "state", type = "number", doc = "1..14: the test player's tutorial jumps to that step (tutorialDone false); 0 = not started. Saved only if saving is on (use with SaveOff on the manager's profile) (M5-T-1)" },
+	TutorialReset = { kind = "state", type = "boolean", doc = "true: the test player's session becomes a FRESH IN-MEMORY profile that is never saved (tutorial at step 1, every flag clear) and the join path runs again; the saved record is never read or written by it, so the manager's progress is safe (TEAM CALL M5-PL-9). Leaving play ends it (M5-T-1 with Data/Session)" },
+	ZoneCardShow = { kind = "client", type = "string", doc = "'<zone>[:first|repeat][:rush][:titan]': Ui/ZoneCard shows that zone's card (first, default) or banner from Config as if Zones.Entered came; read once and cleared; display only (M5-ZC-1)" },
 }
 
 local TestHooks = {}

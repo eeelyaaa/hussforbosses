@@ -470,10 +470,13 @@ else
 			T.join(P)
 			check(table.find((Session.get(P) :: any).purchases, RID .. "-2") ~= nil and (Session.get(P) :: any).cash == c0 + 200, "purchases kept after rejoin")
 		elseif phase == "c" then
+			-- M5-C-1: version-relative (the code is v4 since M5: v3 -> v4 is Migrations.steps[3]); V0 = the code's version,
+			-- the stand-in newer version is V0 + 1 and its step is steps[V0], restored afterwards (never deleted).
+			local V0 = Schema.VERSION
 			-- c0 (M3-F8, now to v3): a record saved before M3-F8 (v1, with transferNote, shieldReadyAt and
 			-- breakerCharges) loads through the real v1 -> v2 -> v3 steps: the three keys are gone, nothing owned is lost.
 			T.leave(P, "check")
-			check(Schema.VERSION == 3 and T.migrations.steps[1] ~= nil and T.migrations.steps[2] ~= nil, "the code is v3 with v1 -> v2 and v2 -> v3 steps", Schema.VERSION)
+			check(Schema.VERSION == 4 and T.migrations.steps[1] ~= nil and T.migrations.steps[2] ~= nil and T.migrations.steps[3] ~= nil, "the code is v4 with v1 -> v2, v2 -> v3 and v3 -> v4 steps", Schema.VERSION)
 			local now = os.time()
 			local old = {
 				version = 1, power = 77, cash = 900, boughtCash = 100, strengthLevel = 3, speedLevel = 2, rebirths = 1,
@@ -503,7 +506,7 @@ else
 				end
 				return nil
 			end
-			check(Session.state(P) == "live" and p0.version == 3, "a pre-removal v1 record loads live as v3", Session.state(P) .. " v" .. tostring(p0 and p0.version))
+			check(Session.state(P) == "live" and p0.version == V0, "a pre-removal v1 record loads live as the current version", Session.state(P) .. " v" .. tostring(p0 and p0.version))
 			check(p0.transferNote == nil and p0.shieldReadyAt == nil and p0.breakerCharges == nil, "transferNote, shieldReadyAt and breakerCharges are gone from the profile")
 			local back = inList(p0.crate, "k-back")
 			check(back ~= nil and back.level == 6 and back.bought and back.bought.source == "pack" and back.bought.buyer == uid0, "an unconfirmed move: the boss is back in the crate with its level and mark", j(back))
@@ -514,9 +517,9 @@ else
 			check(p0.settings.shake == true and p0.settings.reducedMotion == false, "v1 record: settings.shake = true and settings.reducedMotion = false filled", j(p0.settings))
 			check(Schema.equal(p0.upgrades, Schema.defaultUpgrades()) and type(p0.petsShown) == "table" and #p0.petsShown == 0, "v1 record: upgrades all at level 1, petsShown empty", j({ u = p0.upgrades, ps = p0.petsShown }))
 			local _, w0 = T.rawRead(uid0)
-			check(type(w0) == "table" and w0.version == 3 and w0.transferNote == nil and w0.breakerCharges == nil and w0.shieldReadyAt == nil and inList(w0.crate, "k-back") ~= nil and type(w0.upgrades) == "table", "the migrated record is written back as v3 in the load", w0 and w0.version)
+			check(type(w0) == "table" and w0.version == V0 and w0.transferNote == nil and w0.breakerCharges == nil and w0.shieldReadyAt == nil and inList(w0.crate, "k-back") ~= nil and type(w0.upgrades) == "table", "the migrated record is written back at the current version in the load", w0 and w0.version)
 			local recOk, recWhy = Schema.validate(w0)
-			check(recOk, "the written record passes the v3 schema", recWhy)
+			check(recOk, "the written record passes the current schema", recWhy)
 			T.leave(P, "check")
 			-- c1: the real v2 -> v3 step on an M2/M3-F8 shaped record (no upgrades, no petsShown).
 			local v2 = Schema.fresh()
@@ -528,7 +531,7 @@ else
 			T.rawWrite(uid0, v2)
 			T.join(P)
 			local p1 = Session.get(P) :: any
-			check(Session.state(P) == "live" and p1.version == 3, "a v2 record loads live as v3", Session.state(P) .. " v" .. tostring(p1 and p1.version))
+			check(Session.state(P) == "live" and p1.version == V0, "a v2 record loads live as the current version", Session.state(P) .. " v" .. tostring(p1 and p1.version))
 			check(Schema.equal(p1.upgrades, Schema.defaultUpgrades()) and #p1.petsShown == 0, "v2 -> v3: upgrades all at level 1, petsShown empty", j({ u = p1.upgrades, ps = p1.petsShown }))
 			local b1 = inList(p1.bosses, "v2-1")
 			check(p1.power == 4321 and p1.cash == 650 and p1.boughtCash == 50 and p1.strengthLevel == 7 and p1.speedLevel == 4 and p1.rebirths == 2
@@ -537,18 +540,19 @@ else
 				"v2 -> v3: every v2 value kept (levels, bosses, marks, zones, purchases, uids)", j(strip(p1)))
 			local _, w1 = T.rawRead(uid0)
 			local okW1, whyW1 = Schema.validate(w1)
-			check(w1 and w1.version == 3 and okW1 and w1.lock and w1.lock.server == T.serverId, "v2 -> v3 written back in the load's one write, with the lock, valid", whyW1)
+			check(w1 and w1.version == V0 and okW1 and w1.lock and w1.lock.server == T.serverId, "v2 -> v3 written back in the load's one write, with the lock, valid", whyW1)
 			T.leave(P, "check")
 			-- c2: a v3 record migrates to a stand-in v4 (one new field, one renamed key).
 			local v3 = Schema.fresh()
 			v3.power, v3.leftAt, v3.cash = 42, 12345, 7
 			T.rawWrite(uid0, v3)
 			local savedDefaults = Schema.copy(Schema.DEFAULTS)
-			Schema.VERSION = 4
+			local savedStep = T.migrations.steps[V0]
+			Schema.VERSION = V0 + 1
 			Schema.DEFAULTS.testField = 0
 			Schema.DEFAULTS.leftAtV2 = 0
 			Schema.DEFAULTS.leftAt = nil
-			T.migrations.steps[3] = function(r)
+			T.migrations.steps[V0] = function(r)
 				r.testField = 7
 				r.leftAtV2 = r.leftAt
 				r.leftAt = nil
@@ -557,20 +561,20 @@ else
 			local okRun = pcall(function()
 				T.join(P)
 				local p = Session.get(P) :: any
-				check(Session.state(P) == "live" and p.version == 4 and p.testField == 7 and p.leftAtV2 == 12345 and p.leftAt == nil and p.power == 42, "v3 -> v4 on load: new field, renamed key, data kept", j({ v = p.version, t = p.testField, l2 = p.leftAtV2, l = p.leftAt, pw = p.power }))
+				check(Session.state(P) == "live" and p.version == V0 + 1 and p.testField == 7 and p.leftAtV2 == 12345 and p.leftAt == nil and p.power == 42, "v3 -> v4 on load: new field, renamed key, data kept", j({ v = p.version, t = p.testField, l2 = p.leftAtV2, l = p.leftAt, pw = p.power }))
 				local _, r = T.rawRead(uid0)
-				check(r.version == 4 and r.testField == 7 and r.leftAtV2 == 12345 and r.leftAt == nil, "migrated record written back in the load", j({ v = r.version, t = r.testField }))
+				check(r.version == V0 + 1 and r.testField == 7 and r.leftAtV2 == 12345 and r.leftAt == nil, "migrated record written back in the load", j({ v = r.version, t = r.testField }))
 				T.leave(P, "check")
 			end)
 			-- c3: back to v3 code: the newer record is never loaded and never written (M2-02 M10).
-			Schema.VERSION = 3
+			Schema.VERSION = V0
 			for k in pairs(Schema.DEFAULTS) do
 				Schema.DEFAULTS[k] = nil
 			end
 			for k, v in pairs(savedDefaults) do
 				Schema.DEFAULTS[k] = v
 			end
-			T.migrations.steps[3] = nil
+			T.migrations.steps[V0] = savedStep -- the real step back (M5-C-1)
 			check(okRun, "v4 run without error")
 			local _, rv4 = T.rawRead(uid0)
 			T.join(P)
@@ -579,7 +583,7 @@ else
 			Session.save(P, "check")
 			T.leave(P, "check")
 			local _, rv4b = T.rawRead(uid0)
-			check(Schema.equal(rv4, rv4b) and rv4b.version == 4, "newer record never written by older code")
+			check(Schema.equal(rv4, rv4b) and rv4b.version == V0 + 1, "newer record never written by older code")
 			-- c4: a missing step fails the load safely (temp, record untouched).
 			T.rawWrite(uid0, (function()
 				local r = Schema.fresh()
@@ -591,7 +595,7 @@ else
 			T.leave(P, "check")
 			T.rawRemove(uid0)
 			T.join(P)
-			check(Session.state(P) == "live" and (Session.get(P) :: any).version == 3, "fresh v3 record after the test")
+			check(Session.state(P) == "live" and (Session.get(P) :: any).version == Schema.VERSION, "fresh current-version record after the test")
 		elseif phase == "d" then
 			-- M3-FC-2: the v3 keys (m3-feedback-contract.md section 0).
 			local Ids = require(ReplicatedStorage.Shared.Ids) :: any
@@ -618,9 +622,9 @@ else
 			for _, k in ipairs(tracks) do
 				allOne = allOne and p.upgrades[k] == 1
 			end
-			check(Session.state(P) == "live" and p.version == 3 and allOne and #p.petsShown == 0, "fresh record: v3, every track at 1, petsShown empty", j({ v = p.version, u = p.upgrades, ps = p.petsShown }))
+			check(Session.state(P) == "live" and p.version == Schema.VERSION and allOne and #p.petsShown == 0, "fresh record: v3, every track at 1, petsShown empty", j({ v = p.version, u = p.upgrades, ps = p.petsShown }))
 			local _, rF = T.rawRead(uid0)
-			check(rF and rF.version == 3 and Schema.equal(rF.upgrades, p.upgrades) and type(rF.petsShown) == "table" and Schema.validate(rF), "fresh record written as v3 and valid")
+			check(rF and rF.version == Schema.VERSION and Schema.equal(rF.upgrades, p.upgrades) and type(rF.petsShown) == "table" and Schema.validate(rF), "fresh record written as v3 and valid")
 			-- d2: round trip of every new field through leave and rejoin.
 			local trainTok, petTok = Session.claim("Training"), Session.claim("Pets")
 			local want = {}
@@ -725,7 +729,7 @@ else
 			T.rawRemove(uid0)
 			T.join(P)
 			local _, rL = T.rawRead(uid0)
-			check(rL and rL.lock and rL.lock.server == T.serverId and rL.version == 3, "v3 load took the lock as this server")
+			check(rL and rL.lock and rL.lock.server == T.serverId and rL.version == Schema.VERSION, "v3-keys load took the lock as this server")
 			local stB = T.tryLoad(uid0, "second-server-guid")
 			local _, rL2 = T.rawRead(uid0)
 			check(stB == "locked" and Schema.equal(rL, rL2), "a second session is refused and writes nothing", stB)
@@ -756,7 +760,7 @@ else
 			T.leave(P, "check")
 			T.rawRemove(uid0)
 			T.join(P)
-			check(Session.state(P) == "live" and (Session.get(P) :: any).version == 3, "fresh v3 record after the test")
+			check(Session.state(P) == "live" and (Session.get(P) :: any).version == Schema.VERSION, "fresh current-version record after the test")
 		elseif phase ~= nil then
 			check(false, "unknown phase " .. tostring(phase))
 		end
@@ -772,6 +776,7 @@ else
 	end
 	restoreConfig()
 	TestHooks.clearAll()
-	check(Store.storeName() == "HFB_Studio_Players" and Session.state(P) ~= nil, "restored: normal store, player has a session", Store.storeName() .. " " .. tostring(Session.state(P)))
+	-- M5 G0: back on the store the phase started on (HFB_Studio_Players, or the gate's stand-in store, checks/StandIn.lua)
+	check(Store.storeName() == ("HFB_%s_%s"):format(Config.Env, SAVED.STORE_BASE) and Store.storeName() ~= "HFB_Studio_PlayersCheck" and Session.state(P) ~= nil, "restored: the store it started on, player has a session", Store.storeName() .. " " .. tostring(Session.state(P)))
 	print(("CHECK Saving/%s pass=%d fail=%d"):format(tostring(phase), pass, fail))
 end

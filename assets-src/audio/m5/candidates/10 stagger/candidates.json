@@ -1,0 +1,28 @@
+{
+ "event": "Boss staggered after a counter (the step back and fists dropped, 0.4 s)",
+ "feel": "group Gameplay",
+ "question": "Which one is a toy boss reeling back after you beat its attack?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot jump/spring [DEFAULT]",
+   "length": "0.71 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.012 s; LUFS -17.8; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot toy/squeak",
+   "length": "0.56 s",
+   "notes": "2 take(s); peak -7.5 dBFS at 0.076 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot hit/slap",
+   "length": "0.22 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.005 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

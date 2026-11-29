@@ -40,6 +40,9 @@ ALLOWED = [
     ("studio/checks/GateData.lua", "check_nosteal", "the gate row names the scan (M3-50)"),
     ("studio/checks/GateData.lua", "steal", "the gate row text names the retired mechanic (M3-50)"),
     ("studio/BuildPlots.lua", "asserts the retired", "the plot check asserts the retired parts and tags are gone (W3 integration)"),
+    # M5 G0 (scripter-g0, 2026-11-28): earshot's own library category names (`<category>/<name>`) are sound-file
+    # paths, not the mechanic; only the exact earshot path is allowed, so a new word in a slot label still fails.
+    ("tools/audio/m5_build.py", "earshot shield/block", "earshot's library category `shield/block` (a sound candidate's file path, M5-S-1)"),
 ]
 PENDING = [
     ("src/ReplicatedStorage/Shared/Net.lua", "Steal.OwnerPunch", "a comment in the Punch family entry (Punch owners)"),

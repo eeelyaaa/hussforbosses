@@ -1,0 +1,28 @@
+{
+ "event": "Daily claim, days 1 to 6: the chest opens and the reward flies to the cash (Kit chest_open)",
+ "feel": "group Gameplay",
+ "question": "Which one is a happy 'daily gift' that stays pleasant once a day?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot chest/open [DEFAULT]",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -1.4 dBFS at 0.435 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot gem/sparkle",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -2.5 dBFS at 0.139 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot power_up/rise",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -5.8 dBFS at 0.342 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

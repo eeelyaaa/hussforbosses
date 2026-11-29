@@ -262,12 +262,128 @@ Boosts.register("pets", function(player: Player, _p: any)
 	return out
 end)
 
+-- ---------------------------------------------------------------- built-in provider: timed (M5-C-1)
+-- m5-contract.md section 4; D 4.1. profile.boosts = { [Config.Boosts.TIMED key] = unix expiry (os.time) }, saved, so a
+-- boost survives a rejoin and runs in real time. While os.time() < expiry: { [TIMED[k].key] = { mult = TIMED[k].mult } }.
+-- Different timed boosts and pets multiply (the product rule). Offline earnings must not read them (TIMED_OFFLINE false:
+-- Systems/Offline computes from the levels and passes, M5-R-1 checks it). Granted only by Boosts.addTimed.
+local function unixNow(): number
+	return os.time()
+end
+
+-- The live timed boosts of a profile-shaped table: { [timedKey] = expiry } for every one still running.
+function Boosts.timedLive(profile: any, now: number?): { [string]: number }
+	local out = {}
+	local t = now or unixNow()
+	local b = type(profile) == "table" and profile.boosts
+	if type(b) == "table" then
+		for k, exp in pairs(b) do
+			if Config.Boosts.TIMED[k] ~= nil and type(exp) == "number" and exp > t then
+				out[k] = exp
+			end
+		end
+	end
+	return out
+end
+
+Boosts.register("timed", function(_player: Player, p: any)
+	local out: { [string]: Part } = {}
+	for k in pairs(Boosts.timedLive(p)) do
+		local row = Config.Boosts.TIMED[k]
+		local o = out[row.key] or { mult = 1 }
+		o.mult = (o.mult :: number) * row.mult
+		out[row.key] = o
+	end
+	return out
+end)
+
+local timedSent: { [Player]: string } = {} -- what Boosts.State last said (change detection)
+local function timedSignature(live: { [string]: number }): string
+	local keys = {}
+	for k, exp in pairs(live) do
+		table.insert(keys, k .. "=" .. exp)
+	end
+	table.sort(keys)
+	return table.concat(keys, ",")
+end
+
+-- Sends Boosts.State to the owner (on join, after a grant, when one ends). Never yields.
+function Boosts.sendTimed(player: Player)
+	local p = Session.get(player)
+	if not p or player.Parent ~= Players then
+		return
+	end
+	local now = unixNow()
+	local live = Boosts.timedLive(p, now)
+	local timed = {}
+	for k, exp in pairs(live) do
+		timed[k] = { endsAt = exp, left = exp - now }
+	end
+	timedSent[player] = timedSignature(live)
+	local ok, Net = pcall(require, Shared.Net)
+	if ok then
+		pcall(function()
+			Net.fire("Boosts", "State", player, { timed = timed, nowUnix = now })
+		end)
+	end
+end
+
+-- Grants a timed boost: seconds added to what is left (or from now), at most Config.Boosts.TIMED_CAP_S from now; one
+-- save write with the "Boosts" claim. Callers: Rewards (daily, group, invite), Tutorial (T14). Returns true on success.
+-- Income is settled at the old values first (refresh with settle), so the boost never pays for time already past.
+local boostsClaim: any = nil
+function Boosts.addTimed(player: Player, timedKey: string, seconds: number): boolean
+	if Config.Boosts.TIMED[timedKey] == nil or typeof(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 or seconds > 86400 then
+		return false
+	end
+	boostsClaim = boostsClaim or Session.claim("Boosts")
+	local now = unixNow()
+	local ok = Session.mutate(player, function(p: any)
+		local b = if type(p.boosts) == "table" then p.boosts else {}
+		local from = math.max(now, tonumber(b[timedKey]) or 0)
+		b[timedKey] = math.min(from + seconds, now + Config.Boosts.TIMED_CAP_S)
+		for k, exp in pairs(b) do -- drop ended ones so the record stays small
+			if type(exp) ~= "number" or exp <= now then
+				b[k] = nil
+			end
+		end
+		p.boosts = b
+	end, boostsClaim)
+	if ok then
+		Boosts.refresh(player, true)
+		Boosts.sendTimed(player)
+	end
+	return ok
+end
+
 local started = false
 function Boosts.start()
 	if started then
 		return
 	end
 	started = true
+	-- M5-C-1: a timed boost that ends is noticed by the safety-net loop below (at most REPUBLISH_S late): settle and
+	-- re-send. Boosts.State on every profile load.
+	if type((Session :: any).onJoin) == "function" then
+		(Session :: any).onJoin(function(player: Player)
+			task.defer(Boosts.sendTimed, player)
+		end)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(Config.Boosts.REPUBLISH_S)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local p = Session.get(player)
+				if p and timedSent[player] ~= nil and timedSignature(Boosts.timedLive(p)) ~= timedSent[player] then
+					Boosts.refresh(player, true)
+					Boosts.sendTimed(player)
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		timedSent[player] = nil
+	end)
 	local P = passes()
 	if P and type(P.onChanged) == "function" then
 		P.onChanged(function(player: any, _key: string, _owned: boolean, fresh: boolean?)

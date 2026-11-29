@@ -247,7 +247,18 @@ end
 
 -- 2. id 0 -------------------------------------------------------------------------------------------------------------------------
 local w0 = #warnings
-Audio._setup({ dry = true, clock = clock })
+-- M5 G0 (scripter-g0, 2026-11-28): tier A ids are wired in the skin now (M5-ICW), so the "id 0" case runs on the skin's
+-- table with every id set to 0 (what an unwired key does), not on the live skin. The wired ids' loading is checks/Assets.
+local function zeroM4()
+	local t = {}
+	for k, row in pairs(a.Sounds.m4) do
+		local ids = {}
+		for i = 1, #row.ids do ids[i] = 0 end
+		t[k] = { ids = ids, volume = row.volume, group = row.group, space = row.space }
+	end
+	return t
+end
+Audio._setup({ dry = true, sounds = zeroM4(), clock = clock })
 local allNil = true
 for _, k in ipairs(keys) do
 	if Audio.play(k, { own = true }) ~= nil then allNil = false end

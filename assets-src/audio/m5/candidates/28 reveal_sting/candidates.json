@@ -1,0 +1,28 @@
+{
+ "event": "Rarity reveal slam; plays one tone step higher per tier above Rare (speed x1.059 per step)",
+ "feel": "group Gameplay",
+ "question": "Which one is the 'new boss revealed' slam?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot slam/title [DEFAULT]",
+   "length": "0.48 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.173 s; LUFS -14.7; lead 2 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot stab/chord",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.004 s; LUFS -18.3; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot note/tubular_bell, cut to 0.9 s",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -4.8 dBFS at 0.045 s; LUFS -14.0; lead 0 ms; tail CUT"
+  }
+ ]
+}

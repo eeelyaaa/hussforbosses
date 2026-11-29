@@ -1,0 +1,14 @@
+{
+ "event": "Zone banner, later visits (2 s banner)",
+ "feel": "group Events",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot notify/pop [DEFAULT]",
+   "length": "0.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.011 s; LUFS -15.0; lead 0 ms; tail clean"
+  }
+ ]
+}

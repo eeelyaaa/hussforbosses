@@ -1,0 +1,28 @@
+{
+ "event": "Fight.Attack hit: the boss's strike lands on the player (plays with the heart break; the red edge flash)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'it got me' without being scary (a toy boss)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot hurt/thud [DEFAULT]",
+   "length": "0.35 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.022 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot punch/body",
+   "length": "0.35 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.027 s; LUFS -70.0; lead 6 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot hit/metal",
+   "length": "0.35 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.004 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

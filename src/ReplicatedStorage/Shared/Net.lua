@@ -48,7 +48,7 @@ local function s2cUnrel(payload: string, owner: string): Spec
 	return { kind = "unreliable", dir = "s2c", payload = payload, owner = owner }
 end
 
--- The 14 families (build plan "Remotes, by family"; m1-contract.md C, m2-contract.md C; M3-FC-1 added Upgrades, Pets,
+-- The 17 families (M5-C-1 added Rewards, Tutorial, Boosts; m5-contract.md section 1). Earlier: the 14 families (build plan "Remotes, by family"; m1-contract.md C, m2-contract.md C; M3-FC-1 added Upgrades, Pets,
 -- Events, m3-feedback-contract.md section 1). Reasons in results are the
 -- short strings listed per family; a client shows a toast or a greyed button from the reason, never a server text.
 Net.FAMILIES = {
@@ -100,6 +100,9 @@ Net.FAMILIES = {
 		--   died, carrying, knocked down, left the game) sends accepted=false reason='cancelled', no punch. A hold with
 		--   no release by barEnd + OVERHOLD_SLACK_S is resolved by the server: accepted, grade 'one', how 'over'.
 		-- Punch.Burst M3 payload: { userId, context, grade (release grade), hussies, auto?, t0 }.
+		-- M5 (m5-contract.md section 1): Punch.Result gains counter: boolean? (a fight release that countered the boss's
+		--   wind-up, Fight.Attack 'countered') and why: 'hit'? (with reason 'cancelled': the boss's strike cancelled the open
+		--   hold, no punch). Auto holds never open in a fight (M5-F-1: Auto Punch is bag only, AutoPunch.refuse 'place').
 	},
 	Fight = {
 		-- c2s. roamerId = a live roamer (Ids.parseRoamer). Within its fight range of the roamer's SERVER position (ground
@@ -134,6 +137,30 @@ Net.FAMILIES = {
 		--   On start the roamer stops (Roam.hold(roamerId, fightId)) and its life extends up to ROAM.FIGHT_EXTEND_MAX_S;
 		--   bossPos = the roamer's position then; spot = a fight spot from it, clear of the region walls and keep-outs.
 		-- Fight.State gains: roamerId?, hearts = Boosts hearts (up to 8), variant? ('titan').
+
+		-- M5-C-1 (m5-contract.md section 1; m5-design.md 1.2 to 1.8, P3: fights fight back). Sent by Systems/Fight
+		-- (M5-F-1), read by Controllers/Fight (M5-F-2), which raises the client view events (Controllers/FightEvents).
+		-- s2c to OWNER: the boss's attack. Sent at slot open, SEND_AHEAD_S (0.35) before windupAt, so the client starts the
+		-- telegraph on time at up to 350 ms latency; again on every change of that attack (seq = the fight's attack
+		-- counter, from 1). Server times (GetServerTimeNow). state (Ids.ATTACK_STATES):
+		--   'windup'    the attack is coming: wind-up from windupAt, strike at strikeAt (tutorial T6: Tutorial.windupOverride)
+		--   'countered' an accepted release judged inside [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S]: the boss
+		--               staggers; the release's Punch.Result says counter=true and Fight.Beat carries the x1.5 damage
+		--   'hit'       no counter by strikeAt + LATE_GRACE_S (resolved at strikeAt + RESOLVE_S): one heart (Fight.Heart
+		--               why 'hit'), an open hold cancelled (Punch.Result accepted=false reason 'cancelled' why 'hit')
+		--   'moved'     a release before windupAt - EARLY_GRACE_S: a normal release; this attack moves to the next slot
+		--               (a new 'windup' with seq + 1 follows)
+		-- mode: Config.Fight.ATTACK.MODE ('counter' | 'dodge'); in dodge mode 'countered' means dodged (no damage bonus).
+		-- Size: about 60 B, at most 2 per attack (windup + result): a fight of 8 attacks < 1 KB. Nothing c2s: the counter
+		-- is the ordinary Punch.Huss release, judged on its stamp (the HOLD_SLACK_S trust rule), never a separate claim.
+		Attack = s2c("{ fightId: number, seq: number, state: 'windup'|'countered'|'hit'|'moved', windupAt: number, strikeAt: number, mode: ('counter'|'dodge')? }", "M5-F-1 sends, M5-F-2 reads"),
+		-- M5 changes to the payloads above (comments only; the remotes are the same instances):
+		--   Fight.State 'started' gains attackMode ('counter'|'dodge') and windupS (this fight's band wind-up, with the
+		--     rebirth factor; the tutorial override is in each Fight.Attack, not here).
+		--   Fight.Heart gains why 'hit' (Ids.HEART_WHY); 'stall' and 'one' retire with M5-F-1 (a stall becomes an attack,
+		--     a tap never costs a heart): payload { fightId, hearts, last, why: 'hit' }.
+		--   Fight.Beat gains counter: boolean? (true on every beat of a countering release: damage already x COUNTER_MULT).
+		--   Fight.Watch kind gains 'windup' | 'countered' (watchers, the existing one-per-0.3 s rule).
 	},
 	Bag = {
 		-- c2s. Own plot, within Config.Bag.PAD_RANGE (14) of own bag pad, level < cap (30 / 10), cash >= server cost; one mutate.
@@ -209,6 +236,18 @@ Net.FAMILIES = {
 		-- s2c to owner: which roamers this player has beaten (faded to them only, refused 'beaten'). On join (full) and on
 		-- each change. backAt = server time an anchor is fightable again for this player (nil for a roll: once per roll).
 		RoamBeaten = s2c("{ full: boolean?, beaten: { { id: string, backAt: number? } }, cleared: { string }? }", "M3-F1-1+F5-1 sends, M3-F5-3 reads"),
+
+		-- M5-C-1 (m5-contract.md section 1; m5-design.md 7, G5: the zone pop-up). Sent by Systems/Zones (M5-Z-2), shown by
+		-- Ui/ZoneCard (M5-ZC-1). s2c to OWNER, when the player's root crosses gate n's line moving +Z (away from the hub),
+		-- not carrying, not in a fight, at most once per zone per Config.Zones.M5.ENTERED_DEBOUNCE_S; never on the way out.
+		-- The server decides first vs repeat (saved zonesSeen; it adds the zone in the same step, claim "Zones") and takes the
+		-- odds snapshot, so the card always shows the LIVE odds (a Rare Rush included). Nothing c2s: the client never says it
+		-- entered a zone (the server already knows the root's position).
+		--   zone 1..6; first: true = the 4 s card with odds, false = the 2 s banner; power = the zone's lowest Common Power
+		--   ("Bosses from"); odds = 6 percents for tiers 1..6 (Zones.ROLL_ODDS or the rush row; the Starter never listed);
+		--   homeShare = the zone's own share of ZONE_MIX (visitors = 100 - it); rush/titan = chips when live there.
+		--   About 120 B, once per gate crossing.
+		Entered = s2c("{ zone: number, first: boolean, power: number, odds: { number }?, homeShare: number?, rush: boolean?, titan: boolean? }", "M5-Z-2 sends, M5-ZC-1 reads"),
 	},
 	-- M3-FC-1 (m3-feedback-contract.md section 1; F6/F7, D 3). The cash upgrade tracks of Ids.UPGRADE_TRACKS_NEW
 	-- (strength and speed keep Bag.BuyStrength / Bag.BuySpeed). Handled and sent by Systems/Training (M3-F6-1);
@@ -256,6 +295,71 @@ Net.FAMILIES = {
 		-- server-built text), count, seconds, minutes. The banner queues them (Config.Events.BANNER_S each).
 		Announce = s2c("{ key: string, zone: number?, creatureId: string?, userId: number?, count: number?, seconds: number?, minutes: number? }", "M4-F10-1"),
 	},
+	-- M5-C-1 (m5-contract.md section 1; m5-design.md 4 and 5, G10-G12). Handled and sent by Systems/Rewards (M5-R-1),
+	-- shown by Ui/Rewards (M5-RU-1). Policy: vault/roblox-docs/social-rewards-policy.md. Validators: Systems/Rewards.VALIDATE.
+	-- Reasons (Rewards.Result.reason): 'bad' (malformed) | 'stale' (quote expired: a new Quote follows) | 'claimed' (today's
+	-- card already taken) | 'state' (fight, carry or the tutorial) | 'notMember' (IsInGroupAsync said no: TRY AGAIN) |
+	-- 'error' (a Roblox call failed: TRY AGAIN, never a grant) | 'wait' (GroupClaim inside CLAIM_GAP_S) | 'once' (the group
+	-- reward was already given) | 'save' (the write failed; nothing granted).
+	Rewards = {
+		-- both. c2s {} (rate 2): "the Rewards screen opened, quote me". s2c to owner: the quote, also sent on join and after
+		-- every claim. Each card's amounts are computed from the player's income NOW and are what a claim within
+		-- Config.Rewards.QUOTE_S (300 s) grants (shown = granted). quoteKey: an opaque string the server keeps per player.
+		Quote = { kind = "event", dir = "both", payload = "c2s {} | s2c { quoteKey: string, expiresAt: number (server time), day: number (UTC day), index: number (today's card 1..7), claimable: boolean, cards: { { kind: 'cash'|'boost'|'boss', cash: number?, boost: string?, seconds: number?, creatureId: string? } } (7), nextDayAt: number (server time of the next UTC midnight) }", rate = 2, owner = "M5-R-1" },
+		-- c2s. Claim today's daily card. quoteKey must be the live quote ('stale' + a new Quote otherwise); today's UTC day >
+		-- daily.lastDay ('claimed'); not in a fight / carrying / the tutorial ('state'). Grant and the daily update in ONE
+		-- save write (claim Rewards; cash through Session ops; a boost through Boosts.addTimed; the day 7 boss to the crate).
+		Claim = c2s("{ quoteKey: string }", 2, "M5-R-1"),
+		-- c2s. The client's GroupService:PromptJoinAsync said Joined or AlreadyMember (or the player pressed CLAIM / TRY AGAIN
+		-- as a member). The server: groupRewarded not set ('once'); not within CLAIM_GAP_S of the last ('wait');
+		-- player:IsInGroupAsync(Config.GroupId) in a pcall ('error' on failure), true -> grant + groupRewarded in ONE write;
+		-- false -> 'notMember'. The server never calls IsInGroupAsync earlier (its cache may keep an early "no").
+		GroupClaim = c2s("{}", 1, "M5-R-1"),
+		-- c2s, analytics only (the Group funnel; never grants or changes state). stage (Ids.GROUP_PROMPT_STAGES):
+		-- 'cardShown' | 'promptShown' | 'result' with status (Ids.GROUP_PROMPT_STATUS). Accepted once per stage per session.
+		GroupPromptReport = c2s("{ stage: 'cardShown'|'promptShown'|'result', status: string? }", 2, "M5-R-1"),
+		-- c2s, analytics only (the Invite funnel). stage (Ids.INVITE_STAGES): 'pressed' | 'promptShown' | 'unavailable' |
+		-- 'closed' | 'error'. Attribution never comes from the client: it is GetJoinData().ReferredByPlayerId on the server.
+		InviteReport = c2s("{ stage: 'pressed'|'promptShown'|'unavailable'|'closed'|'error' }", 2, "M5-R-1"),
+		-- s2c to owner, on join and on every change: what the screen and the "!" need (badge rule D 6).
+		--   daily = { index, claimable, lastDay, weeks, nextDayAt }; group = { rewarded, cash (the amount a claim gives now),
+		--   seconds }; invite = { total, today, cap, cash (an inviter credit now), welcome (this player's gift is waiting) };
+		--   autoOpen: true once per UTC day when the screen should open by itself (after the tutorial, guard clear).
+		State = s2c("{ daily: { index: number, claimable: boolean, lastDay: number, weeks: number, nextDayAt: number }, group: { rewarded: boolean, cash: number, seconds: number }, invite: { total: number, today: number, cap: number, cash: number, welcome: boolean }, autoOpen: boolean? }", "M5-R-1"),
+		-- s2c to owner, after each c2s (and when an invite credit or welcome gift lands). action (Ids.REWARD_ACTIONS):
+		-- 'daily' | 'group' | 'inviteWelcome' | 'inviteCredit' | 'tutorial'. cash, boost/seconds, uid/creatureId (the day 7
+		-- boss), friendUserId (inviteCredit: the client shows the friend's display name, never a server text).
+		Result = s2c("{ action: string, ok: boolean, reason: string?, cash: number?, boost: string?, seconds: number?, uid: string?, creatureId: string?, friendUserId: number? }", "M5-R-1"),
+	},
+	-- M5-C-1 (m5-contract.md section 1; m5-design.md 8, G15). Handled and sent by Systems/Tutorial (M5-T-1), drawn by
+	-- Controllers/Tutorial + Ui/Tutorial (M5-T-2). Every step watches server state; only steps whose Config.Tutorial row
+	-- says doneBy = 'client' (screen-only: T12, T13, T14) take Tutorial.Advance. Validators: Systems/Tutorial.VALIDATE.
+	Tutorial = {
+		-- s2c to owner, on join and on every change. step 0 = not started / none; 1..14 = Config.Tutorial.STEPS[step];
+		-- done = finished or skipped (the client then draws nothing); skippable = step >= SKIP_FROM; goal = the T4 Power
+		-- goal; sub = a sub-line key inside the step ('counterRetry', 'carryHazard', 'carryDropped', 'winLost',
+		-- 'upgradesStrength', 'rebirthTile', 'holdNice'); target = a server-known target (a roamer id for T5/T6, a spot
+		-- index for T8/T9, a boss uid for T11).
+		State = s2c("{ step: number, done: boolean, skippable: boolean, goal: number?, sub: string?, target: { roamerId: string?, spotIndex: number?, uid: string? }? }", "M5-T-1"),
+		-- c2s. step must equal the current step ('stale'), whose row is doneBy 'client' ('bad'). T12: the Upgrades screen
+		-- was opened and closed or UPGRADES_DWELL_S passed on it (the server checks it saw Upgrades opened); T13: both tiles
+		-- shown; T14: CLAIM (the reward and tutorialDone in ONE write, claim Tutorial).
+		Advance = c2s("{ step: number }", 2, "M5-T-1"),
+		-- c2s. confirmed exactly true (the confirm's second press); current step >= Config.Tutorial.SKIP_FROM ('early');
+		-- marks it done with no reward (the invite welcome gift still comes); the TutorialSkipped custom event.
+		Skip = c2s("{ confirmed: true }", 1, "M5-T-1"),
+		-- s2c to owner, after Advance / Skip. reason: 'bad' | 'stale' | 'early' | 'save'.
+		Result = s2c("{ action: 'advance'|'skip', ok: boolean, reason: string?, step: number? }", "M5-T-1"),
+	},
+	-- M5-C-1 (m5-contract.md section 4; D 4.1): timed boosts. Sent by Systems/Boosts. s2c to owner, on join and on every
+	-- change: timed = { [Config.Boosts.TIMED key] = { endsAt (unix seconds, os.time), left (seconds at send) } } for
+	-- the live ones only; nowUnix = the server's os.time() at send (the HUD chip counts minutes from left). The boosted
+	-- VALUES stay the Boost_<key> attributes (Shared/BoostRead), as in M3. Nothing c2s.
+	Boosts = {
+		State = s2c("{ timed: { [string]: { endsAt: number, left: number } }, nowUnix: number }", "M5-C-1 (Systems/Boosts timed provider); M5-RU-1 reads (the HUD chip)"),
+	},
+	-- Analytics (G14) has NO remotes: AnalyticsService works only from the server (Systems/Analytics). Steps the server
+	-- cannot see (a Group prompt shown, an invite prompt) come in through Rewards.GroupPromptReport / InviteReport.
 	Rebirth = {
 		-- c2s. confirmed must be exactly true (the second press). Power >= requirement, rebirths < 10, not carrying,
 		-- no fight; at most one per Config.Rebirth.COOLDOWN_S (5); one save op.
@@ -311,7 +415,7 @@ Net.FAMILIES = {
 	},
 } :: { [string]: { [string]: Spec } }
 
-Net.FAMILY_COUNT = 14
+Net.FAMILY_COUNT = 17
 
 local CLASS = { event = "RemoteEvent", unreliable = "UnreliableRemoteEvent", ["function"] = "RemoteFunction" }
 

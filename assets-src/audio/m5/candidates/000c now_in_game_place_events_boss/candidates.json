@@ -1,0 +1,71 @@
+{
+ "listen_only": true,
+ "event": "NOW IN THE GAME (uploaded 2026-11-28, nobody has heard these yet): Placing, carry, Titan and Rush, announcement, zone 1 boss body and voice",
+ "feel": "judge each: too loud, too long, wrong character? Reply with the key names to change",
+ "question": "Nothing to pick. Name any key that sounds wrong (and in what way) and the team re-renders it.",
+ "candidates": [
+  {
+   "label": "20",
+   "file": "brick_thump.wav",
+   "source": "brick_thump  |  Roblox audio asset id 123666326152912",
+   "length": "0.19 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "21",
+   "file": "carry_step.wav",
+   "source": "carry_step  |  Roblox audio asset id 123586504068023",
+   "length": "0.30 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  },
+  {
+   "label": "22",
+   "file": "titan_arrive.wav",
+   "source": "titan_arrive  |  Roblox audio asset id 125794108527184",
+   "length": "2.00 s",
+   "notes": "peak -5.2 dBFS; LUFS -14.0; tail CUT"
+  },
+  {
+   "label": "23",
+   "file": "rush_start.wav",
+   "source": "rush_start  |  Roblox audio asset id 83182481738431",
+   "length": "1.00 s",
+   "notes": "peak -9.6 dBFS; LUFS -14.0; tail CUT"
+  },
+  {
+   "label": "24",
+   "file": "announce.wav",
+   "source": "announce  |  Roblox audio asset id 109369507011133",
+   "length": "0.60 s",
+   "notes": "peak -3.8 dBFS; LUFS -14.0; tail CUT"
+  },
+  {
+   "label": "25",
+   "file": "voice_z1.wav",
+   "source": "voice_z1  |  Roblox audio asset id 127872389155410",
+   "length": "0.50 s",
+   "notes": "peak -5.5 dBFS; LUFS -14.0; tail CUT"
+  },
+  {
+   "label": "26",
+   "file": "windup_b1.wav",
+   "source": "windup_b1  |  Roblox audio asset id 79892769391297",
+   "length": "0.12 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail CUT"
+  },
+  {
+   "label": "27",
+   "file": "impact_b1.wav",
+   "source": "impact_b1  |  Roblox audio asset id 133554568354816",
+   "length": "0.20 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail CUT"
+  },
+  {
+   "label": "28",
+   "file": "step_b1.wav",
+   "source": "step_b1  |  Roblox audio asset id 90090231629007",
+   "length": "0.19 s",
+   "notes": "peak -1.0 dBFS; LUFS -70.0; tail clean"
+  }
+ ]
+}

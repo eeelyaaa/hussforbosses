@@ -28,6 +28,19 @@ Boosts.KEYS = {
 		reader = "Systems/Income Income.capSeconds (settleOp / secondsOn / onPad, so Offline; Base.State capSeconds); M3-F6-1" },
 } :: { [string]: Key }
 
+-- M5 timed boosts (D 4.1; M5-C-1, m5-contract.md section 4). A new built-in provider "timed" in Systems/Boosts reads
+-- profile.boosts = { [timedKey] = unix expiry } and gives { [key] = { mult = mult } } while os.time() < expiry. The same
+-- boost twice adds its time (capped at TIMED_CAP_S from now); different boosts and pets multiply (2x Power boost x 2x
+-- Power pet = 4x). Offline earnings ignore timed boosts (TIMED_OFFLINE false: Systems/Offline must not read them).
+-- Granted only through Boosts.addTimed(player, timedKey, seconds) (claim "Boosts"): daily day 3 / day 5, the group
+-- reward, the invite gifts, the tutorial reward (seconds in Config.Rewards / Config.Tutorial).
+Boosts.TIMED = {
+	power2x = { key = "power", mult = 2 }, -- bag hussies (D 4.1 day 3; group 30 min; invitee 15 min; tutorial 10 min)
+	income2x = { key = "income", mult = 2 }, -- online boss income (D 4.1 day 5; inviter 15 min)
+}
+Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
+Boosts.TIMED_OFFLINE = false
+
 -- The server may cache a player's values this long. 0 = no cache (TEAM CALL M3-FC-1-4): every read recomputes, so a
 -- pass hook, an upgrade or a rebirth counts on the very next read even inside a check that never yields. A compute is a
 -- few table reads per provider; M3-41 may raise this if it measures a cost (Boosts.refresh clears the cache at once).

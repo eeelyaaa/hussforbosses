@@ -22,7 +22,9 @@ local Data = ServerScriptService:WaitForChild("Data")
 local ORDER = { Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems.Punch }
 -- M3-FC-1 (m3-feedback-contract.md section 6): Boosts first (its pets provider and the Passes hook), then the feedback
 -- systems (stubs until W3/M4 fill them; each has a safe start()). Roam after Zones, Events after Roam.
-local ORDER_AFTER = { "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events" }
+-- M5-C-1 (m5-contract.md section 6): Analytics first (a stub that only prints; everything may call it), then the M3 order,
+-- then Rewards and Tutorial (stubs until M5-R-1 / M5-T-1 fill them; both read Boosts, Session and the systems above).
+local ORDER_AFTER = { "Analytics", "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events", "Rewards", "Tutorial" }
 
 local started: { [Instance]: boolean } = {}
 local function startOne(m: Instance)

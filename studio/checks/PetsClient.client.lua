@@ -239,7 +239,10 @@ local function main()
 	local t1 = os.clock()
 	while os.clock() - t1 < 9.5 do
 		seam.step(0.05)
+		-- M5 G0: only the probe's fake owners' pets (the account's own real passes give the local player default pets
+		-- the server sends, which are not part of this step; M4 gate F9 errored on them at the hop loop below)
 		for _, r in pairs(seam.records()) do
+			if not fakes[r.owner] then continue end
 			local d = maxDev[r.id] or 0
 			for name, jr in pairs(r.joints) do
 				if name ~= "Head" then
@@ -262,8 +265,9 @@ local function main()
 		for uid, p in pairs(fakes) do p.CFrame = p.CFrame + Vector3.new(0, 0, -9 / 60) end
 		seam.step(1 / 60)
 		for _, r in pairs(seam.records()) do
-			local piv = r.model:GetPivot().Position
 			local fk = fakes[r.owner]
+			if not fk then continue end -- M5 G0: skip the local player's own pets (not a fake owner)
+			local piv = r.model:GetPivot().Position
 			local base0 = fk.Position.Y - fk.Size.Y / 2
 			peak[r.id] = math.max(peak[r.id] or 0, piv.Y - base0)
 			lean[r.id] = math.max(lean[r.id] or 0, r.lean)

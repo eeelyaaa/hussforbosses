@@ -96,6 +96,42 @@ for _, b in ipairs(Fight.BANDS) do
 	(b :: any).zoneMult = Fight.ZONE_MULT[b.id]
 end
 
+-- ================================================================================================================
+-- M5 fights that fight back (P3; M5-C-1, m5-contract.md section 3; m5-design.md section 1.2 to 1.8 verbatim).
+-- Read by Systems/Fight (M5-F-1, which owns this block from W1) and Controllers/Fight (M5-F-2). Until F-1 lands nothing
+-- reads it: fights play as M3/M4 (the HFB_FightAttack hook false also keeps attacks off for the old checks).
+-- An attack slot: the wind-up starts at slot open + LEAD_S (the fight's first slot: OPEN_LEAD_S), the strike lands
+-- WINDUP_S[band] x windupFactor(rebirths) later. An accepted release whose judged time tr is in
+-- [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S] counters (damage x COUNTER_MULT); none by then = a hit (one heart,
+-- an open hold cancelled, busy HIT_BUSY_S). The server resolves at strikeAt + RESOLVE_S. After each attack come
+-- GAP[band] free slots. A free slot with no press by slot open + barEnd + Fight.STALL_SLACK_S becomes an attack at once.
+-- ================================================================================================================
+Fight.ATTACK = {
+	MODE = "counter", -- "counter" | "dodge" (Ids.ATTACK_MODES; D 1.8 fallback: at strikeAt holding = hit, not holding = dodged)
+	WINDUP_S = { easy = 1.40, fair = 1.20, hard = 1.00, veryHard = 0.85, brutal = 0.70, impossible = 0.60 },
+	GAP = { easy = 2, fair = 1, hard = 1, veryHard = 1, brutal = 1, impossible = 1 }, -- free slots after an attack
+	LEAD_S = 0.35, -- slot open -> wind-up start (Fight.Attack is sent at slot open, so the client is 0.35 s ahead)
+	OPEN_LEAD_S = 1.0, -- the same on the fight's first slot (always an attack) while the camera settles
+	EARLY_GRACE_S = 0.05, -- a release this much before the wind-up still counters
+	LATE_GRACE_S = 0.10, -- ... and this much after the strike
+	RESOLVE_S = 0.30, -- the server decides at strikeAt + this (a counter in flight arrives first); later = the hit stands
+	COUNTER_MULT = 1.5, -- a counter's damage x this (x the brawler pet's 1.5 through Boosts damage)
+	HIT_BUSY_S = 0.45, -- after a hit, then the next slot (counted toward the gap)
+	WINDUP_REBIRTH = 0.02, -- wind-up x (1 + 0.02 x min(rebirths, WINDUP_REBIRTH_CAP)): +20% at 10 rebirths
+	WINDUP_REBIRTH_CAP = 10,
+	TUTORIAL_WINDUP_S = 2.0, -- tutorial step T6 only (Systems/Tutorial.windupOverride; D 8)
+	SEND_AHEAD_S = 0.35, -- Fight.Attack goes out this long before windupAt (= LEAD_S; D 1.5)
+}
+
+-- The wind-up length for a band and a rebirth count (both sides use this; the tutorial override is applied by the
+-- caller: Tutorial.windupOverride(player) on the server, Fight.Attack's own windupAt/strikeAt on the client).
+function Fight.windupS(bandId: string, rebirths: number?): number
+	local A = Fight.ATTACK
+	local base = A.WINDUP_S[bandId] or A.WINDUP_S.impossible
+	local r = math.clamp(math.floor(tonumber(rebirths) or 0), 0, A.WINDUP_REBIRTH_CAP)
+	return base * (1 + A.WINDUP_REBIRTH * r)
+end
+
 -- True when a one-huss release in this band costs a heart (ONE_HUSS_HEART_FROM and every band after it).
 function Fight.oneHussCostsHeart(bandId: string): boolean
 	local iFrom, iBand

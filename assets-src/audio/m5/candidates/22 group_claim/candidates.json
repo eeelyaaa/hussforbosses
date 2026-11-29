@@ -1,0 +1,14 @@
+{
+ "event": "Group reward claimed",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot checkpoint/chime [DEFAULT]",
+   "length": "0.80 s",
+   "notes": "1 take(s); peak -9.6 dBFS at 0.225 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

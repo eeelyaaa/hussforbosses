@@ -1,0 +1,28 @@
+{
+ "event": "Day 7 claimed (the Epic boss to the crate): bigger than the daily claim",
+ "feel": "group Gameplay",
+ "question": "Which one is the big 'week done' moment?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot win/fanfare [DEFAULT]",
+   "length": "1.60 s",
+   "notes": "1 take(s); peak -5.7 dBFS at 0.678 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot level_up/fanfare",
+   "length": "1.60 s",
+   "notes": "1 take(s); peak -5.6 dBFS at 0.309 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot logo/bloom",
+   "length": "1.60 s",
+   "notes": "1 take(s); peak -7.8 dBFS at 0.290 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

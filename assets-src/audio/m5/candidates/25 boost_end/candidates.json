@@ -1,0 +1,14 @@
+{
+ "event": "A timed boost ends (chip leaves)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot power_down/synth, cut to 0.5 s [DEFAULT]",
+   "length": "0.50 s",
+   "notes": "1 take(s); peak -5.1 dBFS at 0.012 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

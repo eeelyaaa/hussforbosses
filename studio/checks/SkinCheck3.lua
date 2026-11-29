@@ -121,7 +121,8 @@ else
 		(Config.Data :: any)[k] = Schema.copy(v)
 	end
 	T.join(P)
-	check(Store.storeName() == "HFB_Studio_Players" and Session.state(P) ~= nil, "restored: normal store", Store.storeName())
+	-- M5 G0: back on the store the phase started on (HFB_Studio_Players, or the gate's stand-in store, checks/StandIn.lua)
+	check(Store.storeName() == ("HFB_%s_%s"):format(Config.Env, SAVED.STORE_BASE) and SAVED.STORE_BASE ~= "PlayersCheck" and Session.state(P) ~= nil, "restored: the store it started on", Store.storeName())
 	print(("CHECK SkinCheck3/%s pass=%d fail=%d"):format(tostring(phase), pass, fail))
 	local _ = TestHooks
 end

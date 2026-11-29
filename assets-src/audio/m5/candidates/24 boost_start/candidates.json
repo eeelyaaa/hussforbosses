@@ -1,0 +1,14 @@
+{
+ "event": "A timed boost starts (2x Power or 2x Cash chip appears)",
+ "feel": "group Gameplay",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot power_up/synth, cut to 1.1 s [DEFAULT]",
+   "length": "1.10 s",
+   "notes": "1 take(s); peak -7.7 dBFS at 0.604 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

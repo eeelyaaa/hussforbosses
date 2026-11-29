@@ -1,0 +1,419 @@
+{
+ "format": "wav",
+ "sounds": [
+  {
+   "name": "windup_swing__A_p0",
+   "sound": "rise/tension",
+   "n": 1,
+   "seed": 501
+  },
+  {
+   "name": "windup_swing__B_p0",
+   "sound": "swing/heavy",
+   "n": 1,
+   "seed": 502
+  },
+  {
+   "name": "windup_swing__C_p0",
+   "sound": "whoosh/low",
+   "n": 1,
+   "seed": 503
+  },
+  {
+   "name": "windup_pull__A_p0",
+   "sound": "zip_tie/pull",
+   "n": 1,
+   "seed": 504
+  },
+  {
+   "name": "windup_heavy__A_p0",
+   "sound": "rise/reverse",
+   "n": 1,
+   "seed": 505
+  },
+  {
+   "name": "windup_flap__A_p0",
+   "sound": "wings/flap",
+   "n": 1,
+   "seed": 506
+  },
+  {
+   "name": "chain_rattle__A_p0",
+   "sound": "chain/rattle",
+   "n": 2,
+   "seed": 507
+  },
+  {
+   "name": "counter_sting__A_p0",
+   "sound": "clash/sword",
+   "n": 2,
+   "seed": 508
+  },
+  {
+   "name": "counter_sting__B_p0",
+   "sound": "shield/block",
+   "n": 2,
+   "seed": 509
+  },
+  {
+   "name": "counter_sting__C_p0",
+   "sound": "hit/crit",
+   "n": 2,
+   "seed": 510
+  },
+  {
+   "name": "strike_hit__A_p0",
+   "sound": "hurt/thud",
+   "n": 2,
+   "seed": 511
+  },
+  {
+   "name": "strike_hit__B_p0",
+   "sound": "punch/body",
+   "n": 2,
+   "seed": 512
+  },
+  {
+   "name": "strike_hit__C_p0",
+   "sound": "hit/metal",
+   "n": 2,
+   "seed": 513
+  },
+  {
+   "name": "heart_break__A_p0",
+   "sound": "bulb/burst",
+   "n": 2,
+   "seed": 514
+  },
+  {
+   "name": "heart_break__B_p0",
+   "sound": "glass/break",
+   "n": 2,
+   "seed": 515
+  },
+  {
+   "name": "heart_break__C_p0",
+   "sound": "ice/crack",
+   "n": 2,
+   "seed": 516
+  },
+  {
+   "name": "heart_last__A_p0",
+   "sound": "power_down/fall",
+   "n": 1,
+   "seed": 517
+  },
+  {
+   "name": "stagger__A_p0",
+   "sound": "jump/spring",
+   "n": 2,
+   "seed": 518
+  },
+  {
+   "name": "stagger__B_p0",
+   "sound": "toy/squeak",
+   "n": 2,
+   "seed": 519
+  },
+  {
+   "name": "stagger__C_p0",
+   "sound": "hit/slap",
+   "n": 2,
+   "seed": 520
+  },
+  {
+   "name": "dodge__A_p0",
+   "sound": "swish/fast",
+   "n": 1,
+   "seed": 521
+  },
+  {
+   "name": "chest_shake__A_p0",
+   "sound": "rumble/quake",
+   "n": 1,
+   "seed": 522
+  },
+  {
+   "name": "chest_shake__B_p0",
+   "sound": "keys/jingle",
+   "n": 1,
+   "seed": 523
+  },
+  {
+   "name": "streak_day7__A_p0",
+   "sound": "win/fanfare",
+   "n": 1,
+   "seed": 524
+  },
+  {
+   "name": "streak_day7__B_p0",
+   "sound": "level_up/fanfare",
+   "n": 1,
+   "seed": 525
+  },
+  {
+   "name": "streak_day7__C_p0",
+   "sound": "logo/bloom",
+   "n": 1,
+   "seed": 526
+  },
+  {
+   "name": "chest_open__A_p0",
+   "sound": "chest/open",
+   "n": 1,
+   "seed": 527
+  },
+  {
+   "name": "chest_open__B_p0",
+   "sound": "gem/sparkle",
+   "n": 1,
+   "seed": 528
+  },
+  {
+   "name": "chest_open__C_p0",
+   "sound": "power_up/rise",
+   "n": 1,
+   "seed": 529
+  },
+  {
+   "name": "group_claim__A_p0",
+   "sound": "checkpoint/chime",
+   "n": 1,
+   "seed": 530
+  },
+  {
+   "name": "invite_reward__A_p0",
+   "sound": "heal/chime",
+   "n": 1,
+   "seed": 531
+  },
+  {
+   "name": "boost_start__A_p0",
+   "sound": "power_up/synth",
+   "n": 1,
+   "seed": 532
+  },
+  {
+   "name": "boost_end__A_p0",
+   "sound": "power_down/synth",
+   "n": 1,
+   "seed": 533
+  },
+  {
+   "name": "ui_stamp__A_p0",
+   "sound": "stamp/press",
+   "n": 1,
+   "seed": 534
+  },
+  {
+   "name": "reward_card__A_p0",
+   "sound": "success/click",
+   "n": 1,
+   "seed": 535
+  },
+  {
+   "name": "reward_card__B_p0",
+   "sound": "like/twinkle",
+   "n": 1,
+   "seed": 536
+  },
+  {
+   "name": "reward_card__C_p0",
+   "sound": "note/glockenspiel",
+   "n": 1,
+   "seed": 537
+  },
+  {
+   "name": "reveal_sting__A_p0",
+   "sound": "slam/title",
+   "n": 1,
+   "seed": 538
+  },
+  {
+   "name": "reveal_sting__B_p0",
+   "sound": "stab/chord",
+   "n": 1,
+   "seed": 539
+  },
+  {
+   "name": "reveal_sting__C_p0",
+   "sound": "note/tubular_bell",
+   "n": 1,
+   "seed": 540
+  },
+  {
+   "name": "rebirth_sting__A_p0",
+   "sound": "swell/gong",
+   "n": 1,
+   "seed": 541
+  },
+  {
+   "name": "rebirth_sting__B_p0",
+   "sound": "riser/tone",
+   "n": 1,
+   "seed": 542
+  },
+  {
+   "name": "rebirth_sting__C_p0",
+   "sound": "logo/duo",
+   "n": 1,
+   "seed": 543
+  },
+  {
+   "name": "tut_step__A_p0",
+   "sound": "tock/glass",
+   "n": 1,
+   "seed": 544
+  },
+  {
+   "name": "tut_step__B_p0",
+   "sound": "note/celesta",
+   "n": 1,
+   "seed": 545
+  },
+  {
+   "name": "tut_step__C_p0",
+   "sound": "note/kalimba",
+   "n": 1,
+   "seed": 546
+  },
+  {
+   "name": "tut_done__A_p0",
+   "sound": "level_up/fanfare",
+   "n": 1,
+   "seed": 547
+  },
+  {
+   "name": "tut_done__B_p0",
+   "sound": "success/triad",
+   "n": 1,
+   "seed": 548
+  },
+  {
+   "name": "tut_done__C_p0",
+   "sound": "logo/motif",
+   "n": 1,
+   "seed": 549
+  },
+  {
+   "name": "zone_first__A_p0",
+   "sound": "startup/rise",
+   "n": 1,
+   "seed": 550
+  },
+  {
+   "name": "zone_first__B_p0",
+   "sound": "sting/reveal",
+   "n": 1,
+   "seed": 551
+  },
+  {
+   "name": "zone_first__C_p0",
+   "sound": "secret/reveal",
+   "n": 1,
+   "seed": 552
+  },
+  {
+   "name": "zone_repeat__A_p0",
+   "sound": "notify/pop",
+   "n": 1,
+   "seed": 553
+  },
+  {
+   "name": "bagboss_thud__A_p0",
+   "sound": "thump/book",
+   "n": 3,
+   "seed": 554
+  },
+  {
+   "name": "bagboss_thud__B_p0",
+   "sound": "thump/appear",
+   "n": 3,
+   "seed": 555
+  },
+  {
+   "name": "bagboss_thud__C_p0",
+   "sound": "bag/drop",
+   "n": 3,
+   "seed": 556
+  },
+  {
+   "name": "bagboss_defeat__A_p0",
+   "sound": "chain/rattle",
+   "n": 1,
+   "seed": 557
+  },
+  {
+   "name": "bagboss_defeat__A_p1",
+   "sound": "heavy_drop/floor",
+   "n": 1,
+   "seed": 558
+  },
+  {
+   "name": "bagboss_defeat__B_p0",
+   "sound": "metal/drop",
+   "n": 1,
+   "seed": 559
+  },
+  {
+   "name": "bagboss_defeat__B_p1",
+   "sound": "bag/drop",
+   "n": 1,
+   "seed": 560
+  },
+  {
+   "name": "bagboss_defeat__C_p0",
+   "sound": "heavy_drop/floor",
+   "n": 1,
+   "seed": 561
+  },
+  {
+   "name": "ui_pop__A_p0",
+   "sound": "like/pop",
+   "n": 1,
+   "seed": 562
+  },
+  {
+   "name": "ui_pop__B_p0",
+   "sound": "tock/wood",
+   "n": 1,
+   "seed": 563
+  },
+  {
+   "name": "ui_pop__C_p0",
+   "sound": "note/marimba",
+   "n": 1,
+   "seed": 564
+  },
+  {
+   "name": "ui_tab__A_p0",
+   "sound": "click/tink",
+   "n": 1,
+   "seed": 565
+  },
+  {
+   "name": "ui_count__A_p0",
+   "sound": "tick/soft",
+   "n": 1,
+   "seed": 566
+  },
+  {
+   "name": "ui_count__B_p0",
+   "sound": "dial/click",
+   "n": 1,
+   "seed": 567
+  },
+  {
+   "name": "ui_count__C_p0",
+   "sound": "tick/wood",
+   "n": 1,
+   "seed": 568
+  },
+  {
+   "name": "ui_badge__A_p0",
+   "sound": "pop/soft",
+   "n": 1,
+   "seed": 569
+  }
+ ]
+}

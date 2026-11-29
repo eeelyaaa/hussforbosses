@@ -1,0 +1,15 @@
+{
+ "listen_only": true,
+ "event": "NOW IN THE GAME (uploaded 2026-11-28, nobody has heard these yet): Hub ambience bed (looped in the game; moderation result of the upload not confirmed)",
+ "feel": "judge each: too loud, too long, wrong character? Reply with the key names to change",
+ "question": "Nothing to pick. Name any key that sounds wrong (and in what way) and the team re-renders it.",
+ "candidates": [
+  {
+   "label": "29",
+   "file": "bed_hub.wav",
+   "source": "bed_hub  |  Roblox audio asset id 84512244113727",
+   "length": "30.00 s",
+   "notes": "peak -4.8 dBFS; LUFS -22.0; tail CUT"
+  }
+ ]
+}

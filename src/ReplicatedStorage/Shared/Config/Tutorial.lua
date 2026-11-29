@@ -1,0 +1,57 @@
+--!strict
+-- Config.Tutorial: the first-join tutorial (G15). M5-C-1 (m5-contract.md section 3; m5-design.md section 8 verbatim).
+-- Owners from W2: M5-T-1 (Systems/Tutorial, server: which step, done-when, rewards) and M5-T-2 (Ui/Tutorial +
+-- Controllers/Tutorial, client: darken, hole, arrow, strip). Step ids: Ids.TUTORIAL_STEPS; lines: Names.ui.tutorial.
+-- No colour here (the dim is Tokens' ink); sizes in seconds, studs and shares of the screen.
+-- Tests override at runtime; never edit this file for a test.
+local Tutorial = {}
+
+-- kind: "screen" darkens to DIM (0..1 ink) with a soft-edged hole on `target` and a bouncing arrow at the hole;
+--       "world" does not darken (VIGNETTE at the edges), the voxel arrow and its beacon stand over `target`.
+-- target: a name the client resolves (section 7 of the contract: Ui/Tutorial.setTarget registers them).
+-- doneBy: "server" = Systems/Tutorial sees it on server state; "client" = the client sends Tutorial.Advance (screen-only
+--         steps the server cannot see; the server still checks it is that step and the step's own rule).
+-- funnel: the onboarding funnel step numbers this step completes (Config.Analytics.ONBOARDING); nil = none.
+-- line: the key under Names.ui.tutorial.
+Tutorial.STEPS = {
+	{ id = "walkToBag", kind = "screen", target = "bagPad", line = "walkToBag", doneBy = "server", funnel = { 2 } },
+	{ id = "firstHuss", kind = "screen", target = "hussButton", line = "firstHuss", doneBy = "server", funnel = { 3 } },
+	{ id = "holdRelease", kind = "screen", target = "hussButton+holdBar", line = "holdRelease", doneBy = "server", funnel = { 4 } },
+	{ id = "powerGoal", kind = "world", target = "powerGoal", line = "powerGoal", doneBy = "server", funnel = { 5 } },
+	{ id = "goToBoss", kind = "world", target = "bagBoss", line = "goToBoss", doneBy = "server", funnel = { 6, 7 } },
+	{ id = "counter", kind = "screen", target = "fightBoss+hussButton", line = "counter", doneBy = "server", funnel = { 8 }, dim = 0.4 },
+	{ id = "win", kind = "world", target = "fightBoss", line = nil, doneBy = "server", funnel = { 9 } },
+	{ id = "carryHome", kind = "world", target = "emptySpot", line = "carryHome", doneBy = "server", funnel = { 10 } },
+	{ id = "place", kind = "world", target = "emptySpot", line = "place", doneBy = "server", funnel = { 11 } },
+	{ id = "collect", kind = "world", target = "cashPad", line = "collect", doneBy = "server", funnel = { 12 } },
+	{ id = "bossUpgrade", kind = "screen", target = "placedBoss>bossPanel.upgrade", line = "bossUpgrade", doneBy = "server", funnel = { 13 } },
+	{ id = "upgradesScreen", kind = "screen", target = "tile.upgrades>upgrades.strength", line = "upgradesScreen", doneBy = "client", funnel = { 14 } },
+	{ id = "petsRebirth", kind = "screen", target = "tile.pets>tile.rebirth", line = "petsTile", doneBy = "client", funnel = nil },
+	{ id = "done", kind = "screen", target = "rewardCard", line = "done", doneBy = "client", funnel = { 15 } },
+}
+
+Tutorial.DIM = 0.6 -- screen steps: the screen darkened to 60%
+-- (T6 counter uses its own dim 0.4 in its row: the boss and the button stay lit)
+Tutorial.VIGNETTE = 0.25 -- world steps: a 25% vignette, no full darken
+Tutorial.SKIP_FROM = 5 -- the small Skip shows from T5 (the hold must be learned first); skipping forfeits the reward
+Tutorial.IDLE_PULSE_S = 45 -- no progress this long: the line pulses and the beacon flashes
+-- Rejoin mid-tutorial: a fight or carry step resumes at its walking step (D 8).
+Tutorial.RESUME = { [6] = 5, [7] = 5, [9] = 8 }
+
+-- Step rules (D 8 table)
+Tutorial.HOLD = { GHOST_EVERY = 3, COMPLETE_AFTER = 8 } -- T3: a ghost fill to the yellow after every 3 one-huss releases; done anyway after 8
+Tutorial.POWER_GOAL_CREATURE = "z1_t0" -- T4: Power >= Config.Zones.POWER of this (10, the bag boss; ReachedFirstBossPower)
+Tutorial.HAZARD_HINT_STUDS = 30 -- T8: within 30 studs of the hazard the line becomes the "watch the log" hint
+Tutorial.UPGRADES_DWELL_S = 8 -- T12: done when the screen is opened and closed, or after 8 s on it
+Tutorial.TILE_SHOW_S = 2.5 -- T13: the Pets tile 2.5 s, then the Rebirth tile 2.5 s (a tap moves on)
+-- T6: the first wind-up of the tutorial fight lasts Config.Fight.ATTACK.TUTORIAL_WINDUP_S (2.0 s; one source, in Fight).
+
+-- Rewards (D 8 T9, T14)
+Tutorial.REWARD = { cash = 100, boost = "power2x", seconds = 10 * 60 } -- T14 CLAIM, once (the write that sets tutorialDone)
+Tutorial.PAD_WELCOME_CASH = 25 -- T9: the first boss pad starts with $25, once per account (welcomePadCash)
+
+-- While the tutorial runs (D 8): Auto Punch off (owners keep the toggle after T14), HUD badges hidden, the Starter Pack
+-- offer and the daily pop-up wait for T14.
+Tutorial.HOLD_BACK = { autoPunch = true, badges = true, starterOffer = true, dailyPopup = true }
+
+return Tutorial

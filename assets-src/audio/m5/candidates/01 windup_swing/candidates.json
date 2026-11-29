@@ -1,0 +1,28 @@
+{
+ "event": "Boss wind-up cue, swinging bodies (types 1, 3, 5): plays from windupAt, speed fitted to the wind-up",
+ "feel": "group Gameplay",
+ "question": "Which one says 'it is winding up, get ready to let go'? Rising is the idea; it must not sound like a reward.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot rise/tension [DEFAULT]",
+   "length": "1.00 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.896 s; LUFS -14.6; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot swing/heavy",
+   "length": "0.41 s",
+   "notes": "1 take(s); peak -1.8 dBFS at 0.105 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot whoosh/low",
+   "length": "0.89 s",
+   "notes": "1 take(s); peak -2.3 dBFS at 0.207 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

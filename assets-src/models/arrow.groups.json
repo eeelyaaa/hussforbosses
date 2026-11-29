@@ -1,0 +1,46 @@
+{
+ "id": "arrow",
+ "cube": 0.35,
+ "cubes": 408,
+ "bbox_cubes": [
+  -6,
+  -2,
+  0,
+  6,
+  2,
+  16
+ ],
+ "tris": 856,
+ "meshes": [
+  [
+   "Body",
+   856
+  ]
+ ],
+ "size_studs_roblox_xyz": [
+  4.2,
+  5.6,
+  1.4
+ ],
+ "tris_no_seam_faces": 856,
+ "model_pivot": "arrow: the tip (bottom centre)",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

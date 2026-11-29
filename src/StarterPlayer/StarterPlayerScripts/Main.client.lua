@@ -224,6 +224,9 @@ local M1_MODULES = {
 local ctx = { views = views, Hud = Hud, Input = Input, Ring = Ring, Hold = Hold, Fight = Fight, BurstClock = BurstClock,
 	Avatar = Avatar, BossMoves = BossMoves, Audio = Audio, Carry = CarryCtl, Base = BaseCtl, Pads = PadsCtl, Clock = Clock,
 	BossFx = BossFx }
+-- M5-C-1 (m5-contract.md section 7): the fight-back event hub (emitted by Controllers/Fight, M5-F-2; heard by the overlay,
+-- BossMoves/BossFx, Feel and Audio) and the tutorial brain, for the screens that register spotlight targets.
+ctx.FightEvents = optional(Controllers, "FightEvents")
 local autoList = {}
 for _, folder in ipairs({ Controllers, UiFolder }) do
 	if folder then
@@ -256,6 +259,12 @@ for _, entry in ipairs({
 	{ UiFolder, "Upgrades" }, -- M3-F6-2
 	{ UiFolder, "Pets" }, -- M3-F9-6
 	{ UiFolder, "EventBanner" }, -- M4-F10-2
+	-- M5-C-1 (m5-contract.md section 7): stubs until their W2 tasks fill them. The zone card after the event banner (it
+	-- shares its slot and goes first in its queue); Ui/Tutorial before Controllers/Tutorial (the brain drives the overlay).
+	{ UiFolder, "Rewards" }, -- M5-RU-1
+	{ UiFolder, "ZoneCard" }, -- M5-ZC-1
+	{ UiFolder, "Tutorial" }, -- M5-T-2 (the overlay and the spotlight API)
+	{ Controllers, "Tutorial" }, -- M5-T-2 (reads Tutorial.State, drives Ui/Tutorial)
 }) do
 	local mod = optional(entry[1], entry[2])
 	if not rawget(mod, "_null") and rawget(mod, "AUTO_START") ~= true and type(rawget(mod, "start")) == "function" then
