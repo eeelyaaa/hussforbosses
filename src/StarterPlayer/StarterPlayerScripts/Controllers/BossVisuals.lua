@@ -48,7 +48,17 @@ local TAG_W, TAG_H = 10, 4.4 -- studs (art director's look review F2, 2026-11-28
 local TAG_NEAR, TAG_MAXD, TAG_POWER_ONLY_FROM = 30, 90, 45 -- near clamp start; draw distance; past this only the Power row
 local RING_ALPHA = 0.62
 local TAG_NEAREST = 6 -- only the nearest roamers carry a tag; the rest show the rarity dot (look review F2)
-local TAG_STAGGER = 1.0 -- studs of extra height per rank among the text tags, so near tags do not stack on one line
+-- P2 (manager's playtest 2026-11-28, "the UI's above each boss seem to flash really fast"; verification/m5-playtest-bugs.md):
+-- the mode was re-picked from scratch every 0.25 s with hard edges (rank 6/7, 45 studs) and every text tag was lifted by its
+-- distance RANK, so two roamers swapping places made both tags jump. Now: hysteresis on each edge, a minimum hold before a tag
+-- changes mode, a fixed height (no rank stagger), a farther tag that covers a nearer one on screen drops to its dot, and every
+-- change fades instead of popping.
+local TAG_EXIT_RANK = TAG_NEAREST + 2 -- a tag that has text keeps it until it is past this rank
+local TAG_BAND_PAD = 4 -- studs either side of TAG_POWER_ONLY_FROM (enter power-only at 49, back to full at 41)
+local TAG_HOLD_S = 1.2 -- a tag holds its mode at least this long (beaten / leaving excepted)
+local TAG_FADE_S = 0.18
+local TAG_OVERLAP_IN, TAG_OVERLAP_OUT = 0.8, 1.15 -- screen distance / tag height: covered below IN, clear again above OUT
+local TweenService = game:GetService("TweenService")
 
 local V = {}
 
@@ -476,7 +486,52 @@ local function buildTag(rec, body: BasePart, lift: number)
 	rec.dot = dot
 	rec.tagLift = lift
 	rec.mode = "full"
+	rec.modeAt = 0 -- a new tag may settle at once on its first slow tick
+	rec.near, rec.far, rec.covered = true, false, false
 	rec.gui = gui
+	gui:SetAttribute("TagMode", "full")
+	V._tagFade(rec, "full", true)
+end
+
+-- Every element of a tag fades to its mode (P2: no pop). Visible stays true; transparency carries the change.
+local FADE_INFO = TweenInfo.new(TAG_FADE_S, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local function fadeObj(o: GuiObject, alpha: number, instant: boolean)
+	local props = {}
+	if o:IsA("TextLabel") then
+		props.TextTransparency = alpha
+	end
+	if o.Name == "Rarity" or o.Name == "Dot" then
+		props.BackgroundTransparency = alpha
+	end
+	if instant then
+		for k, v in pairs(props) do
+			(o :: any)[k] = v
+		end
+	elseif next(props) then
+		TweenService:Create(o, FADE_INFO, props):Play()
+	end
+	for _, s in ipairs(o:GetChildren()) do
+		if s:IsA("UIStroke") then
+			if instant then
+				s.Transparency = alpha
+			else
+				TweenService:Create(s, FADE_INFO, { Transparency = alpha }):Play()
+			end
+		elseif s:IsA("GuiObject") then
+			fadeObj(s, alpha, instant)
+		end
+	end
+end
+function V._tagFade(rec, mode: string, instant: boolean?)
+	local t = rec.texts
+	if not t then
+		return
+	end
+	fadeObj(t[1], if mode == "full" then 0 else 1, instant == true)
+	fadeObj(t[2], if mode == "full" then 0 else 1, instant == true)
+	fadeObj(t[3], if mode == "dot" then 1 else 0, instant == true)
+	fadeObj(rec.dot, if mode == "dot" then 0 else 1, instant == true)
+	rec.dot.Visible = true
 end
 
 local function burst(pos: Vector3, colour: Color3, reverse: boolean, size: number)
@@ -836,18 +891,53 @@ local function slowTick(camPos: Vector3?, now: number)
 	table.sort(list, function(a, b)
 		return a.d < b.d
 	end)
+	-- tags (P2): each edge has hysteresis, a farther tag covering a nearer one on screen shows its dot, a mode holds TAG_HOLD_S
+	local cam = workspace.CurrentCamera
+	local placed = {} -- screen points of the text tags already kept this tick (nearest first): { x, y, h }
+	local clk = os.clock()
 	for i, e in ipairs(list) do
 		local rec = e.rec
 		if rec.gui and rec.dot then
-			local mode = if i > TAG_NEAREST then "dot" elseif e.d >= TAG_POWER_ONLY_FROM then "power" else "full"
-			if mode ~= rec.mode then
-				rec.mode = mode
-				rec.texts[1].Visible = mode == "full"
-				rec.texts[2].Visible = mode == "full"
-				rec.texts[3].Visible = mode ~= "dot"
-				rec.dot.Visible = mode == "dot"
+			if rec.near then
+				rec.near = i <= TAG_EXIT_RANK
+			else
+				rec.near = i <= TAG_NEAREST
 			end
-			rec.gui.StudsOffset = Vector3.new(0, rec.tagLift + (if mode == "dot" then 0 else (i - 1) * TAG_STAGGER), 0)
+			if rec.far then
+				rec.far = e.d >= TAG_POWER_ONLY_FROM - TAG_BAND_PAD
+			else
+				rec.far = e.d >= TAG_POWER_ONLY_FROM + TAG_BAND_PAD
+			end
+			local want = if not rec.near then "dot" elseif rec.far then "power" else "full"
+			if want ~= "dot" and cam and camPos then
+				local body = rec.gui.Adornee
+				local wp = (body and body.Position or Roam.at(rec.leg, now)) + rec.gui.StudsOffset
+				local sp, onScreen = cam:WorldToViewportPoint(wp)
+				if onScreen and sp.Z > 0 then
+					local f = math.clamp(sp.Z / TAG_NEAR, WorldLabel.NEAR_MIN, 1)
+					local h = TAG_H * f * cam.ViewportSize.Y / (2 * sp.Z * math.tan(math.rad(cam.FieldOfView) / 2))
+					local hit = false
+					for _, q in ipairs(placed) do
+						local lim = math.max(h, q.h) * (if rec.covered then TAG_OVERLAP_OUT else TAG_OVERLAP_IN)
+						if math.abs(sp.X - q.x) < lim * (TAG_W / TAG_H) * 0.6 and math.abs(sp.Y - q.y) < lim then
+							hit = true
+							break
+						end
+					end
+					rec.covered = hit
+					if hit then
+						want = "dot"
+					else
+						table.insert(placed, { x = sp.X, y = sp.Y, h = h })
+					end
+				end
+			end
+			if want ~= rec.mode and clk - (rec.modeAt or 0) >= TAG_HOLD_S then
+				rec.mode = want
+				rec.modeAt = clk
+				rec.gui:SetAttribute("TagMode", want)
+				V._tagFade(rec, want, false)
+			end
 		end
 		-- shadow: 2 = every part (a roamer within SHADOW_NEAR, the fight ring), 1 = body groups only (up to SHADOW_DIST), 0 = none
 		local sh = if e.d <= SHADOW_NEAR + (if rec.shadowOn == 2 then 8 else 0) then 2 elseif e.d <= SHADOW_DIST + (if rec.shadowOn and rec.shadowOn >= 1 then 8 else 0) then 1 else 0

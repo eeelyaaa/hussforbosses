@@ -284,12 +284,14 @@ local ok, err = pcall(function()
 		-- a saved pet whose pass reads not owned: hidden, never removed from the save
 		Pets.show(p, { shown = { "pet_guard" } })
 		own({ pet_power = true, pet_cash = true, pet_zoom = true })
-		C("b4 pet_guard saved but not owned now: shown = the default, the save still holds it", same(Pets.shown(p), { "pet_power", "pet_cash", "pet_zoom" }) and same(prof().petsShown, { "pet_guard" }), list(Pets.shown(p)) .. " / " .. list(prof().petsShown))
+		C("b4 pet_guard saved but not owned now: shown = none (chosen, never the default; M5 P1), the save still holds it", #Pets.shown(p) == 0 and same(prof().petsShown, { "pet_guard" }), list(Pets.shown(p)) .. " / " .. list(prof().petsShown))
 		own({ pet_power = true, pet_cash = true, pet_zoom = true, pet_guard = true })
 		C("b4 owned again: shown { pet_guard }", same(Pets.shown(p), { "pet_guard" }), list(Pets.shown(p)))
 		local e = #sent
 		Pets.show(p, { shown = {} })
-		C("b5 an empty list is accepted and means the default", same(prof().petsShown, {}) and same(Pets.shown(p), { "pet_power", "pet_cash", "pet_zoom" }) and lastSent("Result", e) and lastSent("Result", e).ok == true)
+		-- M5 P1 (the manager's playtest: "why does removing all pets equip all three"): this row used to assert the bug as the rule.
+		C("b5 an empty list is accepted and means NONE follow (petsChosen true)", same(prof().petsShown, {}) and prof().petsChosen == true and #Pets.shown(p) == 0 and lastSent("Result", e) and lastSent("Result", e).ok == true and #lastSent("Result", e).shown == 0)
+		C("b5 never chose (petsChosen false, nothing saved): the default, the first 3 owned", same(Pets.resolve({ "pet_power", "pet_cash", "pet_zoom", "pet_guard" }, {}, false), { "pet_power", "pet_cash", "pet_zoom" }))
 
 		-- a FAILED pass check is unknown, retried; the answer brings the pet back (pass_2x_power left to the ask seam)
 		Config.Shop.PASS_RETRY_GAP_S = 1
@@ -359,8 +361,10 @@ local ok, err = pcall(function()
 		Passes.hint(p, "pass_pet_focus")
 		L.waitFor(function() return #Pets.stats.bought > b0 + 1 end, 2)
 		task.wait(0.2)
-		C("c4 a fourth pet bought: first, the oldest shown drops off (FOLLOW_MAX 3)", same(prof().petsShown, { "pet_focus", "pet_guard", "pet_power" }), list(prof().petsShown))
-		C("c4 pet_cash not shown: its 2x income still on (every owned benefit is always on)", near(Boosts.get(p, "income"), 2))
+		-- M5 design section 11 (P1 fix): the player has chosen (the Show above), so a bought pet joins only below FOLLOW_MAX and
+		-- never pushes a chosen one out (this row used to expect the oldest to drop off).
+		C("c4 a fourth pet bought with three chosen: it does not push one out", same(prof().petsShown, { "pet_guard", "pet_power", "pet_cash" }) and not table.find(Pets.shown(p), "pet_focus"), list(prof().petsShown))
+		C("c4 pet_focus not shown: every owned benefit still on (income 2 from pet_cash)", near(Boosts.get(p, "income"), 2))
 
 		-- the Roblox-confirmed path: pass_2x_power left to the ask seam, not owned, then bought
 		local answer = false
@@ -377,10 +381,10 @@ local ok, err = pcall(function()
 		Passes.hint(p, "pass_2x_power") -- what PromptGamePassPurchaseFinished(true) calls; re-verified with UserOwnsGamePassAsync
 		L.waitFor(function() return #Pets.stats.bought > b1 end, 3)
 		task.wait(0.2)
-		C("c5 purchase re-verified by Roblox: owned, power 2 at once, pet_power first", Passes.owns(p, "pass_2x_power") and near(Boosts.get(p, "power"), 2) and same(prof().petsShown, { "pet_power", "pet_focus", "pet_guard" }), list(prof().petsShown))
+		C("c5 purchase re-verified by Roblox: owned, power 2 at once, pet_power first (two followed, so it joins)", Passes.owns(p, "pass_2x_power") and near(Boosts.get(p, "power"), 2) and same(prof().petsShown, { "pet_power", "pet_guard", "pet_cash" }), list(prof().petsShown))
 		Passes.hint(p, "pass_2x_power")
 		task.wait(0.4)
-		C("c5 a second Finished for the same pass: nothing rewritten", #Pets.stats.bought == b1 + 1 and same(prof().petsShown, { "pet_power", "pet_focus", "pet_guard" }))
+		C("c5 a second Finished for the same pass: nothing rewritten", #Pets.stats.bought == b1 + 1 and same(prof().petsShown, { "pet_power", "pet_guard", "pet_cash" }))
 		Passes.setAskFn(nil)
 		own({ pet_power = true, pet_cash = true, pet_guard = true, pet_focus = true })
 

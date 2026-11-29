@@ -21,6 +21,7 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
 local Toasts = require(script.Parent.Toasts)
+local Alerts = require(script.Parent.Alerts)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
@@ -44,6 +45,23 @@ local function iconKey(track: string): string
 	return k
 end
 local ROW_GAP = 8
+-- M5 P5 (the manager: "we have both on upgrades tab and bag one only bag one"): this screen is the ONE place cash is spent on
+-- upgrades. The rows are grouped under small section headers, in Config.Training.ORDER: the bag's two (bought on the bag before M5),
+-- then training, then the base. A track missing from every group falls into the last one, so a new track always shows.
+local SECTIONS = {
+	{ key = "bag", tracks = { strength = true, speed = true } },
+	{ key = "training", tracks = { walk = true, carry = true, focus = true, hearts = true, mult = true } },
+	{ key = "base", tracks = { cash = true, vault = true } },
+}
+local function sectionOf(track: string): string
+	for _, sec in ipairs(SECTIONS) do
+		if sec.tracks[track] then
+			return sec.key
+		end
+	end
+	return SECTIONS[#SECTIONS].key
+end
+Upgrades.SECTIONS = SECTIONS
 local PRESS_LOCK_S = 0.6 -- one press = one remote; a second press on the same track waits for the Result or this long
 
 local modal = nil
@@ -166,6 +184,9 @@ end
 -- No flat surface (the manager, 2026-11-26; TEAM CALL M3-33-1): Kit.Well and Kit.Row draw smooth, so the quiet stud tile goes on
 -- under their content (ZIndex 0: children draw above it).
 local function studs(frame: GuiObject)
+	if Kit.isTextWell(frame) then
+		return -- M5 P4: rows, notes and bars are clean text wells (text never sits on studs); the panel around them carries the studs
+	end
 	if frame:FindFirstChild("Studs") then
 		return -- the Kit already put the tile on (wells, rows and bars carry it since W3 / the UI look pass): never a second copy
 	end
@@ -212,7 +233,8 @@ local function updateAll()
 	local any = affordableAny()
 	S.hudBadge = any
 	-- every update (Hud.badge is idempotent): a cached "already shown" went stale when the HUD was rebuilt (W3 gate, ScreensUp)
-	pcall(Hud.badge, "upgrades", if any then N.ui.upgrades.badge else nil)
+	-- M5 G9: the badge goes through Ui/Alerts (Config.Alerts.RULES.upgrades says when); this screen reports the condition
+	Alerts.set("upgradeAffordable", any)
 end
 
 local function press(track: string)
@@ -236,11 +258,24 @@ local function press(track: string)
 	end
 end
 
+-- the list's inner width in design px (the modal's width less its padding and the scroll bar's gap)
+local function listW(): number
+	local w = (modal and modal.params.width) or 600
+	return w - 2 * U.panelPad - 12
+end
+
 local function buildRow(list: Instance, track: string, index: number)
-	local h = rowHeight()
-	local textX = h - 8 -- icon tile, then text
+	-- M5 P4: the effect line wraps instead of being cut; the row grows to the measured text (at the phone's floored size). The
+	-- measure adds two characters of slack so the next level's longer number still fits without a rebuild.
+	local base = rowHeight()
+	local textX = base - 8 -- icon tile, then text
+	local textWpx = listW() - (textX + 140)
+	local subH = Kit.measure(effectLine(track, level(track)) .. "00", TY.small, textWpx, true).Y
+	local titleH = math.max(22, Kit.measure(N.upgrades[track] or track, TY.name, 100000).Y)
+	local barH = math.max(U.progressH, Kit.textSize(TY.small) + 2) -- M5 P4: the bar holds its LEVEL text at the floored size
+	local h = math.max(base, 6 + titleH + 2 + subH + 4 + barH + 8)
 	local row, parts = Kit.Row(list, { name = "Row_" .. track, height = h })
-	row.LayoutOrder = index + 1
+	row.LayoutOrder = index * 2 + 1
 	studs(row)
 	local tile = Kit.Plate(row, { name = "IconTile", fill = C.plateBlue, size = UDim2.fromOffset(h - 20, h - 20), position = UDim2.fromOffset(8, 10) })
 	tile.ZIndex = 2
@@ -251,12 +286,14 @@ local function buildRow(list: Instance, track: string, index: number)
 			d.ZIndex = 3
 		end
 	end
-	local textW = UDim2.new(1, -(textX + 140), 0, 22)
 	parts.title.Position = UDim2.fromOffset(textX, 6)
-	parts.title.Size = textW
-	parts.sub.Position = UDim2.fromOffset(textX, 30)
-	parts.sub.Size = UDim2.new(1, -(textX + 140), 0, 20)
-	local bar = Kit.ProgressBar(row, { name = "Progress", size = UDim2.new(1, -(textX + 140), 0, U.progressH), position = UDim2.fromOffset(textX, h - U.progressH - 8), value = 0 })
+	parts.title.Size = UDim2.new(1, -(textX + 140), 0, titleH)
+	parts.sub.Position = UDim2.fromOffset(textX, 6 + titleH + 2)
+	parts.sub.Size = UDim2.new(1, -(textX + 140), 0, subH)
+	parts.sub.TextWrapped = true
+	parts.sub.TextTruncate = Enum.TextTruncate.None
+	parts.sub.TextYAlignment = Enum.TextYAlignment.Top
+	local bar = Kit.ProgressBar(row, { name = "Progress", size = UDim2.new(1, -(textX + 140), 0, barH), position = UDim2.fromOffset(textX, h - barH - 8), value = 0 })
 	bar.frame.ZIndex = 2
 	studs(bar.frame)
 	bar.bar.ZIndex = 2
@@ -277,13 +314,15 @@ local function buildRow(list: Instance, track: string, index: number)
 	return r, h
 end
 
+-- a one-line note well; M5 P4: it wraps and grows to its measured height (never truncated). Returns the well and its height.
 local function note(list: Instance, name: string, text: string, order: number)
-	local w = Kit.Well(list, { name = name, size = UDim2.new(1, 0, 0, 30) })
+	local th = Kit.measure(text, TY.small, listW() - 20, true).Y
+	local h = math.max(30, th + 8)
+	local w = Kit.Well(list, { name = name, size = UDim2.new(1, 0, 0, h) })
 	w.LayoutOrder = order
-	studs(w)
 	local t = Kit.Text(w, { name = "Label", text = text, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0), align = Enum.TextXAlignment.Left })
-	t.TextTruncate = Enum.TextTruncate.AtEnd
-	return w
+	t.TextWrapped = true
+	return w, h
 end
 
 local function designSize(): (number, number)
@@ -306,13 +345,22 @@ local function build(body: Frame, m)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingRight = UDim.new(0, 12) -- the scroll bar never sits over a price button
 	pad.Parent = list
-	note(list, "WellHint", N.ui.upgrades.hint, 0)
-	local total = 30 + ROW_GAP
+	local _, hintH = note(list, "WellHint", N.ui.upgrades.hint, 0)
+	local total = hintH + ROW_GAP
 	local firstFace = nil
 	local n = 0
+	local headed = {}
 	for _, track in ipairs(order()) do
 		if shown(track) then
 			n += 1
+			local sec = sectionOf(track)
+			if not headed[sec] then
+				headed[sec] = true
+				local words = N.ui.upgrades.sections or {}
+				local strip = Kit.SectionHeader(list, { name = "Section_" .. sec, text = words[sec] or sec, layoutOrder = n * 2 })
+				strip.ZIndex = 3
+				total += (U.sectionH or 28) + ROW_GAP
+			end
 			local r, h = buildRow(list, track, n)
 			total += h + ROW_GAP
 			firstFace = firstFace or r.price.face
@@ -327,13 +375,10 @@ local function build(body: Frame, m)
 			end
 		end
 	end
-	note(list, "WellReset", N.ui.upgrades.resetNote, 100)
-	total += 30
+	local _, resetH = note(list, "WellReset", N.ui.upgrades.resetNote, 1000)
+	total += resetH
 	S.firstFace = firstFace
-	local dw, dh = designSize()
-	local ins = Kit.safeInsets()
-	local margin = math.max(ins.top, ins.bottom, 10)
-	local avail = dh - 2 * margin - headerH() - 2 * U.panelPad
+	local avail = Hud.modalRoom() -- M5 P4: the same room the modal uses, so the list scrolls and the panel itself never does
 	local viewH = math.max(math.min(total, avail), 120)
 	list.Size = UDim2.new(1, 0, 0, viewH)
 	task.defer(function()

@@ -1,6 +1,6 @@
 --!nonstrict
 -- Ui/BagPanel: the punching bag sign (brief system 2; ui-kit/phone-bag-panel.png), plain function version (M2-13).
--- Rows: Punch Strength (buy), Punch Speed (buy), Auto Punch (toggle; BUY when the pass is not owned), Perfect Auto Punch (toggle,
+-- M5 P5: the bag row (which bag, the next bag, an UPGRADES button to the Upgrades screen; nothing is bought with cash here), Auto Punch (toggle; BUY when the pass is not owned), Perfect Auto Punch (toggle,
 -- or BUY; the row exists only for owners of Auto Punch or Perfect, brief "offered ... only to owners of Auto Punch").
 --   BagPanel.open()  BagPanel.close()  BagPanel.isOpen()
 -- A tile "BAG" appears in the tile row while the player stands on their own bag pad (the Interact prompt on the pad is M2-12's and calls open()).
@@ -20,7 +20,7 @@ local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.N
 
 local BagPanel = { AUTO_START = true }
 local modal, tile = nil, nil
-local state = { strengthLevel = 1, speedLevel = 1, autoOn = false, perfectOn = false, autoOwned = false, perfectOwned = false }
+local state = { tier = nil, strengthLevel = 1, speedLevel = 1, autoOn = false, perfectOn = false, autoOwned = false, perfectOwned = false }
 local cash = 0
 local STRENGTH_CAP, SPEED_CAP = 30, 10
 
@@ -84,14 +84,23 @@ local function toggle(parent: Instance, on: boolean, fn)
 	return btn
 end
 
-local function row(body: Frame, y: number, h: number, iconKey: string, title: string, lines: string)
-	local r = Kit.Plate(body, { name = "Row", fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+-- M5 P4: every row is a clean text well whose height follows its measured text (never cut at 640x300). Returns row, right slot, height.
+local RIGHT_W = 140
+local function row(body: Frame, y: number, iconKey: string, title: string, lines: string, rightW: number?)
+	local rw = rightW or RIGHT_W
+	local W = (modal and modal.params.width or 640) - 2 * U.panelPad
+	local textW = W - 66 - rw - 18
+	local titleH = math.max(22, Kit.measure(title, TY.name, 100000).Y)
+	local bodyH = Kit.measure(lines, TY.small, textW, true).Y
+	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
+	local h = math.max(66, 4 + titleH + 2 + bodyH + 8, th + 16)
+	local r = Kit.Well(body, { name = "Row", size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y) })
 	r.ZIndex = 3
 	local icon = Kit.Icon(r, iconKey, { size = 44, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.hussRed })
 	icon.ZIndex = 4
-	local t = Kit.Text(r, { name = "Title", text = title, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(66, 4), sizeU = UDim2.new(1, -66 - 150, 0, 22) })
+	local t = Kit.Text(r, { name = "Title", text = title, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(66, 4), sizeU = UDim2.new(1, -66 - rw - 18, 0, titleH) })
 	t.ZIndex = 4
-	local d = Kit.Text(r, { name = "Body", text = lines, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(66, 26), sizeU = UDim2.new(1, -66 - 150, 1, -28) })
+	local d = Kit.Text(r, { name = "Body", text = lines, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(66, 4 + titleH + 2), sizeU = UDim2.new(1, -66 - rw - 18, 0, bodyH) })
 	d.TextWrapped = true
 	d.TextYAlignment = Enum.TextYAlignment.Top
 	d.ZIndex = 4
@@ -100,10 +109,10 @@ local function row(body: Frame, y: number, h: number, iconKey: string, title: st
 	right.BackgroundTransparency = 1
 	right.AnchorPoint = Vector2.new(1, 0)
 	right.Position = UDim2.new(1, -8, 0, 0)
-	right.Size = UDim2.new(0, 140, 1, 0)
+	right.Size = UDim2.new(0, rw, 1, 0)
 	right.ZIndex = 4
 	right.Parent = r
-	return r, right
+	return r, right, h
 end
 
 local function buyButton(right: Frame, text: string, fill: Color3, enabled: boolean, fn, ink: boolean?)
@@ -115,34 +124,34 @@ local function buyButton(right: Frame, text: string, fill: Color3, enabled: bool
 	return b
 end
 
+-- M5 P5 (the manager: "we have both on upgrades tab and bag one only bag one"): the bag panel shows the bag only: which bag it is
+-- (tier from Bag.State, its name from the skin), what Punch Strength does for it, the next bag, and an UPGRADES button that opens the
+-- Upgrades screen, the one place cash is spent. The Auto Punch rows stay: they switch the bag's own behaviour and cost Robux, not cash.
 local function build(body: Frame)
-	local rowH = 66
 	local y = 0
 	local first
-	-- strength
 	local sl = if typeof(state.strengthLevel) == "number" then state.strengthLevel else 1 -- a malformed Bag.State never breaks the panel (UI look pass)
-	local strengthMax = sl >= STRENGTH_CAP
-	local sv = Config.Bag.STRENGTH_VALUE
-	local body1 = Hud.fill(N.ui.bag.strengthBody, { v = mult(sv(sl)) }) .. "\n" .. (strengthMax and N.ui.bag.maxed or Hud.fill(N.ui.bag.strengthNext, { v = mult(sv(sl + 1)) }))
-	local r, right = row(body, y, rowH, "punchStrength", Hud.fill(N.ui.bag.strength, { n = sl }), body1)
-	local cost = state.nextStrengthCost
-	local b1 = buyButton(right, strengthMax and N.ui.bag.maxed or (cost and (N.ui.cashPrefix .. Counters.short(cost)) or "..."), C.cashGreen, cost ~= nil and not strengthMax and cash >= cost, function()
-		send("Bag", "BuyStrength")
-	end)
-	first = b1.face
-	y += rowH + 6
-	-- speed
-	local pl = if typeof(state.speedLevel) == "number" then state.speedLevel else 1 -- same guard as strength: a Bag.State without the level (UiLook, before the first server push)
-	local speedMax = pl >= SPEED_CAP
-	local body2 = Hud.fill(N.ui.bag.speedBody, { s = string.format("%.2f", ringTime(pl)) }) .. "\n" .. (speedMax and N.ui.bag.maxed or Hud.fill(N.ui.bag.speedNext, { s = string.format("%.2f", ringTime(pl + 1)) }))
-	local _, right2 = row(body, y, rowH, "punchSpeed", Hud.fill(N.ui.bag.speed, { n = pl }), body2)
-	local cost2 = state.nextSpeedCost
-	buyButton(right2, speedMax and N.ui.bag.maxed or (cost2 and (N.ui.cashPrefix .. Counters.short(cost2)) or "..."), C.cashGreen, cost2 ~= nil and not speedMax and cash >= cost2, function()
-		send("Bag", "BuySpeed")
-	end)
-	y += rowH + 6
+	local per = Config.Bag.LEVELS_PER_TIER or 5
+	local tier = if typeof(state.tier) == "number" then state.tier else Config.Bag.TIER(sl)
+	local maxTier = #N.bags
+	local bagName = string.upper(N.bags[tier] or "")
+	local title = Hud.fill(N.ui.bag.tierTitle, { name = bagName, n = tier, max = maxTier })
+	local lines = Hud.fill(N.ui.bag.tierBody, { v = mult(Config.Bag.STRENGTH_VALUE(sl)), k = per })
+	if tier < maxTier then
+		lines ..= "\n" .. Hud.fill(N.ui.bag.nextTier, { name = N.bags[tier + 1] or "", n = tier * per + 1 })
+	else
+		lines ..= "\n" .. N.ui.bag.topTier
+	end
+	local _, right0, h0 = row(body, y, "bagPanel", title, lines)
+	local up = buyButton(right0, N.ui.bag.upgrades, C.white, true, function()
+		BagPanel.close()
+		Hud.open("upgrades")
+	end, true)
+	up.root.Name = "Upgrades"
+	first = up.face
+	y += h0 + 6
 	-- auto punch
-	local _, right3 = row(body, y, rowH, "bagPanel", N.ui.bag.auto, N.ui.bag.autoBody)
+	local _, right3, h3 = row(body, y, "bagPanel", N.ui.bag.auto, N.ui.bag.autoBody)
 	if state.autoOwned then
 		toggle(right3, state.autoOn, function()
 			state.autoOn = not state.autoOn -- the server's Bag.State has the last word
@@ -154,10 +163,10 @@ local function build(body: Frame)
 			send("Shop", "Buy", { key = "pass_auto_punch" })
 		end, true)
 	end
-	y += rowH + 6
+	y += h3 + 6
 	-- perfect auto punch: only for owners of Auto Punch (or of Perfect itself)
 	if state.autoOwned or state.perfectOwned then
-		local _, right4 = row(body, y, rowH, "bagPanel", N.ui.bag.perfect, N.ui.bag.perfectBody)
+		local _, right4, h4 = row(body, y, "bagPanel", N.ui.bag.perfect, N.ui.bag.perfectBody)
 		if state.perfectOwned then
 			toggle(right4, state.perfectOn, function()
 				state.perfectOn = not state.perfectOn
@@ -169,7 +178,7 @@ local function build(body: Frame)
 				send("Shop", "Buy", { key = "pass_perfect_auto_punch" })
 			end, true)
 		end
-		y += rowH + 6
+		y += h4 + 6
 	end
 	return y - 6, first
 end
@@ -201,7 +210,7 @@ function BagPanel.onState(p)
 	if typeof(p) ~= "table" then
 		return
 	end
-	for _, k in ipairs({ "strengthLevel", "speedLevel", "autoOn", "perfectOn", "autoOwned", "perfectOwned", "nextStrengthCost", "nextSpeedCost" }) do
+	for _, k in ipairs({ "tier", "strengthLevel", "speedLevel", "autoOn", "perfectOn", "autoOwned", "perfectOwned", "nextStrengthCost", "nextSpeedCost" }) do
 		state[k] = p[k] -- a missing cost is the cap (nil), as in the contract
 	end
 	if modal and modal.isOpen() then

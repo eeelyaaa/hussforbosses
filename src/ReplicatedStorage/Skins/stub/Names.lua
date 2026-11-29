@@ -61,6 +61,7 @@ return {
 		upgrades = {
 			title = "title",
 			hint = "hint",
+			sections = byKey({ "bag", "training", "base" }),
 			level = "level",
 			maxed = "maxed",
 			badge = "badge",
@@ -84,7 +85,13 @@ return {
 			on = "on",
 			off = "off",
 			buy = "buy",
+			tierTitle = "tierTitle",
+			tierBody = "tierBody",
+			nextTier = "nextTier",
+			topTier = "topTier",
+			upgrades = "upgrades",
 		},
+		alerts = { badge = "badge" },
 		away = {
 			title = "title",
 			away = "away",

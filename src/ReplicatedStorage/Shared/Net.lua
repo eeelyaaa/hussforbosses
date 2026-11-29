@@ -233,8 +233,8 @@ Net.FAMILIES = {
 	-- by Controllers/Pets (M3-F9-5); the screen is Ui/Pets (M3-F9-6).
 	Pets = {
 		-- c2s. shown = the pets that follow, in order: an array of 0..Config.Pets.FOLLOW_MAX distinct Ids.PETS the player
-		-- OWNS ('bad' for a malformed list, 'notOwned', 'tooMany'). Saved as profile.petsShown (one mutate). Changes
-		-- nothing a pet does (every owned benefit is always on).
+		-- OWNS ('bad' for a malformed list, 'notOwned', 'tooMany'). Saved as profile.petsShown with petsChosen = true (one
+		-- mutate): an empty list means NO pet follows (M5 P1), never the default. Changes nothing a pet does.
 		Show = c2s("{ shown: { string } }", 2, "M3-F9-4"),
 		-- s2c to owner, on join and on change: owned pet ids, and the followers.
 		State = s2c("{ owned: { string }, shown: { string } }", "M3-F9-4"),

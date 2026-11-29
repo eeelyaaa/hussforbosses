@@ -234,7 +234,7 @@ else
 			end) == false and p.boughtCash == bc, "mutate cannot write boughtCash")
 			Session.set(P, "boughtCash", 9999)
 			check(p.boughtCash == bc, "set refuses boughtCash")
-			for _, k in ipairs({ "zonesBeaten", "purchases", "nextUid", "starterPackGiven", "version", "upgrades", "petsShown" }) do
+			for _, k in ipairs({ "zonesBeaten", "purchases", "nextUid", "starterPackGiven", "version", "upgrades", "petsShown", "petsChosen" }) do
 				local was = Schema.copy(p[k])
 				local okX = Session.mutate(P, function(q)
 					if type(q[k]) == "table" then

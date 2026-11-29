@@ -63,6 +63,15 @@ local function slotColour(name: string?): Color3
 	return (name and C[name]) or C.plateBlue
 end
 local handlers = {} -- slot name -> { fn }, kept across Hud.build so a screen registers once
+-- M5 G9 (Ui/Alerts): listeners kept across Hud.build. modalOpened(name) runs whenever a modal opens; tileAdded(name) when a slot is
+-- (re)built, so a badge drawn before its slot existed, or lost in a HUD rebuild, is drawn again.
+local modalOpenedFns, tileAddedFns = {}, {}
+function Hud.onModalOpened(fn)
+	table.insert(modalOpenedFns, fn)
+end
+function Hud.onTileAdded(fn)
+	table.insert(tileAddedFns, fn)
+end
 
 local gui, handle = nil, nil
 local eventSlot, tilesGrid = nil, nil
@@ -137,6 +146,15 @@ local function isGamepadOnly(): boolean
 	return UserInputService.GamepadEnabled and not UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
+-- M5 P4: the body height a modal can show without scrolling (design px), for screens that size a list to the screen.
+function Hud.modalRoom(): number
+	local root = handle and handle.root
+	local s = Kit.scale()
+	local h = if root and root.AbsoluteSize.Y > 0 then root.AbsoluteSize.Y / s else U.designH
+	local ins = Kit.safeInsets()
+	return math.max(160, h - ins.top - ins.bottom - 2 * (U.modalMarginPx or 8)) - math.max(U.header, Kit.minDesign(U.touchMin) + 8) - 2 * U.panelPad
+end
+
 function Hud.modal(name: string, p)
 	local m = { name = name, params = p, callbacks = {}, builder = nil, opened = false, queued = false }
 	local function header(): number
@@ -146,7 +164,7 @@ function Hud.modal(name: string, p)
 	local function destroyUi()
 		if m.frame then
 			m.frame:Destroy()
-			m.frame, m.panel, m.body, m.header = nil, nil, nil, nil
+			m.frame, m.panel, m.body, m.header, m.bodyScroll = nil, nil, nil, nil, nil
 		end
 		if m.scaleConn then
 			m.scaleConn.Disconnect()
@@ -154,6 +172,15 @@ function Hud.modal(name: string, p)
 		end
 	end
 
+	-- M5 P4 (no string may be cut): the panel never runs off the screen. The room is the root's height under the safe top (Roblox's
+	-- top bar) less a margin each side; content taller than that scrolls inside the panel (a visible 8 px bar), so nothing is cut.
+	local function room(): number
+		local root = handle and handle.root
+		local s = Kit.scale()
+		local h = if root and root.AbsoluteSize.Y > 0 then root.AbsoluteSize.Y / s else U.designH
+		local ins = Kit.safeInsets()
+		return math.max(160, h - ins.top - ins.bottom - 2 * (U.modalMarginPx or 8)), ins.top - ins.bottom
+	end
 	local function layout()
 		if not m.frame then
 			return
@@ -161,8 +188,41 @@ function Hud.modal(name: string, p)
 		local hh = header()
 		m.header.Size = UDim2.new(1, 0, 0, hh)
 		m.xbtn.root.Size = UDim2.fromOffset(hh - 8, hh - 8)
-		m.body.Position = UDim2.fromOffset(U.panelPad, hh + U.panelPad)
-		m.panel.Size = UDim2.fromOffset(p.width or 600, hh + U.panelPad * 2 + (m.contentH or 100))
+		local avail, shift = room()
+		local contentH = m.contentH or 100
+		local viewH = math.min(contentH, avail - hh - 2 * U.panelPad)
+		local w = p.width or 600
+		if contentH > viewH + 0.5 then
+			-- too tall: the body moves into a scrolling frame (built once per build; the body keeps its name and children)
+			local sf = m.bodyScroll
+			if not sf then
+				sf = Instance.new("ScrollingFrame")
+				sf.Name = "BodyScroll"
+				sf.BackgroundTransparency = 1
+				sf.BorderSizePixel = 0
+				sf.ScrollBarThickness = 8
+				sf.ScrollBarImageColor3 = C.ink
+				sf.ScrollingDirection = Enum.ScrollingDirection.Y
+				sf.ZIndex = 3
+				sf.Parent = m.panel
+				m.bodyScroll = sf
+				m.body.Parent = sf
+			end
+			local edge = 4 -- room for the outlines and lips at the body's edges, which a scrolling frame clips
+			sf.Position = UDim2.fromOffset(U.panelPad - edge, hh + U.panelPad - edge)
+			sf.Size = UDim2.fromOffset(w - 2 * U.panelPad + 2 * edge + 10, viewH + 2 * edge)
+			sf.CanvasSize = UDim2.fromOffset(0, contentH + 2 * edge + U.lipPx)
+			m.body.Position = UDim2.fromOffset(edge, edge)
+			m.body.Size = UDim2.new(0, w - 2 * U.panelPad, 0, contentH)
+			m.panel.Size = UDim2.fromOffset(w + 10, hh + U.panelPad * 2 + viewH)
+			m.panel:SetAttribute("Scrolls", true)
+		else
+			m.body.Position = UDim2.fromOffset(U.panelPad, hh + U.panelPad)
+			m.panel.Size = UDim2.fromOffset(w, hh + U.panelPad * 2 + contentH)
+			m.panel:SetAttribute("Scrolls", false)
+		end
+		-- centred in the band under the top bar
+		m.panel.Position = UDim2.new(0.5, 0, 0.5, math.floor(shift / 2))
 	end
 
 	local function build()
@@ -205,6 +265,7 @@ function Hud.modal(name: string, p)
 		})
 		title.ZIndex = 4
 		title.TextTruncate = Enum.TextTruncate.AtEnd
+		Kit.strongStroke(title) -- M5 P4: a heading on the studded header gets the strong stroke
 		m.title = title
 		local x = Kit.CloseButton(head, { position = UDim2.new(1, -6, 0.5, 0), anchor = Vector2.new(1, 0.5) })
 		x.root.ZIndex = 5
@@ -251,6 +312,9 @@ function Hud.modal(name: string, p)
 		end
 		m.opened = true
 		build()
+		for _, fn in ipairs(modalOpenedFns) do
+			task.spawn(fn, m.name)
+		end
 		m.focus = focus
 		if focus and isGamepadOnly() then
 			GuiService.SelectedObject = focus
@@ -305,7 +369,7 @@ end
 
 -- A white well with wrapped, scrolling ink text. p: size, position, text, textSize, name
 function Hud.textBox(parent: Instance, p)
-	local well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, studs = true, quiet = true, outline = U.wellOutlinePx }) -- W3: quiet stud tile under the text
+	local well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, textWell = true, outline = U.wellOutlinePx }) -- M5 P4: a clean text well (no studs under text)
 	well.ZIndex = 3
 	local sf = Instance.new("ScrollingFrame")
 	sf.Name = "Scroll"
@@ -364,6 +428,9 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	t.setSize = ib.setSize
 	tiles[name] = t
 	Hud.sizeTiles()
+	for _, fn in ipairs(tileAddedFns) do
+		task.defer(fn, name)
+	end
 	return t
 end
 
@@ -381,7 +448,7 @@ function Hud.sizeTiles()
 		end
 	end
 	if tilesGrid then
-		tilesGrid.CellSize = UDim2.fromOffset(cell, px + U.lipPx + U.iconBtnLabelH + 8)
+		tilesGrid.CellSize = UDim2.fromOffset(cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
 	end
 	for _, t in pairs(tiles) do
 		t.setSize(px, cell)

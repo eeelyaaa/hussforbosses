@@ -43,6 +43,10 @@ Schema.DEFAULTS = {
 	-- v3: 0 .. Config.Pets.FOLLOW_MAX distinct pet ids that follow the player (ownership is the pass, never saved).
 	-- Empty = the Pets system's default choice. Written only by Systems/Pets (claim "Pets"). Kept through rebirth.
 	petsShown = {},
+	-- P1 (M5, 2026-11-28): true once the player has picked (a Show or a purchase). With it, an empty petsShown means "none
+	-- follow"; without it (a new player, or a record from before this key: the load's reconcile fills false) an empty list
+	-- means the default. Written only by Systems/Pets (claim "Pets"). Kept through rebirth. No version bump: reconcile fills it.
+	petsChosen = false,
 } :: { [string]: any }
 
 -- Written only by the API that owns them (M2-02 M1). `bought` (on a boss) is checked separately.
@@ -56,12 +60,13 @@ Schema.PROTECTED = {
 	lock = true,
 	upgrades = true,
 	petsShown = true,
+	petsChosen = true,
 }
 
 -- The owners of the v3 protected keys: Session merges these into its claim table (Session.claim(name) -> token).
 Schema.CLAIMS = {
 	Training = { upgrades = true },
-	Pets = { petsShown = true },
+	Pets = { petsShown = true, petsChosen = true },
 }
 
 -- v3 keys a rebirth resets (D 3.3, Q16), as data. Systems/Training applies them with its claim from
@@ -437,6 +442,10 @@ function Schema.validate(r: any): (boolean, string?)
 	end
 	if nP ~= #ps then
 		return false, "petsShown is not an array"
+	end
+	-- P1: petsChosen a boolean (nil only on a record from before the key, which the load's reconcile fills)
+	if r.petsChosen ~= nil and type(r.petsChosen) ~= "boolean" then
+		return false, "petsChosen"
 	end
 	-- Keys outside the v3 rules (a stand-in newer version in the migration check): plain finite values only.
 	for k, v in pairs(r) do

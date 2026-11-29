@@ -53,7 +53,7 @@ local function strictStuds(container)
 	local n, flat = 0, {}
 	for _, d in ipairs(container:GetDescendants()) do
 		if (d:IsA("Frame") or d:IsA("TextButton")) and d:FindFirstChildWhichIsA("UIStroke") and d.AbsoluteSize.X >= 20 and d.AbsoluteSize.Y >= 20
-			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" then
+			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" and d.Name ~= "Inset" and d:GetAttribute("TextWell") ~= true then -- M5 P4: text wells are clean on purpose
 			n += 1
 			if not d:FindFirstChild("Studs") then
 				table.insert(flat, d:GetFullName())

@@ -97,3 +97,25 @@ Your F11 ("more feedback ... screen shakes ... getting hit") is built as a clien
 ## M4-01 audio (audio-specialist, 2026-11-28): listen when you can, nothing blocks the build
 - Open `assets-src/audio/m4/candidates/index.html` in a browser. Each slot says which one the build uses by default. The ones worth your ears first: `01 perfect_sting`, `02 hit_medium`, `03 boss_defeat`, `04 titan_arrive`, `05 rush_start`, `06 pet_equip`, `07 upgrade_buy`, `08 ui_press`, `09 music`. Paste back the picks the page shows; the rest are defaults.
 - The two music candidates were made with Higgsfield (8.72 credits). Whether Higgsfield music may ship in a Roblox game is not settled by you yet: say "ok" or "no Higgsfield music" and the build plays no music until a Creator Store track is chosen.
+
+## M5 design (game-designer, 2026-11-28): eight questions, nothing waits on them
+The design is `requirements/m5-design.md`. Each line says the default the build uses; reply with the number and your
+answer only where you want something else.
+- **Q-M5-1 Fights fight back.** When the boss winds up (it turns red, a red ring closes on the HUSS button), let go to
+  **counter** (your hit does 1.5x, no heart lost); still holding when it strikes = a heart. Every fight opens with the
+  boss swinging. Default: counter. Other option: "dodge" (let go and nothing happens; simpler, less punchy).
+- **Q-M5-2 Zone size and bosses.** Zones 200 studs long (were 120) and 92 wide (were 76); 3 bosses at a time per zone
+  (zone 1: 4), a captured one comes back 6 s later. Default: as given. Say "4 each" if it feels empty.
+- **Q-M5-3 Missed daily reward day.** Default: the track pauses, you keep your place. Other option: back to day 1.
+- **Q-M5-4 When the daily resets.** Default: midnight UTC for everyone (evening in the Americas). Other: 24 h after
+  your last claim.
+- **Q-M5-5 Group reward.** Default: once (cash + 2x Power for 30 min). Other: also +10% cash for as long as you're in
+  the group. Note: Roblox's docs neither allow nor forbid group-join rewards; it is common practice.
+- **Q-M5-6 Invite reward.** Default: your friend gets $500 + 2x Power 15 min; you get 10 min of income (at least
+  $1,000) + 2x Cash 15 min for each new friend who places a first boss, up to 5 a day.
+- **Q-M5-7 The punching-bag boss.** Default name "Bag Brute"; it is the tutorial's first fight (Power 10) and always
+  stands in zone 1 as a starter boss.
+- **Q-M5-8 Shop "!".** Default: only for unused spin tickets and newly on-sale items, never to push an offer.
+- **Later, after the game has been live one day (yours: a dashboard change the pack did not approve):** Creator Hub,
+  the experience, Engagement, Referral Rewards: create one banner with the text in `requirements/m5-design.md` section
+  5.3 (it must describe what the game really does), publish it.

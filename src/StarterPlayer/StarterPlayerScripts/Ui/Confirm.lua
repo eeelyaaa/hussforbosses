@@ -76,7 +76,9 @@ local function open(kind: string, info)
 	m.open(function(body)
 		m.title.Text = string.upper(if isSwap then cn.swapTitle else cn.sellTitle)
 		local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-		local contentH = 150
+		-- M5 P4: the text box is as tall as its measured text (no hidden inner scroll); 150 at least, the picture's height
+		local yTag = if bought then U.tierChipH + 4 + 6 else 0
+		local contentH = math.max(150, yTag + Kit.measure(text, TY.small, 520 - 2 * U.panelPad - 128 - 18, true).Y + 14)
 		local pic = Kit.Plate(body, { name = "Pic", fill = C.padStone, size = UDim2.fromOffset(120, contentH), quiet = true, outline = U.wellOutlinePx })
 		pic.ZIndex = 3
 		local nm = Kit.Text(pic, { name = "BossName", text = vals.boss, size = TY.name, color = C.ink, plain = true, position = UDim2.fromOffset(6, 8), sizeU = UDim2.new(1, -12, 0, 70) })
@@ -95,7 +97,7 @@ local function open(kind: string, info)
 			y = U.tierChipH + 4 + 6
 		end
 		local tb = Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, -128, 0, contentH - y), position = UDim2.fromOffset(128, y), text = text, textSize = TY.small })
-		if not tb.well:FindFirstChild("Studs") then Kit.StudTile(tb.well, nil, nil, true) end -- (UI look pass: Hud.textBox already carries it; never a second copy) Hud.textBox draws a smooth well; every surface carries the tile (manager 2026-11-26), the quiet one under the line of text
+		-- M5 P4: Hud.textBox is a clean text well; text never sits on studs, so no tile is added here
 		local cancel = Kit.Button(body, { name = "Cancel", text = cn.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, contentH + 12) })
 		cancel.root.ZIndex = 3
 		cancel.onActivated(Confirm.close)

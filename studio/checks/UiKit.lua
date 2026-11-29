@@ -199,8 +199,10 @@ local function runOne(v)
 		check(tile.ImageTransparency == U.studTileTransparency, tag .. "tile strength from the token (dark L 30%)")
 		check(tile.AbsoluteSize == p.panel.AbsoluteSize, tag .. "tile fills its surface")
 	end
-	local qt = p.quiet:FindFirstChild("Studs")
-	check(qt ~= nil and math.abs(qt.ImageTransparency - U.studTileQuietTransparency) < 1e-6, tag .. "quiet tile uses the quiet token (dark L about 20%)")
+	-- M5 P4: a quiet plate is a clean text well (no studs under text) with its 1 px inner edge; a well is too; one grid per surface
+	check(p.quiet:FindFirstChild("Studs") == nil and p.quiet:GetAttribute("TextWell") == true and p.quiet:FindFirstChild("Inset") ~= nil, tag .. "quiet plate is a clean text well with an inner edge")
+	check(p.well:FindFirstChild("Studs") == nil and p.well:GetAttribute("TextWell") == true, tag .. "well is a clean text well")
+	check(p.panel:FindFirstChild("Studs2") == nil, tag .. "one stud grid per surface (no stacked copy)")
 
 	-- components from the skin table (no literals): fills equal the tokens
 	check(p.panel.BackgroundColor3 == C.panelGrey and p.well.BackgroundColor3 == C.white and p.tag.BackgroundColor3 == C.shopGold, tag .. "panel, well, tag read their token colours")

@@ -18,7 +18,7 @@ local Rebirth = require(Ui.Rebirth)
 local Settings = require(Ui.Settings)
 local Toasts = require(Ui.Toasts)
 local Skin = require(game:GetService("ReplicatedStorage").Shared.Skin)
-local U, C = Skin.Tokens.ui, Skin.Tokens.colors
+local U, C, N = Skin.Tokens.ui, Skin.Tokens.colors, Skin.Names
 
 local VPS = {
 	{ name = "phone 874x402", key = "phone", vp = Vector2.new(874, 402), mouse = false },
@@ -90,7 +90,7 @@ local function audit(tag, root, frame, touch)
 			local r = rect(root, o)
 			check(r.y1 - r.y0 >= 43.5 or not touch, tag .. ": touch target " .. o.Parent.Name, ("%.1f px tall"):format(r.y1 - r.y0))
 			check(r.x1 - r.x0 >= 43.5 or not touch, tag .. ": touch target wide " .. o.Parent.Name, ("%.1f px wide"):format(r.x1 - r.x0))
-			check(r.x0 >= pr.x0 - 1 and r.x1 <= pr.x1 + 1 and r.y0 >= pr.y0 - 1 and r.y1 <= pr.y1 + 1, tag .. ": button inside panel " .. o.Parent.Name, fmt(r))
+			check(inScroll(o, panel) or (r.x0 >= pr.x0 - 1 and r.x1 <= pr.x1 + 1 and r.y0 >= pr.y0 - 1 and r.y1 <= pr.y1 + 1), tag .. ": button inside panel " .. o.Parent.Name, fmt(r)) -- M5 P4: a scrolling body may hold it below the view
 		end
 	end
 end
@@ -231,19 +231,26 @@ else
 				audit(tag .. " bag", root, f, touch)
 				local rows = 0
 				for _, o in ipairs(f:GetDescendants()) do if o.Name == "Row" then rows += 1 end end
-				check(rows == 3, tag .. ": bag rows without Auto Punch = 3 (no Perfect row)", tostring(rows))
+				check(rows == 2, tag .. ": bag rows without Auto Punch = 2 (the bag, Auto Punch; no Perfect row)", tostring(rows))
 				local t = allText(f)
-				check(t:find("LEVEL 2") and t:find("x1.35") and t:find("x1.82") and t:find("%$400") and t:find("1.05 s") and t:find("0.98 s") and t:find("%$100"), tag .. ": strength and speed texts from the config", t:gsub("\n", "|"))
-				check(not disabled(f, "Buy"), tag .. ": strength buy enabled")
+				-- M5 P5: the bag panel shows the bag only: no Punch Strength / Speed row, no cash price; an UPGRADES button opens the Upgrades screen
+				check(t:find(string.upper(N.bags[1]), 1, true) ~= nil and t:find("x1.35", 1, true) ~= nil and t:find(N.bags[2], 1, true) ~= nil and t:find("%$") == nil, tag .. ": bag row names the bag, its Power and the next bag; no cash price", (t:gsub("\n", "|")))
+				local buys = {}
+				for _, o in ipairs(f:GetDescendants()) do
+					if o.Name == "Buy" and o:FindFirstChild("Face") then
+						table.insert(buys, o.Face.Label.Text)
+					end
+				end
+				check(f:FindFirstChild("Upgrades", true) ~= nil and #buys == 1 and buys[1] == N.ui.bag.buy, tag .. ": an UPGRADES button; the only buy button is Auto Punch's BUY (no cash buy)", table.concat(buys, ","))
 				BagPanel.onState({ tier = 1, strengthLevel = 2, speedLevel = 1, nextStrengthCost = 400, nextSpeedCost = 100, autoOn = true, perfectOn = false, autoOwned = true, perfectOwned = false }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Bag")
 				rows = 0
 				for _, o in ipairs(f:GetDescendants()) do if o.Name == "Row" then rows += 1 end end
-				check(rows == 4, tag .. ": Perfect Auto Punch row appears for Auto Punch owners", tostring(rows))
+				check(rows == 3, tag .. ": Perfect Auto Punch row appears for Auto Punch owners", tostring(rows))
 				audit(tag .. " bag+perfect", root, f, touch)
-				BagPanel.onState({ tier = 1, strengthLevel = 30, speedLevel = 10, autoOn = true, perfectOn = true, autoOwned = true, perfectOwned = true }); task.wait()
+				BagPanel.onState({ tier = 6, strengthLevel = 30, speedLevel = 10, autoOn = true, perfectOn = true, autoOwned = true, perfectOwned = true }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Bag")
-				check(allText(f):find("MAX LEVEL") ~= nil, tag .. ": caps show MAX LEVEL")
+				check(allText(f):find(N.ui.bag.topTier, 1, true) ~= nil, tag .. ": the top bag says so")
 				audit(tag .. " bag capped", root, f, touch)
 				BagPanel.close()
 			end

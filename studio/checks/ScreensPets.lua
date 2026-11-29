@@ -121,7 +121,7 @@ else
 			check(panel:FindFirstChild("Studs") ~= nil, tag .. ": panel carries the stud tile")
 			check(pr.x0 >= -0.5 and pr.y0 >= -0.5 and pr.x1 <= rr.x1 + 0.5 and pr.y1 <= rr.y1 + 0.5, tag .. ": panel inside the screen", fmt(pr) .. " of " .. fmt(rr))
 			local sa = Kit.studAudit(frame)
-			check(#sa.flat == 0 and sa.checked >= 20, tag .. ": every surface carries the stud tile (" .. sa.studded .. " of " .. sa.checked .. ")", sa.flat[1])
+			check(#sa.flat == 0 and sa.checked + sa.wells >= 20 and #sa.studdedWells == 0, tag .. ": every surface carries the stud tile (" .. sa.studded .. " of " .. sa.checked .. "; " .. sa.wells .. " clean text wells, M5 P4)", sa.flat[1])
 			local au = Kit.audit(frame)
 			check(#au.smallText == 0, tag .. ": every text is 14 px or more on screen (" .. au.texts .. " looked at)", au.smallText[1] and (au.smallText[1].name .. " " .. string.format("%.1f", au.smallText[1].px)))
 			check(#au.smallTarget == 0 or not touch, tag .. ": every target is 44 px or more on screen (" .. au.targets .. ")", au.smallTarget[1] and (au.smallTarget[1].name .. " " .. string.format("%.0fx%.0f", au.smallTarget[1].w, au.smallTarget[1].h)))
@@ -138,10 +138,10 @@ else
 					check(c:FindFirstChild("Studs") ~= nil, tag .. ": card " .. id .. " is studded")
 					check(c.Name:len() > 0 and c:FindFirstChild("Name").Text == string.upper(N.pets[id]), tag .. ": " .. id .. " name from the skin", c:FindFirstChild("Name").Text)
 					check(c:FindFirstChild("Benefit").Text == S.benefit[id] and S.benefit[id] ~= "", tag .. ": " .. id .. " benefit in plain words", c:FindFirstChild("Benefit").Text)
-					check(c:FindFirstChild("Portrait") ~= nil and c.Portrait:FindFirstChild("Studs") ~= nil, tag .. ": " .. id .. " has its portrait slot, studded")
-					check(c:FindFirstChild("DescWell") ~= nil and c.DescWell:FindFirstChild("Studs") ~= nil, tag .. ": " .. id .. " one-line well is studded")
+					check(c:FindFirstChild("Portrait") ~= nil and c.Portrait:GetAttribute("TextWell") == true, tag .. ": " .. id .. " has its portrait slot, a clean well (M5 P4)")
+					check(c:FindFirstChild("DescWell") ~= nil and c.DescWell:FindFirstChild("Studs") == nil and c.DescWell:GetAttribute("TextWell") == true, tag .. ": " .. id .. " one-line well is a clean text well (M5 P4)")
 					if Skin.Icons[id] == 0 then
-						check(c.Portrait:FindFirstChild("Studs") ~= nil and c.Portrait:FindFirstChild("PortraitName") ~= nil, tag .. ": " .. id .. " (icon id 0) draws the stud well with its name")
+						check(c.Portrait:FindFirstChild("PortraitName") ~= nil, tag .. ": " .. id .. " (icon id 0) draws the well with its name")
 					end
 					local passId = (Config.Shop.IDS[Config.Pets.PASS[id]] or 0)
 					if id == "pet_power" then
@@ -166,7 +166,7 @@ else
 				end
 			end
 			check(cards == 7, tag .. ": 7 cards", tostring(cards))
-			check(frame:FindFirstChild("Strip", true) ~= nil and frame:FindFirstChild("Strip", true):FindFirstChild("Studs") ~= nil, tag .. ": the follow strip is studded")
+			check(frame:FindFirstChild("Strip", true) ~= nil and frame:FindFirstChild("Strip", true):GetAttribute("TextWell") == true, tag .. ": the follow strip is a clean text well (M5 P4)")
 			check(frame:FindFirstChild("Count", true).Text == Hud.fill(S.following, { n = 1, max = Config.Pets.FOLLOW_MAX }), tag .. ": the strip counts the followers")
 			Pets.close()
 			check(frameOf() == nil, tag .. ": closes")

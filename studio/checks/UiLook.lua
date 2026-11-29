@@ -4,7 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- At five viewports builds the HUD with every slot (shop, upgrades, pets, rebirth, settings, bag), then opens Upgrades, Pets, Settings,
 -- Rebirth and the bag panel one at a time, and on the HUD and each screen checks:
 --   S1 every visible Frame / TextButton surface with an ink outline (20 px or more) carries the "Studs" tile (Kit.studAudit strict)
---   S2 the tile is SEEN: effective dark-L alpha >= Kit.STUD_MIN_ALPHA (0.45) on coloured surfaces, >= STUD_MIN_ALPHA_QUIET (0.30) on a
+--   S2 the tile is SEEN: effective dark-L alpha >= Kit.STUD_MIN_ALPHA (0.30 since M5 P4: one grid) on coloured surfaces, >= STUD_MIN_ALPHA_QUIET (0.30) on a
 --      quiet well; tile on screen >= Tokens.ui.studTileMin; the tile covers the whole face (padding included)
 --   S3 slot faces: shop gold, upgrades green, the rest white (review F1), full stud tile, no icon stand-in square; each slot has its label
 --   S4 no text under 14 px on screen (Kit.audit) and no touch target under 44 px on touch viewports
@@ -174,7 +174,7 @@ for _, g in ipairs(StarterGui:GetChildren()) do
 	if g.Name == "HussHud" then g:Destroy() end
 end
 local ok, err = pcall(function()
-	check(Kit.studAlpha ~= nil and Kit.STUD_MIN_ALPHA == 0.45, "Kit exposes studAlpha and the thresholds")
+	check(Kit.studAlpha ~= nil and Kit.STUD_MIN_ALPHA == 0.30 and U.studTileLayers == 1, "Kit exposes studAlpha and the thresholds (M5 P4: one grid per surface, 0.30)")
 	for _, v in ipairs(VPS) do
 		stats = {}
 		local tag = v.name
@@ -194,7 +194,7 @@ local ok, err = pcall(function()
 				check(col == want, tag .. ": S3 slot " .. n .. " face is " .. ((want == C.white) and "white" or "its job colour"), col and (paletteName(col) or tostring(col)))
 				-- the studs must stay visible on the face (white included): full 2-layer tile, effective alpha at the threshold
 				local st = face and face:FindFirstChild("Studs")
-				check(st ~= nil and st:GetAttribute("Quiet") ~= true and Kit.studAlpha(st) >= Kit.STUD_MIN_ALPHA, tag .. ": S3 slot " .. n .. " carries the full stud tile (alpha >= 0.45)", st and ("%.2f"):format(Kit.studAlpha(st)) or "no Studs")
+				check(st ~= nil and st:GetAttribute("Quiet") ~= true and Kit.studAlpha(st) >= Kit.STUD_MIN_ALPHA, tag .. ": S3 slot " .. n .. " carries the full stud tile (alpha >= " .. Kit.STUD_MIN_ALPHA .. ")", st and ("%.2f"):format(Kit.studAlpha(st)) or "no Studs")
 				local icon = face and face:FindFirstChild("Icon")
 				local iconOk = icon == nil or icon:IsA("ImageLabel")
 				check(iconOk, tag .. ": S3 slot " .. n .. " has no stand-in square on its face")

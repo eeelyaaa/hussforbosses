@@ -905,9 +905,36 @@ local function remove(model)
 end
 BossFx.remove = remove
 
+-- P6 (the manager's playtest 2026-11-28, "auras don't follow the bosses"; verification/m5-playtest-bugs.md). Measured: every aura
+-- seen in zone 6 sat on the invisible Boss_* TEMPLATE on its retired Fixed pad (HFB_Boss tag, hidden by BossVisuals.hidePads), not
+-- on a roamer, so it never moved while the drawn roamers walked away from it. A model inside an HFB_BossPad is never drawn and
+-- gets no aura; a hidden model (the carry's hop, a pad template) shows none while hidden; and a moving boss's aura is placed on
+-- every frame it moves (it was 10 to 30 Hz, which trails a walking boss), turning with the boss's heading.
+local function onPad(model: Instance): boolean
+	local a = model.Parent
+	while a and a ~= workspace do
+		if CollectionService:HasTag(a, "HFB_BossPad") then
+			return true
+		end
+		a = a.Parent
+	end
+	return false
+end
+BossFx._onPad = onPad
+local function isHidden(model: Model): boolean
+	if model:GetAttribute("CarryHidden") == true then
+		return true
+	end
+	local b = model.PrimaryPart
+	return b ~= nil and b.LocalTransparencyModifier >= 0.99
+end
+
 function BossFx.add(model: Model)
 	if tracked[model] then
 		return tracked[model]
+	end
+	if onPad(model) then
+		return nil -- a template on a retired pad: never drawn (BossVisuals.hidePads), so never an aura
 	end
 	local id = model:GetAttribute("CreatureId")
 	local zone, tier = Ids.parseCreature(id)
@@ -971,9 +998,13 @@ function BossFx.update()
 			end
 			local range = rangeOf(rec, q)
 			rec.pos = model:GetPivot().Position
+			local h = heightOf(model, rec.id)
+			if math.abs(h - rec.H) > 0.01 * rec.H then
+				rec.H = h -- scaled since add (a Titan, a carried clone): cubes, orbit and ring follow (animate reads rec.H)
+			end
 			local d = rec.pos - cf.Position
 			rec.dist = d.Magnitude
-			if rec.tier >= CFG.AURA_MIN_TIER and now >= (rec.suppressUntil or 0) then
+			if rec.tier >= CFG.AURA_MIN_TIER and now >= (rec.suppressUntil or 0) and not isHidden(model) then
 				local forced = rec.forceUntil and now < rec.forceUntil
 				local seen = rec.dist < 15 or d.Unit:Dot(cf.LookVector) > cosHalf
 				if seen then
@@ -1028,9 +1059,19 @@ end
 local function animate(rec, dt: number, now: number, camPos: Vector3)
 	local set = rec.set
 	local H = rec.H
-	rec.pos = rec.model:GetPivot().Position
+	local pivot = rec.model:GetPivot()
+	rec.pos = pivot.Position
+	rec.animPos = rec.pos
 	local pos = rec.pos
-	set.pad.CFrame = CFrame.new(pos.X, pos.Y + 0.1, pos.Z)
+	local look = pivot.LookVector
+	local yaw = math.atan2(-look.X, -look.Z) -- the boss's heading: the orbit turns with it
+	set.pad.CFrame = CFrame.new(pos.X, pos.Y + 0.1, pos.Z) * CFrame.Angles(0, yaw, 0)
+	if set.padH ~= H then
+		set.padH = H
+		set.pad.Size = Vector3.new(1.1 * H, 0.2, 1.1 * H)
+		set.sparks.Speed = NumberRange.new(0.2 * H)
+		set.pulse.Speed = NumberRange.new(1.2 * H)
+	end
 	local tier = rec.tier
 	local n = set.n
 	local titan = rec.titan == true
@@ -1068,7 +1109,7 @@ local function animate(rec, dt: number, now: number, camPos: Vector3)
 			c.Position = from + out * (12 * dyingT) + Vector3.new(0, -0.5 * 30 * dyingT * dyingT, 0)
 			c.Size = Vector3.one * (base * math.max(0, 1 - dyingT / 0.4))
 		else
-			local a = now * math.pi * 2 / period + phaseOf(i, n) + rec.phase
+			local a = now * math.pi * 2 / period + phaseOf(i, n) + rec.phase - yaw
 			local r = (if strong then 0.62 else 0.5) * H * swell
 			local h = 0.55 * H + 0.12 * H * math.sin(now * 1.3 + i * 2.1)
 			c.CFrame = CFrame.new(pos.X + math.cos(a) * r, pos.Y + h, pos.Z + math.sin(a) * r) * CFrame.Angles(now * rad(90), now * rad(63), 0)
@@ -1360,7 +1401,9 @@ function BossFx.step(dt: number)
 			if rec.set then
 				rec.acc += dt
 				local hz = if rec.dist < CFG.NEAR_STUDS then CFG.NEAR_HZ[q] else CFG.FAR_HZ[q]
-				if rec.acc >= 1 / hz then
+				-- P6: a boss that moved since the last placement is placed this frame (a still one keeps its rate)
+				local moved = rec.animPos == nil or (rec.model:GetPivot().Position - rec.animPos).Magnitude > 0.05
+				if rec.acc >= 1 / hz or moved then
 					animate(rec, rec.acc, now, camPos)
 					rec.acc = 0
 				end

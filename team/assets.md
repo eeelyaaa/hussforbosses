@@ -210,3 +210,52 @@ Imported through Studio by the manager's account: **owned by the user 28683760, 
 | pet_vault | Head | 101457264987030 |
 | pet_vault | Sig | 81295943938305 |
 | pet_vault | textureId | 100991053607070 |
+
+## M5 uploads 2026-11-28 (group 432262304; decal ids, resolve to image ids in Studio)
+| Key | Kind | Asset id |
+|---|---|---|
+| icon/portrait focus | decal | 98103286987864 |
+| icon/portrait vault | decal | 87839749760281 |
+| icon/portrait mult | decal | 134192294779733 |
+| icon/portrait event | decal | 96454796335576 |
+| icon/portrait titan | decal | 97976216818682 |
+| icon/portrait rareRush | decal | 80826762952217 |
+| icon/portrait pet_power | decal | 136114976481307 |
+| icon/portrait pet_cash | decal | 111956856709045 |
+| icon/portrait pet_zoom | decal | 127494694859980 |
+| icon/portrait pet_brawler | decal | 134122916559543 |
+| icon/portrait pet_guard | decal | 100291747553427 |
+| icon/portrait pet_focus | decal | 74992198768767 |
+| icon/portrait pet_vault | decal | 139592545764146 |
+| sfx perfect_sting_1 | audio | 119305121482932 |
+| sfx hit_small_1 | audio | 99826381498558 |
+| sfx hit_medium_1 | audio | 89071751147163 |
+| sfx hit_large_1 | audio | 129967830095813 |
+| sfx heart_lost_1 | audio | 80741075047686 |
+| sfx fight_start_1 | audio | 85493863688259 |
+| sfx fight_lost_1 | audio | 92441557593681 |
+| sfx boss_defeat_1 | audio | 84071918054298 |
+| sfx pop_lift_1 | audio | 106268678305677 |
+| sfx hazard_hit_1 | audio | 140097614664275 |
+| sfx upgrade_buy_1 | audio | 125579696577432 |
+| sfx cash_collect_1 | audio | 132940986460221 |
+| sfx cash_tick_1 | audio | 110055581044366 |
+| sfx cash_big_1 | audio | 71821988422384 |
+| sfx ui_press_1 | audio | 81934109244857 |
+| sfx ui_open_1 | audio | 85369734431988 |
+| sfx ui_close_1 | audio | 125790563049576 |
+| sfx ui_refuse_1 | audio | 110414808019913 |
+| sfx pet_equip_1 | audio | 136082531750263 |
+| sfx brick_thump_1 | audio | 123666326152912 |
+| sfx carry_step_1 | audio | 123586504068023 |
+| sfx titan_arrive_1 | audio | 125794108527184 |
+| sfx rush_start_1 | audio | 83182481738431 |
+| sfx announce_1 | audio | 109369507011133 |
+| sfx voice_z1_1 | audio | 127872389155410 |
+| sfx windup_b1_1 | audio | 79892769391297 |
+| sfx impact_b1_1 | audio | 133554568354816 |
+| sfx step_b1_1 | audio | 90090231629007 |
+| sfx bed_hub_1 | audio | 84512244113727 |
+
+## M5 image ids resolved (main session, 2026-11-28, InsertService in Studio) and wired in `Skins/brickbrawl/Icons.lua`
+event 95597180108642, focus 123560501292743, mult 84177955170396, rareRush 72822956508440, titan 139440713509599, vault 80648637544233; portraits pet_brawler 75983659219563, pet_cash 93904547849772 (also `Icons.pets`: the Pets button uses the Penny Pig picture), pet_focus 80851978813097, pet_guard 83566481716848, pet_power 124252892826132, pet_vault 98768165853388, pet_zoom 110009438294306. Decal ids: `verification/m5-uploads.md`.

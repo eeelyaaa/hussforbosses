@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
+local Alerts = require(script.Parent.Alerts)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
@@ -116,16 +117,19 @@ local function openConfirm()
 	local t = texts()
 	confirm.open(function(body)
 		local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-		local box = Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, 0, 0, 190), text = t.confirm, textSize = TY.small })
-		local cancel = Kit.Button(body, { name = "Cancel", text = N.ui.rebirth.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, 202) })
+		-- M5 P4: the box is as tall as its measured text (no hidden inner scroll); the modal body scrolls on a short screen
+		local boxH = Kit.measure(t.confirm, TY.small, 600 - 2 * U.panelPad - 28, true).Y + 14
+		local box = Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, 0, 0, boxH), text = t.confirm, textSize = TY.small })
+		local by = boxH + 12
+		local cancel = Kit.Button(body, { name = "Cancel", text = N.ui.rebirth.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, by) })
 		cancel.root.ZIndex = 3
 		cancel.onActivated(function()
 			confirm.close()
 		end)
-		local go = Kit.Button(body, { name = "Confirm", text = N.ui.rebirth.button, fill = C.alarmOrange, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.new(0.5, 6, 0, 202) })
+		local go = Kit.Button(body, { name = "Confirm", text = N.ui.rebirth.button, fill = C.alarmOrange, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.new(0.5, 6, 0, by) })
 		go.root.ZIndex = 3
 		go.onActivated(sendRequest)
-		return 202 + th, cancel.face
+		return by + th + U.lipPx, cancel.face
 	end)
 end
 
@@ -136,7 +140,7 @@ local function build(body: Frame)
 	local x = t.x
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	local barH = 30
-	local back = Kit.Plate(body, { name = "PowerBar", fill = C.pipEmpty, size = UDim2.new(1, 0, 0, barH), outline = U.wellOutlinePx })
+	local back = Kit.Plate(body, { name = "PowerBar", fill = C.pipEmpty, size = UDim2.new(1, 0, 0, barH), outline = U.wellOutlinePx, textWell = true }) -- M5 P4: text sits on it, so no studs
 	back.ZIndex = 3
 	local frac = if x.maxed then 1 else math.clamp(x.power / x.need, 0, 1)
 	local fill = Instance.new("Frame")
@@ -151,28 +155,36 @@ local function build(body: Frame)
 	fill.Parent = back
 	local bt = Kit.Text(back, { name = "Label", text = if x.maxed then N.ui.rebirth.barMax else Hud.fill(N.ui.rebirth.bar, { p = Counters.short(x.power), r = Counters.short(x.need) }), size = TY.small })
 	bt.ZIndex = 5
-	local colH = 168
+	-- M5 P4 (the 2026-11-28 playtest: "$0 bought cash (bought cash" ran out of its column): the three columns are clean text wells as
+	-- tall as the longest one's measured text, with no inner scroll; when the screen is too short for them the modal body scrolls.
 	local gap = 8
+	local W = (modal and modal.params.width or 820) - 2 * U.panelPad
+	local colW = (W - 2 * gap) / 3
 	local heads = { N.ui.rebirth.resets, N.ui.rebirth.keep, N.ui.rebirth.get }
 	local bodies = { t.resets, t.keep, t.get }
+	local headH = math.max(24, Kit.measure(heads[2], TY.button, 100000).Y)
+	local textH = 0
 	for i = 1, 3 do
-		local col = Kit.Plate(body, { name = "Column" .. i, fill = C.white, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, barH + gap), quiet = true, outline = U.wellOutlinePx })
+		textH = math.max(textH, Kit.measure(bodies[i], TY.small, colW - 20, true).Y)
+	end
+	local colH = math.max(120, 4 + headH + 8 + textH + 10)
+	for i = 1, 3 do
+		local col = Kit.Well(body, { name = "Column" .. i, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, barH + gap) })
 		col.ZIndex = 3
-		local h = Kit.Text(col, { name = "Head", text = heads[i], size = TY.button, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, 24) })
+		local h = Kit.Text(col, { name = "Head", text = heads[i], size = TY.button, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, headH) })
 		h.ZIndex = 4
 		local line = Instance.new("Frame")
+		line.Name = "Rule"
 		line.BackgroundColor3 = C.ink
 		line.BorderSizePixel = 0
-		line.Position = UDim2.fromOffset(10, 30)
+		line.Position = UDim2.fromOffset(10, 4 + headH + 2)
 		line.Size = UDim2.new(1, -20, 0, 2)
 		line.ZIndex = 4
 		line.Parent = col
-		local tb = Hud.textBox(col, { name = "Body", size = UDim2.new(1, -8, 1, -38), position = UDim2.fromOffset(4, 34), text = bodies[i], textSize = TY.small })
-		tb.well.BackgroundTransparency = 1
-		local st = tb.well:FindFirstChildOfClass("UIStroke")
-		if st then
-			st.Enabled = false
-		end
+		local tx = Kit.Text(col, { name = "Body", text = bodies[i], size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4 + headH + 8), sizeU = UDim2.new(1, -20, 0, textH) })
+		tx.TextWrapped = true
+		tx.TextYAlignment = Enum.TextYAlignment.Top
+		tx.ZIndex = 4
 	end
 	local btn = Kit.Button(body, { name = "Rebirth", text = N.ui.rebirth.button, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0, 260, 0, th), position = UDim2.new(0.5, -130, 0, barH + gap + colH + 10) })
 	btn.root.ZIndex = 3
@@ -217,6 +229,8 @@ local function updateTile()
 		local x = Rebirth.numbers()
 		tile.setProgress(if x.maxed then 1 else x.power / x.need)
 	end
+	local x = Rebirth.numbers()
+	Alerts.set("rebirthReady", not x.maxed and x.power >= x.need) -- M5 G9: Config.Alerts.RULES.rebirth says when the badge shows
 end
 
 local function changed()

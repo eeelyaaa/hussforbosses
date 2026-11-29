@@ -36,7 +36,7 @@ return {
 		barNearShade = 0.65, barMarkS = 0.3, barDropS = 0.15, holdGlyphPx = 30, holdGlyphPulseS = 0.8, counterH = 32, counterIconPx = 36, counterIconOverlapPx = 8, healthBarH = 14, tierChipH = 22,
 		textOutlinePx = 2, textOutlineDesktopPx = 3, textShadowPx = 2, lipFactor = 0.72, topLineLighten = 0.25,
 		hoverLighten = 0.08, pressedFill = 0.9, pressedDropPx = 4, dimAlpha = 0.45, glyphPx = 28, cardIconPx = 64,
-		tagH = 26, chipPadX = 8, glyphPlatePx = 32, studTileTransparency = 0, studTileQuietTransparency = 0, studTileLayers = 2, studTileQuietLayers = 1, safeGapPx = 10,
+		tagH = 26, chipPadX = 8, glyphPlatePx = 32, studTileTransparency = 0, studTileQuietTransparency = 0, studTileLayers = 1, studTileQuietLayers = 1, insetPx = 2, insetShade = 0.82, headingOutlinePx = 3, sectionH = 28, measureSlack = 0.06, modalMarginPx = 6, safeGapPx = 10,
 		jumpPx = 80, jumpMarginPx = 22, jumpGapPx = 12, thumbZonePx = 150,
 		-- M3-31 (gui-designer): the HUD slots and the components later screens use. Same keys in the stub.
 		iconBtnPx = 52, -- HUD slot button face (a Kit.Button; its Hit area grows it to 44 on screen)

@@ -210,6 +210,13 @@ local function layout(scroll: ScrollingFrame, W: number)
 	local gap = 8
 	local cols = 3
 	local cw = (W - gap * (cols - 1)) / cols
+	-- M5 P4: the description well is as tall as the longest description measured at this width (66 at least): no text is cut
+	DESC_H = 66
+	for _, text in pairs(N.ui.shop.desc) do
+		if type(text) == "string" then
+			DESC_H = math.max(DESC_H, Kit.measure(text, TY.small, cw - 16 - 12, true).Y + 8)
+		end
+	end
 	local ch = cardH()
 	local y = 0
 	local first = nil
@@ -217,6 +224,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 		local h = Kit.Text(scroll, { name = "Header", text = text, size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(2, y), sizeU = UDim2.new(1, -4, 0, 28) })
 		h.ZIndex = 3
 		h.TextTruncate = Enum.TextTruncate.AtEnd
+		Kit.strongStroke(h) -- M5 P4: a heading on the panel's studs gets the strong stroke
 		y += 32
 	end
 	local function grid(items)

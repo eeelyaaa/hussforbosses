@@ -1009,3 +1009,98 @@ Patterns applied: `first-session-funnel-with-visual-cues.md` (docs), `end-the-fi
 - `TEAM CALL` M4-GATE-1 (scripter-m4gate) **Pets follow state is sent again after the join** (`Systems/Pets`, `Config.Pets.RESEND_S = { 4, 10 }`): the join's `Pets.State` + `Pets.Followers` go out again 4 s and 10 s after the profile is live. Cause, as far as it can be pinned: the server side is right on a fresh profile (measured: Roblox's real pass answers land in 1.9 s, `Pets.shown` = the first 3 owned in ORDER, State to the owner at once; new check `Pets/d` 8/0) and a client with the Pets controller up draws the 3 pets 3.1 s after the join (probe, fresh profile). A RemoteEvent fired before the client has connected its handler is lost, and nothing sent the state again until a change; the orchestrator's look (just after the profile wipe, a slow first join) is that case, or an unfocused Studio window (the pets are only parented by the RenderStepped follow step). The resend is idempotent on the client (`applyRow` replaces the row). Changing it later: remove the loop in `Pets.start`.
 - `TEAM CALL` M4-GATE-2 (scripter-m4gate) **The cheap sound triggers the wiring left out are built** in `Controllers/Audio` (numbers in `Config.Audio`; every key still id 0, so all silent): carry steps (`carry_step`, a timed loop while carrying, `CARRY_STEP_S` scaled by WalkSpeed, only while moving on the floor) and the landing step (`Humanoid.StateChanged` Landed, +3 dB), `pop_deflate` when a dropped boss's grace ran out (Carry.State `dropped` then `none`), `crate_knock` on a new boss in `Base.Crate` (the join's state is not an arrival), spin ticks (`ui_press` x1.3 slowing over 0.38 s, then the reveal after `SPIN_REVEAL_DELAY_S` 0.55 s; with the tick key silent the reveal plays at once as before) and the pet idle chirp (`pet_chirp`, own pet only, one per 20 s, never in a fight, tried every 7 s). `cash_tick`: the "dot" tick already existed; "the boss number turns green" has no UI element in the game (the price button is green with cash, not a number that changes), so no trigger was invented. Checks: `AudioM4` 62/0 (new rows for each).
 - `TEAM CALL` M4-GATE-3 (scripter-m4gate) **M4 gate wiring:** `GateData.ROWS4` (F1 to F14), `Gate.lua` mode `summary4`, `SyncTest/60|30|15`, `Pets/d`, and the edit checks `AudioM4`, `ScreensEvent`, `Assets` in the gate; `MovesM2Real/z2z5` split into `z2` and `z5` (the pair ran past the MCP's 60 s); `check_assets` added to `tools/gate_scans.py`. Run notes: a play call whose output is far over the tool's limit is saved to a file instead of flooding the chat (print 40 lines of 3,000 characters first), then the `GATE` lines are read from the file.
+
+## The manager's feedback after the M4 review and playtest (2026-11-28) — SPEC for M5, outranks the pack and earlier team calls
+Two screenshots: `verification/m5-manager-playtest/zone1.webp` (zone 1: runway arrows, tags, frogs), `rebirth-screen.png`.
+In their words:
+> cool cool. here's some general feedback maybe part of m5 we fix or add or wherever you see fit. and also here is feedback from what i'm seeing
+> G1. remodel the pointy arrow in voxel style.
+> G2. the arrows on runway don't look good. I think it's pretty clear that's where it needs to go no need for those.
+> G3. map looks a little too basic/blocky. will you fill it in/make it look better?
+> G4. UIs need to be more fun. yes they're functional, but not as fun
+> G5. gates for each region with labels on what region should be removed in exchange for things that pop up on screen on UI. only on way in not way out so seen once each time I guess
+> G6. m3/m4 builds took all night. expected? if yes no problem.
+> G7. zones/regions should be longer and maybe little wider. not necessarily as much bosses in each area. maybe just a few and if captured it respawns
+> G8. there should be a boss that looks like a punching bag.
+> G9. rebirth, shop, icons should all show little exclamation mark if there is something that has need for action
+> G10. lets add daily rewards.
+> G11. group join reward too
+> G12. invite a friend reward.
+> G13. pets button needs icon and all pets need pictures/icons.
+> G14. make sure to add roblox funnel events at some point to track what happens to users and when
+> G15. we should have a more in depth tutorial on first join where screen goes darker and arrow appears showing user to right spot etc. basically showing them the loop
+> G16. yes upload all 29 icons and portraits and sounds.
+> ok. feedback from playtest.
+> P1. why does removing all pets equip all three
+> P2. the UI's above each boss seem to flash really fast
+> P3. when fighting a creature, it doesn't seem to fight back if you punch it. Idk maybe we change the mechanic a bit?
+> P4. stud textures in UI seem to overlap especially where there is the text.
+> P5. should somehow make it more clear that the bag upgrades are different from upgrades tab. or we have both on upgrades tab and bag one only bag one
+> P6. auras don't follow the bosses
+> okay. let's go ahead and upload everything, take my notes - and begin working on m5. build it out.
+
+Orchestrator's reading (TEAM CALLs, reversible):
+- "upload everything" (G16): the 6 icons + 7 pet portraits + the tier A sounds (29) go up now; this is the manager's yes for those uploads. `music` stays out: the Higgsfield music licence question was not answered.
+- G5: remove the zone gate sign boards (the gate openings/walls stay); entering a zone shows a pop-up on screen (zone name, Power needed, rarity odds), only on the way IN.
+- G7: zones longer and a little wider; fewer bosses at once (a few), a captured boss respawns. Region bounds, roam counts and walk times change: designer numbers first; the world total part budget is revisited (6,000 was the team's own number).
+- G8: a new creature that looks like a punching bag (a boss id; where it sits in the 36 or as an extra: designer). G1: the guide arrow becomes a voxel model.
+- G10-G12: daily rewards, group join reward (the game's group 432262304), invite-a-friend reward: Roblox policy checked first (rewards for joining a group / inviting are allowed with limits: docs digest before building).
+- G14: Roblox AnalyticsService funnel + custom events across the first session and the economy.
+- G15: a first-join tutorial with a darkened screen and a spotlight arrow through the whole loop; replaces the light arrow-only funnel.
+- P3: fights must visibly fight back: boss attacks on a readable rhythm that the player answers (designer proposes the changed mechanic; P3 is an invitation to change it).
+- P5: the bag's Strength/Speed move into one place: the Upgrades screen holds everything; the bag panel shows the bag only.
+- G6 answered in chat: yes, mostly expected; see the reply of 2026-11-28.
+
+## 2026-11-28: M5 P4 / P5 / G9 UI playtest fixes (gui-p45, gui-designer)
+- `TEAM CALL` M5-P4-1 **Text never sits on studs.** Every former quiet-tile plate (Kit.Well, Kit.Row, Hud.textBox, chips, tags, badges, glyph plates, progress bars, the Rebirth columns and Power bar, notes, portraits) is now a clean TEXT WELL (`Kit.textWell`: solid fill, ink outline, a 1 px inner edge "Inset" at the fill x 0.82, attribute `TextWell`), as the approved kit's boards 02/03 draw wells, rows and chips. Studs stay on panels, headers, buttons, counters, cards, slots and toasts. Header titles get the strong 3 px stroke (`Tokens.ui.headingOutlinePx`); a section heading inside a list gets a plate-blue backing strip (`Kit.SectionHeader`). This reverses the M3-33-1 / W3 "quiet tile on every well" call for wells only, on the manager's P4.
+- `TEAM CALL` M5-P4-2 **One stud grid per surface.** `studTileLayers` 2 -> 1 (both skins): the stacked "Studs2" copy is gone; the tile starts at each element's own corner (each element is its own brick). Matching the phase across neighbouring elements would need a clipping frame per surface and changes the "Studs" instance every check reads; not done, and with wells now clean no grid sits inside another under text. One layer is the art's 33% dark L: `Kit.STUD_MIN_ALPHA` 0.45 -> 0.30. If the manager finds one layer too faint, the fix is a stronger tile ART (art-director, one upload), not a second layer.
+- `TEAM CALL` M5-P4-3 **No string is cut.** Wrapped text is laid out at its measured height (`Kit.measure`, TextService at the floored size, 6% narrower): Rebirth columns (as tall as the longest, no inner scroll), the rebirth confirm, the sell/swap confirm, the event card, Upgrades effect lines (wrap, row grows) and notes, bag panel rows. A modal taller than the room under the top bar scrolls as a whole inside its panel (`BodyScroll`, 8 px bar) and is centred in the safe band (`Hud.modal`, `Hud.modalRoom`). Check: `studio/checks/TextFit.lua` (GetTextBoundsAsync per label, every screen, 874x402, 640x300, 1280x720, 1920x1080).
+- `TEAM CALL` M5-P5-1 **One place to spend cash (the manager's P5, option 2).** The Upgrades screen holds Punch Strength, Punch Speed and the seven tracks under three section headers in Config.Training.ORDER: PUNCHING BAG (strength, speed), TRAINING (walk, carry, focus, hearts, mult), YOUR BASE (cash, vault); hint "Everything you buy with cash is here: your bag, your training and your base." The bag panel shows the bag only: its name and tier from Bag.State, what Punch Strength does, the next bag and its level, and an UPGRADES button that opens the Upgrades screen. The Auto Punch / Perfect Auto Punch rows stay on the bag panel: they switch the bag's own behaviour and cost Robux, not cash.
+- `TEAM CALL` M5-G9-1 **Action badges from one table.** `Config/Alerts.lua` RULES per slot (condition, clearOnOpen); `Ui/Alerts.lua` keeps the conditions and draws the Huss-red "!" (`Names.ui.alerts.badge`) through `Hud.badge`. Defaults until `requirements/m5-design.md` section 6 lands: Upgrades while any upgrade is affordable; Rebirth while the requirement is met; Shop while the Starter Pack is neither owned nor given, cleared when the shop is opened (for the session); Pets for a pet that arrived during the session, cleared when the Pets screen opens (pets owned at join count as viewed: `PETS_OWNED_AT_JOIN_ARE_VIEWED`; "viewed" is not saved); Settings never. A screen counts as opened when its modal opens by any route (`Hud.onModalOpened`); badges are redrawn when a slot is (re)built (`Hud.onTileAdded`).
+Patterns applied: `text-floor-outlines-and-plates-on-the-worst-background.md` (own-dev), `ui-engine-gotchas-measured-in-studio.md` (GetTextBoundsAsync, own-dev), `ui-kit-before-the-second-screen.md` (own-dev), `contextual-hud-show-what-matters-now.md` (docs).
+
+## M5 design (game-designer, 2026-11-28, opus): `requirements/m5-design.md`, arithmetic `tools/m5_design_numbers.py`
+TEAM CALLs (reversible; questions Q-M5-1 to Q-M5-8 in `manager-todo.md`, the build uses the defaults):
+- M5-GD-1 (P3): fights fight back by **wind-ups the player counters by letting go** (a release inside the red wind-up
+  = counter, x1.5 damage; holding or nothing at the strike = a heart). The first slot of every fight is an attack; then
+  2 (Easy) or 1 free slots per attack; wind-up 1.40 / 1.20 / 1.00 / 0.85 / 0.70 / 0.60 s by band, +2% a rebirth (cap 10).
+  Replaces the pack's "No telegraph, no slam" (the manager invited the change) and retires Q1's one-huss heart and the
+  silent stall heart. Fallback "let go to dodge" behind `ATTACK.MODE`. Auto Punch stays bag only.
+- M5-GD-2 (G7): zones 200 long (throat 30, room 170) and 92 wide; gates at Z 236 + 200(n-1); hazards unchanged.
+- M5-GD-3 (G7): 3 live bosses a zone (zone 1: 4 with the bag boss): anchor(s) + 2 rolling (life 60 s, stagger 30 s);
+  a rolling boss captured by its first win leaves for everyone after running fights end and respawns 6 s later;
+  anchors vanish for the winner only and return in 10 s. Rare Rush zone runs 4 rolling; the Titan spawns in the far half.
+  The model says mid-game income falls to about a third at minute 30 and zones 4-6 move toward the brief's targets;
+  lever ROLLING 3.
+- M5-GD-4 (G8): the punching-bag boss is a 37th creature `z1_t0`, rarity Starter, Power 10, $0.50/s, swayer body,
+  "Swing Slam"; zone 1's second anchor and the tutorial's first fight; first Power goal 25 -> 10.
+- M5-GD-5 (G10): daily track of 7 (cash in minutes of income with floors, 2x Power and 2x Cash boosts for 15 min, day 7
+  an Epic boss of the highest zone beaten + cash), UTC midnight, a missed day pauses the track (no reset), no spin
+  tickets in it; timed boosts as a new Boosts provider (times add, cap 2 h; offline ignores them).
+- M5-GD-6 (G11, G12): group reward once per account (15 min income min $1,000 + 2x Power 30 min) through
+  `PromptJoinAsync` and a server `IsInGroupAsync` at the claim only; invite reward on `ReferredByPlayerId` (no
+  `GetPlayersByInviteAsync` exists): invitee $500 + 2x Power 15 min, inviter 10 min income min $1,000 + 2x Cash 15 min
+  per new friend who places a first boss, once per invitee, 5 a day, 60 s apart, a `Referrals_<Env>` inbox for other
+  servers. The Creator Hub reward banner is the manager's. Docs: `vault/roblox-docs/social-rewards-policy.md` (new).
+- M5-GD-7 (G9): "!" badges by rule per tile (m5-design section 6); Settings never; none during the tutorial; replaces
+  the Upgrades green dot / red "!" mix.
+- M5-GD-8 (G5): zone pop-up on the way in only (first-time card 4 s with odds, repeat banner 2 s), gate boards removed.
+- M5-GD-9 (G15): a 14-step tutorial, darkened screen steps and undarkened world steps, one line each, ending with
+  $100 + 2x Power 10 min and the Rewards screen; skip from step 5 forfeits the reward. The first boss pad gets $25 once.
+- M5-GD-10 (G14): onboarding funnel of 19 steps (replaces the brief's 12; nothing published yet, so nothing to compare),
+  6 recurring funnels, 26 economy SKUs over 2 currencies, 9 custom events.
+- M5-GD-11 (P5): Upgrades screen holds all nine tracks in four groups; the bag panel shows the bag, Auto Punch toggles
+  and an UPGRADES button; the BAG HUD tile becomes the Rewards tile.
+- M5-GD-12 (P1): saved `petsChosen`; once the player chooses, zero followers is kept.
+Patterns applied: `first-session-funnel-with-visual-cues.md` (docs), `funnels-logged-on-server-named-by-action.md`
+(docs), `feedback-on-every-action.md` (docs), `quests-and-dailies-as-a-steady-drip.md` (docs),
+`earn-the-return-without-manufactured-loss.md` (multi-source), `friend-invite-rewards-built-on-join-data.md` (docs),
+`shown-equals-granted-pure-function-and-key.md` (own-dev), `touch-holds-end-on-the-touch-and-claim-it.md` (own-dev),
+`one-instruction-at-a-time-in-a-fixed-strip.md` (unverified), `menu-tile-badges-new-and-coming-soon.md` (unverified),
+`contextual-hud-show-what-matters-now.md` (docs). For /retro: counter rate per band, tutorial completion, day-2 return.
+
+## 2026-11-28: manager playtest P1, P2, P6 (scripter-p126, opus; `verification/m5-playtest-bugs.md`)
+- `TEAM CALL` M5-P126-1 **Pets "none" is a saved choice** (as `requirements/m5-design.md` section 11): new key `petsChosen` (default false, protected, claim `Pets`, kept through rebirth, no version bump: reconcile fills it). `Pets.resolve(owned, saved, chosen)`; every Show and purchase sets it. Once chosen, a bought pet joins only below 3 and never pushes one out. Pets/b4, b5, c4, c5 changed to the new rule (b5 asserted the bug).
+- `TEAM CALL` M5-P126-2 **Roam tags hold still** (`Controllers/BossVisuals`): edge hysteresis (rank 6 in / 8 out; power-only 49 in / 41 out), 1.2 s minimum hold, no rank-based height stagger, a farther tag covering a nearer one on screen shows its dot, changes fade 0.18 s; `TagMode` attribute on the gui for checks.
+- `TEAM CALL` M5-P126-3 **Auras belong to drawn bosses only** (`Controllers/BossFx`): nothing inside an `HFB_BossPad` is tracked (the Boss_* templates), a hidden model shows no aura, a moved boss's aura is placed that frame, ring and orbit turn with the heading, H re-read at 4 Hz.
+- New gate check `studio/checks/PlaytestBugs.lua` (+ `.client.lua`, `Run.lua`): real avatar walking among real roamers, every frame. Patterns applied: verification playbook (verify the real thing in play mode), `roblox-data` skill (protected key with an owner claim, reconcile default).

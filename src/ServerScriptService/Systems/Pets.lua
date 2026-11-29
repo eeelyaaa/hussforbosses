@@ -10,10 +10,14 @@
 --
 -- Shown pets (the followers, up to Config.Pets.FOLLOW_MAX): profile.petsShown, written only here with
 -- Session.claim("Pets"); kept through rebirth (Config.Rebirth.KEPT). Rules (TEAM CALL M3-F9-4-1):
---   * shown(player) = the saved list minus pets not owned right now (a pet whose pass check failed is left in the save,
---     never removed: it comes back when Passes' retry answers). Nothing saved, or nothing of it owned now -> the
---     default: the first FOLLOW_MAX owned pets in Config.Pets.ORDER. So an empty list means "the default", and there is
---     no "show none" (the Pets screen keeps at least one shown while any is owned).
+--   * shown(player) = Pets.resolve(owned, profile.petsShown, profile.petsChosen):
+--     - the player has CHOSEN (petsChosen true, or an older record whose list is not empty): the saved list minus pets not
+--       owned right now (a pet whose pass check failed is left in the save, never removed: it comes back when Passes'
+--       retry answers). That can be EMPTY: zero pets follow, and it stays so through rejoin and rebirth.
+--     - never chose (petsChosen false and nothing saved): the default, the first FOLLOW_MAX owned pets in Config.Pets.ORDER.
+--     P1 (the manager's playtest 2026-11-28, "why does removing all pets equip all three"): an empty list used to mean
+--     "the default" whatever the player did, so turning the last pet off brought all three back. Every Show and every
+--     purchase now writes petsChosen = true with the list (verification/m5-playtest-bugs.md).
 --   * A pet bought in this session (Passes.onPurchased: a confirmed purchase hint) goes to the front of the saved list,
 --     the oldest drops off past FOLLOW_MAX ("default the three most recently bought", D 5.3). Once per pet per session:
 --     a repeated PromptGamePassPurchaseFinished or hint writes nothing.
@@ -83,20 +87,24 @@ local function defaultShown(owned: { string }): { string }
 	return out
 end
 
-function Pets.shown(player: Player): { string }
-	local owned = Pets.owned(player)
-	local p = Session.get(player)
-	local saved = if p and type(p.petsShown) == "table" then p.petsShown else {}
+-- The rule, pure (checks call it): owned (ORDER), the saved list, the chosen flag (nil on a record from before the flag).
+function Pets.resolve(owned: { string }, saved: { string }, chosen: boolean?): { string }
+	if chosen ~= true and #saved == 0 then
+		return defaultShown(owned) -- never chose
+	end
 	local out = {}
 	for _, petId in ipairs(saved) do
 		if #out < Config.Pets.FOLLOW_MAX and table.find(owned, petId) and not table.find(out, petId) then
 			table.insert(out, petId)
 		end
 	end
-	if #out == 0 then
-		return defaultShown(owned)
-	end
-	return out
+	return out -- chose: may be empty (zero pets follow)
+end
+
+function Pets.shown(player: Player): { string }
+	local p = Session.get(player)
+	local saved = if p and type(p.petsShown) == "table" then p.petsShown else {}
+	return Pets.resolve(Pets.owned(player), saved, p and p.petsChosen == true)
 end
 
 -- ------------------------------------------------------------------------------------------------ sending
@@ -145,6 +153,7 @@ local function write(player: Player, list: { string }): boolean
 	local copy = table.clone(list)
 	return Session.mutate(player, function(q: any)
 		q.petsShown = copy
+		q.petsChosen = true -- P1: an empty list written here means "none", never "the default"
 	end, Session.claim("Pets"))
 end
 
@@ -179,14 +188,22 @@ local function onBought(player: Player, passKey: string)
 	if #Pets.stats.bought > 50 then
 		table.remove(Pets.stats.bought, 1)
 	end
+	-- M5 design section 11: once the player has chosen, a bought pet joins only when fewer than FOLLOW_MAX follow (also
+	-- after "none": buying is a wish to see it) and never pushes a chosen one out.
+	local cur = Pets.shown(player)
+	local pp = Session.get(player) :: any
+	if pp.petsChosen == true and #cur >= Config.Pets.FOLLOW_MAX and not table.find(cur, petId) then
+		markDirty(player)
+		return
+	end
 	local list = { petId }
-	for _, id in ipairs(Pets.shown(player)) do
+	for _, id in ipairs(cur) do
 		if #list < Config.Pets.FOLLOW_MAX and id ~= petId then
 			table.insert(list, id)
 		end
 	end
 	local p = Session.get(player) :: any
-	if not same(list, p.petsShown or {}) and not write(player, list) then
+	if (not same(list, p.petsShown or {}) or p.petsChosen ~= true) and not write(player, list) then
 		warn(("[HFB] Pets: could not show bought pet %s for %d"):format(petId, player.UserId))
 	end
 	markDirty(player)
@@ -240,7 +257,7 @@ function Pets.show(player: Player, payload: any): string?
 		end
 	end
 	local clean = table.clone(list) :: { string }
-	if not same(clean, (p :: any).petsShown or {}) and not write(player, clean) then
+	if (not same(clean, (p :: any).petsShown or {}) or (p :: any).petsChosen ~= true) and not write(player, clean) then
 		return refuse(player, "save")
 	end
 	Pets.stats.shows += 1

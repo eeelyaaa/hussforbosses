@@ -27,13 +27,13 @@ Rebirth.COOLDOWN_S = 5
 --   bought bosses stay (bought.buyer == userId), re-placed lowest spot first at their level with padCash 0 and
 --   padStamp now, the rest of them to the crate.
 -- v3 (M3-FC-2): "upgrades" resets to all 1 (Schema.REBIRTH_RESET, applied by Systems/Training with its claim);
--- "petsShown" is kept (pets are passes).
+-- "petsShown" is kept (pets are passes), and "petsChosen" with it (M5 P1).
 Rebirth.RESET = { "power", "cash", "strengthLevel", "speedLevel", "bosses", "crate", "upgrades" }
 -- rebirths goes up by one; nextUid is never reset (uids stay unique for ever); purchases and starterPackGiven are
 -- kept so nothing is granted twice.
 Rebirth.KEPT = {
 	"version", "rebirths", "boughtCash", "zonesBeaten", "spinTickets", "starterPackGiven",
-	"purchases", "nextUid", "leftAt", "flags", "settings", "lock", "petsShown",
+	"purchases", "nextUid", "leftAt", "flags", "settings", "lock", "petsShown", "petsChosen",
 }
 
 return Rebirth

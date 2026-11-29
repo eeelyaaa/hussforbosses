@@ -130,7 +130,8 @@ return {
 		-- M3-F6-2 (gui-designer, 2026-11-28): the Upgrades panel. {a} = now, {b} = next, {n} = level, {max} = top level.
 		upgrades = {
 			title = "UPGRADES",
-			hint = "Spend your cash to get stronger.",
+			hint = "Everything you buy with cash is here: your bag, your training and your base.", -- M5 P5: the one place to spend cash
+			sections = { bag = "PUNCHING BAG", training = "TRAINING", base = "YOUR BASE" }, -- M5 P5: section headers
 			level = "LEVEL {n} / {max}",
 			maxed = "MAX",
 			badge = "!", -- on the HUD slot while something is affordable
@@ -174,7 +175,15 @@ return {
 			on = "ON",
 			off = "OFF",
 			buy = "BUY",
+			-- M5 P5: the bag panel shows the bag only; Punch Strength and Speed are bought on the Upgrades screen
+			tierTitle = "{name}  TIER {n} / {max}",
+			tierBody = "Every bag punch gives x{v} Power. Your bag gets a new look every {k} Punch Strength levels.",
+			nextTier = "Next: {name} at Punch Strength level {n}.",
+			topTier = "This is the top bag.",
+			upgrades = "UPGRADES",
 		},
+		-- M5 G9: the action badge on a HUD slot (Config.Alerts says when)
+		alerts = { badge = "!" },
 		away = {
 			title = "WHILE YOU WERE AWAY",
 			away = "Away for {t}.",

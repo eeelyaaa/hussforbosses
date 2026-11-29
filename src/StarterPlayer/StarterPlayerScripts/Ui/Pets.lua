@@ -225,7 +225,7 @@ local STRIP_H = 30
 -- One card. Returns the card and its first pressable face (the gamepad's start).
 local function card(parent: Instance, petId: string, x: number, y: number, w: number, h: number)
 	local S = SECTION()
-	local f = Kit.Plate(parent, { name = "Card_" .. petId, fill = C.panelGrey, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y), quiet = true })
+	local f = Kit.Plate(parent, { name = "Card_" .. petId, fill = C.panelGrey, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y) }) -- M5 P4 (gui-designer): the card is a studded surface; its body text sits in the DescWell text well
 	f.ZIndex = 3
 	local pname = N.pets[petId] or petId
 	local nm = Kit.Text(f, { name = "Name", text = string.upper(pname), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, 22) })

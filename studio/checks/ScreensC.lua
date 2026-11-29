@@ -74,7 +74,7 @@ local function strictStuds(container)
 	local checked, flat = 0, {}
 	for _, d in ipairs(container:GetDescendants()) do
 		if (d:IsA("Frame") or d:IsA("TextButton")) and d:FindFirstChildWhichIsA("UIStroke") and d.AbsoluteSize.X >= 20 and d.AbsoluteSize.Y >= 20
-			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" then
+			and d.Name ~= "Lip" and d.Name ~= "Hit" and d.Name ~= "Dim" and d.Name ~= "Inset" and d:GetAttribute("TextWell") ~= true then -- M5 P4: text wells are clean on purpose
 			checked += 1
 			if not d:FindFirstChild("Studs") then
 				table.insert(flat, d:GetFullName())
@@ -581,13 +581,13 @@ else
 				return bf, rows
 			end
 			local bf, rows = bagRows(false, false)
-			check(#rows == 3, tag .. ": bag panel: 3 rows without Auto Punch (no Perfect row)", #rows)
+			check(#rows == 2, tag .. ": bag panel: 2 rows without Auto Punch (no Perfect row; M5 P5 the bag row replaces Strength and Speed)", #rows)
 			bf, rows = bagRows(true, false)
-			check(#rows == 4, tag .. ": bag panel: Perfect row for an Auto Punch owner", #rows)
-			if rows[4] then
-				check(rows[4].Title.Text == N.ui.bag.perfect, tag .. ": Perfect row title")
-				check(rows[4].Right.Buy.Face.Label.Text == "R$ 399", tag .. ": Perfect row shows R$ 399", rows[4].Right.Buy.Face.Label.Text)
-				audit(tag .. " bag perfect row", root, rows[4], touch, true) -- the bag is M3-31's
+			check(#rows == 3, tag .. ": bag panel: Perfect row for an Auto Punch owner", #rows)
+			if rows[3] then
+				check(rows[3].Title.Text == N.ui.bag.perfect, tag .. ": Perfect row title")
+				check(rows[3].Right.Buy.Face.Label.Text == "R$ 399", tag .. ": Perfect row shows R$ 399", rows[3].Right.Buy.Face.Label.Text)
+				audit(tag .. " bag perfect row", root, rows[3], touch, true) -- the bag is M3-31's
 			end
 			BagPanel.close()
 			BagPanel.onState({ autoOwned = false, perfectOwned = false })

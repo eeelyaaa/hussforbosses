@@ -155,8 +155,16 @@ return {
 		studTileQuietTransparency = 0, -- the quiet tile: one layer as drawn (dark L 33%, the level of the approved M1 proof); was 0.33 (20%: invisible)
 		-- UI look pass (2026-11-28, TEAM CALL LP-1): stacked copies of the tile per surface. 2 = dark L 55% / light line 34% on every
 		-- plate, button, header, counter, card, chip and timer; quiet = 1 (33%) only under ink body text on white wells.
-		studTileLayers = 2,
+		-- M5 P4 (the manager, 2026-11-28: "stud textures in UI seem to overlap especially where there is the text"): ONE grid per
+		-- surface, aligned to that surface (TEAM CALL M5-P4-1); the stacked copies are gone. Text sits in clean text wells (Kit.textWell).
+		studTileLayers = 1,
 		studTileQuietLayers = 1,
+		insetPx = 2, -- a text well's 1 px inner edge sits this far inside its outline
+		insetShade = 0.82, -- the inner edge's colour: the well's fill x this
+		headingOutlinePx = 3, -- the strong stroke on a heading that sits on studs (header titles)
+		sectionH = 28, -- a section header strip in a list (the Upgrades screen)
+		measureSlack = 0.06, -- Kit.measure narrows the wrap width by this so engine wrapping never runs a line past the box
+		modalMarginPx = 6, -- design px kept between a modal and the safe area's top and bottom (6: the Pets list sizes itself to the same room)
 		safeGapPx = 10, -- screen px kept between Roblox's top bar and the HUD
 		jumpPx = 80, -- Roblox's jump button on a phone, screen px (the kit draws it 80 across)
 		jumpMarginPx = 22, -- its distance from the right and bottom edges

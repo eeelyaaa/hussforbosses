@@ -485,7 +485,39 @@ function Kit.studAlpha(studs: Instance): number
 	return 1 - keep
 end
 
--- p: name, fill, size, position, anchor, outline, radius, studs (default true), quiet (the lighter tile), fixedScale (M1-15 proof only: tile sized for that UIScale)
+-- M5 P4 (the manager, 2026-11-28: "stud textures in UI seem to overlap especially where there is the text"; TEAM CALL M5-P4-1).
+-- Text never sits on a stud field. A TEXT WELL is the clean inset panel body text sits in: a solid fill, the ink outline, and a 1 px
+-- inner edge (a frame named "Inset", the fill shaded x U.insetShade) just inside it. No stud tile, ever: the studs stay on the frame,
+-- the header, the buttons and the margins around it (the approved kit's boards 02 and 03 draw wells and rows smooth). Marked with the
+-- attribute TextWell = true, which the audits read as "clean on purpose". Kit.Plate makes one for p.quiet or p.textWell (every
+-- former quiet-tile plate held text), Kit.Well always.
+function Kit.textWell(f: Frame, fill: Color3?)
+	f:SetAttribute("TextWell", true)
+	if f:FindFirstChild("Inset") then
+		return f
+	end
+	local inset = Instance.new("Frame")
+	inset.Name = "Inset"
+	inset.BackgroundTransparency = 1
+	inset.BorderSizePixel = 0
+	local w = U.insetPx or 2
+	inset.Position = UDim2.fromOffset(w, w)
+	inset.Size = UDim2.new(1, -2 * w, 1, -2 * w)
+	inset.ZIndex = f.ZIndex
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, math.max(0, U.radiusPx - 1))
+	corner.Parent = inset
+	local st = Instance.new("UIStroke")
+	st.Name = "Edge"
+	st.Color = Kit.shade(fill or f.BackgroundColor3, U.insetShade or 0.82)
+	st.Thickness = 1
+	st.Parent = inset
+	inset.Parent = f
+	return f
+end
+
+-- p: name, fill, size, position, anchor, outline, radius, studs (default true), quiet / textWell (a clean text well: no studs, see
+-- Kit.textWell), fixedScale (M1-15 proof only: tile sized for that UIScale)
 function Kit.Plate(parent: Instance?, p): Frame
 	local f = Instance.new("Frame")
 	f.Name = p.name or "Plate"
@@ -502,7 +534,9 @@ function Kit.Plate(parent: Instance?, p): Frame
 	stroke.Color = C.ink
 	stroke.Thickness = p.outline or U.outlinePx
 	stroke.Parent = f
-	if p.studs ~= false then
+	if p.textWell or (p.quiet and not p.fixedScale) then
+		Kit.textWell(f, f.BackgroundColor3)
+	elseif p.studs ~= false then
 		Kit.StudTile(f, nil, p.fixedScale, p.quiet)
 	end
 	f.Parent = parent
@@ -886,13 +920,12 @@ end
 
 -- White well: a lighter rectangle that holds a number, a line or a picture. W3 integration (orchestrator's call, the manager's
 -- "no flat surface"): wells carry the QUIET stud tile (lower contrast under text); p.studs = false still opts out (a proof).
+-- M5 P4: a well is a clean text well (Kit.textWell), never studded; p.studs is ignored.
 function Kit.Well(parent: Instance?, p): Frame
 	p.fill = p.fill or C.white
 	p.name = p.name or "Well"
 	p.outline = p.outline or U.wellOutlinePx
-	if p.studs ~= false then
-		p.studs, p.quiet = true, true
-	end
+	p.textWell = true
 	return Kit.Plate(parent, p)
 end
 
@@ -901,7 +934,7 @@ end
 function Kit.Chip(parent: Instance?, p)
 	local fill = p.fill or C.tier[p.tier or 1]
 	-- W3 integration: chips and tags carry the quiet stud tile too (the orchestrator's call: no flat surface)
-	local chip = Kit.Plate(parent, { name = p.name or "Chip", fill = fill, size = UDim2.fromOffset(0, p.height or U.tierChipH), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, studs = p.studs ~= false, quiet = p.quiet == true }) -- UI look pass: a coloured chip carries the full tile
+	local chip = Kit.Plate(parent, { name = p.name or "Chip", fill = fill, size = UDim2.fromOffset(0, p.height or U.tierChipH), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: a chip holds a word, so it is a clean text well (board 02 draws chips smooth)
 	chip.AutomaticSize = Enum.AutomaticSize.X
 	local label = Kit.Text(chip, { name = "Text", text = p.text or "", size = p.size or Tokens.type.small, color = p.textColor or C.ink, plain = true })
 	label.AutomaticSize = Enum.AutomaticSize.X
@@ -959,6 +992,11 @@ end
 -- Icon button for the HUD slots: a square stud button (icon on its face) with its label under it, in outlined white.
 -- p: name, icon (Skin.Icons key), fill (colour, default white), text (the label), size (px, default Tokens.ui.iconBtnPx), cell (holder width, default iconBtnCellW)
 -- Returns { holder, button (a Kit.Button), label, icon, barBack, bar, setSize(px) } ; holder is iconBtnCellW wide and tall enough for the label and a 5 px bar.
+-- M5 P4: the slot label's box is at least as tall as its floored text (16 design px, 20 on the 640x300 phone)
+function Kit.iconLabelH(): number
+	return math.max(U.iconBtnLabelH, floorSize(Tokens.type.small) + 1)
+end
+
 function Kit.IconButton(parent: Instance?, p)
 	local size = p.size or U.iconBtnPx
 	local cellW = p.cell or U.iconBtnCellW
@@ -995,13 +1033,14 @@ function Kit.IconButton(parent: Instance?, p)
 	-- the face grows with the scale so it stays 44 px on screen (the HUD calls this from its scale listener); label and bar follow
 	function ib.setSize(px: number, cell: number?)
 		cellW = cell or cellW
-		label.Size = UDim2.fromOffset(cellW, U.iconBtnLabelH)
+		local lh = Kit.iconLabelH()
+		label.Size = UDim2.fromOffset(cellW, lh)
 		b.root.Size = UDim2.fromOffset(px, px)
 		b.root.Position = UDim2.fromOffset((cellW - px) / 2, 0)
 		label.Position = UDim2.fromOffset(0, px + U.lipPx + 2)
-		barBack.Position = UDim2.fromOffset((cellW - px) / 2, px + U.lipPx + U.iconBtnLabelH + 3)
+		barBack.Position = UDim2.fromOffset((cellW - px) / 2, px + U.lipPx + lh + 3)
 		barBack.Size = UDim2.fromOffset(px, 5)
-		holder.Size = UDim2.fromOffset(cellW, px + U.lipPx + U.iconBtnLabelH + 8)
+		holder.Size = UDim2.fromOffset(cellW, px + U.lipPx + lh + 8)
 		b.growHit()
 	end
 	return ib
@@ -1021,7 +1060,50 @@ function Kit.Header(parent: Instance?, p)
 	local title = Kit.Text(head, { name = "Title", text = p.text or "", size = Tokens.type.title, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 0), sizeU = UDim2.new(1, -70, 1, 0) })
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.ZIndex = head.ZIndex + 2
+	Kit.strongStroke(title)
 	return head, title
+end
+
+-- M5 P4: a heading that sits on a stud field gets the strong stroke (U.headingOutlinePx, thicker than body outlines).
+function Kit.strongStroke(label: TextLabel)
+	local ol = label:FindFirstChild("Outline")
+	if ol and ol:IsA("UIStroke") then
+		ol.Thickness = math.max(ol.Thickness, U.headingOutlinePx or 3)
+	end
+	return label
+end
+
+-- M5 P5: a section header inside a list: a plate-blue backing strip (clean, no studs: a heading never sits on a stud field) with the
+-- word in outlined white, left aligned. p: name, text, height (default U.sectionH or 28), layoutOrder. Returns strip, label.
+function Kit.SectionHeader(parent: Instance?, p)
+	local h = p.height or U.sectionH or 28
+	local strip = Kit.Plate(parent, { name = p.name or "Section", fill = C.plateBlue, size = UDim2.new(1, 0, 0, h), outline = U.wellOutlinePx, textWell = true })
+	if p.layoutOrder then
+		strip.LayoutOrder = p.layoutOrder
+	end
+	local l = Kit.Text(strip, { name = "Label", text = p.text or "", size = Tokens.type.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
+	l.ZIndex = strip.ZIndex + 2
+	return strip, l
+end
+
+-- M5 P4: text measuring for layout (synchronous; the check measures again with GetTextBoundsAsync). The height a wrapped string needs at a
+-- design size and width, in design px, with the text floor applied. Montserrat Black stands for the Heavy face, Bold for the body face,
+-- and the width is narrowed by U.measureSlack (default 6%) so a line the engine wraps a little earlier still fits.
+local TextService = game:GetService("TextService")
+function Kit.textSize(designSize: number): number
+	return floorSize(designSize)
+end
+function Kit.measure(text: string, designSize: number, width: number, body: boolean?): Vector2
+	local font = if body then Enum.Font.MontserratBold else Enum.Font.MontserratBlack
+	local slack = U.measureSlack or 0.06
+	local ok, v = pcall(function()
+		return TextService:GetTextSize(text, floorSize(designSize), font, Vector2.new(math.max(1, width * (1 - slack)), 100000))
+	end)
+	if ok and typeof(v) == "Vector2" then
+		return Vector2.new(v.X, math.ceil(v.Y * 1.04) + 2)
+	end
+	local lines = math.max(1, #string.split(text, "\n"))
+	return Vector2.new(width, lines * floorSize(designSize) * 1.3)
 end
 
 -- Rarity tag: the tier's colour and word (Skin.Names.tiers), the six rarities. p: tier (1..6), name, position, anchor
@@ -1034,7 +1116,7 @@ end
 
 -- Small badge in Huss red with a count or word ("NEW"), at least badgeMinPx square. p: text, name, position, anchor
 function Kit.Badge(parent: Instance?, p)
-	local f = Kit.Plate(parent, { name = p.name or "Badge", fill = p.fill or C.hussRed, size = UDim2.fromOffset(U.badgeMinPx, U.badgeMinPx), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, studs = true }) -- UI look pass: full stud tile (coloured)
+	local f = Kit.Plate(parent, { name = p.name or "Badge", fill = p.fill or C.hussRed, size = UDim2.fromOffset(U.badgeMinPx, U.badgeMinPx), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: clean (it holds a character)
 	f.AutomaticSize = Enum.AutomaticSize.X
 	local min = Instance.new("UISizeConstraint")
 	min.MinSize = Vector2.new(U.badgeMinPx, U.badgeMinPx)
@@ -1113,7 +1195,7 @@ end
 -- Progress bar: pipEmpty back, fill in a job colour (default plate blue), text centred over it. p: name, size, position, fill, text, value (0..1)
 -- Returns { frame, bar, label, set(fraction, text?) }.
 function Kit.ProgressBar(parent: Instance?, p)
-	local back = Kit.Plate(parent, { name = p.name or "Progress", fill = C.pipEmpty, size = p.size or UDim2.new(1, 0, 0, U.progressH), position = p.position, outline = U.wellOutlinePx })
+	local back = Kit.Plate(parent, { name = p.name or "Progress", fill = C.pipEmpty, size = p.size or UDim2.new(1, 0, 0, U.progressH), position = p.position, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: text sits on it
 	local bar = Instance.new("Frame")
 	bar.Name = "Fill"
 	bar.BackgroundColor3 = p.fill or C.plateBlue
@@ -1245,7 +1327,7 @@ function Kit.Glyph(parent: Instance?, action: string, kind: string?, p)
 	if not letters then
 		return nil, nil
 	end
-	local plate = Kit.Plate(parent, { name = p.name or "Glyph", fill = C.ink, size = UDim2.fromOffset(U.glyphPlatePx, U.glyphPlatePx), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx })
+	local plate = Kit.Plate(parent, { name = p.name or "Glyph", fill = C.ink, size = UDim2.fromOffset(U.glyphPlatePx, U.glyphPlatePx), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, textWell = true })
 	local label = Kit.Text(plate, { name = "Letter", text = letters, size = p.size or Tokens.type.small })
 	label.ZIndex = plate.ZIndex + 1
 	if #letters > 2 then
@@ -1269,19 +1351,35 @@ end
 local SMOOTH = { "^Lip$", "^Hit$", "^TopLine$", "^Well", "^Row", "Chip$", "^Chip", "^Tag$", "^BoughtTag$", "^Glyph", "^Badge", "^Progress", "^PowerBar", "^Portrait$", "^Pic",
 	"^Icon", "^CashIcon$", "^Cell", "^Earned$", "^Earns$", "^Note$", "^TextBox$", "^Column", "^Tier", "^Back$", "^Dim$", "Pip", "^Heart", "^Track", "^Fill$", "^Bar",
 	-- W3 integration: the same smooth families when the word ends the name (HealthTrack, HoldGlyph), and switches (a toggle and its knob)
-	"Track$", "Glyph$", "^Toggle$", "^Knob$" }
+	"Track$", "Glyph$", "^Toggle$", "^Knob$", "^Inset$" }
 -- strict (W3 integration; the rule ScreensB/C/Up already applied by hand): every Frame / TextButton with an ink UIStroke, 20 px
 -- or more both ways, holds a "Studs" child; only the kit's lips, hit areas and dims are exempt (STRICT_SMOOTH).
-local STRICT_SMOOTH = { "^Lip$", "^Hit$", "^Dim$" }
+-- M5 P4: a text well (attribute TextWell, Kit.textWell) is clean on purpose and its inner edge ("Inset") is not a surface: both are
+-- exempt, and a text well that DOES carry a stud tile is reported (out.studdedWells): text must never sit on studs.
+local STRICT_SMOOTH = { "^Lip$", "^Hit$", "^Dim$", "^Inset$" }
+function Kit.isTextWell(d: Instance): boolean
+	return d:GetAttribute("TextWell") == true
+end
 -- Strict also measures (UI look pass): out.weak lists surfaces whose tile is too faint, too small or not covering the face.
 -- Thresholds: STUD_MIN_ALPHA 0.45 for every coloured surface (one layer, 0.33, is what the orchestrator saw as "not visible" in play;
 -- two layers give 0.55); STUD_MIN_ALPHA_QUIET 0.30 for a quiet well under ink text (the 0.33 level of the M1 proof the manager approved;
 -- the 0.20 quiet tile before this pass fails it). Tile on screen at least U.studTileMin.
-Kit.STUD_MIN_ALPHA = 0.45
+-- M5 P4: one grid per surface (U.studTileLayers 1): the effective dark L is the art's 33%; the thresholds follow (0.30 both).
+Kit.STUD_MIN_ALPHA = 0.30
 Kit.STUD_MIN_ALPHA_QUIET = 0.30
 function Kit.studAudit(root: Instance, strict: boolean?)
-	local out = { checked = 0, studded = 0, flat = {}, weak = {}, minAlpha = nil, minTilePx = nil }
+	local out = { checked = 0, studded = 0, flat = {}, weak = {}, minAlpha = nil, minTilePx = nil, wells = 0, studdedWells = {}, stacked = {} }
 	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("ImageLabel") and string.match(d.Name, "^Studs%d$") then
+			table.insert(out.stacked, d:GetFullName()) -- a second grid stacked on a surface
+		end
+		if Kit.isTextWell(d) then
+			out.wells += 1
+			if d:FindFirstChild("Studs") then
+				table.insert(out.studdedWells, d:GetFullName())
+			end
+			continue
+		end
 		local kindOk = if strict then (d:IsA("Frame") or d:IsA("TextButton")) else (d:IsA("GuiObject") and not d:IsA("ImageLabel"))
 		if kindOk and d:FindFirstChildWhichIsA("UIStroke") and d.AbsoluteSize.X >= 20 and d.AbsoluteSize.Y >= 20 then
 			local smooth = false
@@ -1315,6 +1413,84 @@ function Kit.studAudit(root: Instance, strict: boolean?)
 				else
 					table.insert(out.flat, d:GetFullName())
 				end
+			end
+		end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- text fit (M5 P4: "no string may be cut")
+
+-- Kit.textAudit(root) YIELDS (TextService:GetTextBoundsAsync, the vault's rule: TextBounds is stale and measures truncated text).
+-- Walks every drawn TextLabel / TextButton with text under root and returns
+--   cut      { name, text, need = Vector2, have = Vector2 }  the string needs more room than its box (design px, 1 px slack) on an axis
+--            the label does not auto-size on. Wrapped text is measured at the box's width; a single line at unlimited width.
+--   hidden   { name, view, canvas }  a text box's own scroll ("Scroll", Hud.textBox) whose text runs past its view: the reader can't
+--            see it is cut (the Rebirth columns of the 2026-11-28 playtest). Screen lists ("List") and the modal body scroll are fine.
+--   onStuds  { name }  body-face text whose nearest surface carries a stud tile (it must sit in a text well)
+--   checked  the count measured
+function Kit.textAudit(root: Instance)
+	local out = { cut = {}, hidden = {}, onStuds = {}, checked = 0 }
+	local function shown(o: Instance): boolean
+		local cur = o
+		while cur and cur ~= root.Parent do
+			if cur:IsA("GuiObject") and not cur.Visible then
+				return false
+			end
+			if cur:IsA("ScreenGui") and not cur.Enabled then
+				return false
+			end
+			cur = cur.Parent
+		end
+		return true
+	end
+	local sc = state.scale
+	for _, d in ipairs(root:GetDescendants()) do
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" and shown(d) and d.AbsoluteSize.X > 0 then
+			out.checked += 1
+			local pad = d:FindFirstChildWhichIsA("UIPadding")
+			local padX = pad and (pad.PaddingLeft.Offset + pad.PaddingRight.Offset) or 0
+			local padY = pad and (pad.PaddingTop.Offset + pad.PaddingBottom.Offset) or 0
+			local haveW = d.AbsoluteSize.X / sc - padX
+			local haveH = d.AbsoluteSize.Y / sc - padY
+			local params = Instance.new("GetTextBoundsParams")
+			params.Text = d.Text
+			params.Font = d.FontFace
+			params.Size = d.TextSize
+			params.RichText = d.RichText
+			params.Width = if d.TextWrapped then math.max(1, haveW) else 100000
+			local ok, need = pcall(function()
+				return TextService:GetTextBoundsAsync(params)
+			end)
+			if ok and typeof(need) == "Vector2" then
+				local auto = d.AutomaticSize
+				local autoX = auto == Enum.AutomaticSize.X or auto == Enum.AutomaticSize.XY
+				local autoY = auto == Enum.AutomaticSize.Y or auto == Enum.AutomaticSize.XY
+				local overX = not autoX and need.X > haveW + 1
+				local overY = not autoY and need.Y > haveH + 1
+				if overX or overY then
+					table.insert(out.cut, { name = d:GetFullName(), text = d.Text, need = need, have = Vector2.new(haveW, haveH) })
+				end
+			end
+			-- body text on studs: the nearest ancestor that is a surface (has a UIStroke outline or a Studs tile)
+			if d.FontFace == Kit.fontBody then
+				local cur = d.Parent
+				while cur and cur ~= root and cur:IsA("GuiObject") do
+					if Kit.isTextWell(cur) then
+						break
+					end
+					if cur:FindFirstChild("Studs") then
+						table.insert(out.onStuds, d:GetFullName())
+						break
+					end
+					cur = cur.Parent
+				end
+			end
+		elseif d:IsA("ScrollingFrame") and d.Name == "Scroll" and d.Parent and Kit.isTextWell(d.Parent) and shown(d) then
+			local view = d.AbsoluteWindowSize.Y
+			local canvas = d.AbsoluteCanvasSize.Y
+			if canvas > view + 2 then
+				table.insert(out.hidden, { name = d:GetFullName(), view = view, canvas = canvas })
 			end
 		end
 	end
