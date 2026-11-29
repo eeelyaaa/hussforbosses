@@ -67,9 +67,20 @@ local function run()
 	E.ARRIVE_STUDS = 1; EventGuide.reaim()
 	row("e5", foundWhy == "found" and foundAimed ~= "event" and aimed() == "event", foundWhy)
 	-- e8: the banner button is watched (the banner is shown with a fake state; the tap is a manual check)
-	EventBanner.onState({ rush = { zone = 2, endsAt = t + 100 } })
-	task.wait(1.2)
-	row("e8", EventGuide.snapshot().bannerWatched == true)
+	-- W5-FIX-A (G3's e8 FAIL "ebp pad=nobanner"): the banner reads endsAt against the REAL server clock (EventBanner's own now()),
+	-- and the guide's seam time t (1000) put the rush 100 s into the past, so no small banner was ever drawn. Real time here; then
+	-- one guide step (watchBanner runs from it) once the banner has had a frame to build.
+	EventBanner.onState({ rush = { zone = 2, endsAt = workspace:GetServerTimeNow() + 100 } })
+	local snapB = nil
+	for _ = 1, 30 do
+		task.wait(0.1)
+		EventGuide.step()
+		local okS, sn = pcall(EventBanner.snapshot)
+		snapB = okS and sn or nil
+		if EventGuide.snapshot().bannerWatched == true then break end
+	end
+	local bn = snapB and snapB.banner
+	row("e8", EventGuide.snapshot().bannerWatched == true, bn and ("banner " .. tostring(bn.kind) .. " visible=" .. tostring(bn.visible)) or ("nobanner built=" .. tostring(snapB and snapB.built)))
 	-- restore
 	EventBanner.onState({})
 	EventGuide.onState({})

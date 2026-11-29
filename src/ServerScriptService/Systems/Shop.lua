@@ -327,9 +327,12 @@ function Shop.start()
 	end)
 
 	-- A pass confirmed (or lost, in Studio): the shop and the grant result.
-	Passes.onChanged(function(player, key, owned)
+	Passes.onChanged(function(player, key, owned, fresh)
 		Shop.sendState(player)
-		if owned and Session.get(player) then
+		-- TUT-FIX-2: the grant (the client's "GOT IT! ... OWNED" card) only for a pass that became owned in this session (a confirmed
+		-- purchase, the hook). A join's first answer (fresh) is not a purchase: measured in the orchestrator's real play look, the Studio
+		-- account's Starter Pack answer on join drew "Starter Pack OWNED" over tutorial step 1.
+		if owned and not fresh and Session.get(player) then
 			Shop.grant(player, { key = key, ok = true })
 		end
 	end)

@@ -12,8 +12,8 @@
 -- then a new player has fought in zone 1 (the first room) for several minutes, and the Titan's zone is the highest
 -- HOME zone any present player has beaten (1 if none). Then (D 6.1) every ROLL_EVERY_S the server rolls ROLL_CHANCE
 -- once MIN_GAP_S has passed since the last Titan SPAWNED; at SURE_AT_S since it, one comes for sure. A roll that hits
--- announces titanSoon {zone} and the Titan spawns SOON_S later. Rare Rush (D 6.2): first at 20 +/- 5 min after the
--- first arrival, then every EVERY_S +/- JITTER_S start to start, in a random zone from the union of the present
+-- announces titanSoon {zone} and the Titan spawns SOON_S later. Rare Rush (D 6.2): first at RUSH.FIRST_S (5 min, W5-FIX-A,
+-- the orchestrator's TEAM CALL; was 20 +/- 5) after the first arrival, then every EVERY_S +/- JITTER_S start to start, in a random zone from the union of the present
 -- players' zonesBeaten; no such zone = retried every ROLL_EVERY_S.
 --
 -- A Titan (D 6.1, TEAM CALL M3-R4): Roam.spawnTitan(zone, z<Z>_t4|t5|t6 at TIER_ODDS, LIFE_S) makes roamer 'z<Z>_titan'
@@ -84,7 +84,7 @@ end
 -- ---------------------------------------------------------------- timers (Config.Events; EventTimes shortens them)
 local TIMER_KEYS = {
 	titanRoll = true, titanChance = true, titanGap = true, titanSure = true, titanLife = true, titanSoon = true,
-	titanLeaving = true, rushEvery = true, rushJitter = true, rushLife = true, moreBatch = true,
+	titanLeaving = true, rushEvery = true, rushJitter = true, rushLife = true, moreBatch = true, rushFirst = true,
 }
 
 local function overrides(): { [string]: number }
@@ -117,6 +117,9 @@ function Events.timing(): any
 		rushEvery = o.rushEvery or R.EVERY_S,
 		rushJitter = o.rushJitter or R.JITTER_S,
 		rushLife = math.max(o.rushLife or R.LIFE_S, 1),
+		-- W5-FIX-A: the first Rare Rush after the first arrival (RUSH.FIRST_S). An EventTimes that sets rushEvery / rushJitter and not
+		-- rushFirst keeps the old first-rush rule (EVERY +/- JITTER), so the checks that quiet or speed the rush are unchanged.
+		rushFirst = if o.rushFirst then o.rushFirst elseif (o.rushEvery or o.rushJitter) then nil else R.FIRST_S,
 		moreBatch = o.moreBatch or T.MORE_BATCH_S,
 	}
 end
@@ -475,8 +478,8 @@ local function step()
 		clockFrom = t
 		lastTitanAt = t
 		nextRollAt = t + tm.titanRoll
-		nextRushAt = t + rushGap(tm)
-		logEvent({ kind = "clockStart" })
+		nextRushAt = t + (tm.rushFirst or rushGap(tm)) -- W5-FIX-A: the first one at RUSH.FIRST_S (5 min)
+		logEvent({ kind = "clockStart", firstRushIn = nextRushAt - t })
 	end
 	-- a shorter interval in force (EventTimes) applies from now, not after the long one already scheduled
 	if nextRollAt > t + tm.titanRoll then

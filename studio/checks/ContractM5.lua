@@ -249,7 +249,7 @@ try("F", function()
 	local cur = FE.current()
 	FE.emit("ended", {})
 	off()
-	C("F8 Controllers/FightEvents: on / emit / current / clear on 'ended' (5 names)", #FE.NAMES == 5 and got[1] == 7 and cur and cur.seq == 7 and FE.current() == nil
+	C("F8 Controllers/FightEvents: on / emit / current / clear on 'ended' (8 names: W5-FIX-A added timeWarn, timeUrgent, timeUp)", #FE.NAMES == 8 and got[1] == 7 and cur and cur.seq == 7 and FE.current() == nil
 		and type(FE.progress) == "function" and type(FE.untilStrike) == "function")
 	local okC = true
 	local function api(mod, names)

@@ -256,6 +256,13 @@ function Kit.Scale(gui: ScreenGui, override: { viewport: Vector2?, mouse: boolea
 	uiScale.Parent = root
 
 	local handle = { root = root, uiScale = uiScale, override = override or {}, conns = {} }
+	-- M5 W5: every label added under this screen gets its clear patch once the builder has finished with it (the labels that Kit.Text made
+	-- before their parent was on a studded surface, and the ones other modules create by hand)
+	table.insert(handle.conns, root.DescendantAdded:Connect(function(d)
+		if d:IsA("TextLabel") then
+			task.defer(Kit.clearUnder, d)
+		end
+	end))
 
 	function handle.apply()
 		local o = handle.override
@@ -401,6 +408,9 @@ function Kit.Text(parent: Instance?, p): TextLabel
 		stroke.Parent = l
 	end
 	l.Parent = parent
+	if parent then
+		Kit.clearUnder(l) -- M5 W5 (art review M2): no stud tile under a glyph (a no-op unless the label sits on a studded surface)
+	end
 	return l
 end
 
@@ -497,8 +507,8 @@ end
 
 function Kit.StudTile(parent: GuiObject, cornerScale: number?, fixedScale: number?, quiet: boolean?): ImageLabel?
 	local id = Tokens.stud.uiTileId
-	if id == 0 then
-		return nil
+	if id == 0 or parent:GetAttribute("TutorialHole") == true then
+		return nil -- TUT-FIX-2: never on the tutorial's spotlight hole
 	end
 	local url = assetUrl(id)
 	if not url then
@@ -606,6 +616,206 @@ function Kit.textWell(f: Frame, fill: Color3?)
 	st.Parent = inset
 	inset.Parent = f
 	return f
+end
+
+-- M5 W5 (art review M2; the manager's P4: "stud textures in UI seem to overlap especially where there is the text"; TEAM CALL M5-W5-1).
+-- P4 cleared BODY text (text wells). Titles, card names, counter numbers and button words still sat on the grid. The manager also wants
+-- studs on every element, so the studs stay on every frame, margin and button body, and only the glyph's own rectangle is cleared:
+-- Kit.clearUnder(label) puts a solid Frame named "TextClear" (no outline: it is not a surface) between the stud tile and the text. Its
+-- colour is the surface's own fill (follows hover, press, disabled), its rectangle the text's TextBounds plus the outline's thickness plus
+-- CLEAR_PAD_PX on every side (clamped to the label's box), its corner the kit radius. A sibling of the label, so scale, ZIndex and
+-- visibility follow it. Called by Kit.Text for every label it makes and by the sweep Kit.Scale runs on every label added under its
+-- ScreenGui; idempotent, and a label on no studded surface (a text well, a chip, a solid fill, the world) gets nothing.
+-- A label inside a list layout cannot take a sibling (the layout would count it): one that auto-sizes in X wears the fill on its own
+-- background instead; anything else is reported by Kit.studUnderText (out.layoutSkipped) and built by hand.
+local CLEAR_PAD_PX = 2
+local clears = setmetatable({}, { __mode = "k" }) -- label -> its TextClear frame
+
+local function clearSurface(label: Instance): (GuiObject?, ImageLabel?)
+	local cur = label.Parent
+	while cur and cur:IsA("GuiObject") do
+		if cur:GetAttribute("TextWell") == true or cur:GetAttribute("TutorialHole") == true then
+			return nil, nil
+		end
+		local st = cur:FindFirstChild("Studs")
+		if st and st:IsA("ImageLabel") then
+			return cur, st
+		end
+		if cur.BackgroundTransparency < 0.9 then
+			return nil, nil -- a solid fill with no tile: the text already sits on a clean ground
+		end
+		cur = cur.Parent
+	end
+	return nil, nil
+end
+
+local function addU(a: UDim, scale: number, offset: number): UDim
+	return UDim.new(a.Scale + scale, a.Offset + offset)
+end
+
+-- the label's glyph rectangle plus its outline and the pad, as a UDim2 position + anchor + offset size in the label's parent space
+local function clearGeometry(label: TextLabel, patch: Frame)
+	local sc = state.scale
+	-- M5 G5: TextBounds is in screen px (scaled by the UIScale); the patch's size is in design px under that UIScale
+	local b = label.TextBounds / math.max(sc, 0.01)
+	local stroke = label:FindFirstChild("Outline")
+	local th = (stroke and stroke:IsA("UIStroke") and stroke.Enabled) and stroke.Thickness or 0
+	-- inside an automatically sized surface (counter, chip, toast) the patch stays within the label's own box: a rectangle poking out would
+	-- grow the surface; elsewhere it reaches past the glyph by the outline and the pad
+	local par = label.Parent
+	local tight = par ~= nil and par:IsA("GuiObject") and par.AutomaticSize ~= Enum.AutomaticSize.None
+	local grow = if tight then 0 else CLEAR_PAD_PX + th
+	local pad = label:FindFirstChildWhichIsA("UIPadding")
+	local pl, pr = pad and pad.PaddingLeft.Offset or 0, pad and pad.PaddingRight.Offset or 0
+	local pt, pb = pad and pad.PaddingTop.Offset or 0, pad and pad.PaddingBottom.Offset or 0
+	local autoX = label.AutomaticSize == Enum.AutomaticSize.X or label.AutomaticSize == Enum.AutomaticSize.XY
+	local autoY = label.AutomaticSize == Enum.AutomaticSize.Y or label.AutomaticSize == Enum.AutomaticSize.XY
+	local sx = if autoX then UDim.new(0, label.AbsoluteSize.X / sc) else label.Size.X
+	local sy = if autoY then UDim.new(0, label.AbsoluteSize.Y / sc) else label.Size.Y
+	local a = label.AnchorPoint
+	local left = UDim.new(label.Position.X.Scale - a.X * sx.Scale, label.Position.X.Offset - a.X * sx.Offset)
+	local top = UDim.new(label.Position.Y.Scale - a.Y * sy.Scale, label.Position.Y.Offset - a.Y * sy.Offset)
+	local boxW = label.AbsoluteSize.X / sc
+	local boxH = label.AbsoluteSize.Y / sc
+	-- M5 G5: in a tight (auto-sized) surface the rendered glyph can run a pixel past the padded area at a large UIScale (measured 13.96 vs
+	-- 13 design px at 1.648): clamp to the label's whole box there (still inside the surface, so it never grows it)
+	local w = if tight then math.min(b.X, boxW) else math.min(b.X + 2 * grow, boxW - pl - pr + 2 * grow)
+	local h = if tight then math.min(b.Y, boxH) else math.min(b.Y + 2 * grow, boxH - pt - pb + 2 * grow)
+	local ax, px
+	if label.TextXAlignment == Enum.TextXAlignment.Left then
+		ax, px = 0, addU(left, 0, pl - grow)
+	elseif label.TextXAlignment == Enum.TextXAlignment.Right then
+		ax, px = 1, addU(left, sx.Scale, sx.Offset - pr + grow)
+	else
+		ax, px = 0.5, addU(left, 0.5 * sx.Scale, 0.5 * sx.Offset + (pl - pr) / 2)
+	end
+	local ay, py
+	if label.TextYAlignment == Enum.TextYAlignment.Top then
+		ay, py = 0, addU(top, 0, pt - grow)
+	elseif label.TextYAlignment == Enum.TextYAlignment.Bottom then
+		ay, py = 1, addU(top, sy.Scale, sy.Offset - pb + grow)
+	else
+		ay, py = 0.5, addU(top, 0.5 * sy.Scale, 0.5 * sy.Offset + (pt - pb) / 2)
+	end
+	patch.AnchorPoint = Vector2.new(ax, ay)
+	patch.Position = UDim2.new(px, py)
+	-- M5 G5: UDim offsets are integers (13.96 became 13 and left the glyph's last 1.5 screen px bare at 1.648): round up
+	patch.Size = UDim2.fromOffset(math.max(0, math.ceil(w)), math.max(0, math.ceil(h)))
+end
+
+local function inLayout(label: Instance): boolean
+	local p = label.Parent
+	return p ~= nil and p:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil
+end
+
+function Kit.clearUnder(label: Instance): Frame?
+	if not label or not label:IsA("TextLabel") or label:GetAttribute("NoClear") == true then
+		return nil
+	end
+	local existing = clears[label]
+	if existing then
+		return existing
+	end
+	local surf = clearSurface(label)
+	if not surf then
+		return nil
+	end
+	-- a label in a list layout: the self-background when it auto-sizes in X (its box is its text), else left for the audit to report
+	if inLayout(label) then
+		if (label.AutomaticSize == Enum.AutomaticSize.X or label.AutomaticSize == Enum.AutomaticSize.XY) and label.BackgroundTransparency >= 1 then
+			label.BackgroundTransparency = surf.BackgroundTransparency
+			label.BackgroundColor3 = surf.BackgroundColor3
+			label:SetAttribute("SelfClear", true)
+			if not label:FindFirstChildWhichIsA("UICorner") then
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0, math.max(1, U.radiusPx - 1))
+				c.Parent = label
+			end
+			surf:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+				label.BackgroundColor3 = surf.BackgroundColor3
+			end)
+		end
+		return nil
+	end
+	local patch = Instance.new("Frame")
+	patch.Name = "TextClear"
+	patch.BorderSizePixel = 0
+	patch.Active = false
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, math.max(1, U.radiusPx - 1))
+	corner.Parent = patch
+	clears[label] = patch
+	local scheduled = false
+	local function place()
+		scheduled = false
+		if not patch.Parent and not label.Parent then
+			return
+		end
+		local s, st = clearSurface(label)
+		if not s or label.Text == "" or label.TextBounds.X < 1 then
+			patch.Visible = false
+			return
+		end
+		if patch.Parent ~= label.Parent then
+			patch.Parent = label.Parent
+		end
+		patch.BackgroundColor3 = s.BackgroundColor3
+		patch.BackgroundTransparency = s.BackgroundTransparency
+		-- between the stud tile and the text: one under the label; when the label shares the tile's ZIndex (a direct child of the surface),
+		-- the label goes one above the patch, which goes one above the tile
+		local z = label.ZIndex - 1
+		if label.Parent == s and z <= st.ZIndex then
+			z = st.ZIndex + 1
+			label.ZIndex = z + 1
+		end
+		patch.ZIndex = z
+		clearGeometry(label, patch)
+		patch.Visible = label.Visible
+	end
+	-- M5 G5: TextBounds settles a frame after a UIScale change and its own changed signal does not always fire then (measured: the patch
+	-- kept the pre-scale 13 design px while the glyph read 13.96 at 1.648): one settle pass 0.1 s after the last change (one pending at most)
+	local settlePending = false
+	local function schedule()
+		if not scheduled then
+			scheduled = true
+			task.defer(place)
+		end
+		if not settlePending then
+			settlePending = true
+			task.delay(0.1, function()
+				settlePending = false
+				place()
+			end)
+		end
+	end
+	for _, prop in ipairs({ "Text", "TextBounds", "Position", "Size", "AnchorPoint", "Visible", "ZIndex", "TextXAlignment", "TextYAlignment", "AbsoluteSize", "AutomaticSize", "FontFace", "TextSize" }) do
+		label:GetPropertyChangedSignal(prop):Connect(schedule)
+	end
+	label:GetPropertyChangedSignal("Parent"):Connect(schedule)
+	label.Destroying:Connect(function()
+		clears[label] = nil
+		patch:Destroy()
+	end)
+	surf:GetPropertyChangedSignal("BackgroundColor3"):Connect(schedule)
+	surf:GetPropertyChangedSignal("BackgroundTransparency"):Connect(schedule)
+	patch.Visible = false
+	patch.Parent = label.Parent
+	schedule()
+	return patch
+end
+
+-- The TextClear frame of a label (the checks read it), or nil.
+function Kit.clearOf(label: Instance): Frame?
+	return clears[label]
+end
+
+-- Run Kit.clearUnder over every label under root (a sweep for a tree built outside Kit.Text).
+function Kit.clearSweep(root: Instance)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") then
+			Kit.clearUnder(d)
+		end
+	end
 end
 
 -- p: name, fill, size, position, anchor, outline, radius, studs (default true), quiet / textWell (a clean text well: no studs, see
@@ -2608,7 +2818,12 @@ function Kit.celebrate(p)
 			h.finish()
 			return
 		end
-		card:FindFirstChild("Tap").Active = false
+		-- TUT-FIX-2: the tutorial's T14 card removes its "Tap" (only CLAIM closes it); indexing it threw here, so the card never left and
+		-- celebrateActive() stayed true for the session (measured in the live walk: every held screen waited behind it)
+		local tap = card:FindFirstChild("Tap")
+		if tap then
+			tap.Active = false
+		end
 		Kit.closePop(card, {}, function()
 			h.finish()
 		end)
@@ -2697,6 +2912,11 @@ local SMOOTH = { "^Lip$", "^Hit$", "^TopLine$", "^Well", "^Row", "Chip$", "^Chip
 -- M5 P4: a text well (attribute TextWell, Kit.textWell) is clean on purpose and its inner edge ("Inset") is not a surface: both are
 -- exempt, and a text well that DOES carry a stud tile is reported (out.studdedWells): text must never sit on studs.
 local STRICT_SMOOTH = { "^Lip$", "^Hit$", "^Dim$", "^Inset$" }
+-- TUT-FIX-2: the tutorial's spotlight hole is a CUT-OUT, never a surface: its rim frames ("Rim", "RimInk": an empty frame with a stroke)
+-- carry the attribute TutorialHole and are exempt from both audits, and Kit.StudTile refuses them (a stud layer there would cover what
+-- the hole must show: the play look's "opaque stud panel" over the bag). out.holes counts the exempted frames.
+SMOOTH[#SMOOTH + 1] = "^Rim"
+STRICT_SMOOTH[#STRICT_SMOOTH + 1] = "^Rim"
 function Kit.isTextWell(d: Instance): boolean
 	return d:GetAttribute("TextWell") == true
 end
@@ -2707,11 +2927,123 @@ end
 -- M5 P4: one grid per surface (U.studTileLayers 1): the effective dark L is the art's 33%; the thresholds follow (0.30 both).
 Kit.STUD_MIN_ALPHA = 0.30
 Kit.STUD_MIN_ALPHA_QUIET = 0.30
+-- M5 W5 (art review M2): the label's glyph rectangle on screen (px): TextBounds placed by the alignment inside the label's box less its padding
+local function glyphRect(label: TextLabel): { x0: number, y0: number, x1: number, y1: number }
+	local sc = state.scale
+	-- M5 G5: TextBounds is already in screen px (it scales with the UIScale; measured 113 px at 0.75 and 248 px at 1.648 for one label)
+	local b = label.TextBounds
+	local pos, size = label.AbsolutePosition, label.AbsoluteSize
+	local pad = label:FindFirstChildWhichIsA("UIPadding")
+	local pl, pr = pad and pad.PaddingLeft.Offset * sc or 0, pad and pad.PaddingRight.Offset * sc or 0
+	local pt, pb = pad and pad.PaddingTop.Offset * sc or 0, pad and pad.PaddingBottom.Offset * sc or 0
+	local x0, y0
+	if label.TextXAlignment == Enum.TextXAlignment.Left then
+		x0 = pos.X + pl
+	elseif label.TextXAlignment == Enum.TextXAlignment.Right then
+		x0 = pos.X + size.X - pr - b.X
+	else
+		x0 = pos.X + pl + (size.X - pl - pr - b.X) / 2
+	end
+	if label.TextYAlignment == Enum.TextYAlignment.Top then
+		y0 = pos.Y + pt
+	elseif label.TextYAlignment == Enum.TextYAlignment.Bottom then
+		y0 = pos.Y + size.Y - pb - b.Y
+	else
+		y0 = pos.Y + pt + (size.Y - pt - pb - b.Y) / 2
+	end
+	return { x0 = x0, y0 = y0, x1 = x0 + b.X, y1 = y0 + b.Y }
+end
+Kit.glyphRect = glyphRect
+
+-- The row for the manager's P4 on every surface: every drawn TextLabel with text that sits on a studded surface (clearSurface) must have its
+-- glyph rectangle covered by a TextClear patch (same parent, between the tile and the label in ZIndex, drawn, opaque, colour = the surface's
+-- fill within 0.02) or wear the fill on its own background (a label in a list layout). Returns
+--   checked   the labels on a studded surface
+--   bare      { path }   a glyph with a stud tile under it (no patch, patch not covering it, patch under the tile or over the label)
+--   layoutSkipped { path }   in a list layout and not auto-sizing in X: needs a hand-built backing
+--   patched   the labels covered
+-- A rotated ancestor (a tilted card) skips the rectangle test and keeps the rest.
+function Kit.studUnderText(root: Instance)
+	local out = { checked = 0, patched = 0, bare = {}, layoutSkipped = {} }
+	local function drawn(o: Instance): boolean
+		local cur = o
+		while cur and cur ~= root.Parent do
+			if cur:IsA("GuiObject") and not cur.Visible then
+				return false
+			end
+			if cur:IsA("ScreenGui") and not cur.Enabled then
+				return false
+			end
+			cur = cur.Parent
+		end
+		return true
+	end
+	local function rotated(o: Instance): boolean
+		local cur = o
+		while cur and cur ~= root.Parent do
+			if cur:IsA("GuiObject") and cur.Rotation ~= 0 then
+				return true
+			end
+			cur = cur.Parent
+		end
+		return false
+	end
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text ~= "" and d:GetAttribute("NoClear") ~= true and drawn(d) then
+			local surf, studs = clearSurface(d)
+			if surf and studs and studs.Visible then
+				out.checked += 1
+				local ok = false
+				if d:GetAttribute("SelfClear") == true then
+					ok = d.BackgroundTransparency < 0.1 and Kit.contrastless(d.BackgroundColor3, surf.BackgroundColor3)
+				else
+					local patch = clears[d]
+					if patch and patch.Parent and patch.Visible and patch.BackgroundTransparency < 0.1 and Kit.contrastless(patch.BackgroundColor3, surf.BackgroundColor3) then
+						ok = true
+						if patch.Parent == studs.Parent then
+							ok = patch.ZIndex > studs.ZIndex and patch.ZIndex < d.ZIndex
+						else
+							ok = patch.ZIndex < d.ZIndex
+						end
+						if ok and not rotated(d) and d.TextBounds.X >= 1 then
+							local g = glyphRect(d)
+							local pa, ps = patch.AbsolutePosition, patch.AbsoluteSize
+							ok = g.x0 >= pa.X - 1.5 and g.y0 >= pa.Y - 1.5 and g.x1 <= pa.X + ps.X + 1.5 and g.y1 <= pa.Y + ps.Y + 1.5
+						end
+					elseif inLayout(d) then
+						table.insert(out.layoutSkipped, d:GetFullName())
+						continue
+					end
+				end
+				if ok then
+					out.patched += 1
+				else
+					table.insert(out.bare, d:GetFullName())
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- two colours within 0.02 in every channel (the patch is the surface's own fill)
+function Kit.contrastless(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.02 and math.abs(a.G - b.G) < 0.02 and math.abs(a.B - b.B) < 0.02
+end
+
 function Kit.studAudit(root: Instance, strict: boolean?)
 	local out = { checked = 0, studded = 0, flat = {}, weak = {}, minAlpha = nil, minTilePx = nil, wells = 0, studdedWells = {}, stacked = {} }
+	if strict then
+		local u = Kit.studUnderText(root)
+		out.underChecked, out.underText, out.layoutSkipped, out.underPatched = u.checked, u.bare, u.layoutSkipped, u.patched
+	end
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("ImageLabel") and string.match(d.Name, "^Studs%d$") then
 			table.insert(out.stacked, d:GetFullName()) -- a second grid stacked on a surface
+		end
+		if d:GetAttribute("TutorialHole") == true then
+			out.holes = (out.holes or 0) + 1 -- TUT-FIX-2: the spotlight hole is exempt (a cut-out, not a surface)
+			continue
 		end
 		if Kit.isTextWell(d) then
 			out.wells += 1

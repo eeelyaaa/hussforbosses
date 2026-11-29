@@ -257,6 +257,148 @@ local function main()
 		check(tag .. " S Skip shown only from T5", snap.skipShown == (n >= Config.Tutorial.SKIP_FROM and n < 14), snap.skipShown)
 		return snap
 	end
+	-- ------------------------------------------------ TUT-FIX-2 rows (the orchestrator's play look: a card over T1, the hole read as a
+	-- stud panel, the arrow on the card). 138 rows passed with that on screen because every row asked about the OVERLAY; none asked what
+	-- ELSE was on the screen, or what the player could see through the hole.
+	--   M  nothing else is open: no modal (except the one the step itself opens), no celebration card, no zone card, no event big
+	--      plate, no Starter offer, no "While you were away"; no other screen layer above the tutorial's ScreenGui
+	--   O  the hole is a clear cut-out: the rim frames are empty (BackgroundTransparency 1, only a UICorner and a UIStroke, no stud
+	--      layer), no dim cell covers the hole's inside, and no other screen's card crosses it
+	--   A  the screen arrow's tip is within 12 px of its hole (the target's spotlight), points at it, and is not on the avatar
+	--   R  the three hard dim steps (15 / 30 / 45 percent at a 60 percent dim) are drawn
+	local function heldK() return (type(Ctl.heldKeys) == "function" and Ctl.heldKeys()) or {} end
+	local Offline = require(U:WaitForChild("Offline"))
+	local StarterOffer = require(U:WaitForChild("StarterOffer"))
+	local EB = require(U:WaitForChild("EventBanner"))
+	local function inter(a, b) return math.min(a.x1, b.x1) - math.max(a.x0, b.x0) > 1 and math.min(a.y1, b.y1) - math.max(a.y0, b.y0) > 1 end
+	local function opaque(o)
+		if not o:IsA("GuiObject") or not o.Visible then return false end
+		if o.BackgroundTransparency < 0.98 then return true end
+		if (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o.Image ~= "" and o.ImageTransparency < 0.98 then return true end
+		return false
+	end
+	local function visibleChain(o)
+		local c = o
+		while c and not c:IsA("ScreenGui") do
+			if c:IsA("GuiObject") and not c.Visible then return false end
+			c = c.Parent
+		end
+		return c ~= nil and c.Enabled
+	end
+	local function cleanCheck(tag: string, allow: { [string]: boolean }?)
+		allow = allow or {}
+		local tg = lp.PlayerGui:FindFirstChild("HFB_Tutorial")
+		local tOrder = tg and tg.DisplayOrder or -1
+		local open = {}
+		local layer, topL = Hud.layer(), Hud.topLayer()
+		for _, c in ipairs(layer and layer:GetChildren() or {}) do
+			local nm = string.match(c.Name, "^Modal_(.+)$")
+			if nm and c:IsA("GuiObject") and c.Visible and not allow[nm] then table.insert(open, c.Name) end
+		end
+		for _, c in ipairs(topL and topL:GetChildren() or {}) do
+			if c:IsA("GuiObject") and c.Visible and c.Name == "Celebrate" and not allow.Celebrate then table.insert(open, "Celebrate") end
+		end
+		if Kit.celebrateActive() and not allow.Celebrate and not table.find(open, "Celebrate") then table.insert(open, "celebrateActive") end
+		if ZC.busy() then table.insert(open, "ZoneCard(" .. tostring(ZC.snapshot().kind) .. ")") end
+		local okE, eb = pcall(EB.snapshot)
+		if okE and type(eb) == "table" and type(eb.stage) == "table" then table.insert(open, "EventBanner(" .. tostring(eb.stage.kind) .. " " .. tostring(eb.stage.key) .. ")") end
+		if okE and type(eb) == "table" and eb.cardOpen then table.insert(open, "EventCard") end
+		if StarterOffer.isOpen() then table.insert(open, "StarterOffer") end
+		if Offline.isOpen() then table.insert(open, "Offline") end
+		check(tag .. " M nothing else open over the tutorial", #open == 0, #open > 0 and table.concat(open, ",") or ("held: " .. table.concat(heldK(), ",")))
+		local above = {}
+		for _, g in ipairs(lp.PlayerGui:GetChildren()) do
+			if g:IsA("ScreenGui") and g ~= tg and g.Enabled and g.DisplayOrder >= tOrder then
+				for _, d in ipairs(g:GetDescendants()) do
+					if d:IsA("GuiObject") and opaque(d) and visibleChain(d) and d.AbsoluteSize.X > 60 and d.AbsoluteSize.Y > 60 then
+						table.insert(above, g.Name .. "/" .. d.Name) break
+					end
+				end
+			end
+		end
+		check(tag .. " M no screen layer above the tutorial's (DisplayOrder " .. tOrder .. ")", #above == 0, table.concat(above, ","))
+	end
+	local function holeClearCheck(tag: string, allow)
+		allow = allow or {}
+		local holes, snap = holesScreen()
+		if #holes == 0 then return end
+		local tg = lp.PlayerGui:FindFirstChild("HFB_Tutorial")
+		local bad = {}
+		for _, d in ipairs(tg:GetDescendants()) do
+			if d:IsA("GuiObject") and (d.Name == "Rim" or d.Name == "RimInk") then
+				local extra = 0
+				for _, c in ipairs(d:GetChildren()) do if not (c:IsA("UICorner") or c:IsA("UIStroke")) then extra += 1 end end
+				if d.BackgroundTransparency < 1 or extra > 0 then table.insert(bad, d.Name .. " bt " .. d.BackgroundTransparency .. " kids " .. extra) end
+			end
+		end
+		for i, h in ipairs(holes) do
+			local inner = { x0 = h.x0 + 4, y0 = h.y0 + 4, x1 = h.x1 - 4, y1 = h.y1 - 4 }
+			for _, d in ipairs(tg:GetDescendants()) do
+				if d:IsA("Frame") and d.Name == "Dim" and opaque(d) and visibleChain(d) and inter(screenRect(d), inner) then
+					table.insert(bad, ("hole %d: a dim cell %s"):format(i, fmt(screenRect(d))))
+				end
+			end
+			local layer, topL = Hud.layer(), Hud.topLayer()
+			for _, par in ipairs({ layer, topL }) do
+				for _, c in ipairs(par and par:GetChildren() or {}) do
+					local mName = string.match(c.Name, "^Modal_(.+)$")
+						-- the step's own screen (the boss panel at T11, Upgrades at T12) holds the target: its backdrop is under the hole by design
+						if c:IsA("GuiObject") and c.Visible and ((mName and not allow[mName]) or (c.Name == "Celebrate" and not allow.Celebrate)) then
+						for _, d in ipairs(c:GetDescendants()) do
+							if opaque(d) and visibleChain(d) and d.AbsoluteSize.X > 40 and inter(screenRect(d), inner) then
+								table.insert(bad, ("hole %d: %s"):format(i, d:GetFullName())) break
+							end
+						end
+					end
+				end
+			end
+		end
+		check(tag .. " O the hole is a clear cut-out (empty rim, nothing drawn inside it)", #bad == 0, #bad > 0 and table.concat(bad, "; ", 1, math.min(#bad, 4)) or ("%d holes"):format(#holes))
+		local lv = snap.dimLevel or 0
+		if lv > 0.05 then
+			local seen = {}
+			for _, d in ipairs(tg:GetDescendants()) do
+				if d:IsA("Frame") and d.Name == "Dim" and d.Visible then
+					local op = 1 - d.BackgroundTransparency
+					for k = 1, 3 do if math.abs(op - lv * k / 4) < 0.01 then seen[k] = true end end
+				end
+			end
+			check(tag .. " R the three dim steps around the hole are drawn", seen[1] and seen[2] and seen[3],
+				("dim %.2f: %.2f %s, %.2f %s, %.2f %s"):format(lv, lv / 4, tostring(seen[1]), lv / 2, tostring(seen[2]), lv * 3 / 4, tostring(seen[3])))
+		end
+	end
+	local function arrowTipCheck(tag: string)
+		local holes, snap = holesScreen()
+		if not snap.arrowShown or #holes == 0 then
+			check(tag .. " A the screen arrow shows at the hole", false, "arrow " .. tostring(snap.arrowShown) .. " holes " .. #holes)
+			return
+		end
+		local gui = lp.PlayerGui:FindFirstChild("HFB_Tutorial")
+		local holder = gui and gui:FindFirstChild("Arrow", true)
+		local r = screenRect(holder)
+		local cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2
+		local half = (r.x1 - r.x0) / 2
+		local dir = ({ above = Vector2.new(0, 1), below = Vector2.new(0, -1), left = Vector2.new(1, 0), right = Vector2.new(-1, 0) })[snap.arrowSide] or Vector2.zero
+		local tip = Vector2.new(cx, cy) + dir * half
+		local h = holes[1]
+		local dx = math.max(h.x0 - tip.X, 0, tip.X - h.x1)
+		local dy = math.max(h.y0 - tip.Y, 0, tip.Y - h.y1)
+		local d = math.max(dx, dy)
+		local toward = Vector2.new((h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2) - Vector2.new(cx, cy)
+		local pointsAt = toward.Magnitude < 1 or toward.Unit:Dot(dir) > 0.5
+		check(tag .. " A the arrow tip is within 12 px of its hole and points at it", d <= 12 and pointsAt, ("side %s tip (%.0f,%.0f) hole %s %.1f px"):format(tostring(snap.arrowSide), tip.X, tip.Y, fmt(h), d))
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local v = cam:WorldToViewportPoint(hrp.Position)
+			local onIt = v.Z > 0 and v.X > r.x0 and v.X < r.x1 and v.Y > r.y0 and v.Y < r.y1
+			check(tag .. " A the arrow is not on the avatar", not onIt, ("avatar (%.0f,%.0f) arrow %s"):format(v.X, v.Y, fmt(r)))
+		end
+	end
+	local function screenStepChecks(tag: string, allow)
+		cleanCheck(tag, allow)
+		holeClearCheck(tag, allow)
+		arrowTipCheck(tag)
+	end
 	local function arrowCheck(tag: string, want: Vector3?, name: string?)
 		task.wait(0.3)
 		local a = Arrow.snapshot()
@@ -280,6 +422,11 @@ local function main()
 	waitFor(function() return Ctl.state() ~= nil end, 20)
 	gotAt = Ctl.state() and (os.clock() - T0) or nil
 	check("J the client has the tutorial State after the join (asked with Advance step 0)", gotAt ~= nil, gotAt and ("%.1f s"):format(gotAt) or "none in 20 s")
+	if MODE == "walk" then
+		task.wait(2.5) -- the join's own screens (the pass answers, the offline summary, the daily pop-up) have arrived by now
+		cleanCheck("J (join, T1 up)")
+		info("held for the tutorial at the join: " .. table.concat(heldK(), ","))
+	end
 	do
 		local ro = Ui.root()
 		local ins = GuiService:GetGuiInset()
@@ -302,6 +449,17 @@ local function main()
 		settle()
 		local snap = Ui.snapshot()
 		check("K the Skip button shows on T5", snap.skipShown, snap.skipShown)
+		-- TUT-FIX-2: what the server can push while the tutorial runs, delivered to the real client handlers (as the remotes would):
+		-- a purchase's grant card, an offline summary, the daily pop-up. None may open; all are held and run after the skip.
+		local ShopC = require(C:WaitForChild("Shop"))
+		local Rewards = require(U:WaitForChild("Rewards"))
+		ShopC._onGrant({ key = "product_cash_small", ok = true, amount = 1 })
+		Offline.show({ total = 1, seconds = 600 })
+		pcall(Rewards.onState, { autoOpen = true })
+		task.wait(1.0)
+		cleanCheck("K (pushed during T5)")
+		local hk = heldK()
+		check("K the grant card, the offline summary and the daily pop-up are held", table.find(hk, "grant:product_cash_small") ~= nil and table.find(hk, "offline") ~= nil and table.find(hk, "rewards") ~= nil, table.concat(hk, ","))
 		Ui.askSkip()
 		task.wait(0.3)
 		check("K the confirm opens", Ui.confirmOpen())
@@ -313,6 +471,12 @@ local function main()
 		local a = Arrow.snapshot()
 		check("K nothing of the tutorial on screen after SKIP", not snap.active and snap.dimFrames == 0 and snap.plate == nil and not snap.arrowShown and not snap.skipShown and a.owner ~= "tutorial",
 			("active %s frames %d plate %s arrow %s owner %s"):format(tostring(snap.active), snap.dimFrames, fmt(snap.plate), tostring(snap.arrowShown), tostring(a.owner)))
+		-- the held screens now open one at a time, each after the one before has closed
+		local sawGrant = waitFor(function() return Kit.celebrateActive() end, 4)
+		check("K after SKIP: the held grant card opens", sawGrant, table.concat(heldK(), ","))
+		local sawOffline = waitFor(function() return Offline.isOpen() end, 12)
+		check("K after SKIP: then the held offline summary opens", sawOffline, ("held %s celebrate %s"):format(table.concat(heldK(), ","), tostring(Kit.celebrateActive())))
+		info("held after skip: " .. table.concat(heldK(), ",") .. " ran " .. tostring(Ctl.ranTotal))
 		return
 	end
 
@@ -326,13 +490,43 @@ local function main()
 	overlayCheck("T1", 1)
 	local pad = own("HFB_BagPad")
 	local padTop = pad and top(pad)
-	if padTop then matchHoles("T1", { { name = "the bag pad", r = (function()
-		local c = project(padTop) local b = TU.WORLD_BOX_PX * Kit.scale() + 2 * TU.HOLE_PAD * Kit.scale()
-		local mx, my = (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2
-		return { x0 = mx - b / 2, y0 = my - b / 2, x1 = mx + b / 2, y1 = my + b / 2 } end)() } }, "centre") end
+	-- TUT-FIX-2 (look review M4a): T1's hole = the union of the projected bag pad and the plot's Bag model, + HOLE_PAD, read THIS frame
+	local function areaExpect()
+		local pts = {}
+		local function add(cf, size)
+			for _, sx in ipairs({ -0.5, 0.5 }) do for _, sy in ipairs({ -0.5, 0.5 }) do for _, sz in ipairs({ -0.5, 0.5 }) do
+				table.insert(pts, (cf * CFrame.new(size.X * sx, size.Y * sy, size.Z * sz)).Position)
+			end end end
+		end
+		add(pad.CFrame, pad.Size)
+		local bag = pad.Parent:FindFirstChild("Bag")
+		if bag and bag:IsA("Model") then add(bag:GetBoundingBox()) end
+		local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in ipairs(pts) do
+			local q = cam:WorldToViewportPoint(p)
+			if q.Z > 0 then x0, y0, x1, y1 = math.min(x0, q.X), math.min(y0, q.Y), math.max(x1, q.X), math.max(y1, q.Y) end
+		end
+		local s = Kit.scale()
+		local box = TU.WORLD_BOX_PX * s
+		local mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+		local w, h = math.max(x1 - x0, box) + 2 * TU.HOLE_PAD * s, math.max(y1 - y0, box) + 2 * TU.HOLE_PAD * s
+		return { x0 = mx - w / 2, y0 = my - h / 2, x1 = mx + w / 2, y1 = my + h / 2 }
+	end
+	if pad then
+		matchHoles("T1", { { name = "the bag pad + the bag (union, + pad)", r = areaExpect() } }, "rect")
+		-- the camera settles after the spawn: sample over time, every frame read must stay on it
+		local worst = 0
+		for _ = 1, 20 do
+			game:GetService("RunService").RenderStepped:Wait()
+			local holes = holesScreen()
+			if holes[1] then worst = math.max(worst, maxDiff(holes[1], areaExpect())) end
+		end
+		check("T1 H the hole stays on the pad + bag over 20 frames (<= 4 px)", worst <= 4, ("worst %.1f px"):format(worst))
+	end
+	screenStepChecks("T1")
 	arrowCheck("T1", padTop, "the bag pad")
 	plateCheck("T1", "walkToBag")
-	atSizes("T1", function(tag) plateCheck(tag, "walkToBag") end)
+	atSizes("T1", function(tag) plateCheck(tag, "walkToBag") cleanCheck(tag) end)
 	tp(padTop or root.Position)
 	if not waitStep(2, 10) then stuck(1) return end
 	check("C T1 completes on the pad", true)
@@ -347,7 +541,7 @@ local function main()
 		end
 		matchHoles(tag, ex, "rect")
 	end
-	atSizes("T2", function(tag) hussHoles(tag, false) plateCheck(tag, "firstHuss") end)
+	atSizes("T2", function(tag) hussHoles(tag, false) plateCheck(tag, "firstHuss") screenStepChecks(tag) end)
 	hook("AutoRelease", "tap")
 	if not waitStep(3, 15) then stuck(2) return end
 	hook("AutoRelease", nil)
@@ -355,7 +549,7 @@ local function main()
 	-- T3
 	task.wait(1.5) -- the burst finishes
 	overlayCheck("T3", 3)
-	atSizes("T3", function(tag) hussHoles(tag, true) plateCheck(tag, "holdRelease") end)
+	atSizes("T3", function(tag) hussHoles(tag, true) plateCheck(tag, "holdRelease") screenStepChecks(tag) end)
 	hook("AutoRelease", "perfect")
 	if not waitStep(4, 20) then stuck(3) return end
 	hook("AutoRelease", nil)
@@ -363,6 +557,9 @@ local function main()
 	-- T4 (a three-huss release can carry Power past the goal already: the step then lasts one poll. Measured: T4 for 0.2 s on the
 	-- first walk. To read it, Power goes back to 0 and the server's step hook puts the player on T4.)
 	task.wait(0.3)
+	-- M5 G5: W5-FIX-A cut the stood-still cap to 2 s (POWER_GOAL_WALK_CAP_S), so a T4 entered with the goal met ends before the four
+	-- sizes are read: Power back to 0 so T4 holds for the read (the 'perfect' releases below bring it to the goal)
+	if stepNow() == 4 then cmd("SetPower", 0) task.wait(0.4) end
 	if stepNow() ~= 4 then
 		info(("T4 passed at once (Power already at the goal after T3: step %d); Power 0 + HFB_TutorialStep 4 to read it"):format(stepNow()))
 		cmd("SetPower", 0)
@@ -374,7 +571,7 @@ local function main()
 	local snap4 = overlayCheck("T4", 4)
 	check("T4 L the Power goal chip shows", snap4.chipShown)
 	arrowCheck("T4", nil)
-	atSizes("T4", function(tag) plateCheck(tag, "powerGoal") end)
+	atSizes("T4", function(tag) plateCheck(tag, "powerGoal") cleanCheck(tag) end)
 	hook("AutoRelease", "perfect")
 	if not waitStep(5, 90) then stuck(4) return end
 	hook("AutoRelease", nil)
@@ -387,6 +584,7 @@ local function main()
 	info("T5 target " .. tostring(tgt) .. " drawn " .. tostring(st and st.drawn))
 	arrowCheck("T5", st and st.wanted, "the Bag Brute (" .. tostring(tgt) .. ")")
 	plateCheck("T5", Ctl.state().sub or "goToBoss")
+	cleanCheck("T5")
 	zoneLog("T5 before walking into zone 1")
 	-- walk into zone 1: to the boss's ring
 	local zBefore = ZC.snapshot().shown
@@ -399,7 +597,11 @@ local function main()
 	end
 	task.wait(1.0)
 	local zIn = zoneLog("T5 in zone 1")
-	check("Z a zone card on the way into zone 1", zIn.shown > zBefore, ("%d -> %d (kind %s)"):format(zBefore, zIn.shown, tostring(zIn.kind)))
+	-- TUT-FIX-2: no zone card over the tutorial (its plate shares the top slot): it is held and shows after T14
+	-- W5-FIX-A P1: dropped (not queued): the shown count stays and nothing is held for it
+	-- (M5 G5: the probe teleports into the ring, so the server sees an inward crossing on some runs only: dropped 1 on one walk, no Entered on the next;
+	-- the row is what the player sees: no card shown and none queued)
+	check("Z no zone card on the way into zone 1 during the tutorial (none shown, none queued)", zIn.shown == zBefore and table.find(heldK(), "zoneCard") == nil, ("%d -> %d (kind %s) dropped %s ignored %s held %s"):format(zBefore, zIn.shown, tostring(zIn.kind), tostring(ZC.snapshot().dropped), tostring(ZC.snapshot().ignored), table.concat(heldK(), ",")))
 	-- one-huss taps (1 damage each, as a new player taps): measured, one three-huss release beats the Bag Brute before its first
 	-- wind-up (fight 1.2 s, T6 and T7 gone in 0.1 s), so the counter lesson needs a fight that lasts
 	hook("AutoRelease", "tap") -- in the ring it presses Huss once a second (starts the fight)
@@ -421,6 +623,23 @@ local function main()
 			matchHoles("T6 (boss, animated)", { { name = "the boss", r = { x0 = bossR.x0 - p, y0 = bossR.y0 - p, x1 = bossR.x1 + p, y1 = bossR.y1 + p } } }, "centre")
 		end
 		plateCheck("T6", "counter")
+		screenStepChecks("T6")
+		if f and f.boss then
+			local worst, nS = 0, 0
+			for _ = 1, 10 do
+				game:GetService("RunService").RenderStepped:Wait()
+				local br = project(f.boss)
+				local holes = holesScreen()
+				if br and #holes > 0 and stepNow() == 6 and Ctl.snapshot().windup then
+					local p = TU.HOLE_PAD * Kit.scale()
+					local e = { x0 = br.x0 - p, y0 = br.y0 - p, x1 = br.x1 + p, y1 = br.y1 + p }
+					local bd = math.huge
+					for _, h in ipairs(holes) do bd = math.min(bd, centreDiff(h, e)) end
+					worst, nS = math.max(worst, bd), nS + 1
+				end
+			end
+			check("T6 H the boss hole tracks the animated boss frame by frame (<= 4 px; G3 open item, EventGuide e8)", nS > 0 and worst <= 4, ("worst %.1f px over %d frames"):format(worst, nS))
+		end
 		info(("T6 holes %d line %s"):format(#s6.holes, tostring(s6.line)))
 	else
 		check("T6 measured inside the wind-up", false, "step already " .. stepNow())
@@ -432,7 +651,10 @@ local function main()
 	hook("AutoMix", "300")
 	-- T7
 	if stepNow() == 7 then
-		task.wait(0.8)
+		task.wait(0.05) -- M5 G5: T7 lasts about 0.2 s (the win starts the carry); read it at once
+	end
+	if stepNow() ~= 7 then info("T7 over before the read (win -> carry in under 0.1 s): T7 rows skipped") end
+	if stepNow() == 7 then
 		overlayCheck("T7", 7)
 		plateCheck("T7", nil)
 		arrowCheck("T7", nil)
@@ -451,6 +673,7 @@ local function main()
 		arrowCheck("T8", spot and top(spot), "the empty spot " .. tostring(sIdx))
 		local sub = Ctl.state().sub
 		plateCheck("T8", sub or "carryHome")
+		cleanCheck("T8")
 	end
 	-- walk home (out of zone 1): into the plot, not yet at the spot
 	local zOut0 = ZC.snapshot().shown
@@ -470,6 +693,7 @@ local function main()
 	local spot9 = (sIdx9 and own("HFB_Spot", sIdx9)) or own("HFB_Spot", nil, true)
 	arrowCheck("T9", spot9 and top(spot9), "the empty spot " .. tostring(sIdx9))
 	plateCheck("T9", "place")
+	cleanCheck("T9")
 	if spot9 then tp(top(spot9) + Vector3.new(2, 0, 0)) end
 	hook("AutoInteract", true)
 	if not waitStep(10, 12) then hook("AutoInteract", nil) stuck(9) return end
@@ -483,6 +707,7 @@ local function main()
 	local cashPad = own("HFB_CashPad", sIdx10)
 	arrowCheck("T10", cashPad and top(cashPad), "the cash pad " .. tostring(sIdx10))
 	plateCheck("T10", "collect")
+	cleanCheck("T10")
 	if cashPad then tp(top(cashPad)) end
 	if not waitStep(11, 15) then stuck(10) return end
 	check("C T10 completes on the collect", true)
@@ -500,6 +725,7 @@ local function main()
 		end
 	end
 	plateCheck("T11a", "bossUpgrade")
+	screenStepChecks("T11a")
 	cmd("SetCash", 100000) -- the scripted player has the cash for the first upgrade
 	task.wait(1.0)
 	-- the boss's prompt (the real Interact) opens the panel
@@ -518,6 +744,7 @@ local function main()
 			local u = upBtn()
 			if u then matchHoles(tag, { { name = "the boss panel's UPGRADE", r = expectGui(u) } }, "rect") else check(tag .. " H the UPGRADE button exists", false) end
 			plateCheck(tag, "bossUpgrade")
+			screenStepChecks(tag, { Boss = true })
 		end)
 	end
 	local uid = (Ctl.state().target or {}).uid
@@ -532,29 +759,34 @@ local function main()
 		local t = Ui.target("tile.upgrades")
 		if t then matchHoles(tag, { { name = "the Upgrades tile", r = expectGui(t) } }, "rect") else check(tag .. " H the Upgrades tile exists", false) end
 		plateCheck(tag, "upgradesScreen")
+		screenStepChecks(tag)
 	end)
 	Hud.open("upgrades")
 	task.wait(1.4)
+	pcall(function() local UpM = require(U.Upgrades) info(("T12 Upgrades.open calls %s, last fresh %s"):format(tostring(UpM.opens), tostring(UpM.lastFresh))) end)
 	atSizes("T12b", function(tag)
 		local t = Ui.target("upgrades.strength")
 		if t then matchHoles(tag, { { name = "the Strength row", r = expectGui(t) } }, "rect") else check(tag .. " H the Strength row exists", false) end
 		plateCheck(tag, "upgradesStrength")
+		screenStepChecks(tag, { Upgrades = true })
 	end)
 	if not waitStep(13, 12) then stuck(12) return end
 	check("C T12 completes after the Upgrades screen", true)
-	pcall(function() local m = Hud.root():FindFirstChild("Modal_Upgrades", true) if m then m.Visible = false end end)
+	pcall(function() Hud.closeTop() end) -- TUT-FIX-2: close Upgrades as its X does (hiding the frame left it on the modal stack)
 	-- T13 (Pets tile, then the Rebirth tile)
 	task.wait(0.6)
 	overlayCheck("T13", 13)
 	local t13a = Ui.target("tile.pets")
 	if t13a then matchHoles("T13a", { { name = "the Pets tile", r = expectGui(t13a) } }, "rect") end
 	plateCheck("T13a", "petsTile")
+	screenStepChecks("T13a")
 	waitFor(function() return Ctl.snapshot().stage == 2 end, 4)
 	task.wait(0.5)
 	if stepNow() == 13 then
 		local t13b = Ui.target("tile.rebirth")
 		if t13b then matchHoles("T13b", { { name = "the Rebirth tile", r = expectGui(t13b) } }, "rect") end
 		plateCheck("T13b", "rebirthTile")
+		screenStepChecks("T13b")
 	end
 	if not waitStep(14, 10) then stuck(13) return end
 	check("C T13 completes after both tiles", true)
@@ -565,6 +797,7 @@ local function main()
 	local claim = lp.PlayerGui:FindFirstChild("Claim", true)
 	check("T14 the reward card with CLAIM shows", rw and claim ~= nil, ("reward %s claim %s card %s"):format(tostring(rw), tostring(claim ~= nil), tostring(card ~= nil)))
 	check("T14 L no dim and no plate behind the card", Ui.snapshot().dimLevel < 0.01 and Ui.snapshot().plate == nil)
+	cleanCheck("T14", { Celebrate = true })
 	Ctl.claim() -- the CLAIM press (Ui.onClaim -> Controllers/Tutorial.claim)
 	if not waitStep(0, 8) then stuck(14) return end
 	check("C T14 CLAIM finishes the tutorial", true)
@@ -575,6 +808,27 @@ local function main()
 		("active %s frames %d vig %.2f plate %s arrow %s reward %s owner %s"):format(tostring(e.active), e.dimFrames, e.vigLevel, fmt(e.plate), tostring(e.arrowShown), tostring(e.reward), tostring(a.owner)))
 	check("E the Rewards screen opened", (function() local m = Hud.root():FindFirstChild("Modal_Rewards", true) return m ~= nil and m.Visible end)())
 	zoneLog("end")
+	-- TUT-FIX-2: what the tutorial held now shows, one at a time, after the Rewards screen (opened by CLAIM) is closed
+	info("held at the end: " .. table.concat(heldK(), ",") .. " held total " .. tostring(Ctl.heldTotal) .. " ran " .. tostring(Ctl.ranTotal))
+	local zShown0 = ZC.snapshot().shown
+	pcall(function() Hud.closeTop() end)
+	pcall(function() local R = require(U.Rewards) R.close() end)
+	local cardGone = waitFor(function()
+		local tl = Hud.topLayer()
+		return not Kit.celebrateActive() and not (tl and tl:FindFirstChild("Celebrate"))
+	end, 3)
+	check("E the T14 reward card is gone after CLAIM (no celebration card left)", cardGone, ("celebrateActive %s"):format(tostring(Kit.celebrateActive())))
+	local ran = waitFor(function() return #heldK() == 0 end, 12)
+	info(("after close: modalShowing %s celebrateActive %s holdsAuto %s"):format(tostring(Hud.modalShowing and Hud.modalShowing()), tostring(Kit.celebrateActive()), tostring(Ctl.holdsAuto and Ctl.holdsAuto())))
+	task.wait(1.0)
+	check("E the held screens run after the tutorial (queue empty)", ran, table.concat(heldK(), ","))
+	-- W5-FIX-A P1 (friction F5): the zone card met during the tutorial is dropped, never replayed at home
+	task.wait(1.0)
+	check("E the zone card met during the tutorial is not replayed after it", ZC.snapshot().shown == zShown0 and not ZC.busy(), ("%d -> %d"):format(zShown0, ZC.snapshot().shown))
+	-- M5 G5 (W5-FIX-B #1): the next-goal toast once the held screens are done (and only once)
+	local goal = waitFor(function() return (Ctl.nextGoalShown or 0) >= 1 end, 8)
+	task.wait(1.0)
+	check("E the next-goal toast shows once after the tutorial", goal ~= nil and Ctl.nextGoalShown == 1, tostring(Ctl.nextGoalShown))
 end
 
 task.spawn(function()

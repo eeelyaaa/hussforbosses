@@ -26,7 +26,8 @@ local function put(x, z)
 end
 if MODE == "walk" then
 	hum.WalkSpeed = 24
-	put(CX, 234)
+	-- M5 G5: start at the first listed zone's gate (from the hub exit, ZONES {4, 5, 6}'s first leg was 800 studs and ran out of its 30 s)
+	put(CX, if ZONES[1] == 1 then 234 else gateZ(ZONES[1]))
 	local total, t00 = 0, os.clock()
 	for _, n in ipairs(ZONES) do
 		local a = gateZ(n)

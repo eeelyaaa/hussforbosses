@@ -8,7 +8,7 @@ Carry.CARRY = 18 -- 75% while carrying
 Carry.FAST_CARRY = 24 -- with the Fast Carry pass (full run speed)
 Carry.FAST_PASS = "pass_fast_carry"
 Carry.DROP_PUSH = 6 -- a hazard hit while carrying: boss drops, carrier pushed back about 6 studs
-Carry.GRAB_S = 5 -- the dropper has 5 s to grab it again
+Carry.GRAB_S = 8 -- the dropper has 8 s to grab it again (W5-FIX-A, friction #8 / F9: 5 -> 8, the log passes first)
 Carry.GRAB_RANGE = 12 -- Carry.Grab: within 12 studs of the dropped boss
 Carry.WALK_IN_GRAB = 3 -- walking into a dropped boss grabs it: studs, flat (brief: "by walking into it")
 

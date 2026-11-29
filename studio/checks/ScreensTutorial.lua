@@ -186,6 +186,20 @@ local function runViewport(v)
 	local want = TutUi.rectOf("bossPanel.upgrade")
 	local snap = TutUi.snapshot()
 	check(want and snap.holes[1] and near(snap.holes[1].cur, pad(want, T.HOLE_PAD), 4), v.name .. ": the hole follows its target after a layout change", snap.holes[1] and fmt(snap.holes[1].cur))
+	-- M5 W5 (friction F8): a screen the player opened hides the dim, the rims, the arrow and the pointer until it closes; the plate stays
+	TutUi.show(specFor(13)); frames(5)
+	snap = TutUi.snapshot()
+	check(snap.dimLevel > 0.3 and snap.arrowShown and snap.plate ~= nil and not TutUi.dimHidden(), v.name .. ": W5 before a screen opens: dimmed, arrow, plate", tostring(snap.dimLevel))
+	TutUi.setDimHidden(true); frames(5)
+	snap = TutUi.snapshot()
+	local rimShown = false
+	for _, f in ipairs(TutUi.root():GetChildren()) do
+		if (f.Name == "Rim" or f.Name == "RimInk") and f.Visible then rimShown = true end
+	end
+	check(TutUi.dimHidden() and snap.dimLevel < 0.01 and snap.vigLevel < 0.01 and snap.dimFrames == 0 and not snap.arrowShown and not rimShown and snap.plate ~= nil, v.name .. ": W5 a player-opened screen hides the dim, rims and arrow, the plate stays", ("dim %.2f frames %d arrow %s rim %s"):format(snap.dimLevel, snap.dimFrames, tostring(snap.arrowShown), tostring(rimShown)))
+	TutUi.setDimHidden(false); frames(5)
+	snap = TutUi.snapshot()
+	check(not TutUi.dimHidden() and snap.dimLevel > 0.3 and snap.arrowShown, v.name .. ": W5 closing it brings the dim and the arrow back", ("dim %.2f arrow %s"):format(snap.dimLevel, tostring(snap.arrowShown)))
 	-- an off-screen world target: the edge pointer inside the screen, no arrow, no hole
 	TutUi.show({ kind = "world", target = function() return worldPoint(false) end, line = "x", key = "off" }); frames(4)
 	snap = TutUi.snapshot()

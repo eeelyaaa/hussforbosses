@@ -9,6 +9,12 @@
 -- edge flash is a plain fade at low strength. The plate drop-in and shake run only in a running game (or with FightOverlay._motion).
 -- info = the Fight.State payload (creatureId, band, health, maxHealth, hearts ...) plus bossName, tierWord (and tier, 1..6, optional:
 -- when absent it is read from the creature id "z<zone>_t<tier>"). Names, tier words and band words come from Skin.Names.
+-- M5 W5 (m5-fight-rules-2.md: every fight has a 30 s clock; the tutorial's fights have none): a CLOCK PLATE hangs under the fight plate, centred
+-- (Fight.State's endsAt, on the server clock; no endsAt = no clock). Calm above Config.Fight.TIME.WARN_S (plate blue, white seconds), warning at
+-- WARN_S (alarm orange, a pop, the "Hurry!" toast once a session when the server marks the profile's first clocked fight), urgent at URGENT_S (Huss
+-- red, a pop and a tick every second; reduced motion: no pop, a white ring on the plate instead), and "TIME!" when it runs out: a red stamp under the
+-- plate that outlives the plate (a time loss hides the overlay at once) and the loss toast. It sits in the strip between the plate's bottom and the
+-- toasts (Toasts.place drops below it), clear of the Huss button, the hold bar and the Run button at every size.
 -- The plate: boss name, tier chip, band word in its difficulty colour; the health bar (14 px, the boss's tier colour on an ink
 -- track); three to eight square-built hearts, as many as the fight started with (a lost heart is pipEmpty) and "150 / 250" beside them. Run is a white button top left,
 -- never under 44 px on screen. Nothing here sits over the Huss button (plate bottom y = 128 design px, ring top is below it).
@@ -18,6 +24,7 @@ local RunService = game:GetService("RunService")
 local Kit = require(script.Parent.Kit)
 local HussButton = require(script.Parent.HussButton)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
 
 local FightOverlay = {}
@@ -56,6 +63,10 @@ local RUN_W, RUN_H = 108, 50
 local HEART_CELL = 4 -- 28 px wide hearts (m5-fun-ui 3.7: the stakes are bigger than the boss name)
 local HEART_Y, HEART_ROW_H = 52, 24
 local EDGE_PX = 18 -- the red edge flash's band, design px
+local CLOCK_W, CLOCK_H, CLOCK_GAP = 124, 32, 4 -- the clock plate under the fight plate (design px)
+FightOverlay.CLOCK_H, FightOverlay.CLOCK_GAP = CLOCK_H, CLOCK_GAP
+FightOverlay._now = nil -- check seam: function() -> server time, replaces workspace:GetServerTimeNow
+local hurryShown = false -- the "Hurry!" toast is once a session
 
 local function tierOf(info): number?
 	if info.tier then
@@ -300,6 +311,45 @@ function FightOverlay.build(parent: Instance)
 	end)
 	run.root.Size = UDim2.fromOffset(math.max(RUN_W, Kit.minDesign(U.touchMin)), math.max(RUN_H, Kit.minDesign(U.touchMin)))
 
+	-- the clock plate (a child of the fight plate: it shows, hides and pops with it) and the TIME! stamp (a child of the group: it outlives the plate)
+	local clock = Kit.Plate(plate, { name = "ClockPlate", fill = C.plateBlue, size = UDim2.fromOffset(CLOCK_W, CLOCK_H), position = UDim2.new(0.5, 0, 1, CLOCK_GAP), anchor = Vector2.new(0.5, 0) })
+	clock.ZIndex = 3
+	clock.Visible = false
+	local clockText = Kit.Text(clock, { name = "Seconds", text = "", size = TY.button })
+	clockText.ZIndex = 5
+	S.clock = { plate = clock, text = clockText, state = "off", secs = nil, gen = 0 }
+	local stamp = Kit.Plate(group, { name = "TimeUp", fill = C.hussRed, size = UDim2.fromOffset(CLOCK_W + 40, 46), position = UDim2.new(0.5, 0, 0, PLATE_TOP + PLATE_H + CLOCK_GAP), anchor = Vector2.new(0.5, 0) })
+	stamp.ZIndex = 20
+	stamp.Visible = false
+	local stampText = Kit.Text(stamp, { name = "Word", text = (N.ui.fightClock and N.ui.fightClock.timeUp) or "", size = TY.title })
+	stampText.ZIndex = 22
+	S.timeUp = { plate = stamp, text = stampText, gen = 0 }
+	S.rbx = {}
+	-- Fight.State is read here only to show the clock: started carries endsAt, a loss with reason 'time' is the stamp, any end stops the clock
+	task.spawn(function()
+		local okN, Net = pcall(function()
+			return require(ReplicatedStorage.Shared.Net)
+		end)
+		if not okN then
+			return
+		end
+		local okR, remote = pcall(function()
+			return Net.get("Fight", "State")
+		end)
+		if okR and remote and S and S.clock then
+			table.insert(S.rbx, remote.OnClientEvent:Connect(function(p)
+				if typeof(p) ~= "table" or not S then
+					return
+				end
+				if p.state == "loss" and p.reason == "time" then
+					FightOverlay.timeUp()
+				elseif p.state == "win" or p.state == "loss" or p.state == "run" then
+					FightOverlay.clearClock()
+				end
+			end))
+		end
+	end)
+
 	-- M5-F-3: the red edge flash (a hit): four bands round the screen edge, under every HUD piece, taking no input
 	local edge = Instance.new("Frame")
 	edge.Name = "EdgeFlash"
@@ -403,6 +453,12 @@ function FightOverlay.destroy()
 		if S.scaleConn then
 			S.scaleConn.Disconnect()
 		end
+		if S.clock then
+			S.clock.gen += 1
+		end
+		for _, c in ipairs(S.rbx or {}) do
+			c:Disconnect()
+		end
 		S.group:Destroy()
 		S = nil
 	end
@@ -503,6 +559,11 @@ function FightOverlay.show(info)
 	local wasHidden = not S.plate.Visible
 	S.plate.Visible = true
 	S.run.root.Visible = true
+	if type(info.endsAt) == "number" then
+		FightOverlay.setClock(info.endsAt, info.timeLimitS, info.clockHint == true)
+	else
+		FightOverlay.clearClock() -- no clock: the tutorial's fights, an older server
+	end
 	-- the plate drops in (0.15 s Quad Out, then a 4 px shake: the guide's banner rule). Only in a running game: edit-mode checks measure rects.
 	if wasHidden and not reduced() and (RunService:IsRunning() or FightOverlay._motion == true) then
 		S.dropGen = (S.dropGen or 0) + 1
@@ -533,6 +594,9 @@ function FightOverlay.place(runX: number, runY: number, plateTop: number?, plate
 	end
 	S.plateTarget = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0))
 	S.plate.Position = S.plateTarget
+	if S.timeUp then
+		S.timeUp.plate.Position = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0) + PLATE_H + CLOCK_GAP) -- the TIME! stamp follows the plate
+	end
 end
 
 function FightOverlay.hide()
@@ -541,10 +605,172 @@ function FightOverlay.hide()
 	end
 	S.plate.Visible = false
 	S.run.root.Visible = false
+	FightOverlay.clearClock()
 	S.dropGen = (S.dropGen or 0) + 1
 	FightOverlay.stopBeat()
 	S.beatAt = nil
 	HussButton.windupEnd()
+end
+
+-- ------------------------------------------------------------------------------------------------ M5 W5: the fight clock
+
+local function serverNow(): number
+	if FightOverlay._now then
+		return FightOverlay._now()
+	end
+	return workspace:GetServerTimeNow()
+end
+
+local function clockWords(secs: number): string
+	local t = N.ui.fightClock and N.ui.fightClock.secs or "{s}"
+	return (string.gsub(t, "{s}", tostring(secs)))
+end
+
+function FightOverlay.clockShowing(): boolean
+	return S ~= nil and S.clock ~= nil and S.clock.plate.Visible and S.plate.Visible
+end
+
+-- { state = "off" | "calm" | "warn" | "urgent" | "time", secs, endsAt, text, ring }
+function FightOverlay.clockState()
+	local k = S and S.clock
+	if not k then
+		return { state = "off" }
+	end
+	return { state = k.state, secs = k.secs, endsAt = k.endsAt, text = k.text.Text, ring = k.plate:FindFirstChild("UrgentMark") ~= nil }
+end
+
+local function paintClock(k, state: string, secs: number)
+	local plate = k.plate
+	local fill = if state == "urgent" or state == "time" then C.hussRed elseif state == "warn" then C.alarmOrange else C.plateBlue
+	plate.BackgroundColor3 = fill
+	k.text.Text = if state == "time" then ((N.ui.fightClock and N.ui.fightClock.timeUp) or "") else clockWords(secs)
+	local mark = plate:FindFirstChild("UrgentMark")
+	if state == "urgent" and reduced() then
+		-- reduced motion: no pulse; a white ring says "now" (an ImageLabel, so the stud audit does not count it as a surface)
+		if not mark then
+			mark = Instance.new("ImageLabel")
+			mark.Name = "UrgentMark"
+			mark.BackgroundTransparency = 1
+			mark.Size = UDim2.fromScale(1, 1)
+			mark.ZIndex = 6
+			local ms = Instance.new("UIStroke")
+			ms.Color = C.white
+			ms.Thickness = 2
+			ms.Parent = mark
+			local mc = Instance.new("UICorner")
+			mc.CornerRadius = UDim.new(0, U.radiusPx)
+			mc.Parent = mark
+			mark.Parent = plate
+		end
+	elseif mark then
+		mark:Destroy()
+	end
+end
+
+-- Repaint for `now` (server time; default the live clock). Draws only on a change of state or of the whole second.
+function FightOverlay.clockUpdate(now: number?)
+	local k = S and S.clock
+	if not k or not k.endsAt then
+		return
+	end
+	local TIME = Config.Fight.TIME
+	local left = k.endsAt - (now or serverNow())
+	local state = if left <= 0 then "time" elseif left <= TIME.URGENT_S then "urgent" elseif left <= TIME.WARN_S then "warn" else "calm"
+	local secs = math.max(0, math.ceil(left - 1e-6))
+	local stateChanged = state ~= k.state
+	local secChanged = secs ~= k.secs
+	if not stateChanged and not secChanged then
+		return
+	end
+	local prev = k.state
+	k.state, k.secs = state, secs
+	paintClock(k, state, secs)
+	if stateChanged and prev ~= "off" and state == "warn" then
+		Kit.emitSound("pop", k.plate)
+		if not reduced() then
+			Kit.popScale(k.plate, 1.15, 0.06, 0.10)
+		end
+		if k.hint and not hurryShown then
+			hurryShown = true
+			local okT, T = pcall(function()
+				return require(script.Parent.Toasts)
+			end)
+			if okT and T and type(T.show) == "function" and N.ui.toasts and N.ui.toasts.clockHurry then
+				T.show(N.ui.toasts.clockHurry, "warn")
+			end
+		end
+	end
+	if state == "urgent" and secChanged then
+		Kit.emitSound("tick", { kind = "clock" }) -- the kit's count tick, once a second (Controllers/Audio rate-limits it)
+		if not reduced() then
+			Kit.popScale(k.plate, 1.12, 0.06, 0.10)
+		end
+	end
+end
+
+-- Start (or restart) the clock for a fight: endsAt on the server clock; hint = the "Hurry!" toast may show (the profile's first clocked fight).
+function FightOverlay.setClock(endsAt: number?, limitS: number?, hint: boolean?)
+	local k = S and S.clock
+	if not k then
+		return
+	end
+	k.gen += 1
+	if type(endsAt) ~= "number" then
+		FightOverlay.clearClock()
+		return
+	end
+	k.endsAt, k.limit, k.hint = endsAt, limitS, hint == true
+	k.state, k.secs = "off", nil
+	k.plate.Visible = true
+	FightOverlay.clockUpdate()
+	if RunService:IsRunning() or FightOverlay._motion == true then
+		local gen = k.gen
+		task.spawn(function()
+			while S and S.clock == k and k.gen == gen and k.endsAt do
+				FightOverlay.clockUpdate()
+				task.wait(0.1)
+			end
+		end)
+	end
+end
+
+function FightOverlay.clearClock()
+	local k = S and S.clock
+	if not k then
+		return
+	end
+	k.gen += 1
+	k.endsAt, k.state, k.secs = nil, "off", nil
+	k.plate.Visible = false
+	local mark = k.plate:FindFirstChild("UrgentMark")
+	if mark then
+		mark:Destroy()
+	end
+end
+
+-- "TIME!": the red stamp under the plate for 1.6 s (it outlives the plate). Slams in with the stamp sound; reduced: appears at once.
+function FightOverlay.timeUp()
+	if not S or not S.timeUp then
+		return
+	end
+	FightOverlay.clearClock()
+	local t = S.timeUp
+	t.gen += 1
+	local gen = t.gen
+	t.plate.Visible = true
+	Kit.emitSound("stamp", t.plate)
+	if not reduced() then
+		Kit.slam(t.plate)
+	end
+	task.delay(1.6, function()
+		if S and S.timeUp == t and t.gen == gen then
+			t.plate.Visible = false
+		end
+	end)
+end
+
+function FightOverlay.timeUpShowing(): boolean
+	return S ~= nil and S.timeUp ~= nil and S.timeUp.plate.Visible
 end
 
 function FightOverlay.onRun(fn)

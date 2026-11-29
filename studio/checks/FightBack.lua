@@ -14,6 +14,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                    late edge, late by 0.11 = hit, a release stamped in time but received after RESOLVE_S = hit, lag
 --                    0.25 and 0.35 s counters, the 15 fps worst case at the shortest wind-up (0.60 s) with and without
 --                    lag, an early release moves the attack once then it is pinned (and still counterable).
+--   W5-FIX-A: phase a + the SF1 lagAllow row; c5 / c6 / c7 set HFB_PingOverride to their honest lag (c6 is now the honest 300 ms
+--   row); c2 + f4b (SF1 a: a steady forged lag of 0.35 s -> hit) and f4c (the same client in time -> counter on its receipt).
 --   { phase = "c2" } forged clients: a stamp in the window received before it opened ('future', no counter), a stamp
 --                    past HOLD_SLACK_S of the receipt (judged at receipt: moved), the cheat ceiling (a backdate inside
 --                    the slack counters up to 0.14 s past the honest deadline), a backdate past the slack = hit, an up
@@ -184,6 +186,11 @@ local function setup()
 	L.hook(ctx, "PadFastBack", 0)
 	L.hook(ctx, "FightAttack", true)
 	workspace:SetAttribute("HFB_FightWindup", nil)
+	-- W5-FIX-A: the rows below are timed against the band's wind-up and run longer than nothing: no newcomer ramp, a long clock,
+	-- and no measured-ping override unless a row sets one (honest lag rows do: Studio's SendLag is invisible to GetNetworkPing)
+	L.hook(ctx, "NewcomerFights", 3)
+	L.hook(ctx, "FightTimeS", 120)
+	workspace:SetAttribute("HFB_PingOverride", nil)
 	mute(true)
 	task.wait(0.3)
 end
@@ -200,6 +207,9 @@ local function phaseA()
 	L.check(ctx, "keys: MODE counter, LEAD 0.35, OPEN_LEAD 1.0, grace 0.05 / 0.10, RESOLVE 0.45, COUNTER 1.5, HIT_BUSY 0.45, rebirth 0.02 cap 10, tutorial 2.0",
 		K.MODE == "counter" and K.LEAD_S == 0.35 and K.OPEN_LEAD_S == 1.0 and K.EARLY_GRACE_S == 0.05 and K.LATE_GRACE_S == 0.10 and K.RESOLVE_S == 0.45
 			and K.COUNTER_MULT == 1.5 and K.HIT_BUSY_S == 0.45 and K.WINDUP_REBIRTH == 0.02 and K.WINDUP_REBIRTH_CAP == 10 and K.TUTORIAL_WINDUP_S == 2.0)
+	L.check(ctx, "SF1 lagAllow: clamp(ping + 0.10, 0.20, 0.35): ping 0 -> 0.20, 0.15 -> 0.25, 0.30 -> 0.35, 1.0 -> 0.35, NaN -> 0.20; window 5 s",
+		near(F.lagAllow(0), 0.20) and near(F.lagAllow(0.15), 0.25) and near(F.lagAllow(0.30), 0.35) and near(F.lagAllow(1.0), 0.35) and near(F.lagAllow(0 / 0), 0.20) and K.LAG.PING_WINDOW_S == 5 and near(K.RESOLVE_S - K.LATE_GRACE_S, 0.35),
+		("%s %s %s %s"):format(s(F.lagAllow(0)), s(F.lagAllow(0.15)), s(F.lagAllow(0.30)), s(F.lagAllow(1.0))))
 	L.check(ctx, "TEAM CALLs: MOVE_MAX 1, STALL_LEAD_S = LEAD_S, SEND_AHEAD_S = LEAD_S", K.MOVE_MAX == 1 and K.STALL_LEAD_S == K.LEAD_S and K.SEND_AHEAD_S == K.LEAD_S)
 	L.check(ctx, "rebirth factor: fair 1.20 / 1.32 / 1.44 / 1.44 at 0 / 5 / 10 / 15 rebirths (cap 10)",
 		near(F.windupS("fair", 0), 1.2) and near(F.windupS("fair", 5), 1.32) and near(F.windupS("fair", 10), 1.44) and near(F.windupS("fair", 15), 1.44),
@@ -345,18 +355,23 @@ local function phaseC()
 	f, a = fresh(BP, "c5 lag 0.25 s")
 	if a then
 		waitUntil(a.strikeAt - 0.3)
+		L.hook(ctx, "PingOverride", 0.25) -- W5-FIX-A (SF1): an honest 250 ms client is measured near 250 ms
 		local hd = down("fight", 0.25)
 		upAt(hd.seq, a.strikeAt + 0.20, a.strikeAt - 0.05)
-		counterRow("lag 0.25 s each way: released 0.05 s before the strike, received 0.20 s after it: counter (judged on the stamp)", f, hd.seq, true)
+		counterRow("lag 0.25 s each way (measured ping 0.25, allow 0.35): released 0.05 s before the strike, received 0.20 s after it: counter (judged on the stamp)", f, hd.seq, true)
+		workspace:SetAttribute("HFB_PingOverride", nil)
 	end
 	endFight(f)
-	-- lag 0.35: up to strikeAt - 0.05 counts
-	f, a = fresh(BP, "c6 lag 0.35 s")
+	-- W5-FIX-A (SF1): c6 is the honest 300 ms row (was lag 0.35: at the 0.35 cap a frame of jitter now judges it on receipt,
+	-- the doc's stated cost). Measured ping 0.30 -> allow clamp(0.40, 0.20, 0.35) = 0.35 > the 0.30 claimed lag
+	f, a = fresh(BP, "c6 honest lag 0.30 s")
 	if a then
+		L.hook(ctx, "PingOverride", 0.30)
 		waitUntil(a.strikeAt - 0.3)
-		local hd = down("fight", 0.35)
-		upAt(hd.seq, a.strikeAt + 0.26, a.strikeAt - 0.09)
-		counterRow("lag 0.35 s: released 0.09 s before the strike (received +0.26): counter", f, hd.seq, true)
+		local hd = down("fight", 0.30)
+		upAt(hd.seq, a.strikeAt + 0.25, a.strikeAt - 0.05)
+		counterRow("SF1 honest 300 ms: lag 0.30 each way, measured ping 0.30: released 0.05 s before the strike (received +0.25): counter", f, hd.seq, true)
+		workspace:SetAttribute("HFB_PingOverride", nil)
 	end
 	endFight(f)
 	-- 15 fps at the shortest wind-up, no lag and 0.25 lag
@@ -366,11 +381,13 @@ local function phaseC()
 	for _, lag in ipairs({ 0, 0.25 }) do
 		f, a = fresh(BP, ("c7 15 fps, 0.60 s wind-up, lag %.2f"):format(lag))
 		if a then
+			if lag > 0 then L.hook(ctx, "PingOverride", lag) else workspace:SetAttribute("HFB_PingOverride", nil) end -- W5-FIX-A (SF1)
 			waitUntil(a.windupAt + tr - 0.05 + lag)
 			local hd = down("fight", lag)
 			upAt(hd.seq, a.windupAt + tr + lag, a.windupAt + tr)
 			counterRow(("15 fps worst case: telegraph 1 frame late + 0.30 s reaction on a frame boundary (release at wind-up + %.3f of 0.60), lag %.2f: counter"):format(tr, lag), f, hd.seq, true)
 		end
+		workspace:SetAttribute("HFB_PingOverride", nil)
 		endFight(f)
 	end
 	-- an early release moves the attack once; then it is pinned and still counterable
@@ -452,6 +469,32 @@ local function phaseC2()
 		upAt(hd.seq, a.strikeAt + 0.27, a.strikeAt + 0.10)
 		waitUntil(a.strikeAt + K.RESOLVE_S + 0.1) -- M5 G2: the hit resolves at strikeAt + RESOLVE_S (0.45), not 0.30
 		L.check(ctx, "forged: let go 0.27 s after the strike, stamp backdated 0.17 s (past the slack): judged at the receipt, late -> hit", attackEntry(f.fightId, 1, "countered") == nil and hearts(f.fightId, "hit") == 1, order(f.fightId))
+	end
+	endFight(f)
+	-- W5-FIX-A SF1 (audits/m5-exploit-review.md; requirements/m5-fight-rules-2.md row SF1 a): a 0 ms client that stamps EVERY edge
+	-- rx - 0.35 (a steady forged lag: claimed hold = receipt hold, no mismatch). Measured ping 0 -> allow 0.20 < 0.35: judged on the
+	-- receipt. Its up received at strikeAt + 0.30 is late (> + 0.10): no counter, the strike lands
+	workspace:SetAttribute("HFB_PingOverride", nil)
+	f, a = fresh(BP, "f4b SF1 forged steady lag")
+	if a then
+		local lj0 = Fight.stats.lagJudged
+		waitUntil(a.strikeAt - 0.2)
+		local hd = down("fight", 0.35)
+		upAt(hd.seq, a.strikeAt + 0.30, a.strikeAt + 0.30 - 0.35)
+		waitUntil(a.strikeAt + K.RESOLVE_S + 0.1)
+		task.wait(0.05)
+		L.check(ctx, "SF1 a: every edge stamped rx - 0.35 by a 0 ms client (measured 0, allow 0.20), let go received at strikeAt + 0.30: judged on the receipt -> hit, no counter",
+			attackEntry(f.fightId, 1, "countered") == nil and hearts(f.fightId, "hit") == 1 and Fight.stats.lagJudged == lj0 + 1, order(f.fightId))
+	end
+	endFight(f)
+	-- ... the same forged client inside the honest window still counters on its receipt (nobody loses a counter for a late stamp)
+	f, a = fresh(BP, "f4c SF1 forged lag, in time")
+	if a then
+		waitUntil(a.strikeAt - 0.45)
+		local hd = down("fight", 0.35)
+		upAt(hd.seq, a.strikeAt - 0.10, a.strikeAt - 0.10 - 0.35)
+		local rr = resultFor(hd.seq, 1)
+		L.check(ctx, "SF1 a2: the forged-lag client letting go 0.10 s before the strike (receipt): judged on the receipt, still a counter", rr and rr.counter == true, order(f.fightId))
 	end
 	endFight(f)
 	-- a NaN stamp
@@ -638,5 +681,5 @@ for i = #undo, 1, -1 do pcall(undo[i]) end
 pcall(function() AutoPunch.autoToggle(p, { on = false }); AutoPunch.perfectToggle(p, { on = false }) end)
 if hussMute then hussMute:Disconnect(); hussMute = nil end
 if ARGS.phase ~= nil and ARGS.phase ~= "a" then pcall(setPower, power0) end
-for _, n in ipairs({ "FightAttack", "FightWindup", "PadFastBack", "SetRebirths" }) do workspace:SetAttribute("HFB_" .. n, nil) end
+for _, n in ipairs({ "FightAttack", "FightWindup", "PadFastBack", "SetRebirths", "NewcomerFights", "FightTimeS", "PingOverride" }) do workspace:SetAttribute("HFB_" .. n, nil) end
 L.finish(ctx)

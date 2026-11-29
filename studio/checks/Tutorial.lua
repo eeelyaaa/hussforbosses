@@ -321,8 +321,16 @@ local function phaseD()
 	local stale = (lastResult() or {}).reason
 	Tutorial.advance(p, { step = 99 })
 	local bad = (lastResult() or {}).reason
+	-- W5-FIX-A (SF3): the dwell alone no longer completes T12; the server must have received Profile.ScreenOpened 'upgrades'
 	Tutorial.advance(p, { step = 12 })
-	C("d8 a wrong step is 'stale', a bad one 'bad'; the right one moves on (OpenedUpgrades)", stale == "stale" and bad == "bad" and step() == 13 and Funnel.has(p, "OpenedUpgrades"), ("%s %s step %d"):format(tostring(stale), tostring(bad), step()))
+	local noScreen = (lastResult() or {}).reason
+	C("d7b SF3: Advance T12 with no server-received ScreenOpened 'upgrades' is refused 'bad', still T12, OpenedUpgrades not marked", noScreen == "bad" and step() == 12 and not Funnel.has(p, "OpenedUpgrades"), tostring(noScreen))
+	Tutorial.screenOpened(p, "rebirth")
+	Tutorial.advance(p, { step = 12 })
+	C("d7c SF3: a ScreenOpened 'rebirth' does not count", (lastResult() or {}).reason == "bad" and step() == 12, tostring((lastResult() or {}).reason))
+	Tutorial.screenOpened(p, "upgrades") -- the Profile.ScreenOpened handler's call after its limiter (Ui/Upgrades fires it on open)
+	Tutorial.advance(p, { step = 12 })
+	C("d8 a wrong step is 'stale', a bad one 'bad'; after ScreenOpened 'upgrades' the right one moves on (OpenedUpgrades)", stale == "stale" and bad == "bad" and step() == 13 and Funnel.has(p, "OpenedUpgrades"), ("%s %s step %d"):format(tostring(stale), tostring(bad), step()))
 	task.wait(TC.ADVANCE_MIN_S[13] + 0.1)
 	Tutorial.advance(p, { step = 13 })
 	C("d9 T13 -> T14", step() == 14)
@@ -483,7 +491,42 @@ local function phaseI()
 	L.waitFor(function() return workspace:GetAttribute("HFB_Wipe") == nil end, 3)
 end
 
-local runs = { a = phaseA, b = phaseB, c = phaseC, d = phaseD, e = phaseE, f = phaseF, g = phaseG, h = phaseH, i = phaseI }
+-- W5-FIX-A: friction #5 (T2 / T3 off the pad: sub walkToBag), friction #2 (a tutorial loss with enough Power: sub counterLost,
+-- not winLost), M5-GD-11 (the tutorial fight has no clock: Tutorial.fightClockOff, Fight endsAt nil)
+local function phaseJ()
+	freshAt(STEP.firstHuss)
+	walkOntoBag()
+	task.wait(0.3)
+	C("j1 T2 on the own bag pad: no sub (the step's own line)", step() == STEP.firstHuss and (lastState() or {}).sub == nil, tostring((lastState() or {}).sub))
+	local sp = plot.SpawnPoint
+	L.tp(ctx, Vector3.new(sp.Position.X + 30, L.onPart(ctx, plot.BagPad).Y, sp.Position.Z))
+	local off = L.waitFor(function() local st = lastState(); return st and st.step == STEP.firstHuss and st.sub == "walkToBag" and st.line == "walkToBag" end, 2)
+	C("j2 T2 off the pad: sub and line 'walkToBag' (F6)", off ~= nil, tostring((lastState() or {}).sub))
+	walkOntoBag()
+	local back = L.waitFor(function() local st = lastState(); return st and st.sub == nil end, 2)
+	C("j3 back on the pad: the sub clears", back ~= nil and step() == STEP.firstHuss, tostring((lastState() or {}).sub))
+	-- the counter lesson lost with enough Power
+	freshAt(STEP.goToBoss)
+	setPower(30)
+	intoZone1()
+	C("j4 Tutorial.fightClockOff is true at T5 (the fight that starts now has no clock)", Tutorial.fightClockOff(p) == true)
+	L.hook(ctx, "AutoRelease", "over") -- holds through every strike: never a counter
+	local f, flog0 = startOn(BAG)
+	C("j5 the tutorial fight on the Bag Brute at Power 30: no clock (endsAt nil), no newcomer ramp", f ~= nil and f.endsAt == nil and f.newcomer == nil, f and tostring(f.endsAt))
+	local res = f and fightResult(f, flog0, 40)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	local st = lastState()
+	C("j6 lost with Power 30 >= the Brute's 10 (a missed counter): back to T4 with sub 'counterLost', not 'winLost' (F2)",
+		res ~= nil and res.kind == "loss" and res.reason ~= "time" and waitStep(STEP.powerGoal, 3) ~= nil and (lastState() or {}).sub == "counterLost",
+		("%s step %d sub %s"):format(res and res.kind or "-", step(), tostring(st and st.sub)))
+	C("j7 ... and T5 keeps 'counterLost' until a fight starts", waitStep(STEP.goToBoss, 2 + Config.Tutorial.POWER_GOAL_WALK_CAP_S + 1) ~= nil and (lastState() or {}).sub == "counterLost", tostring((lastState() or {}).sub))
+	C("j8 POWER_GOAL_WALK_CAP_S is 2 (friction #3)", Config.Tutorial.POWER_GOAL_WALK_CAP_S == 2)
+	cleanup()
+	L.hook(ctx, "Wipe", true)
+	L.waitFor(function() return workspace:GetAttribute("HFB_Wipe") == nil end, 3)
+end
+
+local runs = { a = phaseA, b = phaseB, c = phaseC, d = phaseD, e = phaseE, f = phaseF, g = phaseG, h = phaseH, i = phaseI, j = phaseJ }
 local ok, err = xpcall(function()
 	assert(runs[phase], "Tutorial: no phase " .. tostring(phase))
 	runs[phase]()

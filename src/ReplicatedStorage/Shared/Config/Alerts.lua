@@ -17,7 +17,9 @@
 local Alerts = {}
 
 Alerts.RULES = {
-	upgrades = { condition = "upgradeAffordable", clearOnOpen = false },
+	-- W5-FIX-A (friction #6, F7; m5-design section 6): opening Upgrades clears its "!" (the re-arm on a NEWLY affordable track or
+	-- level is Ui/Alerts + Ui/Upgrades, the gui-designer's half)
+	upgrades = { condition = "upgradeAffordable", clearOnOpen = true },
 	rebirth = { condition = "rebirthReady", clearOnOpen = false },
 	shop = { condition = "shopUnseen", clearOnOpen = true },
 	pets = { condition = "petUnviewed", clearOnOpen = true },
@@ -27,7 +29,8 @@ Alerts.RULES = {
 
 -- What makes the shop's condition true (each one is a reason; any one is enough).
 Alerts.SHOP = {
-	starterPackUnseen = true, -- the Starter Pack is neither owned nor given: true until the shop is opened in this session
+	-- W5-FIX-A (friction #6, F7; Q-M5-8's default "never to push an offer"): the unbought Starter Pack no longer lights the Shop "!"
+	starterPackUnseen = false, -- (true: the Starter Pack, neither owned nor given, lit it until the shop was opened in a session)
 }
 
 -- Rewards (m5-design section 6): daily = the badge stays while today's card is unclaimed; groupUntilOpened = the unclaimed group reward lights it

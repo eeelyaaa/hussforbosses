@@ -174,7 +174,7 @@ return {
 		-- M3-31 (gui-designer): the HUD slots and the components later screens use. Same keys in the stub.
 		iconBtnPx = 52, -- HUD slot button face (a Kit.Button; its Hit area grows it to 44 on screen)
 		iconBtnCellW = 84, -- a slot's cell: wide enough for the 14 px label UPGRADES
-		iconBtnLabelH = 16, iconBtnIconPx = 32,
+		iconBtnLabelH = 16, iconBtnIconPx = 40,
 		hudSlotCols = 3, -- slots per row in the left stack
 		rowH = 56, cardW = 132, cardH = 176, cardPortraitH = 96,
 		progressH = 16, tabH = 40, badgeMinPx = 20, closePx = 36,

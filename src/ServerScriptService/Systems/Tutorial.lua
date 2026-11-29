@@ -37,6 +37,9 @@
 --   Tutorial.stepId(player) -> string?                Ids.TUTORIAL_STEPS[step]
 --   Tutorial.windupOverride(player) -> number?        Systems/Fight reads it at every attack slot: TUTORIAL_WINDUP_S
 --                                                     while step T6 runs, else nil
+--   Tutorial.fightClockOff(player) -> boolean         W5-FIX-A: T5 / T6 running: Fight starts that fight with no clock
+--   Tutorial.screenOpened(player, screen)             W5-FIX-A (SF3): a received Profile.ScreenOpened; T12 needs 'upgrades'
+--   Subs added by W5-FIX-A: 'counterLost' (T4 / T5 after a tutorial loss with enough Power), 'walkToBag' (T2 / T3 off the pad)
 --   Tutorial.holdsBack(player, what) -> boolean       what = 'autoPunch' | 'badges' | 'starterOffer' | 'dailyPopup'
 --   Tutorial.onStep(fn(player, step, done))           after every change (step entered, done, skipped)
 --   Tutorial.state(player) -> payload                 the Tutorial.State payload now (checks)
@@ -143,6 +146,16 @@ function Tutorial.fightFloor(player: Player): number?
 	return nil
 end
 
+-- M5-GD-11 (W5-FIX-A): true while the tutorial's fight steps run (T5 goToBoss, T6 counter): Systems/Fight reads it once at a
+-- fight's start; that fight has no clock (Config.Fight.TIME.TUTORIAL false), no newcomer ramp, and is not counted as one.
+function Tutorial.fightClockOff(player: Player): boolean
+	if not Tutorial.isActive(player) then
+		return false
+	end
+	local id = Tutorial.stepId(player)
+	return id == "goToBoss" or id == "counter"
+end
+
 function Tutorial.holdsBack(player: Player, what: string): boolean
 	return T.HOLD_BACK[what] == true and Tutorial.isActive(player)
 end
@@ -193,6 +206,8 @@ type RT = {
 	sent: string?,
 	goalMetAt: number?, -- M5-G3-c: os.clock() T4's Power goal was first seen met
 	goalGateD: number?, -- M5-G3-c: flat distance to gate 1 then
+	lossSub: string?, -- W5-FIX-A (F2): the sub a tutorial loss sets ('counterLost' when the Power was enough, else 'winLost')
+	upgradesOpenedAt: number?, -- W5-FIX-A (SF3): os.clock() of the last server-received Profile.ScreenOpened 'upgrades'
 }
 local rt: { [Player]: RT } = {}
 local writing: { [Player]: boolean } = {}
@@ -354,10 +369,19 @@ local function setStep(player: Player, n: number, why: string)
 	r.enteredAt = os.clock()
 	r.noCarrySince = nil
 	r.goalMetAt, r.goalGateD = nil, nil
+	-- W5-FIX-A (friction #2, F2): a tutorial loss with enough Power (the player's Power at the start >= the boss's) was a missed
+	-- counter, not a Power gap: sub 'counterLost' ("Tap while it's red to win!", the skin's line) instead of 'winLost'
+	local lostSub = if r.lossSub == "counterLost" then "counterLost" else "winLost"
 	if n == STEP.powerGoal then
-		r.sub = if why == "loss" then "winLost" elseif r.byCount then "holdNice" else nil
+		r.sub = if why == "loss" then lostSub elseif r.byCount then "holdNice" else nil
 	elseif n == STEP.goToBoss then
-		r.sub = if why == "loss" or r.sub == "winLost" then "winLost" else nil -- kept from T4 until a fight starts
+		if why == "loss" then
+			r.sub = lostSub
+		elseif r.sub == "winLost" or r.sub == "counterLost" then
+			-- kept from T4 until a fight starts
+		else
+			r.sub = nil
+		end
 	else
 		r.sub = nil
 	end
@@ -569,6 +593,11 @@ end
 
 -- The live sub-line of world steps (T8 hints) and the T8/T9 carry-gone fallback.
 local function liveSubs(player: Player, r: RT)
+	-- W5-FIX-A (friction #5, F6): at T2 / T3 a player off the own bag pad has no Huss button to press: the walk-to-bag line
+	-- (sub 'walkToBag', T1's line key; the client aims its bag arrow while this sub shows), back to the step's line on the pad
+	if r.step == STEP.firstHuss or r.step == STEP.holdRelease then
+		r.sub = if Bag.onOwnPad(player) then nil else "walkToBag"
+	end
 	if r.step == STEP.carryHome then
 		local c = Carry.get(player)
 		local sub: string? = nil
@@ -663,6 +692,9 @@ local function onFightEnd(player: Player, f: any, state: string)
 			setStep(player, T.BACK_ON_RUN, "run")
 		else
 			r.goal = math.max(baseGoal(), tonumber(f.bossPower) or 0)
+			-- W5-FIX-A (F2): the Power was enough (at the fight's start) -> the counter was missed, not Power
+			local pp, bp = tonumber(f.playerPower) or 0, tonumber(f.bossPower) or math.huge
+			r.lossSub = if pp >= bp then "counterLost" else "winLost"
 			setStep(player, T.BACK_ON_LOSS, "loss")
 		end
 	end
@@ -721,6 +753,13 @@ function Tutorial.advance(player: Player, payload: any): (boolean, string?)
 	if os.clock() - r.enteredAt < (T.ADVANCE_MIN_S[cur] or 0) then
 		return result(player, "advance", false, "early", cur)
 	end
+	-- W5-FIX-A (SF3, audits/m5-exploit-review.md): T12 completes only after the server RECEIVED Profile.ScreenOpened 'upgrades'
+	-- during this step or T11 (the contract's "the server checks it saw Upgrades opened"), not on the dwell alone. The runtime
+	-- is per session and rebuilt on a resume, so an open from another session never counts.
+	if row.id == "upgradesScreen" and r.upgradesOpenedAt == nil then
+		Tutorial.stats.refused.noScreen = (Tutorial.stats.refused.noScreen or 0) + 1
+		return result(player, "advance", false, "bad", cur)
+	end
 	if cur < NSTEPS then
 		if row.id == "upgradesScreen" then
 			Funnel.mark(player, "OpenedUpgrades")
@@ -749,6 +788,18 @@ function Tutorial.advance(player: Player, payload: any): (boolean, string?)
 	result(player, "advance", true, nil, cur)
 	finishDone(player, "complete")
 	return true, nil
+end
+
+-- W5-FIX-A (SF3): a server-received Profile.ScreenOpened (the handler after its limiter; a check seam). Counted at T11 too: a
+-- screen opened at the end of T11 and still open when T12 begins sends no second open.
+function Tutorial.screenOpened(player: Player, screen: any)
+	local r = rt[player]
+	if not r or screen ~= "upgrades" then
+		return
+	end
+	if r.step == STEP.bossUpgrade or r.step == STEP.upgradesScreen then
+		r.upgradesOpenedAt = os.clock()
+	end
 end
 
 function Tutorial.skip(player: Player, payload: any): (boolean, string?)
@@ -864,6 +915,20 @@ function Tutorial.start()
 	end)
 	Net.onServerEvent("Tutorial", "Skip", function(player, payload)
 		Tutorial.skip(player, payload)
+	end)
+	-- W5-FIX-A (SF3): Profile.ScreenOpened 'upgrades', read for T12. Its own connection with its own limiter key (Systems/Analytics
+	-- owns the remote's Net.onServerEvent handler; a second Net.onServerEvent would spend the same per-player rate twice). O(1) per
+	-- send: a timestamp while the player's tutorial runs, nothing else.
+	pcall(function()
+		Net.get("Profile", "ScreenOpened").OnServerEvent:Connect(function(player: Player, payload: any)
+			if not rt[player] or typeof(payload) ~= "table" then
+				return
+			end
+			if not Net.rateOk(player, "Tutorial.ScreenOpened", 4) then
+				return
+			end
+			Tutorial.screenOpened(player, payload.screen)
+		end)
 	end)
 	Funnel.onJoined(onJoined)
 	Fight.onStart(onFightStart)

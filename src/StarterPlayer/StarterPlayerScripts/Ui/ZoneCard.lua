@@ -497,6 +497,12 @@ function ZoneCard.show(e)
 		stats.ignored += 1 -- never over the fight plate
 		return false
 	end
+	if not e._afterTutorial and Hud.tutorialHolds() then
+		-- TUT-FIX-2: never over the tutorial (its plate shares the top slot). W5-FIX-A P1 (friction #4 / F5): dropped, not replayed
+		-- at home: the server wrote zonesSeen at the crossing; the odds reach the player at the next crossing as the repeat banner
+		stats.droppedForTutorial = (stats.droppedForTutorial or 0) + 1
+		return false
+	end
 	-- a big event banner showing in the slot goes first (m5-design 7: one at a time); wait up to 6 s for it, then show
 	if not e._waited and eventStageUp() then
 		task.spawn(function()
@@ -623,6 +629,8 @@ function ZoneCard.snapshot()
 		chips = cur and cur.chips,
 		frame = cur and cur.frame,
 		shown = stats.shown,
+		dropped = stats.droppedForTutorial or 0,
+		ignored = stats.ignored or 0,
 		first = stats.first,
 		repeats = stats.repeats,
 		ignored = stats.ignored,

@@ -180,8 +180,8 @@ elseif ctx.phase == "b" then
 	standIn(4, function() return #Hazards.stats.hits > hits0 end)
 	local dd = Carry.get(p)
 	L.tp(ctx, Vector3.new(206, 0.2 + L.rootY(ctx), 180)) -- the yard, away from every hazard
-	local gone = L.waitFor(function() return Carry.get(p) == nil end, 6.5)
-	L.check(ctx, "not grabbed in 5 s: the fight boss is gone (no carry, not in the profile)", dd and dd.state == "dropped" and gone and #L.prof(ctx).bosses == 0 and #L.prof(ctx).crate == 0)
+	local gone = L.waitFor(function() return Carry.get(p) == nil end, Config.Carry.GRAB_S + 1.5) -- M5 G5: GRAB_S 5 -> 8 (W5-FIX-A); was 6.5 s
+	L.check(ctx, "not grabbed in GRAB_S: the fight boss is gone (no carry, not in the profile)", dd and dd.state == "dropped" and gone and #L.prof(ctx).bosses == 0 and #L.prof(ctx).crate == 0)
 	-- a non-carrier: the small push only
 	clearCarry()
 	task.wait(1.1)

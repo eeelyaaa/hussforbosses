@@ -56,7 +56,25 @@ function Toasts.place()
 	-- the event banner slot (top centre) is reserved: while it holds a banner the toasts drop below it
 	local slot = Hud.eventSlot()
 	local banner = slot ~= nil and #slot:GetChildren() > 0
-	local y = top + (if Hud.fightShowing() then 90 else 0) + (if banner then U.eventBannerH + 6 else 0)
+	-- M5 W5: the fight clock hangs under the fight plate; the toasts drop below it
+	local fo = Hud.fight
+	local clockRoom = 0
+	if fo and type(fo.clockShowing) == "function" and fo.clockShowing() then
+		clockRoom = fo.CLOCK_H + fo.CLOCK_GAP + 4
+	end
+	local y = top + (if Hud.fightShowing() then 90 + clockRoom else 0) + (if banner then U.eventBannerH + 6 else 0)
+	-- M5 G5: the fixed 90 + clock room fell 24 px short of the clock's real bottom (plate 132..164 vs toasts at 140, ScreensFight F11):
+	-- read the drawn clock plate and start below it
+	if clockRoom > 0 and type(fo.parts) == "function" then
+		local okP, parts = pcall(fo.parts)
+		local cp = okP and parts and parts.clock and parts.clock.plate
+		local r0 = Hud.root()
+		if cp and r0 and cp.AbsoluteSize.Y > 0 then
+			local s = Kit.scale()
+			local bottom = (cp.AbsolutePosition.Y + cp.AbsoluteSize.Y - r0.AbsolutePosition.Y) / s
+			y = math.max(y, math.ceil(bottom + 6))
+		end
+	end
 	-- UI look pass: on a narrow phone the slot stack (cells widen to their labels) reaches the centre: slide right to clear it
 	local x = nil
 	local root = Hud.root()
@@ -181,8 +199,16 @@ function Toasts.start(ctx)
 			if typeof(p) ~= "table" then
 				return
 			end
-			if p.state == "loss" and p.reason == nil then
-				Toasts.show(N.ui.toasts.fightLost, "warn")
+			if p.state == "loss" and p.reason == "time" then
+				Toasts.show(N.ui.toasts.timeUp or "", "warn") -- M5 W5: the fight clock ran out (the overlay says TIME!)
+			elseif p.state == "loss" and p.reason == nil then
+				-- M5 W5 (friction F2): in the tutorial a loss with the Power in hand was a missed counter: the T4 line says so, no "Too strong"
+				local okT, T = pcall(function()
+					return require(script.Parent.Parent.Controllers.Tutorial)
+				end)
+				if not (okT and type(T) == "table" and T.active and T.active() and T.enoughPower and T.enoughPower()) then
+					Toasts.show(N.ui.toasts.fightLost, "warn")
+				end
 			elseif p.state == "refused" and (p.reason == "cooldown" or p.reason == "closed" or p.reason == "beaten") then
 				Toasts.reason("cooldown")
 			end

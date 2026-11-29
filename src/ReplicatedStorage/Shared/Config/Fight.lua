@@ -107,6 +107,7 @@ end
 -- [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S] counters (damage x COUNTER_MULT); none by then = a hit (one heart,
 -- an open hold cancelled, busy HIT_BUSY_S). The server resolves at strikeAt + RESOLVE_S. After each attack come
 -- GAP[band] free slots. A free slot with no press by slot open + barEnd + Fight.STALL_SLACK_S becomes an attack at once.
+-- Taps never cost a heart; the clock (Fight.TIME below) bounds a fight.
 -- ================================================================================================================
 Fight.ATTACK = {
 	MODE = "counter", -- "counter" | "dodge" (Ids.ATTACK_MODES; D 1.8 fallback: at strikeAt holding = hit, not holding = dodged)
@@ -137,6 +138,30 @@ Fight.ATTACK = {
 	WATCH_STUDS = 150, -- watchers within this of the boss (as Punch.Burst)
 	HOOK_WINDUP_MIN_S = 0.2, -- HFB_FightWindup is clamped to this range (test-hooks.md)
 	HOOK_WINDUP_MAX_S = 5,
+	-- M5-GD-11 SF1 (requirements/m5-fight-rules-2.md; W5-FIX-A): the counter is judged on the up's RECEIPT time when the claimed lag
+	-- (rx - tr) is more than allow = clamp(ping + PING_ADD_S, FLOOR_S, RESOLVE_S - LATE_GRACE_S), ping = the highest
+	-- player:GetNetworkPing() sampled once a second over the last PING_WINDOW_S (Systems/Punch). The cap (0.35) is computed.
+	LAG = { PING_ADD_S = 0.10, FLOOR_S = 0.20, PING_WINDOW_S = 5 },
+	-- TEAM CALL (orchestrator, 2026-11-29, W5 fix list (2)): a profile's first non-tutorial fights get a longer wind-up so the
+	-- step from the tutorial's 2.0 s is not a cliff. Fight n (1-based, counted per profile through saved flags NewcomerFight1..3,
+	-- enrolled M5 profiles only) adds NEWCOMER_EXTRA_S[n] to the band's wind-up; from fight #NEWCOMER_EXTRA_S + 1 on, nothing.
+	NEWCOMER_EXTRA_S = { 0.40, 0.27, 0.13 },
+}
+
+-- M5-GD-11 (requirements/m5-fight-rules-2.md): every fight has a clock; taps never cost a heart, the clock bounds a fight.
+-- At endsAt (server clock) the boss wins: a loss with reason 'time' (same knockdown, knockback and pad cooldown as any loss).
+-- LIMIT_S = Config.Zones.ROAM.FIGHT_EXTEND_MAX_S, so a fight started before its roamer's end never outlives its hardEnd.
+-- WARN_S: the clock turns yellow and the "Hurry!" line may show; URGENT_S: red, pulsing, a tick each second (client).
+-- TUTORIAL = false: no clock while Systems/Tutorial.fightClockOff answers true (T5 / T6). Edge rule: a release RECEIVED before
+-- endsAt plays out (its beats may still win); no slot opens and no down or up is accepted after endsAt; a strike resolving
+-- after endsAt is dropped. HFB_FightTimeS (Studio) replaces LIMIT_S, clamped HOOK_MIN_S .. HOOK_MAX_S.
+Fight.TIME = {
+	LIMIT_S = 30,
+	WARN_S = 10,
+	URGENT_S = 5,
+	TUTORIAL = false,
+	HOOK_MIN_S = 3,
+	HOOK_MAX_S = 120,
 }
 
 -- The wind-up length for a band and a rebirth count (both sides use this; the tutorial override is applied by the
@@ -146,6 +171,23 @@ function Fight.windupS(bandId: string, rebirths: number?): number
 	local base = A.WINDUP_S[bandId] or A.WINDUP_S.impossible
 	local r = math.clamp(math.floor(tonumber(rebirths) or 0), 0, A.WINDUP_REBIRTH_CAP)
 	return base * (1 + A.WINDUP_REBIRTH * r)
+end
+
+-- SF1: the claimed-lag allowance for a measured ping (seconds). Pure; both sides and the checks use it.
+function Fight.lagAllow(ping: number?): number
+	local A = Fight.ATTACK
+	local p = tonumber(ping) or 0
+	if p ~= p or p < 0 then
+		p = 0
+	end
+	return math.clamp(p + A.LAG.PING_ADD_S, A.LAG.FLOOR_S, A.RESOLVE_S - A.LATE_GRACE_S)
+end
+
+-- Newcomer ramp: the extra wind-up for a profile's n-th non-tutorial fight (n from 1), 0 from the ramp's end on.
+function Fight.newcomerExtra(n: number): number
+	local list = Fight.ATTACK.NEWCOMER_EXTRA_S
+	local i = math.floor(tonumber(n) or 0)
+	return if i >= 1 and i <= #list then list[i] else 0
 end
 
 -- True when a one-huss release in this band costs a heart (ONE_HUSS_HEART_FROM and every band after it).

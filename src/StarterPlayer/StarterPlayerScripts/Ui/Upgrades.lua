@@ -190,6 +190,19 @@ local function affordableAny(): boolean
 	return false
 end
 
+-- M5 W5 (friction F7): the affordable tracks as "track:level" keys. A new key (a track newly within reach, or the next level of a track just
+-- bought) lights the HUD "!" again after it was cleared by opening the screen.
+local function affordableKeys(): { string }
+	local out = {}
+	for _, track in ipairs(order()) do
+		local c = cost(track)
+		if shown(track) and c ~= nil and S.cash >= c then
+			table.insert(out, track .. ":" .. tostring(level(track)))
+		end
+	end
+	return out
+end
+
 local function send(family: string, name: string, payload)
 	if Upgrades._sender then
 		Upgrades._sender(family, name, payload)
@@ -307,7 +320,7 @@ local function refreshTail()
 	refreshHero()
 	local any = affordableAny()
 	S.hudBadge = any
-	Alerts.set("upgradeAffordable", any) -- M5 G9: Config.Alerts.RULES.upgrades says when the badge shows
+	Alerts.members("upgradeAffordable", affordableKeys()) -- M5 G9: Config.Alerts.RULES.upgrades says when the badge shows; W5: the keys re-arm it
 end
 
 local function updateRow(r, animate: boolean?)
@@ -606,10 +619,15 @@ function Upgrades.open()
 	modal.params.width = math.min(SCR.WIDTH, dw - 24)
 	S.scrollY = 0
 	S.fresh = not modal.isOpen()
+	-- M5 G5: build() (run inside modal.open) clears S.fresh after the row stagger, so the open was never reported: the Upgrade funnel's
+	-- Opened never fired and the tutorial's T12 (which needs the server to hear this open, SF3) could never complete. Read it first.
+	local fresh = S.fresh
+	Upgrades.opens = (Upgrades.opens or 0) + 1 -- a seam for the live tutorial probe
+	Upgrades.lastFresh = fresh
 	modal.open(function(body, m)
 		return build(body, m)
 	end)
-	if S.fresh then
+	if fresh then
 		-- AN-1 (applied at M5 G3): the Upgrade funnel's "Opened" (on open only, never on a refresh)
 		task.spawn(pcall, function() Net.get("Profile", "ScreenOpened"):FireServer({ screen = "upgrades" }) end) -- never holds the open
 	end

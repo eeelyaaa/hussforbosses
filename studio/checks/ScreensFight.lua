@@ -17,6 +17,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   F8  look: strict stud audit, no text under 14 px on screen, touch targets, text fit (Kit.textAudit), text never on studs, in the wind-up state
 --   F9  reduced motion: ring at its end size from the start, no plate pop, no counter pop, no beat
 --   F10 guards: junk info, missing fields, a second wind-up, hide during a wind-up raise nothing
+--   F11 the fight clock (M5 W5): none without endsAt; calm / warning at 10 s / urgent at 5 s (ring when reduced) / TIME!; the tick once a second; clear of the
+--       hold bar, the Huss button, its ring, the tag, Run and the event slot; toasts drop below it; the stamp outlives the plate; studs seen, text fits
 -- On-screen mode (leave it up for the main session's look): workspace:SetAttribute("ScreensFightShow", "windup" | "hit" | "lastheart" | "reduced"),
 -- ScreensFightVp = phone | small | tablet | desktop; run the script; clear the attribute and run it again to remove the HUD. It loops: a 2 s wind-up
 -- every 3.5 s on the real server clock, countered on the 1st, 3rd... and hit on the 2nd, 4th...; "lastheart" starts with one heart.
@@ -125,6 +127,7 @@ local function auditTree(tag, tree, touch)
 	check(a.checked > 0 and #a.flat == 0, tag .. ": F8 every surface carries the stud tile (" .. a.studded .. " of " .. a.checked .. ")", a.flat[1])
 	check(#a.weak == 0, tag .. ": F8 every tile is visible", a.weak[1])
 	check(#a.studdedWells == 0, tag .. ": F8 no text well carries studs", a.studdedWells[1])
+	check(#(a.underText or {}) + #(a.layoutSkipped or {}) == 0, tag .. ": F8 no stud tile under any text glyph (" .. (a.underPatched or 0) .. " of " .. (a.underChecked or 0) .. " cleared)", (a.underText or {})[1] or (a.layoutSkipped or {})[1])
 	local au = Kit.audit(tree)
 	check(#au.smallText == 0, tag .. ": F8 no text under 14 px on screen (" .. au.texts .. " looked at)", au.smallText[1] and (au.smallText[1].name .. (" %.1f px"):format(au.smallText[1].px)))
 	if touch then
@@ -405,6 +408,103 @@ local ok, err = pcall(function()
 		check(parts.edge.Visible and parts.edgeBands[1].BackgroundTransparency >= 0.7, tag .. ": F9 reduced: the edge is a soft fade, not a flash", parts.edgeBands[1].BackgroundTransparency)
 		task.wait(0.35)
 		FightOverlay._reduced = false
+
+		-- F11 the fight clock (M5 W5; m5-fight-rules-2.md: a 30 s clock on every fight but the tutorial's) --------------------------
+		do
+			local TIME = Config.Fight.TIME
+			T = T0
+			FightOverlay._now = function() return T end
+			FightOverlay._reduced = false
+			check(parts.clock ~= nil and parts.timeUp ~= nil, tag .. ": F11 the overlay has a clock plate and a TIME! stamp")
+			check(not FightOverlay.clockShowing() and FightOverlay.clockState().state == "off", tag .. ": F11 no endsAt = no clock (the tutorial's fights)")
+			Hud.fight.show({ creatureId = "z1_t1", band = "fair", health = 250, maxHealth = 250, hearts = 3, endsAt = T0 + TIME.LIMIT_S, timeLimitS = TIME.LIMIT_S, clockHint = true })
+			task.wait(0.15)
+			local st = FightOverlay.clockState()
+			check(FightOverlay.clockShowing() and st.state == "calm" and st.secs == TIME.LIMIT_S, tag .. ": F11 calm above " .. TIME.WARN_S .. " s, the whole seconds left", st.state .. " " .. tostring(st.secs))
+			check(parts.clock.plate.BackgroundColor3 == C.plateBlue and parts.clock.text.Text == ((N.ui.fightClock.secs):gsub("{s}", tostring(TIME.LIMIT_S))), tag .. ": F11 calm: plate blue, the skin's word with the number", parts.clock.text.Text)
+			-- never over the hold bar, the Huss button, Run, the ring or the tag: measured with a wind-up on (the widest the bar gets)
+			windup(2)
+			HussButton.update()
+			local clockR = rect(root, parts.clock.plate)
+			local plateR2 = rect(root, parts.plate)
+			local barR2, hussR2, runR2 = rect(root, bar.root), rect(root, hb.face), rect(root, parts.run.root)
+			local ringR = rect(root, hb.ring)
+			local tagR2 = rect(root, hb.letGo)
+			check(not overlap(clockR, barR2) and not overlap(clockR, hussR2) and not overlap(clockR, ringR) and not overlap(clockR, tagR2), tag .. ": F11 the clock is clear of the hold bar, the Huss button, its ring and the LET GO tag", fmt(clockR) .. " bar " .. fmt(barR2) .. " huss " .. fmt(hussR2) .. " ring " .. fmt(ringR))
+			check(not overlap(clockR, runR2), tag .. ": F11 the clock is clear of Run", fmt(clockR) .. " vs " .. fmt(runR2))
+			check(clockR.y0 >= plateR2.y1 - 0.5 and clockR.x0 >= 0 and clockR.x1 <= rootW and clockR.y1 <= rootH, tag .. ": F11 the clock hangs under the fight plate, inside the screen", fmt(clockR) .. " plate " .. fmt(plateR2))
+			local evR = nil
+			do
+				local slot = Hud.eventSlot()
+				evR = slot and #slot:GetChildren() > 0 and rect(root, slot) or nil
+			end
+			check(not evR or not overlap(clockR, evR), tag .. ": F11 the clock is clear of the event banner slot while it holds one")
+			HussButton.windupEnd()
+			-- the toasts drop below the clock
+			local Toasts = require(Ui.Toasts)
+			Toasts.build(root)
+			local tp = Toasts.show("Clock check", "info")
+			task.wait(0.15)
+			local toastR = tp and rect(root, Toasts.instance())
+			check(toastR ~= nil and toastR.y0 >= clockR.y1 - 0.5, tag .. ": F11 a toast sits below the clock", toastR and (fmt(toastR) .. " clock " .. fmt(clockR)))
+			if tp then tp:Destroy() end
+			-- warning at 10 s
+			T = T0 + TIME.LIMIT_S - TIME.WARN_S - 0.5
+			FightOverlay.clockUpdate()
+			check(FightOverlay.clockState().state == "calm", tag .. ": F11 still calm just above " .. TIME.WARN_S .. " s", FightOverlay.clockState().state)
+			T = T0 + TIME.LIMIT_S - TIME.WARN_S
+			FightOverlay.clockUpdate()
+			st = FightOverlay.clockState()
+			check(st.state == "warn" and st.secs == TIME.WARN_S and parts.clock.plate.BackgroundColor3 == C.alarmOrange, tag .. ": F11 warning at " .. TIME.WARN_S .. " s: alarm orange", st.state .. " " .. tostring(st.secs))
+			-- urgent at 5 s: Huss red; motion pops, reduced draws the white ring instead
+			T = T0 + TIME.LIMIT_S - TIME.URGENT_S
+			FightOverlay.clockUpdate()
+			st = FightOverlay.clockState()
+			check(st.state == "urgent" and st.secs == TIME.URGENT_S and parts.clock.plate.BackgroundColor3 == C.hussRed and not st.ring, tag .. ": F11 urgent at " .. TIME.URGENT_S .. " s: Huss red, no ring in motion mode", st.state .. " ring " .. tostring(st.ring))
+			FightOverlay._reduced = true
+			parts.clock.state = "warn" -- repaint under the reduced fallback
+			FightOverlay.clockUpdate()
+			st = FightOverlay.clockState()
+			check(st.state == "urgent" and st.ring and (parts.clock.plate:FindFirstChild("Pop") == nil or parts.clock.plate.Pop.Scale == 1), tag .. ": F11 urgent, reduced motion: a white ring and no pop", tostring(st.ring))
+			FightOverlay._reduced = false
+			-- the tick plays once a second while urgent (Kit.onSound kind tick), nothing before
+			local ticks = 0
+			local offS = Kit.onSound(function(kind) if kind == "tick" then ticks += 1 end end)
+			for i = 1, 4 do
+				T = T0 + TIME.LIMIT_S - TIME.URGENT_S + i
+				FightOverlay.clockUpdate()
+			end
+			offS()
+			check(ticks == 4 or ticks == 3, tag .. ": F11 the tick sounds once a second in the urgent seconds (" .. ticks .. ")", ticks)
+			-- time
+			T = T0 + TIME.LIMIT_S
+			FightOverlay.clockUpdate()
+			st = FightOverlay.clockState()
+			check(st.state == "time" and st.text == N.ui.fightClock.timeUp, tag .. ": F11 at 0 the clock reads TIME!", st.state .. " " .. tostring(st.text))
+			FightOverlay.timeUp()
+			check(FightOverlay.timeUpShowing() and not FightOverlay.clockShowing(), tag .. ": F11 the TIME! stamp shows and the clock plate steps aside")
+			Hud.fight.hide()
+			check(FightOverlay.timeUpShowing() and not FightOverlay.clockShowing(), tag .. ": F11 the stamp outlives the plate (a time loss hides the overlay at once)")
+			local stampR = rect(root, parts.timeUp.plate)
+			check(not overlap(stampR, hussR2) and not overlap(stampR, barR2) and stampR.x0 >= 0 and stampR.x1 <= rootW and stampR.y1 <= rootH, tag .. ": F11 the TIME! stamp is clear of the Huss button and the bar and inside the screen", fmt(stampR))
+			parts.timeUp.plate.Visible = false
+			-- a look at the states: stud audit, text fit, no glyph on a bare stud tile, with the clock plate drawn
+			Hud.fight.show({ creatureId = "z1_t1", band = "fair", health = 250, maxHealth = 250, hearts = 3, endsAt = T0 + TIME.LIMIT_S, timeLimitS = TIME.LIMIT_S })
+			T = T0 + TIME.LIMIT_S - 3
+			FightOverlay.clockUpdate()
+			task.wait(0.2)
+			local aud = Kit.studAudit(parts.group, true)
+			check(#aud.underText == 0 and #aud.layoutSkipped == 0 and #aud.flat == 0 and #aud.weak == 0, tag .. ": F11 clock drawn: surfaces studded and seen, no glyph over a bare stud tile", (aud.underText[1] or aud.layoutSkipped[1] or aud.flat[1] or aud.weak[1]))
+			local fit = Kit.textAudit(parts.group)
+			check(#fit.cut == 0, tag .. ": F11 clock drawn: no string cut", fit.cut[1] and (fit.cut[1].name .. " " .. fit.cut[1].text))
+			local clockSm = Kit.audit(parts.group)
+			check(#clockSm.smallText == 0, tag .. ": F11 clock drawn: no text under 14 px on screen", clockSm.smallText[1] and clockSm.smallText[1].name)
+			Hud.fight.hide()
+			Hud.fight.show({ creatureId = "z1_t0", band = "fair", health = 100, maxHealth = 100, hearts = 3 })
+			check(not FightOverlay.clockShowing(), tag .. ": F11 a fight with no endsAt (the tutorial's) shows no clock")
+			FightOverlay._now = nil
+			T = T0
+		end
 
 		-- F10 guards ---------------------------------------------------------------------------------------------------------------
 		local okG, eG = pcall(function()

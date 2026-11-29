@@ -27,7 +27,27 @@ local shownThisSession = false
 StarterOffer.slams = 0 -- the two cards' slams played (the check reads it)
 local slamNext = false
 
-local function build(body: Frame)
+-- M5 look review M5: the card's title is Montserrat Black caps, type.name, ink, in a white text well on the header (as the Shop's featured
+-- banner), never white outlined text straight on the header's studs. The modal's own title label stays (hidden) so nothing that reads it breaks.
+local function titleWell(m)
+	if not (m and m.header and m.title) then
+		return
+	end
+	local old = m.header:FindFirstChild("TitleWell")
+	if old then
+		old:Destroy()
+	end
+	local word = string.upper(N.ui.starter.title)
+	local w = math.ceil(Kit.measure(word, TY.name, 400).X / (1 - (U.measureSlack or 0.06))) + 24
+	local well = Kit.Well(m.header, { name = "TitleWell", fill = C.white, size = UDim2.fromOffset(w, 28), position = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+	well.ZIndex = m.header.ZIndex + 1
+	local t = Kit.Text(well, { name = "Title", text = word, size = TY.name, color = C.ink, plain = true })
+	t.ZIndex = well.ZIndex + 1
+	m.title.Visible = false
+end
+
+local function build(body: Frame, m)
+	titleWell(m)
 	local W = modal.params.width - 2 * U.panelPad
 	local gap = 8
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
@@ -65,11 +85,19 @@ local function build(body: Frame)
 	nt.ZIndex = 4
 	y += 34 + gap
 
-	local buy = Kit.Button(body, { name = "Buy", text = Hud.fill(N.ui.starter.buy, { n = Shop.price(KEY) or "?" }), fill = C.shopGold, ink = true, textSize = TY.button, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, y) })
-	buy.root.ZIndex = 4
-	buy.onActivated(function()
-		shopCtl().buy(KEY)
-	end)
+	local buy
+	if Shop.owned(KEY) then
+		-- M5 look review M5: OWNED is a tag, never a button (the Shop's green tilted tag with the tick; nothing to press)
+		local tag = Kit.stamp(body, { name = "OwnedTag", text = N.ui.shop.owned, fill = C.cashGreen, height = math.max(30, th - 8), size = TY.button, deg = 3, position = UDim2.new(0.5, 0, 0, y + th / 2), anchor = Vector2.new(0.5, 0.5), still = true })
+		tag.ZIndex = 4
+		buy = { face = tag }
+	else
+		buy = Kit.Button(body, { name = "Buy", text = Hud.fill(N.ui.starter.buy, { n = Shop.price(KEY) or "?" }), fill = C.shopGold, ink = true, textSize = TY.button, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, y) })
+		buy.root.ZIndex = 4
+		buy.onActivated(function()
+			shopCtl().buy(KEY)
+		end)
+	end
 	if slamNext then
 		-- A-2 3.4: the two cards slam in, 0.08 s apart, once as the offer opens (its close button stays full size)
 		slamNext = false
@@ -105,12 +133,18 @@ function StarterOffer.show(_): boolean
 	if not screensClear() then
 		return false
 	end
+	if Hud.tutorialHolds() then
+		return false -- TUT-FIX-2: never over the tutorial (Controllers/Shop keeps asking, without counting the wait)
+	end
+	if shopCtl().owns(KEY) or shopCtl().starterPackGiven() then
+		return false -- TUT-FIX-2: an offer for something owned never opens (the controller's answer, not only the screen's)
+	end
 	shownThisSession = true
 	slamNext = true
 	local root = Hud.root()
 	modal.params.width = math.min(640, (root and root.Size.X.Offset or U.designW) - 24)
-	modal.open(function(body)
-		return build(body)
+	modal.open(function(body, m)
+		return build(body, m)
 	end)
 	return true
 end

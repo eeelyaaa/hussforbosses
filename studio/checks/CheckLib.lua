@@ -45,6 +45,10 @@ function L.begin(name, args)
 	ctx.tag = name .. "/" .. ctx.phase
 	-- M5 G1 (M5-F-1 patch 1): the M2-M4 checks run the legacy fight (no attacks); M5 checks pass fightAttack = true
 	if args.fightAttack ~= true then ctx.hooks.FightAttack = true; workspace:SetAttribute("HFB_FightAttack", false) end
+	-- W5-FIX-A: every check runs the band's wind-ups (no newcomer ramp: HFB_NewcomerFights 3, nothing written to the stand-in's flags)
+	-- unless it passes newcomer = true; and the M2-M4 checks (legacy fight) keep fights with no practical clock (HFB_FightTimeS 120)
+	if args.newcomer ~= true then ctx.hooks.NewcomerFights = true; workspace:SetAttribute("HFB_NewcomerFights", 3) end
+	if args.fightAttack ~= true and args.fightClock ~= true then ctx.hooks.FightTimeS = true; workspace:SetAttribute("HFB_FightTimeS", 120) end
 	table.insert(ctx.conns, LogService.MessageOut:Connect(function(m, t)
 		if m:find("CHECK ", 1, true) == 1 then return end
 		if t == Enum.MessageType.MessageError then

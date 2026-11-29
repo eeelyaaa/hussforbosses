@@ -102,6 +102,13 @@ function Offline.show(summary)
 	if modal.isOpen() then -- the server resends the summary until collected (2, 6, 15 s): leave the open panel alone
 		return
 	end
+	if Hud.tutorialHolds() then
+		-- TUT-FIX-2: never over the tutorial; the newest summary opens once it is done or skipped
+		Hud.afterTutorial("offline", function()
+			Offline.show(summary)
+		end)
+		return
+	end
 	pending = { seconds = summary.seconds, total = summary.total }
 	collecting = false
 	Offline._fresh = true

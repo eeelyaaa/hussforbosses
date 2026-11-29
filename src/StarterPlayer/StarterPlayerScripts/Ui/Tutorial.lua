@@ -43,7 +43,8 @@ local Tutorial = {}
 Tutorial.AUTO_START = false
 
 local T = Config.Funnel.TUT_UI
-local ZI = { DIM = 1, RIM = 3, GHOST = 4, ARROW = 6, PLATE = 8, SKIP = 9, CONFIRM = 20 }
+local RENDER_NAME = "HFB_TutorialOverlay"
+local ZI ={ DIM = 1, RIM = 3, GHOST = 4, ARROW = 6, PLATE = 8, SKIP = 9, CONFIRM = 20 }
 
 local targets: { [string]: () -> any } = {}
 local skipFns: { () -> () } = {}
@@ -169,6 +170,29 @@ local function worldDesc(tv)
 	elseif typeof(tv) == "Instance" and tv:IsA("Model") then
 		local cf, size = tv:GetBoundingBox()
 		pts, centre = corners(cf, size), cf.Position
+	elseif type(tv) == "table" and type(tv.union) == "table" then
+		-- TUT-FIX-2 (look review M4a): several world things as ONE hole (T1: the bag pad + the bag), the union of their projected bounds
+		pts = {}
+		local sum, n = Vector3.zero, 0
+		for _, x in ipairs(tv.union) do
+			local cf, size
+			if typeof(x) == "Instance" and x:IsA("BasePart") then
+				cf, size = x.CFrame, x.Size
+			elseif typeof(x) == "Instance" and x:IsA("Model") then
+				cf, size = x:GetBoundingBox()
+			end
+			if cf then
+				for _, p in ipairs(corners(cf, size)) do
+					table.insert(pts, p)
+				end
+				sum += cf.Position
+				n += 1
+			end
+		end
+		if n == 0 then
+			return nil
+		end
+		centre = sum / n
 	else
 		return nil
 	end
@@ -457,7 +481,25 @@ local function arrowSide(r)
 		top = Kit.safeInsets().top
 	end
 	local room = { above = r.y0 - top, left = r.x0, right = sz.X - r.x1, below = sz.Y - r.y1 }
-	for _, k in ipairs({ "above", "left", "right", "below" }) do
+	-- TUT-FIX-2 (look review M4b): above (pointing down) whenever the hole's top is ARROW_PX + 2 x ARROW_GAP (88) below the plate's
+	-- bottom; else the side FARTHER from the avatar on screen (the arrow never sits on the player), then the other side, then below
+	local plateBottom = if S.plateRect then S.plateRect.y1 else Kit.safeInsets().top
+	if r.y0 - plateBottom >= T.ARROW_PX + 2 * T.ARROW_GAP then
+		return "above"
+	end
+	local order = { "left", "right" }
+	local ch = Players.LocalPlayer and Players.LocalPlayer.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local cam = workspace.CurrentCamera
+	if hrp and cam then
+		local v = cam:WorldToViewportPoint(hrp.Position)
+		local ax = v.X / Kit.scale()
+		if v.Z > 0 and math.abs(ax - r.x0) < math.abs(ax - r.x1) then
+			order = { "right", "left" } -- the avatar is nearer the hole's left edge: the right side is farther
+		end
+	end
+	table.insert(order, "below")
+	for _, k in ipairs(order) do
 		if room[k] >= need then
 			return k
 		end
@@ -631,6 +673,7 @@ function Tutorial.build(parentGui: Instance?, override)
 		local function ring(name: string, color: Color3, px: number)
 			local f = frame(root, name, ZI.RIM)
 			f.BackgroundTransparency = 1
+			f:SetAttribute("TutorialHole", true) -- TUT-FIX-2: a cut-out's edge, never a surface (Kit.studAudit exempts it, StudTile refuses it)
 			local c = Instance.new("UICorner")
 			c.CornerRadius = UDim.new(0, T.CORNER)
 			c.Parent = f
@@ -781,9 +824,21 @@ function Tutorial.build(parentGui: Instance?, override)
 		Tutorial.closeConfirm()
 	end)
 	S.confirm = { dim = cf, keep = keep, yes = yes }
-	S.conns.hb = RunService.Heartbeat:Connect(function(dt)
-		Tutorial._frame(dt)
+	-- TUT-FIX-2: the overlay is drawn right after the camera moves (RenderPriority.Camera + 1), so a hole and the arrow on a projected
+	-- world point are on this frame's picture, not last frame's (G3: the T6 hole was 4.6 px behind the boss; the play look: the T1 arrow
+	-- off the bag pad). Heartbeat only where a render step cannot be bound (edit-mode checks call _frame themselves anyway).
+	local bound = pcall(function()
+		RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, function(dt)
+			Tutorial._frame(dt)
+		end)
 	end)
+	if bound then
+		S.renderBound = true
+	else
+		S.conns.hb = RunService.Heartbeat:Connect(function(dt)
+			Tutorial._frame(dt)
+		end)
+	end
 	return gui
 end
 
@@ -793,6 +848,11 @@ function Tutorial.destroy()
 	end
 	for _, c in pairs(S.conns) do
 		c:Disconnect()
+	end
+	if S.renderBound then
+		pcall(function()
+			RunService:UnbindFromRenderStep(RENDER_NAME)
+		end)
 	end
 	if S.arrow and S.arrow.release then
 		S.arrow.release()
@@ -890,10 +950,26 @@ function Tutorial.show(spec)
 	S.sig = ""
 end
 
+-- M5 W5: true while a screen the player opened is up (Controllers/Tutorial decides); the overlay then draws only its plate.
+function Tutorial.setDimHidden(on: boolean)
+	if not S then
+		return
+	end
+	on = on == true
+	if S.dimHidden ~= on then
+		S.dimHidden = on
+		S.sig = ""
+	end
+end
+function Tutorial.dimHidden(): boolean
+	return S ~= nil and S.dimHidden == true
+end
+
 function Tutorial.hide()
 	if not S then
 		return
 	end
+	S.dimHidden = false
 	S.spec = nil
 	S.targetKey = nil
 	S.holes = {}
@@ -1088,10 +1164,11 @@ local function targetsNow(now: number, dt: number)
 	local spec = S.spec
 	local list = items(spec)
 	local holes, off = {}, nil
-	local readWorld = now - S.worldAt >= T.WORLD_READ_S
-	if readWorld then
-		S.worldAt = now
-	end
+	-- TUT-FIX-2: a world target is projected EVERY frame (eight corners at most: cheap). Reading it every WORLD_READ_S and easing toward
+	-- it left the hole behind a moving camera or boss (G3: T6 4.6 px; the play look's T1 arrow beside the pad). T.WORLD_READ_S and
+	-- T.WORLD_TRACK are no longer used by the overlay.
+	local readWorld = true
+	S.worldAt = now
 	for i, item in ipairs(list) do
 		local tv, name = item, nil
 		if type(item) == "string" then
@@ -1135,8 +1212,6 @@ local function targetsNow(now: number, dt: number)
 		elseif moveA ~= nil and moveA < 1 then
 			local e = 1 - (1 - moveA) ^ 2
 			cur = lerpRect(prev and prev.from or from, h.live, e)
-		elseif h.world and prev then
-			cur = lerpRect(prev.cur, h.live, 1 - math.exp(-dt * T.WORLD_TRACK))
 		else
 			cur = h.live
 		end
@@ -1167,6 +1242,12 @@ function Tutorial._frame(dt: number)
 	if spec.kind == "screen" and spec.dim == 0 then
 		dimT, vigT = 0, 0
 	end
+	-- M5 W5 (friction audit F8): a screen the player opened themselves hides the dim, the vignette, the rims, the arrow and the edge pointer
+	-- until it closes (the plate stays); the dim sat over the screen and its close button, and a hole over a screen read as "opaque"
+	local hidden = S.dimHidden == true
+	if hidden then
+		dimT, vigT = 0, 0
+	end
 	local lv = S.levels
 	if Kit.reduced() then
 		lv.dim, lv.vig = dimT, vigT
@@ -1177,7 +1258,7 @@ function Tutorial._frame(dt: number)
 	end
 	-- repaint only on change
 	local sz = rootSize()
-	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge)) }
+	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge), tostring(hidden)) }
 	for _, h in ipairs(S.holes) do
 		table.insert(parts, string.format("%.1f,%.1f,%.1f,%.1f", h.cur.x0, h.cur.y0, h.cur.x1, h.cur.y1))
 	end
@@ -1197,7 +1278,7 @@ function Tutorial._frame(dt: number)
 		paintVignette(lv.vig)
 		for i, r in ipairs(S.rims) do
 			local h = S.holes[i]
-			if h and spec.kind == "screen" then
+			if h and spec.kind == "screen" and not hidden then
 				local rc = h.cur
 				r.white.Visible, r.ink.Visible = true, true
 				r.white.Position = UDim2.fromOffset(rc.x0, rc.y0)
@@ -1211,14 +1292,14 @@ function Tutorial._frame(dt: number)
 	end
 	layoutPlate()
 	-- the arrow: at the first hole of a screen step
-	local wantArrow = spec.arrow ~= false and spec.kind == "screen" and haveHoles
+	local wantArrow = spec.arrow ~= false and spec.kind == "screen" and haveHoles and not hidden
 	if wantArrow then
 		placeArrow(S.holes[1].cur)
 	else
 		hideArrow()
 	end
 	-- the edge pointer: a target not on screen (world steps and screen steps alike)
-	if off and not haveHoles then
+	if off and not haveHoles and not hidden then
 		placePointer(off.dir)
 	else
 		S.pointer.holder.Visible = false

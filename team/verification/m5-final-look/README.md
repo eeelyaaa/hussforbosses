@@ -1,0 +1,4 @@
+# Orchestrator look after the M5 gate, 2026-11-29 11:48 (sync 173 scripts, syntax 0 bad; fresh in-memory profile; desktop viewport ~840 x 296)
+- tutorial-step1-fixed.jpg: PASS. Dimmed screen, a CLEAR spotlight over the bag and its pad with a white ring, the plate "WALK TO YOUR PUNCHING BAG" with a progress bar, a yellow arrow pointing at the bag, the voxel arrow above it, no other card. HUD: Pets slot shows the pig icon, Rewards the gift.
+- NOT SEEN BY THE ORCHESTRATOR in M5 (checks pass; eyes owed): tutorial steps 2-14, a fight with the wind-up/counter/clock, the zone card, Rewards/Upgrades/Pets/Shop/Rebirth after the fun pass, studs-vs-text at phone sizes, zones 1, 2, 4, 5, 6 after the fill, hazards 2, 4, 5, 6, Bag Brute and the Titan in play, sway, any sound.
+PLACE SAVED to Roblox 11:48.

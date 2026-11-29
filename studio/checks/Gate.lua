@@ -21,6 +21,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --             a document row: `doc:S25|<pass>|<fail>|<why>`) and run: the per-row table S1..S27 with PASS / FAIL / UNVERIFIED and the counts.
 --   summary3  the same for the M3 gate rows G1..G22 (GateData ROWS3; M3-50). HFB_GateOnly = "edit:World,edit:Plots8" limits mode 'edit' to those ids.
 --   summary4  the same for the M4 gate rows F1..F14 (GateData ROWS4; M4-50).
+--   summary5  the same for the M5 gate rows H1..H32 (GateData ROWS5; M5 G5).
 --   cleanup   removes TmpChecks, TmpChecksData, the probes and the stub boss folder, clears EVERY HFB_ attribute and asserts that nothing
 --             of the gate is left in the place. Never leave the gate installed.
 -- Row line: GATE row <call id>|<PASS>|<FAIL>|<failed labels>|<seconds>.
@@ -53,7 +54,11 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- M5 G2 (scripter-g2, 2026-11-29): wave 2
 	"Rewards", "Tutorial", "BagBoss",
 	-- M5 G3 (scripter-g3, 2026-11-29): wave 3
-	"Analytics", "E2EG3" }
+	"Analytics", "E2EG3",
+	-- M5 W5-FIX-A (scripter-w5fixa, 2026-11-29): the fight clock and the newcomer ramp
+	"FightClock",
+	-- M5 G5 (scripter-g5, 2026-11-29): the gate's own end-to-end items
+	"E2EG5" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)
@@ -288,6 +293,8 @@ elseif mode == "summary3" then
 	summary("ROWS3") -- the M3 gate rows G1..G22 (GateData ROWS3)
 elseif mode == "summary4" then
 	summary("ROWS4") -- the M4 gate rows F1..F14 (GateData ROWS4; M4-50)
+elseif mode == "summary5" then
+	summary("ROWS5") -- the M5 gate rows H1..H32 (GateData ROWS5; M5 G5)
 elseif mode == "cleanup" then
 	cleanup()
 else

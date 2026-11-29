@@ -8,6 +8,10 @@
 -- Fight.Watch (nearby, M5-F-1: kinds windup / countered / attack, one per WATCH_GAP_S per boss).
 -- M5-F-1 (P3, m5-design.md 1.2-1.8): the boss's attacks. This module owns the attack schedule and judges releases
 -- against it; Systems/Punch owns holds, busy times and slots and calls the attack API below (section "attacks").
+-- M5-GD-11 (W5-FIX-A, requirements/m5-fight-rules-2.md): every non-tutorial fight has a clock (Config.Fight.TIME, f.endsAt in
+-- Fight.State); Punch's Heartbeat calls Fight.clockTick, and at endsAt the boss wins (loss, reason 'time'). SF1: attackRelease
+-- judges on the receipt when the claimed lag passes Config.Fight.lagAllow(measured ping) (Punch passes it). The newcomer ramp
+-- (the first three non-tutorial fights of an M5 profile) lengthens the wind-up by Config.Fight.ATTACK.NEWCOMER_EXTRA_S.
 -- Other systems: Fight.onStart(fn(player, fight)), Fight.onEnd(fn(player, fight, state)) (M1-11's Carry
 -- listens for state == "win" to put the boss on the player's head).
 local Players = game:GetService("Players")
@@ -44,6 +48,10 @@ export type FightT = {
 	spot: Vector3?, -- where the server stood the player for the fight (M1-26b), sent in Fight.State started
 	bossPos: Vector3?, -- where the boss stood (froze) for this fight (contract E), sent in Fight.State started
 	attack: AttackState?, -- M5-F-1: nil = no attacks (HFB_FightAttack false: the M3/M4 rules)
+	endsAt: number?, -- M5-GD-11: the fight clock's end (server time); nil = no clock (the tutorial fight)
+	timeLimitS: number?, -- the limit it was started with (Config.Fight.TIME.LIMIT_S or HFB_FightTimeS)
+	clockHint: boolean?, -- the profile's first clocked fight (the client's "Hurry!" line at WARN_S shows only then)
+	newcomer: number?, -- the newcomer ramp's fight number (1..3) when its extra wind-up applies, else nil
 }
 
 -- M5-F-1: one attack (Fight.Attack). Times on the server clock.
@@ -94,6 +102,11 @@ Fight.stats = {
 	-- M5-F-1: attacks by outcome (pinned = an early release on a pinned attack; future = a stamp in the window received
 	-- before it opened; stall = attacks opened by a stall)
 	attacks = { windup = 0, countered = 0, hit = 0, moved = 0, dodged = 0, pinned = 0, future = 0, stall = 0 },
+	-- M5-GD-11 / SF1 (W5-FIX-A): fights ended by state ('win' | 'loss' | 'run') and 'time' (a loss on the clock); lagJudged = counters
+	-- judged on the receipt because the claimed lag passed the measured allowance (rx - tr > allow)
+	ended = { win = 0, loss = 0, run = 0, time = 0 } :: { [string]: number },
+	lagJudged = 0,
+	droppedAfterTime = 0, -- strikes and slots refused because the clock had run out
 }
 local function logEvent(e: any)
 	table.insert(Fight.stats.log, e)
@@ -137,6 +150,14 @@ local function statePayload(f: FightT, state: string, reason: string?): any
 		-- M5-F-1 (contract section 1): started carries the attack mode and this fight's wind-up (nil = no attacks)
 		attackMode = if state == "started" and f.attack then f.attack.mode else nil,
 		windupS = if state == "started" and f.attack then f.attack.windupS else nil,
+		-- M5-GD-11 (W5-FIX-A): the fight clock, on every state of a fight (nil = no clock: the tutorial fight).
+		-- endsAt = server time (GetServerTimeNow) the boss wins at; timeLimitS = the limit; timeLeft = seconds left when sent;
+		-- clockHint (started only) = the profile's first clocked fight. A time loss is state 'loss', reason 'time'.
+		endsAt = f.endsAt,
+		timeLimitS = f.timeLimitS,
+		timeLeft = if f.endsAt then math.max(0, (f.endsAt :: number) - workspace:GetServerTimeNow()) else nil,
+		clockHint = if state == "started" and f.clockHint then true else nil,
+		newcomer = if state == "started" then f.newcomer else nil,
 	}
 end
 
@@ -252,7 +273,13 @@ local function finish(player: Player, f: FightT, state: string, reason: string?)
 	if fights[player] == f then
 		fights[player] = nil
 	end
-	logEvent({ kind = state, fightId = f.fightId, health = f.health, hearts = f.hearts, at = workspace:GetServerTimeNow() })
+	;(f :: any).endReason = reason -- W5-FIX-A: onEnd listeners (Analytics' FightEnd) read 'time' here
+	local E = Fight.stats.ended
+	E[state] = (E[state] or 0) + 1
+	if reason == "time" then
+		E.time += 1
+	end
+	logEvent({ kind = state, reason = reason, fightId = f.fightId, health = f.health, hearts = f.hearts, at = workspace:GetServerTimeNow() })
 	if player.Parent == Players then
 		Net.get("Fight", "State"):FireClient(player, statePayload(f, state, reason))
 	end
@@ -394,12 +421,27 @@ end
 -- (Fight.stallAttack: wind-up at now + STALL_LEAD_S). Taps never cost a heart; only strikes do.
 
 local tutorialMod: any = nil
-local function tutorialWindup(player: Player): number?
+local function loadTutorial(): any
 	if tutorialMod == nil then
-		-- lazy: Systems/Tutorial (T-1) may come to require this module
+		-- lazy: Systems/Tutorial (T-1) requires this module
 		local ok, m = pcall(require, script.Parent:FindFirstChild("Tutorial") :: any)
 		tutorialMod = if ok and type(m) == "table" then m else false
 	end
+	return tutorialMod
+end
+
+-- M5-GD-11: true while the tutorial's fight steps run (Tutorial.fightClockOff): no clock, no newcomer ramp, not counted.
+local function tutorialFight(player: Player): boolean
+	local m = loadTutorial()
+	if not m or type(m.fightClockOff) ~= "function" then
+		return false
+	end
+	local ok, v = pcall(m.fightClockOff, player)
+	return ok and v == true
+end
+
+local function tutorialWindup(player: Player): number?
+	loadTutorial()
 	if not tutorialMod or type(tutorialMod.windupOverride) ~= "function" then
 		return nil
 	end
@@ -420,8 +462,65 @@ local function windupFor(player: Player, A: AttackState): number
 	return tutorialWindup(player) or A.windupS
 end
 
+-- ---------------------------------------------------------------- the newcomer ramp (orchestrator TEAM CALL, W5 list (2))
+-- A profile's first #NEWCOMER_EXTRA_S non-tutorial fights add NEWCOMER_EXTRA_S[n] to the band's wind-up. Counted at the fight
+-- start in the saved flags NewcomerFight1..N (flags: an existing saved key of `name = true`, so no schema change), only for a
+-- profile enrolled in the M5 onboarding (Funnel.enrolled: a save from before M5 has fought before and never gets it).
+-- HFB_NewcomerFights (Studio, 0..N) replaces the saved count and writes nothing.
+local NEWCOMER_FLAG = "NewcomerFight"
+local function newcomerFight(player: Player): number?
+	local list = Config.Fight.ATTACK.NEWCOMER_EXTRA_S
+	local N = #list
+	local hook = TestHooks.get("NewcomerFights")
+	if typeof(hook) == "number" and hook == hook then
+		local done = math.clamp(math.floor(hook), 0, N)
+		return if done < N then done + 1 else nil
+	end
+	local p = Session.get(player)
+	if not p or type(p.flags) ~= "table" or not Funnel.enrolled(player) then
+		return nil
+	end
+	local done = 0
+	for i = 1, N do
+		if p.flags[NEWCOMER_FLAG .. i] == true then
+			done = i
+		end
+	end
+	if done >= N then
+		return nil
+	end
+	local n = done + 1
+	Session.mutate(player, function(q: any)
+		q.flags[NEWCOMER_FLAG .. n] = true
+	end)
+	return n
+end
+
+-- M5-GD-11: the profile's first clocked fight (the client's "Hurry!" line); saved flag FightClockSeen.
+local function firstClock(player: Player): boolean
+	local p = Session.get(player)
+	if not p or type(p.flags) ~= "table" or p.flags.FightClockSeen == true then
+		return false
+	end
+	Session.mutate(player, function(q: any)
+		q.flags.FightClockSeen = true
+	end)
+	return true
+end
+
+-- The clock limit for a fight starting now (HFB_FightTimeS, else Config.Fight.TIME.LIMIT_S).
+function Fight.timeLimit(): number
+	local T = Config.Fight.TIME
+	local h = TestHooks.get("FightTimeS")
+	if typeof(h) == "number" and h == h then
+		return math.clamp(h, T.HOOK_MIN_S, T.HOOK_MAX_S)
+	end
+	return T.LIMIT_S
+end
+
 -- The attack state for a fight starting now, or nil when attacks are off (HFB_FightAttack false, Studio only).
-local function newAttackState(player: Player, band: string): AttackState?
+-- extra = the newcomer ramp's seconds on top of the band's wind-up (0 = none).
+local function newAttackState(player: Player, band: string, extra: number?): AttackState?
 	if TestHooks.get("FightAttack") == false then
 		return nil
 	end
@@ -430,7 +529,7 @@ local function newAttackState(player: Player, band: string): AttackState?
 	local rebirths = if p and typeof(p.rebirths) == "number" then p.rebirths else 0
 	return {
 		mode = if K.MODE == "dodge" then "dodge" else "counter",
-		windupS = Config.Fight.windupS(band, rebirths),
+		windupS = Config.Fight.windupS(band, rebirths) + (extra or 0),
 		gap = K.GAP[band] or 1,
 		seq = 0,
 		free = 0,
@@ -512,6 +611,10 @@ function Fight.attackSlot(player: Player, openAt: number): boolean
 	if not f or not A or A.cur then
 		return false
 	end
+	if f.endsAt and openAt >= (f.endsAt :: number) then
+		Fight.stats.droppedAfterTime += 1 -- M5-GD-11: no slot opens after the clock's end
+		return false
+	end
 	if A.free > 0 then
 		A.free -= 1
 		return false
@@ -530,6 +633,10 @@ function Fight.stallAttack(player: Player, now: number): boolean
 	if not f or not A or A.cur then
 		return false
 	end
+	if f.endsAt and now >= (f.endsAt :: number) then
+		Fight.stats.droppedAfterTime += 1
+		return false
+	end
 	A.free = 0
 	A.first = false
 	Fight.stats.attacks.stall += 1
@@ -540,11 +647,19 @@ end
 -- Punch.land: a fight hold closed with a punch. tr = the judged release time (see above), rx = the up's receipt,
 -- startAt / startRx = the hold's start on each clock, expiry = the server ended it (never a counter, never a move).
 -- Returns true when this release counters the current attack (its damage x COUNTER_MULT).
-function Fight.attackRelease(player: Player, tr: number, rx: number, startAt: number, startRx: number, expiry: boolean): boolean
+-- allow (SF1, M5-GD-11): the claimed lag the server believes, Config.Fight.lagAllow(measured ping); when rx - tr is more than
+-- that, the counter is judged on rx (the receipt), so a steady forged lag cannot pull a late release into the window. nil = the
+-- floor (FLOOR_S), the strictest honest value.
+function Fight.attackRelease(player: Player, tr: number, rx: number, startAt: number, startRx: number, expiry: boolean, allow: number?): boolean
 	local f = Fight.get(player)
 	local A = f and f.attack
 	if not f or not A then
 		return false
+	end
+	local lim = if typeof(allow) == "number" and allow == allow then allow else Config.Fight.lagAllow(0)
+	if not expiry and rx - tr > lim then
+		Fight.stats.lagJudged += 1
+		tr = rx
 	end
 	A.lastClose = { startAt = math.min(startAt, startRx), tr = if expiry then rx else tr } -- an expiry was held until rx
 	local a = A.cur
@@ -603,6 +718,11 @@ function Fight.attackTick(player: Player, now: number, holdStart: number?): (str
 	if a.state ~= "windup" or now < a.strikeAt + K.RESOLVE_S then
 		return nil, nil
 	end
+	if f.endsAt and now >= (f.endsAt :: number) then
+		-- M5-GD-11: a strike resolving after the clock's end is dropped (the time loss comes first): no heart
+		Fight.stats.droppedAfterTime += 1
+		return nil, nil
+	end
 	A.cur = nil
 	A.moves = 0
 	A.free = A.gap
@@ -632,6 +752,23 @@ function Fight.strike(player: Player, a: Attack)
 	sendAttack(player, f, a)
 	watch(player, f, "attack")
 	Fight.miss(player, "hit")
+end
+-- ================================================================ M5-GD-11: the fight clock (requirements/m5-fight-rules-2.md)
+-- True when the player's running fight is past its clock (a down or up received now is refused 'over' by Punch).
+function Fight.timeUp(player: Player, now: number): boolean
+	local f = Fight.get(player)
+	return f ~= nil and f.endsAt ~= nil and now >= (f.endsAt :: number)
+end
+
+-- Punch's Heartbeat: at now >= endsAt with no burst of this fight still landing (inFlight), the boss wins: loss 'time'.
+-- A burst received before endsAt plays out first (at most a burst's length, 0.61 s) and may still win. Returns true when it ended.
+function Fight.clockTick(player: Player, now: number, inFlight: boolean?): boolean
+	local f = Fight.get(player)
+	if not f or not f.endsAt or now < (f.endsAt :: number) or inFlight then
+		return false
+	end
+	finish(player, f, "loss", "time")
+	return true
 end
 -- ================================================================ end of attacks
 
@@ -830,7 +967,16 @@ local function beginRoamer(player: Player, id: string): FightT?
 	}
 	;(f :: any).roamerId = id
 	;(f :: any).variant = info.variant
-	f.attack = newAttackState(player, band.id) -- M5-F-1 (Systems/Punch opens the first slot from Fight.onStart)
+	-- M5-GD-11 + the newcomer ramp: the tutorial's fight (T5 / T6) has no clock, no ramp and is not counted
+	local inTutorial = tutorialFight(player)
+	local nc = if inTutorial then nil else newcomerFight(player)
+	f.newcomer = nc
+	f.attack = newAttackState(player, band.id, if nc then Config.Fight.newcomerExtra(nc) else 0) -- M5-F-1 (Systems/Punch opens the first slot from Fight.onStart)
+	if not inTutorial or Config.Fight.TIME.TUTORIAL == true then
+		f.timeLimitS = Fight.timeLimit()
+		f.endsAt = f.startedAt + (f.timeLimitS :: number)
+		f.clockHint = firstClock(player)
+	end
 	fights[player] = f
 	freeze(player)
 	-- the roamer stops for everyone (D 2.3) where the server has it now; the spot is built around that point

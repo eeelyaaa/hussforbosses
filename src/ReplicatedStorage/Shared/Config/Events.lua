@@ -27,6 +27,9 @@ Events.TITAN = {
 
 -- 6.2 Rare Rush.
 Events.RUSH = {
+	-- TEAM CALL (orchestrator, 2026-11-29, W5 list (1); Q-M5-10, friction F11): a server's FIRST Rare Rush starts this long after
+	-- the first player's arrival (no jitter), so a 15-20 minute first session sees one; then EVERY_S +/- JITTER_S start to start
+	FIRST_S = 5 * 60,
 	EVERY_S = 20 * 60, -- every 20 minutes ...
 	JITTER_S = 5 * 60, -- ... +/- 5, random
 	LIFE_S = 3 * 60, -- for 3 minutes, in one random zone at least one present player has beaten a boss in

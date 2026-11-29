@@ -25,10 +25,20 @@ check(("plots %d, hazards %d, rolling pads %d set Atomic"):format(np, nh, npad),
 local sky = workspace:FindFirstChild("Skyline")
 if sky and sky:IsA("Model") then sky.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end
 check("Skyline (when built) is Persistent", sky == nil or sky.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)
+-- W5-FIX-A (PERF-2, the G3 open row "hub 6,516 > 6,000 at radius 512"): the zone Regions are NONATOMIC. The docs (Instance
+-- streaming, read 2026-11-29): an Atomic model streams in whole "when a descendant BasePart is eligible", so zone 3's Region
+-- (gate at Z 636, 506 studs from the hub centre) arrived whole (~700 parts) inside the 512 radius, every wall 200 studs further
+-- on included. Nonatomic, each Region part streams on its own distance: inside the hub nothing within 512 changes (zones 1-2 and
+-- zone 3's gate are still there); what is past 512 down the lane stops loading. No client code reads a Region (repo scan). The
+-- radius stays 512. Plots, hazards, pads stay Atomic, the skyline and bosses Persistent.
 local nreg = 0
 local zs = workspace:FindFirstChild("Zones")
-if zs then for _, z in ipairs(zs:GetChildren()) do local r = z:FindFirstChild("Region") if r and r:IsA("Model") then r.ModelStreamingMode = Enum.ModelStreamingMode.Atomic nreg += 1 end end end
-check(("%d zone Regions Atomic"):format(nreg), nreg == 6)
+if zs then for _, z in ipairs(zs:GetChildren()) do local r = z:FindFirstChild("Region") if r and r:IsA("Model") then r.ModelStreamingMode = Enum.ModelStreamingMode.Nonatomic nreg += 1 end end end
+check(("%d zone Regions Nonatomic (W5-FIX-A)"):format(nreg), nreg == 6)
+-- ... and the client lets go of what it walked past: Opportunistic streams regions beyond StreamingTargetRadius out without memory
+-- pressure (docs; G3 saw 8,775 parts still loaded in zone 3 after walking there, Studio PC never streamed out under LowMemory)
+local okSO = pcall(function() workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic end)
+check("StreamOutBehavior Opportunistic (W5-FIX-A)", okSO and workspace.StreamOutBehavior == Enum.StreamOutBehavior.Opportunistic)
 local bad = 0
 for _, m in ipairs(workspace:GetDescendants()) do
 	if m:IsA("Model") and m.Name:match("^Boss_z%d_t%d$") and m.ModelStreamingMode ~= Enum.ModelStreamingMode.Persistent and not m:IsDescendantOf(workspace.ReviewLine) then bad += 1 end
@@ -37,6 +47,10 @@ check("every Boss_* model outside the review line is Persistent", bad == 0)
 -- M5 PERF-1 (scripter-g3, 2026-11-29; m5-plan "Streaming radius": 1,024 now, 512 if loaded parts at the hub pass 6,000): measured at
 -- 1,024 on the phone profile, the client held 7,980 parts at the hub centre and 8,780 in every zone (the whole world). The skyline and
 -- the boss models stay Persistent; the zone Regions are Atomic (a zone arrives whole). Pop-in at the gates is an on-screen look.
-workspace.StreamingTargetRadius = 512
-check("StreamingTargetRadius 512 (PERF-1; loaded parts at the hub passed 6,000 at 1,024)", workspace.StreamingTargetRadius == 512)
+-- M5 G5 (TEAM CALL M5-G5-2, W5-FIX-A's named lever): measured at 512 with Nonatomic Regions + Opportunistic, the hub centre held 6,119
+-- and the hub gate 6,336 (budget 6,000); at every gate the next zone was already whole (no pop-in). Radius 448: zone 3 leaves the
+-- hub centre's reach and only its first studs stay in the gate's; a zone (200 long) still loads whole before its gate is reached.
+workspace.StreamingTargetRadius = 448
+if workspace.StreamingMinRadius > 448 then workspace.StreamingMinRadius = 64 end
+check("StreamingTargetRadius 448 (M5 G5: hub 6,119 / hub gate 6,336 > 6,000 at 512)", workspace.StreamingTargetRadius == 448)
 print(("SetStreamingModes: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

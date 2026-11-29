@@ -43,7 +43,7 @@ for n = 1, 6 do
 	local R = Zones and Zones:FindFirstChild("Z" .. n) and Zones["Z" .. n]:FindFirstChild("Region")
 	local g = gateZ(n)
 	local box = R and R:FindFirstChild("RoamArea")
-	local ok = R ~= nil and box ~= nil and R.ModelStreamingMode == Enum.ModelStreamingMode.Atomic and R:GetAttribute("ZoneId") == n
+	local ok = R ~= nil and box ~= nil and R.ModelStreamingMode == Enum.ModelStreamingMode.Nonatomic and R:GetAttribute("ZoneId") == n -- W5-FIX-A (PERF-2): Nonatomic
 	if ok then
 		ok = near(box.Size.X, 2 * REG.ROAM_HALF_WIDTH) and near(box.Size.Z, REG.ROAM_ALONG_MAX - REG.ROAM_ALONG_MIN)
 			and near(box.Position.Z - box.Size.Z / 2 - g, REG.ROAM_ALONG_MIN) and near(box.Position.Z + box.Size.Z / 2 - g, REG.ROAM_ALONG_MAX)
@@ -55,7 +55,7 @@ for n = 1, 6 do
 		local lb, rb = l and l:FindFirstChild("Body_1"), r and r:FindFirstChild("Body_1")
 		ok = ok and lb ~= nil and rb ~= nil and near(lb.Position.X + lb.Size.X / 2, CX - REG.ROOM_WIDTH / 2) and near(rb.Position.X - rb.Size.X / 2, CX + REG.ROOM_WIDTH / 2)
 	end
-	check(("G5 zone %d region = Config (Atomic, roam box %g x %g at along %d..%d, room inner faces X %g / %g)"):format(n, 2 * REG.ROAM_HALF_WIDTH, REG.ROAM_ALONG_MAX - REG.ROAM_ALONG_MIN, REG.ROAM_ALONG_MIN, REG.ROAM_ALONG_MAX, CX - REG.ROOM_WIDTH / 2, CX + REG.ROOM_WIDTH / 2), ok)
+	check(("G5 zone %d region = Config (Nonatomic, roam box %g x %g at along %d..%d, room inner faces X %g / %g)"):format(n, 2 * REG.ROAM_HALF_WIDTH, REG.ROAM_ALONG_MAX - REG.ROAM_ALONG_MIN, REG.ROAM_ALONG_MIN, REG.ROAM_ALONG_MAX, CX - REG.ROOM_WIDTH / 2, CX + REG.ROOM_WIDTH / 2), ok)
 end
 do
 	local gates, signs = 0, 0

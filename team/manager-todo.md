@@ -149,3 +149,6 @@ The Studio importer puts meshes under your user account (ixClassic) even with "H
 - The Referral Rewards banner (Creator Hub > Engagement) stays yours, after one day live. Text the code really does:
   "Invite a friend: when they join for the first time and place their first boss, you get 10 minutes of income (at least
   $1,000) and 2x Cash for 15 minutes; they get $500 and 2x Power for 15 minutes. Up to 5 friends a day."
+
+## Q-M5-10 First event timing (orchestrator, 2026-11-29; from audits/m5-friction.md)
+In a 15-20 minute first session no event happens (first Titan >= 15 min; Rare Rush every 20 min). TEAM CALL default going in: a new player's server-wide schedule is unchanged, but the FIRST Rare Rush of a server starts 5 minutes after the first player joins, so a first session sees one. Say if you'd rather keep events rarer.

@@ -574,7 +574,8 @@ local function onFightStart(player: Player, f: any)
 end
 
 local function onFightEnd(player: Player, f: any, state: string)
-	local result = if state == "win" then "win" elseif state == "run" then "run" else "loss"
+	-- W5-FIX-A P4: a loss on the fight clock reports 'time' (f.endReason is set in Fight.finish before the listeners run)
+	local result = if state == "win" then "win" elseif state == "run" then "run" elseif f.endReason == "time" then "time" else "loss"
 	local seconds = math.max(0, workspace:GetServerTimeNow() - (f.startedAt or workspace:GetServerTimeNow()))
 	local counters = f.counters or 0
 	local attacks = if f.attack then (f.attack.seq or 0) else 0

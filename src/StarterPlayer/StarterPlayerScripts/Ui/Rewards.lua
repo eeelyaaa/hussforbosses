@@ -888,7 +888,16 @@ function Rewards.onState(s)
 	Rewards.refresh()
 	-- once a UTC day the screen opens by itself, when nothing else is in the way (the server already checked the fight / carry / prompt guard)
 	if s.autoOpen == true and not Rewards.isOpen() and not Hud.fightShowing() and not Kit.celebrateActive() then
-		Rewards.open()
+		if Hud.tutorialHolds() then
+			-- TUT-FIX-2: never over the tutorial (the server holds the daily pop-up too); opens once it is done, if still closed
+			Hud.afterTutorial("rewards", function()
+				if not Rewards.isOpen() then
+					Rewards.open()
+				end
+			end)
+		else
+			Rewards.open()
+		end
 	end
 end
 

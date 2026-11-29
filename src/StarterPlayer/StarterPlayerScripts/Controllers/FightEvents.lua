@@ -21,15 +21,28 @@
 --   'moved'     the player released before the wind-up: this attack moved to the next slot (clear the telegraph)
 --   'ended'     the fight ended (any result): clear every telegraph
 -- Reduced motion and the shake setting are the listeners' business (Feel's options), not this hub's.
+--
+-- W5-FIX-A: the FIGHT CLOCK (M5-GD-11, requirements/m5-fight-rules-2.md; emitted by Controllers/Fight from Fight.State, on the
+-- server clock; team/verification/m5-w5-fix-a.md section 0 is the gui / audio interface). Clock info:
+--   { fightId, endsAt (server time), limitS, timeLeft (seconds left now), secondsLeft (whole seconds, ceil), clockHint (the profile's
+--     first clocked fight: show the "Hurry!" line at timeWarn only then) }
+--   'timeWarn'    once, when timeLeft reaches Config.Fight.TIME.WARN_S (10): the clock turns yellow
+--   'timeUrgent'  at URGENT_S (5) left and then once each whole second (secondsLeft 5, 4, 3, 2, 1): red, pulsing, a tick each
+--   'timeUp'      the fight was lost on the clock (Fight.State loss, reason 'time'), just before 'ended'
+--   FightEvents.clock() -> clock info? (the running fight's clock, nil when it has none: the tutorial fight, or no fight)
+-- The tutorial's fights (T5 / T6) have no clock: none of the three fires and clock() is nil.
 local FightEvents = {}
 
-FightEvents.NAMES = { "windup", "countered", "hit", "moved", "ended" }
+FightEvents.NAMES = { "windup", "countered", "hit", "moved", "ended", "timeWarn", "timeUrgent", "timeUp" }
+-- the events that end the current attack's telegraph (the clock events never touch it)
+local CLEARS = { countered = true, hit = true, moved = true, ended = true }
 
 local listeners: { [string]: { (any) -> () } } = {}
 for _, n in ipairs(FightEvents.NAMES) do
 	listeners[n] = {}
 end
 local currentInfo: any = nil
+local clockInfo: any = nil -- W5-FIX-A: the running fight's clock (Controllers/Fight sets it)
 
 function FightEvents.on(name: string, fn: (any) -> ()): () -> ()
 	local list = listeners[name]
@@ -48,8 +61,11 @@ function FightEvents.emit(name: string, info: any)
 	assert(list, "FightEvents.emit: unknown event " .. tostring(name))
 	if name == "windup" then
 		currentInfo = info
-	elseif currentInfo ~= nil and (name ~= "windup") then
+	elseif currentInfo ~= nil and CLEARS[name] then
 		currentInfo = nil
+	end
+	if name == "ended" then
+		clockInfo = nil
 	end
 	for _, fn in ipairs(table.clone(list)) do
 		task.spawn(fn, info)
@@ -58,6 +74,23 @@ end
 
 function FightEvents.current(): any?
 	return currentInfo
+end
+
+-- W5-FIX-A: the running fight's clock, with timeLeft / secondsLeft computed now (nil: no clock).
+function FightEvents.clock(): any?
+	local c = clockInfo
+	if not c then
+		return nil
+	end
+	local out = table.clone(c)
+	out.timeLeft = math.max(0, (tonumber(c.endsAt) or 0) - workspace:GetServerTimeNow())
+	out.secondsLeft = math.ceil(out.timeLeft - 1e-6)
+	return out
+end
+
+-- Controllers/Fight only: the clock of the fight that just started (nil for none).
+function FightEvents.setClock(info: any?)
+	clockInfo = info
 end
 
 function FightEvents.untilStrike(info: any): number

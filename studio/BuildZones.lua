@@ -11,7 +11,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- Run order: BuildSlice (hub, plots, Zones.Z1, Hazard_Log, pads) -> BuildStrip -> BuildHazards -> BuildZones (this; re-runnable, replaces the
 -- strip's Ground / Lane / LaneExt / StartLine and its own Region models; leaves Hazard_n and the pad Models alone) -> SetupBosses.
 --   require(game.ServerStorage.DevSync:Clone()).run("BuildZones.lua")
--- Per zone: Workspace.Zones.Z<n>.Region (Model, ModelStreamingMode Atomic) with Dirt, Floor, Lane, Walls, Gate, Shoulder, Props, Landmark,
+-- Per zone: Workspace.Zones.Z<n>.Region (Model, ModelStreamingMode Nonatomic since W5-FIX-A) with Dirt, Floor, Lane, Walls, Gate, Shoulder, Props, Landmark,
 -- Mountains, Guards and the invisible HFB_RoamArea box (attribute Zone). Colours: Skins/brickbrawl/Tokens.lua zone block only.
 local CollectionService = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
@@ -134,7 +134,7 @@ local function build(n)
 	local R = Instance.new("Model")
 	R.Name = "Region"
 	R:SetAttribute("ZoneId", n)
-	R.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	R.ModelStreamingMode = Enum.ModelStreamingMode.Nonatomic -- W5-FIX-A (PERF-2): parts stream by their own distance (SetStreamingModes)
 	R.Parent = ZF
 	local Floor, Mound, LaneF, Walls = folder(R, "Floor"), folder(R, "Mountains"), folder(R, "Lane"), folder(R, "Walls")
 	local Shoulder, Props, LandF, Guards = folder(R, "Shoulder"), folder(R, "Props"), folder(R, "Landmark"), folder(R, "Guards")

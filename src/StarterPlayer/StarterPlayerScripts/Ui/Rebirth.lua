@@ -264,10 +264,11 @@ function Rebirth.open()
 	end
 	modal.params.titleText = Hud.fill(N.ui.rebirth.title, { n = math.min(S.rebirths + 1, #required()) })
 	Rebirth._fresh = not modal.isOpen()
+	local fresh = Rebirth._fresh -- M5 G5: build() clears _fresh inside modal.open, so the Rebirth funnel's Opened never fired
 	modal.open(function(body)
 		return (build(body))
 	end)
-	if Rebirth._fresh then
+	if fresh then
 		-- AN-1 (applied at M5 G3): the Rebirth funnel's "Opened" (on open only)
 		task.spawn(pcall, function() Net.get("Profile", "ScreenOpened"):FireServer({ screen = "rebirth" }) end) -- never holds the open
 	end

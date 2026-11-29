@@ -27,6 +27,8 @@ override(F, "KNOCKDOWN_S", 0.1)
 L.passesOff(ctx)
 L.hook(ctx, "PadFastBack", 0)
 L.hook(ctx, "FightAttack", true)
+L.hook(ctx, "NewcomerFights", 3) -- W5-FIX-A: the band wind-ups, no newcomer ramp
+L.hook(ctx, "FightTimeS", 120) -- W5-FIX-A: a long clock (the rows count counters, not wins)
 
 local BP = (L.Roam.get(L.BOSS) and L.Roam.get(L.BOSS).power) or 25
 local RATIO = { easy = 0.4, fair = 0.9, hard = 1.25, veryHard = 1.8, brutal = 2.5, impossible = 4 } -- boss / player
@@ -92,6 +94,8 @@ for cond in conds:gmatch("[^,]+") do
 		L.hook(ctx, "FrameCap", tonumber(fps) < 60 and tonumber(fps) or nil)
 		local lg = tonumber(lag)
 		L.hook(ctx, "SendLag", lg > 0 and ("%d,%d"):format(math.max(0, lg - 50), lg + 50) or nil)
+		-- W5-FIX-A (SF1): Studio's SendLag is invisible to GetNetworkPing; an honest phone is measured near its release-edge lag
+		L.hook(ctx, "PingOverride", lg > 0 and (lg + 50) / 1000 or nil)
 		task.wait(0.5)
 		local total = 0
 		for _, b in ipairs(F.BANDS) do total += runBand(cond, b.id) end
@@ -100,7 +104,7 @@ for cond in conds:gmatch("[^,]+") do
 		L.check(ctx, "condition parses: " .. cond, false)
 	end
 end
-for _, k in ipairs({ "AutoRelease", "AutoMix", "FrameCap", "SendLag" }) do workspace:SetAttribute("HFB_" .. k, nil) end
+for _, k in ipairs({ "AutoRelease", "AutoMix", "FrameCap", "SendLag", "PingOverride", "NewcomerFights", "FightTimeS" }) do workspace:SetAttribute("HFB_" .. k, nil) end
 task.wait(0.3)
 setPower(power0)
 for i = #restore, 1, -1 do local r = restore[i]; r[1][r[2]] = r[3] end

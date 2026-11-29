@@ -78,7 +78,7 @@ Tutorial.REQUEST_TRIES = 10
 -- stands still moves on POWER_GOAL_WALK_CAP_S after the goal was met (T4 has no arrow to the gate, so it never sticks).
 Tutorial.POWER_GOAL_MIN_S = 1.5
 Tutorial.POWER_GOAL_WALK_STUDS = 8
-Tutorial.POWER_GOAL_WALK_CAP_S = 6
+Tutorial.POWER_GOAL_WALK_CAP_S = 2 -- W5-FIX-A (friction #3, F4): 6 -> 2, the 1.5 s minimum above still shows the goal
 
 -- M5 G3 (TEAM CALL M5-G3-b): the first fight teaches the counter. While the tutorial is at T5 / T6 and no counter has
 -- landed in the fight, a non-counter beat cannot take the boss below this share of its health; the counter's release

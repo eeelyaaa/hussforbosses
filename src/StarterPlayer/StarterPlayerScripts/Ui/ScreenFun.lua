@@ -81,6 +81,24 @@ function ScreenFun.corner(m, key: string, px: number?)
 		old:Destroy()
 	end
 	local icon = Kit.cornerIcon(m.panel, key, { size = size, position = UDim2.fromOffset(-over, -over), deg = SC.REBIRTH.CORNER_DEG })
+	-- M5 W5 (UF-2 report, unverified 3): on the smallest phone the panel's top sits close under Roblox's top bar, and a 16 px hang goes over it.
+	-- The hang is clamped to the room between the panel's top and the safe top (Kit.safeInsets: the bar plus its gap), 0 at the least; it is worked
+	-- out again whenever the panel moves or the scale changes (the modal lays itself out after this builder returns).
+	local panel = m.panel
+	local function hang()
+		if not (panel.Parent and icon.Parent) then
+			return
+		end
+		local frame = panel.Parent
+		local s = Kit.scale()
+		local topDesign = (panel.AbsolutePosition.Y - frame.AbsolutePosition.Y) / s
+		local room = topDesign - Kit.safeInsets().top
+		local h = math.clamp(room, 0, over)
+		icon.Position = UDim2.fromOffset(-over, -h)
+	end
+	panel:GetPropertyChangedSignal("AbsolutePosition"):Connect(hang)
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(hang)
+	task.defer(hang)
 	if m.title then
 		local x = size - over + 10
 		m.title.Position = UDim2.fromOffset(x, 0)

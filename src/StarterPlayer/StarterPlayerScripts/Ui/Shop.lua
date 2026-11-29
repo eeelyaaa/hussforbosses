@@ -444,12 +444,15 @@ function Shop.onGrant(p)
 		end
 		local k = string.match(p.key, "^product_spin_(%d+)$")
 		Shop.grants += 1
-		ScreenFun.grantCard({
-			icon = petId or ICON[p.key] or "shop",
-			title = N.products[p.key] or (petId and N.pets[petId]) or p.key,
-			cash = if string.sub(p.key, 1, 13) == "product_cash_" then p.amount else nil,
-			big = if k then ScreenFun.word("multFmt", { n = k }) else N.ui.shop.owned,
-		})
+		-- TUT-FIX-2: never over the tutorial (held, shown after it)
+		Hud.afterTutorial("grant:" .. p.key, function()
+			ScreenFun.grantCard({
+				icon = petId or ICON[p.key] or "shop",
+				title = N.products[p.key] or (petId and N.pets[petId]) or p.key,
+				cash = if string.sub(p.key, 1, 13) == "product_cash_" then p.amount else nil,
+				big = if k then ScreenFun.word("multFmt", { n = k }) else N.ui.shop.owned,
+			})
+		end)
 	end
 end
 

@@ -186,11 +186,13 @@ local ok, err = pcall(function()
 			for _, extra in ipairs({ {}, { rush = true }, { rush = true, titan = true } }) do
 				ZoneCard.reset()
 				ZoneCard.show(payload(zone, true, extra))
+				task.wait(0.2) -- M5 G5: the TextClear patches (W5-FIX-B) place a frame after the labels are built
 				local f = ZoneCard.snapshot().frame
 				local cut = Kit.textAudit(f)
 				check(#cut.cut == 0, tag .. (": Z6 zone %d no string cut%s"):format(zone, extra.titan and " (rush+titan)" or extra.rush and " (rush)" or ""), cut.cut[1] and (cut.cut[1].name or cut.cut[1]))
 				local st = Kit.studAudit(f, true)
 				check(#st.flat == 0, tag .. (": Z6 zone %d surfaces studded"):format(zone), st.flat[1])
+				check(#(st.underText or {}) + #(st.layoutSkipped or {}) == 0, tag .. (": Z6 zone %d no stud tile under any text glyph"):format(zone), (st.underText or {})[1] or (st.layoutSkipped or {})[1])
 				local au = Kit.audit(f)
 				check(#au.smallText == 0, tag .. (": Z6 zone %d no text under the floor"):format(zone), au.smallText[1] and au.smallText[1].name)
 				ZoneCard.dismiss(true)

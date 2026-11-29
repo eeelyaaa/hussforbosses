@@ -2,6 +2,9 @@
 -- Ui/Alerts (M5 G9, gui-designer): the red "!" action badge on the HUD slots, one mechanism for every slot. WHEN is Config.Alerts (the
 -- rules table); this module only keeps the conditions, remembers which slot was opened, and draws through Hud.badge.
 --   Alerts.set(condition, on)    a screen reports a condition (Ui/Upgrades: upgradeAffordable; Ui/Rebirth: rebirthReady)
+--   Alerts.members(condition, list)  like set, but the screen says WHAT is true (Ui/Upgrades: the affordable "track:level" keys): a clear-on-open
+--                                badge that was cleared by opening lights again when a member appears that was not true at the last open
+--                                (friction F7: the "!" means "something new to buy", not "anything affordable" for the whole session)
 --   Alerts.active(slot) -> bool  whether the slot's badge shows now
 --   Alerts.apply()               redraws every slot's badge (also on a new slot and after a HUD rebuild)
 --   Alerts.reset()               test seam: clears conditions, the opened marks and the pet baseline
@@ -26,6 +29,8 @@ local SCREEN = { shop = "Shop", pets = "Pets", rebirth = "Rebirth", upgrades = "
 
 local cond: { [string]: boolean } = {}
 local acked: { [string]: boolean } = {}
+local members: { [string]: { [string]: boolean } } = {} -- M5 W5 (friction F7): condition -> what makes it true now (Alerts.members)
+local ackSets: { [string]: { [string]: boolean } } = {} -- slot -> what was true, and seen, when its screen last opened
 local openedOnce: { [string]: boolean } = {} -- slots whose screen opened this session (Rebirth's badge stops hopping)
 local pets = { baseline = false, owned = {}, viewed = {} }
 local shop = { starterUnseen = false, seen = false }
@@ -72,6 +77,36 @@ function Alerts.set(key: string, on: boolean)
 	if was ~= on or on then
 		Alerts.apply() -- on a change, and while on (a HUD rebuild may have dropped the badge; Hud.badge is idempotent)
 	end
+end
+
+local function slotOpen(slot: string): boolean
+	local layer = Hud.layer()
+	local f = layer and layer:FindFirstChild("Modal_" .. (SCREEN[slot] or ""))
+	return f ~= nil and f:IsA("GuiObject") and f.Visible
+end
+
+function Alerts.members(key: string, list: { string })
+	local set = {}
+	for _, m in ipairs(list) do
+		set[m] = true
+	end
+	members[key] = set
+	for slot, r in pairs(rules()) do
+		if r.condition == key and r.clearOnOpen then
+			if slotOpen(slot) then
+				ackSets[slot] = table.clone(set) -- everything in the open screen is being seen
+			elseif acked[slot] then
+				local ack = ackSets[slot] or {}
+				for m in pairs(set) do
+					if not ack[m] then
+						acked[slot] = nil -- something new is affordable: the badge lights again
+						break
+					end
+				end
+			end
+		end
+	end
+	Alerts.set(key, next(set) ~= nil)
 end
 
 -- ---------------------------------------------------------------- the conditions worked out here
@@ -167,12 +202,13 @@ function Alerts.opened(slot: string)
 	end
 	if r and r.clearOnOpen and r.condition and cond[r.condition] then
 		acked[slot] = true
+		ackSets[slot] = table.clone(members[r.condition] or {})
 	end
 	Alerts.apply()
 end
 
 function Alerts.reset()
-	cond, acked, openedOnce = {}, {}, {}
+	cond, acked, openedOnce, members, ackSets = {}, {}, {}, {}, {}
 	pets = { baseline = false, owned = {}, viewed = {} }
 	shop = { starterUnseen = false, seen = false }
 	rw = { daily = false, group = false, welcome = false, opened = false }

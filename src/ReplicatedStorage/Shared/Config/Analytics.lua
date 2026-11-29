@@ -78,7 +78,7 @@ Analytics.PAD_COLLECT_EVERY_S = 60
 -- 9.4 Custom events (LogCustomEvent; 9 names of 100). fields: up to 3, in CustomField01..03 order; values are strings
 -- from fixed lists (8,000 combinations, then "Other").
 Analytics.CUSTOM = {
-	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run; counterRate none|some|all
+	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run|time (W5-FIX-A); counterRate none|some|all
 	BossCaptured = { value = "tier", fields = { "zoneFought", "homeZone", "kind" } }, -- kind anchor|roll|titan
 	HazardHit = { value = "1", fields = { "zone", "carryingTier" } },
 	EventJoined = { value = "1", fields = { "kind", "zone" } }, -- kind titan|rush

@@ -110,7 +110,12 @@ local function phaseA()
 	L.check(ctx, "D 6.1 tiers t4/t5/t6 at 60/30/10", T.TIER_ODDS[4] == 60 and T.TIER_ODDS[5] == 30 and T.TIER_ODDS[6] == 10)
 	L.check(ctx, "D 6.2 Rare Rush values: every 20 +/- 5 min, 3 min, higher mix x5, Legendary and Mythic x3",
 		R.EVERY_S == 1200 and R.JITTER_S == 300 and R.LIFE_S == 180 and R.HIGHER_MIX_MULT == 5 and R.TOP_TIER_MULT == 3 and R.TOP_TIERS[1] == 5 and R.TOP_TIERS[2] == 6)
+	L.check(ctx, "W5-FIX-A: the first Rare Rush of a server at RUSH.FIRST_S 5 min after the first arrival (orchestrator TEAM CALL)", R.FIRST_S == 300)
 	local tm = Events.timing()
+	L.check(ctx, "W5-FIX-A: no EventTimes: timing().rushFirst = 300", tm.rushFirst == 300, tostring(tm.rushFirst))
+	local cs = nil
+	for _, e in ipairs(Events.stats.log) do if e.kind == "clockStart" then cs = e end end
+	L.check(ctx, "W5-FIX-A: this server's clockStart scheduled the first rush FIRST_S after the first arrival (unless a check's EventTimes was set before it)", cs == nil or cs.firstRushIn == nil or near(cs.firstRushIn, 300, 1e-6) or cs.firstRushIn < 300, cs and tostring(cs.firstRushIn) or "no clockStart logged (log rolled)")
 	L.check(ctx, "no EventTimes set: the timers in force are Config's", tm.titanRoll == 60 and tm.titanGap == 900 and tm.titanLife == 300 and tm.rushLife == 180 and tm.moreBatch == T.MORE_BATCH_S)
 	-- 10,000 creature picks
 	local rng = Random.new(ARGS.seed or 20261128)

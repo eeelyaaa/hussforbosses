@@ -54,7 +54,7 @@ local HUSS_FROM_BOTTOM = 142
 local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = U.jumpPx, U.jumpMarginPx, U.jumpGapPx -- the kit draws the jump button 80 px across, 22 px from the right edge
 
 Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", event = "event" }
-local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pet_cash", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash" } -- pets: the Penny Pig portrait (review F4; the dog icon is rejected: the game has no dog). Id 0 until uploaded: the face then shows the label only
+local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash" } -- pets: the dedicated outlined Pets icon (Icons.pets, M5 look review M3; the pale pet_cash portrait read weakly on the white tile)
 -- M3 look review F1 (art-director, 2026-11-28): the kit's slots are WHITE stud buttons; the icon carries the colour. Pink is a rarity
 -- tier colour and orange means warning or can't-undo (both on the style guide's Never list for buttons), plate blue is for headers and
 -- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
@@ -634,6 +634,37 @@ end
 function Hud.fightShowing(): boolean
 	local parts = FightOverlay.parts()
 	return parts ~= nil and parts.plate ~= nil and parts.plate.Visible
+end
+
+-- a modal screen is open (any name)
+function Hud.modalShowing(): boolean
+	for _, m in ipairs(modalStack) do
+		if m.opened and m.frame and m.frame.Parent and m.frame.Visible then
+			return true
+		end
+	end
+	return false
+end
+
+-- TUT-FIX-2: the tutorial gate for screens that open by themselves (Controllers/Tutorial.holdsAuto / later). Without the controller
+-- (edit-mode checks) nothing is held and later() runs fn at once.
+local function tutorialCtl()
+	local ok, m = pcall(function()
+		return require(script.Parent.Parent.Controllers.Tutorial)
+	end)
+	return if ok and type(m) == "table" and type(m.holdsAuto) == "function" then m else nil
+end
+function Hud.tutorialHolds(): boolean
+	local t = tutorialCtl()
+	return t ~= nil and t.holdsAuto() == true
+end
+function Hud.afterTutorial(key: string, fn: () -> ()): boolean
+	local t = tutorialCtl()
+	if t then
+		return t.later(key, fn)
+	end
+	task.spawn(fn)
+	return false
 end
 
 local function refreshTiles()

@@ -71,6 +71,11 @@ local function auditTree(tag, tree, panel)
 	stats.wells += s.wells
 	check(#s.studdedWells == 0, tag .. ": T3 no text well carries a stud tile", s.studdedWells[1])
 	check(#s.stacked == 0, tag .. ": T4 one grid per surface (no stacked copies)", s.stacked[1])
+	-- T6 (M5 W5, the manager's P4): no stud tile under any glyph, titles, names, numbers and button words included (Kit.studUnderText)
+	local bareS = {}
+	for _, n in ipairs(s.underText or {}) do table.insert(bareS, n) end
+	for _, n in ipairs(s.layoutSkipped or {}) do table.insert(bareS, n .. " (list layout)") end
+	check(#bareS == 0, tag .. ": T6 no stud tile under any text glyph (" .. (s.underPatched or 0) .. " of " .. (s.underChecked or 0) .. " cleared)", bareS[1] and (bareS[1] .. " (" .. #bareS .. " bare)"))
 	check(#s.flat == 0, tag .. ": T4 no flat surface (" .. s.studded .. " studded, " .. s.wells .. " text wells)", s.flat[1])
 	if panel then
 		local root = Hud.root()
@@ -149,6 +154,7 @@ local ok, err = pcall(function()
 		local tag = v.name
 		local root = setup(v)
 		Counters.setPower(10.4e6); Counters.setCash(1240)
+		task.wait(0.25) -- M5 G5: the TextClear patches place a frame (and a 0.1 s settle) after a text change
 		-- the HUD itself (counters, slots, labels)
 		auditTree(tag .. " HUD", root, nil)
 		-- boss
@@ -291,14 +297,15 @@ local ok, err = pcall(function()
 	local b = root.Tiles.Tile_upgrades:FindFirstChild("Badge", true)
 	check(b and b:FindFirstChild("Text") and b.Text.Text == N.ui.alerts.badge, "G9 the badge reads " .. N.ui.alerts.badge)
 	Alerts.opened("upgrades"); Alerts.opened("rebirth")
-	check(badge("upgrades") and badge("rebirth"), "G9 opening upgrades / rebirth does not clear them (clearOnOpen false)")
+	-- W5-FIX-A (friction #6, F7): Upgrades clears on open (Config.Alerts upgrades.clearOnOpen true); Rebirth does not
+	check(not badge("upgrades") and badge("rebirth"), "G9 opening upgrades clears its badge (clearOnOpen true, W5-FIX-A); opening rebirth does not")
 	Alerts.set("upgradeAffordable", false)
 	check(not badge("upgrades") and badge("rebirth"), "G9 the upgrades badge clears when nothing is affordable")
 	Alerts.set("rebirthReady", false)
 	check(not badge("rebirth"), "G9 the rebirth badge clears when the requirement is no longer met")
 	-- shop: the starter pack not owned and the shop not opened this session
 	Alerts.onShopState({ passes = {}, starterPackGiven = false })
-	check(badge("shop"), "G9 shop: starter pack unseen shows the badge")
+	check(not badge("shop"), "G9 shop: an unbought Starter Pack does NOT light the badge (Config.Alerts.SHOP.starterPackUnseen false, W5-FIX-A)")
 	Alerts.opened("shop")
 	check(not badge("shop"), "G9 shop: opening the shop clears it")
 	Alerts.onShopState({ passes = {}, starterPackGiven = false })

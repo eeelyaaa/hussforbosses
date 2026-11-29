@@ -102,6 +102,13 @@ GATE_DATA = {
 		{ est = 30, fresh = true, id = "FightBack/c2", module = "FightBack", arg = { phase = "c2", fightAttack = true } },
 		{ est = 40, fresh = true, id = "FightBack/d", module = "FightBack", arg = { phase = "d", fightAttack = true } },
 		{ est = 40, fresh = true, id = "FightBack/e", module = "FightBack", arg = { phase = "e", fightAttack = true } },
+		-- W5-FIX-A: the fight clock (M5-GD-11) and the newcomer ramp; a is one 30 s fight plus the cooldown row
+		{ est = 5, id = "FightClock/p", module = "FightClock", arg = { phase = "p" } },
+		{ est = 40, fresh = true, id = "FightClock/a", module = "FightClock", arg = { phase = "a" } },
+		{ est = 45, fresh = true, id = "FightClock/b", module = "FightClock", arg = { phase = "b" } },
+		{ est = 20, fresh = true, id = "FightClock/c", module = "FightClock", arg = { phase = "c" } },
+		{ est = 20, fresh = true, id = "FightClock/d", module = "FightClock", arg = { phase = "d" } },
+		{ est = 15, fresh = true, id = "FightClock/n", module = "FightClock", arg = { phase = "n" } },
 		{ est = 30, fresh = true, id = "FightBackClient/a", special = "fightbackclient" },
 		{ est = 30, id = "Zones/e", module = "Zones", arg = { phase = "e" } },
 		{ est = 30, id = "Events/r", module = "Events", arg = { phase = "r" } },
@@ -130,9 +137,11 @@ GATE_DATA = {
 		{ est = 30, fresh = true, id = "Tutorial/h", module = "Tutorial", arg = { phase = "h" } },
 		-- M5 G3 (scripter-g3, 2026-11-29): wave 3 (M5-AN-1)
 		{ est = 30, fresh = true, id = "Tutorial/i", module = "Tutorial", arg = { phase = "i" } }, -- M5-G3-b: the counter lesson cannot be skipped
+		{ est = 45, fresh = true, id = "Tutorial/j", module = "Tutorial", arg = { phase = "j" } }, -- W5-FIX-A: walkToBag off the pad, counterLost, no clock
 		{ est = 6, id = "Analytics/a", module = "Analytics", arg = { phase = "a" } },
 		{ est = 10, id = "Analytics/b", module = "Analytics", arg = { phase = "b" } },
 		{ est = 120, fresh = true, id = "E2EG3/all", module = "E2EG3", arg = {} }, -- G3 step 3: the loop after the tutorial with the fun layer + analytics
+		{ est = 150, fresh = true, id = "E2EG5/all", module = "E2EG5", arg = {} }, -- M5 G5 step 3: heart, newcomer frog fight on the clock, tap-only time loss, hazards 1-3 carry, first rush, FightEnd results
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {
@@ -180,6 +189,9 @@ GATE_DATA = {
 		{ id = "edit:ScreensZoneCard", file = "checks/ScreensZoneCard.lua" },
 		{ id = "edit:ScreensTutorial", file = "checks/ScreensTutorial.lua" },
 		{ id = "edit:BagBoss", file = "checks/BagBoss.lua" },
+		-- M5 G5 (scripter-g5, 2026-11-29): W5-FIX-B's new check and the hub fill check (WF-1)
+		{ id = "edit:ScreensW5", file = "checks/ScreensW5.lua" },
+		{ id = "edit:WorldHub", file = "checks/WorldHub.lua" },
 	},
 	ROWS = {
 		{ id = "S1", text = "System 1: untimed, Good, Perfect, Miss values; windows; rate (P3)", needs = { "Punch2/a", "Punch2/b" } },
@@ -260,5 +272,44 @@ GATE_DATA = {
 		{ id = "F12", text = "Asset ids: all load, belong to the group, are in assets.md", needs = { "edit:Assets", "scan:check_assets" } },
 		{ id = "F13", text = "Skin separation, streaming, labels, no-stealing and guard scans", needs = { "scan:check_guard", "scan:check_skin", "scan:check_labels", "scan:check_streaming", "scan:check_nosteal" } },
 		{ id = "F14", text = "The M3 gate rows G1..G22 still pass (summary3)", needs = { "doc:F14" } },
+	},
+
+	-- M5 G5 (scripter-g5, 2026-11-29): the M5 gate rows H1..H32 (team/requirements/m5-gate.md). Same needs syntax; "play:<Name>" = a play run
+	-- driven by hand (TutorialLive, HubMeasure, EGProbe), "client:<Name>" = a client probe, "doc:<H>" = read by hand. Mode 'summary5'.
+	ROWS5 = {
+		{ id = "H1", text = "Fight-back server: first slot an attack, GAP per band, counter window on the release stamp, late = hit, RESOLVE_S, hit cancels the hold, stall attack, x1.5 x brawler, rebirth wind-up, MODE dodge, no Auto in a fight; + the 30 s clock, SF1 lag rule, newcomer ramp (W5-FIX-A)",
+			needs = { "FightBack/a", "FightBack/b", "FightBack/c", "FightBack/c2", "FightBack/d", "FightBack/e", "FightClock/p", "FightClock/a", "FightClock/b", "FightClock/c", "FightClock/d", "FightClock/n", "Fairness/w1" } },
+		{ id = "H2", text = "Fight-back client: telegraph on windupAt at 60/30/15 fps, ring, strike line, COUNTER!, hit flash, clock plate, FightCamera at four sizes", needs = { "FightBackClient/a", "SyncTest/60", "SyncTest/30", "SyncTest/15", "edit:ScreensFight", "FightCamera/a", "FightCamera/b", "FightCamera/a2", "FightCamera/b2" },
+			unverified = "how it reads on a phone: on-screen V1" },
+		{ id = "H3", text = "Moves: windup and staggered on every body type and the seven signatures, '!' block, red ring, nothing over the Huss button", needs = { "MovesM3/z1-3", "MovesM3/z4-6", "MovesM3/global", "FightBackFx/z1z2", "FightBackFx/z3z4", "FightBackFx/z5z6", "FightBackFx/z1t0", "edit:FightBackFx", "edit:BossFx" } },
+		{ id = "H4", text = "Zones: six rooms 200 x 92 = Config.Zones, gates, end wall 1436, no sign boards, no chevrons, hazards in throats, landmarks in bays, ZFIGHT 0, Regions Nonatomic", needs = { "edit:World" } },
+		{ id = "H5", text = "Roam: live per zone, capture leaves for all, respawn 6 s / 20 studs, anchors per winner back in 10 s, Rare Rush 4, Titan far half, rarity mix, z1_t0 never rolled, first rush at 5 min", needs = { "Roam/a", "Roam/b", "Roam/c", "Zones/a", "Zones/e", "Events/a", "Events/s", "Events/s2", "Events/r", "E2EM5/all" } },
+		{ id = "H6", text = "Walk times hub -> zone 1/3/6 and across a zone within 10% of m5-design 2.2; a way through every hazard", needs = { "play:HubMeasure", "edit:HazardWay", "edit:Plots8" } },
+		{ id = "H7", text = "Bag boss z1_t0: ids, skin, save, counts 37/36, Power 10, $0.50/s, first upgrade $15, groups and pivots, Starter chip, never rolled", needs = { "edit:BagBoss", "edit:StandIns", "edit:CheckSkin", "FightBackFx/z1t0" } },
+		{ id = "H8", text = "Voxel arrow: no cone, beacon kept, every tutorial world step and the event arrow on their targets", needs = { "FirstSession/all", "play:TutorialLive/walk", "edit:ScreensTutorial", "play:EGProbe" } },
+		{ id = "H9", text = "Daily: one claim a UTC day, missed day pauses, quote = grant, one save write, day 7 boss, timed boosts", needs = { "Rewards/a", "Rewards/d" } },
+		{ id = "H10", text = "Group: IsInGroupAsync only at a claim, once per account, 1 per 10 s, failure = try again", needs = { "Rewards/b" }, unverified = "a real group join (published, two-device list)" },
+		{ id = "H11", text = "Invite: invitee gift once, no self-referral, inviter credit on FirstBossPlaced, caps, inbox, referralDone", needs = { "Rewards/c" }, unverified = "a real invite from a phone, the credit in another server (published)" },
+		{ id = "H12", text = "Rewards screen: strip, claim, group and invite cards in every state, auto-open once a day after the guard, Rewards tile", needs = { "edit:ScreensRewards", "Rewards/e" } },
+		{ id = "H13", text = "Alerts '!': the rule table, Upgrades clears on open and re-arms, no Starter Pack Shop badge, Settings never, none in the tutorial", needs = { "edit:ScreensW5", "edit:TextFit", "edit:HudViews" } },
+		{ id = "H14", text = "Zone pop-up: inward only, 20 s debounce, first card with live odds and repeat banner, queued before the event banner, zonesSeen saved; dropped during the tutorial", needs = { "edit:ScreensZoneCard", "Zones/e", "play:TutorialLive/walk" } },
+		{ id = "H15", text = "Tutorial server: 14 steps in and out of order, skip forfeits, rejoin resumes, Auto Punch off, holds, reward once, old saves never; T12 needs the Upgrades screen (SF3); walkToBag, counterLost, no clock", needs = { "Tutorial/a", "Tutorial/b", "Tutorial/c", "Tutorial/d", "Tutorial/e", "Tutorial/f", "Tutorial/g", "Tutorial/h", "Tutorial/i", "Tutorial/j" } },
+		{ id = "H16", text = "Tutorial client: darken + hole at four sizes, the hole follows a 3D target, one line, input never blocked, Skip; REAL play session: every step drawn and nothing else open", needs = { "edit:ScreensTutorial", "play:TutorialLive/walk", "play:TutorialLive/skip" } },
+		{ id = "H17", text = "End to end M5: a fresh profile runs T1-T14, a counter, a capture, a placement, the daily claim, no error; the manager's profile untouched", needs = { "E2EM5/all", "E2EG3/all", "play:TutorialLive/walk", "E2EG5/all" } },
+		{ id = "H18", text = "Analytics: every name of m5-design s9 from one place, Studio prints only, rate under the limit; FightEnd result time", needs = { "Analytics/a", "Analytics/b", "scan:check_analytics" }, unverified = "the funnels on the Creator Dashboard (published)" },
+		{ id = "H19", text = "Fun UI: A-2 motion, count-up, celebrations, Reduced motion, no text on studs (P4 incl. titles), TextFit 0 cut, 14 px, 44 px, Huss 96 px", needs = { "edit:UiFun", "edit:TextFit", "edit:UiLook", "edit:UiKit", "edit:ScreensW5" } },
+		{ id = "H20", text = "Upgrades in one place: nine tracks in groups; the bag panel holds the bag, Auto Punch and UPGRADES", needs = { "edit:ScreensUp", "edit:ScreensA" } },
+		{ id = "H21", text = "Pets: unfollow all keeps zero through a rejoin, portraits, Pets HUD icon, benefits stay on", needs = { "Pets/a", "Pets/b", "Pets/c", "Pets/d", "edit:ScreensPets", "edit:ScreensW5" } },
+		{ id = "H22", text = "Tags steady and auras on the moving roamer over 20 s", needs = { "edit:BossFx" }, unverified = "the 20 s look of tags and auras on 4 roamers: on-screen V2, V3" },
+		{ id = "H23", text = "World fill: recipes and counts per zone and in the hub, none in a roam area or hazard way, landmarks, skyline, budget lines", needs = { "edit:World", "edit:WorldHub" } },
+		{ id = "H24", text = "Hazards 2-6 detail built and coloured from the skin; carry through hazards", needs = { "Hazards/a", "Hazards/b", "Hazards/c", "edit:HazardWay" } },
+		{ id = "H25", text = "Sound: every key with an id loads, mix group, voice limits, music 0", needs = { "edit:AudioM4", "edit:AudioM5" }, unverified = "what it sounds like: the manager's listen (V15)" },
+		{ id = "H26", text = "Assets: every non-zero id loads, belongs to the group, is in assets.md", needs = { "edit:Assets", "scan:check_assets" } },
+		{ id = "H27", text = "Performance final: the M5 budget table (triangles, draw calls, shadow calls, loaded parts at hub and gate, script time, bytes)", needs = { "client:PerfG5" } },
+		{ id = "H28", text = "M1-M4 rows still pass (summary, summary3, summary4)", needs = { "doc:H28" } },
+		{ id = "H29", text = "Skin check, all three parts, final", needs = { "edit:CheckSkin", "scan:check_skin", "SkinCheck3/save", "SkinCheck3/load", "CoreLoop/a stub", "CoreLoop/b stub" } },
+		{ id = "H30", text = "Policy pass: odds shown and 100%, restricted players, no countdown / struck price / urgent words, group and invite texts, rebirth confirm", needs = { "Policy/a", "scan:policy_strings" } },
+		{ id = "H31", text = "Quality: the exploit review, /audit, the Look review and the friction walk-through have no must-fix open", needs = { "doc:H31" } },
+		{ id = "H32", text = "Style guide section 13 settled (verification/m5-perf2.md, PERF-2)", needs = { "doc:H32" } },
 	},
 }

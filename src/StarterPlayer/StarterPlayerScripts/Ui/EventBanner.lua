@@ -473,6 +473,11 @@ local function pump()
 	if fighting then
 		return
 	end
+	-- TUT-FIX-2: nothing drops into the top slot over the tutorial (its speech plate lives there): the queue holds until it is done
+	if Hud.tutorialHolds() then
+		stats.heldForTutorial = (stats.heldForTutorial or 0) + 1
+		return
+	end
 	-- M5-ZC-1 (m5-design 7): a zone card goes first in the slot; the queue waits while it shows (it holds its place; NOTICE_WAIT_S counts)
 	local okZ, ZC = pcall(function()
 		return require(script.Parent.ZoneCard)

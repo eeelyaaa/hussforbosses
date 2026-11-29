@@ -441,7 +441,14 @@ local function onState(p: any)
 			hearts = p.hearts,
 			attackMode = if p.attackMode == "dodge" or p.attackMode == "counter" then p.attackMode else nil, -- nil: an old server, no attacks
 			windupS = p.windupS,
+			-- W5-FIX-A (M5-GD-11): the fight clock from Fight.State (server time; nil = no clock, the tutorial fight)
+			endsAt = if typeof(p.endsAt) == "number" and p.endsAt == p.endsAt then p.endsAt else nil,
+			timeLimitS = if typeof(p.timeLimitS) == "number" then p.timeLimitS else nil,
+			clockHint = p.clockHint == true,
+			warned = false,
+			urgentAt = nil :: number?, -- the last secondsLeft timeUrgent fired for
 		}
+		FightEvents.setClock(if current.endsAt then { fightId = p.fightId, endsAt = current.endsAt, limitS = current.timeLimitS, clockHint = current.clockHint } else nil)
 		attack = nil
 		Hold.setFight({ fightId = p.fightId, zoneMult = p.zoneMult, band = p.band, attackMode = current.attackMode })
 		local info = table.clone(p)
@@ -480,6 +487,9 @@ local function onState(p: any)
 		end
 		endFight("win")
 	elseif p.state == "loss" then
+		if p.reason == "time" then -- W5-FIX-A: lost on the clock ("Time's up!": the gui's line, the audio's sting)
+			FightEvents.emit("timeUp", { fightId = current.fightId, endsAt = current.endsAt, limitS = current.timeLimitS, timeLeft = 0, secondsLeft = 0, clockHint = current.clockHint })
+		end
 		local id = BurstClock.running()
 		if id then
 			BurstClock.cancel(id, "knockdown")
@@ -775,6 +785,28 @@ local function stepAttack()
 	end
 end
 
+-- W5-FIX-A (M5-GD-11): the fight clock's client events, on the server clock (display only: the server decides the time loss).
+local function stepClock()
+	local f = current
+	if not f or not f.endsAt then
+		return
+	end
+	local T = Config.Fight.TIME
+	local left = f.endsAt - workspace:GetServerTimeNow()
+	if left <= 0 then
+		return -- the server's loss 'time' (Fight.State) ends it: timeUp
+	end
+	local info = { fightId = f.fightId, endsAt = f.endsAt, limitS = f.timeLimitS, timeLeft = left, secondsLeft = math.ceil(left - 1e-6), clockHint = f.clockHint }
+	if not f.warned and left <= T.WARN_S then
+		f.warned = true
+		FightEvents.emit("timeWarn", info)
+	end
+	if left <= T.URGENT_S and f.urgentAt ~= info.secondsLeft then
+		f.urgentAt = info.secondsLeft
+		FightEvents.emit("timeUrgent", info)
+	end
+end
+
 -- Keep-in-view net (M5-F-2, ultrawide): the camera holds still after the start, so a wind-up shake, a lunge or a turn that
 -- takes a box corner off the real viewport starts a short re-frame (the settle's own follow).
 local keepAt = 0
@@ -902,6 +934,7 @@ function Fight.init(v: any, deps: any?)
 		if not Fight.manualStep then -- (a check drives the step itself at 15 fps)
 			stepAttack()
 		end
+		stepClock()
 		stepCamera()
 	end)
 end

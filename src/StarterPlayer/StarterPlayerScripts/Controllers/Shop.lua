@@ -400,6 +400,15 @@ function Shop._onOffer(p)
 	task.spawn(function()
 		local waited = 0
 		while token == offerToken and offerWanted and waited < 300 do
+			if passes[STARTER_KEY] or starterGiven then
+				offerWanted = false -- TUT-FIX-2: owned while waiting: never shown
+				return
+			end
+			local hud = ui("Hud")
+			if hud and type(hud.tutorialHolds) == "function" and hud.tutorialHolds() then
+				task.wait(0.5) -- TUT-FIX-2: the tutorial holds it; the wait does not count toward the 300 s
+				continue
+			end
 			local screen = ui("StarterOffer")
 			if screen and not offerBlocked() then
 				local drawn = callUi(screen, "show", Shop)

@@ -152,6 +152,7 @@ function Counters.build(parent: Instance, position: UDim2?)
 	S.powerPlate.LayoutOrder = 1
 	S.cashPlate, S.cashValue = plate(holder, "CashPlate", C.cashGreen, "cash", C.white)
 	S.cashPlate.LayoutOrder = 2
+	S.cashValue.Text = CASH_PREFIX .. Counters.short(0) -- TUT-FIX-2 (look review M4e): one format from the first frame, "$0" (was "0" until cash first changed)
 	S.power, S.cash = 0, 0
 	S.chips = {}
 	S.flyLand, S.rollGen = { power = 0, cash = 0 }, { power = 0, cash = 0 }

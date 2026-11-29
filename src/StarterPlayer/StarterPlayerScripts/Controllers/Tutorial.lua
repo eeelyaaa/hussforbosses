@@ -51,11 +51,105 @@ local rewardShownFor = false
 local claimPending = false -- a CLAIM press waits for its Tutorial.Result
 local acc = 0
 
+local goalPending = false -- M5 W5 (friction F1): a tutorial ran this session and ended; "Next: ..." shows once the screens are clear
 function Tutorial.state(): any?
 	return current
 end
+
+-- M5 W5 (friction F2): does the player already have the Power the tutorial's boss asks for? Then a tutorial loss was a missed counter, not
+-- a lack of Power (the line and the toast say so).
+function Tutorial.enoughPower(): boolean
+	local need = (current and tonumber(current.goal)) or (Config and Config.Zones and Config.Zones.POWER and Config.Zones.POWER[Config.Tutorial.POWER_GOAL_CREATURE]) or 10
+	return power >= need
+end
 function Tutorial.active(): boolean
 	return current ~= nil and current.done ~= true and (tonumber(current.step) or 0) >= 1
+end
+
+-- ---------------------------------------------------------------- TUT-FIX-2: nothing auto-opens over the tutorial
+-- The orchestrator's real play look (2026-11-29): a "GOT IT! Starter Pack OWNED" card stood over T1. Every screen that opens BY ITSELF
+-- (the grant card, the Starter Pack offer, "While you were away", the daily Rewards, the event banner's big plate, the zone card) asks
+-- Tutorial.holdsAuto() first and, while it is true, hands its opening to Tutorial.later(key, fn): queued, keyed (a newer one of the same
+-- key replaces the older), run in order once the tutorial is done or skipped, one at a time, each when no modal and no celebration card
+-- is up (the T14 CLAIM opens Rewards: the queue waits for it to close). Before the first State arrives the client does not know whether
+-- a tutorial runs, so it holds then too (at most UNKNOWN_HOLD_S). Screens a player opens (a tile, a prompt) are never held.
+-- Edit-mode checks never start this controller: holdsAuto() is false there and later() runs at once.
+local started = false
+local startedAt = 0
+local UNKNOWN_HOLD_S = 25 -- longer than REQUEST_TRIES x REQUEST_EVERY_S: the client has asked for its State by then
+local queue: { { key: string, fn: () -> () } } = {}
+local flushing = false
+Tutorial.heldTotal = 0 -- (the probe reads these)
+Tutorial.ranTotal = 0
+
+function Tutorial.holdsAuto(): boolean
+	if not started then
+		return false
+	end
+	if current == nil or previewing then
+		return current == nil and os.clock() - startedAt < UNKNOWN_HOLD_S
+	end
+	return Tutorial.active()
+end
+
+function Tutorial.later(key: string, fn: () -> ()): boolean
+	if not Tutorial.holdsAuto() then
+		task.spawn(fn)
+		return false
+	end
+	for i, q in ipairs(queue) do
+		if q.key == key then
+			table.remove(queue, i)
+			break
+		end
+	end
+	table.insert(queue, { key = key, fn = fn })
+	Tutorial.heldTotal += 1
+	return true
+end
+
+function Tutorial.heldKeys(): { string }
+	local out = {}
+	for _, q in ipairs(queue) do
+		table.insert(out, q.key)
+	end
+	return out
+end
+
+local function screensBusy(): boolean
+	local okH, H = pcall(function()
+		return require(script.Parent.Parent.Ui.Hud)
+	end)
+	if okH and H and type(H.modalShowing) == "function" and H.modalShowing() then
+		return true
+	end
+	local okK, K = pcall(function()
+		return require(script.Parent.Parent.Ui.Kit)
+	end)
+	return okK and K and type(K.celebrateActive) == "function" and K.celebrateActive() == true
+end
+
+local function flush()
+	if flushing or #queue == 0 then
+		return
+	end
+	flushing = true
+	task.spawn(function()
+		while #queue > 0 do
+			if Tutorial.holdsAuto() then
+				break -- a replayed tutorial (the reset hook) holds again
+			end
+			if screensBusy() then
+				task.wait(0.5)
+			else
+				local q = table.remove(queue, 1)
+				Tutorial.ranTotal += 1
+				pcall(q.fn)
+				task.wait(0.6) -- the next one after this one has opened (it then waits for it to close)
+			end
+		end
+		flushing = false
+	end)
 end
 function Tutorial.onState(fn: (any) -> ())
 	table.insert(listeners, fn)
@@ -150,6 +244,19 @@ local GETTERS = {
 	bagPad = function()
 		local p = ownPart("HFB_BagPad")
 		return p and topOf(p) or nil
+	end,
+	-- TUT-FIX-2 (look review M4a): T1's hole frames the pad AND the bag the line names (the plot's "Bag" model beside the pad)
+	bagArea = function()
+		local p = ownPart("HFB_BagPad")
+		if not p then
+			return nil
+		end
+		local bag = p.Parent and p.Parent:FindFirstChild("Bag")
+		local list = { p }
+		if bag and (bag:IsA("Model") or bag:IsA("BasePart")) then
+			table.insert(list, bag)
+		end
+		return { union = list }
 	end,
 	cashPad = function()
 		local p = ownPart("HFB_CashPad", targetInfo().spotIndex or 1)
@@ -302,6 +409,9 @@ local function showStep(s: any)
 	if s.sub and Skin.Names.ui.tutorial[s.sub] then
 		lineKey = s.sub
 	end
+	if s.sub == "winLost" and Tutorial.enoughPower() and Skin.Names.ui.tutorial.counterLost then
+		lineKey = "counterLost" -- M5 W5 (friction F2): the Power was enough, the counter was missed
+	end
 	if s.sub == "counterRetry" then
 		lineColor = "red"
 	end
@@ -347,6 +457,12 @@ local function showStep(s: any)
 	elseif n == 1 then
 		arrowWorld = "bagPad"
 	end
+	-- W5-FIX-A P2 (friction #5): T2 / T3 while off the own bag pad: the server's sub 'walkToBag' (T1's line); the bag arrow as T1,
+	-- and the hole leaves the hidden Huss button for the bag area
+	local walkToBag = (n == 2 or n == 3) and s.sub == "walkToBag"
+	if walkToBag then
+		arrowWorld = "bagPad"
+	end
 	if n == 14 then
 		kind, dim, noTarget = "screen", 0, true
 	end
@@ -384,9 +500,12 @@ local function showStep(s: any)
 		end
 	end
 	-- T1: a screen step on a world point (the bag pad): the hole goes on the projected point
-	if n == 1 then
+	if n == 1 or walkToBag then
 		spec.target = function()
-			return GETTERS.bagPad()
+			return GETTERS.bagArea()
+		end
+		if walkToBag then
+			spec.key = ("%d:walk"):format(n)
 		end
 	elseif n == 11 and stage == 1 then
 		spec.target = function()
@@ -469,6 +588,9 @@ local function refresh(force: boolean?)
 	local s = current
 	if not s or s.done == true or (tonumber(s.step) or 0) < 1 then
 		if shownStep ~= 0 or force then
+			if shownStep >= 1 and started and Config.Funnel then
+				goalPending = true -- the tutorial ended (done or skipped) after showing: the next aim comes as one toast
+			end
 			shownStep = 0
 			Ui.hide()
 			Ui.closeReward()
@@ -483,6 +605,12 @@ local function refresh(force: boolean?)
 		local prev = shownStep
 		shownStep = n
 		onStepChanged(prev, n, s)
+	end
+	-- M5 W5 (friction F8): a screen the player opened hides the dim until it closes (the step's own screen, the Boss panel at T11 and Upgrades at
+	-- T12, keeps it)
+	if Ui.setDimHidden then
+		local own = (n == 11 and modalOpen("Boss")) or (n == 12 and modalOpen("Upgrades"))
+		Ui.setDimHidden(Hud.modalShowing() and not own)
 	end
 	local stageMoved = pollStage(s, n)
 	local line = s.sub or ""
@@ -518,6 +646,29 @@ local function refresh(force: boolean?)
 			Arrow.pulse()
 		end
 	end
+end
+
+-- M5 W5 (friction audit F1): one toast after the tutorial: "Next: get 25 Power, then beat a Chomp Frog!". The Power and the boss come from
+-- Config.Zones.POWER and Config.Funnel.FIRST_BOSS, the words from the skin; nothing is a literal here.
+function Tutorial.showNextGoal(): boolean
+	local here = script.Parent.Parent
+	local okT, T = pcall(require, here.Ui.Toasts)
+	local okH, H = pcall(require, here.Ui.Hud)
+	local okC, Cn = pcall(require, here.Ui.Counters)
+	local cfg = Config or require(ReplicatedStorage.Shared.Config)
+	local skin = Skin or require(ReplicatedStorage.Shared.Skin)
+	if not (okT and okH and okC and type(T.show) == "function") then
+		return false
+	end
+	local text = skin.Names.ui.toasts and skin.Names.ui.toasts.nextGoal
+	local id = cfg.Funnel and cfg.Funnel.ARROW and cfg.Funnel.ARROW.FIRST_BOSS -- M5 G5: FIRST_BOSS lives in Funnel.ARROW
+	local need = id and cfg.Zones.POWER[id]
+	if type(text) ~= "string" or not need then
+		return false
+	end
+	T.show(H.fill(text, { power = Cn.short(need), boss = skin.Names.creatures[id] or id }), "good")
+	Tutorial.nextGoalShown = (Tutorial.nextGoalShown or 0) + 1
+	return true
 end
 
 function Tutorial.preview(step: number, extra: any?)
@@ -558,6 +709,7 @@ function Tutorial.start(ctx)
 		return
 	end
 	Ui, Hud, Counters = UiMod, HudMod, CountersMod
+	started, startedAt = true, os.clock()
 	local okA, ArrowMod = pcall(require, script.Parent.Arrow)
 	Arrow = if okA then ArrowMod else nil
 	for name, getter in pairs(GETTERS) do
@@ -681,6 +833,13 @@ function Tutorial.start(ctx)
 		if acc2 >= POLL_S then
 			acc2 = 0
 			refresh(false)
+			if #queue > 0 and not flushing and not Tutorial.holdsAuto() then
+				flush() -- TUT-FIX-2: the held screens, once the tutorial is done / skipped (or the State never came)
+			end
+			if goalPending and not Tutorial.holdsAuto() and #queue == 0 and not flushing and not screensBusy() then
+				goalPending = false
+				Tutorial.showNextGoal()
+			end
 		end
 	end)
 end

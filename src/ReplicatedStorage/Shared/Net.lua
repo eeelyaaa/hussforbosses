@@ -64,7 +64,7 @@ Net.FAMILIES = {
 		Report = ev("c2s", "{ seq: number, context: 'bag'|'fight', grade: 'perfect'|'good'|'untimed'|'miss', tapServerTime: number?, auto: boolean? }"),
 		-- s2c to owner. gains = value of each punch (three for a burst, one for untimed); t0 = server time accepted.
 		-- accepted=false: client fades F over 30 ms and cancels.
-		-- reason: 'rate'|'place'|'state'|'grade'|'busy'|'untimedBusy'|'pass'.
+		-- reason: 'rate'|'place'|'state'|'grade'|'busy'|'untimedBusy'|'pass'; W5-FIX-A: 'over' (a fight up received at/after endsAt).
 		Result = ev("s2c", "{ seq: number, accepted: boolean, reason: string?, context: string, grade: string, auto: boolean?, gains: {number}?, t0: number? }"),
 		-- s2c, players within 150 studs except the owner, one per accepted burst or untimed punch (M2-06 sends, M2-16 plays).
 		Burst = unrel("s2c", "{ userId: number, context: string, grade: string, auto: boolean?, t0: number }", "M2-06 sends, M2-16 plays"),
@@ -93,6 +93,7 @@ Net.FAMILIES = {
 		-- s2c to owner, answering every accepted or refused 'down'. startAt = the server's hold start (server time;
 		-- later than the press when it came during the busy time); zone in seconds (Config.Punch.zone's table).
 		-- M5 G2 (M5-T-1 P4): reason also 'tutorial' (an Auto Punch down while the tutorial runs)
+		-- W5-FIX-A (P3): reason also 'over' (a fight down received at/after the fight's endsAt)
 		Hold = s2c("{ seq: number, accepted: boolean, reason: string?, startAt: number?, zone: { T: number, w3: number, w2: number, barEnd: number, centre: number }? }", "M3-03 sends, M3-04/M3-05 read"),
 		-- Punch.Result M3 payload (same remote; M3-03 sends after each 'up' or a server-resolved hold):
 		--   { seq, accepted, reason?, context, grade: 'one'|'two'|'three', how: 'tap'|'early'|'late'|'over'|'zone',
@@ -117,6 +118,9 @@ Net.FAMILIES = {
 		-- M2: bossPos (started) = where the server froze the boss for this fight (the patrol position at start).
 		State = ev("s2c", "{ fightId: number, state: 'started'|'win'|'loss'|'run'|'refused', reason: string?, padId: string, creatureId: string, bossPower: number, playerPower: number, ratio: number, band: string, goodMs: number, perfectMs: number, health: number, maxHealth: number, hearts: number, spot: Vector3?, bossPos: Vector3?, roamerId: string?, variant: string? }"),
 		-- (padId carries the roamer id too, for the M2 readers; roamerId and variant 'titan' added at the W3 integration)
+		-- W5-FIX-A (P3, M5-GD-11 fight clock): + endsAt: number? (server time the boss wins at; nil = no clock, the tutorial's
+		-- T5/T6 fight), timeLimitS: number?, timeLeft: number?, clockHint: true? (started, the profile's first clocked fight),
+		-- newcomer: number? (started, 1..3: the newcomer ramp lengthened this wind-up); state 'loss' with reason 'time'.
 		-- s2c to owner, one per applied punch at its beat. won=true on the punch that empties the bar (B22).
 		-- M2: size 'single' = an untimed punch (damage = Power x 1, contract B2).
 		Beat = ev("s2c", "{ fightId: number, burstSeq: number, n: number, size: 'good'|'perfect'|'single', big: boolean, damage: number, health: number, won: boolean }"),
@@ -343,6 +347,8 @@ Net.FAMILIES = {
 		-- index for T8/T9, a boss uid for T11).
 		-- M5 G2 (M5-T-1 P4): line = the Names.ui.tutorial key to show (the sub if set, else the row's line); ones = one-huss
 		-- bag releases so far in T3 (the client's ghost every HOLD.GHOST_EVERY).
+		-- W5-FIX-A (P3): subs also 'counterLost' (T4 / T5 after a tutorial loss with Power >= the boss's) and 'walkToBag'
+		-- (T2 / T3 while off the own bag pad; the client aims the bag arrow).
 		State = s2c("{ step: number, done: boolean, skippable: boolean, goal: number?, sub: string?, line: string?, ones: number?, target: { roamerId: string?, spotIndex: number?, uid: string? }? }", "M5-T-1"),
 		-- c2s. step must equal the current step ('stale'), whose row is doneBy 'client' ('bad'). T12: the Upgrades screen
 		-- was opened and closed or UPGRADES_DWELL_S passed on it (the server checks it saw Upgrades opened); T13: both tiles
@@ -419,6 +425,7 @@ Net.FAMILIES = {
 		Notice = s2c("{ kind: string, n: number? }", "any system"),
 		-- c2s. The Upgrades or Rebirth screen opened (the Upgrade and Rebirth funnels' step 1, G14). screen one of
 		-- Config.Analytics.SCREENS ('upgrades'|'rebirth'); anything else is ignored. Server: Systems/Analytics. (M5 G3 applied)
+		-- W5-FIX-A (P3, SF3): also read by Systems/Tutorial (own listener and limiter): T12 Advance needs 'upgrades' seen at T11/T12.
 		ScreenOpened = c2s("{ screen: string }", 2, "M5-AN-1"),
 	},
 } :: { [string]: { [string]: Spec } }

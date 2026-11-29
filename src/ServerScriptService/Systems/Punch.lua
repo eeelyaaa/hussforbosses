@@ -38,6 +38,10 @@
 -- Auto (section G): an auto hold's result is exactly its auto grade; takeover = max(hand, auto). Auto releases mark
 -- no funnel event. Funnel: FirstBagPunch on the first accepted hand bag release, FirstPerfectLanded on the first
 -- hand three (a takeover's hand must judge three itself).
+-- M5-GD-11 (W5-FIX-A): the fight clock. A fight down or up RECEIVED at or after the fight's endsAt is refused 'over' (Punch.Hold /
+-- Punch.Result); past endsAt the Heartbeat lands no expiry, opens no slot, resolves no strike, and calls Fight.clockTick once no
+-- burst of that fight is still landing. SF1: land passes Punch.lagAllow(player) (measured ping, HFB_PingOverride) to
+-- Fight.attackRelease.
 -- A malformed payload is dropped and counted (stats.dropped), never answered and never an error.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -53,6 +57,7 @@ local Fight = require(script.Parent.Fight)
 local Funnel = require(script.Parent.Funnel)
 local AutoPunch = require(script.Parent.AutoPunch)
 local Boosts = require(script.Parent.Boosts) -- M3-FC-1: zone (focus track x pet_focus)
+local TestHooks = require(Shared.TestHooks) -- W5-FIX-A: HFB_PingOverride (nil outside Studio)
 
 -- Other players who see a burst (Punch.Burst: unreliable, 150 studs, not the owner).
 local BURST_SEEN_STUDS = 150
@@ -103,6 +108,60 @@ type State = {
 local Punch = {}
 
 local states: { [Player]: State } = {}
+
+-- ---------------------------------------------------------------- SF1 (M5-GD-11, W5-FIX-A): measured ping
+-- player:GetNetworkPing() sampled once a second per player in a fight, the last Config.Fight.ATTACK.LAG.PING_WINDOW_S kept;
+-- the allowance uses the highest sample, so a ping that just rose does not cut anyone. Cleared on leave.
+-- Used as returned: if it is a round trip, the allowance is only more generous, and Config.Fight.lagAllow caps it.
+local pings: { [Player]: { { t: number, v: number } } } = {}
+local pingAt: { [Player]: number } = {}
+
+local function samplePing(player: Player, now: number)
+	local ok, v = pcall(function()
+		return (player :: any):GetNetworkPing()
+	end)
+	if not ok or typeof(v) ~= "number" or v ~= v or v < 0 or v == math.huge then
+		return
+	end
+	local list = pings[player]
+	if not list then
+		list = {}
+		pings[player] = list
+	end
+	table.insert(list, { t = now, v = v })
+	local W = Config.Fight.ATTACK.LAG.PING_WINDOW_S
+	while #list > 0 and now - list[1].t > W do
+		table.remove(list, 1)
+	end
+	pingAt[player] = now
+end
+
+-- The ping the SF1 allowance uses now (HFB_PingOverride in Studio, else the highest sample over the window; 0 with none).
+function Punch.pingFor(player: Player): number
+	local o = TestHooks.get("PingOverride")
+	if typeof(o) == "number" and o == o then
+		return math.clamp(o, 0, 1)
+	end
+	local list = pings[player]
+	if not list or #list == 0 then
+		samplePing(player, workspace:GetServerTimeNow())
+		list = pings[player]
+	end
+	local m = 0
+	local now = workspace:GetServerTimeNow()
+	local W = Config.Fight.ATTACK.LAG.PING_WINDOW_S
+	for _, e in ipairs(list or {}) do
+		if now - e.t <= W + 1 and e.v > m then
+			m = e.v
+		end
+	end
+	return m
+end
+
+-- The claimed-lag allowance for this player now (Config.Fight.lagAllow of Punch.pingFor).
+function Punch.lagAllow(player: Player): number
+	return Config.Fight.lagAllow(Punch.pingFor(player))
+end
 
 -- What checks read (server-side truth).
 Punch.stats = {
@@ -391,7 +450,7 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 	elseif fight then
 		-- M5-F-1: judged against the boss's attack first (counter / moved), then the next slot (maybe an attack)
 		if attacks then
-			counter = Fight.attackRelease(player, at, rx, h.startAt, h.startRx, expiry == true)
+			counter = Fight.attackRelease(player, at, rx, h.startAt, h.startRx, expiry == true, Punch.lagAllow(player)) -- SF1
 		end
 		local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
 		local gv = Config.Punch.HUSS_VALUE[grade]
@@ -449,6 +508,9 @@ local function onDown(player: Player, p: any, rx: number, at: number)
 	local context: string = p.context
 	local s = state(player)
 	local why = stateWhy(player) or placeWhy(player, context)
+	if not why and context == "fight" and Fight.timeUp(player, rx) then
+		why = "over" -- M5-GD-11: no down is accepted after the fight clock's end
+	end
 	if not why and s.hold then
 		why = "holding"
 	end
@@ -504,6 +566,11 @@ local function onUp(player: Player, p: any, rx: number, at: number)
 			s.slotOpen = math.max(rx, s.busyEndRx)
 		end
 		return sendNoPunch(player, h, "cancelled")
+	end
+	if h.context == "fight" and Fight.timeUp(player, rx) then
+		-- M5-GD-11: an up received after the clock's end is refused (the time loss follows on the next Heartbeat)
+		s.hold = nil
+		return sendNoPunch(player, h, "over")
 	end
 	local claimedH = at - h.startAt
 	local receiptH = rx - h.startRx
@@ -598,6 +665,24 @@ local function tick(player: Player, s: State, now: number)
 	if #s.bursts > 0 then
 		drain(player, now)
 	end
+	-- M5-GD-11: the fight clock. Past endsAt nothing else of the fight runs here (no expiry lands, no slot, no strike); the loss
+	-- 'time' waits only for a burst of this fight that was received before endsAt and is still landing (it may win).
+	local fc = Fight.get(player)
+	if fc then
+		if (pingAt[player] or -math.huge) <= now - 1 then
+			samplePing(player, now)
+		end
+		if fc.endsAt and now >= (fc.endsAt :: number) then
+			local inFlight = false
+			for _, b in ipairs(s.bursts) do
+				if b.fightId == fc.fightId and not b.dead and b.nextBeat <= b.hussies then
+					inFlight = true
+				end
+			end
+			Fight.clockTick(player, now, inFlight)
+			return
+		end
+	end
 	local h = s.hold
 	if h and now >= h.startRx + h.zone.barEnd + Config.Punch.OVERHOLD_SLACK_S then
 		if stateWhy(player) or placeWhy(player, h.context, if h.context == "fight" then h.fightId else nil) then
@@ -679,6 +764,7 @@ function Punch.start()
 	Fight.onStart(function(player, _f)
 		local s = state(player)
 		Punch.cancel(player, "bag")
+		samplePing(player, workspace:GetServerTimeNow()) -- SF1: a sample before the first release
 		s.slotOpen = workspace:GetServerTimeNow()
 		Punch.sendSchedule(player)
 		Fight.attackSlot(player, s.slotOpen :: number) -- M5-F-1: the first slot is always an attack (OPEN_LEAD_S)
@@ -719,6 +805,8 @@ function Punch.start()
 	end
 	Players.PlayerRemoving:Connect(function(pl)
 		states[pl] = nil
+		pings[pl] = nil
+		pingAt[pl] = nil
 	end)
 
 	RunService.Heartbeat:Connect(function()
