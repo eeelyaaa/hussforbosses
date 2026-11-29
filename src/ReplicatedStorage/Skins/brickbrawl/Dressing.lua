@@ -21,23 +21,29 @@ return {
 		-- cornerFlowers (floor): 3 cubes each (+0,+0 / +2,+1 / +1,+3)
 		cornerFlowers = { { 90, 60 }, { 40, 108 }, { 60, 110 } },
 		-- along the front wall, left of the gate; each stays 4 off every fence and kerb
-		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 }, { 104, 224 }, { 166, 222 } },
-		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 118, 222 }, { 172, 214 } },
+		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 } }, -- M5 world fill: rows 4 and 5 deleted (the stalls stand there)
+		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 172, 214 } }, -- row 4 deleted (stall)
 	},
-	-- M3-14 zones (BuildZones.lua): the landmark kind per zone (built in its wall bay), and the props on the shoulder planter (M5-Z-1: re-laid along the 200-stud
-	-- zones, u 30..190; `layout = "m5"` tells the builder these rows are the long-room ones, else it uses its own copy): { side "L"|"R" of the lane, u studs past the zone's gate, kind "bush"|"crate"|"post" }. The builder
-	-- shifts a prop along the planter when the spot is a pilaster or the bay mouth. M3-15 / M3-16 replace these with the full 8-prop tables.
+	-- M3-14 zones (BuildZones.lua): the landmark kind per zone (built in its wall bay), and the props on the shoulder planter (M5 world fill: the stand-in props are gone, see `fill`)
 	zones = {
 		layout = "m5",
 		landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
-		props = {
-			{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
-			{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
-			{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
-			{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
-			{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
-			{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
+	},
+	-- M5-A-1 world fill (requirements/m5-world-fill.md 2.1). Roles per zone; the build scripts pick by role name.
+	-- `orderLeft` / `orderRight` (2.4) are the shoulder prop slot orders (recipe ids), replacing the old zones.props rows.
+	fill = {
+		shared = { lampGlow = hex("#FFE9A8"), laneEdge = hex("#7E8898"), ink = hex("#101820") },
+		orderLeft = { "S1", "T1", "S8", "S6", "S2", "T2", "S5", "S7", "S4", "T3", "S8", "S6", "S3", "T4" },
+		orderRight = { "T2", "S5", "S7", "S4", "T3", "S8", "S6", "S3", "T4", "S1", "T1", "S8", "S6" },
+		zones = {
+			{ mass = hex("#8B5A36"), trim = hex("#DDA75E"), leaf = hex("#3F8A3F"), leaf2 = hex("#8FD13B"), pop = hex("#FF7FB6"), cloth = hex("#FF7FB6"), lamp = hex("#FFE9A8"), x1 = hex("#E3C567"), x2 = hex("#F2F4F7"), wallC = hex("#F0C987"), floorC = hex("#3E9426") },
+			{ mass = hex("#D9B36A"), trim = hex("#C8643C"), leaf = hex("#4FA36A"), leaf2 = hex("#7CC48E"), pop = hex("#2FC4B8"), cloth = hex("#2FC4B8"), lamp = hex("#FFE9A8"), x1 = hex("#EDE3CF"), x2 = hex("#9C4A2B"), wallC = hex("#2FC4B8"), floorC = hex("#C29550") },
+			{ mass = hex("#8A5A3C"), trim = hex("#6B4430"), leaf = hex("#3E9A4A"), leaf2 = hex("#6CC06A"), pop = hex("#C8443A"), cloth = hex("#C8443A"), lamp = hex("#FFE9A8"), x1 = hex("#F3EFE2"), x2 = hex("#C9A36A"), wallC = hex("#F3E7B6"), floorC = hex("#CDB06C") },
+			{ mass = hex("#6F7FA3"), trim = hex("#56658A"), leaf = hex("#2F7F6E"), leaf2 = hex("#F1F6FB"), pop = hex("#B58CFF"), cloth = hex("#B58CFF"), lamp = hex("#BFE9FF"), x1 = hex("#9FD8F5"), x2 = hex("#5AA9E0"), wallC = hex("#B58CFF"), floorC = hex("#A9CBE6"), t = { x1 = 0.2, x2 = 0.2 } },
+			{ mass = hex("#5E5560"), trim = hex("#2B262F"), leaf = hex("#7F6E72"), leaf2 = hex("#8C7B80"), pop = hex("#FF8A1F"), cloth = hex("#A2402E"), lamp = hex("#FFC83D"), x1 = hex("#FFC83D"), x2 = hex("#D9CFC2"), wallC = hex("#A2402E"), floorC = hex("#6B5C61"), neon = { pop = true, x1 = true } },
+			{ mass = hex("#B9C0D4"), trim = hex("#3F509A"), leaf = hex("#7A63D6"), leaf2 = hex("#9B88E8"), pop = hex("#FFE36E"), cloth = hex("#4FE3E0"), lamp = hex("#4FE3E0"), x1 = hex("#F3F5FA"), x2 = hex("#4FE3E0"), wallC = hex("#7A63D6"), floorC = hex("#3A4AA6"), neon = { pop = true, x2 = true } },
 		},
+		-- `lamp` is Neon in every zone. The hub uses zones[1].
 	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 	-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.

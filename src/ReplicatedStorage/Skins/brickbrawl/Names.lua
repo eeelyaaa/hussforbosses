@@ -130,11 +130,27 @@ return {
 			pickUp = "PICK UP",
 			maxLevel = "MAX LEVEL",
 		},
+		-- M5 UF-2 (applied at G3): the fun pass's words (Ui/ScreenFun.word)
+		fun = { lv = "LV {n}", newBoss = "NEW!", multFmt = "x{n}", rebirthRibbon = "REBIRTH {n}!", youGot = "YOU GOT", rebirthSub = "Power on every huss",
+			gotIt = "GOT IT!", thanks = "THANKS!", rebirthPower = "x{n} POWER", rebirthSpot = "+1 BOSS SPOT", rebirthCash = "x{n} CASH",
+			rebirthNeed = "Reach {n} Power to rebirth", bannerStart = "BEST START", bannerCash = "MOST CASH", perHuss = "per huss", bagBar = "STRENGTH {a} / {b}" },
 		-- M3-F6-2 (gui-designer, 2026-11-28): the Upgrades panel. {a} = now, {b} = next, {n} = level, {max} = top level.
 		upgrades = {
 			title = "UPGRADES",
 			hint = "Everything you buy with cash is here: your bag, your training and your base.", -- M5 P5: the one place to spend cash
-			sections = { bag = "PUNCHING BAG", training = "TRAINING", base = "YOUR BASE" }, -- M5 P5: section headers
+			sections = { punch = "PUNCH", move = "MOVE", fight = "FIGHT", cash = "CASH" }, -- M5 UF-2 (applied at G3): the four groups
+			-- M5 UF-2 (applied at G3): the words under the numbers, then the NOW and NEXT strings; {a} = now, {b} = next
+			nn = {
+				strength = { label = "Power per punch", now = "x{a}", next = "x{b}" },
+				speed = { label = "Seconds to fill the hold bar", now = "{a} s", next = "{b} s" },
+				walk = { label = "Run speed", now = "{a}", next = "{b}" },
+				carry = { label = "Carry speed, % of your run", now = "{a}%", next = "{b}%" },
+				focus = { label = "Bigger Perfect zone", now = "+{a}%", next = "+{b}%" },
+				hearts = { label = "Hearts in a fight", now = "{a}", next = "{b}" },
+				mult = { label = "Power gain multiplier", now = "x{a}", next = "x{b}" },
+				cash = { label = "Boss income multiplier", now = "x{a}", next = "x{b}" },
+				vault = { label = "Hours of cash a pad holds", now = "{a} h", next = "{b} h" },
+			},
 			level = "LEVEL {n} / {max}",
 			maxed = "MAX",
 			badge = "!", -- on the HUD slot while something is affordable

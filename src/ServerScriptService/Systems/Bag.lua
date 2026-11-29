@@ -17,6 +17,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
 local Ids = require(Shared.Ids)
@@ -292,6 +293,7 @@ local function buy(player: Player, which: string)
 		return Bag.result(player, action, false, if short then "cash" else "state", level)
 	end
 	table.insert(Bag.stats.bought, { userId = player.UserId, which = which, level = level + 1, cost = cost, at = os.clock() })
+	Analytics.upgradeBought(player, if which == "strengthLevel" then "upg_strength" else "upg_speed", cost) -- AN-1
 	if which == "strengthLevel" then
 		Funnel.mark(player, "FirstStrengthBought")
 	end

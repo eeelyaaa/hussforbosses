@@ -12,11 +12,14 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
 local Shop = require(script.Parent.Shop) -- M2-20: the Perfect Auto Punch price
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens.BAG
+local FUN = Config.UiFun
 
 local BagPanel = { AUTO_START = true }
 local modal, tile = nil, nil
@@ -42,47 +45,7 @@ local function ringTime(level: number): number
 	return r[math.clamp(level, 1, #r)]
 end
 
-local function toggle(parent: Instance, on: boolean, fn)
-	local th = math.max(U.buttonH - 12, Kit.minDesign(U.touchMin))
-	local btn = Instance.new("TextButton")
-	btn.Name = "Toggle"
-	btn.Text = ""
-	btn.AutoButtonColor = false
-	btn.BackgroundColor3 = on and C.cashGreen or C.pipEmpty
-	btn.Size = UDim2.fromOffset(92, th)
-	btn.Position = UDim2.new(1, -4, 0.5, 0)
-	btn.AnchorPoint = Vector2.new(1, 0.5)
-	btn.ZIndex = 4
-	local cr = Instance.new("UICorner")
-	cr.CornerRadius = UDim.new(0, U.radiusPx)
-	cr.Parent = btn
-	local st = Instance.new("UIStroke")
-	st.Color = C.ink
-	st.Thickness = U.outlinePx
-	st.Parent = btn
-	local knob = Instance.new("Frame")
-	knob.Name = "Knob"
-	knob.BackgroundColor3 = C.white
-	knob.AnchorPoint = Vector2.new(on and 1 or 0, 0.5)
-	knob.Position = UDim2.new(on and 1 or 0, on and -4 or 4, 0.5, 0)
-	knob.Size = UDim2.new(0.42, 0, 1, -10)
-	knob.ZIndex = 5
-	local kc = Instance.new("UICorner")
-	kc.CornerRadius = UDim.new(0, U.radiusPx)
-	kc.Parent = knob
-	local ks = Instance.new("UIStroke")
-	ks.Color = C.ink
-	ks.Thickness = U.wellOutlinePx
-	ks.Parent = knob
-	Kit.StudTile(knob) -- UI look pass: the switch and its knob carry the stud tile
-	knob.Parent = btn
-	Kit.StudTile(btn)
-	local word = Kit.Text(btn, { name = "Word", text = on and N.ui.bag.on or N.ui.bag.off, size = TY.small, align = on and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right, position = UDim2.fromOffset(on and 10 or -10, 0) })
-	word.ZIndex = 5
-	btn.Parent = parent
-	btn.Activated:Connect(fn)
-	return btn
-end
+local toggle = ScreenFun.switch -- A-2 3.6: the knob slides in 0.10 s and pops; nothing is rebuilt
 
 -- M5 P4: every row is a clean text well whose height follows its measured text (never cut at 640x300). Returns row, right slot, height.
 local RIGHT_W = 140
@@ -142,21 +105,69 @@ local function build(body: Frame)
 	else
 		lines ..= "\n" .. N.ui.bag.topTier
 	end
-	local _, right0, h0 = row(body, y, "bagPanel", title, lines)
-	local up = buyButton(right0, N.ui.bag.upgrades, C.white, true, function()
+	-- A-2 3.6: the corner icon, "Power per huss" as one big number, the next bag as a progress bar, UPGRADES with its icon
+	if modal then
+		ScreenFun.corner(modal, "bagPanel", SC.CORNER)
+	end
+	local W = (modal and modal.params.width or 640) - 2 * U.panelPad
+	local th = math.max(SC.UPG_H, math.max(U.buttonH, Kit.minDesign(U.touchMin)))
+	local heroW, upgW = 190, 150
+	local midW = W - heroW - upgW - 44
+	local needed = tier * per + 1
+	local nextText = if tier < maxTier then Hud.fill(N.ui.bag.nextTier, { name = N.bags[tier + 1] or "", n = needed }) else N.ui.bag.topTier
+	local titleH = math.max(22, Kit.measure(title, TY.name, heroW).Y)
+	local bigH = Kit.textSize(FUN.TYPE.hero) + 8
+	local perH = Kit.textSize(TY.small) + 6
+	local barH = math.max(SC.BAR_H, Kit.textSize(TY.small) + 2)
+	local nextH = Kit.measure(nextText, TY.small, midW, true).Y
+	local h0 = math.max(8 + titleH + bigH + perH + 8, 8 + barH + 6 + nextH + 8, th + 16)
+	local hero = Kit.Well(body, { name = "BagHero", size = UDim2.new(1, 0, 0, h0), position = UDim2.fromOffset(0, y) })
+	hero.ZIndex = 3
+	local tl = Kit.Text(hero, { name = "Title", text = title, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 6), sizeU = UDim2.fromOffset(heroW, titleH) })
+	tl.TextWrapped = true
+	tl.ZIndex = 4
+	local big = Kit.Text(hero, { name = "Big", text = ScreenFun.word("multFmt", { n = mult(Config.Bag.STRENGTH_VALUE(sl)) }), size = FUN.TYPE.hero, color = C.hussRed, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 6 + titleH), sizeU = UDim2.fromOffset(heroW, bigH) })
+	big.ZIndex = 4
+	local perL = Kit.Text(hero, { name = "PerHuss", text = ScreenFun.word("perHuss"), size = TY.small, body = true, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 6 + titleH + bigH), sizeU = UDim2.fromOffset(heroW, perH) })
+	perL.ZIndex = 4
+	local frac = if tier >= maxTier then 1 else math.clamp((sl - 1 - (tier - 1) * per) / per, 0, 1)
+	local barText = if tier >= maxTier then N.ui.bag.topTier else ScreenFun.word("bagBar", { a = sl, b = needed })
+	local nb = Kit.ProgressBar(hero, { name = "NextBar", size = UDim2.fromOffset(midW, barH), position = UDim2.fromOffset(heroW + 20, 10), fill = C.plateBlue, value = 0, text = barText })
+	nb.frame.ZIndex = 3
+	nb.bar.ZIndex = 4
+	nb.label.ZIndex = 5
+	if BagPanel._fresh then
+		BagPanel._fresh = false
+		task.defer(function()
+			if nb.frame.Parent then
+				nb.set(frac, barText, true)
+			end
+		end)
+	else
+		nb.set(frac, barText, false)
+	end
+	local nxt = Kit.Text(hero, { name = "NextBag", text = nextText, size = TY.small, body = true, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(heroW + 20, 10 + barH + 6), sizeU = UDim2.fromOffset(midW, nextH) })
+	nxt.TextWrapped = true
+	nxt.TextYAlignment = Enum.TextYAlignment.Top
+	nxt.ZIndex = 4
+	local up = Kit.Button(hero, { name = "Upgrades", text = N.ui.bag.upgrades, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(upgW, th), position = UDim2.new(1, -(upgW + 10), 0.5, -th / 2 - 2) })
+	up.root.ZIndex = 4
+	local ui = Kit.Icon(up.face, "upgrade", { name = "UpgradeIcon", size = 28, position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+	ui.ZIndex = 6
+	up.label.Position = UDim2.fromOffset(34, 0)
+	up.label.Size = UDim2.new(1, -34, 1, 0)
+	up.onActivated(function()
 		BagPanel.close()
 		Hud.open("upgrades")
-	end, true)
-	up.root.Name = "Upgrades"
+	end)
 	first = up.face
 	y += h0 + 6
 	-- auto punch
 	local _, right3, h3 = row(body, y, "bagPanel", N.ui.bag.auto, N.ui.bag.autoBody)
 	if state.autoOwned then
-		toggle(right3, state.autoOn, function()
-			state.autoOn = not state.autoOn -- the server's Bag.State has the last word
+		toggle(right3, state.autoOn, function(on)
+			state.autoOn = on -- the server's Bag.State has the last word
 			send("Bag", "AutoToggle", { on = state.autoOn })
-			modal.refresh()
 		end)
 	else
 		buyButton(right3, N.ui.bag.buy, C.shopGold, true, function()
@@ -168,10 +179,9 @@ local function build(body: Frame)
 	if state.autoOwned or state.perfectOwned then
 		local _, right4, h4 = row(body, y, "bagPanel", N.ui.bag.perfect, N.ui.bag.perfectBody)
 		if state.perfectOwned then
-			toggle(right4, state.perfectOn, function()
-				state.perfectOn = not state.perfectOn
+			toggle(right4, state.perfectOn, function(on)
+				state.perfectOn = on
 				send("Bag", "PerfectToggle", { on = state.perfectOn })
-				modal.refresh()
 			end)
 		else
 			buyButton(right4, Shop.robux("pass_perfect_auto_punch"), C.shopGold, true, function()
@@ -191,6 +201,7 @@ function BagPanel.open()
 	if parts then
 		cash = parts.cash
 	end
+	BagPanel._fresh = not modal.isOpen()
 	modal.open(function(body)
 		return (build(body))
 	end)
@@ -240,7 +251,7 @@ function BagPanel.build()
 	tile = nil
 end
 
-function BagPanel.start(ctx)
+function BagPanel.start(_ctx)
 	if not Hud.root() then
 		return
 	end
@@ -251,21 +262,6 @@ function BagPanel.start(ctx)
 			if ok then
 				r.OnClientEvent:Connect(e[3])
 			end
-		end
-	end)
-	local Ring = ctx and ctx.Ring
-	task.spawn(function() -- the tile follows the bag pad (the same test the Huss button uses)
-		local shown = nil
-		while Hud.root() do
-			local on = Ring ~= nil and Ring.onBagPad()
-			if on ~= shown and tile then
-				shown = on
-				tile.setVisible(on)
-				if not on and modal.isOpen() then
-					modal.close()
-				end
-			end
-			task.wait(0.2)
 		end
 	end)
 end

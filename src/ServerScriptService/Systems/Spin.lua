@@ -18,6 +18,7 @@ local TestHooks = require(Shared.TestHooks)
 local SpinTable = require(Shared.SpinTable)
 local Session = require(script.Parent.Parent.Data.Session)
 local Policy = require(script.Parent.Policy)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local BoughtMark = require(script.Parent.BoughtMark)
 
 local Spin = {}
@@ -103,6 +104,7 @@ function Spin.trySpin(player: any, zone: any): string?
 	if not uid then
 		return reply(player, { ok = false, reason = "state", zone = zone })
 	end
+	Analytics.economyNow(player, "spin_use", 1) -- AN-1
 	task.spawn(Session.save, player, "spin") -- S11: the ticket and the boss are saved together at once
 	if typeof(player) == "Instance" and player.Parent == Players then
 		Net.fire("Profile", "Notice", player, { kind = "crateDelivered" })

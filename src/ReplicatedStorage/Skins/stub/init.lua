@@ -19,18 +19,27 @@ return {
 	Effects = require(script.Effects), -- M3-F4-1: same keys as brickbrawl
 	Dressing = { hub = { -- stub values, same keys AND same shape as brickbrawl (M3-12; M5: the gate sign rows are gone from both)
 		cornerTrees = { { 74, 94, 1 }, { 50, 70, 2 }, { 28, 48, 3 } }, cornerBushes = { { 70, 100, 1 } }, cornerFlowers = { { 90, 60 }, { 40, 108 }, { 60, 110 } },
-		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 }, { 104, 224 }, { 166, 222 } },
-		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 118, 222 }, { 172, 214 } } },
+		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 } },
+		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 172, 214 } } },
 		-- M3-14 zones rows, same keys and shape as brickbrawl (only the gate text differs)
 		zones = { layout = "m5", landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
-			props = {
-				{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
-				{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
-				{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
-				{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
-				{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
-				{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
-			} },
+		} ,
+		-- M5-A-1 world fill (requirements/m5-world-fill.md 2.1). Roles per zone; the build scripts pick by role name.
+		-- `orderLeft` / `orderRight` (2.4) are the shoulder prop slot orders (recipe ids), replacing the old zones.props rows.
+		fill = {
+			shared = { lampGlow = hex("#E8E8E8"), laneEdge = hex("#868686"), ink = hex("#181818") },
+			orderLeft = { "S1", "T1", "S8", "S6", "S2", "T2", "S5", "S7", "S4", "T3", "S8", "S6", "S3", "T4" },
+			orderRight = { "T2", "S5", "S7", "S4", "T3", "S8", "S6", "S3", "T4", "S1", "T1", "S8", "S6" },
+			zones = {
+				{ mass = hex("#646464"), trim = hex("#AFAFAF"), leaf = hex("#6B6B6B"), leaf2 = hex("#ACACAC"), pop = hex("#ABABAB"), cloth = hex("#ABABAB"), lamp = hex("#E8E8E8"), x1 = hex("#C3C3C3"), x2 = hex("#E8E8E8"), wallC = hex("#CDCDCD"), floorC = hex("#6E6E6E") },
+				{ mass = hex("#B6B6B6"), trim = hex("#7D7D7D"), leaf = hex("#838383"), leaf2 = hex("#A8A8A8"), pop = hex("#959595"), cloth = hex("#959595"), lamp = hex("#E8E8E8"), x1 = hex("#E3E3E3"), x2 = hex("#5F5F5F"), wallC = hex("#959595"), floorC = hex("#9A9A9A") },
+				{ mass = hex("#656565"), trim = hex("#4D4D4D"), leaf = hex("#757575"), leaf2 = hex("#9D9D9D"), pop = hex("#6A6A6A"), cloth = hex("#6A6A6A"), lamp = hex("#E8E8E8"), x1 = hex("#E8E8E8"), x2 = hex("#A8A8A8"), wallC = hex("#E5E5E5"), floorC = hex("#B1B1B1") },
+				{ mass = hex("#7E7E7E"), trim = hex("#646464"), leaf = hex("#656565"), leaf2 = hex("#E8E8E8"), pop = hex("#A4A4A4"), cloth = hex("#A4A4A4"), lamp = hex("#DEDEDE"), x1 = hex("#CACACA"), x2 = hex("#979797"), wallC = hex("#A4A4A4"), floorC = hex("#C3C3C3"), t = { x1 = 0.2, x2 = 0.2 } },
+				{ mass = hex("#585858"), trim = hex("#282828"), leaf = hex("#737373"), leaf2 = hex("#808080"), pop = hex("#A1A1A1"), cloth = hex("#5B5B5B"), lamp = hex("#C9C9C9"), x1 = hex("#C9C9C9"), x2 = hex("#D0D0D0"), wallC = hex("#5B5B5B"), floorC = hex("#616161"), neon = { pop = true, x1 = true } },
+				{ mass = hex("#C0C0C0"), trim = hex("#535353"), leaf = hex("#767676"), leaf2 = hex("#989898"), pop = hex("#DEDEDE"), cloth = hex("#B6B6B6"), lamp = hex("#B6B6B6"), x1 = hex("#E8E8E8"), x2 = hex("#B6B6B6"), wallC = hex("#767676"), floorC = hex("#4F4F4F"), neon = { pop = true, x2 = true } },
+			},
+			-- `lamp` is Neon in every zone. The hub uses zones[1].
+		},
 		-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 		-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.
 		hazards = {

@@ -17,6 +17,14 @@
 --   reveal     the rarity reveal: a grey square shakes, then the boss slams in on its tier colour
 --   celebrate  the generic reward card
 --   toast      an info toast and a warning toast
+-- M5 UF-1 / UF-2 (the screens' own moments, through the same code the real events use; ScreenFun and the screens):
+--   upgrade    opens Upgrades and answers a Walk buy: coins drain to the button, burst at the block, the pip pops, NOW -> NEXT swaps, "LV" slams
+--   equip      opens Pets with two pets owned and answers a follow: the picture slams, a burst, the sticker hops
+--   grant      the GOT IT! card of a cash pack (then six coins fly to the cash tile)
+--   chip       the boost chips: a blue "13m" under Power and an orange "1m" under cash (cleared after 6 s)
+--   ring       the Huss button's breathing ring for 5 s (bag mode), then the button goes back to its mode
+--   shop       opens the Shop (featured banner, big icons, amount stickers)
+--   revealspin the rarity reveal as a Lucky Spin result shows it (Rare, 2.6 s)
 --   reduced    switches Reduced motion on for 6 s (then back): run any other value in that window to see the still versions
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -24,7 +32,9 @@ local Kit = require(script.Parent.Kit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
-local FUN = require(Shared:WaitForChild("Config")).UiFun
+local Config = require(Shared:WaitForChild("Config"))
+local FUN = Config.UiFun
+local ScreenFun = require(script.Parent.ScreenFun)
 local C, TY = Skin.Tokens.colors, Skin.Tokens.type
 
 local FunShow = {}
@@ -169,11 +179,49 @@ function FunShow.play(Hud, what: string)
 		Kit.burst(h, c, { count = "buy", colors = { C.hussRed, C.white } })
 		Kit.burst(h, c + Vector2.new(200, 0), { count = "big", colors = { C.plateBlue, C.white }, spread = 90 })
 	elseif what == "rebirth" then
-		Kit.celebrate({ ribbon = "REBIRTH 1!", title = "YOU GOT", icon = if FUN.REBIRTH.STAR then "rebirthStar" else "rebirth", big = 2, bigFrom = 1, fmt = function(n) return string.format("x%.1f", n) end, bigDur = 0.8, bigColor = C.hussRed, sub = "Power on every huss", hold = 3.0, burst = { colors = { C.plateBlue, C.white } } })
+		ScreenFun.rebirthMoment(1, 1, 2)
 	elseif what == "reveal" then
-		Kit.celebrate({ ribbon = "NEW!", title = "EPIC BOSS", portrait = "portraitZ3T3", fill = C.tier[3], big = "EPIC", bigColor = C.tier[3], sub = "$40/s", reveal = true, hold = 2.6, burst = { colors = { C.tier[3], C.white } } })
-	elseif what == "celebrate" then
-		Kit.celebrate({ ribbon = "GOT IT!", title = "CASH PACK", icon = "cashPackLarge", big = 50000, bigColor = C.cashGreen, sub = "added to your cash", burst = { colors = { C.shopGold, C.white } } })
+		ScreenFun.reveal("z3_t4")
+	elseif what == "revealspin" then
+		ScreenFun.reveal("z2_t3", { hold = Config.UiScreens.REVEAL.SPIN_HOLD })
+	elseif what == "celebrate" or what == "grant" then
+		ScreenFun.grantCard({ icon = "cashPackLarge", title = Skin.Names.products.product_cash_large, cash = 50000 })
+	elseif what == "chip" then
+		local now = workspace:GetServerTimeNow()
+		Counters.setBoostState({ timed = { power2x = { endsAt = now + 754, left = 754 }, income2x = { endsAt = now + 50, left = 50 } }, nowUnix = now })
+		task.delay(6, function()
+			Counters.setBoostState(nil)
+		end)
+	elseif what == "ring" then
+		local hb = Hud.huss
+		local parts = hb.parts()
+		if parts then
+			local prev = parts.mode
+			hb.setMode("bag")
+			task.delay(5, function()
+				if hb.parts() then
+					hb.setMode(prev)
+				end
+			end)
+		end
+	elseif what == "shop" then
+		Hud.open("shop")
+	elseif what == "upgrade" then
+		local Upgrades = require(script.Parent.Upgrades)
+		Hud.open("upgrades")
+		task.delay(0.9, function()
+			local lv = Upgrades.parts().state.levels
+			Upgrades.onResult({ track = "walk", ok = true, level = (lv.walk or 1) + 1 })
+		end)
+	elseif what == "equip" then
+		local Pets = require(script.Parent.Pets)
+		Pets._setSendFn(function() end)
+		Pets.onState({ owned = { "pet_power", "pet_cash" }, shown = {} })
+		Pets.open()
+		task.delay(0.9, function()
+			Pets.toggle("pet_power")
+			Pets.onResult({ ok = true, shown = { "pet_power" } })
+		end)
 	elseif what == "toast" then
 		local ok, Toasts = pcall(require, script.Parent.Toasts)
 		if ok then

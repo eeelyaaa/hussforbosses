@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local Session = require(script.Parent.Parent.Data.Session)
@@ -155,6 +156,7 @@ function Shop.prompt(player: any, key: string, ctx: any?): boolean
 		warn("[HFB] Shop.prompt: prompt call failed: " .. tostring(err))
 		return false
 	end
+	Analytics.shop(player, "PromptShown") -- AN-1
 	Shop.sendState(player)
 	return true
 end
@@ -263,6 +265,7 @@ function Shop.buy(player: any, payload: any): string?
 	if not p then
 		return refuse(player, key, "state")
 	end
+	Analytics.shop(player, "ItemViewed", if key == "pass_starter_pack" then "offer" else "pointOfNeed") -- AN-1 (the card tap; the source only counts when no shop session is open)
 	if Shop.id(key) <= 0 then
 		return refuse(player, key, "unknown")
 	end
@@ -304,6 +307,7 @@ function Shop.start()
 		if not Session.get(player) then
 			return
 		end
+		Analytics.shop(player, "Opened", "tile") -- AN-1
 		Shop.sendQuotes(player)
 		Shop.sendState(player)
 		Passes.retryFailed(player) -- on demand: a pass check that failed on join is asked again (M2-27 SF3)

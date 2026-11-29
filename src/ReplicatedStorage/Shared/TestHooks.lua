@@ -106,7 +106,7 @@ local HOOKS: { [string]: Hook } = {
 	TutorialStep = { kind = "state", type = "number", doc = "1..14: the test player's tutorial jumps to that step (tutorialDone false); 0 = not started. Saved only if saving is on (use with SaveOff on the manager's profile) (M5-T-1)" },
 	TutorialReset = { kind = "state", type = "boolean", doc = "true: the test player's session becomes a FRESH IN-MEMORY profile that is never saved (tutorial at step 1, every flag clear) and the join path runs again; the saved record is never read or written by it, so the manager's progress is safe (TEAM CALL M5-PL-9). Leaving play ends it (M5-T-1 with Data/Session)" },
 	ZoneCardShow = { kind = "client", type = "string", doc = "'<zone>[:first|repeat][:rush][:titan]': Ui/ZoneCard shows that zone's card (first, default) or banner from Config as if Zones.Entered came; read once and cleared; display only (M5-ZC-1)" },
-	FunShow = { kind = "client", type = "string", doc = "open|press|gain|spend|bump|bar|numbers|max|badge|attention|burst|rebirth|reveal|celebrate|toast|reduced: Ui/FunShow plays that one moment of the fun layer and leaves its last frame up for 3 s; display only, no remote (M5-U-1)" },
+	FunShow = { kind = "client", type = "string", doc = "open|press|gain|spend|bump|bar|numbers|max|badge|attention|burst|rebirth|reveal|celebrate|toast|reduced|upgrade|equip|grant|chip|ring|shop|revealspin: Ui/FunShow plays that one moment of the fun layer and leaves its last frame up for 3 s; display only, no remote (M5-U-1)" },
 }
 
 local TestHooks = {}

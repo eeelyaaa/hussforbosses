@@ -75,7 +75,7 @@ try("B", function()
 	C("B3 GroupPromptReport: stages and statuses from Ids only", V.GroupPromptReport({ stage = "cardShown" }) and V.GroupPromptReport({ stage = "result", status = "Joined" })
 		and not V.GroupPromptReport({ stage = "result" }) and not V.GroupPromptReport({ stage = "result", status = "Granted" }) and not V.GroupPromptReport({ stage = "cardShown", status = "Joined" }))
 	C("B4 InviteReport: stages from Ids only", V.InviteReport({ stage = "pressed" }) and not V.InviteReport({ stage = "sent" }) and not V.InviteReport({}))
-	C("B5 Tutorial.Advance: an int step 1..14; Skip: confirmed exactly true", T.Advance({ step = 12 }) and not T.Advance({ step = 0 }) and not T.Advance({ step = 15 })
+	C("B5 Tutorial.Advance: an int step 0..14 (0 = state request); Skip: confirmed exactly true", T.Advance({ step = 12 }) and T.Advance({ step = 0 }) and not T.Advance({ step = -1 }) and not T.Advance({ step = 15 })
 		and not T.Advance({ step = 1.5 }) and not T.Advance({ step = 0 / 0 }) and T.Skip({ confirmed = true }) and not T.Skip({ confirmed = 1 }) and not T.Skip({}))
 end)
 
@@ -225,7 +225,7 @@ end)
 try("F", function()
 	local An = require(SSS.Systems.Analytics)
 	C("F1 Systems/Analytics stub: onboarding, funnel, economy, custom, start", type(An.onboarding) == "function" and type(An.funnel) == "function"
-		and type(An.economy) == "function" and type(An.custom) == "function" and type(An.start) == "function" and An.STUB == true)
+		and type(An.economy) == "function" and type(An.custom) == "function" and type(An.start) == "function" and An.STUB == false) -- M5 G3: AN-1 filled it (was STUB == true)
 	C("F2 Systems/Rewards stub: today, cards, claimable, state, onGranted, start", type(Rewards.today) == "function" and type(Rewards.cards) == "function"
 		and type(Rewards.claimable) == "function" and type(Rewards.state) == "function" and type(Rewards.onGranted) == "function" and type(Rewards.start) == "function")
 	local cards = Rewards.cards({}, 0, nil)
@@ -257,11 +257,12 @@ try("F", function()
 	end
 	local UT = require(PS.Ui.Tutorial)
 	api(UT, { "setTarget", "target", "show", "hide", "pulse", "onSkip", "onClaim", "start" })
-	UT.setTarget("hussButton", function() return 42 end)
+	-- M5 G3: a throwaway name (registering over 'hussButton' left the real target answering 42 for the rest of the sync: ScreensTutorial)
+	UT.setTarget("contractProbe", function() return 42 end)
 	api(require(PS.Controllers.Tutorial), { "state", "active", "onState", "advance", "skip", "start" })
 	api(require(PS.Ui.Rewards), { "open", "close", "isOpen", "start" })
 	api(require(PS.Ui.ZoneCard), { "show", "busy", "start" })
-	C("F9 client stubs: Ui/Tutorial (spotlight API), Controllers/Tutorial, Ui/Rewards, Ui/ZoneCard; a registered target resolves", okC and UT.target("hussButton") == 42 and UT.target("nope") == nil)
+	C("F9 client stubs: Ui/Tutorial (spotlight API), Controllers/Tutorial, Ui/Rewards, Ui/ZoneCard; a registered target resolves", okC and UT.target("contractProbe") == 42 and UT.target("nope") == nil)
 	local ms = SSS:FindFirstChild("Main") and SSS.Main.Source or ""
 	local mc = PS:FindFirstChild("Main") and PS.Main.Source or ""
 	C("F10 Main.server starts Analytics, Rewards, Tutorial; Main.client starts Ui/Rewards, Ui/ZoneCard, Ui/Tutorial, Controllers/Tutorial",

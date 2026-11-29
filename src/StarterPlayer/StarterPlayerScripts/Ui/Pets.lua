@@ -16,14 +16,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Toasts = require(script.Parent.Toasts)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens.PETS
 
 local Pets = {}
 Pets.AUTO_START = false
+Pets.fxCount = 0 -- equip celebrations played (the check reads it)
+local fxPet: string? = nil -- a pet the server just confirmed as followed: its card plays the equip moment when it is drawn
+local wantFx: string? = nil -- the pet this player just asked to follow (becomes fxPet when the Result says ok)
 
 local modal = nil
 local registered = false
@@ -191,6 +196,7 @@ function Pets.toggle(petId: string): (boolean, string?)
 	lastShow = os.clock()
 	pendingPrev = shown
 	shown = list -- shown at once; the server's Pets.Result keeps or reverts it
+	wantFx = if at == nil then petId else nil
 	send(list)
 	Pets.refresh()
 	return true, nil
@@ -208,6 +214,7 @@ function Pets.unfollowAll(): (boolean, string?)
 	lastShow = os.clock()
 	pendingPrev = shown
 	shown = {}
+	wantFx = nil
 	send({})
 	Pets.refresh()
 	return true, nil
@@ -231,15 +238,15 @@ local function headerH(): number
 	return math.max(U.header, Kit.minDesign(U.touchMin) + 8)
 end
 
-local CARD_H_BASE = 112 -- name row, benefit, one-line well, then the buttons
-local DESC_WELL_MIN = 40 -- the one-line well's height; M5 G0: grows to the measured description (TextFit at 640 x 300)
-local PORTRAIT_W = 108
+local PICW = SC.PIC -- the picture well, 128; the pet's portrait 120 on its shelf
+local DESC_WELL_MIN = 40 -- the description well's height; M5 G0: grows to the measured description (TextFit at 640 x 300)
+local X0 = 6 -- room at the scroll's left and right edges for a tilted card's corners
 
 -- M5 G0 (M5-P45 TextFit fail): the DescWell's height for the widest description of every pet at this card width,
 -- measured with Kit.measure at the text floor (the Desc label is the well minus 10 x 4), so no description is cut.
 local function descWellH(cardW: number): number
 	local S = SECTION()
-	local cw = cardW - (8 + PORTRAIT_W + 8) - 8
+	local cw = cardW - (8 + PICW + 8) - 8
 	local h = DESC_WELL_MIN
 	for _, petId in ipairs(Config.Pets.ORDER) do
 		local text = S.desc[petId]
@@ -250,66 +257,134 @@ local function descWellH(cardW: number): number
 	return h
 end
 
+-- the right column: name, description well, the button row; the card is never shorter than the picture and its sticker (A-2 3.3: 150)
+local NAME_H = 22
 local function cardH(wellH: number?): number
-	return math.max(CARD_H_BASE + ((wellH or DESC_WELL_MIN) - DESC_WELL_MIN) + thH() + 8, 156)
+	return math.max(150, 4 + NAME_H + 4 + (wellH or DESC_WELL_MIN) + 6 + math.max(SC.BTN_H, thH()) + 8, PICW - SC.PIC_OVER + SC.STICKER_H + 6)
 end
 
 local STRIP_H = 30
 
--- One card. Returns the card and its first pressable face (the gamepad's start).
-local function card(parent: Instance, petId: string, x: number, y: number, w: number, h: number, wellH: number)
+-- One card: a plain holder (so the text never tilts) with the studded Backing behind it tilted 1.5 degrees, alternating. Returns the holder and its
+-- first pressable face (the gamepad's start). `index` decides the tilt's side.
+local function card(parent: Instance, petId: string, x: number, y: number, w: number, h: number, wellH: number, index: number)
 	local S = SECTION()
-	local f = Kit.Plate(parent, { name = "Card_" .. petId, fill = C.panelGrey, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y) }) -- M5 P4 (gui-designer): the card is a studded surface; its body text sits in the DescWell text well
+	local f = Instance.new("Frame")
+	f.Name = "Card_" .. petId
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.fromOffset(w, h)
+	f.Position = UDim2.fromOffset(x, y)
 	f.ZIndex = 3
+	f.Parent = parent
+	local back = Kit.Plate(f, { name = "Backing", fill = C.panelGrey, size = UDim2.fromScale(1, 1) }) -- M5 P4: the card is a studded surface; its body text sits in the DescWell text well
+	back.ZIndex = 3
+	local tilt = (if index % 2 == 1 then -1 else 1) * SC.TILT
+	back.Rotation = tilt
+	f:SetAttribute("Tilt", tilt)
+	-- hover or a just-equipped card stands straight and pops; the rest keep the tilt (mouse only: a touch card never hovers)
+	local function straight(on: boolean)
+		if Kit.reduced() then
+			back.Rotation = if on then 0 else tilt
+			return
+		end
+		Kit.tween(back, { Rotation = if on then 0 else tilt }, 0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		if on then
+			Kit.popScale(f, 1.04, 0.06, 0.10)
+		end
+	end
+	f.MouseEnter:Connect(function()
+		straight(true)
+	end)
+	f.MouseLeave:Connect(function()
+		straight(false)
+	end)
 	local pname = N.pets[petId] or petId
-	local nm = Kit.Text(f, { name = "Name", text = string.upper(pname), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, 22) })
+	local cx = 8 + PICW + 8
+	local cw = w - cx - 8
+	local nm = Kit.Text(f, { name = "Name", text = string.upper(pname), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(cx, 4), sizeU = UDim2.fromOffset(cw, NAME_H) })
 	nm.TextTruncate = Enum.TextTruncate.AtEnd
+	Kit.strongStroke(nm)
 	nm.ZIndex = 4
 
-	-- the portrait: the petCard ground (quiet stud tile: the manager's "no flat surface", M3-33-1) with the render on it, or while the id is 0 the same well carrying the pet's name
+	-- the picture: the petCard ground, 128 square, hanging 10 px over the card's top edge; the pet 120 px standing on a blue shelf
 	local ground = C.petCard or Kit.lighten(C.panelGrey, 0.5)
-	local pw, ph = PORTRAIT_W, h - 34 - 8
+	local portrait = Kit.Plate(f, { name = "Portrait", fill = ground, size = UDim2.fromOffset(PICW, PICW), position = UDim2.fromOffset(8, -SC.PIC_OVER), quiet = true, outline = U.wellOutlinePx })
+	portrait.ZIndex = 4
+	local shelfY = PICW - SC.SHELF_H - SC.SHELF_LIP - 8
+	local shelf = Kit.Plate(portrait, { name = "Shelf", fill = C.plateBlue, size = UDim2.fromOffset(SC.SHELF_W, SC.SHELF_H), position = UDim2.fromOffset((PICW - SC.SHELF_W) / 2, shelfY), outline = 2 })
+	shelf.ZIndex = 5
+	local lip = Instance.new("Frame")
+	lip.Name = "ShelfLip"
+	lip.BorderSizePixel = 0
+	lip.BackgroundColor3 = Kit.shade(C.plateBlue, 0.72)
+	lip.Size = UDim2.fromOffset(SC.SHELF_W, SC.SHELF_LIP)
+	lip.Position = UDim2.fromOffset((PICW - SC.SHELF_W) / 2, shelfY + SC.SHELF_H)
+	lip.ZIndex = 5
+	lip.Parent = portrait
 	local id = Skin.Icons[petId] -- Icons.pet_<id>; 0 until the portraits are uploaded
-	local portrait
+	local pic
 	if id and id ~= 0 then
-		portrait = Kit.Plate(f, { name = "Portrait", fill = ground, size = UDim2.fromOffset(pw, ph), position = UDim2.fromOffset(8, 30), quiet = true, outline = U.wellOutlinePx })
-		local pic = Kit.Icon(portrait, petId, { name = "Pic", size = pw - 8, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
-		pic.ZIndex = 5
+		pic = Kit.Icon(portrait, petId, { name = "Pic", size = SC.PIC_ICON, position = UDim2.fromOffset((PICW - SC.PIC_ICON) / 2, shelfY + SC.SHELF_H - SC.PIC_ICON + 6) })
+		pic.ZIndex = 6
 	else
-		portrait = Kit.Plate(f, { name = "Portrait", fill = ground, size = UDim2.fromOffset(pw, ph), position = UDim2.fromOffset(8, 30), quiet = true, outline = U.wellOutlinePx })
 		local t = Kit.Text(portrait, { name = "PortraitName", text = string.upper(pname), size = TY.name, color = C.ink, plain = true })
 		t.TextWrapped = true
-		t.ZIndex = 5
+		t.ZIndex = 6
+		pic = t
 	end
-	portrait.ZIndex = 4
+	-- the benefit sticker on the picture's bottom-right corner, 8 px outside it, tilted
+	local sticker = ScreenFun.sticker(f, { name = "Benefit", text = S.benefit[petId] or "", fill = ScreenFun.color(SC.BENEFIT[petId]), height = SC.STICKER_H, size = 20, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + PICW + SC.STICKER_OVER, -SC.PIC_OVER + PICW + SC.STICKER_OVER), anchor = Vector2.new(1, 1) })
+	sticker.ZIndex = 7
+	for _, d in ipairs(sticker:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 8
+		end
+	end
 
-	local cx = 8 + pw + 8
-	local cw = w - cx - 8
-	local ben = Kit.Text(f, { name = "Benefit", text = S.benefit[petId] or "", size = TY.button, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(cx, 30), sizeU = UDim2.fromOffset(cw, 24) })
-	ben.TextTruncate = Enum.TextTruncate.AtEnd
-	ben.ZIndex = 4
-	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, wellH), position = UDim2.fromOffset(cx, 56), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, wellH), position = UDim2.fromOffset(cx, 4 + NAME_H + 4), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 4
 	local d = Kit.Text(well, { name = "Desc", text = S.desc[petId] or "", size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(5, 2), sizeU = UDim2.new(1, -10, 1, -4) })
 	d.TextWrapped = true
 	d.TextTruncate = Enum.TextTruncate.AtEnd
 	d.ZIndex = 5
 
-	local by = 56 + wellH + 6
-	local th = thH()
+	local by = 4 + NAME_H + 4 + wellH + 6
+	local th = math.max(SC.BTN_H, thH())
 	local first = nil
 	if Pets.owned(petId) then
-		local tagW = 100
-		local tag = Kit.Plate(f, { name = "OwnedTag", fill = C.shopGold, size = UDim2.fromOffset(tagW, th), position = UDim2.fromOffset(cx, by), quiet = true })
-		tag.ZIndex = 4
-		local tt = Kit.Text(tag, { name = "Text", text = S.owned, size = TY.button, color = C.ink, plain = true })
-		tt.ZIndex = 6
 		local on = Pets.following(petId)
-		local b = Kit.Button(f, { name = "Follow", text = on and S.followOn or S.follow, fill = on and C.plateBlue or C.white, ink = not on, textSize = TY.name, size = UDim2.fromOffset(cw - tagW - 8, th), position = UDim2.fromOffset(cx + tagW + 8, by) })
+		local btnText = on and S.followOn or S.follow
+		local tw = math.ceil(Kit.measure(S.owned, TY.small, 400).X) + 24 + 26
+		local bw = math.max(80, cw - tw - 8)
+		-- M5 G3 (TextFit, UF-2's card): the button's word does not fit beside the OWNED tag at every size (FOLLOWING + its tick: 73 px
+		-- for 93 at 874 x 402; FOLLOW ME: 80 for 115 at 640 x 300). Only an owned pet has a FOLLOW / FOLLOWING button (the others show
+		-- a price), so where the word does not fit the OWNED tag gives the room.
+		local need = math.ceil(Kit.measure(btnText, TY.name, 400).X) + (if on then 28 else 0) + 16
+		local showTag = need <= bw
+		local bx = cx + tw + 8
+		if showTag then
+			local tag, tagLabel = Kit.Tag(f, { name = "OwnedTag", text = S.owned, fill = C.cashGreen, textColor = C.white, size = TY.small, height = 30, position = UDim2.fromOffset(cx, by + (th - 30) / 2) })
+			Kit.outlineLabel(tagLabel)
+			tag.ZIndex = 4
+			tagLabel.ZIndex = 6
+			tagLabel.Position = UDim2.fromOffset(26, 0)
+			local ok = Kit.Icon(tag, "done", { name = "Done", size = 20, position = UDim2.fromOffset(4, 3) })
+			ok.ZIndex = 6
+			Kit.tilt(tag, -4)
+		else
+			bw, bx = cw, cx
+		end
+		local b = Kit.Button(f, { name = "Follow", text = btnText, fill = on and C.cashGreen or C.white, ink = not on, textSize = TY.name, size = UDim2.fromOffset(bw, th), position = UDim2.fromOffset(bx, by) })
 		b.root.ZIndex = 4
+		if on then
+			local dn = Kit.Icon(b.face, "done", { name = "Done", size = 24, position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+			dn.ZIndex = 6
+			b.label.Position = UDim2.fromOffset(28, 0)
+			b.label.Size = UDim2.new(1, -28, 1, 0)
+		end
 		b.onActivated(function()
-			local ok, why = Pets.toggle(petId)
-			if not ok and (why == "limit" or why == "rate") then
+			local ok2, why = Pets.toggle(petId)
+			if not ok2 and (why == "limit" or why == "rate") then
 				Kit.shake(b.face, 6, 2)
 			end
 		end)
@@ -328,6 +403,23 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 		end)
 		first = b.face
 	end
+	-- a pet just followed (the server said ok): it stands straight, the picture slams, a burst at it, the sticker hops once
+	if fxPet == petId then
+		fxPet = nil
+		Pets.fxCount += 1
+		back.Rotation = 0
+		task.defer(function()
+			if not portrait.Parent then
+				return
+			end
+			Kit.slam(portrait)
+			local root = Hud.root()
+			if root then
+				Kit.burst(root, Kit.toDesign(root, portrait), { count = "buy", colors = { C.petCard, C.white }, spread = 70 })
+			end
+			Kit.popScale(sticker, 1.25, 0.06, 0.10)
+		end)
+	end
 	return f, first
 end
 
@@ -339,14 +431,16 @@ local function layout(scroll: ScrollingFrame, W: number)
 	local ch = cardH(wellH)
 	local first = nil
 	local rows = 0
+	local cards = {}
 	for i, petId in ipairs(Config.Pets.ORDER) do
 		local col = (i - 1) % cols
 		local row = (i - 1) // cols
 		rows = math.max(rows, row + 1)
-		local _, face = card(scroll, petId, col * (cw + gap), row * (ch + gap), cw, ch, wellH)
+		local cardF, face = card(scroll, petId, X0 + col * (cw + gap), SC.PIC_OVER + row * (ch + gap), cw, ch, wellH, i + row)
+		table.insert(cards, cardF)
 		first = first or face
 	end
-	return rows * (ch + gap) - gap, first
+	return SC.PIC_OVER + rows * (ch + gap) - gap + 6, first, cards
 end
 
 local function build(body: Frame, m)
@@ -354,24 +448,39 @@ local function build(body: Frame, m)
 	local w = m.params.width
 	local inner = w - 2 * U.panelPad
 	-- M5 G2: with UNFOLLOW ALL beside it the hint wraps; the strip is as tall as the wrapped hint at the text floor
-	local bwAll = if #shown > 0 and S.unfollowAll then math.ceil(Kit.measure(S.unfollowAll, TY.small, 300).X) + 28 else 0
-	local hintW = inner - 212 - (if bwAll > 0 then bwAll + 8 else 0)
+	local bwAll = if #shown > 0 and S.unfollowAll then math.ceil(Kit.measure(S.unfollowAll, TY.small, 300).X) + 28 + 22 else 0
+	local countW0 = math.ceil(Kit.measure(Hud.fill(S.following, { n = #shown, max = maxFollow() }), TY.name, 400).X) + 8
+	local hintW = inner - (8 + countW0 + 4 + (maxFollow() * 15 - 3) + 12) - 8 - (if bwAll > 0 then bwAll + 4 else 0)
 	local hintH = math.ceil(Kit.measure(Hud.fill(S.hint, { max = maxFollow() }), TY.small, hintW, true).Y) + 4
 	local stripH = math.max(STRIP_H, thH(), hintH)
-	-- the strip: how many follow, and the one rule
+	-- the strip: how many follow (a pip for each, then the sentence), and the one rule
 	local strip = Kit.Plate(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, stripH), quiet = true, outline = U.wellOutlinePx })
 	strip.ZIndex = 3
-	local count = Kit.Text(strip, { name = "Count", text = Hud.fill(S.following, { n = #shown, max = maxFollow() }), size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8, 0), sizeU = UDim2.fromOffset(190, stripH) })
+	local countText = Hud.fill(S.following, { n = #shown, max = maxFollow() })
+	local countW = math.ceil(Kit.measure(countText, TY.name, 400).X) + 8
+	local count = Kit.Text(strip, { name = "Count", text = countText, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8, 0), sizeU = UDim2.fromOffset(countW, stripH) })
 	count.ZIndex = 4
-	local hint = Kit.Text(strip, { name = "Hint", text = Hud.fill(S.hint, { max = maxFollow() }), size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(204, 0), sizeU = UDim2.new(1, -212, 1, 0) })
+	local pipsW = maxFollow() * 15 - 3
+	local pips = Kit.Pips(strip, { name = "FollowPips", max = maxFollow(), value = #shown, color = C.cashGreen, position = UDim2.fromOffset(8 + countW + 4, (stripH - 12) / 2) })
+	for _, d in ipairs(pips.frame:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 4
+		end
+	end
+	local hx = 8 + countW + 4 + pipsW + 12
+	local hint = Kit.Text(strip, { name = "Hint", text = Hud.fill(S.hint, { max = maxFollow() }), size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(hx, 0), sizeU = UDim2.new(1, -(hx + 8), 1, 0) })
 	hint.TextWrapped = true -- M5 G2 (was truncated at the end)
 	hint.ZIndex = 4
 	if #shown > 0 and S.unfollowAll then
-		-- UNFOLLOW ALL (P1): shown only while something follows; the hint gives it the room
+		-- UNFOLLOW ALL (P1): shown only while something follows; the hint gives it the room. A plain white button with the swap arrows.
 		local bw = bwAll
-		hint.Size = UDim2.new(1, -(212 + bw + 8), 1, 0)
+		hint.Size = UDim2.new(1, -(hx + bw + 12), 1, 0)
 		local ub = Kit.Button(strip, { name = "UnfollowAll", text = S.unfollowAll, fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(bw, stripH - 6), position = UDim2.new(1, -(bw + 4), 0, 1) })
 		ub.root.ZIndex = 5
+		local sw = Kit.Icon(ub.face, "swap", { name = "SwapIcon", size = 20, position = UDim2.new(0, 6, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+		sw.ZIndex = 6
+		ub.label.Position = UDim2.fromOffset(26, 0)
+		ub.label.Size = UDim2.new(1, -26, 1, 0)
 		ub.onActivated(function()
 			Pets.unfollowAll()
 		end)
@@ -386,7 +495,7 @@ local function build(body: Frame, m)
 	scroll.Position = UDim2.fromOffset(0, stripH + 6)
 	scroll.ZIndex = 3
 	scroll.Parent = body
-	local total, first = layout(scroll, inner - 12)
+	local total, first, cards = layout(scroll, inner - 12 - 2 * X0)
 	local _, dh = designSize()
 	local ins = Kit.safeInsets()
 	local avail = dh - 2 * math.max(ins.top, ins.bottom) - headerH() - 2 * U.panelPad - stripH - 6 - 12
@@ -397,6 +506,10 @@ local function build(body: Frame, m)
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
 	end)
+	if Pets._fresh then
+		Pets._fresh = false
+		Kit.stagger(cards, SC.STAGGER or 0.04, nil, 0.1) -- the cards arrive one after another once per open
+	end
 	return stripH + 6 + viewH, first
 end
 
@@ -424,6 +537,7 @@ function Pets.open()
 	local ins = Kit.safeInsets()
 	modal.params.width = math.min(780, dw - 24 - ins.left - ins.right)
 	scrollY = 0
+	Pets._fresh = not modal.isOpen()
 	modal.open(function(body, m)
 		return build(body, m)
 	end)
@@ -478,8 +592,15 @@ function Pets.onResult(p)
 		elseif pendingPrev then
 			shown = pendingPrev
 		end
-	elseif typeof(p.shown) == "table" then
-		shown = table.clone(p.shown)
+		wantFx = nil
+	else
+		if typeof(p.shown) == "table" then
+			shown = table.clone(p.shown)
+		end
+		if wantFx and table.find(shown, wantFx) then
+			fxPet = wantFx -- the card draws straight, the picture slams, a burst, the sticker hops (once)
+		end
+		wantFx = nil
 	end
 	pendingPrev = nil
 	Pets.refresh()
@@ -489,6 +610,7 @@ function Pets.reset()
 	owned, shown, pendingPrev = {}, {}, nil
 	lastShow, lastBuy, buyCount, scrollY = 0, 0, 0, 0
 	buyFn, sendFn = nil, nil
+	fxPet, wantFx, Pets.fxCount = nil, nil, 0
 end
 
 function Pets.start(_ctx: any)

@@ -17,12 +17,14 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
 local Toasts = require(script.Parent.Toasts)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens.SHOP
 
 local function ctl()
 	return require(script.Parent.Parent.Controllers.Shop)
@@ -36,6 +38,8 @@ local modal, tile = nil, nil
 local listeners = {}
 local myPlot = nil
 local scrollY = 0
+Shop.grants = 0 -- purchase cards shown (the check reads it)
+Shop._fresh = false
 
 -- what only this view reads (the controller keeps everything else)
 local own = { boughtCash = 0 }
@@ -54,6 +58,7 @@ local FILL = {
 }
 local ICON = {
 	pass_auto_punch = "autoPunch", pass_perfect_auto_punch = "perfectAutoPunch",
+	pass_2x_power = "power2x", pass_2x_cash = "cash2x", pass_fast_carry = "fastCarry", product_spin_1 = "spin1", product_spin_3 = "spin3", product_spin_10 = "spin10", -- only the purchase card reads these (their cards live on Pets and Spin)
 	pass_extra_spots = "extraSpots", pass_starter_pack = "starterPack", product_cash_small = "cashPackSmall",
 	product_cash_medium = "cashPackMedium", product_cash_large = "cashPackLarge", product_cash_huge = "cashPackHuge", spin_card = "luckySpin", pets_card = "pets",
 }
@@ -117,22 +122,24 @@ end
 
 local DESC_H = 66
 
+-- A-2 3.4: the card's icon is 80 px and hangs 8 px over its top; the description well starts under it
 local function cardH(): number
-	return 8 + 48 + 4 + DESC_H + 6 + thH() + 10
+	return 8 + SC.ICON + 4 + DESC_H + 6 + thH() + 10
 end
 
--- A card: icon, name, description well, one button. Returns the card and its button.
+-- A card: a big icon hanging off the top, name, description well, one button (or the OWNED tag). Returns the card and its button.
 local function card(parent: Instance, key: string, x: number, y: number, w: number, h: number)
 	local fillName = FILL[key]
 	local f = Kit.Plate(parent, { name = "Card_" .. key, fill = fillName and C[fillName] or C.panelGrey, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y) })
 	f.ZIndex = 3
-	local icon = Kit.Icon(f, ICON[key], { size = 44, position = UDim2.fromOffset(8, 6), standIn = C.white })
-	icon.ZIndex = 4
+	local icon = Kit.Icon(f, ICON[key], { name = "Icon", size = SC.ICON, position = UDim2.fromOffset(8, -SC.ICON_OVER), standIn = C.white })
+	icon.ZIndex = 6
+	Kit.tilt(icon, -4)
 	local title = if key == "spin_card" then N.ui.spin.title elseif key == "pets_card" then N.ui.shop.petsTitle else N.products[key]
-	local t = Kit.Text(f, { name = "Title", text = string.upper(title), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(60, 6), sizeU = UDim2.new(1, -68, 0, 44) })
+	local t = Kit.Text(f, { name = "Title", text = string.upper(title), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(SC.ICON + 16, 6), sizeU = UDim2.new(1, -(SC.ICON + 24), 0, 44) })
 	t.TextWrapped = true
 	t.ZIndex = 4
-	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.new(1, -16, 0, DESC_H), position = UDim2.fromOffset(8, 60), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.new(1, -16, 0, DESC_H), position = UDim2.fromOffset(8, SC.ICON - SC.ICON_OVER + 4), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 4
 	local text = N.ui.shop.desc[key]
 	local d = Kit.Text(well, { name = "Desc", text = text, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6, 4), sizeU = UDim2.new(1, -12, 1, -8) })
@@ -140,12 +147,43 @@ local function card(parent: Instance, key: string, x: number, y: number, w: numb
 	d.TextYAlignment = Enum.TextYAlignment.Top
 	d.ZIndex = 5
 	local th = thH()
-	local b = Kit.Button(f, { name = "Buy", text = "", fill = if key == "spin_card" or key == "pets_card" then C.white else C.shopGold, ink = true, textSize = TY.button, size = UDim2.new(1, -16, 0, th), position = UDim2.fromOffset(8, 60 + DESC_H + 6) })
+	local b = Kit.Button(f, { name = "Buy", text = "", fill = if key == "spin_card" or key == "pets_card" then C.white else C.shopGold, ink = true, textSize = TY.button, size = UDim2.new(1, -16, 0, th), position = UDim2.fromOffset(8, SC.ICON - SC.ICON_OVER + 4 + DESC_H + 6) })
 	b.root.ZIndex = 4
-	return f, b
+	return f, b, icon
 end
 
-local function cardButton(key: string, b)
+-- the OWNED stamp: a cash-green tag with the done tick, tilted, where the button was (a state, never a grey button)
+local function ownedTag(f: GuiObject, b)
+	b.root.Visible = false
+	local th = thH()
+	local tag, label = Kit.Tag(f, { name = "OwnedTag", text = N.ui.shop.owned, fill = C.cashGreen, textColor = C.white, size = TY.button, height = math.max(30, th - 8), position = UDim2.new(0.5, 0, 0, SC.ICON - SC.ICON_OVER + 4 + DESC_H + 6 + th / 2), anchor = Vector2.new(0.5, 0.5) })
+	Kit.outlineLabel(label)
+	label.Position = UDim2.fromOffset(24, 0)
+	tag.ZIndex = 4
+	label.ZIndex = 6
+	local ok = Kit.Icon(tag, "done", { name = "Done", size = 22, position = UDim2.fromOffset(6, 4) })
+	ok.ZIndex = 6
+	Kit.tilt(tag, SC.OWNED_DEG)
+	return tag
+end
+
+-- the amount of a cash pack as a sticker on its icon ("+$50K"), cash green, tilted
+local function amountSticker(f: GuiObject, key: string)
+	local q = ctl().quoteFor(key)
+	if not q then
+		return nil
+	end
+	local st = ScreenFun.sticker(f, { name = "AmountSticker", text = "+" .. N.ui.cashPrefix .. Counters.short(q.amount), fill = C.cashGreen, height = SC.STICKER_H, size = 20, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + SC.ICON - 6, SC.ICON - SC.ICON_OVER + 2), anchor = Vector2.new(1, 1) })
+	st.ZIndex = 7
+	for _, d in ipairs(st:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 8
+		end
+	end
+	return st
+end
+
+local function cardButton(key: string, b, f)
 	local N2 = N.ui.shop
 	local function disabled(text: string)
 		b.setText(text)
@@ -171,6 +209,10 @@ local function cardButton(key: string, b)
 	end
 	if isPass(key) then
 		if Shop.owned(key) then
+			if f then
+				ownedTag(f, b)
+				return
+			end
 			return disabled(N2.owned)
 		end
 	end
@@ -218,18 +260,51 @@ local function layout(scroll: ScrollingFrame, W: number)
 		end
 	end
 	local ch = cardH()
-	local y = 0
+	local y = SC.ICON_OVER + 2 -- the first icons hang over their cards' tops: room above them
 	local first = nil
+	local items = {} -- what arrives one after another when the screen opens
+	-- A-2 3.4 the featured banner: the Starter Pack while it is neither owned nor given, else the best-value cash pack (the Large).
+	-- A gold studded plate, its icon tilted and hanging over the top, the name in a white well, the gold price button, a blue ribbon. No timer,
+	-- no "% off", no struck-out price, no pulse.
+	local featuredKey = if Shop.owned("pass_starter_pack") then "product_cash_large" else "pass_starter_pack"
+	do
+		local bh = math.max(SC.BANNER_H, thH() + 28)
+		local ban = Kit.Plate(scroll, { name = "Featured", fill = C.shopGold, size = UDim2.fromOffset(W, bh), position = UDim2.fromOffset(0, y) })
+		ban.ZIndex = 3
+		local bi = Kit.Icon(ban, ICON[featuredKey], { name = "Icon", size = SC.BANNER_ICON, position = UDim2.fromOffset(10, -SC.ICON_OVER), standIn = C.white })
+		bi.ZIndex = 6
+		Kit.tilt(bi, SC.RIBBON_DEG)
+		local nx = SC.BANNER_ICON + 22
+		local nameH = Kit.textSize(TY.title) + 12
+		local nameWell = Kit.Well(ban, { name = "NameWell", size = UDim2.new(1, -(nx + SC.PRICE_W + 28), 0, nameH), position = UDim2.fromOffset(nx, (bh - nameH) / 2 - 2) })
+		nameWell.ZIndex = 4
+		local nt = Kit.Text(nameWell, { name = "Name", text = string.upper(N.products[featuredKey]), size = TY.title, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
+		nt.TextWrapped = true
+		nt.ZIndex = 5
+		local pb = Kit.Button(ban, { name = "Buy", text = "", fill = C.shopGold, ink = true, textSize = TY.button, size = UDim2.fromOffset(SC.PRICE_W, math.max(SC.PRICE_H, thH())), position = UDim2.new(1, -(SC.PRICE_W + 12), 0.5, -math.max(SC.PRICE_H, thH()) / 2 - 2) })
+		pb.root.ZIndex = 4
+		cardButton(featuredKey, pb, ban)
+		local ribbon, rl = ScreenFun.sticker(ban, { name = "Ribbon", text = ScreenFun.word(if featuredKey == "pass_starter_pack" then "bannerStart" else "bannerCash"), fill = C.plateBlue, height = 26, size = TY.small, deg = SC.RIBBON_DEG, position = UDim2.fromOffset(-4, -8) })
+		ribbon.ZIndex = 7
+		for _, d in ipairs(ribbon:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 8
+			end
+		end
+		first = first or pb.face
+		table.insert(items, ban)
+		y += bh + gap + SC.ICON_OVER
+	end
 	local function header(text: string)
 		local h = Kit.Text(scroll, { name = "Header", text = text, size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(2, y), sizeU = UDim2.new(1, -4, 0, 28) })
 		h.ZIndex = 3
 		h.TextTruncate = Enum.TextTruncate.AtEnd
 		Kit.strongStroke(h) -- M5 P4: a heading on the panel's studs gets the strong stroke
-		y += 32
+		y += 32 + SC.ICON_OVER
 	end
-	local function grid(items)
+	local function grid(list)
 		local col = 0
-		for _, it in ipairs(items) do
+		for _, it in ipairs(list) do
 			local span = it.span or 1
 			if col + span > cols then
 				col = 0
@@ -240,8 +315,12 @@ local function layout(scroll: ScrollingFrame, W: number)
 			if it.well then
 				boughtCashWell(scroll, x, y, w, ch)
 			else
-				local _, b = card(scroll, it.key, x, y, w, ch)
-				cardButton(it.key, b)
+				local cf, b = card(scroll, it.key, x, y, w, ch)
+				cardButton(it.key, b, cf)
+				if table.find(CARDS_PACKS, it.key) then
+					amountSticker(cf, it.key)
+				end
+				table.insert(items, cf)
 				first = first or b.face
 			end
 			col += span
@@ -272,7 +351,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 		end
 		grid(sp)
 	end
-	return y - gap, first
+	return y - gap, first, items
 end
 
 local function build(body: Frame, m)
@@ -285,7 +364,7 @@ local function build(body: Frame, m)
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	scroll.ZIndex = 3
 	scroll.Parent = body
-	local total, first = layout(scroll, w - 2 * U.panelPad - 12)
+	local total, first, items = layout(scroll, w - 2 * U.panelPad - 12)
 	local _, dh = designSize()
 	local avail = dh - headerH() - 2 * U.panelPad - 24
 	local viewH = math.max(math.min(total, avail), 80)
@@ -295,6 +374,10 @@ local function build(body: Frame, m)
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
 	end)
+	if Shop._fresh then
+		Shop._fresh = false
+		Kit.stagger(items, 0.04, nil, 0.1) -- the cards arrive one after another once per open
+	end
 	return viewH, first
 end
 
@@ -305,6 +388,7 @@ function Shop.open()
 	local dw = designSize()
 	modal.params.width = math.min(780, dw - 24)
 	scrollY = 0
+	Shop._fresh = not modal.isOpen()
 	modal.open(function(body, m)
 		return build(body, m)
 	end)
@@ -342,9 +426,30 @@ end
 
 -- a refused purchase: one toast with the skin's words (cancelled, stale and busy are silent: the quote and prompt notices say them)
 local SILENT = { cancelled = true, stale = true, busy = true }
+local lastCard = { key = nil, at = -10 }
 function Shop.onGrant(p)
 	if typeof(p) == "table" and p.ok == false and not SILENT[p.reason] then
 		Toasts.reason(p.reason)
+	elseif typeof(p) == "table" and p.ok == true and typeof(p.key) == "string" then
+		-- A-2 3.4 purchase done: the GOT IT! card (a resent Grant inside a second is the same purchase)
+		if lastCard.key == p.key and os.clock() - lastCard.at < 1 then
+			return
+		end
+		lastCard.key, lastCard.at = p.key, os.clock()
+		local petId = nil
+		for id, passKey in pairs(Config.Pets and Config.Pets.PASS or {}) do
+			if passKey == p.key then
+				petId = id
+			end
+		end
+		local k = string.match(p.key, "^product_spin_(%d+)$")
+		Shop.grants += 1
+		ScreenFun.grantCard({
+			icon = petId or ICON[p.key] or "shop",
+			title = N.products[p.key] or (petId and N.pets[petId]) or p.key,
+			cash = if string.sub(p.key, 1, 13) == "product_cash_" then p.amount else nil,
+			big = if k then ScreenFun.word("multFmt", { n = k }) else N.ui.shop.owned,
+		})
 	end
 end
 

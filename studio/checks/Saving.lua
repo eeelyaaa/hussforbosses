@@ -377,7 +377,7 @@ else
 				return TestHooks.reports.save ~= nil
 			end, 10)
 			local _, r3 = T.rawRead(uid0)
-			check(TestHooks.reports.save and TestHooks.reports.save.ok and r3.power == 999, "ForceSave hook", j(TestHooks.reports.save))
+			check(TestHooks.reports.save and TestHooks.reports.save.ok and r3.power == 999, "ForceSave hook", j(TestHooks.reports.save) .. " power=" .. tostring(r3 and r3.power) .. " live=" .. tostring((Session.get(P) or {}).power))
 			workspace:SetAttribute("HFB_Leave", true)
 			waitFor(function()
 				return TestHooks.reports.leave ~= nil and Session.state(P) == nil

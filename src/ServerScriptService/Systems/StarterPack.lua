@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local Session = require(script.Parent.Parent.Data.Session)
 local Passes = require(script.Parent.Passes)
@@ -93,6 +94,7 @@ function StarterPack.check(player: any): string
 		if status == "granted" then
 			table.insert(StarterPack.stats.grants, { userId = player.UserId, uid = uid, at = os.clock() })
 			print(("[HFB][starter] contents granted to %d (%s)"):format(player.UserId, uid))
+			Analytics.economyNow(player, "starter_pack", Config.Shop.STARTER_CASH) -- AN-1
 			Shop.grant(player, { key = KEY, ok = true, amount = Config.Shop.STARTER_CASH, uid = uid, creatureId = Config.Shop.STARTER_CREATURE })
 			if isReal(player) then
 				Net.fire("Profile", "Notice", player, { kind = "crateDelivered" })

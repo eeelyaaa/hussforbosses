@@ -15,6 +15,7 @@ local Kit = require(Ui.Kit)
 local Counters = require(Ui.Counters)
 local Toasts = require(Ui.Toasts)
 local Upgrades = require(Ui.Upgrades)
+local ScreenFun = require(Ui.ScreenFun)
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Skin = require(Shared.Skin)
@@ -223,18 +224,20 @@ else
 				local n = 0
 				for _ in pairs(rows) do n += 1 end
 				check(n == #ids, tag .. ": one row per track (" .. #ids .. ")", tostring(n))
-				-- order = Config.Training.ORDER, top to bottom
-				local lastY = -1
-				local ordered = true
-				for _, t in ipairs(ids) do
-					local r = rows[t]
-					if r then
-						local y = r.row.AbsolutePosition.Y
-						if y < lastY then ordered = false end
-						lastY = y
+					-- M5 UF-2: the four groups of m5-design section 10 (PUNCH, MOVE, FIGHT, CASH), each group's tracks in Config.Training.ORDER, top to bottom
+					local lastY = -1
+					local ordered = true
+					for _, g in ipairs(Config.UiScreens.GROUPS) do
+						for _, t in ipairs(g.tracks) do
+							local r = rows[t]
+							if r then
+								local y = r.row.AbsolutePosition.Y
+								if y < lastY then ordered = false end
+								lastY = y
+							end
+						end
 					end
-				end
-				check(ordered, tag .. ": rows in Config.Training.ORDER (gamepad order follows)")
+					check(ordered, tag .. ": rows in their group order (PUNCH, MOVE, FIGHT, CASH)")
 				-- texts from Config
 				local want = {
 					strength = { "Punch Strength", "x1.35", "x1.82", price(Config.Bag.nextStrengthCost(2)), "LEVEL 2 / " .. Config.Bag.STRENGTH_MAX },
@@ -251,10 +254,17 @@ else
 					local r = rows[t]
 					local w = want[t]
 					if r and w then
-						check(r.title.Text == w[1], tag .. ": " .. t .. " name", r.title.Text)
-						check(string.find(r.effect.Text, w[2], 1, true) and string.find(r.effect.Text, w[3], 1, true) and string.find(r.effect.Text, "->", 1, true) ~= nil, tag .. ": " .. t .. " effect now -> next (" .. w[2] .. " -> " .. w[3] .. ")", r.effect.Text)
-						check(r.price.label.Text == w[4], tag .. ": " .. t .. " price from Config", r.price.label.Text .. " want " .. w[4])
-						check(r.bar.label.Text == w[5], tag .. ": " .. t .. " level text", r.bar.label.Text .. " want " .. w[5])
+							check(r.title.Text == string.upper(w[1]), tag .. ": " .. t .. " name", r.title.Text)
+							-- A-2 3.2: NOW and NEXT are their own big labels (the words stay under them)
+							check(string.find(r.nn.nowLabel.Text, w[2], 1, true) and string.find(r.nn.nextLabel.Text, w[3], 1, true), tag .. ": " .. t .. " NOW -> NEXT (" .. w[2] .. " -> " .. w[3] .. ")", r.nn.nowLabel.Text .. " | " .. r.nn.nextLabel.Text)
+							check(r.price.label.Text == w[4], tag .. ": " .. t .. " price from Config", r.price.label.Text .. " want " .. w[4])
+							local lvl0 = if t == "strength" then 2 else 1
+							check(r.tag.Text == ScreenFun.word("lv", { n = lvl0 }), tag .. ": " .. t .. " level tag", r.tag.Text)
+							if r.bar then
+								check(r.bar.label.Text == w[5], tag .. ": " .. t .. " level text on the bar", r.bar.label.Text .. " want " .. w[5])
+							else
+								check(r.pips and r.pips.value == lvl0 - 1, tag .. ": " .. t .. " pips filled = level - 1", r.pips and r.pips.value)
+							end
 					end
 				end
 				-- affordability at cash 1240: strength 400, speed 100, walk 300, carry 500 yes; focus 2000 and the rest no
@@ -286,8 +296,8 @@ else
 				feed(940, lv2, 2, 1)
 				task.wait()
 				local r = Upgrades.parts().rows.walk
-				check(r and string.find(r.effect.Text, tidy(trackAt("walk", 2)), 1, true) and string.find(r.effect.Text, tidy(trackAt("walk", 3)), 1, true), tag .. ": walk row shows level 2 -> 3 after the State", r and r.effect.Text)
-				check(r and r.price.label.Text == price(Config.Training.cost("walk", 2)) and r.bar.label.Text == "LEVEL 2 / " .. Config.Training.TRACKS.walk.max, tag .. ": walk price and level text follow the State", r and r.price.label.Text)
+					check(r and string.find(r.nn.nowLabel.Text, tidy(trackAt("walk", 2)), 1, true) and string.find(r.nn.nextLabel.Text, tidy(trackAt("walk", 3)), 1, true), tag .. ": walk row shows level 2 -> 3 after the State", r and (r.nn.nowLabel.Text .. " | " .. r.nn.nextLabel.Text))
+					check(r and r.price.label.Text == price(Config.Training.cost("walk", 2)) and r.tag.Text == ScreenFun.word("lv", { n = 2 }), tag .. ": walk price and level tag follow the State", r and r.price.label.Text)
 				-- a refusal: toast, no error
 				Upgrades.onResult({ track = "focus", ok = false, reason = "cash" })
 				local th = Toasts.instance()
@@ -315,7 +325,8 @@ else
 					local rows = Upgrades.parts().rows
 					for _, t in ipairs(ids) do
 						local r = rows[t]
-						check(r and r.price.label.Text == N.ui.upgrades.maxed and r.price.spent and not string.find(r.effect.Text, "->", 1, true), tag .. ": " .. t .. " shows MAX, spent look, no next value", r and (r.price.label.Text .. " | " .. r.effect.Text))
+							-- A16: a maxed row has the blue MAX tag with the crown and no buy button, no next value
+							check(r and r.maxTag.Visible and not r.price.root.Visible and r.maxTag.BackgroundColor3 == C.plateBlue and r.maxTag:FindFirstChild("Crown") ~= nil and not r.nn.nextLabel.Visible, tag .. ": " .. t .. " shows the MAX tag with the crown, no grey button, no next value", r and tostring(r.maxTag.Visible))
 					end
 					sent = {}
 					for _, fn in ipairs(rows.walk.price.callbacks) do fn() end

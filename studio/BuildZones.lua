@@ -35,28 +35,19 @@ local function loadLib(name)
 end
 local StudLook = loadLib("StudLook")
 local WK = loadLib("WallKit")
+local FK = loadLib("FillKit")
 local P = WK.palette(Tokens)
 local K = WK.kit(StudLook, CollectionService)
 local mk, folder = K.mk, K.folder
 
 -- the zone rows of the skin; the place's synced Dressing may still be old: use the same rows from here, loudly
-local FALLBACK = {
-	landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
-	props = {
-			{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
-			{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
-			{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
-			{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
-			{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
-			{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
-	},
-}
+local FALLBACK = { landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" } }
 local DZ = Dr.zones
 local lines = {}
 local function log(s) print(s); table.insert(lines, s) end
 if not (DZ and DZ.layout == "m5") then
 	DZ = FALLBACK
-	log("BuildZones: DRESSING OLD in the place's synced Skins (no zones.layout = m5; the script's own M5 rows used; sync, then run again to read the skin)")
+	log("BuildZones: DRESSING OLD in the place's synced Skins (no zones.layout = m5; the script's own landmark rows used; sync, then run again to read the skin)")
 end
 if #P.missing > 0 then
 	log("BuildZones: TOKENS MISSING in the place's synced Skins (old tokens used instead; sync, then run again): " .. table.concat(P.missing, ", "))
@@ -112,78 +103,11 @@ if bp0 then bp0:Destroy() end
 local sight = workspace:FindFirstChild("Sight")
 if sight and sight:FindFirstChild("WindmillStandIn") then sight.WindmillStandIn:Destroy() end -- the M1 stand-in; the real windmill is in zone 1's bay
 
--- ---------------------------------------------------------------- landmarks (blocky, cheap; centred on (cx, cz) in the bay)
-local function cb(parent, name, cx, cz, wx, wz, y0, h, col, o) return mk(parent, name, cx - wx / 2, cz - wz / 2, cx + wx / 2, cz + wz / 2, y0, h, col, o) end
-local LM = {}
-function LM.windmill(F, cx, cz, pal, T)
-	cb(F, "Tier1", cx, cz, 12, 12, 0, 10, pal.wallA)
-	cb(F, "Tier2", cx, cz, 10, 10, 10, 10, pal.wallB)
-	cb(F, "Tier3", cx, cz, 8, 8, 20, 10, pal.wallA)
-	cb(F, "Cap", cx, cz, 6, 6, 30, 4, pal.wallTrim)
-	-- the sails face +X for a left bay and -X for a right one: two bars (a plus), one plane behind the other
-	local sx = (cx < CX) and 1 or -1
-	local function bar(name, d0, d1, wz, y0, h, col)
-		local a, b = cx + sx * d0, cx + sx * d1
-		mk(F, name, math.min(a, b), cz - wz / 2, math.max(a, b), cz + wz / 2, y0, h, col)
-	end
-	bar("SailV", 4, 6, 2, 19, 30, C.kerbWhite)
-	bar("SailH", 6, 7, 20, 33, 2, C.kerbWhite)
-	return 49
-end
-function LM.pyramid(F, cx, cz, pal, T)
-	for i = 0, 5 do
-		cb(F, "Tier" .. (i + 1), cx, cz, 12 - 2 * i, 20 - 2 * i, 8 * i, 8, (i % 2 == 0) and pal.floorA or pal.floorB)
-	end
-	cb(F, "Apex", cx, cz, 2, 4, 48, 3, pal.wallA)
-	return 51
-end
-function LM.ship(F, cx, cz, pal, T)
-	cb(F, "Keel", cx, cz, 8, 16, 0, 2, pal.wallTrim)
-	cb(F, "Hull", cx, cz, 12, 20, 2, 6, pal.wallA)
-	cb(F, "Rail", cx, cz, 12, 20, 8, 2, pal.wallB)
-	cb(F, "Mast", cx, cz, 2, 2, 10, 44, pal.wallTrim)
-	local sx = (cx < CX) and 1 or -1
-	local function sail(name, y0, h, col)
-		local a, b = cx + sx * 1, cx + sx * 2
-		mk(F, name, math.min(a, b), cz - 7, math.max(a, b), cz + 7, y0, h, col)
-	end
-	sail("SailLow", 12, 14, pal.capA)
-	sail("SailHigh", 28, 14, pal.capB)
-	cb(F, "Flag", cx, cz, 1, 4, 54, 3, T.accent)
-	return 57
-end
-function LM.fort(F, cx, cz, pal, T)
-	cb(F, "Tier1", cx, cz, 12, 12, 0, 16, pal.wallA)
-	cb(F, "Tier2", cx, cz, 10, 10, 16, 16, pal.wallB)
-	cb(F, "Tier3", cx, cz, 8, 8, 32, 14, pal.wallA)
-	for i, o in ipairs({ { -4, -4 }, { 2, -4 }, { -4, 2 }, { 2, 2 } }) do
-		mk(F, "Merlon" .. i, cx + o[1], cz + o[2], cx + o[1] + 2, cz + o[2] + 2, 46, 4, pal.capB)
-	end
-	cb(F, "Pole", cx, cz, 2, 2, 46, 6, pal.wallTrim)
-	cb(F, "Flag", cx, cz, 1, 4, 52, 3, T.accent)
-	return 55
-end
-function LM.volcano(F, cx, cz, pal, T)
-	local w = { { 12, 20 }, { 10, 16 }, { 8, 12 }, { 6, 10 }, { 4, 8 } }
-	for i, s in ipairs(w) do
-		cb(F, "Tier" .. i, cx, cz, s[1], s[2], 9 * (i - 1), 9, (i % 2 == 1) and pal.wallA or pal.wallB)
-	end
-	cb(F, "Rim", cx, cz, 4, 8, 45, 2, pal.wallTrim)
-	local core = cb(F, "LavaCore", cx, cz, 4, 4, 47, 4, T.accent, { stud = { neon = true } })
-	return 51, core
-end
-function LM.rocket(F, cx, cz, pal, T)
-	cb(F, "Pad", cx, cz, 12, 12, 0, 2, C.padStone)
-	cb(F, "Body1", cx, cz, 8, 8, 2, 16, pal.capA)
-	cb(F, "Band", cx, cz, 8, 8, 18, 2, T.accent)
-	cb(F, "Body2", cx, cz, 8, 8, 20, 14, pal.capA)
-	cb(F, "Nose1", cx, cz, 6, 6, 34, 6, pal.capB)
-	cb(F, "Nose2", cx, cz, 4, 4, 40, 6, pal.wallA)
-	cb(F, "Nose3", cx, cz, 2, 2, 46, 6, T.accent)
-	cb(F, "FinN", cx, cz + 5.5, 4, 3, 2, 8, pal.wallA)
-	cb(F, "FinS", cx, cz - 5.5, 4, 3, 2, 8, pal.wallA)
-	return 52
-end
+-- the world fill (M5-A-1, requirements/m5-world-fill.md): FillKit holds the recipes; the colours are Dressing.fill
+local fill = Dr.fill
+if not (fill and fill.zones and fill.zones[6] and fill.orderLeft) then error("BuildZones: Dressing.fill missing in the place's synced Skins; run the DevSync sync first", 0) end
+local F = FK.new({ K = K, P = P, C = C, fill = fill, StudLook = StudLook, CollectionService = CollectionService })
+local function fcount(root) local c = 0 for _, d in ipairs(root:GetDescendants()) do if d:IsA("BasePart") then c += 1 end end return c end
 
 -- ---------------------------------------------------------------- one zone
 local info = {}
@@ -220,15 +144,24 @@ local function build(n)
 	mk(R, "Dirt", MX0 - 8, g, FLIP - MX0 + 8, g + REG.ROOM_END, -4, 3, C.dirt)
 
 	-- ---- floor: two-tone checker on an absolute grid, flush Y -1..0 ----
-	local nA, nB, nF = 0, 0, 0
-	local function floorRect(x0, z0, x1, z1)
+	local nA, nB, nF, nWorn = 0, 0, 0, 0
+	-- M5-A-1 3.3: worn patches are a recolour of existing cells (no new parts): (7 i + 13 j) mod 19 == 0 or (7 (i - 1) + 13 j) mod 19 == 0
+	-- (i = floor(X / cell), j = floor(Z / cell)); never a cell whose centre is under the lane
+	local wornCol = fill.zones[n].floorC
+	local function isWorn(i, j, cxc)
+		if cxc >= LANE0 and cxc <= LANE1 then return false end
+		return (7 * i + 13 * j) % 19 == 0 or (7 * (i - 1) + 13 * j) % 19 == 0
+	end
+	local function floorRect(x0, z0, x1, z1, canWear)
 		local c = FLOOR_CELL
 		for cx = math.floor(x0 / c) * c, x1 - 1, c do
 			for cz = math.floor(z0 / c) * c, z1 - 1, c do
 				local even = (cx / c + cz / c) % 2 == 0
+				local worn = canWear and isWorn(cx // c, cz // c, cx + c / 2)
 				nF += 1
 				if even then nA += 1 else nB += 1 end
-				mk(Floor, "Cell_" .. nF, math.max(cx, x0), math.max(cz, z0), math.min(cx + c, x1), math.min(cz + c, z1), -1, 1, even and pal.floorA or pal.floorB)
+				if worn then nWorn += 1 end
+				mk(Floor, "Cell_" .. nF, math.max(cx, x0), math.max(cz, z0), math.min(cx + c, x1), math.min(cz + c, z1), -1, 1, worn and wornCol or (even and pal.floorA or pal.floorB))
 			end
 		end
 	end
@@ -236,12 +169,12 @@ local function build(n)
 	floorRect(LANE0, gateFloorZ0, LANE1, g + 3) -- between the towers
 	floorRect(TL, g + 3, TR, g + THROAT) -- the throat
 	if n < 6 then -- the room, leaving the next gate's tower footprints (X 180..188, 224..232; Z end - 5 .. end) to the towers
-		floorRect(XL, g + THROAT, XR, g + REG.ROOM_END - 5)
+		floorRect(XL, g + THROAT, XR, g + REG.ROOM_END - 5, true)
 		floorRect(XL, g + REG.ROOM_END - 5, CX - 26, g + REG.ROOM_END - 2)
 		floorRect(LANE0, g + REG.ROOM_END - 5, LANE1, g + REG.ROOM_END - 2)
 		floorRect(CX + 26, g + REG.ROOM_END - 5, XR, g + REG.ROOM_END - 2)
 	else
-		floorRect(XL, g + THROAT, XR, g + REG.ROOM_END - 2)
+		floorRect(XL, g + THROAT, XR, g + REG.ROOM_END - 2, true)
 	end
 	local bayLeft = (n % 2 == 1)
 	if bayLeft then floorRect(XL - BAY_X, g + BAY_Z0, XL, g + BAY_Z1) else floorRect(XR, g + BAY_Z0, XR + BAY_X, g + BAY_Z1) end
@@ -277,10 +210,10 @@ local function build(n)
 
 	-- ---- walls ----
 	local pilasterSegs = {} -- planter segments per side ("L" / "R"): { z0, z1 }
-	local function wallRunIn(parent, name, axis, f, sgn, a0, a1, d0, d1, c0, c1)
+	local function wallRunIn(parent, name, axis, f, sgn, a0, a1, d0, d1, c0, c1, solids)
 		local fo = folder(parent, name)
 		local r = WK.wallRun(K, { parent = fo, prefix = "", axis = axis, f = f, sgn = sgn, r = WALL_R, a0 = a0, a1 = a1, decA0 = d0, decA1 = d1,
-			capA0 = c0, capA1 = c1, pal = pal, solids = {}, double = false })
+			capA0 = c0, capA1 = c1, pal = pal, solids = solids or {}, double = false })
 		info_n.walls[name] = fo
 		return r, fo
 	end
@@ -298,6 +231,54 @@ local function build(n)
 		end
 		if a1 > at then table.insert(segs, { at, a1 }) end
 		return segs
+	end
+
+	-- ---- M5-A-1 world fill helpers (requirements/m5-world-fill.md sections 2 and 4) ----
+	local Toppers, Hangers, Niches, Bands, FloorFill, HeroB = folder(R, "Toppers"), folder(R, "Hangers"), folder(R, "Niches"), folder(R, "Bands"), folder(R, "FloorFill"), folder(R, "HeroB")
+	local fs = { placed = 0, moved = 0, dropped = 0, props = 0, toppers = 0, hangers = 0, band = 0, niche = 0, drops = {} }
+	info_n.fill = fs
+	local nicheCols = {} -- 4.2: the 8-wide checker column holding u 56 and u 152 (the next one toward +u when it holds a pilaster), on both room walls
+	do
+		local pils = FK.pilasters(g + 33, g + 195)
+		for _, uT in ipairs({ 56, 152 }) do
+			local k = math.floor((g + uT) / 8)
+			for _ = 1, 3 do
+				local hit = false
+				for _, p in ipairs(pils) do if 8 * k < p + 4 and 8 * k + 8 > p then hit = true end end
+				if not hit then break end
+				k += 1
+			end
+			table.insert(nicheCols, k)
+		end
+	end
+	-- 4.1 the third-tone band along a wall run: y 9..11, d -0.5..1.5 (half a stud proud of the proud cells), cut at pilasters and niches
+	local function band(axis, f, sgn, a0, a1, cutsExtra)
+		-- every segment end stops 1 stud short of its cut (no shared planes with the cells' ends)
+		local cuts = {}
+		for _, p in ipairs(FK.pilasters(a0, a1)) do table.insert(cuts, { p, p + 4, true }) end
+		for _, c in ipairs(cutsExtra or {}) do if c[1] >= a0 and c[2] <= a1 then table.insert(cuts, { c[1], c[2], false }) end end
+		table.sort(cuts, function(x, y) return x[1] < y[1] end)
+		local at, atPil = a0, false
+		local function seg(s0, s1, pilStart, pilEnd)
+			s0 += 1 -- every end stops 1 stud short (2 when that lands on the 8-stud cell grid): the cells, clipped at pilasters and niches too, and the runs end on shared planes otherwise
+			if s0 % 8 == 0 then s0 += 1 end
+			s1 -= 1
+			if s1 % 8 == 0 then s1 -= 1 end
+			if s1 - s0 >= 2 then
+				fs.band += 1
+				local p0, p1 = f - sgn * 0.5, f + sgn * 1.5
+				if p0 > p1 then p0, p1 = p1, p0 end
+				if axis == "z" then F.box(Bands, "WBand_" .. fs.band, p0, p1, 9, 11, s0, s1, "wallC", n)
+				else F.box(Bands, "WBand_" .. fs.band, s0, s1, 9, 11, p0, p1, "wallC", n) end
+			end
+		end
+		for _, c in ipairs(cuts) do seg(at, c[1], atPil, c[3]); at = math.max(at, c[2]); atPil = c[3] end
+		seg(at, a1, atPil, false)
+	end
+	local function nicheCutsOf(a0, a1)
+		local out = {}
+		for _, k in ipairs(nicheCols) do if 8 * k >= a0 and 8 * k + 8 <= a1 then table.insert(out, { 8 * k, 8 * k + 8 }) end end
+		return out
 	end
 
 	for _, s in ipairs({ -1, 1 }) do
@@ -318,6 +299,7 @@ local function build(n)
 					pil.Position = Vector3.new((x0 + x1) / 2, pil.Position.Y, pil.Position.Z)
 				end
 			end
+		band("z", fx(TL), sg, g + 3, g + THROAT - 2)
 		local gx0, gx1 = mr(TL, TL + 2)
 		guard("Throat_" .. sfx, gx0, g + 3, gx1, g + THROAT)
 		-- return wall at u = 30 (inner face faces +Z)
@@ -338,7 +320,14 @@ local function build(n)
 		local roomF = fx(XL)
 		pilasterSegs[sfx] = {}
 		for _, r in ipairs(runs) do
-			wallRunIn(Walls, "Room_" .. sfx .. r[1], "z", roomF, sg, r[2], r[3], r[4], r[5], r[6], r[7])
+			local nsol = {}
+			for _, c in ipairs(nicheCutsOf(r[4], r[5])) do
+				local x0, x1 = roomF, roomF + sg
+				if x0 > x1 then x0, x1 = x1, x0 end
+				table.insert(nsol, { x0 = x0, x1 = x1, z0 = c[1], z1 = c[2], y0 = 2, y1 = 18 }) -- the proud cells of the niche column are not built
+			end
+			wallRunIn(Walls, "Room_" .. sfx .. r[1], "z", roomF, sg, r[2], r[3], r[4], r[5], r[6], r[7], nsol)
+			band("z", roomF, sg, r[4], r[5], nicheCutsOf(r[4], r[5]))
 			local px0, px1 = mr(XL, XL + 2)
 			guard("Room_" .. sfx .. r[1], px0, math.max(r[2], g + THROAT + 2), px1, math.min(r[3], g + REG.ROOM_END - 4))
 			for _, seg in ipairs(planterSegs(r[4], r[5])) do table.insert(pilasterSegs[sfx], seg) end
@@ -357,6 +346,7 @@ local function build(n)
 		if hasBay then
 			local bx = XL - BAY_X
 			wallRunIn(Walls, "BayBack_" .. sfx, "z", fx(bx), sg, g + BAY_Z0 - 2, g + BAY_Z1 + 2, g + BAY_Z0 + 3, g + BAY_Z1 - 3, g + BAY_Z0 - 2, g + BAY_Z1 + 2)
+			band("z", fx(bx), sg, g + BAY_Z0 + 3, g + BAY_Z1 - 3)
 			local a0, a1 = mr(bx, XL - 2)
 			local d0, d1 = mr(bx + 3, XL - 2)
 			wallRunIn(Walls, "BaySideA_" .. sfx, "x", g + BAY_Z0, 1, a0, a1, d0, d1, d0, d1)
@@ -364,14 +354,91 @@ local function build(n)
 			-- nobody walks in: a blocker across the mouth, taller than the wall
 			local m0, m1 = mr(XL - 2, XL)
 			mk(Guards, "BayMouth_" .. sfx, m0, g + BAY_Z0, m1, g + BAY_Z1, 0, 40, pal.wallA, { invisible = true, blocker = true })
-			-- the landmark
-			local cx = (s < 0) and (bx + 3 + 6) or (FLIP - (bx + 3 + 6)) -- clear of the back wall's pilasters (3 proud): X 155..167 left, 245..257 right
-			local cz = g + (BAY_Z0 + BAY_Z1) / 2
-			local kind = DZ.landmark[n]
-			local height, core = LM[kind](LandF, cx, cz, pal, T)
-			LandF:SetAttribute("Kind", kind)
+			-- the hero landmark A (2.6): in the bay, frame p along u from the bay centre, q depth into the bay from the room wall's line
+			local rec = FK.HEROA[n]
+			local zc = g + BAY_MID
+			F.place(LandF, "Hero", rec.text, n, function(r)
+				local X0, X1
+				local q1 = (r.y0 == 0 and r.d1 > 13) and 13 or r.d1 -- a ground tier stops 3 studs short of the back wall (its pilasters and base course share the bottom plane) (same bottom plane)
+				if s < 0 then X0, X1 = XL - q1, XL - r.d0 else X0, X1 = XR + r.d0, XR + q1 end
+				return X0, X1, r.y0, r.y1, zc + r.a0, zc + r.a1
+			end, { shadow = true, collide = true })
+			local height = -1e9
+			for _, d in ipairs(LandF:GetChildren()) do if d:IsA("BasePart") then height = math.max(height, top(d)) end end
+			LandF:SetAttribute("Kind", rec.kind)
 			LandF:SetAttribute("Height", height)
-			info_n.landmark = { kind = kind, height = height }
+			info_n.landmark = { kind = rec.kind, height = height }
+		end
+		if not hasBay then -- the hero landmark B (2.6) behind the far wall: p along u from u 160, q away from the lane from abs(v) 60
+			local rec = FK.HEROB[n]
+			local zc = g + 160
+			F.place(HeroB, "HeroB", rec.text, n, function(r)
+				local X0, X1
+				if s < 0 then X0, X1 = CX - 60 - r.d1, CX - 60 - r.d0 else X0, X1 = CX + 60 + r.d0, CX + 60 + r.d1 end
+				return X0, X1, r.y0, r.y1, zc + r.a0, zc + r.a1
+			end, { shadow = true, collide = true })
+			local height = -1e9
+			for _, d in ipairs(HeroB:GetChildren()) do if d:IsA("BasePart") then height = math.max(height, top(d)) end end
+			HeroB:SetAttribute("Kind", rec.kind)
+			HeroB:SetAttribute("Height", height)
+			info_n.heroB = { kind = rec.kind, height = height }
+		end
+		-- shoulder props (2.2 to 2.4): slots along this wall; odd zones mirror the whole room (the left list on the right wall)
+		do
+			local useLeft = (s < 0) ~= (n % 2 == 1)
+			local centres, order = {}, (useLeft and fill.orderLeft or fill.orderRight)
+			for i = 0, #order - 1 do centres[i + 1] = (useLeft and 38 or 44) + 12 * i end
+			local Lof, texts = {}, {}
+			for _, id in ipairs(order) do
+				local rec = (id:sub(1, 1) == "S") and FK.S[id] or FK.T[n][id]
+				Lof[id] = rec.L
+				texts[id] = rec.text
+			end
+			local avoid = {}
+			for _, k in ipairs(nicheCols) do table.insert(avoid, { 8 * k - g, 8 * k + 8 - g }) end
+			local placed, st = FK.plan(g, centres, order, Lof, hasBay, avoid)
+			for _, pl in ipairs(placed) do
+				fs.props += F.place(Props, ("%s_%s_%d"):format(pl.id, sfx, pl.slot), texts[pl.id], n, FK.wallMap("z", roomF, sg, g + pl.u0, 0), { collide = true })
+			end
+			fs.placed += st.placed; fs.moved += st.moved; fs.dropped += st.dropped
+			table.insert(fs.drops, ("%s: %d slots, %d placed, %d moved, %d dropped (bay %d, pilaster %d, end %d, gap %d, niche %d)"):format(sfx, st.slots, st.placed, st.moved, st.dropped, st.dropBay, st.dropPil, st.dropEnd, st.dropGap, st.dropNiche))
+		end
+		-- toppers on the cap, in the gaps between merlons (2.5): left wall gaps 8k = 0 mod 32, right 16 mod 32, TA / TB alternating (left starts TA, right TB)
+		do
+			local ph, idx = (s < 0) and 0 or 16, (s < 0) and 0 or 1
+			for k = math.ceil((g + 33) / 8), math.floor((g + 190) / 8) do
+				local z = 8 * k
+				if z % 32 == ph then
+					local u = z - g
+					if not (hasBay and u + 4 > 93 and u < 137) then
+						local kind = (idx % 2 == 0) and "TA" or "TB"
+						idx += 1
+						fs.toppers += F.place(Toppers, ("%s_%s_%d"):format(kind, sfx, k), FK.TOP[n][kind], n, FK.wallMap("z", roomF, sg, z, 0), {})
+					end
+				end
+			end
+		end
+		-- hangers in the empty drip slots (4.3): world Z [8k + 2, 8k + 6], k = 3 mod 4; not in a niche column or over the bay mouth; at most 11 a zone
+		do
+			local c = 0
+			for k = math.ceil((g + 31) / 8), math.floor((g + 189) / 8) do
+				if k % 4 == 3 and c < 11 then
+					local a0, a1 = 8 * k + 2, 8 * k + 6
+					local u0 = a0 - g
+					local skip = hasBay and u0 + 4 > 101 and u0 < 129
+					for _, nk in ipairs(nicheCols) do if a0 < 8 * nk + 8 and a1 > 8 * nk then skip = true end end
+					if not skip then
+						c += 1
+						fs.hangers += F.place(Hangers, ("H_%s_%d"):format(sfx, k), FK.HANGER[n], n, FK.wallMap("z", roomF, sg, a0, 0), {})
+					end
+				end
+			end
+		end
+		-- niches (4.2): shell and item, 6 parts each
+		for i, k in ipairs(nicheCols) do
+			local mp = FK.wallMap("z", roomF, sg, 8 * k, 0)
+			fs.niche += F.place(Niches, ("N%d_%s"):format(i, sfx), FK.NICHE_SHELL, n, mp, {})
+			fs.niche += F.place(Niches, ("NI%d_%s"):format(i, sfx), FK.NICHE_ITEM[n], n, mp, {})
 		end
 		-- shoulder: a low planter strip between the pilasters, on the inner edge of the 4-stud band, and the props on it
 		local px0, px1 = mr(XL + 2, XL + 2 + SHOULDER_W)
@@ -381,42 +448,50 @@ local function build(n)
 	end
 	info_n.planters = pilasterSegs
 
-	-- props: on the planter (2 x 2 footprints), shifted along it when the wanted spot is a pilaster or the bay mouth
-	local shifts = 0
-	for _, pr in ipairs(DZ.props[n]) do
-		local sfx, u, kind = pr[1], pr[2], pr[3]
-		local z = g + u
-		local segs = pilasterSegs[sfx]
-		local best
-		for d = 0, 60 do
-			for _, sgn in ipairs({ 1, -1 }) do
-				local zz = z + sgn * d
-				for _, seg in ipairs(segs) do
-					if zz >= seg[1] + 1 and zz + 2 <= seg[2] - 1 and not best then best = zz end
+	-- ---- floor fill: lane edge strips, gate thresholds, scatter plates (3.2, 3.4); flat, 0.1 above the lane, no collision, no shadow ----
+	do
+		local uEnd = REG.ROOM_END - 4 -- 196: the next gate's threshold starts at 197
+		F.box(FloorFill, "EdgeL", LANE0, LANE0 + 2, 0.2, 0.32, g + THROAT, g + uEnd, "shared.laneEdge", n)
+		F.box(FloorFill, "EdgeR", LANE1 - 2, LANE1, 0.2, 0.32, g + THROAT, g + uEnd, "shared.laneEdge", n)
+		if n >= 2 then -- you step over the entered zone's colours as you enter it (the hub builds zone 1's)
+			-- (a hazard's path marker lying on the lane there, like zone 6's Orbit_7, is left its own square: the band is cut around it)
+			local holes = {}
+			local tr = ZF:FindFirstChild("Track_" .. n)
+			for _, d in ipairs(tr and tr:GetDescendants() or {}) do
+				if d:IsA("BasePart") and d.Position.Y - d.Size.Y / 2 < 0.4 and d.Position.Y + d.Size.Y / 2 > 0.15 and d.Size.Y < 1 and zmax(d) > g - 3 and zmin(d) < g + 3 and xmax(d) > LANE0 and xmin(d) < LANE1 then
+					table.insert(holes, { xmin(d), xmax(d), zmin(d), zmax(d) })
 				end
 			end
-			if best then break end
-		end
-		if best then
-			if best ~= z then shifts += 1 end
-			local x0 = (sfx == "L") and (XL + 2) or (XR - 2 - SHOULDER_W)
-			x0 = x0
-			local nm = ("%s_%s_%d"):format(kind, sfx, u)
-			if kind == "bush" then
-				mk(Props, nm .. "_Low", x0, best, x0 + 2, best + 2, 1, 2, T.foliage)
-				mk(Props, nm .. "_High", x0, best, x0 + 2, best + 2, 3, 1, T.ground2)
-			elseif kind == "crate" then
-				mk(Props, nm .. "_Low", x0, best, x0 + 2, best + 2, 1, 2, pal.wallA)
-				mk(Props, nm .. "_High", x0, best, x0 + 2, best + 2, 3, 1, pal.capB)
-			else
-				mk(Props, nm .. "_Low", x0, best, x0 + 2, best + 2, 1, 4, pal.wallTrim)
-				mk(Props, nm .. "_High", x0, best, x0 + 2, best + 2, 5, 1, pal.capB)
+			for i, ca in ipairs({ "z.floorA", "z.floorB", "z.floorA" }) do
+				local za, zb = g - 3 + 2 * (i - 1), g - 1 + 2 * (i - 1)
+				local xs = { { LANE0, LANE1 } }
+				for _, h in ipairs(holes) do
+					if h[4] > za and h[3] < zb then
+						local nx = {}
+						for _, r in ipairs(xs) do
+							if h[2] <= r[1] or h[1] >= r[2] then table.insert(nx, r)
+							else
+								if h[1] > r[1] then table.insert(nx, { r[1], h[1] }) end
+								if h[2] < r[2] then table.insert(nx, { h[2], r[2] }) end
+							end
+						end
+						xs = nx
+					end
+				end
+				for k, r in ipairs(xs) do F.box(FloorFill, ("Threshold_%d_%d"):format(i, k), r[1], r[2], 0.2, 0.32, za, zb, ca, n) end
 			end
-		else
-			log(("BuildZones: zone %d prop %s %d %s has no planter spot; skipped"):format(n, sfx, u, kind))
+		end
+		local sc = FK.SCATTER[n]
+		for i = 1, 10 do
+			local z = g + 40 + 15 * i
+			local ax = CX + ((i % 2 == 1) and -1 or 1) * (22 + (7 * i) % 18) -- min corner; abs(v) 22..39, never on the lane or the shoulder
+			local aw, ad = 2, 2
+			if n == 5 then aw, ad = 1, 4 elseif n == 6 then aw, ad = 4, 4 end
+			F.box(FloorFill, "ScatA_" .. i, ax, ax + aw, 0, 0.2, z, z + ad, sc[1], n, { notrans = sc.notrans })
+			local by0 = (n == 6) and 0.2 or 0 -- zone 6: the star bit sits on the crater
+			F.box(FloorFill, "ScatB_" .. i, ax + 1, ax + 2, by0, by0 + 0.2, z + 2, z + 3, sc[2], n, { notrans = sc.notrans, N = sc.bN })
 		end
 	end
-	info_n.propShifts = shifts
 
 	-- ---- mountains behind the walls: stepped, bodies wallTrim, tops capA / capB, 16+ behind the outer faces, never in line with a bay ----
 	do
@@ -425,7 +500,7 @@ local function build(n)
 			for _, s in ipairs({ -1, 1 }) do
 				local sfx = (s < 0) and "L" or "R"
 				local hasBay = (s < 0) == bayLeft
-				if not (hasBay and m[1] < BAY_Z1 and m[1] + m[2] > BAY_Z0) then
+				if not (hasBay and m[1] < BAY_Z1 and m[1] + m[2] > BAY_Z0) and not (not hasBay and m[1] < 178 and m[1] + m[2] > 142) then -- (M5-A-1 2.6: none where hero B stands)
 					local bx0, bx1 = MX0, MX1
 					if s > 0 then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 					local tops = { 24, 44, m[3] }
@@ -490,12 +565,40 @@ local function gate(n)
 		mk(Gt, "Lintel_" .. i, LANE0 + 4 * i, g - 2, LANE0 + 4 * i + 4, g, 12, 4, (i % 2 == 0) and pal.floorB or pal.floorA)
 	end
 	-- (M5 G5: no sign plate and no SignGui on the lintel; the zone pop-up says which zone this is)
+	-- M5-A-1 4.4: what says "gate to zone n" is on the gate itself, in the entered zone's theme, no words: five lintel teeth (the middle one the
+	-- keystone) and a crown on each tower
+	for i, v in ipairs({ { 188, 192 }, { 196, 200 }, { 204, 208 }, { 212, 216 }, { 220, 224 } }) do
+		F.box(Gt, "Tooth_" .. i, v[1], v[2], 16, (i == 3) and 20 or 18, g - 2, g, (i == 3) and "pop" or "wallC", n)
+	end
+	for ti, t in ipairs({ { 180, 188 }, { 224, 232 } }) do
+		F.place(Gt, "Crown" .. ti, FK.CROWN[n], n, function(r) return t[1] + r.a0, t[1] + r.a1, TOWER_H + r.y0, TOWER_H + r.y1, g - 5 + r.d0, g - 5 + r.d1 end, {})
+	end
 	return Gt
 end
 
 -- ---------------------------------------------------------------- build
 for n = 1, 6 do build(n) end
 for n = 2, 6 do gate(n) end
+-- M5 G3 (TEAM CALL M5-G3-a, orchestrator): spec 2.1 caps Neon at FK.NEON_CAP (40) a zone; zones 5 and 6's own recipes made 68 / 53.
+-- Keep the landmarks' (Landmark, HeroB) first, then the parts nearest the lane centre; the rest get the plain stud recipe (same colour).
+for n = 1, 6 do
+	local R = Zones["Z" .. n].Region
+	local keep, rest = {}, {}
+	for _, fname in ipairs({ "Props", "Toppers", "Hangers", "Niches", "Bands", "FloorFill", "Landmark", "HeroB" }) do -- the fill folders (checks/World counts these)
+		local fo = R:FindFirstChild(fname)
+		for _, d in ipairs(fo and fo:GetDescendants() or {}) do
+			if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
+				table.insert((fname == "Landmark" or fname == "HeroB") and keep or rest, d)
+			end
+		end
+	end
+	table.sort(rest, function(a, b) return math.abs(a.Position.X - CX) < math.abs(b.Position.X - CX) end)
+	local room, trimmed = math.max(0, FK.NEON_CAP - #keep), 0
+	for i, d in ipairs(rest) do
+		if i > room then StudLook.apply(d); trimmed += 1 end
+	end
+	if trimmed > 0 then log(("BuildZones: zone %d Neon %d -> %d (cap %d; %d on landmarks kept, %d farthest from the lane made plain)"):format(n, #keep + #rest, #keep + #rest - trimmed, FK.NEON_CAP, #keep, trimmed)) end
+end
 log(("BuildZones: built 6 regions in %.2f s"):format(os.clock() - t0))
 
 -- ---------------------------------------------------------------- checks
@@ -561,7 +664,12 @@ for n = 1, 6 do
 	for _, p in ipairs(R.Mountains:GetChildren()) do mt = math.max(mt, top(p)); mmin = math.min(mmin, p.Position.X - p.Size.X / 2, 1e9) end
 	check(("zone %d mountains present (%d parts, highest top %g, in 48..72)"):format(n, #R.Mountains:GetChildren(), mt), #R.Mountains:GetChildren() > 0 and mt >= 48 and mt <= 72)
 	-- planter and props
-	check(("zone %d shoulder: %d planter segments, %d props, %d shifted"):format(n, #R.Shoulder:GetChildren(), #R.Props:GetChildren() // 2, info[n].propShifts), #R.Shoulder:GetChildren() > 0 and #R.Props:GetChildren() > 0)
+	local fs = info[n].fill
+	check(("zone %d shoulder: %d planter segments, %d prop parts (%d slots placed, %d moved, %d dropped)"):format(n, #R.Shoulder:GetChildren(), #R.Props:GetChildren(), fs.placed, fs.moved, fs.dropped), #R.Shoulder:GetChildren() > 0 and #R.Props:GetChildren() > 0)
+	for _, l in ipairs(fs.drops) do log(("BuildZones: zone %d slots %s"):format(n, l)) end
+	log(("BuildZones: zone %d fill: props %d, toppers %d, hangers %d, band %d, niche %d, hero A %d (%s, %g tall), hero B %d (%s, %g tall), floor %d, gate %d"):format(n, fs.props, fs.toppers, fs.hangers, fs.band, fs.niche,
+		#R.Landmark:GetChildren(), info[n].landmark.kind, info[n].landmark.height, #R.HeroB:GetChildren(), info[n].heroB.kind, info[n].heroB.height, #R.FloorFill:GetChildren(), (n >= 2) and #R.Gate:GetChildren() or 0))
+	check(("zone %d hero B %s %g tall: at least 16 over the 32 wall"):format(n, info[n].heroB.kind, info[n].heroB.height), info[n].heroB.height >= 48)
 end
 do -- gates 2..6
 	local ok, noSign = true, true
@@ -625,7 +733,7 @@ end
 do
 	local aOk, nStud, nBad = true, 0, 0
 	for n = 1, 6 do
-		local a = StudLook.audit(Zones["Z" .. n].Region, { smoothNames = { LavaCore = true } })
+		local a = StudLook.audit(Zones["Z" .. n].Region, { smoothNames = { LavaCore = true }, skip = function(d) return d.Material == Enum.Material.Neon end }) -- (the fill's lamps and embers are Neon by design)
 		nStud += a.studded
 		nBad += #a.bad
 		for i = 1, math.min(#a.bad, 3) do log("  bad: " .. a.bad[i]:GetFullName()) end

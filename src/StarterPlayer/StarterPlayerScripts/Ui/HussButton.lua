@@ -23,6 +23,7 @@ local Kit = require(script.Parent.Kit)
 local HussBar = require(script.Parent.HussBar)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local RING = Config.UiScreens.RING -- M5 UF-2 (A-2 3.1): the breathing ring
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
 
 local HussButton = {}
@@ -97,6 +98,7 @@ local function layout()
 	S.H = H
 	local D = math.ceil(H * U.ringStartScale) + 24
 	S.holder.Size = UDim2.fromOffset(D, D)
+	S.breath.Size = UDim2.fromOffset(H + 2 * RING.GAP_PX, H + 2 * RING.GAP_PX)
 	local faceD = H - 2 * U.hussOutlinePx
 	S.face.Size = UDim2.fromOffset(faceD, faceD)
 	S.lip.Size = UDim2.fromOffset(faceD, faceD)
@@ -129,6 +131,36 @@ local function paintPips(n: number)
 	end
 end
 
+-- The ring shows (and breathes) only while: in a live mode (bag pad or fight), no hold is open, no wind-up ring is drawn, and the tutorial is not
+-- guiding (its arrow owns attention). Called from every place those change.
+local function tutorialActive(): boolean
+	local ok, T = pcall(function()
+		return require(script.Parent.Parent.Controllers.Tutorial)
+	end)
+	return ok and type(T) == "table" and type(T.active) == "function" and T.active() == true
+end
+
+function HussButton.refreshBreath()
+	if not S or not S.breath then
+		return
+	end
+	local live = S.mode == "bag" or S.mode == "fight"
+	local bar = HussBar.parts()
+	local want = live and S.windup == nil and not (bar and bar.holding) and not S.ring.Visible and not tutorialActive()
+	if want then
+		S.breath.Visible = true
+		if not S.breathRelease then
+			S.breathRelease = Kit.attention(S.breath, RING.PRIORITY, { peak = RING.PEAK, t = RING.T })
+		end
+	else
+		S.breath.Visible = false
+		if S.breathRelease then
+			S.breathRelease()
+			S.breathRelease = nil
+		end
+	end
+end
+
 local function applyMode()
 	local mode = S.mode
 	S.holder.Visible = mode ~= "hidden"
@@ -139,6 +171,7 @@ local function applyMode()
 		HussButton.windupEnd() -- the button left fight mode: no telegraph on a hidden bar
 	end
 	S.glyph.Visible = live and S.hint == true
+	HussButton.refreshBreath()
 end
 
 function HussButton.build(parent: Instance, position: UDim2?)
@@ -207,6 +240,24 @@ function HussButton.build(parent: Instance, position: UDim2?)
 		st.Parent = ink
 	end
 	S.ring, S.ringLine = ring, rs
+
+	-- M5 UF-2 (A-2 3.1): the breathing ring: a hard white ring with an ink ring outside it (never a glow, never yellow) behind the button,
+	-- claimed through Kit.attention at priority 20 (scale 1.00 <-> 1.10, 1.2 s Sine). Shown only while the player stands on the bag pad or is in a
+	-- fight, no hold is open, no wind-up ring is drawn and the tutorial's arrow does not own attention (refreshBreath).
+	local breath = ringShape(holder, "BreathRing")
+	breath.Visible = false
+	local bs = Instance.new("UIStroke")
+	bs.Name = "White"
+	bs.Color = C.white
+	bs.Thickness = RING.WHITE_PX
+	bs.Parent = breath
+	local bink = ringShape(breath, "Ink")
+	bink.Size = UDim2.new(1, 2 * RING.WHITE_PX, 1, 2 * RING.WHITE_PX)
+	local bis = Instance.new("UIStroke")
+	bis.Color = C.ink
+	bis.Thickness = RING.INK_PX
+	bis.Parent = bink
+	S.breath = breath
 
 	-- the hold bar, beside the button
 	HussBar.build(holder)
@@ -337,6 +388,19 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	end)
 	layout()
 	applyMode()
+	if not HussButton._tutHooked then
+		-- the tutorial's arrow owns attention: the ring goes off while a step shows and comes back after (the hook outlives a rebuild; refreshBreath is a no-op with no button)
+		local ok, T = pcall(function()
+			return require(script.Parent.Parent.Controllers.Tutorial)
+		end)
+		if ok and type(T) == "table" and type(T.onState) == "function" then
+			HussButton._tutHooked = true
+			T.onState(function()
+				HussButton.refreshBreath()
+			end)
+		end
+	end
+	HussButton.refreshBreath()
 	return holder
 end
 
@@ -352,6 +416,14 @@ function HussButton.destroy()
 	end
 	if S.scaleConn then
 		S.scaleConn.Disconnect()
+	end
+	if S.breathRelease then
+		S.breathRelease()
+		S.breathRelease = nil
+	end
+	if S.tutConn then
+		S.tutConn()
+		S.tutConn = nil
 	end
 	HussBar.destroy()
 	S.holder:Destroy()
@@ -387,12 +459,14 @@ function HussButton.setRing(_progress: number?) end
 function HussButton.holdStart(a, b)
 	if S then
 		HussBar.holdStart(a, b)
+		HussButton.refreshBreath() -- hidden the instant a hold starts
 	end
 end
 
 function HussButton.holdEnd(grade: string?, how: string?)
 	if S then
 		HussBar.holdEnd(grade, how, S.hint == true)
+		HussButton.refreshBreath()
 	end
 end
 
@@ -405,6 +479,7 @@ end
 function HussButton.cancelHold()
 	if S then
 		HussBar.cancel()
+		HussButton.refreshBreath()
 	end
 end
 
@@ -667,6 +742,7 @@ function HussButton.windupStart(info, reduced: boolean?)
 		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
 	HussBar.setWindup(info)
+	HussButton.refreshBreath()
 	HussButton.update()
 	if S.windupConn then
 		S.windupConn:Disconnect()
@@ -693,6 +769,7 @@ function HussButton.windupEnd()
 	S.ring.Visible = false
 	S.letGo.Visible = false
 	HussBar.setWindup(nil)
+	HussButton.refreshBreath()
 end
 
 -- "COUNTER!" (mode "dodge": "DODGE!"): flash-yellow, 1.3x the PERFECT pop, the star behind it, the face flashes. Reduced: at rest, no star.

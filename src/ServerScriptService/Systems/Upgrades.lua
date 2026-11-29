@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
+local Ids = require(Shared.Ids)
 local Net = require(Shared.Net)
 local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
@@ -106,6 +108,8 @@ function Upgrades.tryUpgrade(player: Player, uid: any): string?
 		table.remove(Upgrades.stats.done, 1)
 	end
 	Funnel.mark(player, "FirstBossUpgraded")
+	local _, bossTier = Ids.parseCreature(boss.creatureId) -- AN-1: sink boss_upgrade (field tier) + Upgrade.Bought
+	Analytics.upgradeBought(player, "boss_upgrade", cost, { tier = bossTier })
 	return answer(player, uid, nil, newLevel, Upgrades.cost(boss.creatureId, newLevel))
 end
 

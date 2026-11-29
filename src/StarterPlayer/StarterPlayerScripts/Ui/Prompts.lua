@@ -12,6 +12,7 @@ local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
 
 local Prompts = {}
+Prompts.pops = 0 -- plate pop-ins played (the check reads it)
 local S = nil
 
 -- key letters are controls, not skin names (docs/controls.md)
@@ -136,7 +137,19 @@ function Prompts.show(kind: string, glyphKind: string)
 	k.button.label.Position = UDim2.fromOffset(glyph and (GLYPH_PLATE + 8) or 0, 0)
 	k.button.label.Size = UDim2.new(1, glyph and -(GLYPH_PLATE + 8) or 0, 1, 0)
 	k.glyphKind = glyphKind
+	local wasHidden = not k.button.root.Visible
 	k.button.root.Visible = true
+	if wasHidden and not Kit.reduced() then
+		-- A-2 3.4: a prompt plate appears with Pop 0.9 -> 1 (0.12 s Back Out) and its glyph plate hops once; never on a re-show of a visible one
+		Prompts.pops += 1
+		local sc = Kit.scaleChild(k.button.root, "Pop")
+		sc:SetAttribute("gen", (sc:GetAttribute("gen") or 0) + 1)
+		sc.Scale = 0.9
+		Kit.tween(sc, { Scale = 1 }, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if glyph then
+			Kit.popScale(k.glyphPlate, 1.15, 0.05, 0.08)
+		end
+	end
 end
 
 function Prompts.hide(kind: string)

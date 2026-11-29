@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
@@ -150,6 +151,7 @@ function Rebirth.request(player: Player, payload: any): any
 	local userId = player.UserId
 	local now = Zones.now()
 	local placed, crated = 0, 0
+	local cashBefore = (Session.get(player) :: any).cash -- AN-1: rebirth_reset = the cash the reset removed
 	local ok = Session.mutate(player, function(q)
 		placed, crated = Rebirth.op(q, userId, now, function(n)
 			return (Base.unlocked(player, { rebirths = n }))
@@ -163,6 +165,10 @@ function Rebirth.request(player: Player, payload: any): any
 	local info = { rebirths = p and p.rebirths or 0, placed = placed, crated = crated }
 	print(("[HFB][rebirth] %d rebirth %d: %d bought bosses placed, %d to the crate, cash $%s kept"):format(userId, info.rebirths, placed, crated, tostring(p and p.cash)))
 	Offline.cancel(player)
+	if p and cashBefore > p.cash then
+		Analytics.economyNow(player, "rebirth_reset", cashBefore - p.cash) -- AN-1
+	end
+	Analytics.rebirthStep(player, "Rebirthed", (info.rebirths or 1) - 1) -- AN-1: the session is the rebirth number it went FROM
 	for _, fn in ipairs(listeners) do
 		task.spawn(fn, player, info)
 	end

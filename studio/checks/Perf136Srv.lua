@@ -53,6 +53,13 @@ ev.OnServerEvent:Connect(function(player, line)
 		end)
 	elseif line == "DONE" then
 		save()
+	elseif line:sub(1, 5) == "HOOK " then
+		-- M5 G3 (PERF-1, checks/PerfZones.client.lua): the client asks for a server hook; only these, Studio only
+		local k, v = line:match("^HOOK (%w+)=(.*)$")
+		local ALLOW = { TutorialStep = "number", ForceRoam = "string" }
+		if k and ALLOW[k] and RunService:IsStudio() then
+			workspace:SetAttribute("HFB_" .. k, if ALLOW[k] == "number" then tonumber(v) else v)
+		end
 	end
 end)
 

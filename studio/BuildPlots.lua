@@ -25,6 +25,7 @@ end
 local Tokens = require(brick.Tokens)
 local Names = require(brick.Names)
 local C = Tokens.colors
+local Dfill = brick:FindFirstChild("Dressing") and require(brick.Dressing).fill
 local function loadLib(name)
 	local m = Instance.new("ModuleScript")
 	m.Name = name
@@ -95,6 +96,7 @@ local function main()
 local old = workspace:FindFirstChild("Plots")
 if old then old:Destroy() end
 if not workspace:FindFirstChild("Hub") then error("BuildPlots: run BuildHub.lua first (Workspace.Hub is missing)", 0) end
+do local op = workspace.Hub:FindFirstChild("Fill") and workspace.Hub.Fill:FindFirstChild("Planters") if op then op:Destroy() end end -- the entrance planters (M5-A-1 5.8) live in the hub folder
 
 local Plots = folder(workspace, "Plots")
 
@@ -130,6 +132,20 @@ for _, def in ipairs(PLOTS) do
 		local ax, az = to(x, y)
 		local bx, bz = to(x + w, y + d)
 		return mk(parent, name, math.min(ax, bx), math.min(az, bz), math.max(ax, bx), math.max(az, bz), y0, h, col, o)
+	end
+
+	-- ---- M5-A-1 5.8: entrance planters (in the hub's Fill folder, outside the fence either side of the 12-wide driveway; inner faces 7 off the entrance centre) ----
+	do
+		if not (Dfill and Dfill.zones and Dfill.zones[1]) then error("BuildPlots: Dressing.fill missing in the place's synced Skins; run the DevSync sync first", 0) end
+		local hubFill = workspace.Hub:FindFirstChild("Fill") or folder(workspace.Hub, "Fill")
+		local pf = hubFill:FindFirstChild("Planters") or folder(hubFill, "Planters")
+		local z1 = Dfill.zones[1]
+		for si, x0 in ipairs({ 16, 32 }) do
+			local o = { noshadow = true }
+			L(pf, ("P%d_Box%d"):format(def.id, si), x0, -3, 2, 2, 0, 2, P.fenceRail, o)
+			L(pf, ("P%d_Leaf%d"):format(def.id, si), x0, -3, 2, 2, 2, 1, z1.leaf, o)
+			L(pf, ("P%d_Flower%d"):format(def.id, si), x0, -3, 1, 1, 3, 1, (si == 1) and z1.pop or z1.x2, o)
+		end
 	end
 
 	-- ---- fence: posts 2 x 2 x 4 on the plot edge lines, two rails 1 x 1 between post faces on the outward half ----
@@ -187,6 +203,10 @@ for _, def in ipairs(PLOTS) do
 	local Fr = folder(Bag, "Frame", "Model")
 	L(Fr, "Post", 45, 11, 2, 2, 1, 14, C.plateBlue) -- Y 1..15
 	L(Fr, "Beam", 45, 6, 2, 7, 15, 2, C.plateBlue) -- y 6..13 (bag axis -1 .. +6), Y 15..17
+	-- M5-A-1 5.8: the post had nothing under it. A stone foot, a stepped brace into the beam and a white cap: the same gallows as the Big Bag
+	L(Fr, "Foot", 44, 10, 4, 4, 0, 1, C.padStone)
+	L(Fr, "Brace", 45, 9, 2, 2, 13, 2, C.plateBlue)
+	L(Fr, "PostCap", 45, 11, 2, 2, 17, 1, C.kerbWhite)
 	L(Bag, "Body", 44, 5, 4, 4, 4, 8, C.bagRed)
 	L(Plot, "BagSignPost", 44, 14, 1, 1, 0, 2, post)
 	local bs = L(Plot, "BagSign", 44, 12, 1, 5, 2, 4, C.plateBlue, { stud = { smooth = true } })
@@ -314,7 +334,7 @@ local function taggedIn(tag, ...)
 	return n
 end
 local hubPlotBlockers = taggedIn("HFB_Blocker", workspace:FindFirstChild("Hub"), workspace:FindFirstChild("Plots"))
-check("blockers: 40 fence blockers + 15 hub blockers tagged HFB_Blocker (hub and plots)", hubPlotBlockers == 55 and totalBlockers == 40, ("%d tagged in hub + plots (%d in all), %d in plots"):format(hubPlotBlockers, tagged("HFB_Blocker"), totalBlockers))
+check("blockers: 40 fence blockers + 16 hub blockers tagged HFB_Blocker (hub and plots)", hubPlotBlockers == 56 and totalBlockers == 40, ("%d tagged in hub + plots (%d in all), %d in plots"):format(hubPlotBlockers, tagged("HFB_Blocker"), totalBlockers))
 -- bag pad positions of the spec (plot 1: X 85..93, Z 179..187); each plot's bag pad one template turn from the others
 do
 	local bp = workspace.Plots.Plot1.BagPad

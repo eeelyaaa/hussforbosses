@@ -306,6 +306,7 @@ end
 
 local function markPlaced(player: Player, creatureId: string)
 	Funnel.mark(player, "FirstBossPlaced")
+	Analytics.trip(player, "BossPlaced") -- AN-1
 	local zone = Ids.parseCreature(creatureId)
 	if zone == 2 then
 		Funnel.mark(player, "Zone2BossPlaced")
@@ -515,6 +516,9 @@ function Base.trySell(player: Player): string?
 	end
 	Carry.take(player)
 	sendCollected(player, collected)
+	if value > 0 then
+		Analytics.economyNow(player, "sell_boss", value) -- AN-1
+	end
 	return result(player, "sell", nil, nil, value)
 end
 

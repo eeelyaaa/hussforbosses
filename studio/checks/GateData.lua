@@ -128,6 +128,11 @@ GATE_DATA = {
 		{ est = 45, fresh = true, id = "Tutorial/f", module = "Tutorial", arg = { phase = "f" } },
 		{ est = 45, fresh = true, id = "Tutorial/g", module = "Tutorial", arg = { phase = "g" } },
 		{ est = 30, fresh = true, id = "Tutorial/h", module = "Tutorial", arg = { phase = "h" } },
+		-- M5 G3 (scripter-g3, 2026-11-29): wave 3 (M5-AN-1)
+		{ est = 30, fresh = true, id = "Tutorial/i", module = "Tutorial", arg = { phase = "i" } }, -- M5-G3-b: the counter lesson cannot be skipped
+		{ est = 6, id = "Analytics/a", module = "Analytics", arg = { phase = "a" } },
+		{ est = 10, id = "Analytics/b", module = "Analytics", arg = { phase = "b" } },
+		{ est = 120, fresh = true, id = "E2EG3/all", module = "E2EG3", arg = {} }, -- G3 step 3: the loop after the tutorial with the fun layer + analytics
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

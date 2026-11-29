@@ -122,6 +122,77 @@ local function placeDx(w: number, tall: boolean): number
 	return x0 + w / 2 - c
 end
 
+-- ---------------------------------------------------------------- what the card must never cover (FX-2, 2026-11-29)
+-- G2 Z7: on phones the first-time card (440 x 205-230 design px) reaches the Huss button and the hold bar, and there is no room beside
+-- them. TEAM CALL TUT-FIX/FX-2: while either shows, the first-time card yields: the compact banner (name + Power) now, and the full card
+-- is OWED and shown as soon as both are gone (within OWE_S); a full card already up when the button appears steps aside the same way.
+
+local OWE_S = 12 -- seconds an owed first-time card waits for the Huss button / hold bar to go (layout timing, not tuning)
+
+local function lazyUi(name: string)
+	local ok, m = pcall(function()
+		return require(script.Parent[name])
+	end)
+	return if ok then m else nil
+end
+
+local function shownChain(o: Instance?): boolean
+	local cur: Instance? = o
+	while cur and not cur:IsA("LayerCollector") do
+		if cur:IsA("GuiObject") and not cur.Visible then
+			return false
+		end
+		cur = cur.Parent
+	end
+	return cur ~= nil and (cur :: any).Enabled ~= false
+end
+
+local function rectIn(root: GuiObject, o: GuiObject, s: number)
+	local p, a = o.AbsolutePosition - root.AbsolutePosition, o.AbsoluteSize
+	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
+end
+
+local function overlaps(a, b): boolean
+	return a.x0 < b.x1 - 0.5 and b.x0 < a.x1 - 0.5 and a.y0 < b.y1 - 0.5 and b.y0 < a.y1 - 0.5
+end
+
+-- the Huss button and the hold bar while they show (design px in the HUD root)
+local function blockers(): { any }
+	local root = Hud.root()
+	local out = {}
+	if not root or root.AbsoluteSize.X <= 0 then
+		return out
+	end
+	local s = Kit.scale()
+	local HB = lazyUi("HussButton")
+	local bar = lazyUi("HussBar")
+	local list = { HB and HB.instance and HB.instance() or nil }
+	local parts = bar and bar.parts and bar.parts()
+	table.insert(list, parts and parts.root or nil)
+	for _, o in ipairs(list) do
+		if typeof(o) == "Instance" and o:IsA("GuiObject") and o.AbsoluteSize.X > 0 and shownChain(o) then
+			table.insert(out, rectIn(root, o, s))
+		end
+	end
+	return out
+end
+
+local function coversBlocker(frame: GuiObject): boolean
+	local root = Hud.root()
+	if not root then
+		return false
+	end
+	local r = rectIn(root, frame, Kit.scale())
+	for _, b in ipairs(blockers()) do
+		if overlaps(r, b) then
+			return true
+		end
+	end
+	return false
+end
+
+local owed = nil -- { e, at }: a first-time card that yielded to the Huss button / hold bar
+
 -- ---------------------------------------------------------------- pieces
 
 local function label(parent, text: string, size: number, p)
@@ -442,7 +513,7 @@ function ZoneCard.show(e)
 	end
 	local now = clock()
 	local last = lastAt[e.zone]
-	if last and now - last < cfg("ENTERED_DEBOUNCE_S", 20) then
+	if not e._owed and last and now - last < cfg("ENTERED_DEBOUNCE_S", 20) then
 		stats.ignored += 1
 		return false
 	end
@@ -450,21 +521,42 @@ function ZoneCard.show(e)
 	if cur then
 		destroyCard() -- one at a time: the new zone replaces the old
 	end
+	if owed and owed.e ~= e and owed.e.zone ~= e.zone then
+		owed = nil -- a newer zone: the old owed card is stale
+	end
 	local first = e.first == true
+	local compact = false
 	local frame, badge, chips, info
+	local dx
 	if first then
 		frame, badge, chips, info = buildFirst(slot, e)
-	else
-		frame, badge, chips, info = buildRepeat(slot, e)
+		dx = placeDx(L.FIRST_W, true)
+		frame.Position = UDim2.new(0.5, dx, 0, 0) -- measured at rest
+		if coversBlocker(frame) then
+			-- FX-2: the Huss button or the hold bar is up: the compact banner now, the full card owed
+			frame:Destroy()
+			compact = true
+			owed = { e = e, at = now }
+			stats.owed = (stats.owed or 0) + 1
+		elseif e._owed then
+			owed = nil
+		end
 	end
-	local dx = placeDx(first and L.FIRST_W or L.REPEAT_W, first)
-	cur = { kind = if first then "first" else "repeat", zone = e.zone, frame = frame, shownAt = now, holdS = info.holdS, tapAfter = cfg("CARD_TAP_AFTER_S", 0.8), dx = dx, leaving = false, chips = #chips }
+	if not first or compact then
+		frame, badge, chips, info = buildRepeat(slot, e)
+		if compact then
+			frame:SetAttribute("Kind", "firstCompact")
+		end
+		dx = placeDx(L.REPEAT_W, false)
+	end
+	cur = { e = e, kind = if compact then "firstCompact" elseif first then "first" else "repeat", zone = e.zone, frame = frame, shownAt = now, holdS = info.holdS, tapAfter = cfg("CARD_TAP_AFTER_S", 0.8), dx = dx, leaving = false, chips = #chips }
 	stats.shown += 1
-	if first then
+	if first and not compact then
 		stats.first += 1
-	else
+	elseif not first then
 		stats.repeats += 1
 	end
+	first = first and not compact
 	local rest = UDim2.new(0.5, dx, 0, 0)
 	Kit.emitSound("zone_card", frame)
 	if reduced() then
@@ -495,8 +587,35 @@ function ZoneCard.show(e)
 	return true
 end
 
+-- FX-2: a full card steps aside when the Huss button / hold bar comes up under it; an owed card shows once they are gone (each frame
+-- from start(); the check calls it by hand)
+function ZoneCard._poll()
+	if cur and cur.kind == "first" and not cur.leaving and cur.frame.Parent and coversBlocker(cur.frame) then
+		local e = cur.e
+		ZoneCard.dismiss(true)
+		if e then
+			owed = { e = e, at = clock() }
+			stats.owed = (stats.owed or 0) + 1
+		end
+		return
+	end
+	if owed then
+		if clock() - owed.at > OWE_S or Hud.fightShowing() then
+			owed = nil
+			return
+		end
+		if (cur == nil or cur.kind == "firstCompact") and #blockers() == 0 then
+			local e2 = table.clone(owed.e)
+			e2._owed, e2._waited = true, true
+			ZoneCard.show(e2)
+		end
+	end
+end
+
 function ZoneCard.snapshot()
 	return {
+		owed = owed ~= nil,
+		owedTotal = stats.owed or 0,
 		busy = cur ~= nil,
 		kind = cur and cur.kind,
 		zone = cur and cur.zone,
@@ -515,6 +634,7 @@ function ZoneCard.reset()
 	token += 1
 	destroyCard()
 	lastAt = {}
+	owed = nil
 	stats = { shown = 0, first = 0, repeats = 0, ignored = 0 }
 end
 
@@ -555,6 +675,17 @@ function ZoneCard.start(_ctx: any)
 		return
 	end
 	started = true
+	local acc = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 0.2 then
+			acc = 0
+			local ok, err = pcall(ZoneCard._poll)
+			if not ok then
+				warn("[HFB] ZoneCard poll: " .. tostring(err))
+			end
+		end
+	end)
 	task.spawn(function()
 		local ok, remote = pcall(Net.get, "Zones", "Entered")
 		if ok and remote then

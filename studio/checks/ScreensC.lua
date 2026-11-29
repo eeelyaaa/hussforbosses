@@ -134,6 +134,12 @@ local function btnText(frame, name)
 	local face = b and b:FindFirstChild("Face")
 	return face and face.Label.Text or ""
 end
+-- M5 UF-1: an owned pass is a tilted cash-green tag with the done tick where the button was (the Buy button stays in the tree, hidden)
+local function ownedTag(card)
+	local t = card and card:FindFirstChild("OwnedTag")
+	local b = card and card:FindFirstChild("Buy")
+	return t ~= nil and t.BackgroundColor3 == C.cashGreen and t.BackgroundColor3 ~= C.shopGold and t:FindFirstChild("Done") ~= nil and b ~= nil and b.Visible == false
+end
 local function modalFrame(name)
 	return Hud.layer() and Hud.layer():FindFirstChild("Modal_" .. name)
 end
@@ -297,12 +303,36 @@ else
 					check(keys[k] ~= nil, tag .. ": card for " .. k)
 				end
 				check(keys.spin_card ~= nil, tag .. ": Lucky Spin card shown (not restricted)")
+				-- M5 UF-1 (A-2 3.4): the featured banner first, big icons over the cards' tops, amount stickers on the cash packs, no timer / % off / pulse
+				local ban = f:FindFirstChild("Featured", true)
+				check(ban ~= nil and ban.BackgroundColor3 == C.shopGold and ban:FindFirstChild("Ribbon") ~= nil and ban:FindFirstChild("Icon") ~= nil and ban.Icon.Rotation ~= 0 and math.abs(ban.Ribbon.Rotation) <= 8, tag .. ": a gold featured banner with a tilted ribbon and a tilted icon over its top")
+				check(ban ~= nil and ban:FindFirstChild("Buy") ~= nil and ban.Buy.Face:GetAttribute("PressTween") == true and ban.Buy:FindFirstChild("Pulse") == nil, tag .. ": the banner's price button squashes on press and never pulses (a Robux button)")
+				local bt = {}
+				for _, d in ipairs(ban and ban:GetDescendants() or {}) do if d:IsA("TextLabel") then table.insert(bt, string.lower(d.Text)) end end
+				local bj = table.concat(bt, " ")
+				check(not bj:find("%%") and not bj:find(" off") and not bj:find("%d:%d%d") and not bj:find("sale"), tag .. ": the banner has no timer, no % off, no sale word", bj)
+				local ic = keys.product_cash_small and keys.product_cash_small:FindFirstChild("Icon")
+				check(ic ~= nil and ic.Size.X.Offset == Config.UiScreens.SHOP.ICON and ic.Position.Y.Offset == -Config.UiScreens.SHOP.ICON_OVER, tag .. ": card icons are 80 px and hang 8 px over the card's top")
+				local st = keys.product_cash_small and keys.product_cash_small:FindFirstChild("AmountSticker")
+				check(st ~= nil and st.BackgroundColor3 == C.cashGreen and math.abs(st.Rotation) <= 8, tag .. ": a cash pack's amount is a cash-green tilted sticker on its icon")
+				-- a purchase answered ok: one GOT IT! card (a resent Grant inside a second is the same purchase)
+				local g0 = Shop.grants
+				ShopCtl._onGrant({ key = "product_cash_large", ok = true, amount = 72000 })
+				ShopCtl._onGrant({ key = "product_cash_large", ok = true, amount = 72000 })
+				task.wait(0.3)
+				-- M5 G3: celebrations queue in Kit across HUD rebuilds (an earlier viewport's card can hold the queue in edit mode): the
+				-- card is drawn now, or queued behind the active one (the look itself is on the on-screen list)
+				local Kit = require(game:GetService("StarterPlayer").StarterPlayerScripts.Ui.Kit)
+				check(Shop.grants == g0 + 1 and Hud.topLayer() ~= nil and (Hud.topLayer():FindFirstChild("Celebrate") ~= nil or Kit.celebrateActive()), tag .. ": Shop.Grant ok shows one purchase card (drawn or queued)", Shop.grants - g0)
+				-- M5 G3: a Grant refreshes the open shop (a new frame): read the rows below from the frame on screen now
+				f = modalFrame("Shop") or f
+				keys = cardKeys(f)
 				check(f:FindFirstChild("BoughtCash", true) ~= nil, tag .. ": the bought-cash well")
 				check(f:FindFirstChild("BoughtCash", true).Value.Text == "$5,000", tag .. ": bought cash $5,000", f:FindFirstChild("BoughtCash", true).Value.Text)
 				-- the three spin products complete the 14: their buttons are on the Spin screen (below)
 				local function cb(k) return btnText(keys[k], "Buy") end
 				local function cdis(k) return disabled(keys[k], "Buy") end
-				check(cb("pass_auto_punch") == "OWNED" and cdis("pass_auto_punch"), tag .. ": Auto Punch OWNED, greyed", cb("pass_auto_punch"))
+				check(ownedTag(keys.pass_auto_punch), tag .. ": Auto Punch shows the cash-green OWNED tag with the done tick (no grey button; gold means Robux)")
 				check(cb("pass_perfect_auto_punch") == "R$ 399" and not cdis("pass_perfect_auto_punch"), tag .. ": Perfect Auto Punch R$ 399 for an Auto Punch owner", cb("pass_perfect_auto_punch"))
 				local want = { pass_extra_spots = 249, pass_starter_pack = 99 }
 				for k, p in pairs(want) do
@@ -350,14 +380,14 @@ else
 			task.wait()
 			do
 				local keys = cardKeys(modalFrame("Shop"))
-				check(btnText(keys.pass_perfect_auto_punch, "Buy") == "OWNED", tag .. ": Perfect owned shows OWNED")
+				check(ownedTag(keys.pass_perfect_auto_punch), tag .. ": Perfect owned shows the OWNED tag")
 			end
 			-- Starter Pack given: OWNED
 			ST(state({ pass_auto_punch = true }, false, true))
 			task.wait()
 			do
 				local keys = cardKeys(modalFrame("Shop"))
-				check(btnText(keys.pass_starter_pack, "Buy") == "OWNED", tag .. ": Starter Pack given shows OWNED")
+				check(ownedTag(keys.pass_starter_pack), tag .. ": Starter Pack given shows the OWNED tag")
 			end
 
 			-- ===================================================== restricted: the Spin card, screen and spin products are gone, the rest unchanged
@@ -581,13 +611,13 @@ else
 				return bf, rows
 			end
 			local bf, rows = bagRows(false, false)
-			check(#rows == 2, tag .. ": bag panel: 2 rows without Auto Punch (no Perfect row; M5 P5 the bag row replaces Strength and Speed)", #rows)
+			check(#rows == 1, tag .. ": bag panel: 1 Row without Auto Punch (the hero block is BagHero; no Perfect row; M5 P5)", #rows)
 			bf, rows = bagRows(true, false)
-			check(#rows == 3, tag .. ": bag panel: Perfect row for an Auto Punch owner", #rows)
-			if rows[3] then
-				check(rows[3].Title.Text == N.ui.bag.perfect, tag .. ": Perfect row title")
-				check(rows[3].Right.Buy.Face.Label.Text == "R$ 399", tag .. ": Perfect row shows R$ 399", rows[3].Right.Buy.Face.Label.Text)
-				audit(tag .. " bag perfect row", root, rows[3], touch, true) -- the bag is M3-31's
+			check(#rows == 2, tag .. ": bag panel: Perfect row for an Auto Punch owner (hero + 2 rows)", #rows)
+			if rows[2] then
+				check(rows[2].Title.Text == N.ui.bag.perfect, tag .. ": Perfect row title")
+				check(rows[2].Right.Buy.Face.Label.Text == "R$ 399", tag .. ": Perfect row shows R$ 399", rows[2].Right.Buy.Face.Label.Text)
+				audit(tag .. " bag perfect row", root, rows[2], touch, true) -- the bag is M3-31's
 			end
 			BagPanel.close()
 			BagPanel.onState({ autoOwned = false, perfectOwned = false })

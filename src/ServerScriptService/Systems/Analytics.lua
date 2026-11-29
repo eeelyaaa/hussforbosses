@@ -1,46 +1,138 @@
 --!strict
--- Systems/Analytics: the ONE caller of AnalyticsService (G14). STUB by M5-C-1 (m5-contract.md section 6); filled by
--- M5-AN-1 (W3) with AnalyticsService calls, published games only. Until then every call validates its name against
--- Config.Analytics (names are frozen: an unknown name warns and is dropped) and, in Studio, prints one line
--- "[HFB-Analytics] <kind> <name> ..." (the debug path; analytics-funnels-and-events.md: Studio records nothing).
--- Server only. Never yields. Callers (one place in code per step): Rewards and Tutorial from W2, Funnel.mark for the
--- onboarding steps, the older systems' one-line call sites from AN-1.
+-- Systems/Analytics: the ONE caller of AnalyticsService (G14; m5-design.md section 9; M5-AN-1, W3).
+-- Server only, published games only: in Studio (and whenever HFB_SaveOff is set) every call is validated, de-duplicated and
+-- rate-limited exactly the same, logged to Analytics.log and printed as "[HFB-Analytics] <kind> <name> ...", and then NOT sent.
+-- Names are frozen in Config.Analytics (an unknown name warns and is dropped). Never yields, never errors (every public
+-- function runs under pcall), never takes a value from a client (call sites pass server-derived values only), never sends
+-- personal data (no names, no ids: the engine already ties an event to the player; fields are fixed words and small numbers).
 --
---   Analytics.onboarding(player, step)                          step = number (1..19) or a Config.Analytics.ONBOARDING name
---   Analytics.funnel(player, funnelName, sessionId, step, fields?)   step = number or that funnel's step name
---   Analytics.economy(player, sku, amount, endingBalance, fields?)   sku in Config.Analytics.ECONOMY (flow, type, currency there)
---   Analytics.custom(player, eventName, value?, fields?)          eventName in Config.Analytics.CUSTOM
---   fields = { [string]: string } or an array of up to 3 strings (CustomField01..03 in the event's own field order)
---   Analytics.log                                               the last 200 calls (checks read it): { kind, name, step?, userId, t }
---   Analytics.counts                                            calls this minute (the rate estimate, D 9.4)
+-- Public API (the call sites are ONE line each; helpers build the funnel sessions):
+--   Analytics.onboarding(player, step)                         number or name; Funnel.mark is the one caller
+--   Analytics.funnel(player, funnelName, sessionId?, step, fields?)   sessionId nil = this player's current session of that funnel
+--   Analytics.begin(player, funnelName): string                a new GUID session (HttpService:GenerateGUID); endSession drops it
+--   Analytics.shop(player, stepName, source?)                  Shop funnel: "Opened" starts a session; any later step starts one
+--                                                              (Opened with the source) when none is open; "Purchased" ends it
+--   Analytics.trip(player, stepName)                           Trip funnel: "LeftBase" starts a session; "BossPlaced" ends it
+--   Analytics.upgradeOpened(player) / Analytics.rebirthStep(player, stepName)
+--   Analytics.economy(player, sku, amount, endingBalance, fields?)   flow, type and currency come from Config.Analytics.ECONOMY
+--   Analytics.economyNow(player, sku, amount, fields?)          the same, endingBalance read from the live profile
+--   Analytics.padCollect(player, amount)                        summed; one pad_collect event a minute at most per player
+--   Analytics.custom(player, eventName, value?, fields?, onceKey?)   fields = { [name]: value } in the event's own order, or an array
+--   Analytics.once(player, key): boolean                        true the first time (per player per server visit)
+--   Analytics.purchased(player, key, amount?)                   a Shop product/pass confirmed: Shop.Purchased step + the IAP economy event
+-- Seams for checks (Studio only in effect: the real service is never touched there):
+--   Analytics.sender      { onboarding, funnel, economy, custom } = the four AnalyticsService calls (replace with recorders)
+--   Analytics.testLive    true = behave as a published server (send through Analytics.sender); nil = real rule (not Studio)
+--   Analytics.testSaveOff overrides the HFB_SaveOff hook (false = ignore it while a gate run keeps it on); nil = read the hook
+--   Analytics.sent        the last 200 sends: { kind, args... }; Analytics.log = every accepted call (sent or not)
+--   Analytics.counts      { minute, calls, dropped, duplicates, rateLimited }
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local TestHooks = require(Shared.TestHooks)
+local Ids = require(Shared.Ids)
 
 local Analytics = {}
-Analytics.STUB = true -- AN-1 sets false when the AnalyticsService calls are in
+Analytics.STUB = false
 Analytics.log = {} :: { any }
-Analytics.counts = { minute = 0, calls = 0, dropped = 0 }
+Analytics.sent = {} :: { any }
+Analytics.counts = { minute = 0, calls = 0, dropped = 0, duplicates = 0, rateLimited = 0, sent = 0, errors = 0 }
+Analytics.testLive = nil :: boolean?
+Analytics.testSaveOff = nil :: boolean?
+Analytics.clock = os.clock :: () -> number -- a check may replace it to move time
 
 local A = Config.Analytics
 local isStudio = RunService:IsStudio()
 
-local function record(kind: string, name: string, player: Player?, extra: string?)
-	local minute = math.floor(os.clock() / 60)
-	if Analytics.counts.minute ~= minute then
-		Analytics.counts.minute = minute
-		Analytics.counts.calls = 0
+-- ------------------------------------------------------------------------------------------------ the real service
+local service: any = nil
+local function getService(): any
+	if service == nil then
+		local ok, s = pcall(function()
+			return game:GetService("AnalyticsService")
+		end)
+		service = if ok then s else false
 	end
-	Analytics.counts.calls += 1
-	table.insert(Analytics.log, { kind = kind, name = name, userId = player and player.UserId or 0, extra = extra, t = os.clock() })
-	if #Analytics.log > 200 then
-		table.remove(Analytics.log, 1)
+	return service
+end
+
+local function enumItem(enumType: any, name: string): any
+	local ok, v = pcall(function()
+		return enumType[name]
+	end)
+	return if ok then v else nil
+end
+
+Analytics.sender = {
+	onboarding = function(player: Player, step: number, stepName: string)
+		getService():LogOnboardingFunnelStepEvent(player, step, stepName)
+	end,
+	funnel = function(player: Player, funnelName: string, sessionId: string, step: number, stepName: string, fields: any?)
+		getService():LogFunnelStepEvent(player, funnelName, sessionId, step, stepName, fields)
+	end,
+	economy = function(player: Player, flow: string, currency: string, amount: number, ending: number, txType: string, sku: string, fields: any?)
+		local flowEnum = enumItem(Enum.AnalyticsEconomyFlowType, flow)
+		local txEnum = enumItem(Enum.AnalyticsEconomyTransactionType, txType)
+		if flowEnum == nil or txEnum == nil then
+			error("unknown economy enum " .. flow .. "/" .. txType)
+		end
+		getService():LogEconomyEvent(player, flowEnum, currency, amount, ending, txEnum.Name, sku, fields)
+	end,
+	custom = function(player: Player, eventName: string, value: number, fields: any?)
+		getService():LogCustomEvent(player, eventName, value, fields)
+	end,
+} :: { [string]: any }
+
+-- True when a call goes to the sender: a published server with SaveOff not set. Seams for checks: testLive overrides "published"
+-- (nil = not Studio), testSaveOff overrides the HFB_SaveOff hook (nil = read the hook; a gate run keeps the hook on).
+function Analytics.live(): boolean
+	local saveOff = if Analytics.testSaveOff ~= nil then Analytics.testSaveOff else TestHooks.get("SaveOff") == true
+	if saveOff then
+		return false
 	end
-	if isStudio then
-		print(("%s %s %s user=%s %s"):format(A.PRINT_PREFIX, kind, name, tostring(player and player.UserId), extra or ""))
+	if Analytics.testLive ~= nil then
+		return Analytics.testLive
 	end
+	return not isStudio
+end
+
+-- ------------------------------------------------------------------------------------------------ per-player state
+type PState = {
+	joinedAt: number,
+	onb: { [number]: boolean },
+	seen: { [string]: boolean },
+	seenN: number,
+	sessions: { [string]: string },
+	bucket: number,
+	bucketAt: number,
+	padSum: number,
+	padAt: number,
+	inPlot: boolean,
+	once: { [string]: boolean },
+	onceN: number,
+	eligibleFor: number,
+}
+local states: { [Player]: PState } = {}
+
+local function stateOf(player: Player): PState
+	local s = states[player]
+	if not s then
+		local now = Analytics.clock()
+		s = {
+			joinedAt = now, onb = {}, seen = {}, seenN = 0, sessions = {}, bucket = A.RATE_PLAYER.BURST, bucketAt = now,
+			padSum = 0, padAt = 0, inPlot = false, once = {}, onceN = 0, eligibleFor = -1,
+		}
+		states[player] = s
+	end
+	return s
+end
+
+local function playerOk(player: any): boolean
+	return typeof(player) == "Instance" and player:IsA("Player")
 end
 
 local function drop(why: string)
@@ -48,11 +140,139 @@ local function drop(why: string)
 	warn(A.PRINT_PREFIX .. " dropped: " .. why)
 end
 
-local function playerOk(player: any): boolean
-	return typeof(player) == "Instance" and player:IsA("Player")
+-- Per-minute global budget and the per-player bucket. bypassPlayer: one-time onboarding marks.
+local function allow(player: Player, bypassPlayer: boolean): boolean
+	local now = Analytics.clock()
+	local minute = math.floor(now / 60)
+	if Analytics.counts.minute ~= minute then
+		Analytics.counts.minute = minute
+		Analytics.counts.calls = 0
+	end
+	local budget = math.floor((A.RATE.BASE + A.RATE.PER_CCU * #Players:GetPlayers()) * A.GLOBAL_SHARE)
+	if Analytics.counts.calls >= budget then
+		Analytics.counts.rateLimited += 1
+		return false
+	end
+	if not bypassPlayer then
+		local s = stateOf(player)
+		s.bucket = math.min(A.RATE_PLAYER.BURST, s.bucket + (now - s.bucketAt) * A.RATE_PLAYER.PER_MIN / 60)
+		s.bucketAt = now
+		if s.bucket < 1 then
+			Analytics.counts.rateLimited += 1
+			return false
+		end
+		s.bucket -= 1
+	end
+	Analytics.counts.calls += 1
+	return true
 end
 
-function Analytics.onboarding(player: Player, step: any)
+local function push(list: { any }, e: any)
+	table.insert(list, e)
+	if #list > 200 then
+		table.remove(list, 1)
+	end
+end
+
+local function sendNow(kind: string, player: Player, ...: any)
+	if not Analytics.live() then
+		return
+	end
+	local args = { ... }
+	local n = select("#", ...)
+	push(Analytics.sent, { kind = kind, userId = player.UserId, args = args, n = n, t = Analytics.clock() })
+	local ok, err = pcall(function()
+		(Analytics.sender :: any)[kind](player, table.unpack(args, 1, n))
+	end)
+	if ok then
+		Analytics.counts.sent += 1
+	else
+		Analytics.counts.errors += 1
+		warn(A.PRINT_PREFIX .. " send failed: " .. tostring(err))
+	end
+end
+
+local function record(kind: string, name: string, player: Player, extra: string?, data: any?)
+	local e: any = data or {}
+	e.kind, e.name, e.userId, e.extra, e.t = kind, name, player.UserId, extra, Analytics.clock()
+	push(Analytics.log, e)
+	if isStudio then
+		print(("%s %s %s user=%s %s"):format(A.PRINT_PREFIX, kind, name, tostring(player.UserId), extra or ""))
+	end
+end
+
+-- Custom fields: { CustomField01 = "...", ... } or nil. `fields` is an array (in the event's field order) or a map read by
+-- `order`. Values become short words: letters, digits and - _ + . only (no spaces, no ids, no names).
+local function cleanField(v: any): string?
+	if typeof(v) == "number" then
+		if v ~= v or v == math.huge or v == -math.huge then
+			return nil
+		end
+		v = if v % 1 == 0 then tostring(v) else ("%.2f"):format(v)
+	elseif typeof(v) == "boolean" then
+		v = tostring(v)
+	end
+	if typeof(v) ~= "string" or v == "" then
+		return nil
+	end
+	local s = (v :: string):gsub("[^%w%-_%+%.]", "_")
+	return string.sub(s, 1, A.FIELD_MAX_LEN)
+end
+
+local function buildFields(order: { string }?, fields: any): { [string]: string }?
+	if typeof(fields) ~= "table" then
+		return nil
+	end
+	local out: { [string]: string } = {}
+	local n = 0
+	local function put(v: any)
+		if n >= #A.FIELD_KEYS then
+			return
+		end
+		local c = cleanField(v)
+		if c then
+			n += 1
+			out[A.FIELD_KEYS[n]] = c
+		end
+	end
+	if fields[1] ~= nil then
+		for i = 1, #A.FIELD_KEYS do
+			put(fields[i])
+		end
+	elseif order then
+		for _, key in ipairs(order) do
+			put(fields[key])
+		end
+	end
+	if next(out) == nil then
+		return nil
+	end
+	return out
+end
+
+-- weeks / rebirth bucket word: "0", "1", "2-4", "5+"
+function Analytics.bucket(n: number): string
+	local word = A.BUCKETS[1][2]
+	for _, row in ipairs(A.BUCKETS) do
+		if n >= row[1] then
+			word = row[2]
+		end
+	end
+	return word
+end
+
+-- ------------------------------------------------------------------------------------------------ the four calls
+local function protect(name: string, fn: (...any) -> ()): (...any) -> ()
+	return function(...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			Analytics.counts.errors += 1
+			warn(("%s %s failed: %s"):format(A.PRINT_PREFIX, name, tostring(err)))
+		end
+	end
+end
+
+Analytics.onboarding = protect("onboarding", function(player: Player, step: any)
 	if not playerOk(player) then
 		return drop("onboarding: no player")
 	end
@@ -60,10 +280,45 @@ function Analytics.onboarding(player: Player, step: any)
 	if typeof(n) ~= "number" or n % 1 ~= 0 or n < 1 or n > #A.ONBOARDING then
 		return drop("onboarding step " .. tostring(step))
 	end
-	record("onboarding", A.ONBOARDING[n], player, "step=" .. n)
+	local s = stateOf(player)
+	if s.onb[n] then
+		Analytics.counts.duplicates += 1
+		return
+	end
+	if not allow(player, true) then
+		return drop("rate: onboarding " .. A.ONBOARDING[n])
+	end
+	s.onb[n] = true
+	record("onboarding", A.ONBOARDING[n], player, "step=" .. n, { step = n })
+	sendNow("onboarding", player, n, A.ONBOARDING[n])
+end) :: (Player, any) -> ()
+
+local function newGuid(): string
+	local ok, g = pcall(function()
+		return HttpService:GenerateGUID(false)
+	end)
+	return if ok then g else ("g%d%d"):format(os.time(), math.random(1, 1e9))
 end
 
-function Analytics.funnel(player: Player, funnelName: string, sessionId: string?, step: any, _fields: any?)
+function Analytics.begin(player: Player, funnelName: string): string
+	local id = newGuid()
+	if playerOk(player) then
+		stateOf(player).sessions[funnelName] = id
+	end
+	return id
+end
+
+function Analytics.endSession(player: Player, funnelName: string)
+	if playerOk(player) then
+		stateOf(player).sessions[funnelName] = nil
+	end
+end
+
+function Analytics.session(player: Player, funnelName: string): string?
+	return if playerOk(player) then stateOf(player).sessions[funnelName] else nil
+end
+
+Analytics.funnel = protect("funnel", function(player: Player, funnelName: string, sessionId: string?, step: any, fields: any?)
 	local f = A.FUNNELS[funnelName]
 	if not playerOk(player) or not f then
 		return drop("funnel " .. tostring(funnelName))
@@ -72,29 +327,395 @@ function Analytics.funnel(player: Player, funnelName: string, sessionId: string?
 	if typeof(n) ~= "number" or n % 1 ~= 0 or n < 1 or n > #f.steps then
 		return drop(("funnel %s step %s"):format(funnelName, tostring(step)))
 	end
-	record("funnel", funnelName, player, ("step=%d %s session=%s"):format(n, f.steps[n], tostring(sessionId)))
-end
+	local s = stateOf(player)
+	local sid = sessionId
+	if sid == nil then
+		sid = s.sessions[funnelName]
+		if sid == nil then
+			sid = newGuid()
+			s.sessions[funnelName] = sid
+		end
+	end
+	if typeof(sid) ~= "string" or sid == "" or #sid > 80 then
+		return drop("funnel session id for " .. funnelName)
+	end
+	local key = ("%s|%s|%d"):format(funnelName, sid, n)
+	if s.seen[key] then
+		Analytics.counts.duplicates += 1 -- only the first time a step is logged counts (docs); repeats would still use the rate limit
+		return
+	end
+	if not allow(player, false) then
+		return drop(("rate: funnel %s %s"):format(funnelName, f.steps[n]))
+	end
+	if s.seenN >= A.DEDUPE_CAP then
+		s.seen, s.seenN = {}, 0
+	end
+	s.seen[key] = true
+	s.seenN += 1
+	local cf = buildFields(A.FUNNEL_FIELDS[funnelName], fields)
+	record("funnel", funnelName, player, ("step=%d %s session=%s"):format(n, f.steps[n], sid), { step = n, stepName = f.steps[n], sessionId = sid, fields = cf })
+	sendNow("funnel", player, funnelName, sid, n, f.steps[n], cf)
+end) :: (Player, string, string?, any, any?) -> ()
 
-function Analytics.economy(player: Player, sku: string, amount: number, endingBalance: number, _fields: any?)
+Analytics.economy = protect("economy", function(player: Player, sku: string, amount: number, endingBalance: number, fields: any?)
 	local e = A.ECONOMY[sku]
 	if not playerOk(player) or not e then
 		return drop("economy sku " .. tostring(sku))
 	end
-	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or typeof(endingBalance) ~= "number" or endingBalance < 0 then
+	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge or typeof(endingBalance) ~= "number" or endingBalance ~= endingBalance or endingBalance < 0 or endingBalance == math.huge then
 		return drop("economy amounts for " .. sku)
 	end
-	record("economy", sku, player, ("%s %s %s amount=%s end=%s"):format(e.flow, e.type, e.currency, tostring(amount), tostring(endingBalance)))
+	if not allow(player, false) then
+		return drop("rate: economy " .. sku)
+	end
+	local cf = buildFields(A.ECONOMY_FIELDS[sku], fields)
+	record("economy", sku, player, ("%s %s %s amount=%s end=%s"):format(e.flow, e.type, e.currency, tostring(amount), tostring(endingBalance)),
+		{ flow = e.flow, txType = e.type, currency = e.currency, amount = amount, ending = endingBalance, fields = cf })
+	sendNow("economy", player, e.flow, e.currency, amount, endingBalance, e.type, sku, cf)
+end) :: (Player, string, number, number, any?) -> ()
+
+Analytics.once = function(player: Player, key: string): boolean
+	if not playerOk(player) then
+		return false
+	end
+	local s = stateOf(player)
+	if s.once[key] then
+		return false
+	end
+	if s.onceN >= A.DEDUPE_CAP then
+		s.once, s.onceN = {}, 0
+	end
+	s.once[key] = true
+	s.onceN += 1
+	return true
 end
 
-function Analytics.custom(player: Player, eventName: string, value: number?, _fields: any?)
-	if not playerOk(player) or not A.CUSTOM[eventName] then
+Analytics.custom = protect("custom", function(player: Player, eventName: string, value: number?, fields: any?, onceKey: string?)
+	local def = A.CUSTOM[eventName]
+	if not playerOk(player) or not def then
 		return drop("custom " .. tostring(eventName))
 	end
-	record("custom", eventName, player, "value=" .. tostring(value or 1))
+	local v = if value == nil then 1 else value
+	if typeof(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+		return drop("custom value for " .. eventName)
+	end
+	if onceKey and not Analytics.once(player, eventName .. "|" .. onceKey) then
+		Analytics.counts.duplicates += 1
+		return
+	end
+	if not allow(player, false) then
+		return drop("rate: custom " .. eventName)
+	end
+	local cf = buildFields(def.fields, fields)
+	record("custom", eventName, player, "value=" .. tostring(v), { value = v, fields = cf })
+	sendNow("custom", player, eventName, v, cf)
+end) :: (Player, string, number?, any?, string?) -> ()
+
+-- ------------------------------------------------------------------------------------------------ helpers (read the profile)
+local function profileOf(player: Player): any
+	local ok, Session = pcall(function()
+		return require(script.Parent.Parent.Data.Session)
+	end)
+	if not ok then
+		return nil
+	end
+	return (Session :: any).get(player)
+end
+
+function Analytics.economyNow(player: Player, sku: string, amount: number, fields: any?)
+	local e = A.ECONOMY[sku]
+	local p = profileOf(player)
+	if not e or not p then
+		return drop("economyNow " .. tostring(sku)) -- unknown sku, or no profile to read the balance from
+	end
+	local ending = if e.currency == "SpinTickets" then p.spinTickets else p.cash
+	Analytics.economy(player, sku, amount, ending, fields)
+end
+
+-- pad_collect: summed per player, flushed as one event once a minute at most (Config.Analytics.PAD_COLLECT_EVERY_S).
+function Analytics.padCollect(player: Player, amount: number)
+	if not playerOk(player) or typeof(amount) ~= "number" or amount ~= amount or amount <= 0 then
+		return
+	end
+	local s = stateOf(player)
+	s.padSum += amount
+	if Analytics.clock() - s.padAt >= A.PAD_COLLECT_EVERY_S then
+		Analytics.flush(player)
+	end
+end
+
+function Analytics.flush(player: Player)
+	local s = states[player]
+	if not s or s.padSum <= 0 then
+		return
+	end
+	local sum = math.floor(s.padSum)
+	s.padSum = 0
+	s.padAt = Analytics.clock()
+	if sum > 0 then
+		Analytics.economyNow(player, "pad_collect", sum)
+	end
+end
+
+function Analytics.shop(player: Player, stepName: string, source: string?)
+	if not playerOk(player) then
+		return
+	end
+	if table.find(A.SHOP_SOURCES, source :: any) == nil then
+		source = "tile"
+	end
+	if stepName == "Opened" then
+		Analytics.funnel(player, "Shop", Analytics.begin(player, "Shop"), "Opened", { source = source })
+		return
+	end
+	if Analytics.session(player, "Shop") == nil then
+		Analytics.funnel(player, "Shop", Analytics.begin(player, "Shop"), "Opened", { source = source })
+	end
+	Analytics.funnel(player, "Shop", nil, stepName)
+	if stepName == "Purchased" then
+		Analytics.endSession(player, "Shop")
+	end
+end
+
+function Analytics.trip(player: Player, stepName: string)
+	if not playerOk(player) then
+		return
+	end
+	if stepName == "LeftBase" then
+		Analytics.funnel(player, "Trip", Analytics.begin(player, "Trip"), "LeftBase")
+		return
+	end
+	Analytics.funnel(player, "Trip", nil, stepName)
+	if stepName == "BossPlaced" then
+		Analytics.endSession(player, "Trip")
+	end
+end
+
+-- An upgrade bought (a track, or a boss level): the sink event and the Upgrade funnel's step 2.
+function Analytics.upgradeBought(player: Player, sku: string, cost: number, fields: any?)
+	Analytics.economyNow(player, sku, cost, fields)
+	Analytics.funnel(player, "Upgrade", nil, "Bought")
+end
+
+function Analytics.upgradeOpened(player: Player)
+	if playerOk(player) then
+		Analytics.funnel(player, "Upgrade", Analytics.begin(player, "Upgrade"), "Opened")
+	end
+end
+
+-- Rebirth funnel: one session per rebirth number, "<userId>-r<rebirths>" (deterministic: the screen may open any time).
+function Analytics.rebirthStep(player: Player, stepName: string, rebirths: number?)
+	if not playerOk(player) then
+		return
+	end
+	local r = rebirths
+	if r == nil then
+		local p = profileOf(player)
+		r = if p then p.rebirths else 0
+	end
+	Analytics.funnel(player, "Rebirth", ("%d-r%d"):format(player.UserId, r :: number), stepName)
+end
+
+-- A Shop product or pass confirmed. amount = what the product gave (cash or tickets) for its IAP economy event.
+function Analytics.purchased(player: Player, key: string, amount: number?)
+	if not playerOk(player) then
+		return
+	end
+	Analytics.shop(player, "Purchased", if key == "pass_starter_pack" then "offer" else nil)
+	local sku = A.PRODUCT_SKU[key]
+	if sku and typeof(amount) == "number" and amount > 0 then
+		Analytics.economyNow(player, sku, amount)
+	end
+end
+
+-- ------------------------------------------------------------------------------------------------ start: listeners
+local started = false
+local conns: { RBXScriptConnection } = {}
+
+local function lazy(...: string): any
+	local node: any = script.Parent
+	for _, name in ipairs({ ... }) do
+		node = node and node:FindFirstChild(name)
+	end
+	if not node then
+		return nil
+	end
+	local ok, m = pcall(require, node)
+	return if ok and type(m) == "table" then m else nil
+end
+
+local function highestZone(p: any): number
+	local hz = 0
+	for _, z in ipairs(p.zonesBeaten or {}) do
+		if typeof(z) == "number" and z > hz then
+			hz = z
+		end
+	end
+	return hz
+end
+
+local function onFightStart(player: Player, f: any)
+	Analytics.trip(player, "FightStarted")
+	-- EventJoined: the first fight in an active event's zone, once per event (its end time is the event's identity)
+	local zone, kind = Ids.parseRoamer(f.padId)
+	if zone then
+		local Events = lazy("Events")
+		if Events then
+			local t = if type(Events.titan) == "function" then Events.titan() else nil
+			local r = if type(Events.rush) == "function" then Events.rush() else nil
+			if t and t.zone == zone then
+				Analytics.custom(player, "EventJoined", 1, { kind = "titan", zone = zone }, "titan" .. tostring(t.endsAt))
+			elseif r and r.zone == zone then
+				Analytics.custom(player, "EventJoined", 1, { kind = "rush", zone = zone }, "rush" .. tostring(r.endsAt))
+			end
+		end
+	end
+	local _ = kind
+end
+
+local function onFightEnd(player: Player, f: any, state: string)
+	local result = if state == "win" then "win" elseif state == "run" then "run" else "loss"
+	local seconds = math.max(0, workspace:GetServerTimeNow() - (f.startedAt or workspace:GetServerTimeNow()))
+	local counters = f.counters or 0
+	local attacks = if f.attack then (f.attack.seq or 0) else 0
+	local rate = if counters <= 0 then "none" elseif attacks > 0 and counters >= attacks then "all" else "some"
+	Analytics.custom(player, "FightEnd", math.floor(seconds), { result = result, band = f.band, counterRate = rate })
+	if state == "win" then
+		Analytics.trip(player, "FightWon")
+		local zoneFought, kind = Ids.parseRoamer(f.padId)
+		local homeZone, tier = Ids.parseCreature(f.creatureId)
+		local k = if f.variant == "titan" then "titan" elseif kind == "anchor" then "anchor" else "roll"
+		Analytics.custom(player, "BossCaptured", tier or 0, { zoneFought = zoneFought, homeZone = homeZone, kind = k })
+	end
+end
+
+local function sessionEnd(player: Player)
+	Analytics.flush(player)
+	local s = states[player]
+	local p = profileOf(player)
+	if not s or not p then
+		return
+	end
+	local minutes = math.floor((Analytics.clock() - s.joinedAt) / 60)
+	local phase = if p.tutorialDone == true or (p.tutorialStep or 0) <= 0 then "loop" else "t" .. tostring(p.tutorialStep)
+	Analytics.custom(player, "SessionEnd", minutes, { phase = phase, highestZone = highestZone(p), rebirthBucket = Analytics.bucket(p.rebirths or 0) })
+end
+
+local function onJoin(player: Player)
+	local s = stateOf(player)
+	s.joinedAt = Analytics.clock()
+	local p = profileOf(player)
+	if p and typeof(p.leftAt) == "number" and p.leftAt > 0 then
+		local days = math.floor((os.time() - p.leftAt) / 86400)
+		if days >= 1 then
+			Analytics.custom(player, "ReturnedNextDay", math.min(days, 7), { rebirthBucket = Analytics.bucket(p.rebirths or 0) })
+		end
+	end
+end
+
+local function checkEligible(player: Player)
+	local Rebirth = lazy("Rebirth")
+	local p = profileOf(player)
+	if not Rebirth or not p or type(Rebirth.required) ~= "function" then
+		return
+	end
+	local need = Rebirth.required(p.rebirths)
+	local s = stateOf(player)
+	if need and p.power >= need and s.eligibleFor ~= p.rebirths then
+		s.eligibleFor = p.rebirths
+		Analytics.rebirthStep(player, "Eligible", p.rebirths)
+	end
+end
+
+-- Trip LeftBase: the player was inside the own plot and is now TRIP_MARGIN studs outside it.
+function Analytics.tick()
+	local Carry = lazy("Carry")
+	for _, player in ipairs(Players:GetPlayers()) do
+		local s = states[player]
+		if s then
+			if Carry and type(Carry.insideOwnPlot) == "function" then
+				if Carry.insideOwnPlot(player, 0) then
+					s.inPlot = true
+				elseif s.inPlot and not Carry.insideOwnPlot(player, A.TRIP_MARGIN) then
+					s.inPlot = false
+					Analytics.trip(player, "LeftBase")
+				end
+			end
+			if s.padSum > 0 and Analytics.clock() - s.padAt >= A.PAD_COLLECT_EVERY_S then
+				Analytics.flush(player)
+			end
+		end
+	end
 end
 
 function Analytics.start()
-	-- AN-1: nothing to start in the stub (no loop, no listener). The SessionEnd / ReturnedNextDay hooks go here.
+	if started then
+		return
+	end
+	started = true
+	local Session = require(script.Parent.Parent.Data.Session) :: any
+	Session.onJoin(onJoin)
+	Session.onLeaving(function(player: Player)
+		pcall(sessionEnd, player)
+	end)
+	table.insert(conns, Players.PlayerRemoving:Connect(function(player)
+		task.delay(3, function()
+			if player.Parent ~= Players then
+				states[player] = nil -- (after Session's leave has read it)
+			end
+		end)
+	end))
+	Session.onChanged(function(player: Player, key: string)
+		if key == "power" or key == "rebirths" then
+			checkEligible(player)
+		end
+	end)
+	local Fight = lazy("Fight")
+	if Fight then
+		Fight.onStart(onFightStart)
+		Fight.onEnd(onFightEnd)
+	end
+	local Passes = lazy("Passes")
+	if Passes and type(Passes.onPurchased) == "function" then
+		Passes.onPurchased(function(player: Player, key: string)
+			Analytics.purchased(player, key)
+		end)
+	end
+	-- Profile.ScreenOpened (the patch for Net.lua and the two screens): the Upgrade and Rebirth funnels' step 1
+	local Net = require(Shared.Net) :: any
+	pcall(function()
+		Net.onServerEvent("Profile", "ScreenOpened", function(player: Player, payload: any)
+			if not Net.isOneOf(payload.screen, A.SCREENS) then
+				return
+			end
+			if payload.screen == "upgrades" then
+				Analytics.upgradeOpened(player)
+			else
+				Analytics.rebirthStep(player, "Opened")
+			end
+		end)
+	end)
+	task.spawn(function()
+		while started do
+			task.wait(A.TICK_S)
+			pcall(Analytics.tick)
+		end
+	end)
+end
+
+-- Checks only: forget one player's de-dupe, bucket, session and pad state; and the module's own handlers, callable with a fake fight.
+function Analytics.reset(player: Player)
+	states[player] = nil
+end
+Analytics.test = { onFightStart = onFightStart, onFightEnd = onFightEnd, sessionEnd = sessionEnd, onJoin = onJoin, checkEligible = checkEligible }
+
+function Analytics.stop() -- for checks: ends the tick loop and forgets every player's state
+	started = false
+	for _, c in ipairs(conns) do
+		c:Disconnect()
+	end
+	table.clear(conns)
+	table.clear(states)
 end
 
 return Analytics

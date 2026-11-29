@@ -135,9 +135,12 @@ else
 				check(c ~= nil, tag .. ": card " .. id)
 				if c then
 					cards += 1
-					check(c:FindFirstChild("Studs") ~= nil, tag .. ": card " .. id .. " is studded")
+					check(c:FindFirstChild("Backing") ~= nil and c.Backing:FindFirstChild("Studs") ~= nil and math.abs(c.Backing.Rotation) <= 3, tag .. ": card " .. id .. " is studded (the Backing tilts at most 3 degrees; the text on it stays straight)")
 					check(c.Name:len() > 0 and c:FindFirstChild("Name").Text == string.upper(N.pets[id]), tag .. ": " .. id .. " name from the skin", c:FindFirstChild("Name").Text)
-					check(c:FindFirstChild("Benefit").Text == S.benefit[id] and S.benefit[id] ~= "", tag .. ": " .. id .. " benefit in plain words", c:FindFirstChild("Benefit").Text)
+					local sticker = c:FindFirstChild("Benefit")
+					local stText = sticker and sticker:FindFirstChild("Text", true)
+					check(stText ~= nil and stText.Text == S.benefit[id] and S.benefit[id] ~= "" and math.abs(sticker.Rotation) <= 8, tag .. ": " .. id .. " benefit in plain words, on a tilted sticker", stText and stText.Text)
+					check(c.Portrait.Position.Y.Offset == -Config.UiScreens.PETS.PIC_OVER and c.Portrait.Size.X.Offset == Config.UiScreens.PETS.PIC and c.Portrait:FindFirstChild("Shelf") ~= nil, tag .. ": " .. id .. " the picture is 128, 10 px over the card's top, on a shelf")
 					check(c:FindFirstChild("Portrait") ~= nil and c.Portrait:GetAttribute("TextWell") == true, tag .. ": " .. id .. " has its portrait slot, a clean well (M5 P4)")
 					check(c:FindFirstChild("DescWell") ~= nil and c.DescWell:FindFirstChild("Studs") == nil and c.DescWell:GetAttribute("TextWell") == true, tag .. ": " .. id .. " one-line well is a clean text well (M5 P4)")
 					if Skin.Icons[id] == 0 then
@@ -145,7 +148,10 @@ else
 					end
 					local passId = (Config.Shop.IDS[Config.Pets.PASS[id]] or 0)
 					if id == "pet_power" then
-						check(c:FindFirstChild("OwnedTag") ~= nil and c:FindFirstChild("Follow") ~= nil and c:FindFirstChild("Buy") == nil, tag .. ": owned card: OWNED tag and Follow, no Buy")
+						-- M5 G3: the OWNED tag gives its room to the FOLLOW / FOLLOWING word where both do not fit (Ui/Pets; TextFit); then the button spans the column
+						local fb = c:FindFirstChild("Follow")
+						local wide = fb ~= nil and c:FindFirstChild("DescWell") ~= nil and math.abs(fb.Size.X.Offset - c.DescWell.Size.X.Offset) < 1
+						check((c:FindFirstChild("OwnedTag") ~= nil or wide) and fb ~= nil and c:FindFirstChild("Buy") == nil, tag .. ": owned card: OWNED tag (or the full-width FOLLOW button where both do not fit) and Follow, no Buy")
 						check(c.Follow.Face.Label.Text == S.followOn, tag .. ": a following pet reads " .. S.followOn, c.Follow.Face.Label.Text)
 					elseif passId == 0 then
 						check(c:FindFirstChild("ComingSoon") ~= nil and c:FindFirstChild("Buy") == nil and c:FindFirstChild("Follow") == nil, tag .. ": " .. id .. " (pass id 0): COMING SOON, no Buy")

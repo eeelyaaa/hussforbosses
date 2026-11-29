@@ -83,7 +83,8 @@ Tutorial.stats = { started = 0, resumed = 0, doneOld = 0, completed = 0, skipped
 
 Tutorial.VALIDATE = {
 	Advance = function(p: any): (boolean, string?)
-		if not Net.isInt(p.step, 1, NSTEPS) then
+		-- step 0 = the client's state request (TUT-FIX: the join's State goes out before the client's handler exists and is lost)
+		if not Net.isInt(p.step, 0, NSTEPS) then
 			return false, "bad"
 		end
 		return true
@@ -127,6 +128,17 @@ function Tutorial.windupOverride(player: Player): number?
 	local id = Tutorial.stepId(player)
 	if id == "counter" or (id == "goToBoss" and Fight.get(player) ~= nil) then
 		return Config.Fight.ATTACK.TUTORIAL_WINDUP_S
+	end
+	return nil
+end
+
+-- M5 G3 (TEAM CALL M5-G3-b): Systems/Fight reads it on every non-counter beat: the share of the boss's health a beat
+-- may not go under (Config.Tutorial.FIRST_FIGHT_FLOOR) while T5 / T6 run, else nil. Fight lifts it itself once the
+-- fight has a counter.
+function Tutorial.fightFloor(player: Player): number?
+	local id = Tutorial.stepId(player)
+	if id == "goToBoss" or id == "counter" then
+		return T.FIRST_FIGHT_FLOOR
 	end
 	return nil
 end
@@ -179,6 +191,8 @@ type RT = {
 	placedUid: string?,
 	noCarrySince: number?,
 	sent: string?,
+	goalMetAt: number?, -- M5-G3-c: os.clock() T4's Power goal was first seen met
+	goalGateD: number?, -- M5-G3-c: flat distance to gate 1 then
 }
 local rt: { [Player]: RT } = {}
 local writing: { [Player]: boolean } = {}
@@ -339,6 +353,7 @@ local function setStep(player: Player, n: number, why: string)
 	r.step = n
 	r.enteredAt = os.clock()
 	r.noCarrySince = nil
+	r.goalMetAt, r.goalGateD = nil, nil
 	if n == STEP.powerGoal then
 		r.sub = if why == "loss" then "winLost" elseif r.byCount then "holdNice" else nil
 	elseif n == STEP.goToBoss then
@@ -511,7 +526,29 @@ local function conditionMet(player: Player, r: RT, p: any, s: number): boolean
 		end
 		return false
 	elseif id == "powerGoal" then
-		return (tonumber(p.power) or 0) >= r.goal
+		-- M5 G3 (M5-G3-c): shown POWER_GOAL_MIN_S and walked POWER_GOAL_WALK_STUDS toward gate 1 since the goal was met
+		-- (the later of the two); POWER_GOAL_WALK_CAP_S after the goal for a player who stands still
+		if (tonumber(p.power) or 0) < r.goal then
+			r.goalMetAt, r.goalGateD = nil, nil
+			return false
+		end
+		local now = os.clock()
+		r.goalMetAt = r.goalMetAt or now
+		local root = Bag.root(player)
+		local d: number? = nil
+		if root then
+			local lane = Config.Zones.LANE
+			local g = lane.origin + Vector3.new(lane.axis.X, 0, lane.axis.Z).Unit * Config.Zones.gateZ(1)
+			d = Vector3.new(root.Position.X - g.X, 0, root.Position.Z - g.Z).Magnitude
+			r.goalGateD = r.goalGateD or d
+		end
+		if now - r.enteredAt < T.POWER_GOAL_MIN_S then
+			return false
+		end
+		if d and r.goalGateD and (r.goalGateD :: number) - d >= T.POWER_GOAL_WALK_STUDS then
+			return true
+		end
+		return now - (r.goalMetAt :: number) >= T.POWER_GOAL_WALK_CAP_S
 	elseif id == "goToBoss" then
 		return F.fight ~= nil or Fight.get(player) ~= nil
 	elseif id == "counter" then
@@ -664,6 +701,13 @@ function Tutorial.advance(player: Player, payload: any): (boolean, string?)
 	local okV, why = Tutorial.VALIDATE.Advance(payload)
 	if not okV then
 		return result(player, "advance", false, why)
+	end
+	if payload.step == 0 then
+		-- the state request: the State now (also for a done / no-tutorial player: step 0 tells the client to draw nothing). No
+		-- Result (it is not an action). Net's limiter (rate 2) bounds it; it changes nothing.
+		Tutorial.stats.requests = (Tutorial.stats.requests or 0) + 1
+		send(player, true)
+		return true, nil
 	end
 	local r = rt[player]
 	local cur = Tutorial.step(player)
@@ -877,10 +921,25 @@ function Tutorial.start()
 			end
 		end)
 		TestHooks.onSet("TutorialReset", function(v)
-			local pl = first()
-			if pl and v == true then
-				task.spawn(resetInMemory, pl)
+			if v ~= true then
+				return
 			end
+			-- TUT-FIX: set before play, the hook is consumed at server start with no player yet; it used to be dropped then.
+			-- Now it waits for the first player's join path to finish (a session and the tutorial's join decision), then resets.
+			task.spawn(function()
+				local pl = first() or Players.PlayerAdded:Wait()
+				local t0 = os.clock()
+				while pl.Parent == Players and os.clock() - t0 < 20 do
+					local p = Session.get(pl)
+					if p and (rt[pl] ~= nil or p.tutorialDone == true) then
+						break
+					end
+					task.wait(0.1)
+				end
+				if pl.Parent == Players then
+					resetInMemory(pl)
+				end
+			end)
 		end)
 	end
 end

@@ -8,13 +8,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
+local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 
 local Offline = { AUTO_START = true }
+Offline.flies = 0 -- collect flights started (the check reads it)
+Offline._fresh = false
 local modal = nil
+local collectFrom: Vector2? = nil -- where the Collect button was when it was pressed (design px), for the coins' flight
 local pending = nil
 local collecting = false
 
@@ -33,7 +38,9 @@ end
 
 local function build(body: Frame)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-	local well = Kit.Plate(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, 110), quiet = true, outline = U.wellOutlinePx })
+	local bigH = Kit.textSize(Config.UiFun.TYPE.hero) + 8
+	local wellH = math.max(110, 58 + bigH + 8)
+	local well = Kit.Plate(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, wellH), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local icon = Kit.Icon(well, "cash", { size = 64, position = UDim2.new(0, 14, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.cashGreen })
 	icon.ZIndex = 4
@@ -44,14 +51,32 @@ local function build(body: Frame)
 	end
 	line(Hud.fill(N.ui.away.away, { t = duration(pending.seconds) }), 8, 24, TY.name)
 	line(N.ui.away.earned, 32, 24, TY.name)
-	line(N.ui.cashPrefix .. (if pending.total < 1e9 then Kit.commas(pending.total) else Counters.short(pending.total)), 58, 40, TY.title + 6, true)
-	local collect = Kit.Button(body, { name = "Collect", text = N.ui.away.collect, fill = C.cashGreen, textSize = TY.title, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, 122) })
+	-- A-2 3.6: the amount in the hero size, cash green with the ink outline, rolling up from 0 in 0.8 s with ticks (once, as the panel opens)
+	local fmt = function(n: number): string
+		return N.ui.cashPrefix .. (if n < 1e9 then Kit.commas(math.floor(n + 0.5)) else Counters.short(n))
+	end
+	local amount = Kit.Text(well, { name = "Amount", text = fmt(pending.total), size = Config.UiFun.TYPE.hero, color = C.cashGreen, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(92, 58), sizeU = UDim2.new(1, -100, 0, bigH) })
+	amount.ZIndex = 4
+	if Offline._fresh then
+		Offline._fresh = false
+		task.defer(function()
+			if amount.Parent then
+				Kit.countTo(amount, 0, pending.total, { fmt = fmt, dur = Config.UiScreens.OFFLINE.COUNT_DUR, tick = true, cash = true })
+			end
+		end)
+	end
+	local collect = Kit.Button(body, { name = "Collect", text = N.ui.away.collect, fill = C.cashGreen, textSize = TY.title, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, wellH + 12) })
 	collect.root.ZIndex = 3
 	collect.setEnabled(not collecting)
+	if not collecting then
+		Kit.attention(collect.root, 80) -- the one pulse on this screen (released when the panel goes)
+	end
 	collect.onActivated(function()
 		if collecting then
 			return
 		end
+		local root = Hud.root()
+		collectFrom = if root then Kit.toDesign(root, collect.face) else nil
 		collecting = true
 		collect.setEnabled(false)
 		task.spawn(function()
@@ -67,7 +92,7 @@ local function build(body: Frame)
 			end
 		end)
 	end)
-	return 122 + th, collect.face
+	return wellH + 12 + th, collect.face
 end
 
 function Offline.show(summary)
@@ -79,6 +104,7 @@ function Offline.show(summary)
 	end
 	pending = { seconds = summary.seconds, total = summary.total }
 	collecting = false
+	Offline._fresh = true
 	modal.open(function(body)
 		return (build(body))
 	end)
@@ -98,7 +124,14 @@ function Offline.onResult(p)
 			modal.close()
 		end
 		if p.ok and typeof(p.amount) == "number" and p.amount > 0 then
-			Counters.popCash(p.amount)
+			-- the "+$N" flyer without its own coins: eight cash icons leave the Collect button for the plate (A-2 3.6)
+			Counters.popCash(p.amount, nil, false)
+			local root = Hud.root()
+			local parts = Counters.parts()
+			if root and parts and parts.cashPlate then
+				Offline.flies += 1
+				Kit.fly(root, { icon = "cash", from = collectFrom, to = parts.cashPlate, count = Config.UiScreens.OFFLINE.FLY_COUNT })
+			end
 		end
 	else
 		collecting = false

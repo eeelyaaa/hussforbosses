@@ -78,14 +78,15 @@ Quality passes (per feature, table in the plan): Function in W1-W3; Friction FR-
 |---|---|---|---|---|---|---|
 | M5-WF-1 L | G3 hub fill-in | builder | sonnet | own | TODO | `verification/m5-wf1-hub-fill.md` |
 | M5-WF-2 L | G3 zones fill-in, landmarks, skyline | builder | sonnet | own | TODO | `verification/m5-wf2-zone-fill.md` |
-| M5-UF-1 | G4 fun pass: Shop, Spin, Starter, Confirm, Prompts; `mult` icon (F13) | gui-designer | sonnet | G | TODO | `verification/m5-uf1-fun-screens-a.md` |
-| M5-UF-2 | G4 fun pass: Upgrades (F8/F9), Rebirth, Settings, Bag, Boss, Offline, Pets | gui-designer | sonnet | G | TODO | `verification/m5-uf2-fun-screens-b.md` |
-| M5-AN-1 | G14 analytics: AnalyticsService, call sites in older systems | scripter | sonnet | G | TODO | `verification/m5-an1-analytics.md` |
-| M5-EV-1 | Event zone arrow | scripter | sonnet | G | TODO | `verification/m5-ev1-event-arrow.md` |
+| M5-UF-1 | G4 fun pass: Shop, Spin, Starter, Confirm, Prompts; `mult` icon (F13) | gui-designer | sonnet | G | CODE DONE 2026-11-29 (UNVERIFIED: G3 runs + on-screen look; `mult` x2 icon not regenerated) | `verification/m5-uf1-fun-screens-a.md` -> `m5-uf2-fun-screens-b.md` |
+| M5-UF-2 | G4 fun pass: Upgrades (F8/F9), Rebirth, Settings, Bag, Boss, Offline, Pets | gui-designer | sonnet | G | CODE DONE 2026-11-29 (UNVERIFIED: Names patch + G3 runs + on-screen look; boost chip, Huss ring, reveals built here) | `verification/m5-uf2-fun-screens-b.md` |
+| M5-AN-1 | G14 analytics: AnalyticsService, call sites in older systems | scripter | sonnet | G | CODE DONE, UNVERIFIED (G3 runs Analytics/a, /b) | `verification/m5-an1-analytics.md` |
+| M5-EV-1 | Event zone arrow | scripter | sonnet | G | CODE DONE, UNVERIFIED (G3: EventGuideProbe) | `verification/m5-ev1-event-arrow.md` |
 | M5-S-3 | Sound tiers B, C and the rest of M5 wired (`music` held) | audio-specialist | sonnet | G | TODO | `verification/m5-s3-sounds.md` |
 | M5-LF-1 | Brawl Badger recolour + portrait (F11) | modeler-3d | sonnet | none | TODO | `verification/m5-lf1-badger.md` |
-| G3 L | Wave 3 gate | integration scripter | opus | own | TODO | `verification/m5-w3-gate.md` |
-| M5-PERF-1 L | First M5 measurement vs the new budget, streaming radius | performance-optimizer | opus | own | TODO | `verification/m5-perf1.md` |
+| M5-TUT-FIX L | G15 tutorial never drawn in a real session (+ ScreensZoneCard Z7 from FX-2) | scripter | opus | own | FIXED 2026-11-29 (scripter-tutfix): cause = the join's Tutorial.State sent before the client's handler exists (lost); the client now asks (Advance step 0). Also fixed: CLAIM card closed by the T13 answer; TutorialReset set before play was dropped; zone card over the Huss button (yields + owed). Live: TutorialLive walk 138/0 (all 14 steps, 3 sizes), skip 6/0, rejoin/done-profile watch OK; ScreensTutorial 6058/0, ScreensZoneCard 328/0, Tutorial a/e/f 18/9/6 /0. Open: T6 counter lesson skipped by a 3-huss Brute kill (patch for F-1), T4 0.2 s (designer); on-screen UNVERIFIED | `verification/m5-tutorial-live.md` |
+| G3 L | Wave 3 gate | integration scripter | opus | own | DONE 2026-11-29 (edit + play regression PASS after fixes; E2EG3 22/0, TutorialLive 137/1, Analytics 31/0 13/0; open rows in the file: hub loaded parts, T6 hole 4.6 px, EV-1 e8; on-screen list UNVERIFIED) | `verification/m5-g3-gate.md` |
+| M5-PERF-1 L | First M5 measurement vs the new budget, streaming radius | performance-optimizer | opus | own | MEASURED at G3 by scripter-g3 (all budgets PASS but loaded parts: radius set 512, hub 6,516 > 6,000 OPEN; phone FPS / heat UNVERIFIED) | `verification/m5-g3-gate.md` section 5 |
 
 ### Wave 4: quality reviews
 | Id | Task | Owner | Model | Studio | Status | Evidence |
@@ -126,3 +127,4 @@ Quality passes (per feature, table in the plan): Function in W1-W3; Friction FR-
 - 2026-11-28 M5-I-1 follow-up: crown, chestClosed, chestOpen added; bossBag redone to the block-out (2.0 credits).
 - 2026-11-29 M5-HZ-1 BUILT (builder-hz1): hazards 2-6 voxel models, BuildHazards/World/HazardWay PASS, ZFIGHT 0; on-screen UNVERIFIED: verification/m5-hz1-hazards.md
 - 2026-11-29 W1-FIX CHECK (scripter-w1fix, opus): bosses notice and face a player (TEAM CALL M5-W1F-1), one position source for model/tag/ring (77-stud render offset fixed), WorldLabel screen-space cap + HUD shrink-out, FIGHT prompt word, held pose cleared, swayer reel lift, AudioM5 47/0, RESOLVE_S 0.45, voxel arrow wired. W1Probe 15/0; on-screen UNVERIFIED: verification/m5-w1-fixes.md
+- 2026-11-29 M5-WF-1/WF-2 BUILT (builder-wf): hub + plots + six zones + skyline filled, World 39/0, WorldHub 13/0, ZFIGHT 0, jump tests PASS; on-screen UNVERIFIED: verification/m5-wf-world-fill.md

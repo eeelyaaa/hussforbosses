@@ -46,6 +46,9 @@ local ok, err = xpcall(function()
 	if Carry.get(p) then Carry.lose(p, "check") end
 	L.TestHooks.reports.funnel = nil
 	local t0 = os.clock()
+	-- M5 G3: Systems/Analytics (AN-1) logs each onboarding step once per player per server; the play start's join already logged
+	-- Joined for this player, so the wiped profile starts a fresh analytics state here (as a new player's session would)
+	pcall(Analytics.reset, p)
 	ctx.expect = "hook"
 	L.hook(ctx, "Wipe", true)
 	L.waitFor(function() return L.power(ctx) == 0 and workspace:GetAttribute("HFB_Wipe") == nil end, 3)

@@ -19,6 +19,8 @@ local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
+local Ids = require(Shared.Ids)
 local TestHooks = require(Shared.TestHooks)
 local SharedHazards = require(Shared.Hazards)
 local Zones = require(script.Parent.Zones)
@@ -106,7 +108,10 @@ local function step()
 						local fromL = if vol then vol.l else 0
 						if Carry.isCarrying(player) then
 							local ground = Vector3.new(pos.X, pos.Y - SharedHazards.ROOT_TO_FEET, pos.Z)
+							local carried = Carry.get(player)
 							if Carry.drop(player, ground, "hazard") then
+								local _, ht = Ids.parseCreature(carried and carried.creatureId) -- AN-1: HazardHit (zone = the hazard's id, carrying tier)
+								Analytics.custom(player, "HazardHit", 1, { zone = id, carryingTier = ht })
 								record({ userId = player.UserId, hazardId = id, at = t, pos = pos, forced = force == "hit", carrying = true })
 								push(player, track, fromL, Config.Carry.DROP_PUSH)
 								lastPush[player] = clock

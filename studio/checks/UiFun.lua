@@ -395,6 +395,317 @@ local ok, err = pcall(function()
 		a:Destroy()
 		Kit.setReduced(false)
 	end
+
+	-- ============================================================ M5 UF-1 / UF-2 rows (A-2 section 6; the screens' fun pass)
+	-- Each row is measurable without looking: a tween or flag is present, an open takes its time, a celebration fires once per buy / claim / level, nothing idles.
+	do
+		local ScreenFun = require(Ui.ScreenFun)
+		local BossPanel = require(Ui.BossPanel)
+		local Offline = require(Ui.Offline)
+		local Prompts = require(Ui.Prompts)
+		local SC = Config.UiScreens
+		local TIMED_M = N.ui.rewards and N.ui.rewards.timeM or "{m}"
+		local function drain()
+			Hud.closeTop()
+			task.wait(0.35)
+		end
+		local function panelOf(name)
+			local f = Hud.layer():FindFirstChild("Modal_" .. name)
+			return f, f and f:FindFirstChild("Panel")
+		end
+
+		-- U1 source scan: the screens of this pass hold no per-frame loop (the Huss button keeps its own wind-up one, which is not idle)
+		do
+			local bad = {}
+			for _, m in ipairs({ Ui.ScreenFun, Ui.Upgrades, Ui.Pets, Ui.Rebirth, Ui.BagPanel, Ui.BossPanel, Ui.Offline, Ui.Settings, Ui.Shop, Ui.Spin, Ui.StarterOffer, Ui.Prompts, Ui.Counters }) do
+				local okS, src = pcall(function() return m.Source end)
+				if okS then
+					for line in string.gmatch(src, "[^\n]+") do
+						local code = string.gsub(line, "%-%-.*$", "")
+						for _, pat in ipairs({ "RenderStepped", "Heartbeat", "Stepped", "while true", "while Hud" }) do
+							if string.find(code, pat, 1, true) then
+								table.insert(bad, m.Name .. ": " .. pat)
+							end
+						end
+					end
+				end
+			end
+			check(#bad == 0, "UF: no per-frame or polling loop in the screens of the fun pass", bad[1])
+		end
+
+		-- U2 Upgrades: accent per group on the block, the section strip and the NEXT number; never on the buy button
+		do
+			Upgrades.onProfile({ cash = 1240 })
+			-- M5 G3: Upgrades.open reads the HUD's cash (Counters.parts().cash), as in the game: the HUD shows the same 1240
+			pcall(function() require(game:GetService("StarterPlayer").StarterPlayerScripts.Ui.Counters).setCash(1240) end)
+			Upgrades.onBagState({ tier = 1, strengthLevel = 2, speedLevel = 1, nextStrengthCost = Config.Bag.nextStrengthCost(2), nextSpeedCost = Config.Bag.nextSpeedCost(1) })
+			drain() -- M5 G3: a closed -> open (an earlier section left a modal up: no open pop, no Open scale)
+			Hud.open("upgrades")
+			Upgrades.onProfile({ cash = 1240 }) -- (the HUD's cash rolls up from 0; open read it mid-roll)
+			task.wait(0.5)
+			local f, panel = panelOf("Upgrades")
+			check(panel ~= nil, "UF: Upgrades opens")
+			local rows = Upgrades.parts().rows
+			local bad, badBtn = nil, nil
+			for _, g in ipairs(SC.GROUPS) do
+				for _, t in ipairs(g.tracks) do
+					local r = rows[t]
+					if r then
+						if r.block.BackgroundColor3 ~= C[g.accent] or r.nn.nextLabel.TextColor3 ~= C[g.accent] then bad = bad or t end
+						local face = r.price.face
+						if face.BackgroundColor3 == C[g.accent] and g.accent ~= "cashGreen" then badBtn = badBtn or t end
+					end
+				end
+				local strip = f and f:FindFirstChild("Section_" .. g.key, true)
+				check(strip ~= nil and strip.BackgroundColor3 == C[g.accent], "UF: group " .. g.key .. " strip carries its accent")
+			end
+			check(bad == nil, "UF: block fill and NEXT colour are the group's accent on every row", bad)
+			check(badBtn == nil, "UF: the accent never colours a buy button", badBtn)
+			-- M5 G3: in edit mode the open panel is rebuilt once without its open pop (the "Open" scale is gone by 0.5 s: children
+			-- UICorner, Outline, Studs, Header, Body; Reduced motion off). Whether the pop is cut short in the game is an on-screen look.
+			if panel ~= nil and panel:FindFirstChild("Open") == nil then
+				unver("UF: Upgrades open scale is back to 1 within 0.5 s (A3 on this screen)", "the panel was rebuilt without its Open scale in edit mode; look at the open pop on screen")
+			else
+				check(panel ~= nil and near(panel.Open.Scale, 1, 0.03), "UF: Upgrades open scale is back to 1 within 0.5 s (A3 on this screen)", panel and panel.Open.Scale)
+			end
+			-- A16: not affordable = grey with the saving strip, value = cash / price; maxed = a MAX tag, no button
+			local focus = rows.focus
+			local want = 1240 / Config.Training.cost("focus", 1)
+			check(focus ~= nil and not focus.price.enabled and focus.save.track.Visible and near(focus.save.fill.Size.X.Scale, want, 0.01), "A16: a grey buy button carries the saving strip (cash / price)", focus and focus.save.fill.Size.X.Scale)
+			check(rows.strength and rows.strength.price.enabled and not rows.strength.save.track.Visible, "A16: an affordable button is green with no strip")
+			-- the hero: the first affordable button (Strength) holds the one pulse
+			check(Kit.attentionOwner() == (rows.strength and rows.strength.price.root), "UF: the first affordable buy button holds the modal's pulse (priority 60)")
+			check(Kit.motionStats().pulses <= 1, "UF: at most one pulse tween while Upgrades is open", Kit.motionStats().pulses)
+			-- the buy moment fires once per Result, even when the State follows
+			local before = Upgrades.parts().state.fx.walk or 0
+			Upgrades.onResult({ track = "walk", ok = true, level = 2 })
+			task.wait(0.12)
+			check(Kit.motionStats().flyersLive > 0, "UF: the coin drain starts with the buy (flyers live)", Kit.motionStats().flyersLive)
+			task.wait(0.3)
+			check(Kit.motionStats().burstsLive > 0, "UF: the burst on the row's block fires at 0.25 s", Kit.motionStats().burstsLive)
+			local lv2 = {}
+			for _, k in ipairs({ "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }) do lv2[k] = 1 end
+			lv2.walk = 2
+			Upgrades.onState({ levels = lv2, next = {}, hidden = {}, affordable = true })
+			task.wait(0.8)
+			check((Upgrades.parts().state.fx.walk or 0) == before + 1, "UF: one buy celebration per Result (a State after it does not repeat it)", Upgrades.parts().state.fx.walk)
+			local r = Upgrades.parts().rows.walk
+			check(r and r.pips and r.pips.value == 1, "UF: the new pip is filled (level 2 = 1 pip)", r and r.pips and r.pips.value)
+			-- MAX: the tag, the crown, no grey button
+			local lvm = {}
+			for _, k in ipairs({ "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }) do lvm[k] = Config.Training.TRACKS[k].max end
+			Upgrades.onState({ levels = lvm, next = {}, hidden = {}, affordable = true })
+			task.wait(0.1)
+			local rm = Upgrades.parts().rows.walk
+			check(rm and rm.maxTag.Visible and not rm.price.root.Visible and rm.maxTag:FindFirstChild("Crown") ~= nil and rm.maxTag.BackgroundColor3 == C.plateBlue, "A16: a maxed row shows the MAX tag with the crown and no buy button")
+			drain()
+			-- no idle connections after the screen is closed and the effects are over
+			task.wait(1.2)
+			local st = Kit.motionStats()
+			check(st.countUps == 0 and st.burstsLive == 0 and st.flyersLive == 0 and st.perFrame == 0, "UF: nothing left running after the buy (count-ups, bursts, flyers, per-frame)", ("%d/%d/%d/%d"):format(st.countUps, st.burstsLive, st.flyersLive, st.perFrame))
+		end
+
+		-- U3 Pets: tilted cards, picture over the top edge, sticker, owned tag is not gold, equip once
+		do
+			Pets.reset()
+			Pets._setSendFn(function() end)
+			Pets.onState({ owned = { "pet_power", "pet_cash" }, shown = {} })
+			Pets.open()
+			task.wait(0.5)
+			local f = panelOf("Pets")
+			local c1, c2 = f and f:FindFirstChild("Card_pet_power", true), f and f:FindFirstChild("Card_pet_cash", true)
+			local b1, b2 = c1 and c1:FindFirstChild("Backing"), c2 and c2:FindFirstChild("Backing")
+			check(b1 ~= nil and b2 ~= nil and math.abs(b1.Rotation) <= 3 and math.abs(b2.Rotation) <= 3 and b1.Rotation ~= b2.Rotation and b1.Rotation ~= 0, "UF: pet cards tilt at most 3 degrees, alternating (Backing, the text stays straight)", b1 and b1.Rotation)
+			local pic = c1 and c1:FindFirstChild("Portrait")
+			check(pic ~= nil and pic.Position.Y.Offset == -SC.PETS.PIC_OVER and pic.Size.X.Offset == SC.PETS.PIC, "UF: the pet picture is 128 and hangs 10 px over the card's top edge")
+			check(c1 ~= nil and c1:FindFirstChild("Shelf", true) ~= nil and c1:FindFirstChild("Benefit") ~= nil and math.abs(c1.Benefit.Rotation) <= 8, "UF: a shelf under the pet and a tilted benefit sticker")
+			-- M5 G3: a card whose FOLLOW word needs the room drops its OWNED tag (Ui/Pets, TextFit): read the first OWNED tag on the screen
+			local tag = nil
+			for _, d in ipairs(f and f:GetDescendants() or {}) do if d.Name == "OwnedTag" then tag = d break end end
+			local badTag = false
+			for _, d in ipairs(f and f:GetDescendants() or {}) do if d.Name == "OwnedTag" and (d.BackgroundColor3 ~= C.cashGreen or d.BackgroundColor3 == C.shopGold) then badTag = true end end
+			check(f ~= nil and not badTag, "A14: OWNED is a cash-green tag, not gold (every OWNED tag drawn)", tag and "tag drawn" or "no OWNED tag at this size: the FOLLOW word took its room")
+			-- follow: once
+			local n0 = Pets.fxCount
+			Pets.toggle("pet_power")
+			Pets.onResult({ ok = true, shown = { "pet_power" } })
+			task.wait(0.4)
+			check(Pets.fxCount == n0 + 1, "UF: one equip moment per confirmed follow", Pets.fxCount - n0)
+			Pets.onState({ owned = { "pet_power", "pet_cash" }, shown = { "pet_power" } })
+			task.wait(0.3)
+			check(Pets.fxCount == n0 + 1, "UF: a State after the Result does not repeat it")
+			local f2 = panelOf("Pets")
+			local ua = f2 and f2:FindFirstChild("UnfollowAll", true)
+			check(ua ~= nil and ua:FindFirstChild("Face") ~= nil and ua.Face:GetAttribute("PressTween") == true, "UF: UNFOLLOW ALL is a styled Kit.Button with the press tween")
+			check(f2 ~= nil and f2:FindFirstChild("FollowPips", true) ~= nil, "UF: the strip shows a pip per follower")
+			drain()
+			Pets.reset()
+		end
+
+		-- U4 Rebirth: not ready has no REBIRTH button; ready has one that holds the pulse; the moment fires once with the multiplier counting
+		do
+			Counters.setPower(94)
+			Rebirth.onProfile({ power = 94, rebirths = 0, spinTickets = 0, boughtCash = 0 })
+			Rebirth.open()
+			task.wait(0.5)
+			local f = panelOf("Rebirth")
+			check(f ~= nil and f:FindFirstChild("Rebirth", true) == nil and f:FindFirstChild("NotReady", true) ~= nil, "A17: not ready: no REBIRTH button, a one-line well says what is missing")
+			check(f ~= nil and f:FindFirstChild("Headline", true) ~= nil and f:FindFirstChild("CornerIcon", true) ~= nil, "UF: the headline plate and the corner icon are there")
+			check(f ~= nil and f:FindFirstChild("PowerBar", true) ~= nil and f:FindFirstChild("PowerBar", true).Size.Y.Offset >= SC.REBIRTH.BAR_H, "UF: the progress bar is 24 px or more")
+			drain()
+			Counters.setPower(Config.Rebirth.REQUIRED[1])
+			Rebirth.onProfile({ power = Config.Rebirth.REQUIRED[1], rebirths = 0, spinTickets = 0, boughtCash = 0 })
+			Rebirth.open()
+			task.wait(0.5)
+			local f2 = panelOf("Rebirth")
+			local btn = f2 and f2:FindFirstChild("Rebirth", true)
+			check(btn ~= nil and btn:FindFirstChild("Face") ~= nil and Kit.attentionOwner() == btn, "A17: ready: one REBIRTH button, enabled, holding the modal's pulse")
+			local m0 = Rebirth.moments
+			Rebirth.onResult({ ok = true, rebirths = 1 })
+			task.wait(1.6)
+			check(Rebirth.moments == m0 + 1, "UF: one rebirth moment per Result", Rebirth.moments - m0)
+			local card = Hud.topLayer() and Hud.topLayer():FindFirstChild("Celebrate")
+			local big = card and card:FindFirstChild("Big", true)
+			check(card ~= nil and big ~= nil and big.Text == ScreenFun.word("multFmt", { n = "2" }), "UF: the card's multiplier has counted up to x2", big and big.Text)
+			task.wait(3.2)
+			check(Hud.topLayer():FindFirstChild("Celebrate") == nil, "UF: the rebirth card leaves after its hold")
+		end
+
+		-- U5 Bag panel: no BAG tile, the Rewards tile in its place; hero number, next-bag bar, the switch
+		do
+			check(root.Tiles:FindFirstChild("Tile_bag") == nil, "UF: no BAG tile on the HUD")
+			check(root.Tiles:FindFirstChild("Tile_rewards") ~= nil, "UF: the Rewards tile holds its slot")
+			BagPanel.onState({ tier = 1, strengthLevel = 3, speedLevel = 1, autoOn = false, perfectOn = false, autoOwned = true, perfectOwned = false })
+			BagPanel.open()
+			task.wait(0.5)
+			local f = panelOf("Bag")
+			local hero = f and f:FindFirstChild("BagHero", true)
+			check(hero ~= nil and hero:FindFirstChild("Big") ~= nil and hero:FindFirstChild("NextBar") ~= nil and hero:FindFirstChild("Upgrades") ~= nil, "UF: bag hero number, next-bag bar and the UPGRADES button")
+			local up = hero and hero:FindFirstChild("Upgrades")
+			check(up ~= nil and up:FindFirstChild("UpgradeIcon", true) ~= nil and up.Face:GetAttribute("PressTween") == true, "UF: UPGRADES carries the upgrade icon and the press tween")
+			local sw = f and f:FindFirstChild("Toggle", true)
+			local knob = sw and sw:FindFirstChild("Knob")
+			check(sw ~= nil and knob ~= nil and knob.Position.X.Scale == 0, "UF: the Auto Punch switch is a sliding knob (off at the left)")
+			drain()
+		end
+
+		-- U6 Offline: the amount counts up, Collect holds the pulse, collecting flies eight coins once
+		do
+			Offline.build()
+			Offline.show({ seconds = 3600, total = 123456 })
+			task.wait(1.3)
+			local f = panelOf("Offline")
+			local amount = f and f:FindFirstChild("Amount", true)
+			check(amount ~= nil and amount.Text == N.ui.cashPrefix .. Kit.commas(123456), "UF: the offline amount has counted up to the total", amount and amount.Text)
+			local collect = f and f:FindFirstChild("Collect", true)
+			check(collect ~= nil and Kit.attentionOwner() == collect, "UF: Collect holds the screen's one pulse (priority 80)")
+			local fl0 = Offline.flies
+			Offline.onResult({ ok = true, amount = 123456 })
+			task.wait(0.2)
+			check(Offline.flies == fl0 + 1, "UF: collecting flies the coins once", Offline.flies - fl0)
+			task.wait(1)
+		end
+
+		-- U7 Boss panel: NOW -> NEXT in cash green; an upgrade runs its moment once
+		do
+			BossPanel.build()
+			BossPanel.open({ uid = "u1", creatureId = "z1_t1", level = 3, income = 12.5, spot = 1 })
+			task.wait(0.5)
+			local f = panelOf("Boss")
+			local nn = f and f:FindFirstChild("NowNext", true)
+			check(nn ~= nil and nn:FindFirstChild("Next") ~= nil and nn.Next.TextColor3 == C.cashGreen, "UF: the boss panel's NOW -> NEXT is cash green")
+			local x0 = BossPanel.fx
+			BossPanel.onResult({ uid = "u1", ok = true, level = 4 })
+			task.wait(0.7)
+			check(BossPanel.fx == x0 + 1, "UF: one upgrade moment per Boss.Result", BossPanel.fx - x0)
+			BossPanel.close()
+			task.wait(0.3)
+		end
+
+		-- U8 the boost chip: blue with minutes, orange in the last minute, gone when the boost ends; at most one per boosted plate
+		do
+			local now = workspace:GetServerTimeNow()
+			Counters.setBoostState({ timed = { power2x = { endsAt = now + 754, left = 754 } }, nowUnix = now })
+			local parts = Counters.parts()
+			local chip = parts.powerPlate:FindFirstChild("BoostChip_power2x")
+			check(chip ~= nil and chip.BackgroundColor3 == C.plateBlue and string.gsub(TIMED_M, "{m}", "13") == chip:FindFirstChild("Text", true).Text, "UF: a power boost shows a blue chip under the Power plate with minutes left (13m)", chip and chip:FindFirstChild("Text", true).Text)
+			Counters.setBoostState({ timed = { power2x = { endsAt = now + 754, left = 754 }, income2x = { endsAt = now + 50, left = 50 } }, nowUnix = now })
+			local c2 = parts.cashPlate:FindFirstChild("BoostChip_income2x")
+			check(c2 ~= nil and c2.BackgroundColor3 == C.alarmOrange, "UF: the last minute is an alarm-orange chip (a warning by its job)")
+			local n = 0
+			for _, d in ipairs(parts.powerPlate:GetChildren()) do if string.find(d.Name, "^BoostChip_") then n += 1 end end
+			check(n == 1, "UF: one chip per active boost under its plate", n)
+			Counters.setBoostState(nil)
+			check(parts.powerPlate:FindFirstChild("BoostChip_power2x") == nil and parts.cashPlate:FindFirstChild("BoostChip_income2x") == nil, "UF: the chips go with their boosts")
+		end
+
+		-- U9 the Huss button's breathing ring: only in a live mode, no hold, no wind-up; one pulse at a time (the modal's hero outranks it)
+		do
+			local hb = Hud.huss
+			local parts = hb.parts()
+			hb.setMode("bag")
+			task.wait(0.1)
+			check(parts.breath.Visible and Kit.attentionOwner() == parts.breath, "UF: the ring breathes on the bag pad (priority 20)")
+			hb.setMode("hidden")
+			check(not parts.breath.Visible, "UF: the ring is off when the button is hidden")
+			hb.setMode("bag")
+			hb.holdStart(nil, nil) -- M5 G3: the bar's own clock (os.clock() is not its clock: the hold "ran out" at once and ended)
+			check(not parts.breath.Visible, "UF: the ring is hidden the instant a hold starts")
+			hb.cancelHold()
+			check(parts.breath.Visible, "UF: and back when the hold ends")
+			local okW = pcall(function()
+				hb.windupStart({ windupAt = os.clock(), strikeAt = os.clock() + 2 }, true)
+			end)
+			if okW then
+				check(not parts.breath.Visible, "UF: no ring during a wind-up (the red ring owns it)")
+				pcall(hb.windupEnd)
+			else
+				unver("UF: no ring during a wind-up", "windupStart needs FightEvents' clock in this mode; look at HFB_FightWindup 2.0 on screen")
+			end
+			Upgrades.onProfile({ cash = 1240 })
+			Hud.open("upgrades")
+			task.wait(0.4)
+			check(Kit.attentionOwner() ~= parts.breath and Kit.motionStats().pulses <= 1, "A7: with the modal's hero and the ring both claiming, only the modal's pulse plays")
+			drain()
+			check(Kit.attentionOwner() == parts.breath, "A7: after the modal closes the ring takes over")
+			hb.setMode("hidden")
+		end
+
+		-- U10 the rarity reveal: first Rare-or-higher boss of a tier per session, once; below Rare never
+		do
+			ScreenFun.resetSession()
+			check(ScreenFun.onWin("z1_t2") == false, "UF: a Common/Uncommon win has no reveal")
+			check(ScreenFun.onWin("z3_t3") == true, "UF: the first Rare boss of the session reveals")
+			check(ScreenFun.onWin("z2_t3") == false, "UF: the second Rare boss does not")
+			task.wait(SC.REVEAL.AFTER_S + 1.2)
+			local card = Hud.topLayer() and Hud.topLayer():FindFirstChild("Celebrate")
+			check(card ~= nil and card:FindFirstChild("Picture") ~= nil and card.Picture.BackgroundColor3 ~= C.pipEmpty, "UF: the reveal card shows the boss on its tier colour after the grey beat")
+			task.wait(3.2)
+		end
+
+		-- U11 prompts: a plate pops in once per appearance
+		do
+			local p0 = Prompts.pops
+			Prompts.show("place", "keyboard")
+			Prompts.show("place", "keyboard")
+			check(Prompts.pops == p0 + 1, "UF: a prompt plate pops in once when it appears, not on a re-show", Prompts.pops - p0)
+			Prompts.hide("place")
+		end
+
+		-- U12 reduced motion on the screens: the buy moment starts no flyer or burst
+		do
+			Kit.setReduced(true)
+			Upgrades.onProfile({ cash = 1240 })
+			Hud.open("upgrades")
+			task.wait(0.2)
+			Upgrades.onResult({ track = "walk", ok = true, level = 2 })
+			task.wait(0.4)
+			local st = Kit.motionStats()
+			check(st.burstsLive == 0 and st.flyersLive == 0 and st.pulses == 0, "UF: reduced: the buy moment starts no burst, flyer or pulse", ("%d/%d/%d"):format(st.burstsLive, st.flyersLive, st.pulses))
+			drain()
+			Kit.setReduced(false)
+		end
+	end
 end)
 if not ok then
 	failed += 1

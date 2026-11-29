@@ -13,17 +13,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens.BOSS
+local FUN = Config.UiFun
 
 local BossPanel = { AUTO_START = true }
 local modal = nil
 local info = nil
 local cash = 0
+BossPanel.fx = 0 -- upgrade moments played (the check reads it)
+BossPanel._fresh = false
+local fxUpgrade = nil -- { prevIncome } after a Boss.Result ok: the next build plays the buy moment
 
 local function cfg(key: string, default: number): number
 	local u = Config.Upgrades
@@ -118,6 +124,7 @@ local function build(body: Frame)
 	bl.FillDirection = Enum.FillDirection.Horizontal
 	bl.Padding = UDim.new(0, 2)
 	bl.Parent = bar
+	local cells = {}
 	for i = 1, maxL do
 		local cell = Instance.new("Frame")
 		cell.Name = "Cell" .. i
@@ -126,22 +133,35 @@ local function build(body: Frame)
 		cell.Size = UDim2.new(1 / maxL, -2, 1, 0)
 		cell.ZIndex = 4
 		cell.Parent = bar
+		cells[i] = cell
 	end
-	-- earns now / after
-	local well = Kit.Plate(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), quiet = true, outline = U.wellOutlinePx })
-	well.ZIndex = 3
+	-- earns now -> after: Kit.nowNext in cash green (A-2 3.6); the swap animates after a buy
 	local maxed = info.level >= maxL
 	local afterIncome = incomeAt(baseIncome(info), info.level + 1)
-	local function col(x: number, head: string, value: string)
-		local h = Kit.Text(well, { text = head, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.new(x, 10, 0, 6), sizeU = UDim2.new(0.5, -14, 0, 20) })
-		h.ZIndex = 4
-		local v = Kit.Text(well, { text = value, size = TY.title, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.new(x, 10, 0, 28), sizeU = UDim2.new(0.5, -14, 0, 34) })
-		v.ZIndex = 4
-	end
-	col(0, N.ui.boss.earnsNow, perSecond(info.income))
+	local well = Kit.Plate(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), quiet = true, outline = U.wellOutlinePx })
+	well.ZIndex = 3
+	local head = Kit.Text(well, { name = "Head", text = N.ui.boss.earnsNow, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(0.5, -14, 0, 20) })
+	head.ZIndex = 4
 	if not maxed then
-		col(0.5, N.ui.boss.after, perSecond(afterIncome))
+		local after = Kit.Text(well, { name = "AfterHead", text = N.ui.boss.after, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Right, position = UDim2.new(1, -10, 0, 4), anchor = Vector2.new(1, 0), sizeU = UDim2.new(0.5, -14, 0, 20) })
+		after.ZIndex = 4
 	end
+	local nowT = perSecond(if fxUpgrade then fxUpgrade.prevIncome else info.income)
+	local nextT = if maxed then "" else perSecond(if fxUpgrade then info.income else afterIncome)
+	local rightW = (modal and modal.params.width or 560) - 2 * U.panelPad - 200 - 12 - 20
+	local bigSize = FUN.TYPE.big
+	if Kit.measure(nowT, bigSize, 100000).X + Kit.measure(nextT, bigSize, 100000).X + 44 > rightW then
+		bigSize = TY.title -- two long amounts: the smaller of the two number sizes, never shrunk below it
+	end
+	local nn = Kit.nowNext(well, { name = "NowNext", now = nowT, next = nextT, color = C.cashGreen, size = bigSize, position = UDim2.fromOffset(10, 26) })
+	nn.arrow.Visible = not maxed
+	nn.nextLabel.Visible = not maxed
+	for _, d in ipairs(nn.frame:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 4
+		end
+	end
+	nn.frame.ZIndex = 4
 	-- upgrade
 	local cost = nextCostOf(info)
 	local text = if cost then (N.ui.boss.upgrade .. "  " .. N.ui.cashPrefix .. Counters.short(cost)) else N.ui.boss.maxLevel
@@ -157,6 +177,49 @@ local function build(body: Frame)
 		send("Base", "PickUp", { spotIndex = info.spot })
 		modal.close()
 	end)
+	-- A-2 3.6: the card slams in as the panel opens (once); after an upgrade the buy moment runs on it: the coins drain from the cash plate to the button,
+	-- a burst in the tier colour and white at the picture (which slams), the new level's cell pops, NOW -> NEXT swaps
+	if BossPanel._slam then
+		BossPanel._slam = false
+		task.delay(SC.SLAM_AT, function()
+			if pic.Parent then
+				Kit.slam(pic)
+			end
+		end)
+	end
+	if fxUpgrade then
+		local fxd = fxUpgrade
+		fxUpgrade = nil
+		BossPanel.fx += 1
+		task.defer(function()
+			if not pic.Parent then
+				return
+			end
+			local root = Hud.root()
+			local parts = Counters.parts()
+			if root and parts and parts.cashPlate then
+				Kit.fly(root, { icon = "cash", from = Kit.toDesign(root, parts.cashPlate), to = up.face, count = Config.UiScreens.UPG.DRAIN_COUNT, noBump = true })
+			end
+			task.delay(Config.UiScreens.UPG.BURST_AT, function()
+				if not pic.Parent then
+					return
+				end
+				if root then
+					Kit.burst(root, Kit.toDesign(root, pic), { count = "buy", colors = { tierColor, C.white }, spread = 70 })
+				end
+				Kit.slam(pic)
+				if cells[info.level] then
+					Kit.popScale(cells[info.level], 1.25, 0.06, 0.10)
+					Kit.emitSound("pop", cells[info.level])
+				end
+			end)
+			task.delay(Config.UiScreens.UPG.NOWNEXT_AT, function()
+				if nn.frame.Parent then
+					nn.set(perSecond(info.income), if maxed then "" else perSecond(afterIncome), true)
+				end
+			end)
+		end)
+	end
 	return math.max(2 * th + 96, 134 + 2 * th + 12) + 4, up.face
 end
 
@@ -165,6 +228,7 @@ local function open()
 		return
 	end
 	local focus
+	BossPanel._slam = not modal.isOpen()
 	modal.open(function(body)
 		local h, f = build(body)
 		focus = f
@@ -203,8 +267,10 @@ function BossPanel.onResult(p)
 		return
 	end
 	local old = info.level
+	local prevIncome = info.income
 	info.level = p.level or (old + 1)
 	info.income = incomeAt(baseIncome({ income = info.income, level = old }), info.level)
+	fxUpgrade = { prevIncome = prevIncome } -- the next build plays the buy moment once
 	info.nextCost = p.nextCost
 	if modal and modal.isOpen() then
 		modal.refresh()
@@ -240,7 +306,7 @@ function BossPanel.onProfile(p)
 end
 
 function BossPanel.build()
-	modal = Hud.modal("Boss", { title = "", width = 560 })
+	modal = Hud.modal("Boss", { title = "", width = 640 })
 	info = nil
 end
 

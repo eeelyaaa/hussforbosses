@@ -13,9 +13,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
+local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 
 local Settings = { AUTO_START = true }
@@ -150,6 +152,7 @@ local function slider(body: Frame, y: number, h: number, key: string, iconKey: s
 	hit.InputBegan:Connect(function(io)
 		if io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
+			Kit.popScale(knob, Config.UiScreens.SETTINGS.HANDLE_POP, 0.05, 0.08) -- A-2 3.6: the handle pops as it is grabbed
 			setFrom(io.Position.X)
 			moveConn = UserInputService.InputChanged:Connect(function(m)
 				if m.UserInputType == Enum.UserInputType.MouseMovement or m.UserInputType == Enum.UserInputType.Touch then
@@ -185,16 +188,15 @@ local function toggleRow(body: Frame, y: number, h: number, key: string, label: 
 	r.ZIndex = 3
 	local t = Kit.Text(r, { name = "Label", text = label, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 0), sizeU = UDim2.new(1, -150, 1, 0) })
 	t.ZIndex = 4
-	local bh = math.max(36, Kit.minDesign(U.touchMin)) -- 44 px on screen at least
 	local on = vals[key] == true
-	local b = Kit.Button(r, { name = "Toggle_" .. key, text = on and N.ui.bag.on or N.ui.bag.off, fill = on and C.cashGreen or C.white, ink = not on, textSize = TY.button, size = UDim2.fromOffset(112, bh), position = UDim2.new(1, -10, 0.5, -bh / 2 - 2), anchor = Vector2.new(1, 0) })
-	b.root.ZIndex = 4
-	b.onActivated(function()
-		vals[key] = not vals[key]
+	-- the same sliding switch as the Auto Punch row (A-2 3.6): the knob slides in 0.10 s and pops, the toggle sound plays; the row is not rebuilt
+	local b = ScreenFun.switch(r, on, function(now)
+		vals[key] = now
 		applyFeel()
 		schedule()
-		modal.refresh()
 	end)
+	b.Name = "Toggle_" .. key
+	b.Position = UDim2.new(1, -10, 0.5, 0)
 	return b
 end
 

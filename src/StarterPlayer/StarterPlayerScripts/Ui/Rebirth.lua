@@ -15,17 +15,21 @@ local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
 local Alerts = require(script.Parent.Alerts)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens
+local FUN = Config.UiFun
 
 local Rebirth = { AUTO_START = true }
 local modal, confirm, tile = nil, nil, nil
 local FALLBACK_REQUIRED = { 10e6, 16e6, 25e6, 40e6, 65e6, 100e6, 160e6, 250e6, 400e6, 650e6 }
 local S = { power = 0, rebirths = 0, spinTickets = 0, boughtCash = 0, placedBought = 0, crateBought = 0 }
 local requested = false
+Rebirth.moments = 0 -- the REBIRTH cards shown (the check reads it)
 
 local function required(): { number }
 	local r = Config.Rebirth and Config.Rebirth.REQUIRED
@@ -135,43 +139,78 @@ end
 
 Rebirth.openConfirm = openConfirm -- the check opens the second screen without a click
 
+local heroHold = nil -- the REBIRTH button's hold of the modal's one pulse (priority 60), only while the button is enabled
+local function releaseHero()
+	if heroHold then
+		heroHold()
+		heroHold = nil
+	end
+end
+Rebirth._fresh = false
+
 local function build(body: Frame)
 	local t = texts()
 	local x = t.x
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-	local barH = 30
-	local back = Kit.Plate(body, { name = "PowerBar", fill = C.pipEmpty, size = UDim2.new(1, 0, 0, barH), outline = U.wellOutlinePx, textWell = true }) -- M5 P4: text sits on it, so no studs
-	back.ZIndex = 3
+	local R = SC.REBIRTH
+	local W = (modal and modal.params.width or 820) - 2 * U.panelPad
+	releaseHero()
+	if modal then
+		ScreenFun.corner(modal, "rebirth", R.CORNER) -- the arrows hang off the header's left end (A-2 3.5)
+	end
+	-- the headline: the YOU GET facts as numbers, in the biggest type of the screen (the words stay in the YOU GET well)
+	local head = Kit.Plate(body, { name = "Headline", fill = C.plateBlue, size = UDim2.new(1, 0, 0, R.HEAD_H) })
+	head.ZIndex = 3
+	local function headText(name, text, size, xScale, anchorX, wScale)
+		local l = Kit.Text(head, { name = name, text = text, size = size, align = if anchorX == 0 then Enum.TextXAlignment.Left elseif anchorX == 1 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center, position = UDim2.new(xScale, if anchorX == 0 then 14 elseif anchorX == 1 then -14 else 0, 0, 0), anchor = Vector2.new(anchorX, 0), sizeU = UDim2.new(wScale, -16, 1, 0) })
+		l.ZIndex = 5
+		return l
+	end
+	headText("Power", ScreenFun.word("rebirthPower", { n = x.bagMult }), FUN.TYPE.hero, 0, 0, 0.36)
+	if x.spotsLine then
+		headText("Spot", ScreenFun.word("rebirthSpot"), TY.button, 0.5, 0.5, 0.26)
+	end
+	headText("Cash", ScreenFun.word("rebirthCash", { n = x.incomeMult }), FUN.TYPE.hero, 1, 1, 0.38)
+	local y = R.HEAD_H + 8
 	local frac = if x.maxed then 1 else math.clamp(x.power / x.need, 0, 1)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BackgroundColor3 = C.plateBlue
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(frac, 1)
-	fill.ZIndex = 4
-	local fc = Instance.new("UICorner")
-	fc.CornerRadius = UDim.new(0, U.radiusPx)
-	fc.Parent = fill
-	fill.Parent = back
-	local bt = Kit.Text(back, { name = "Label", text = if x.maxed then N.ui.rebirth.barMax else Hud.fill(N.ui.rebirth.bar, { p = Counters.short(x.power), r = Counters.short(x.need) }), size = TY.small })
-	bt.ZIndex = 5
+	local barText = if x.maxed then N.ui.rebirth.barMax else Hud.fill(N.ui.rebirth.bar, { p = Counters.short(x.power), r = Counters.short(x.need) })
+	local barH = math.max(R.BAR_H, Kit.textSize(TY.button) + 2)
+	local progress = Kit.ProgressBar(body, { name = "PowerBar", size = UDim2.new(1, 0, 0, barH), position = UDim2.fromOffset(0, y), value = 0, text = barText, textSize = TY.button })
+	progress.frame.ZIndex = 3
+	progress.bar.ZIndex = 4
+	progress.label.ZIndex = 5
+	if Rebirth._fresh then
+		Rebirth._fresh = false
+		task.defer(function()
+			if progress.frame.Parent then
+				progress.set(frac, barText, true) -- fill + shine on open
+			end
+		end)
+	else
+		progress.set(frac, barText, false)
+	end
+	y += barH + 8
 	-- M5 P4 (the 2026-11-28 playtest: "$0 bought cash (bought cash" ran out of its column): the three columns are clean text wells as
 	-- tall as the longest one's measured text, with no inner scroll; when the screen is too short for them the modal body scrolls.
 	local gap = 8
-	local W = (modal and modal.params.width or 820) - 2 * U.panelPad
 	local colW = (W - 2 * gap) / 3
 	local heads = { N.ui.rebirth.resets, N.ui.rebirth.keep, N.ui.rebirth.get }
+	local icons = { "swap", "locked", "upgrade" }
 	local bodies = { t.resets, t.keep, t.get }
-	local headH = math.max(24, Kit.measure(heads[2], TY.button, 100000).Y)
+	local iconX = R.WELL_ICON + 6
+	local headH = math.max(R.WELL_ICON, Kit.measure(heads[2], TY.button, 100000).Y)
 	local textH = 0
 	for i = 1, 3 do
 		textH = math.max(textH, Kit.measure(bodies[i], TY.small, colW - 20, true).Y)
 	end
 	local colH = math.max(120, 4 + headH + 8 + textH + 10)
 	for i = 1, 3 do
-		local col = Kit.Well(body, { name = "Column" .. i, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, barH + gap) })
+		local col = Kit.Well(body, { name = "Column" .. i, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, y) })
 		col.ZIndex = 3
-		local h = Kit.Text(col, { name = "Head", text = heads[i], size = TY.button, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(1, -20, 0, headH) })
+		local ic = Kit.Icon(col, icons[i], { name = "HeadIcon", size = R.WELL_ICON, position = UDim2.fromOffset(8, 4) })
+		ic.ZIndex = 4
+		local h = Kit.Text(col, { name = "Head", text = heads[i], size = TY.button, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8 + iconX, 4), sizeU = UDim2.new(1, -(16 + iconX), 0, headH) })
+		h.TextWrapped = true
 		h.ZIndex = 4
 		local line = Instance.new("Frame")
 		line.Name = "Rule"
@@ -186,11 +225,37 @@ local function build(body: Frame)
 		tx.TextYAlignment = Enum.TextYAlignment.Top
 		tx.ZIndex = 4
 	end
-	local btn = Kit.Button(body, { name = "Rebirth", text = N.ui.rebirth.button, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0, 260, 0, th), position = UDim2.new(0.5, -130, 0, barH + gap + colH + 10) })
-	btn.root.ZIndex = 3
-	btn.setEnabled(not x.maxed and x.power >= x.need)
-	btn.onActivated(openConfirm)
-	return barH + gap + colH + 10 + th + 4, btn.face
+	y += colH + 10
+	local ready = not x.maxed and x.power >= x.need
+	local first = nil
+	if ready then
+		-- ready: REBIRTH, white, the arrows on it; it holds the modal's one pulse. Its press opens the "REBIRTH NOW?" panel as built
+		local bh = math.max(R.BTN_H, th)
+		local btn = Kit.Button(body, { name = "Rebirth", text = N.ui.rebirth.button, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(R.BTN_W, bh), position = UDim2.new(0.5, -R.BTN_W / 2, 0, y) })
+		btn.root.ZIndex = 3
+		local ri = Kit.Icon(btn.face, "rebirth", { name = "RebirthIcon", size = 32, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+		ri.ZIndex = 6
+		btn.label.Position = UDim2.fromOffset(40, 0)
+		btn.label.Size = UDim2.new(1, -40, 1, 0)
+		btn.setEnabled(true)
+		btn.onActivated(openConfirm)
+		heroHold = Kit.attention(btn.root, 60)
+		first = btn.face
+		y += bh + 4
+	else
+		-- not ready: no grey slab; one line in a white well says what is missing (the guide's "locked by progress" as a line)
+		local line = if x.maxed then N.ui.rebirth.barMax else ScreenFun.word("rebirthNeed", { n = Counters.short(x.need) })
+		local nh = math.max(R.NOTREADY_H, Kit.textSize(TY.small) + 14)
+		local well = Kit.Well(body, { name = "NotReady", size = UDim2.fromOffset(R.NOTREADY_W, nh), position = UDim2.new(0.5, -R.NOTREADY_W / 2, 0, y) })
+		well.ZIndex = 3
+		local lk = Kit.Icon(well, "locked", { name = "LockedIcon", size = 28, position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+		lk.ZIndex = 4
+		local lt = Kit.Text(well, { name = "Text", text = line, size = TY.small, body = true, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(44, 0), sizeU = UDim2.new(1, -52, 1, 0) })
+		lt.TextWrapped = true
+		lt.ZIndex = 4
+		y += nh + 4
+	end
+	return y, first
 end
 
 function Rebirth.open()
@@ -198,12 +263,18 @@ function Rebirth.open()
 		return
 	end
 	modal.params.titleText = Hud.fill(N.ui.rebirth.title, { n = math.min(S.rebirths + 1, #required()) })
+	Rebirth._fresh = not modal.isOpen()
 	modal.open(function(body)
 		return (build(body))
 	end)
+	if Rebirth._fresh then
+		-- AN-1 (applied at M5 G3): the Rebirth funnel's "Opened" (on open only)
+		task.spawn(pcall, function() Net.get("Profile", "ScreenOpened"):FireServer({ screen = "rebirth" }) end) -- never holds the open
+	end
 end
 
 function Rebirth.close()
+	releaseHero()
 	if confirm then
 		confirm.close()
 	end
@@ -285,7 +356,11 @@ end
 function Rebirth.onResult(p)
 	requested = false
 	if typeof(p) == "table" and p.ok then
-		Rebirth.close() -- the celebration is the Feel pass; the toast comes from Ui/Toasts
+		Rebirth.close() -- the modal goes first, then the moment: the star card, the multiplier counting up (A-2 3.5)
+		local n = if typeof(p.rebirths) == "number" then p.rebirths else S.rebirths + 1
+		local step = cfgNum("BAG_MULT_STEP", 1)
+		Rebirth.moments += 1
+		ScreenFun.rebirthMoment(n, 1 + (n - 1) * step, 1 + n * step)
 	elseif confirm and confirm.isOpen() then
 		confirm.close()
 	end

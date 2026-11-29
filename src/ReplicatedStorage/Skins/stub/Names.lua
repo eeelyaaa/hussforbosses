@@ -59,10 +59,12 @@ return {
 			pickUp = "pickUp",
 			maxLevel = "maxLevel",
 		},
+		fun = byKey({ "lv", "newBoss", "multFmt", "rebirthRibbon", "youGot", "rebirthSub", "gotIt", "thanks", "rebirthPower", "rebirthSpot", "rebirthCash", "rebirthNeed", "bannerStart", "bannerCash", "perHuss", "bagBar" }), -- M5 UF-2 (applied at G3)
 		upgrades = {
 			title = "title",
 			hint = "hint",
-			sections = byKey({ "bag", "training", "base" }),
+			sections = byKey({ "punch", "move", "fight", "cash" }), -- M5 UF-2 (applied at G3)
+			nn = (function() local t = {} for _, k in ipairs({ "strength", "speed", "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }) do t[k] = { label = "label", now = "{a}", next = "{b}" } end return t end)(), -- M5 UF-2
 			level = "level",
 			maxed = "maxed",
 			badge = "badge",

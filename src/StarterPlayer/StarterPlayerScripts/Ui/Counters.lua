@@ -12,15 +12,95 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
-local FUN = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiFun
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+local BoostRead = require(Shared:WaitForChild("BoostRead"))
+local FUN = Config.UiFun
+local CHIP = Config.UiScreens.CHIP
 local CNT = FUN.COUNTER
 local C, U, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type
 
 local Counters = {}
 local S = nil
+local boostState = nil -- the last Boosts.State payload (kept across a HUD rebuild)
+local boostListening = false
+local TIMED_ICON = { power2x = "power2x", income2x = "cash2x" } -- the chip's icon per timed boost (structure; the pictures are the skin's)
 
 local CASH_PREFIX = Skin.Names.ui.cashPrefix
 local MIN_PLATE_W = 96
+
+-- M5 UF-2 (A-2 3.1, RU-1 left it unbuilt): the boost chip with minutes left. One chip per active timed boost, hung under the plate of the stat it boosts
+-- (Power boosts under the Power plate, income boosts under the cash plate): a plate-blue tag with the boost's icon and "12m", slammed in; in its last minute
+-- an alarm-orange tag (a warning, by its job). No pulse. One delayed re-check per chip at the next change (a minute boundary or the end), never a loop.
+local function chipWord(minutes: number): string
+	local t = Skin.Names.ui.rewards and Skin.Names.ui.rewards.timeM or "{m}"
+	return (string.gsub(t, "{m}", tostring(minutes)))
+end
+
+local function refreshChip(tk: string)
+	if not S then
+		return
+	end
+	local spec = Config.Boosts.TIMED[tk]
+	local left = BoostRead.timedLeft(boostState, tk, workspace:GetServerTimeNow())
+	local ch = S.chips[tk]
+	if left <= 0 or not spec then
+		if ch then
+			ch.frame:Destroy()
+			S.chips[tk] = nil
+		end
+		return
+	end
+	local plate = if spec.key == "power" then S.powerPlate else S.cashPlate
+	local minutes = math.ceil(left / 60)
+	local warn = left <= CHIP.WARN_S
+	if not ch or not ch.frame.Parent then
+		local frame, label = Kit.Tag(plate, { name = "BoostChip_" .. tk, text = "", fill = C.plateBlue, textColor = C.white, size = TY.small, height = CHIP.H, position = UDim2.fromOffset(CHIP.X, CNT.H - CHIP.DROP) })
+		Kit.outlineLabel(label)
+		label.Position = UDim2.fromOffset(CHIP.ICON + 6, 0)
+		frame.ZIndex = 5
+		label.ZIndex = 7
+		local icon = Kit.Icon(frame, TIMED_ICON[tk] or tk, { name = "Icon", size = CHIP.ICON, position = UDim2.fromOffset(4, (CHIP.H - CHIP.ICON) / 2) })
+		icon.ZIndex = 7
+		Kit.tilt(frame, CHIP.DEG)
+		ch = { frame = frame, label = label, gen = 0 }
+		S.chips[tk] = ch
+		Kit.slam(frame)
+	end
+	ch.label.Text = chipWord(minutes)
+	ch.warn = warn
+	local fill = if warn then C.alarmOrange else C.plateBlue
+	ch.frame.BackgroundColor3 = fill
+	local inset = ch.frame:FindFirstChild("Inset")
+	local edge = inset and inset:FindFirstChild("Edge")
+	if edge then
+		edge.Color = Kit.shade(fill, U.insetShade or 0.82)
+	end
+	ch.gen += 1
+	local gen = ch.gen
+	local wake = if minutes > 1 then left - (minutes - 1) * 60 + 0.05 else left + 0.05
+	task.delay(wake, function()
+		if S and S.chips[tk] == ch and ch.gen == gen then
+			refreshChip(tk)
+		end
+	end)
+end
+
+function Counters.refreshBoosts()
+	if not S then
+		return
+	end
+	for tk in pairs(Config.Boosts.TIMED) do
+		refreshChip(tk)
+	end
+end
+
+-- a Boosts.State payload (the server's; display only). Also the check's seam.
+function Counters.setBoostState(p)
+	boostState = if typeof(p) == "table" then p else nil
+	Counters.refreshBoosts()
+end
 
 -- B16: the one number-shortening rule for every screen.
 function Counters.short(n: number): string
@@ -73,7 +153,18 @@ function Counters.build(parent: Instance, position: UDim2?)
 	S.cashPlate, S.cashValue = plate(holder, "CashPlate", C.cashGreen, "cash", C.white)
 	S.cashPlate.LayoutOrder = 2
 	S.power, S.cash = 0, 0
+	S.chips = {}
 	S.flyLand, S.rollGen = { power = 0, cash = 0 }, { power = 0, cash = 0 }
+	if not boostListening then
+		boostListening = true
+		task.spawn(function()
+			local ok, r = pcall(Net.get, "Boosts", "State")
+			if ok and r then
+				r.OnClientEvent:Connect(Counters.setBoostState)
+			end
+		end)
+	end
+	Counters.refreshBoosts() -- a chip drawn before a HUD rebuild is drawn again
 	return holder
 end
 

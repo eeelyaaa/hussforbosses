@@ -51,7 +51,9 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- M5 G1 (scripter-g1, 2026-11-28): the fight-back server check (M5-F-1)
 	"FightBack", "E2EM5", "Fairness", "FightBackFx",
 	-- M5 G2 (scripter-g2, 2026-11-29): wave 2
-	"Rewards", "Tutorial", "BagBoss" }
+	"Rewards", "Tutorial", "BagBoss",
+	-- M5 G3 (scripter-g3, 2026-11-29): wave 3
+	"Analytics", "E2EG3" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)

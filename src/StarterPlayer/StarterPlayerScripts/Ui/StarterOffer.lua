@@ -24,6 +24,8 @@ local KEY = "pass_starter_pack"
 local StarterOffer = { AUTO_START = true }
 local modal = nil
 local shownThisSession = false
+StarterOffer.slams = 0 -- the two cards' slams played (the check reads it)
+local slamNext = false
 
 local function build(body: Frame)
 	local W = modal.params.width - 2 * U.panelPad
@@ -68,6 +70,18 @@ local function build(body: Frame)
 	buy.onActivated(function()
 		shopCtl().buy(KEY)
 	end)
+	if slamNext then
+		-- A-2 3.4: the two cards slam in, 0.08 s apart, once as the offer opens (its close button stays full size)
+		slamNext = false
+		for i, card in ipairs({ cash, ram }) do
+			task.delay(0.12 + (i - 1) * 0.08, function()
+				if card.Parent then
+					StarterOffer.slams += 1
+					Kit.slam(card)
+				end
+			end)
+		end
+	end
 	return y + th + 6, buy.face
 end
 
@@ -92,6 +106,7 @@ function StarterOffer.show(_): boolean
 		return false
 	end
 	shownThisSession = true
+	slamNext = true
 	local root = Hud.root()
 	modal.params.width = math.min(640, (root and root.Size.X.Offset or U.designW) - 24)
 	modal.open(function(body)

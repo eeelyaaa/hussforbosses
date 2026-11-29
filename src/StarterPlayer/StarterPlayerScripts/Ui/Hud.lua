@@ -783,6 +783,15 @@ function Hud.destroy()
 		fightConn:Disconnect()
 		fightConn = nil
 	end
+	-- M5 G3: a modal left open when the HUD is torn down forgets it is open and stops listening to the scale, so it can never
+	-- rebuild into the next HUD's screen layer (an edit-mode check built a second, stale Modal_Shop that way: ScreensC)
+	for _, om in ipairs(modalStack) do
+		om.opened = false
+		if om.scaleConn then
+			om.scaleConn.Disconnect()
+			om.scaleConn = nil
+		end
+	end
 	modalStack, tiles, layer, tilesRow, eventSlot, tilesGrid = {}, {}, nil, nil, nil, nil
 	topLayer = nil
 	Kit.setTopLayer(nil)

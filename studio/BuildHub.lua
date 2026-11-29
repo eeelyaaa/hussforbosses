@@ -38,16 +38,20 @@ local function loadLib(name)
 end
 local StudLook = loadLib("StudLook")
 local WK = loadLib("WallKit")
+local FK = loadLib("FillKit")
 local P = WK.palette(Tokens)
 local Z1 = P.zone[1]
 if not (D.cornerTrees[1] and D.cornerTrees[1][3]) then -- the place still has the old Dressing rows: use the spec's (3.1), loudly
 	D = { cornerTrees = { { 74, 94, 1 }, { 50, 70, 2 }, { 28, 48, 3 } }, cornerBushes = { { 70, 100, 1 } },
-		cornerFlowers = { { 90, 60 }, { 40, 108 }, { 60, 110 } }, frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 }, { 104, 224 }, { 166, 222 } },
-		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 118, 222 }, { 172, 214 } } }
+		cornerFlowers = { { 90, 60 }, { 40, 108 }, { 60, 110 } }, frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 } },
+		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 172, 214 } } }
 	print("BuildHub: DRESSING OLD in the place's synced Skins (spec rows used instead; sync, then run again)")
 end
 local K = WK.kit(StudLook, CollectionService)
 local mk, folder = K.mk, K.folder
+local Dfill = require(brick.Dressing).fill
+if not (Dfill and Dfill.zones and Dfill.zones[1]) then error("BuildHub: Dressing.fill missing in the place's synced Skins; run the DevSync sync first", 0) end
+local F = FK.new({ K = K, P = P, C = C, fill = Dfill, StudLook = StudLook, CollectionService = CollectionService })
 
 local lines = {}
 local function log(s) print(s); table.insert(lines, s) end
@@ -141,21 +145,35 @@ end
 -- ============ Floor: 8 x 8 two-tone checker, flush (Y -1..0), absolute grid ============
 local Floor = folder(Hub, "Floor")
 local nFloor, nA, nB = 0, 0, 0
-local function floorRect(x0, z0, x1, z1)
+-- M5-A-1 3.3: worn patches, a recolour of existing cells: (7 i + 13 j) mod 23 == 0 or (7 (i - 1) + 13 j) mod 23 == 0 (cell 8), never a cell that touches the
+-- track, a footpath, a plot (its fence and driveway) or the start line: plots keep the clean checker so the pads read
+local NOWEAR = { { 186, 118, 226, 240 }, { 119, 117, 188, 125 }, { 224, 117, 294, 125 }, { 99, 139, 188, 147 }, { 99, 193, 188, 201 }, { 224, 139, 313, 147 }, { 224, 193, 313, 201 },
+	{ 99, 17, 313, 119 }, { -1, 117, 102, 227 }, { 313, 117, 413, 227 } }
+local function wearOk(cx, cz)
+	for _, r in ipairs(NOWEAR) do
+		if cx < r[3] and cx + FLOOR_CELL > r[1] and cz < r[4] and cz + FLOOR_CELL > r[2] then return false end
+	end
+	return true
+end
+local nWorn = 0
+local function floorRect(x0, z0, x1, z1, canWear)
 	local c = FLOOR_CELL
 	for cx = math.floor(x0 / c) * c, x1 - 1, c do
 		for cz = math.floor(z0 / c) * c, z1 - 1, c do
 			local even = (cx / c + cz / c) % 2 == 0
+			local i, j = cx // c, cz // c
+			local worn = canWear and ((7 * i + 13 * j) % 23 == 0 or (7 * (i - 1) + 13 * j) % 23 == 0) and wearOk(cx, cz)
 			local box = { x0 = math.max(cx, x0), x1 = math.min(cx + c, x1), z0 = math.max(cz, z0), z1 = math.min(cz + c, z1), y0 = -1, y1 = 0 }
 			for _, b in ipairs(WK.clip(box, floorSolids, 0.99)) do
 				nFloor += 1
 				if even then nA += 1 else nB += 1 end
-				mk(Floor, ("Cell_%d"):format(nFloor), b.x0, b.z0, b.x1, b.z1, -1, 1, even and Z1.floorA or Z1.floorB)
+				if worn then nWorn += 1 end
+				mk(Floor, ("Cell_%d"):format(nFloor), b.x0, b.z0, b.x1, b.z1, -1, 1, worn and Dfill.zones[1].floorC or (even and Z1.floorA or Z1.floorB))
 			end
 		end
 	end
 end
-floorRect(X0, Z0, X1, Z1_) -- the yard
+floorRect(X0, Z0, X1, Z1_, true) -- the yard
 floorRect(GATE_X0, Z1_, GATE_X1, 236) -- ground under the gate opening (the wall's thickness)
 
 -- ============ Walls (WallKit.wallRun) ============
@@ -303,6 +321,229 @@ for _, mirror in ipairs({ false, true }) do
 	for i, t in ipairs(D.frontFlowers) do flowers(fp, mirror, i, t[1], t[2]) end
 end
 
+-- ============ M5-A-1 world fill: the hub (requirements/m5-world-fill.md section 5). Scenery, no function ============
+local FillF = folder(Hub, "Fill")
+local fillCount0 = K.count
+local function sub(name) return folder(FillF, name) end
+local function B(parent, name, X0, X1, Y0, Y1, Z0, Z1, col, fl) return F.box(parent, name, X0, X1, Y0, Y1, Z0, Z1, col, 1, fl) end
+local SOLID = { shadow = true, collide = true } -- casts a shadow and collides (ring, statue, gantry, stall posts)
+local PROP = { collide = true } -- collides, no shadow
+
+-- 5.1 the ring (left lawn) and the glove statue (right lawn)
+do
+	local Ring = sub("Ring")
+	B(Ring, "Apron", 128, 148, 0, 2, 160, 180, "plateBlue", SOLID)
+	B(Ring, "Canvas", 130, 146, 2, 3, 162, 178, "kerbWhite", SOLID)
+	for i, p in ipairs({ { 128, 160, "plateBlue" }, { 146, 178, "plateBlue" }, { 146, 160, "kerbWhite" }, { 128, 178, "kerbWhite" } }) do
+		B(Ring, "Corner" .. i, p[1], p[1] + 2, 2, 11, p[2], p[2] + 2, p[3], SOLID)
+	end
+	for i, r in ipairs({ { 4, 5, "kerbWhite" }, { 7, 8, "plateBlue" }, { 9, 10, "kerbWhite" } }) do
+		B(Ring, "RopeS" .. i, 130, 146, r[1], r[2], 160, 161, r[3], PROP)
+		B(Ring, "RopeN" .. i, 130, 146, r[1], r[2], 179, 180, r[3], PROP)
+		B(Ring, "RopeW" .. i, 128, 129, r[1], r[2], 162, 178, r[3], PROP)
+		B(Ring, "RopeE" .. i, 147, 148, r[1], r[2], 162, 178, r[3], PROP)
+	end
+	B(Ring, "Step", 136, 140, 0, 1, 158, 160, "padStone", PROP)
+	mk(Ring, "RingBlocker", 128, 160, 148, 180, 2, 14, Z1.wallA, { invisible = true, blocker = true }) -- nobody stands in the ring
+	local Gl = sub("Glove")
+	B(Gl, "Plinth", 266, 282, 0, 3, 162, 178, "padStone", SOLID)
+	B(Gl, "Step", 268, 280, 3, 4, 164, 176, "kerbWhite", SOLID)
+	B(Gl, "Cuff", 270, 278, 4, 8, 166, 174, "kerbWhite", SOLID)
+	B(Gl, "Fist", 268, 280, 8, 16, 164, 176, "plateBlue", SOLID)
+	B(Gl, "FistTop", 269, 279, 16, 20, 165, 175, "plateBlue", SOLID)
+	B(Gl, "Thumb", 264, 268, 9, 15, 167, 173, "plateBlue", SOLID)
+	B(Gl, "Knuckles", 270, 278, 12, 15, 163, 164, "plateBlue", SOLID)
+	B(Gl, "Shine", 276, 278, 17, 19, 164, 165, "kerbWhite", SOLID)
+end
+
+-- 5.2 the gantry over the track: two posts, a beam, nine swaying pennants, two lantern cubes
+do
+	local G = sub("Gantry")
+	B(G, "PostL", 184, 186, 0, 16, 169, 171, "fencePost", SOLID)
+	B(G, "PostR", 226, 228, 0, 16, 169, 171, "fencePost", SOLID)
+	B(G, "Beam", 184, 228, 16, 18, 169, 171, "plateBlue", SOLID)
+	for i = 0, 8 do
+		B(G, "Pennant" .. i, 188 + 4 * i, 190 + 4 * i, 14, 16, 170, 171, ({ "pop", "kerbWhite", "plateBlue" })[i % 3 + 1], { sway = true })
+	end
+	B(G, "LampL", 184, 186, 18, 20, 169, 171, "lamp", { N = true, shadow = true, collide = true })
+	B(G, "LampR", 226, 228, 18, 20, 169, 171, "lamp", { N = true, shadow = true, collide = true })
+end
+
+-- 5.3 four stalls (decor): 12 x 8, backs toward the front wall; the two sides differ (A = awning and front colour)
+do
+	local St = sub("Stalls")
+	local function stall(i, x, z, A)
+		local function sb(name, sx0, sx1, y0, y1, sz0, sz1, col, fl) B(St, ("S%d_%s"):format(i, name), x + sx0, x + sx1, y0, y1, z + sz0, z + sz1, col, fl) end
+		sb("PostA", 0, 1, 0, 8, 0, 1, "fencePost", SOLID); sb("PostB", 11, 12, 0, 8, 0, 1, "fencePost", SOLID)
+		sb("PostC", 0, 1, 0, 8, 7, 8, "fencePost", SOLID); sb("PostD", 11, 12, 0, 8, 7, 8, "fencePost", SOLID)
+		sb("Counter", 1, 11, 3, 4, 0, 2, "fenceRail", PROP)
+		sb("Front", 1, 11, 0, 3, 0, 1, A, PROP)
+		sb("Back", 1, 11, 0, 6, 7, 8, "fencePost", PROP)
+		for k = 0, 5 do sb("Awn" .. k, 2 * k, 2 * k + 2, 8, 9, -1, 8, (k % 2 == 0) and A or "kerbWhite", PROP) end
+		sb("GoodsA", 2, 4, 4, 5, 0, 2, "fencePost", PROP)
+		sb("GoodsB", 6, 7, 4, 6, 0, 1, "leaf2", PROP)
+		sb("GoodsC", 9, 10, 4, 6, 0, 1, "lamp", { N = true, collide = true })
+	end
+	stall(1, 104, 218, "plateBlue"); stall(2, 164, 218, "pop"); stall(3, 296, 218, "pop"); stall(4, 236, 218, "plateBlue")
+end
+
+-- 5.4 benches (8) and 5.5 lamp posts along the track (8)
+do
+	local Bn = sub("Benches")
+	local function bench(i, x, z, restPlus)
+		B(Bn, "Seat" .. i, x, x + 6, 1, 2, z, z + 2, "fenceRail", PROP)
+		local bz = restPlus and (z + 1) or z -- the back stands on the rear stud (facing -Z the rear is +Z)
+		B(Bn, "Back" .. i, x, x + 6, 2, 4, bz, bz + 1, "fenceRail", PROP)
+		B(Bn, "LegA" .. i, x, x + 1, 0, 1, z, z + 2, "fencePost", PROP)
+		B(Bn, "LegB" .. i, x + 5, x + 6, 0, 1, z, z + 2, "fencePost", PROP)
+	end
+	for i, b in ipairs({ { 158, 147, true }, { 118, 147, true }, { 158, 191, false }, { 118, 201, true }, { 248, 147, true }, { 288, 147, true }, { 248, 191, false }, { 288, 201, true } }) do bench(i, b[1], b[2], b[3]) end
+	local Lp = sub("Lamps")
+	for si, side in ipairs({ -1, 1 }) do
+		for zi, z in ipairs({ 126, 148, 192, 214 }) do
+			F.place(Lp, ("Lamp%d_%d"):format(si, zi), FK.S.S6.text, 1, function(r)
+				local X0, X1
+				if side < 0 then X0, X1 = 180 + r.d0, 180 + r.d1 else X0, X1 = 232 - r.d1, 232 - r.d0 end
+				return X0, X1, r.y0 - 1, r.y1 - 1, z + r.a0, z + r.a1
+			end, PROP)
+		end
+	end
+end
+
+-- 5.6 trees, rocks, bushes, the gym corner; 5.7 flowers and petal scatters
+do
+	local Lw = sub("Lawns")
+	for i, t in ipairs({ { 112, 132 }, { 166, 184 }, { 140, 210 }, { 300, 132 }, { 246, 156 }, { 272, 210 } }) do tree(Lw, false, 100 + i, t[1], t[2], 0) end
+	for i, r in ipairs({ { 104, 176 }, { 176, 132 }, { 122, 206 }, { 304, 150 }, { 232, 204 }, { 290, 180 } }) do
+		F.place(Lw, "Rock" .. i, FK.S.S2.text, 1, function(q) return r[1] + q.a0, r[1] + q.a1, q.y0 - 1, q.y1 - 1, r[2] + q.d0 - 2, r[2] + q.d1 - 2 end, PROP)
+	end
+	for i, b in ipairs({ { 150, 128 }, { 104, 152 }, { 252, 128 }, { 300, 200 } }) do bushPair(Lw, false, 100 + i, b[1], b[2], 0) end
+	local Gy = sub("GymCorner")
+	B(Gy, "TyreA", 152, 156, 0, 1, 162, 166, "shared.ink", PROP)
+	B(Gy, "TyreB", 152, 156, 1, 2, 162, 166, "padStone", PROP)
+	B(Gy, "TyreC", 152, 156, 2, 3, 162, 166, "shared.ink", PROP)
+	B(Gy, "StandA", 152, 153, 0, 3, 172, 173, "fencePost", PROP)
+	B(Gy, "StandB", 152, 153, 0, 3, 177, 178, "fencePost", PROP)
+	B(Gy, "Bar", 152, 153, 3, 4, 171, 179, "padStone", PROP) -- between the plates (the spec's 170..180 would share the plates' end planes)
+	B(Gy, "PlateA", 151, 154, 2, 5, 170, 171, "shared.ink", PROP)
+	B(Gy, "PlateB", 151, 154, 2, 5, 179, 180, "shared.ink", PROP)
+	local Fl = sub("Flowers")
+	for i, f in ipairs({ { 108, 128 }, { 182, 150 }, { 124, 160 }, { 170, 204 }, { 108, 214 }, { 302, 128 }, { 228, 160 }, { 296, 166 }, { 238, 190 }, { 300, 214 } }) do flowers(Fl, false, 100 + i, f[1], f[2]) end
+	local pet = Dfill.zones[1]
+	for i, p in ipairs({ { 120, 136 }, { 160, 154 }, { 110, 170 }, { 178, 176 }, { 124, 188 }, { 156, 204 }, { 122, 222 }, { 168, 212 } }) do
+		for side = 1, 2 do
+			local x, z = p[1], p[2]
+			if side == 2 then x, z = 410 - x, z - 2 end
+			B(Fl, ("PetalA%d_%d"):format(i, side), x, x + 2, 0, 0.2, z, z + 2, "pop")
+			B(Fl, ("PetalB%d_%d"):format(i, side), x + 1, x + 2, 0, 0.2, z + 2, z + 3, "x2")
+		end
+	end
+end
+
+-- 3.2 / 3.5 the track's edge strips (the start line interrupts them at Z 226: they stop there) and the white edges of the six footpaths
+do
+	local Ed = sub("Edges")
+	B(Ed, "TrackEdgeL", 188, 190, 0.2, 0.32, 118, 226, "shared.laneEdge")
+	B(Ed, "TrackEdgeR", 222, 224, 0.2, 0.32, 118, 226, "shared.laneEdge")
+	for _, p in ipairs({ { "BackL", 119, 118, 187, 124 }, { "BackR", 225, 118, 293, 124 }, { "SideL1", 100, 140, 187, 146 }, { "SideL2", 100, 194, 187, 200 },
+		{ "SideR1", 225, 140, 312, 146 }, { "SideR2", 225, 194, 312, 200 } }) do
+		B(Ed, "PathEdgeA_" .. p[1], p[2], p[4], 0.2, 0.32, p[3], p[3] + 1, "kerbWhite")
+		B(Ed, "PathEdgeB_" .. p[1], p[2], p[4], 0.2, 0.32, p[5] - 1, p[5], "kerbWhite")
+	end
+	-- the gate threshold: three bands 2 deep across the lane, zone 1's floorA / floorB / floorA (Z 233..239)
+	for i, ca in ipairs({ "z.floorA", "z.floorB", "z.floorA" }) do B(Ed, "Threshold_" .. i, 188, 224, 0.2, 0.32, 233 + 2 * (i - 1), 235 + 2 * (i - 1), ca) end
+	-- 4.4 the hub gate without a sign: five lintel teeth (the middle one the keystone) and a crown on each tower
+	local Gt = Gate
+	for i, v in ipairs({ { 188, 192 }, { 196, 200 }, { 204, 208 }, { 212, 216 }, { 220, 224 } }) do
+		B(Gt, "Tooth_" .. i, v[1], v[2], 16, (i == 3) and 20 or 18, 234, 236, (i == 3) and "pop" or "wallC")
+	end
+	for ti, t in ipairs(TOWERS) do
+		F.place(Gt, "Crown" .. ti, FK.CROWN[1], 1, function(r) return t[1] + r.a0, t[1] + r.a1, TOWER_H + r.y0, TOWER_H + r.y1, 231 + r.d0, 231 + r.d1 end, {})
+	end
+end
+
+-- 4.1 / 4.3 / 2.5 hub walls: the third-tone belt (y 9..11), vines in every third empty drip slot, zone 1's trees on the cap (y + 8)
+do
+	local Bd, Vn, Tp = sub("Band"), sub("Vines"), sub("Toppers")
+	local nBand, nVine, nTop = 0, 0, 0
+	local function pilsOf(axis, f, sgn, a0, a1, double)
+		local out = {}
+		for _, p in ipairs(FK.pilasters(a0, a1)) do
+			local ok = true
+			for _, face in ipairs(double and { 1, -1 } or { 1 }) do
+				local q0, q1 = f, f + sgn * face * 3
+				if q0 > q1 then q0, q1 = q1, q0 end
+				local b = (axis == "x") and { x0 = p, x1 = p + 4, z0 = q0, z1 = q1, y0 = 0, y1 = 33 } or { x0 = q0, x1 = q1, z0 = p, z1 = p + 4, y0 = 0, y1 = 33 }
+				for _, sl in ipairs(solids) do if WK.overlaps(b, sl) then ok = false end end
+			end
+			if ok then table.insert(out, p) end
+		end
+		return out
+	end
+	-- walls: axis, inner face f, open side sgn, decoration run a0..a1, cap run c0..c1, double
+	local WALLS = {
+		{ "x", Z0, 1, X0, X1, -2, 414, false }, { "z", X0, 1, Z0, 231, 21, 236, false }, { "z", X1, -1, Z0, 231, 21, 236, false },
+		{ "x", Z1_, -1, 3, 180, 3, 180, true }, { "x", Z1_, -1, 232, 409, 232, 409, true },
+	}
+	for wi, w in ipairs(WALLS) do
+		local axis, f, sgn, a0, a1, c0, c1, double = w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]
+		local pils = pilsOf(axis, f, sgn, a0, a1, double)
+		-- the belt: segments between pilasters, clipped against the terraces, stacks and towers
+		local at, atPil = a0, false
+		local function seg(s0, s1, pilStart, pilEnd)
+			s0 += 1 -- every end stops 1 stud short (2 off the 8-stud cell grid): no shared planes with the cells, which are clipped at the pilasters too
+			if s0 % 8 == 0 then s0 += 1 end
+			s1 -= 1
+			if s1 % 8 == 0 then s1 -= 1 end
+			local p0, p1 = f - sgn * 0.5, f + sgn * 1.5
+			if p0 > p1 then p0, p1 = p1, p0 end
+			local box = (axis == "x") and { x0 = s0, x1 = s1, z0 = p0, z1 = p1, y0 = 9, y1 = 11 } or { x0 = p0, x1 = p1, z0 = s0, z1 = s1, y0 = 9, y1 = 11 }
+			for _, b in ipairs(WK.clip(box, solids, 0.99)) do
+				-- a piece cut by a terrace / stack / tower stops 1 stud short of the cut (the cells are cut there too)
+				local lo, hi = (axis == "x") and b.x0 or b.z0, (axis == "x") and b.x1 or b.z1
+				if lo > s0 then lo += 1 end
+				if hi < s1 then hi -= 1 end
+				if axis == "x" then b.x0, b.x1 = lo, hi else b.z0, b.z1 = lo, hi end
+				local along = hi - lo
+				local cross = (axis == "x") and (b.z1 - b.z0) or (b.x1 - b.x0)
+				if along >= 2 and math.abs(cross - 2) < 1e-6 then -- (a piece the cut left only part-deep is dropped)
+					nBand += 1
+					B(Bd, "WBand_" .. nBand, b.x0, b.x1, 9, 11, b.z0, b.z1, "wallC")
+				end
+			end
+		end
+		for _, p in ipairs(pils) do if p > at then seg(at, p, atPil, true) end at = p + 4; atPil = true end
+		if a1 > at then seg(at, a1, atPil, false) end
+		-- vines: the drip slots [8k + 2, 8k + 6] with k = 3 mod 12 (wall coordinate 26 mod 96), y + 8, skipped where a solid covers them
+		for a = 26, 440, 96 do
+			if a >= a0 and a + 4 <= a1 then
+				local p0, p1 = f + sgn * 1, f + sgn * 2
+				if p0 > p1 then p0, p1 = p1, p0 end
+				local vb = (axis == "x") and { x0 = a, x1 = a + 4, z0 = p0, z1 = p1, y0 = 21, y1 = 34 } or { x0 = p0, x1 = p1, z0 = a, z1 = a + 4, y0 = 21, y1 = 34 }
+				local hit = false
+				for _, sl in ipairs(solids) do if WK.overlaps(vb, sl) then hit = true end end
+				if not hit then
+					nVine += 1
+					F.place(Vn, "Vine" .. nVine, FK.HANGER[1], 1, FK.wallMap(axis, f, sgn, a, 8), {})
+				end
+			end
+		end
+		-- toppers: zone 1's tree (TA) in the cap gaps [8k, 8k + 4] with 8k = 64 mod 96, y + 8, not over a tower
+		for a = 64, 440, 96 do
+			if a >= c0 + 1 and a + 4 <= c1 - 1 then
+				local over = false
+				for _, t in ipairs(TOWERS) do if axis == "x" and f == Z1_ and a < t[2] + 4 and a + 4 > t[1] - 4 then over = true end end
+				if not over then
+					nTop += 1
+					F.place(Tp, "Tree" .. nTop, FK.TOP[1].TA, 1, FK.wallMap(axis, f, sgn, a, 8), {})
+				end
+			end
+		end
+	end
+	log(("BuildHub: fill walls: band %d segments, vines %d (x4 parts), cap trees %d (x3 parts)"):format(nBand, nVine, nTop))
+end
+log(("BuildHub: world fill parts in Hub.Fill: %d"):format(K.count - fillCount0))
+
 -- ============ Fallback spawn: the yard centre (206, 160), used only before a plot is given ============
 local sl = workspace:FindFirstChildOfClass("SpawnLocation")
 if not sl then
@@ -401,7 +642,7 @@ do
 			if not (b.CanCollide and not b.CanQuery and b.Transparency == 1 and top(b) >= 10) then table.insert(bad, b.Name) end
 		end
 	end
-	check("15 hub blockers (2 front-wall + 10 keep-off shells + 3 wall guards) tagged HFB_Blocker: CanCollide on, CanQuery off, transparent", n == 15 and #bad == 0, ("%d tagged, bad: %s"):format(n, table.concat(bad, ",")))
+	check("16 hub blockers (2 front-wall + 10 keep-off shells + 3 wall guards + the ring's) tagged HFB_Blocker: CanCollide on, CanQuery off, transparent", n == 16 and #bad == 0, ("%d tagged, bad: %s"):format(n, table.concat(bad, ",")))
 end
 check("fallback spawn at (206, 160)", near(sl.Position.X, 206) and near(sl.Position.Z, 160))
 check("no Baseplate", workspace:FindFirstChild("Baseplate") == nil)
@@ -414,7 +655,7 @@ do
 		(hue >= 85 and hue <= 130 and sA >= 0.45) or #P.missing > 0, #P.missing > 0 and "tokens missing: fallback colours, re-check after the sync" or nil)
 end
 do
-	local a = StudLook.audit(Hub, { smoothNames = {} })
+	local a = StudLook.audit(Hub, { smoothNames = {}, skip = function(d) return d.Material == Enum.Material.Neon end }) -- (the fill's lantern cubes are Neon by design)
 	check(("stud look audit: every visible hub part (%d parts, %d studded, %d smooth, %d bad)"):format(a.parts, a.studded, a.smooth, #a.bad), #a.bad == 0)
 	for i = 1, math.min(#a.bad, 5) do log("  bad: " .. a.bad[i]:GetFullName()) end
 	log(("BuildHub: fractional-size block parts (audit): %d"):format(#a.fractional))
@@ -435,7 +676,8 @@ check(("ZFIGHT (%d visible boxes scanned, %d rotated skipped): %d pairs within 0
 
 local nparts = 0
 for _, d in ipairs(Hub:GetDescendants()) do if d:IsA("BasePart") then nparts += 1 end end
-log(("BuildHub: %s, %d failed, %d parts in Workspace.Hub (budget: hub <= 3000 with plots, m3-performance), built in %.2f s"):format(fails == 0 and "PASS" or "FAIL", fails, nparts, os.clock() - t0))
+check(("hub %d parts <= 2700 (M5 budget; the entrance planters of BuildPlots add 48 more)"):format(nparts), nparts + 48 <= 2700)
+	log(("BuildHub: worn floor cells %d; %s, %d failed, %d parts in Workspace.Hub (budget: hub <= 2700 incl. the planters), built in %.2f s"):format(nWorn, fails == 0 and "PASS" or "FAIL", fails, nparts, os.clock() - t0))
 workspace:SetAttribute("HFB_BuildHubLog", table.concat(lines, "\n"))
 end
 

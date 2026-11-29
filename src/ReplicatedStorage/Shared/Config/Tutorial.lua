@@ -68,4 +68,21 @@ Tutorial.CARRY_GONE_S = 2
 Tutorial.BACK_ON_LOSS = 4
 Tutorial.BACK_ON_RUN = 5
 
+-- TUT-FIX (applied at G3): the client asks for its State (Tutorial.Advance step 0) every REQUEST_EVERY_S until one arrives,
+-- at most REQUEST_TRIES times (the join's State goes out before the client's handler exists)
+Tutorial.REQUEST_EVERY_S = 2
+Tutorial.REQUEST_TRIES = 10
+
+-- M5 G3 (TEAM CALL M5-G3-c): T4 (powerGoal) never flashes by. With the goal met it completes once it has shown
+-- POWER_GOAL_MIN_S AND the player has walked POWER_GOAL_WALK_STUDS closer to gate 1 (whichever is later); a player who
+-- stands still moves on POWER_GOAL_WALK_CAP_S after the goal was met (T4 has no arrow to the gate, so it never sticks).
+Tutorial.POWER_GOAL_MIN_S = 1.5
+Tutorial.POWER_GOAL_WALK_STUDS = 8
+Tutorial.POWER_GOAL_WALK_CAP_S = 6
+
+-- M5 G3 (TEAM CALL M5-G3-b): the first fight teaches the counter. While the tutorial is at T5 / T6 and no counter has
+-- landed in the fight, a non-counter beat cannot take the boss below this share of its health; the counter's release
+-- (x COUNTER_MULT) can finish it. Outside the tutorial nothing changes.
+Tutorial.FIRST_FIGHT_FLOOR = 0.1
+
 return Tutorial

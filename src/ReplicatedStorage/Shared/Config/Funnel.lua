@@ -33,6 +33,17 @@ Funnel.ARROW = {
 	AIM_LIFT = 6,
 }
 
+-- M5-EV-1 (G14 notes, M4 gap): Controllers/EventGuide aims the arrow (owner "event", rank 50 in ARROW.RANK) at a live event's Titan, or at the
+-- gate of its zone when the Titan is not drawn on this client yet, while an event runs; not in a fight, not in the tutorial.
+Funnel.EVENT_ARROW = {
+	OWNER = "event",
+	POLL_S = 0.5, -- how often the guide re-reads the event, the fight and the tutorial
+	ARRIVE_STUDS = 40, -- the player this close to the aim point has found it: the arrow rests until the banner is tapped or a new event starts
+	RUSH = true, -- a Rare Rush (no single boss) aims at its zone's gate too
+	GATE_LIFT = 14, -- studs above the gate line for the zone-gate aim (the Titan aim uses the LIFT.boss key)
+	GROUND_Y = 0, -- the lane's ground height for the gate aim (Config.Zones.ROAM.FALLBACK_AREA.GROUND_Y when present)
+}
+
 -- M5-T-2 (m5-fun-ui.md 3.10): the tutorial overlay's numbers. Design px (the Kit's scale), seconds. No colours (Skin tokens), no text (Skin names).
 Funnel.TUT_UI = {
 	HOLE_PAD = 10, -- the hole is the target's bounds + this on every side

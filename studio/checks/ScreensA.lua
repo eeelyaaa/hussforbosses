@@ -231,7 +231,7 @@ else
 				audit(tag .. " bag", root, f, touch)
 				local rows = 0
 				for _, o in ipairs(f:GetDescendants()) do if o.Name == "Row" then rows += 1 end end
-				check(rows == 2, tag .. ": bag rows without Auto Punch = 2 (the bag, Auto Punch; no Perfect row)", tostring(rows))
+				check(rows == 1 and f:FindFirstChild("BagHero", true) ~= nil, tag .. ": bag panel without Auto Punch: the hero block and one Row (Auto Punch; no Perfect row)", tostring(rows))
 				local t = allText(f)
 				-- M5 P5: the bag panel shows the bag only: no Punch Strength / Speed row, no cash price; an UPGRADES button opens the Upgrades screen
 				check(t:find(string.upper(N.bags[1]), 1, true) ~= nil and t:find("x1.35", 1, true) ~= nil and t:find(N.bags[2], 1, true) ~= nil and t:find("%$") == nil, tag .. ": bag row names the bag, its Power and the next bag; no cash price", (t:gsub("\n", "|")))
@@ -246,7 +246,7 @@ else
 				f = Hud.layer():FindFirstChild("Modal_Bag")
 				rows = 0
 				for _, o in ipairs(f:GetDescendants()) do if o.Name == "Row" then rows += 1 end end
-				check(rows == 3, tag .. ": Perfect Auto Punch row appears for Auto Punch owners", tostring(rows))
+				check(rows == 2, tag .. ": Perfect Auto Punch row appears for Auto Punch owners (hero + 2 rows)", tostring(rows))
 				audit(tag .. " bag+perfect", root, f, touch)
 				BagPanel.onState({ tier = 6, strengthLevel = 30, speedLevel = 10, autoOn = true, perfectOn = true, autoOwned = true, perfectOwned = true }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Bag")
@@ -271,12 +271,12 @@ else
 			Rebirth.open()
 			f = Hud.layer():FindFirstChild("Modal_Rebirth")
 			if f then
-				check(disabled(f, "Rebirth"), tag .. ": rebirth button disabled under the requirement")
+				check(f:FindFirstChild("Rebirth", true) == nil and f:FindFirstChild("NotReady", true) ~= nil, tag .. ": A17: no REBIRTH button under the requirement; a one-line well says what is missing")
 				Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6 }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Rebirth")
 				audit(tag .. " rebirth", root, f, touch)
 				local t = allText(f)
-				check(not disabled(f, "Rebirth"), tag .. ": rebirth button enabled at 10.4M")
+				check(f:FindFirstChild("Rebirth", true) ~= nil and not disabled(f, "Rebirth"), tag .. ": rebirth button enabled at 10.4M")
 				check(t:find("POWER 10.4M / 10M") and t:find("Your 2 spin tickets") and t:find("Your 2 bought bosses") and t:find("%$5,000 bought cash") and t:find("Bag Power x2") and t:find("Boss income x1.5") and t:find("%+1 boss spot %(11 spots%)"), tag .. ": the player's own numbers on the rebirth screen", t:gsub("\n", "|"))
 				check(textOf(f, "Title") == "REBIRTH 1", tag .. ": title REBIRTH 1")
 				Rebirth.openConfirm()

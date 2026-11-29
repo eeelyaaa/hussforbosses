@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local TestHooks = require(Shared.TestHooks)
@@ -285,6 +286,31 @@ function Zones.crossing(prev: Vector3, cur: Vector3): number?
 	return hit
 end
 
+-- AN-1: the zone whose gate line the flat move prev -> cur crosses TOWARD the hub (inside the lane's width), else nil.
+function Zones.crossingHome(prev: Vector3, cur: Vector3): number?
+	local lane = Config.Zones.LANE
+	local axis = Vector3.new(lane.axis.X, 0, lane.axis.Z)
+	axis = if axis.Magnitude > 1e-6 then axis.Unit else Vector3.new(0, 0, 1)
+	local o = Vector3.new(lane.origin.X, 0, lane.origin.Z)
+	local a0 = (Vector3.new(prev.X, 0, prev.Z) - o):Dot(axis)
+	local a1 = (Vector3.new(cur.X, 0, cur.Z) - o):Dot(axis)
+	if a1 >= a0 then
+		return nil
+	end
+	local across = ((Vector3.new(cur.X, 0, cur.Z) - o) - axis * a1).Magnitude
+	if across > Config.Zones.REGION.ROOM_WIDTH / 2 then
+		return nil
+	end
+	local hit = nil
+	for n = 1, 6 do
+		local g = Config.Zones.gateZ(n)
+		if a0 >= g and a1 < g then
+			hit = n
+		end
+	end
+	return hit
+end
+
 -- The Entered payload for zone n (live odds: a Rare Rush there shows the rush row). first adds odds and homeShare.
 function Zones.enteredPayload(zone: number, first: boolean): any
 	local R = roamSys()
@@ -371,6 +397,7 @@ function Zones.checkEntered(player: Player, prev: Vector3, cur: Vector3): any?
 	if #log > 100 then
 		table.remove(log, 1)
 	end
+	Analytics.trip(player, "EnteredZone") -- AN-1
 	if player.Parent == Players then
 		Net.fire("Zones", "Entered", player, payload)
 	end
@@ -392,6 +419,11 @@ local function pollEntered()
 			local pos = root.Position
 			if last and last.root == root then
 				Zones.checkEntered(player, last.pos, pos)
+				-- AN-1: Trip.PastHazard = a carrier crossed a gate line homeward (the hazard bands lie between the gates)
+				local pp = Session.get(player) :: any
+				if pp and pp.carry ~= nil and Zones.crossingHome(last.pos, pos) then
+					Analytics.trip(player, "PastHazard")
+				end
 			end
 			lastPos[player] = { root = root, pos = pos }
 		else

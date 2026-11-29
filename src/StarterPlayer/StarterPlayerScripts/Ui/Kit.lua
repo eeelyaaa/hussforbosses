@@ -2419,12 +2419,18 @@ end
 -- p = { ribbon, title, big (string, or a number counted up from bigFrom), bigFrom, fmt, bigDur, bigColor, sub, icon | portrait (Skin keys), fill,
 --       burst = { colors }, hold (seconds; math.huge = until close()), onClose }. Returns { close }.
 local topLayer: GuiObject? = nil
-function Kit.setTopLayer(f: GuiObject?)
-	topLayer = f
-end
 local celebActive: any = nil
 local celebQueue: { any } = {}
 local startNextCelebrate: () -> ()
+function Kit.setTopLayer(f: GuiObject?)
+	-- M5 G3: a new (or no) layer drops the cards of the old one: a card whose layer was destroyed never reaches its close
+	-- (its timers check card.Parent), so it held the queue for good and no later celebration was drawn (edit-mode checks)
+	if f ~= topLayer then
+		celebActive = nil
+		table.clear(celebQueue)
+	end
+	topLayer = f
+end
 
 -- WCAG contrast of two colours (the 4.5:1 rule the style guide uses for text)
 function Kit.contrast(a: Color3, b: Color3): number

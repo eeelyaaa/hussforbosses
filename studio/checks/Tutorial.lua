@@ -127,6 +127,7 @@ local function freshAt(n)
 	local f = Fight.get(p)
 	if f then Fight.finish(p, f, "run") end
 	ctx.expect = "hook"
+	pcall(Analytics.reset, p) -- M5 G3: a wiped profile is a new player for Systems/Analytics (AN-1 de-dupes per player per server)
 	L.hook(ctx, "Wipe", true)
 	L.waitFor(function() return L.power(ctx) == 0 and workspace:GetAttribute("HFB_Wipe") == nil end, 3)
 	L.waitFor(function() return prof().tutorialDone == true end, 2)
@@ -180,7 +181,8 @@ local function phaseA()
 	C("a7 v3 save without it migrates to step 0 (the join then marks it done: not new)", rec2.tutorialDone == false and rec2.tutorialStep == 0 and Tutorial.decideJoin(rec2, false) == "done")
 	-- validators
 	local V = Tutorial.VALIDATE
-	C("a8 Advance: int 1..14 only", V.Advance({ step = 12 }) and not V.Advance({ step = 0 }) and not V.Advance({ step = 15 }) and not V.Advance({ step = 1.5 }) and not V.Advance({ step = "12" }))
+	-- TUT-FIX: step 0 is the client's state request (accepted by the shape check; Tutorial.advance answers it with a State)
+	C("a8 Advance: int 0..14 only (0 = state request)", V.Advance({ step = 12 }) and V.Advance({ step = 0 }) and not V.Advance({ step = -1 }) and not V.Advance({ step = 15 }) and not V.Advance({ step = 1.5 }) and not V.Advance({ step = "12" }))
 	C("a9 Skip: confirmed exactly true", V.Skip({ confirmed = true }) and not V.Skip({ confirmed = 1 }) and not V.Skip({}))
 	-- the Bag Brute per player: another player's win and capture do not hide it from this one
 	local other = { UserId = -77, Name = "Other77", Parent = nil }
@@ -200,9 +202,10 @@ local function phaseA()
 	waitStep(STEP.counter)
 	C("a14 windupOverride = TUTORIAL_WINDUP_S (2.0) at T6", Tutorial.windupOverride(p) == Config.Fight.ATTACK.TUTORIAL_WINDUP_S)
 	-- Analytics validates names (the stub; AN-1 keeps the API)
+	pcall(Analytics.reset, p) -- M5 G3: AN-1 logs each onboarding step once per player per server (the session may have logged FirstHuss)
 	local n0 = #Analytics.log
 	Analytics.onboarding(p, 3)
-	C("a15 Analytics.onboarding(step 3) logged as FirstHuss", #Analytics.log == n0 + 1 and Analytics.log[#Analytics.log].name == "FirstHuss")
+	C("a15 Analytics.onboarding(step 3) logged as FirstHuss", (#Analytics.log == n0 + 1 or n0 >= 200) and Analytics.log[#Analytics.log].name == "FirstHuss") -- (the log is capped at 200: AN-1)
 	freshAt(0)
 	L.hook(ctx, "Wipe", true)
 	L.waitFor(function() return prof().tutorialDone == true end, 2)
@@ -234,7 +237,23 @@ local function phaseB()
 	local b2 = release("near")
 	C("b8 T3 done on a two release; T4 shows the goal 10", b2 ~= nil and waitStep(4, 2) ~= nil and (lastState() or {}).goal == 10, ("step %d goal %s power %s"):format(step(), tostring((lastState() or {}).goal), s(L.power(ctx))))
 	local b3 = release("perfect")
-	C("b9 T4 done at Power 10 (FirstGoodRelease and ReachedFirstBossPower marked)", b3 ~= nil and waitStep(5, 2) ~= nil and Funnel.has(p, "FirstGoodRelease") and Funnel.has(p, "ReachedFirstBossPower"), ("power %s"):format(s(L.power(ctx))))
+	-- M5 G3 (M5-G3-c): with the goal met T4 stays until it has shown 1.5 s and the player walked 8 studs toward gate 1
+	local held = step() == 4 and L.power(ctx) >= 10
+	local g1 = Config.Zones.LANE.origin + Vector3.new(Config.Zones.LANE.axis.X, 0, Config.Zones.LANE.axis.Z).Unit * Config.Zones.gateZ(1)
+	local dir = Vector3.new(g1.X - hrp.Position.X, 0, g1.Z - hrp.Position.Z).Unit
+	local tWalk = os.clock()
+	stepTo(hrp.Position + dir * 12, 16, 2)
+	local done5 = waitStep(5, 3) ~= nil
+	local t4in, t4out
+	for _, e in ipairs(Tutorial.stats.log) do
+		if e.userId == p.UserId and e.step == 4 then t4in = e.at end
+		if e.userId == p.UserId and e.step == 5 and t4in then t4out = e.at end
+	end
+	local t4 = (t4in and t4out) and (t4out - t4in) or -1
+	C("b9 T4 held with the goal met until the walk toward gate 1, then done (FirstGoodRelease and ReachedFirstBossPower marked); T4 shown >= 1.5 s",
+		b3 ~= nil and held and done5 and t4 >= Config.Tutorial.POWER_GOAL_MIN_S and Funnel.has(p, "FirstGoodRelease") and Funnel.has(p, "ReachedFirstBossPower"),
+		("power %s held %s T4 %.2f s, done %.2f s after the walk began"):format(s(L.power(ctx)), tostring(held), t4, os.clock() - tWalk))
+	print(("TUT time T4 shown %.2f s"):format(t4))
 	local st5 = lastState()
 	C("b10 T5 State: skippable from here, target the Bag Brute", st5 and st5.skippable == true and st5.target and st5.target.roamerId == BAG, st5 and st5.target and st5.target.roamerId)
 	print(("TUT time T1..T5 %.1f s"):format(os.clock() - _G.HFB_TUT_T0))
@@ -339,7 +358,9 @@ local function phaseE()
 	local ok = L.waitFor(function() return Session.state(p) == "temp" and step() == 1 end, 8)
 	local fl = prof() and prof().flags or {}
 	C("e1 TutorialReset: a temp (never saved) fresh profile, Power 0, tutorial at T1, Joined + enrol flag, onboarding step 1",
-		ok ~= nil and L.power(ctx) == 0 and fl.Joined == true and fl[Funnel.ENROLL_FLAG] == true and onboardingSince(t0)[1] == 1, ("%s step %d"):format(tostring(Session.state(p)), step()))
+		-- TUT-FIX: Analytics logs each onboarding step once per player per SERVER (as AnalyticsService counts it), and the play-start
+		-- join (HFB_SaveOff's fresh temp profile) already logged step 1 in this server: so step 1 logged since t0 OR earlier here
+		ok ~= nil and L.power(ctx) == 0 and fl.Joined == true and fl[Funnel.ENROLL_FLAG] == true and (onboardingSince(t0)[1] == 1 or onboardingSince(0)[1] == 1), ("%s step %d"):format(tostring(Session.state(p)), step()))
 	ctx.char = p.Character or ctx.char
 	Tutorial.skip(p, { confirmed = true })
 	C("e2 Skip before T5 is refused 'early'", (lastResult() or {}).reason == "early" and step() == 1)
@@ -412,7 +433,7 @@ local function phaseG()
 	release("tap")
 	release("near")
 	-- (the walk to the bag may cross the cash pad, whose $25 welcome cash then completes T10 too)
-	C("g3 then the bag steps: T4 to T9 complete at once (latched), the script waits at T10 (collect) or T11", L.waitFor(function() return step() == STEP.collect or step() == STEP.bossUpgrade end, 3) ~= nil, step())
+	C("g3 then the bag steps: T4 to T9 complete (latched; T4 standing still waits POWER_GOAL_WALK_CAP_S, M5-G3-c), the script waits at T10 (collect) or T11", L.waitFor(function() return step() == STEP.collect or step() == STEP.bossUpgrade end, 3 + Config.Tutorial.POWER_GOAL_WALK_CAP_S + 1) ~= nil, step())
 	cleanup()
 end
 
@@ -430,13 +451,39 @@ local function phaseH()
 	C("h2 holding through every strike loses: back to T4, goal = the Frog's Power 25, line 'winLost'", res ~= nil and res.kind == "loss" and waitStep(STEP.powerGoal, 3) ~= nil and (lastState() or {}).goal == 25 and (lastState() or {}).sub == "winLost",
 		("%s step %d goal %s sub %s"):format(res and res.kind or "-", step(), tostring(st and st.goal), tostring(st and st.sub)))
 	setPower(30)
-	C("h3 Power 30 -> T5, the 'winLost' line kept until a fight starts", waitStep(STEP.goToBoss, 2) ~= nil and (lastState() or {}).sub == "winLost", tostring((lastState() or {}).sub))
+	C("h3 Power 30 -> T5 (T4 standing still: POWER_GOAL_WALK_CAP_S, M5-G3-c), the 'winLost' line kept until a fight starts", waitStep(STEP.goToBoss, 2 + Config.Tutorial.POWER_GOAL_WALK_CAP_S + 1) ~= nil and (lastState() or {}).sub == "winLost", tostring((lastState() or {}).sub))
 	cleanup()
 	L.hook(ctx, "Wipe", true)
 	L.waitFor(function() return workspace:GetAttribute("HFB_Wipe") == nil end, 3)
 end
 
-local runs = { a = phaseA, b = phaseB, c = phaseC, d = phaseD, e = phaseE, f = phaseF, g = phaseG, h = phaseH }
+-- M5 G3 (TEAM CALL M5-G3-b): a strong first release cannot beat the tutorial's boss before one counter; the counter wins it
+local function phaseI()
+	freshAt(STEP.goToBoss)
+	setPower(500)
+	intoZone1()
+	L.hook(ctx, "AutoRelease", "tap") -- a quick one-huss release lands before the first wind-up (500 x one > the Brute's 100 health)
+	local f, flog0 = startOn(BAG)
+	C("i1 a tutorial fight on the Bag Brute at Power 500 (T6)", f ~= nil and f.creatureId == "z1_t0" and waitStep(STEP.counter, 2) ~= nil, f and f.creatureId)
+	local floorH = f and f.maxHealth * Config.Tutorial.FIRST_FIGHT_FLOOR or 0
+	local b = f and L.waitFor(function()
+		for _, e in ipairs(fightLog(f.fightId, "beat")) do if not e.counter then return e end end
+	end, 8)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	C("i2 a release that out-damages the boss before any counter stops at the floor (10 % health) and the fight goes on", b ~= nil and math.abs(b.health - floorH) < 1e-3 and Fight.get(p) == f and not f.over,
+		b and ("health %s of %s (floor %s)"):format(s(b.health), s(f.maxHealth), s(floorH)) or "no non-counter beat")
+	L.hook(ctx, "AutoRelease", "react")
+	local co = f and L.waitFor(function() return fightLog(f.fightId, "attack", "countered")[1] end, 12)
+	local won = f and fightResult(f, flog0, 15)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	C("i3 the counter's release beats it: won, T8 (carry home)", co ~= nil and won ~= nil and won.kind == "win" and waitStep(STEP.carryHome, 3) ~= nil, won and won.kind or "no result")
+	C("i4 Tutorial.fightFloor is nil once past T6 (outside the tutorial nothing changes)", Tutorial.fightFloor(p) == nil, step())
+	cleanup()
+	L.hook(ctx, "Wipe", true)
+	L.waitFor(function() return workspace:GetAttribute("HFB_Wipe") == nil end, 3)
+end
+
+local runs = { a = phaseA, b = phaseB, c = phaseC, d = phaseD, e = phaseE, f = phaseF, g = phaseG, h = phaseH, i = phaseI }
 local ok, err = xpcall(function()
 	assert(runs[phase], "Tutorial: no phase " .. tostring(phase))
 	runs[phase]()

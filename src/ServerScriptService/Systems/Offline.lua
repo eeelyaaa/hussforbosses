@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
@@ -162,6 +163,9 @@ function Offline.collect(player: Player): number?
 		return nil
 	end
 	push(Offline.stats.collects, { userId = player.UserId, shown = s.total, paid = paid, at = os.clock() })
+	if paid > 0 then
+		Analytics.economyNow(player, "offline", paid) -- AN-1
+	end
 	TestHooks.reports.offlineCollect = { userId = player.UserId, shown = s.total, paid = paid }
 	result(player, true, nil, paid)
 	return paid

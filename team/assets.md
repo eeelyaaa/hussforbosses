@@ -309,3 +309,55 @@ bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845,
 | z1_t0 Bag Brute FistL | mesh | 105311667460403 |
 | z1_t0 Bag Brute FistR | mesh | 136911108164789 |
 | z1_t0 Bag Brute atlas | texture | 113112061048743 |
+
+## M5 uploads 3, sounds (2026-11-29; details `verification/m5-uploads-3.md`)
+| Asset | Kind | Id |
+|---|---|---|
+| sfx dodge_1 (m5) | audio | 110095573307527 |
+| sfx chest_shake_1 (m5) | audio | 131902062895271 |
+| sfx group_claim_1 (m5) | audio | 77995687584586 |
+| sfx invite_reward_1 (m5) | audio | 81829352990980 |
+| sfx boost_start_1 (m5) | audio | 83967498066981 |
+| sfx boost_end_1 (m5) | audio | 104942899693469 |
+| sfx ui_stamp_1 (m5) | audio | 107384215150074 |
+| sfx zone_repeat_1 (m5) | audio | 87223302898724 |
+| sfx ui_pop_1 (m5) | audio | 136350250170348 |
+| sfx ui_tab_1 (m5) | audio | 131570275344840 |
+| sfx ui_count_1 (m5) | audio | 131676942664785 |
+| sfx ui_badge_1 (m5) | audio | 114092587621944 |
+| sfx chain_rattle_2 (m5) | audio | 80878116862205 |
+| sfx counter_sting_2 (m5) | audio | 95078309197298 |
+| sfx strike_hit_2 (m5) | audio | 107455607694353 |
+| sfx heart_break_2 (m5) | audio | 84319692017309 |
+| sfx stagger_2 (m5) | audio | 138276293489543 |
+| sfx bagboss_thud_2 (m5) | audio | 86020834435517 |
+| sfx bagboss_thud_3 (m5) | audio | 99594616171228 |
+| sfx ui_toggle_1 (m4) | audio | 140540135426554 |
+| sfx ui_hover_1 (m4) | audio | 119648573180024 |
+| sfx heartbeat_1 (m4) | audio | 136249719598141 |
+| sfx rush_end_1 (m4) | audio | 106773007828511 |
+| sfx titan_soon_1 (m4) | audio | 130271242218797 |
+| sfx titan_leaving_1 (m4) | audio | 88323822515684 |
+| sfx titan_step_1 (m4) | audio | 72512124092588 |
+| sfx pet_chirp_1 (m4) | audio | 135246277662015 |
+| sfx coin_run_1 (m4) | audio | 72735259752098 |
+| sfx crate_knock_1 (m4) | audio | 91424893577015 |
+| sfx pop_deflate_1 (m4) | audio | 98127888560341 |
+| sfx brick_snap_1 (m4) | audio | 113144802462890 |
+| sfx enrage_roar_1 (m4) | audio | 108829831629670 |
+| sfx bed_z1_1 (m4) | audio | 136562055887312 |
+| sfx bed_z2_1 (m4) | audio | 134139499394078 |
+| sfx bed_z3_1 (m4) | audio | 118433130725133 |
+| sfx bed_z4_1 (m4) | audio | 106093889723311 |
+| sfx bed_z5_1 (m4) | audio | 101002906632877 |
+| sfx bed_z6_1 (m4) | audio | 92455796200750 |
+| sfx voice_z2_1 (m4) | audio | 97014618743804 |
+| sfx voice_z3_1 (m4) | audio | 129263485800494 |
+| sfx voice_z4_1 (m4) | audio | 100035429662391 |
+| sfx voice_z5_1 (m4) | audio | 79271676377791 |
+| sfx voice_z6_1 (m4) | audio | 135267603971269 |
+| sfx windup_b2_1 (m4) | audio | 133332164867494 |
+| sfx impact_b2_1 (m4) | audio | 133327231075141 |
+| sfx step_b2_1 (m4) | audio | 98158422461394 |
+| sfx thud_bag2_1 (m4) | audio | 99278071812466 |
+| sfx heartbeat_2 (m4) | audio | 82155616477136 |

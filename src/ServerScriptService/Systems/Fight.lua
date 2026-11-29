@@ -300,6 +300,23 @@ Fight.finish = finish
 -- the bar wins and the caller stops the burst.
 -- M5-F-1: counter = the release countered the boss's wind-up: damage x Config.Fight.ATTACK.COUNTER_MULT (and x the
 -- brawler pet's 1.5 through Boosts 'damage', which multiplies); Fight.Beat.counter = true on each of its beats.
+-- M5 G3 (M5-G3-b): Systems/Tutorial.fightFloor, required lazily (Tutorial requires this module)
+local floorMod: any = nil
+local function tutorialFloor(player: Player): number?
+	if floorMod == nil then
+		local ok, m = pcall(require, script.Parent:FindFirstChild("Tutorial") :: any)
+		floorMod = if ok and type(m) == "table" then m else false
+	end
+	if not floorMod or type(floorMod.fightFloor) ~= "function" then
+		return nil
+	end
+	local ok, v = pcall(floorMod.fightFloor, player)
+	if ok and typeof(v) == "number" and v > 0 and v < 1 then
+		return v
+	end
+	return nil
+end
+
 function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grade: string, n: number, counter: boolean?): (boolean, boolean)
 	local f = fights[player]
 	if not f or f.over or f.fightId ~= fightId or f.health <= 0 then
@@ -308,6 +325,16 @@ function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grad
 	local gv = Config.Punch.HUSS_VALUE[grade] or 0
 	local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
 	local damage = f.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Boosts.get(player, "damage") * cm
+	-- M5 G3 (TEAM CALL M5-G3-b): the tutorial's first fight cannot be won before one counter (Tutorial.fightFloor)
+	if not counter and (((f :: any).counters or 0) == 0) then
+		local floor = tutorialFloor(player)
+		if floor then
+			local keep = (f :: any).maxHealth * floor
+			if f.health - damage < keep then
+				damage = math.max(0, f.health - keep)
+			end
+		end
+	end
 	f.health = math.max(0, f.health - damage)
 	local won = f.health <= 0
 	logEvent({ kind = "beat", fightId = f.fightId, burstSeq = burstSeq, n = n, damage = damage, health = f.health, won = won, counter = counter == true, at = workspace:GetServerTimeNow() })
@@ -551,6 +578,7 @@ function Fight.attackRelease(player: Player, tr: number, rx: number, startAt: nu
 	A.cur = nil
 	A.moves = 0
 	A.free = A.gap
+	;(f :: any).counters = ((f :: any).counters or 0) + 1 -- AN-1: FightEnd's counterRate (Systems/Analytics)
 	Fight.stats.attacks.countered += 1
 	sendAttack(player, f, a)
 	watch(player, f, "countered")

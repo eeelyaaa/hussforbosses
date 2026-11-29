@@ -63,7 +63,8 @@ local ok, err = pcall(function()
 		Hud.build(StarterGui, { viewport = v.vp, mouse = v.mouse })
 		local root = Hud.root()
 		for i, n in ipairs({ "shop", "rebirth", "settings", "bag" }) do Hud.tile(n, N.ui.tiles[n], i, function() end) end
-		Hud.huss.setMode("bag")
+		-- TUT-FIX/FX-2: the full card is read with the Huss button hidden (how a gate is crossed); with it up (bag / ring) the card yields: Z7b
+		Hud.huss.setMode("hidden")
 		task.wait()
 		local slot = Hud.eventSlot()
 		T = 100
@@ -96,6 +97,50 @@ local ok, err = pcall(function()
 		check(tap ~= nil, tag .. ": Z8 tap layer exists")
 		ZoneCard.dismiss(true)
 		check(not ZoneCard.busy() and #slot:GetChildren() == 0, tag .. ": Z4 gone after dismiss")
+
+		-- Z7b (FX-2) the Huss button and the hold bar up (standing at the bag): the first-time card never covers them
+		local function clearOfButton(f, what)
+			local rr = rect(root, f)
+			for _, o in ipairs({ { "Huss button", require(Ui.HussButton).instance() }, { "hold bar", (require(Ui.HussBar).parts() or {}).root } }) do
+				if o[2] and o[2].Visible and o[2].AbsoluteSize.X > 0 then
+					check(not overlap(rr, rect(root, o[2])), tag .. ": Z7b " .. what .. " clear of the " .. o[1], fmt(rr) .. " vs " .. fmt(rect(root, o[2])))
+				end
+			end
+		end
+		ZoneCard.reset()
+		Hud.huss.setMode("bag")
+		task.wait()
+		T += 30
+		check(ZoneCard.show(payload(3, true)), tag .. ": Z7b first entry with the button up shows something")
+		s = ZoneCard.snapshot()
+		if s.kind == "first" then
+			-- a wide screen: the full card fits beside the button (tablet, desktop)
+			clearOfButton(s.frame, "full card")
+			check(s.owed == false, tag .. ": Z7b the full card fits: nothing owed")
+		else
+		check(s.kind == "firstCompact" and s.owed == true, tag .. ": Z7b the compact banner now, the full card owed", tostring(s.kind) .. " owed " .. tostring(s.owed))
+		if s.frame then clearOfButton(s.frame, "compact banner") check(hasText(s.frame, N.zones[3]), tag .. ": Z7b the banner names the zone") end
+		Hud.huss.setMode("hidden")
+		task.wait()
+		ZoneCard._poll()
+		s = ZoneCard.snapshot()
+		check(s.kind == "first" and s.chips == 6 and s.owed == false, tag .. ": Z7b the button gone: the owed full card shows (six chips)", tostring(s.kind) .. " owed " .. tostring(s.owed))
+		Hud.huss.setMode("bag")
+		task.wait()
+		ZoneCard._poll()
+		s = ZoneCard.snapshot()
+		check(not s.busy and s.owed == true, tag .. ": Z7b the button comes up under a full card: it steps aside (owed again)", tostring(s.kind))
+		T += 13
+		ZoneCard._poll()
+		check(ZoneCard.snapshot().owed == false, tag .. ": Z7b an owed card expires after 12 s")
+		end
+		T += 30
+		ZoneCard.show(payload(2, false))
+		s = ZoneCard.snapshot()
+		if s.frame then clearOfButton(s.frame, "repeat banner") end
+		ZoneCard.reset()
+		Hud.huss.setMode("hidden")
+		task.wait()
 
 		-- Z2
 		T += 30

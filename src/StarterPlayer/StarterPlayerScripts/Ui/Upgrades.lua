@@ -11,8 +11,10 @@
 --   The HUD slot shows a "!" badge while any shown track is affordable.
 --   Upgrades.open()  close()  isOpen()  start(ctx)   test seams: onState, onResult, onBagState, onBagResult, onProfile,
 --   build, parts, _sender (a function(family, name, payload) that replaces the remote), _noGamepad.
--- Started once by Main.client (start(ctx)). Motion is simple on purpose (press scale from the Kit, a pop on the bought row, a shake
--- on a refusal); M4 polishes.
+-- Started once by Main.client (start(ctx)).
+-- M5 UF-2 (A-2 3.2): four groups with an accent each, a 64 px accent block with the tilted icon, "LV n" tag, NOW -> NEXT in the big size, level
+-- pips (or a bar above 10), a green buy button (grey with a saving strip when it cannot be paid), a MAX tag with the crown at the cap; the buy is
+-- a 0.6 s moment (coin drain, burst, pip pop, number swap). The first affordable button holds the modal's one pulse.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
@@ -22,11 +24,15 @@ local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
 local Toasts = require(script.Parent.Toasts)
 local Alerts = require(script.Parent.Alerts)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
 local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local SC = Config.UiScreens
+local SCR = SC.UPG
+local FUN = Config.UiFun
 
 local Upgrades = { AUTO_START = false }
 
@@ -45,23 +51,40 @@ local function iconKey(track: string): string
 	return k
 end
 local ROW_GAP = 8
--- M5 P5 (the manager: "we have both on upgrades tab and bag one only bag one"): this screen is the ONE place cash is spent on
--- upgrades. The rows are grouped under small section headers, in Config.Training.ORDER: the bag's two (bought on the bag before M5),
--- then training, then the base. A track missing from every group falls into the last one, so a new track always shows.
-local SECTIONS = {
-	{ key = "bag", tracks = { strength = true, speed = true } },
-	{ key = "training", tracks = { walk = true, carry = true, focus = true, hearts = true, mult = true } },
-	{ key = "base", tracks = { cash = true, vault = true } },
-}
-local function sectionOf(track: string): string
+-- M5 UF-2 (A-2 3.2, m5-design section 10): four groups, one accent each (Config.UiScreens.GROUPS). The screen is the ONE place cash is spent
+-- on upgrades (P5). Rows run in the group's track order; a track in no group falls into the last one, so a new track always shows.
+local SECTIONS = {}
+for _, g in ipairs(SC.GROUPS) do
+	local set = {}
+	for _, t in ipairs(g.tracks) do
+		set[t] = true
+	end
+	table.insert(SECTIONS, { key = g.key, accent = g.accent, tracks = set, order = table.clone(g.tracks) })
+end
+local function sectionOf(track: string)
 	for _, sec in ipairs(SECTIONS) do
 		if sec.tracks[track] then
-			return sec.key
+			return sec
 		end
 	end
-	return SECTIONS[#SECTIONS].key
+	return SECTIONS[#SECTIONS]
+end
+do -- a track in no group is drawn at the end of the last one
+	local placed = {}
+	for _, sec in ipairs(SECTIONS) do
+		for t in pairs(sec.tracks) do
+			placed[t] = true
+		end
+	end
+	for _, t in ipairs(Config.Training.ORDER) do
+		if not placed[t] then
+			SECTIONS[#SECTIONS].tracks[t] = true
+			table.insert(SECTIONS[#SECTIONS].order, t)
+		end
+	end
 end
 Upgrades.SECTIONS = SECTIONS
+
 local PRESS_LOCK_S = 0.6 -- one press = one remote; a second press on the same track waits for the Result or this long
 
 local modal = nil
@@ -71,6 +94,7 @@ local S = {
 	cash = 0,
 	rows = {}, -- track -> { ... } while the panel is open
 	pending = {}, flash = {}, scrollY = 0, hudBadge = nil,
+	fx = {}, animNext = {}, hero = nil, -- fx[track] = how many buy celebrations ran (the check reads it); hero = { r, release } holds the modal pulse
 }
 
 -- ---------------------------------------------------------------- data
@@ -204,23 +228,139 @@ local function rowHeight(): number
 	return math.max(80, thH() + 22)
 end
 
-local function updateRow(r)
+-- The NOW -> NEXT texts of a track at a level: { label (the words under the numbers), now, next }. Names.ui.upgrades.nn[track] = { label, now, next }
+-- (the G3 patch); without it the whole effect line is the label and the numbers stand alone.
+local function nnTexts(track: string, l: number)
+	local words = N.ui.upgrades
+	local capped = l >= cap(track)
+	local spec = words.nn and words.nn[track]
+	local a = effectAt(track, l)
+	local b = if capped then "" else effectAt(track, l + 1)
+	if spec then
+		return Hud.fill(spec.label, { a = a, b = b }), Hud.fill(spec.now, { a = a, b = b }), if capped then "" else Hud.fill(spec.next, { a = a, b = b })
+	end
+	return effectLine(track, l), a, b
+end
+
+local function levelWord(l: number): string
+	return ScreenFun.word("lv", { n = l })
+end
+
+local function isOpen(): boolean
+	return modal ~= nil and modal.isOpen()
+end
+
+-- the one hero button: the first affordable row's price button holds the modal's pulse (priority 60, A-2 2.5); nothing else on the screen pulses
+local function refreshHero()
+	local want = nil
+	for _, sec in ipairs(SECTIONS) do
+		for _, track in ipairs(sec.order) do
+			local r = S.rows[track]
+			if not want and r and r.row.Parent and shown(track) and r.affordable and not r.capped then
+				want = r
+			end
+		end
+	end
+	local cur = S.hero
+	if cur and want and cur.r == want then
+		return
+	end
+	if cur then
+		cur.release()
+		S.hero = nil
+	end
+	if want and isOpen() then
+		S.hero = { r = want, release = Kit.attention(want.price.root, 60) }
+	end
+end
+
+-- 3.2 the buy, on the row: the coin drain, the burst and slam on the left block, the pip / NOW -> NEXT swap (those run from updateRow with
+-- animate), the level tag slam, MAX at the cap. Fires once per Result (S.fx counts them for the check).
+local function maxMoment(r)
+	local root = Hud.root()
+	Kit.emitSound("stamp", r.maxTag)
+	Kit.slam(r.maxTag)
+	if root then
+		Kit.burst(root, Kit.toDesign(root, r.maxTag), { count = "big", colors = { C.plateBlue, C.white }, spread = 90 })
+	end
+end
+
+local function buyFx(r)
+	S.fx[r.track] = (S.fx[r.track] or 0) + 1
+	local root = Hud.root()
+	if not root or not r.row.Parent then
+		return
+	end
+	local parts = Counters.parts()
+	if parts and parts.cashPlate then
+		Kit.fly(root, { icon = "cash", from = Kit.toDesign(root, parts.cashPlate), to = r.price.face, count = SCR.DRAIN_COUNT, noBump = true })
+	end
+	task.delay(SCR.BURST_AT, function()
+		if r.row.Parent then
+			Kit.burst(root, Kit.toDesign(root, r.block), { count = "buy", colors = { r.accent, C.white }, spread = 70 })
+			Kit.slam(r.block)
+		end
+	end)
+end
+
+local function refreshTail()
+	refreshHero()
+	local any = affordableAny()
+	S.hudBadge = any
+	Alerts.set("upgradeAffordable", any) -- M5 G9: Config.Alerts.RULES.upgrades says when the badge shows
+end
+
+local function updateRow(r, animate: boolean?)
 	local track = r.track
 	local l = level(track)
+	local anim = animate == true
+	if not anim and S.animNext[track] and r.level ~= nil and r.level ~= l then
+		anim = true -- the level moved after this track's buy Result (Bag.State carries it): the swap and the pip pop play now
+	end
+	if anim then
+		S.animNext[track] = nil
+	end
 	local c = cost(track)
 	local capped = l >= cap(track)
-	r.title.Text = N.upgrades[track] or track
-	r.effect.Text = effectLine(track, l)
+	r.title.Text = string.upper(N.upgrades[track] or track)
+	local label, now, nxt = nnTexts(track, l)
+	r.effect.Text = label
+	local sig = now .. "|" .. nxt
+	if r.sig ~= sig then
+		r.nn.arrow.Visible = not capped
+		r.nn.nextLabel.Visible = not capped
+		r.nn.set(now, nxt, anim and r.sig ~= nil)
+		r.sig = sig
+	end
+	r.tag.Text = levelWord(l)
+	if anim and r.level ~= nil and r.level ~= l then
+		Kit.slam(r.tagFrame)
+	end
 	local top = cap(track)
-	r.bar.set(if top > 1 then (l - 1) / (top - 1) else 1, Hud.fill(N.ui.upgrades.level, { n = l, max = top }))
-	if capped then
-		r.price.setText(N.ui.upgrades.maxed)
-		r.price.setEnabled(true)
-		r.price.setSpent(true)
+	if r.pips then
+		r.pips.set(l - 1, anim)
 	else
-		r.price.setSpent(false)
+		r.bar.set(if top > 1 then (l - 1) / (top - 1) else 1, Hud.fill(N.ui.upgrades.level, { n = l, max = top }), anim)
+	end
+	local becameMax = capped and r.capped == false
+	r.level = l
+	r.capped = capped
+	r.price.root.Visible = not capped
+	r.maxTag.Visible = capped
+	if becameMax and isOpen() then
+		maxMoment(r)
+	end
+	if capped then
+		r.affordable = false
+	else
 		r.price.setText(N.ui.cashPrefix .. (c and Counters.short(c) or "..."))
-		r.price.setEnabled(c ~= nil and S.cash >= c)
+		local can = c ~= nil and S.cash >= c
+		r.price.setEnabled(can)
+		r.save.set(if c and c > 0 then math.clamp(S.cash / c, 0, 1) else 1)
+		if can and r.affordable == false and isOpen() and not anim then
+			r.save.reached() -- the saving strip is full: the button turns green with a pop
+		end
+		r.affordable = can
 	end
 end
 
@@ -230,11 +370,7 @@ local function updateAll()
 			updateRow(r)
 		end
 	end
-	local any = affordableAny()
-	S.hudBadge = any
-	-- every update (Hud.badge is idempotent): a cached "already shown" went stale when the HUD was rebuilt (W3 gate, ScreensUp)
-	-- M5 G9: the badge goes through Ui/Alerts (Config.Alerts.RULES.upgrades says when); this screen reports the condition
-	Alerts.set("upgradeAffordable", any)
+	refreshTail()
 end
 
 local function press(track: string)
@@ -264,51 +400,100 @@ local function listW(): number
 	return w - 2 * U.panelPad - 12
 end
 
-local function buildRow(list: Instance, track: string, index: number)
-	-- M5 P4: the effect line wraps instead of being cut; the row grows to the measured text (at the phone's floored size). The
-	-- measure adds two characters of slack so the next level's longer number still fits without a rebuild.
-	local base = rowHeight()
-	local textX = base - 8 -- icon tile, then text
-	local textWpx = listW() - (textX + 140)
-	local subH = Kit.measure(effectLine(track, level(track)) .. "00", TY.small, textWpx, true).Y
-	local titleH = math.max(22, Kit.measure(N.upgrades[track] or track, TY.name, 100000).Y)
-	local barH = math.max(U.progressH, Kit.textSize(TY.small) + 2) -- M5 P4: the bar holds its LEVEL text at the floored size
-	local h = math.max(base, 6 + titleH + 2 + subH + 4 + barH + 8)
-	local row, parts = Kit.Row(list, { name = "Row_" .. track, height = h })
+local function buildRow(list: Instance, track: string, index: number, accentName: string)
+	local accent = ScreenFun.color(accentName)
+	local th = thH()
+	local pad = SCR.PAD
+	local textX = pad + SCR.BLOCK + 12
+	local btnW = SCR.BUY_W
+	local textW = listW() - textX - (btnW + 2 * pad)
+	local l0 = level(track)
+	local label0, now0, nxt0 = nnTexts(track, l0)
+	-- the title and the level tag share the first line; the title wraps (and the row grows) before the tag could be cut
+	local title = string.upper(N.upgrades[track] or track)
+	local tagW = math.ceil(Kit.measure(levelWord(99), TY.small, 400).X) + 24
+	local titleBox = textW - tagW - 8
+	local titleDims = Kit.measure(title, TY.name, titleBox)
+	local titleH = math.max(22, titleDims.Y)
+	local titleUsed = math.min(titleBox, math.ceil(Kit.measure(title, TY.name, 100000).X) + 6)
+	local nnH = Kit.textSize(FUN.TYPE.big) + 8
+	local subH = Kit.measure(label0 .. "00", TY.small, textW, true).Y
+	local usePips = (cap(track) - 1) <= SCR.PIP_MAX
+	local barH = if usePips then 12 else math.max(SCR.BAR_H, Kit.textSize(TY.small) + 2)
+	local h = math.max(SCR.ROW_H, 6 + titleH + nnH + subH + 4 + barH + 8, math.max(SCR.BUY_H, th) + 16)
+	local row = Kit.Well(list, { name = "Row_" .. track, size = UDim2.new(1, 0, 0, h) })
 	row.LayoutOrder = index * 2 + 1
-	studs(row)
-	local tile = Kit.Plate(row, { name = "IconTile", fill = C.plateBlue, size = UDim2.fromOffset(h - 20, h - 20), position = UDim2.fromOffset(8, 10) })
-	tile.ZIndex = 2
-	local icon = Kit.Icon(tile, iconKey(track), { size = h - 36, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), standIn = C.white })
-	icon.ZIndex = 3
-	for _, d in ipairs(icon:GetDescendants()) do
+	row.ZIndex = 2
+	-- left block: the group's accent with studs, the icon straight on it, tilted, hanging 6 px over its top
+	local block = Kit.Plate(row, { name = "Block", fill = accent, size = UDim2.fromOffset(SCR.BLOCK, SCR.BLOCK), position = UDim2.fromOffset(pad, (h - SCR.BLOCK) / 2) })
+	block.ZIndex = 3
+	local icon = Kit.Icon(block, iconKey(track), { name = "TrackIcon", size = SCR.BLOCK_ICON, position = UDim2.fromOffset((SCR.BLOCK - SCR.BLOCK_ICON) / 2, -SCR.ICON_OVER), standIn = C.white })
+	icon.ZIndex = 5
+	Kit.tilt(icon, SCR.ICON_DEG)
+	local titleL = Kit.Text(row, { name = "Title", text = title, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(textX, 6), sizeU = UDim2.fromOffset(titleBox, titleH) })
+	titleL.TextWrapped = true
+	titleL.ZIndex = 4
+	local tagFrame, tagLabel = Kit.Tag(row, { name = "LevelTag", text = levelWord(l0), fill = accent, textColor = C.white, size = TY.small, height = SCR.TAG_H, position = UDim2.fromOffset(textX + titleUsed + 8, 6 + math.max(0, (math.min(titleH, 24) - SCR.TAG_H) / 2)) })
+	Kit.outlineLabel(tagLabel)
+	tagFrame.ZIndex = 4
+	tagLabel.ZIndex = 5
+	local nn = Kit.nowNext(row, { name = "NowNext", now = now0, next = nxt0, color = accent, position = UDim2.fromOffset(textX, 6 + titleH) })
+	nn.frame.ZIndex = 4
+	for _, d in ipairs(nn.frame:GetDescendants()) do
 		if d:IsA("GuiObject") then
-			d.ZIndex = 3
+			d.ZIndex = 4
 		end
 	end
-	parts.title.Position = UDim2.fromOffset(textX, 6)
-	parts.title.Size = UDim2.new(1, -(textX + 140), 0, titleH)
-	parts.sub.Position = UDim2.fromOffset(textX, 6 + titleH + 2)
-	parts.sub.Size = UDim2.new(1, -(textX + 140), 0, subH)
-	parts.sub.TextWrapped = true
-	parts.sub.TextTruncate = Enum.TextTruncate.None
-	parts.sub.TextYAlignment = Enum.TextYAlignment.Top
-	local bar = Kit.ProgressBar(row, { name = "Progress", size = UDim2.new(1, -(textX + 140), 0, barH), position = UDim2.fromOffset(textX, h - barH - 8), value = 0 })
-	bar.frame.ZIndex = 2
-	studs(bar.frame)
-	bar.bar.ZIndex = 2
-	bar.label.ZIndex = 4
-	-- price button on the right, centred in the row
-	local th = thH()
-	parts.right.Size = UDim2.fromOffset(124, h - 8)
-	parts.right.Position = UDim2.new(1, -6, 0.5, 0)
-	local price = Kit.Price(parts.right, { name = "Buy", kind = "cash", text = "", size = UDim2.fromOffset(124, th), position = UDim2.new(0, 0, 0.5, -th / 2 - 2) })
+	local sub = Kit.Text(row, { name = "Effect", text = label0, size = TY.small, body = true, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(textX, 6 + titleH + nnH), sizeU = UDim2.fromOffset(textW, subH) })
+	sub.TextWrapped = true
+	sub.TextTruncate = Enum.TextTruncate.None
+	sub.TextYAlignment = Enum.TextYAlignment.Top
+	sub.ZIndex = 4
+	local py = h - barH - 8
+	local pips, bar = nil, nil
+	if usePips then
+		pips = Kit.Pips(row, { name = "Pips", max = cap(track) - 1, value = l0 - 1, color = accent, position = UDim2.fromOffset(textX, py) })
+		pips.frame.ZIndex = 4
+		for _, d in ipairs(pips.frame:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 4
+			end
+		end
+	else
+		bar = Kit.ProgressBar(row, { name = "Progress", size = UDim2.fromOffset(textW, barH), position = UDim2.fromOffset(textX, py), fill = accent, value = 0 })
+		bar.frame.ZIndex = 3
+		bar.bar.ZIndex = 3
+		bar.label.ZIndex = 5
+	end
+	-- the buy button on the right: price in green when it can be paid, grey with the saving strip when not
+	local bh = math.max(SCR.BUY_H, th)
+	local price = Kit.Price(row, { name = "Buy", kind = "cash", text = "", size = UDim2.fromOffset(btnW, bh), position = UDim2.new(1, -(pad + btnW), 0.5, -bh / 2 - 2) })
+	price.root.ZIndex = 4
 	price.hit.Selectable = false
 	price.face.SelectionOrder = index
 	price.onActivated(function()
 		press(track)
 	end)
-	local r = { track = track, row = row, title = parts.title, effect = parts.sub, bar = bar, price = price }
+	local coin = Kit.Icon(price.face, "cash", { name = "CashIcon", size = 28, position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.white })
+	coin.ZIndex = 5
+	price.label.Position = UDim2.fromOffset(36, 0)
+	price.label.Size = UDim2.new(1, -36, 1, 0)
+	local save = Kit.SaveBar(price, {})
+	-- MAX: the blue tag with the crown replaces the button at the cap (never a grey slab)
+	local maxTag, maxLabel = Kit.Tag(row, { name = "MaxTag", text = N.ui.upgrades.maxed, fill = C.plateBlue, textColor = C.white, size = TY.button, height = SCR.MAX_H, position = UDim2.new(1, -(pad + btnW), 0.5, -SCR.MAX_H / 2 - 2) })
+	Kit.outlineLabel(maxLabel)
+	maxTag.AutomaticSize = Enum.AutomaticSize.None
+	maxTag.Size = UDim2.fromOffset(SCR.MAX_W, SCR.MAX_H)
+	maxLabel.AutomaticSize = Enum.AutomaticSize.None
+	maxLabel.Size = UDim2.fromScale(1, 1)
+	maxTag.ZIndex = 4
+	maxLabel.ZIndex = 5
+	Kit.tilt(maxTag, SCR.MAX_DEG)
+	local crown = Kit.Icon(maxTag, "crown", { name = "Crown", size = SCR.CROWN, position = UDim2.fromOffset(-10, -SCR.CROWN / 2 - 2) })
+	crown.ZIndex = 6
+	Kit.tilt(crown, SCR.CROWN_DEG)
+	maxTag.Visible = false
+	local r = { track = track, row = row, title = titleL, effect = sub, bar = bar, pips = pips, price = price, save = save, nn = nn, tag = tagLabel, tagFrame = tagFrame, block = block, maxTag = maxTag, accent = accent }
 	S.rows[track] = r
 	updateRow(r)
 	return r, h
@@ -349,35 +534,46 @@ local function build(body: Frame, m)
 	local total = hintH + ROW_GAP
 	local firstFace = nil
 	local n = 0
-	local headed = {}
-	for _, track in ipairs(order()) do
-		if shown(track) then
-			n += 1
-			local sec = sectionOf(track)
-			if not headed[sec] then
-				headed[sec] = true
-				local words = N.ui.upgrades.sections or {}
-				local strip = Kit.SectionHeader(list, { name = "Section_" .. sec, text = words[sec] or sec, layoutOrder = n * 2 })
-				strip.ZIndex = 3
-				total += (U.sectionH or 28) + ROW_GAP
-			end
-			local r, h = buildRow(list, track, n)
-			total += h + ROW_GAP
-			firstFace = firstFace or r.price.face
-			if S.flash[track] then
-				S.flash[track] = nil
-				task.defer(function()
-					if r.row.Parent then
-						Kit.popScale(r.row, 1.04, 0.08, 0.12)
-						Kit.popScale(r.effect, 1.12, 0.08, 0.14)
+	local staggered = {}
+	for _, sec in ipairs(SECTIONS) do
+		local headed = false
+		for _, track in ipairs(sec.order) do
+			if shown(track) and (sectionOf(track) == sec) then
+				n += 1
+				if not headed then
+					headed = true
+					local words = N.ui.upgrades.sections or {}
+					local strip, stripLabel = Kit.SectionHeader(list, { name = "Section_" .. sec.key, text = words[sec.key] or string.upper(sec.key), layoutOrder = n * 2 })
+					strip.ZIndex = 3
+					stripLabel.ZIndex = 5
+					local accent = ScreenFun.color(sec.accent)
+					strip.BackgroundColor3 = accent -- the group's accent colours its strip, its blocks and its NEXT numbers (never the buy button)
+					local inset = strip:FindFirstChild("Inset")
+					local edge = inset and inset:FindFirstChild("Edge")
+					if edge then
+						edge.Color = Kit.shade(accent, U.insetShade or 0.82)
 					end
-				end)
+					table.insert(staggered, strip)
+					total += (U.sectionH or 28) + ROW_GAP
+				end
+				local r, h = buildRow(list, track, n, sec.accent)
+				table.insert(staggered, r.row)
+				total += h + ROW_GAP
+				firstFace = firstFace or r.price.face
+				if S.flash[track] then
+					S.flash[track] = nil
+				end
 			end
 		end
+	end
+	if S.fresh then
+		S.fresh = false
+		Kit.stagger(staggered, FUN.TILE.STAGGER_STEP, nil, FUN.OPEN.ICON_AT) -- the rows arrive one after another once per open (never on a refresh)
 	end
 	local _, resetH = note(list, "WellReset", N.ui.upgrades.resetNote, 1000)
 	total += resetH
 	S.firstFace = firstFace
+	refreshHero()
 	local avail = Hud.modalRoom() -- M5 P4: the same room the modal uses, so the list scrolls and the panel itself never does
 	local viewH = math.max(math.min(total, avail), 120)
 	list.Size = UDim2.new(1, 0, 0, viewH)
@@ -407,11 +603,16 @@ function Upgrades.open()
 		S.cash = parts.cash
 	end
 	local dw = designSize()
-	modal.params.width = math.min(600, dw - 24)
+	modal.params.width = math.min(SCR.WIDTH, dw - 24)
 	S.scrollY = 0
+	S.fresh = not modal.isOpen()
 	modal.open(function(body, m)
 		return build(body, m)
 	end)
+	if S.fresh then
+		-- AN-1 (applied at M5 G3): the Upgrade funnel's "Opened" (on open only, never on a refresh)
+		task.spawn(pcall, function() Net.get("Profile", "ScreenOpened"):FireServer({ screen = "upgrades" }) end) -- never holds the open
+	end
 	updateAll()
 	local gamepadOnly = UserInputService.GamepadEnabled and not UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	if S.firstFace and gamepadOnly and not Upgrades._noGamepad then
@@ -467,6 +668,27 @@ function Upgrades.onState(p)
 	end
 end
 
+-- A buy answered ok: the buy moment runs once on the row (coin drain, burst, slam); the numbers swap and the pip pops as the new level
+-- shows (here for the tracks whose Result carries it, on Bag.State for Strength and Speed). A refusal never comes here.
+local function afterBuy(track: string)
+	local r = S.rows[track]
+	S.animNext[track] = true
+	task.delay(1.5, function()
+		S.animNext[track] = nil -- no level change came: nothing to animate
+	end)
+	if r and r.row.Parent then
+		for _, rr in pairs(S.rows) do
+			if rr.row.Parent then
+				updateRow(rr)
+			end
+		end
+		buyFx(r)
+		refreshTail()
+	else
+		updateAll()
+	end
+end
+
 -- Upgrades.Result { track, ok, reason?, level? }
 function Upgrades.onResult(p)
 	if typeof(p) ~= "table" or typeof(p.track) ~= "string" then
@@ -478,13 +700,7 @@ function Upgrades.onResult(p)
 		if typeof(p.level) == "number" and p.track ~= "strength" and p.track ~= "speed" then
 			S.levels[p.track] = p.level
 		end
-		S.flash[p.track] = true
-		if r and r.row.Parent then
-			updateAll()
-			Kit.popScale(r.row, 1.04, 0.08, 0.12)
-			Kit.popScale(r.effect, 1.12, 0.08, 0.14)
-			S.flash[p.track] = nil
-		end
+		afterBuy(p.track)
 	else
 		Toasts.reason(p.reason)
 		if r and r.row.Parent then
@@ -522,12 +738,7 @@ function Upgrades.onBagResult(p)
 	S.pending[track] = nil
 	local r = S.rows[track]
 	if p.ok then
-		S.flash[track] = true
-		if r and r.row.Parent then
-			Kit.popScale(r.row, 1.04, 0.08, 0.12)
-			Kit.popScale(r.effect, 1.12, 0.08, 0.14)
-			S.flash[track] = nil
-		end
+		afterBuy(track)
 	elseif r and r.row.Parent then
 		Kit.shake(r.price.face, 6, 2)
 	end
@@ -543,8 +754,12 @@ end
 -- ---------------------------------------------------------------- start
 
 function Upgrades.build()
-	modal = Hud.modal("Upgrades", { title = N.ui.upgrades.title, width = 600 })
+	modal = Hud.modal("Upgrades", { title = N.ui.upgrades.title, width = SCR.WIDTH })
 	modal.onClose(function()
+		if S.hero then
+			S.hero.release() -- the modal's pulse goes with it (the Huss button's ring takes over)
+			S.hero = nil
+		end
 		S.rows = {}
 		S.list = nil
 	end)
@@ -555,6 +770,7 @@ function Upgrades.start(_ctx)
 		return
 	end
 	Upgrades.build()
+	ScreenFun.start() -- the rarity reveal listens for boss wins from here (idempotent)
 	Hud.onOpen("upgrades", Upgrades.open)
 	local parts = Counters.parts()
 	if parts and typeof(parts.cash) == "number" then

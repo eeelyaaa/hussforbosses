@@ -347,6 +347,8 @@ Net.FAMILIES = {
 		-- c2s. step must equal the current step ('stale'), whose row is doneBy 'client' ('bad'). T12: the Upgrades screen
 		-- was opened and closed or UPGRADES_DWELL_S passed on it (the server checks it saw Upgrades opened); T13: both tiles
 		-- shown; T14: CLAIM (the reward and tutorialDone in ONE write, claim Tutorial).
+		-- step 0 = the client's state request after its handler is connected (the join's State is lost: TUT-FIX); answered
+		-- with a State, no Result.
 		Advance = c2s("{ step: number }", 2, "M5-T-1"),
 		-- c2s. confirmed exactly true (the confirm's second press); current step >= Config.Tutorial.SKIP_FROM ('early');
 		-- marks it done with no reward (the invite welcome gift still comes); the TutorialSkipped custom event.
@@ -415,6 +417,9 @@ Net.FAMILIES = {
 		Settings = c2s("{ music: number?, effects: number?, shake: boolean?, reducedMotion: boolean? } (each optional, at least one; the rest keep their saved value)", 2, "M2-09"),
 		-- s2c to owner: a toast the server decides. kind from Ids.NOTICES; n = the number it shows, if any.
 		Notice = s2c("{ kind: string, n: number? }", "any system"),
+		-- c2s. The Upgrades or Rebirth screen opened (the Upgrade and Rebirth funnels' step 1, G14). screen one of
+		-- Config.Analytics.SCREENS ('upgrades'|'rebirth'); anything else is ignored. Server: Systems/Analytics. (M5 G3 applied)
+		ScreenOpened = c2s("{ screen: string }", 2, "M5-AN-1"),
 	},
 } :: { [string]: { [string]: Spec } }
 

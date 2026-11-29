@@ -93,4 +93,31 @@ Analytics.FIELD_KEYS = { "CustomField01", "CustomField02", "CustomField03" } -- 
 -- Rate (D 9.4): 120 + 20 x CCU calls a minute; a busy player about 16 a minute. The stub counts calls per minute.
 Analytics.RATE = { BASE = 120, PER_CCU = 20 }
 
+-- M5-AN-1 (W3): the sender's limits and the lists the call sites map through. Server only (Systems/Analytics).
+-- Docs limits (analytics-funnels-and-events.md, re-checked 2026-11-29): 3 custom fields, string values; 120 + 20 x CCU calls a
+-- minute; 10 funnels; 100 custom event names; 5 currencies; 20 transaction types and 100 SKUs before "Other".
+Analytics.RATE_PLAYER = { BURST = 40, PER_MIN = 30 } -- a per-player token bucket (a busy player makes about 16 a minute); onboarding steps bypass it
+Analytics.GLOBAL_SHARE = 0.9 -- the server keeps its calls under this share of 120 + 20 x CCU a minute
+Analytics.DEDUPE_CAP = 200 -- remembered (funnel, session, step) keys and once-keys per player
+Analytics.FIELD_MAX_LEN = 32 -- characters of one custom field value (letters, digits, - _ + . only)
+Analytics.TICK_S = 0.5 -- the Trip LeftBase poll and the pad_collect flush check
+Analytics.TRIP_MARGIN = 10 -- studs outside the own plot's edge that count as "left base"
+Analytics.BUCKETS = { { 0, "0" }, { 1, "1" }, { 2, "2-4" }, { 5, "5+" } } -- weeks / rebirth buckets: the first row whose floor is <= n, from the last
+-- Shop product key -> economy SKU (Receipts, Source / IAP). The starter pack's cash is logged by StarterPack (a pass).
+Analytics.PRODUCT_SKU = {
+	product_cash_small = "cash_small", product_cash_medium = "cash_medium", product_cash_large = "cash_large",
+	product_cash_huge = "cash_huge", product_spin_1 = "spin_1", product_spin_3 = "spin_3", product_spin_10 = "spin_10",
+}
+-- Upgrade track -> sink SKU (every track of Config.Training.ORDER)
+Analytics.TRACK_SKU = {
+	strength = "upg_strength", speed = "upg_speed", walk = "upg_walk", carry = "upg_carry", focus = "upg_focus",
+	hearts = "upg_hearts", mult = "upg_mult", cash = "upg_cash", vault = "upg_vault",
+}
+-- Fields in order for the events that carry them outside CUSTOM (CustomField01..): economy SKUs and funnel step 1
+Analytics.ECONOMY_FIELDS = { boss_upgrade = { "tier" } }
+Analytics.FUNNEL_FIELDS = { Shop = { "source" } }
+-- Profile.ScreenOpened (c2s, patch for Net.lua): the screens the server accepts (the Upgrade and Rebirth funnels' "Opened")
+Analytics.SCREENS = { "upgrades", "rebirth" }
+Analytics.PLAYER_ENUM = { Sink = "Sink", Source = "Source" } -- Enum.AnalyticsEconomyFlowType item names
+
 return Analytics

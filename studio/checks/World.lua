@@ -2,8 +2,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- World check (M3 gate rows G5, G6 as amended, with G7's hazard models and G8's bags; W1-A, builder-closeA, 2026-11-28). Edit mode:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/World.lua")
 -- G5: six regions whose bounds equal Config.Zones, six gates, no visible pad square, stud water, the Clouds sky, no Terrain water.
--- G6 (amended, close plan cut 1): per zone 6 props by name from the skin's Dressing.zones.props, all on the shoulder band (none in the roam box) and one
---     landmark of the skin's kind, at least 40 tall.
+-- G6 (M5, builder-wf): the stand-in props are gone; the fill rows below count the shoulder recipes per zone, check the roam box and the throat, the two heroes.
 -- Hazards (G7's models): one tagged model per id 1..6 in its zone's throat, found by the systems' own lookups; Models.hazards names exist.
 -- Bags (G8): six models in ServerStorage.BagModels by the skin's names, the Look on every plot in step with BagTier, the Body proxy, the swap script;
 --     the lookups of Systems/Bag (tag HFB_BagPad) and the plots (Atomic).
@@ -122,30 +121,61 @@ do
 	check("G5 Sky: no moon, no stars, sun shown", s ~= nil and s.MoonAngularSize == Dr.sky.moon and s.StarCount == Dr.sky.stars and s.CelestialBodiesShown)
 end
 
--- ============================================================ G6 (6 props + 1 landmark a zone, by name from the skin)
+-- ============================================================ M5 world fill rows (m5-world-fill.md: 2.2-2.9, 3, 4, 8; builder-wf 2026-11-29)
+-- per zone: counts per recipe (shoulder props by name prefix), nothing with height in the roam area or the hazard throat, the two heroes at least 16
+-- over the wall line, no collision on floor plates / toppers / hangers / niches / bands, no lights, no GUI on a fill part, Neon <= 40, Region <= 1,000.
+local function topOf(p) return p.Position.Y + p.Size.Y / 2 end
 for n = 1, 6 do
 	local R = Zones["Z" .. n].Region
-	local want = Dr.zones.props[n]
-	if Dr.zones.layout ~= "m5" then print("INFO World G6 zone " .. n .. ": the synced Dressing is the M4 one (no zones.layout); props are checked against the builder's own M5 rows only after a sync") ; want = {} end
-	local missing, inside = {}, 0
+	local g = gateZ(n)
 	local box = R.RoamArea
-	for _, pr in ipairs(want) do
-		local nm = ("%s_%s_%d"):format(pr[3], pr[1], pr[2])
-		local lo, hi = R.Props:FindFirstChild(nm .. "_Low"), R.Props:FindFirstChild(nm .. "_High")
-		if not (lo and hi) then table.insert(missing, nm)
-		else
-			for _, p in ipairs({ lo, hi }) do
-				local dx = math.abs(p.Position.X - box.Position.X) - (p.Size.X + box.Size.X) / 2
-				local dz = math.abs(p.Position.Z - box.Position.Z) - (p.Size.Z + box.Size.Z) / 2
-				if dx < 0 and dz < 0 then inside += 1 end
-			end
+	local lm, hb = R.Landmark, R:FindFirstChild("HeroB")
+	local byId, nProps = {}, 0
+	for _, p in ipairs(R.Props:GetChildren()) do
+		local id = p.Name:match("^(%a%d)_")
+		if id then byId[id] = (byId[id] or 0) + 1; nProps += 1 end
+	end
+	local ids = {}
+	for id, c in pairs(byId) do table.insert(ids, id .. "=" .. c) end
+	table.sort(ids)
+	local want = (n == 1) and "windmill" or nil
+	local kindOk = lm:GetAttribute("Kind") == Dr.zones.landmark[n]
+	local tops = { lm = -1e9, hb = -1e9 }
+	for _, p in ipairs(lm:GetChildren()) do if p:IsA("BasePart") then tops.lm = math.max(tops.lm, topOf(p)) end end
+	if hb then for _, p in ipairs(hb:GetChildren()) do if p:IsA("BasePart") then tops.hb = math.max(tops.hb, topOf(p)) end end end
+	check(("fill zone %d: %d shoulder prop parts (%s); hero A %s %g and hero B %s %g, both >= 48 (16 over the 32 wall)"):format(n, nProps, table.concat(ids, " "), tostring(lm:GetAttribute("Kind")), tops.lm, hb and tostring(hb:GetAttribute("Kind")) or "?", tops.hb),
+		kindOk and tops.lm >= 48 and tops.hb >= 48 and nProps >= 60)
+	-- nothing with height in the roam box or the hazard throat, from any fill folder (and the stand-in props are gone)
+	local inRoam, inThroat, collide, lights, guis, neon, sway, swayBad = 0, 0, 0, 0, 0, 0, 0, 0
+	for _, fname in ipairs({ "Props", "Toppers", "Hangers", "Niches", "Bands", "FloorFill", "Landmark", "HeroB" }) do
+		local fo = R:FindFirstChild(fname)
+		for _, p in ipairs(fo and fo:GetDescendants() or {}) do
+			if p:IsA("BasePart") then
+				if topOf(p) > 0.5 then
+					local dx = math.abs(p.Position.X - box.Position.X) - (p.Size.X + box.Size.X) / 2
+					local dz = math.abs(p.Position.Z - box.Position.Z) - (p.Size.Z + box.Size.Z) / 2
+					if dx < -0.01 and dz < -0.01 then inRoam += 1 end
+					if fname ~= "Bands" and math.abs(p.Position.X - CX) - p.Size.X / 2 < 19 and p.Position.Z + p.Size.Z / 2 > g and p.Position.Z - p.Size.Z / 2 < g + REG.THROAT_LEN then inThroat += 1 end
+				end
+				if p.Material == Enum.Material.Neon then neon += 1 end
+				if CollectionService:HasTag(p, "HFB_Sway") then sway += 1; if typeof(p:GetAttribute("Hinge")) ~= "Vector3" or typeof(p:GetAttribute("Axis")) ~= "Vector3" then swayBad += 1 end end
+				if (fname == "Toppers" or fname == "Hangers" or fname == "Niches" or fname == "Bands" or fname == "FloorFill") and (p.CanCollide or p.CanQuery or p.CanTouch) then collide += 1 end
+			elseif p:IsA("Light") then lights += 1
+			elseif p:IsA("GuiBase3d") or p:IsA("LayerCollector") then guis += 1 end
 		end
 	end
-	local lm = R.Landmark
-	local top = -1e9
-	for _, p in ipairs(lm:GetChildren()) do if p:IsA("BasePart") then top = math.max(top, p.Position.Y + p.Size.Y / 2) end end
-	check(("G6 zone %d: %d props by name from the skin (%s), none inside the roam box (a prop may sit on a shifted spot: names carry the wanted u); landmark %s %g tall (>= 40)"):format(n, #want - #missing, table.concat(missing, ","), tostring(lm:GetAttribute("Kind")), top),
-		#missing == 0 and (#want >= 6 or Dr.zones.layout ~= "m5") and inside == 0 and lm:GetAttribute("Kind") == Dr.zones.landmark[n] and top >= 40)
+	local parts = partsOf(R)
+	check(("fill zone %d: none in the roam box (%d), none in the hazard throat (%d), plates / toppers / hangers / niches / bands do not collide (%d), no lights (%d), no GUI (%d), sway parts %d with Hinge + Axis (%d bad), Neon %d <= 40 (spec 2.1; BuildZones trims, M5-G3-a), Region %d <= 1000"):format(n, inRoam, inThroat, collide, lights, guis, sway, swayBad, neon, parts),
+		inRoam == 0 and inThroat == 0 and collide == 0 and lights == 0 and guis == 0 and swayBad == 0 and neon <= 40 and parts <= 1000)
+	local shadowCast = 0
+	for _, p in ipairs(R:GetDescendants()) do if p:IsA("BasePart") and p.CastShadow and p.Transparency < 1 then shadowCast += 1 end end
+	print(("INFO World fill zone %d: %d of %d Region parts cast a shadow"):format(n, shadowCast, parts))
+end
+do
+	local sky = workspace:FindFirstChild("Skyline")
+	local c = 0
+	if sky then c = partsOf(sky) end
+	check(("fill: Skyline model Persistent, %d parts (<= 300)"):format(c), sky ~= nil and sky:IsA("Model") and sky.ModelStreamingMode == Enum.ModelStreamingMode.Persistent and c > 0 and c <= 300)
 end
 
 -- ============================================================ hazards

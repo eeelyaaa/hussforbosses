@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Ids = require(Shared.Ids)
 local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
@@ -63,6 +64,7 @@ local function plan(player: any, key: string): (((any) -> ())?, (() -> ())?)
 			Session.ops.addCash(q, amount, true)
 		end, function()
 			Shop.grant(player, { key = key, ok = true, amount = amount })
+			Analytics.purchased(player, key, amount) -- AN-1: Shop.Purchased + the IAP economy event
 		end
 	end
 	local n = Config.Shop.SPIN_TICKETS[key]
@@ -71,6 +73,7 @@ local function plan(player: any, key: string): (((any) -> ())?, (() -> ())?)
 			q.spinTickets += n
 		end, function()
 			Shop.grant(player, { key = key, ok = true, amount = n })
+			Analytics.purchased(player, key, n) -- AN-1
 		end
 	end
 	return nil

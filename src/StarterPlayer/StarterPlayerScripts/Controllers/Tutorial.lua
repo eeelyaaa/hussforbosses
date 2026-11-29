@@ -48,6 +48,7 @@ local sentFor = 0 -- the last step an Advance went out for (one per step)
 local previewing = false
 local lastLine = ""
 local rewardShownFor = false
+local claimPending = false -- a CLAIM press waits for its Tutorial.Result
 local acc = 0
 
 function Tutorial.state(): any?
@@ -64,6 +65,11 @@ function Tutorial.advance(step: number)
 	if Net then
 		Net.get("Tutorial", "Advance"):FireServer({ step = step })
 	end
+end
+-- the CLAIM press (Ui/Tutorial's button calls it through onClaim): the one Advance whose Result closes the reward card
+function Tutorial.claim()
+	claimPending = true
+	Tutorial.advance(14)
 end
 function Tutorial.skip()
 	if Net then
@@ -561,7 +567,7 @@ function Tutorial.start(ctx)
 		Tutorial.skip()
 	end)
 	Ui.onClaim(function()
-		Tutorial.advance(14)
+		Tutorial.claim()
 	end)
 	Net.get("Tutorial", "State").OnClientEvent:Connect(function(s)
 		if typeof(s) ~= "table" then
@@ -575,6 +581,18 @@ function Tutorial.start(ctx)
 		end
 		refresh(false)
 	end)
+	-- TUT-FIX (2026-11-29): the server's join State goes out when the player connects, long before this handler exists, and is
+	-- lost (measured in a real play session: the client never drew T1). So the client asks: Advance { step = 0 } is the state
+	-- request; again every REQUEST_EVERY_S until a State has arrived (a slow phone, a dropped first answer).
+	task.spawn(function()
+		for _ = 1, Config.Tutorial.REQUEST_TRIES or 10 do
+			if current ~= nil and not previewing then
+				return
+			end
+			Net.get("Tutorial", "Advance"):FireServer({ step = 0 })
+			task.wait(Config.Tutorial.REQUEST_EVERY_S or 2)
+		end
+	end)
 	Net.get("Tutorial", "Result").OnClientEvent:Connect(function(r)
 		if typeof(r) ~= "table" then
 			return
@@ -583,17 +601,20 @@ function Tutorial.start(ctx)
 			current = { step = 0, done = true, skippable = false }
 			refresh(true)
 		elseif r.action == "advance" then
-			if r.ok then
-				if shownStep == 14 or r.step == 14 then
-					Ui.rewardResult(true)
+			-- TUT-FIX: only the CLAIM's own answer closes the reward card. The T13 -> T14 advance answers ok with step = 14 too, and
+			-- it arrives right after the State that drew the card: read as the claim, it closed the card before the player could
+			-- press CLAIM (measured in the live walk: the card gone, the tutorial left on T14 with no CLAIM).
+			if claimPending then
+				claimPending = false
+				Ui.rewardResult(r.ok == true)
+				if r.ok then
 					pcall(function()
 						Hud.open("rewards")
 					end)
+				else
+					sentFor = 0
 				end
-			elseif shownStep == 14 then
-				sentFor = 0
-				Ui.rewardResult(false)
-			else
+			elseif not r.ok then
 				sentFor = 0 -- a refused client step is tried again by the poll
 			end
 		end

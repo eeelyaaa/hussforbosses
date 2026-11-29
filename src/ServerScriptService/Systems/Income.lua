@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
@@ -194,6 +195,7 @@ local function record(player: Player, spotIndex: number, amount: number, now: nu
 		Net.get("Base", "Collected"):FireClient(player, { spotIndex = spotIndex, amount = amount })
 	end
 	if amount > 0 then
+		Analytics.padCollect(player, amount) -- AN-1: pad_collect, summed, one event a minute at most
 		Funnel.mark(player, "FirstCashCollected")
 	end
 end

@@ -20,13 +20,16 @@ local function shopCtl()
 	return require(script.Parent.Parent.Controllers.Shop)
 end
 local Toasts = require(script.Parent.Toasts)
+local ScreenFun = require(script.Parent.ScreenFun)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared.Skin)
 local Ids = require(Shared.Ids)
 local SpinTable = require(Shared.SpinTable)
+local Config = require(Shared.Config)
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 
 local Spin = { AUTO_START = true }
+Spin.reveals = 0 -- result reveals shown (the check reads it)
 local modal = nil
 local shownResult = nil -- the last ok result, until the zone changes or the screen is opened again
 local listedOk = false
@@ -219,6 +222,9 @@ function Spin.onResult(r)
 	end
 	if r.ok == true and r.creatureId then
 		shownResult = r
+		Spin.reveals += 1
+		-- A-2 3.9: every Lucky Spin result is a rarity reveal: the grey square shakes, then the boss slams in on its tier colour
+		ScreenFun.reveal(r.creatureId, { hold = Config.UiScreens.REVEAL.SPIN_HOLD })
 	else
 		shownResult = nil
 		Toasts.reason(r.reason) -- reasons.zone, tickets, restricted are in the skin
