@@ -8,7 +8,7 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 
 ## Set up
 2c. **PUBLISH BLOCKER, G10: 58 assets are owned by your user (28683760), not the group** (found 2026-11-28 by `studio/checks/Assets.lua`): 7 pet textures, 29 pet meshes, and 22 meshes of z2_t5, z3_t3, z4_t5, z5_t3, z6_t5. They load and work in Studio. Two ways to fix, say which: (1) "re-import": the main session re-imports them in Studio with the Importer's creator set to the group, pastes the new ids into `Skins/brickbrawl/Models.lua`, runs `checks/Assets.lua` (expect 2/0), saves. About 20 minutes of Studio time. (2) "leave": keep them under your account (they work; the approval said group-owned, so this is your call). Roblox may not let you move model assets to a group by hand, so re-import is the reliable route. Default: left as is.
-2d. **Read `team/review-m2-m4.md` first.** It lists all 21 decisions waiting on you with the defaults in place.
+2d. **Read `team/review-m5.md` first** (start here, a 20-minute playtest script, and the 28 decisions waiting with defaults). The 21 older ones are in `team/review-m2-m4.md`.
 2a. **Take the 5 steal items off sale** (your feedback F8, NO STEALING; the game no longer uses them). Creator Dashboard, the Huss for Bosses experience, Monetization. Passes **Long Lock**, **Quick Hands**, **Iron Grip**: open each, turn **Item for Sale** off, Save. Developer products **Instant Shield**, **Shield Breaker**: if there is no off-sale switch, rename each to start with `[RETIRED]`. (The team does not do this: retiring items was never in the approved pack.)
 2b. **Pet prices** (F9): the team proposes a Robux price per pet in `requirements/m3-feedback-design.md`. Reply "pet prices ok" or give your own. Until then pets are built with stand-in id 0 (no purchase call); after your yes the main session creates the products and pastes the ids.
 2. Nothing else open. The 19 passes and products, server size 8, Studio computer use and the audio licence yes are done (see Done).
@@ -152,3 +152,17 @@ The Studio importer puts meshes under your user account (ixClassic) even with "H
 
 ## Q-M5-10 First event timing (orchestrator, 2026-11-29; from audits/m5-friction.md)
 In a 15-20 minute first session no event happens (first Titan >= 15 min; Rare Rush every 20 min). TEAM CALL default going in: a new player's server-wide schedule is unchanged, but the FIRST Rare Rush of a server starts 5 minutes after the first player joins, so a first session sees one. Say if you'd rather keep events rarer.
+
+## M5 review (producer, 2026-11-29): `review-m5.md` section 4 has all 28 with defaults; items not listed above
+- **Playtest first:** `review-m5.md` section 1 (HFB_SaveOff + HFB_TutorialReset, clear them before saving the place).
+- **Fight clock (decision 8):** every fight has a 30 s limit (none in the tutorial). Default 30 s. Say a number or "none".
+- **Taps never cost a heart (decision 9):** a landed strike costs one heart; a tap in the red counters. Default as built.
+- **Tutorial length and skip (decision 14):** 14 steps, 89 s scripted, skip from step 5 forfeits the $100. Default as built.
+- **Neon trimmed to 40 a zone (decision 19)** for phones; zone 5 should still read fiery (not seen). Default 40.
+- **Lobby stalls (decision 18, was Q17):** built as decoration only. Default decor; or a working shop door, or remove.
+- **Hit stop / slow-mo / camera pull (Q-FEEL1):** still unanswered, on by default.
+- **Cactus track chevron markers (decision 26):** zone 2's hazard keeps small chevrons. Default kept; "remove" removes.
+- **Tier C sounds (109 extra takes) not uploaded** though you said "upload everything": pitch variation covers them.
+  Say "upload tier C" and the main session does.
+- **Mesh ownership (decision 2)** now covers about 65 ids (the Bag Brute and arrow added); see "Asset ownership finding".
+- Q-M5-1 to Q-M5-10, Q-M5-R1, the six bosses (Q8), commits, group join setting, Titan Hour, review line: as listed above.
