@@ -13,6 +13,9 @@ for t = 1, 6 do
 	local main = C.tier[t]
 	tierFx[t] = { main = main, accent = main:Lerp(WHITE, if t == 6 then 0.65 else 0.45) }
 end
+-- M5-B-2: the Starter (z1_t0, tier 0) has no aura or attack burst of its own; a row so a caller that indexes tierFx by tier (Feel's damage numbers and confetti,
+-- BossFx's strike cubes) never meets nil: the Starter chip's grey (Tokens rarity.starter).
+tierFx[0] = { main = C.rarity.starter, accent = C.rarity.starter:Lerp(WHITE, 0.45) }
 
 return {
 	stars = {},

@@ -53,13 +53,13 @@ local SIDE_PAD = 16 -- design px from the left edge (plus the top bar's own left
 local HUSS_FROM_BOTTOM = 142
 local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = U.jumpPx, U.jumpMarginPx, U.jumpGapPx -- the kit draws the jump button 80 px across, 22 px from the right edge
 
-Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", sell = "sell", event = "event" }
-local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pet_cash", rebirth = "rebirth", settings = "settings", bag = "bagPanel", sell = "cash" } -- pets: the Penny Pig portrait (review F4; the dog icon is rejected: the game has no dog). Id 0 until uploaded: the face then shows the label only
+Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", event = "event" }
+local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pet_cash", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash" } -- pets: the Penny Pig portrait (review F4; the dog icon is rejected: the game has no dog). Id 0 until uploaded: the face then shows the label only
 -- M3 look review F1 (art-director, 2026-11-28): the kit's slots are WHITE stud buttons; the icon carries the colour. Pink is a rarity
 -- tier colour and orange means warning or can't-undo (both on the style guide's Never list for buttons), plate blue is for headers and
 -- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
 -- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
-local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", sell = "cashGreen" }
+local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen" }
 local function slotColour(name: string?): Color3
 	if name == "tierMythic" then
 		return C.tier[6]
@@ -713,6 +713,10 @@ function Hud.build(playerGui: Instance, override)
 	end)
 	Hud.tile("pets", N.ui.tiles.pets, 1.6, function()
 		Hud.open("pets")
+	end)
+	-- M5 RU-1 (D 10): the Rewards tile takes the BAG tile's slot (order 4); BagPanel's own tile goes with UF-2
+	Hud.tile("rewards", N.ui.tiles.rewards, 4.5, function()
+		Hud.open("rewards")
 	end)
 	staggerOpen, tileEnterIdx = true, 0
 	task.delay(2, function()

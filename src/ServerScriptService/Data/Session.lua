@@ -716,6 +716,17 @@ local function retryInBackground(S: Sess)
 	end)
 end
 
+-- M5 G2: Studio only. Workspace.HFB_AgentGuard = unix expiry, armed by the DevSync loader on every studio/checks/ run
+-- and by GateRun (cleared at the end of an agent's run with the other HFB_ attributes). While it is armed a join never
+-- loads the REAL store (STORE_BASE "Players"); a check store (GateStandIn, PlayersCheck) is unaffected.
+function Session.agentGuarded(): boolean
+	if not RunService:IsStudio() or Config.Data.STORE_BASE ~= "Players" then
+		return false
+	end
+	local g = TestHooks.get("AgentGuard")
+	return type(g) == "number" and g > os.time()
+end
+
 -- Loads (or makes) the session for a player or stand-in. Yields.
 local function join(player: any, standIn: boolean)
 	if sessions[player] then
@@ -742,6 +753,11 @@ local function join(player: any, standIn: boolean)
 	local status, rec = "off", nil
 	if TestHooks.get("SaveOff") == true then
 		status = "off"
+	elseif Session.agentGuarded() then
+		-- M5 G2 (the manager's profile guard): an agent's check ran in the last 30 min, so this play session is an
+		-- agent's: the real Players store is never read or written (temp profile). The manager's own play has no guard.
+		status = "off"
+		print(("[HFB] Session: %d agent guard on: temp profile, the %s store is not read or written"):format(userId, Store.storeName()))
 	else
 		-- Studio only: a play session's first load takes a lock left by an earlier play session on this machine
 		-- (a stopped test that never released it); checks set STUDIO_TAKE_LOCK_ON_JOIN = false to test real locks.

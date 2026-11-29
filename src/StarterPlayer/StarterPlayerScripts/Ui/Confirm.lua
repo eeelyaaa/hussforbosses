@@ -84,9 +84,9 @@ local function open(kind: string, info)
 		local nm = Kit.Text(pic, { name = "BossName", text = vals.boss, size = TY.name, color = C.ink, plain = true, position = UDim2.fromOffset(6, 8), sizeU = UDim2.new(1, -12, 0, 70) })
 		nm.TextWrapped = true
 		nm.ZIndex = 4
-		local chip = Kit.Plate(pic, { name = "TierChip", fill = C.tier[tier or 1], size = UDim2.new(1, -4, 0, U.tierChipH), position = UDim2.new(0, 2, 1, -(U.tierChipH + 8)), quiet = true, outline = U.wellOutlinePx }) -- UI look pass: 12 px wider so LEGENDARY fits at the 640x300 floor size
+		local chip = Kit.Plate(pic, { name = "TierChip", fill = if tier == 0 then C.rarity.starter else C.tier[tier or 1], size = UDim2.new(1, -4, 0, U.tierChipH), position = UDim2.new(0, 2, 1, -(U.tierChipH + 8)), quiet = true, outline = U.wellOutlinePx }) -- UI look pass: 12 px wider so LEGENDARY fits at the 640x300 floor size
 		chip.ZIndex = 4
-		local ct = Kit.Text(chip, { name = "Text", text = string.upper(N.tiers[tier or 1]), size = TY.small, color = C.ink, plain = true })
+		local ct = Kit.Text(chip, { name = "Text", text = string.upper(if tier == 0 then N.rarity.starter else N.tiers[tier or 1]), size = TY.small, color = C.ink, plain = true })
 		ct.ZIndex = 5
 		local y = 0
 		if bought then

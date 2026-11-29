@@ -92,6 +92,7 @@ Net.FAMILIES = {
 		Huss = c2s("{ seq: number, phase: 'down'|'up', at: number, context: ('bag'|'fight')?, auto: boolean?, takeover: boolean? }", 8, "M3-03 handles, M3-04 sends"),
 		-- s2c to owner, answering every accepted or refused 'down'. startAt = the server's hold start (server time;
 		-- later than the press when it came during the busy time); zone in seconds (Config.Punch.zone's table).
+		-- M5 G2 (M5-T-1 P4): reason also 'tutorial' (an Auto Punch down while the tutorial runs)
 		Hold = s2c("{ seq: number, accepted: boolean, reason: string?, startAt: number?, zone: { T: number, w3: number, w2: number, barEnd: number, centre: number }? }", "M3-03 sends, M3-04/M3-05 read"),
 		-- Punch.Result M3 payload (same remote; M3-03 sends after each 'up' or a server-resolved hold):
 		--   { seq, accepted, reason?, context, grade: 'one'|'two'|'three', how: 'tap'|'early'|'late'|'over'|'zone',
@@ -340,7 +341,9 @@ Net.FAMILIES = {
 		-- goal; sub = a sub-line key inside the step ('counterRetry', 'carryHazard', 'carryDropped', 'winLost',
 		-- 'upgradesStrength', 'rebirthTile', 'holdNice'); target = a server-known target (a roamer id for T5/T6, a spot
 		-- index for T8/T9, a boss uid for T11).
-		State = s2c("{ step: number, done: boolean, skippable: boolean, goal: number?, sub: string?, target: { roamerId: string?, spotIndex: number?, uid: string? }? }", "M5-T-1"),
+		-- M5 G2 (M5-T-1 P4): line = the Names.ui.tutorial key to show (the sub if set, else the row's line); ones = one-huss
+		-- bag releases so far in T3 (the client's ghost every HOLD.GHOST_EVERY).
+		State = s2c("{ step: number, done: boolean, skippable: boolean, goal: number?, sub: string?, line: string?, ones: number?, target: { roamerId: string?, spotIndex: number?, uid: string? }? }", "M5-T-1"),
 		-- c2s. step must equal the current step ('stale'), whose row is doneBy 'client' ('bad'). T12: the Upgrades screen
 		-- was opened and closed or UPGRADES_DWELL_S passed on it (the server checks it saw Upgrades opened); T13: both tiles
 		-- shown; T14: CLAIM (the reward and tutorialDone in ONE write, claim Tutorial).

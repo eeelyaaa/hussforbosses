@@ -280,12 +280,17 @@ function Lib.stagger(hit, o)
 	local b = peak.Body
 	if b then
 		local bp, br = b.p or { 0, 0, 0 }, b.r or { 0, 0, 0 }
-		mid.Body = { p = { bp[1], bp[2], bp[3] * 1.25 }, r = { br[1], br[2], br[3] - 2 }, s = { 1.06, 0.94, 1.06 } }
-		hold.Body = { p = { bp[1], bp[2], bp[3] * 1.5 }, r = { br[1], br[2], br[3] + 2 }, s = { 1.04, 0.96, 1.04 } }
+		-- o.holdLift (M5 W1-FIX, G1 FightBackFx z3_t3): raise the reeling body this fraction of H, for a body type whose tilt
+		-- and squash put a corner into the pad (the swayer: 0.27 studs at H 6.8)
+		local lift = o.holdLift or 0
+		mid.Body = { p = { bp[1], bp[2] + lift, bp[3] * 1.25 }, r = { br[1], br[2], br[3] - 2 }, s = { 1.06, 0.94, 1.06 } }
+		hold.Body = { p = { bp[1], bp[2] + lift, bp[3] * 1.5 }, r = { br[1], br[2], br[3] + 2 }, s = { 1.04, 0.96, 1.04 } }
 	end
 	table.insert(keys, Lib.K((peakT + holdT) * 0.5, "Sine", mid))
 	table.insert(keys, Lib.K(holdT, "Sine", hold))
-	table.insert(keys, Lib.K(endT, "Back", out))
+	-- o.outEase (M5 W1-FIX, G1 FightBackFx z3_t3): the recovery's ease; "Back" overshoots past rest, which sank the swayer's
+	-- tilted body 0.21-0.27 studs into the pad on the way back up
+	table.insert(keys, Lib.K(endT, o.outEase or "Back", out))
 	return { length = endT, flashAt = 0, reel = true, keys = Lib.sorted(keys) }
 end
 

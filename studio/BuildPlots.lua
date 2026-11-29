@@ -303,7 +303,18 @@ check("tags: HFB_Spot x136, HFB_CashPad x136, HFB_BagPad x8, HFB_PlotEntrance x8
 	and tagged("HFB_Crate") == 8 and tagged("HFB_NameBoard") == 8 and tagged("HFB_SpotsFullSign") == 8,
 	("spots %d pads %d bagpads %d"):format(tagged("HFB_Spot"), tagged("HFB_CashPad"), tagged("HFB_BagPad")))
 check("no retired base-defence tags anywhere", tagged("HFB_LockPad") == 0 and tagged("HFB_LockBoard") == 0) -- asserts the retired tags are gone
-check("blockers: 40 fence blockers + 15 hub blockers tagged HFB_Blocker", tagged("HFB_Blocker") == 55 and totalBlockers == 40, ("%d tagged, %d in plots"):format(tagged("HFB_Blocker"), totalBlockers))
+-- M5 G2: count only the hub's and the plots' blockers (the M5 zone rebuild tags its own under Workspace.Zones)
+local function taggedIn(tag, ...)
+	local n = 0
+	for _, b in ipairs(CollectionService:GetTagged(tag)) do
+		for _, root in ipairs({ ... }) do
+			if root and b:IsDescendantOf(root) then n += 1 break end
+		end
+	end
+	return n
+end
+local hubPlotBlockers = taggedIn("HFB_Blocker", workspace:FindFirstChild("Hub"), workspace:FindFirstChild("Plots"))
+check("blockers: 40 fence blockers + 15 hub blockers tagged HFB_Blocker (hub and plots)", hubPlotBlockers == 55 and totalBlockers == 40, ("%d tagged in hub + plots (%d in all), %d in plots"):format(hubPlotBlockers, tagged("HFB_Blocker"), totalBlockers))
 -- bag pad positions of the spec (plot 1: X 85..93, Z 179..187); each plot's bag pad one template turn from the others
 do
 	local bp = workspace.Plots.Plot1.BagPad

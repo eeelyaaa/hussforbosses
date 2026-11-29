@@ -295,6 +295,7 @@ local function buy(player: Player, which: string)
 	if which == "strengthLevel" then
 		Funnel.mark(player, "FirstStrengthBought")
 	end
+	Funnel.mark(player, "FirstTrackUpgradeBought") -- M5 G2 (M5-T-1 P3)
 	Bag.result(player, action, true, nil, level + 1)
 	Bag.sendState(player)
 end

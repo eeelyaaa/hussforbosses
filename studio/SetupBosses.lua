@@ -2,7 +2,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- SetupBosses (M1-12 frog, extended M2-25): builds every boss that has imported meshes into Boss_<id> on its zone's Fixed pad.
 --   z1_t1 Chomp Frog (squat stomper: Body Head Sig FistL FistR), z2_t2 Snap Scorpion and z5_t5 Ember Drake (tailed striker: Body Head FistL FistR
 --   TailA TailB), z3_t3 Bit Shark (rearing swayer: Body Upper Head FistL FistR), z4_t4 Frost Byte and z6_t6 Star Golem (biped bruiser: Body Head FistL
---   FistR, + Sig on the golem). Each group list is checked against the keys of studio/data/<id>.groups.lua (a copy of assets-src/models/<id>.groups.json;
+--   FistR, + Sig on the golem), z1_t0 Bag Brute (M5-B-2: the punching-bag boss, a swayer with a chain stub: Body Upper Head Sig FistL FistR). Each group list is checked against the keys of studio/data/<id>.groups.lua (a copy of assets-src/models/<id>.groups.json;
 --   refresh with `python tools/sync_group_data.py`).
 --   * Source: BossScratch.<id>_atlas (the main session's import). Only z1_t1 falls back to part-built stand-ins; an M2 boss with no import FAILs.
 --   * Pivots come from the groups data at run time; none is written here. Model pivot = the middle of the feet = the Body pivot horizontally, the lowest
@@ -27,6 +27,9 @@ local BOSSES = { -- id, zone, body type, tier height H, groups (Body is the root
 	{ id = "z4_t4", zone = 4, bt = 1, H = 8.3,  groups = { "Body", "Head", "FistL", "FistR" } },
 	{ id = "z5_t5", zone = 5, bt = 3, H = 10.9, groups = { "Body", "Head", "FistL", "FistR", "TailA", "TailB" } },
 	{ id = "z6_t6", zone = 6, bt = 1, H = 14,   groups = { "Body", "Head", "FistL", "FistR", "Sig" } },
+	-- M5-B-2 (G8): the punching-bag boss, zone 1's second anchor. Same Fixed pad (and BossAnchor) as the Chomp Frog: the pad is only the template's
+	-- home (retired, never drawn), models are told apart by name and CreatureId. Sig rides Head, Head and the fists ride Upper (Moves/_geo z1_t0).
+	{ id = "z1_t0", zone = 1, bt = 5, H = 4.05, groups = { "Body", "Upper", "Head", "Sig", "FistL", "FistR" } },
 }
 local fails = 0
 local LOG = {} -- also left in ServerStorage attribute SetupBossesLog (the console buffer truncates a run this long); read it, then clear it
@@ -36,12 +39,12 @@ local function check(label, ok, extra)
 	if not ok then fails += 1 end
 end
 
-local skinTex = {}
+local skinTex, skinGroups = {}, {}
 do
 	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
 	local ok, M = pcall(function() return require(mod) end)
 	if ok and type(M) == "table" then
-		for id, c in pairs(M.creatures) do skinTex[id] = c.textureId end
+		for id, c in pairs(M.creatures) do skinTex[id] = c.textureId; skinGroups[id] = c.groups end
 	else
 		say("SetupBosses: INFO Skins/brickbrawl/Models not loadable (sync src/ first); using the importer's textures")
 	end
@@ -84,7 +87,7 @@ local function setup(B)
 	end
 	if not src and ID == "z1_t1" then
 		for _, d in ipairs(scratch:GetChildren()) do
-			if (d:IsA("Model") or d:IsA("Folder")) and hasAll(d) and d:GetAttribute("StandIn") ~= true and d.Name ~= "gloves_atlas" and not d.Name:match("^z[2-6]_") then src = d break end
+			if (d:IsA("Model") or d:IsA("Folder")) and hasAll(d) and d:GetAttribute("StandIn") ~= true and d.Name ~= "gloves_atlas" and not d.Name:match("^z[2-6]_") and not d.Name:match("^z1_t0") then src = d break end
 		end
 	end
 	if not src and ID == "z1_t1" then
@@ -204,6 +207,21 @@ local function setup(B)
 	for _, g in ipairs(GROUPS) do
 		local p = parts[g]
 		if p:IsA("MeshPart") then say(("SetupBosses: MESHID %s%s %s"):format(tag, g, p.MeshId)) end
+	end
+	-- M5-B-2: the bag boss is wired to its own import (the Skins Models row = the scratch meshes), white, textured, not a stand-in
+	if ID == "z1_t0" then
+		local wired, white, tex = true, true, true
+		for _, g in ipairs(GROUPS) do
+			local p = parts[g]
+			local want = skinGroups[ID] and skinGroups[ID][g]
+			if not (p:IsA("MeshPart") and want and p.MeshId:find(tostring(want), 1, true)) then wired = false end
+			if p:IsA("MeshPart") and (p.Color ~= Color3.new(1, 1, 1) or p.Reflectance ~= 0) then white = false end
+			if p:IsA("MeshPart") and skinTex[ID] and not p.TextureID:find(tostring(skinTex[ID]), 1, true) then tex = false end
+		end
+		check(tag .. "every group's MeshId is the Skins Models row's (the import is the wired one)", wired)
+		check(tag .. "MeshParts are Color white (the importer grey is gone), Reflectance 0", white)
+		check(tag .. "TextureID is the Models row's atlas", tex)
+		check(tag .. "H attribute 4.05 = Models heightStuds", model:GetAttribute("H") == 4.05)
 	end
 end
 

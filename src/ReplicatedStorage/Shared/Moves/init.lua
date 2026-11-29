@@ -150,7 +150,9 @@ local function deriveWindup(mv)
 	table.sort(keys, function(a, c)
 		return a.t < c.t
 	end)
-	return { length = wt, final = "hold", strike = mv.strike, windupOf = true, keys = keys }
+	-- M5 G2 (M5-B-2 1.4 s row): an attack with windupStill pauses the base loop under its held wind-up (the Bag Brute's guard
+	-- swings the hook and gloves, which moved joints under the "held" pose)
+	return { length = wt, final = "hold", strike = mv.strike, windupOf = true, suppressBase = mv.windupStill == true or nil, keys = keys }
 end
 
 local function deriveStrike(mv)

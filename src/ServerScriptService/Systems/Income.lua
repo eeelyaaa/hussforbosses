@@ -72,6 +72,13 @@ function Income.mult(player: Player?, p: any?): number
 	return Income.rebirthMult(n) * (if player ~= nil then Boosts.get(player, "income") else 1)
 end
 
+-- M5 G2 (M5-R-1 P2/P3): the same without the timed boosts (daily/group 2x Cash): offline summaries and cash packs ignore them.
+function Income.multNoTimed(player: Player?, p: any?): number
+	local prof = p or (player and Session.get(player))
+	local n = if prof and typeof(prof.rebirths) == "number" then prof.rebirths else 0
+	return Income.rebirthMult(n) * (if player ~= nil then Boosts.get(player, "income", { without = "timed" }) else 1)
+end
+
 -- Is this boss on its owner's head (picked up)? Reads the profile's runtime carry.
 local function carried(p: any, boss: any): boolean
 	local c = p and p.carry

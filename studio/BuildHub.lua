@@ -258,6 +258,125 @@ end
 for i = 0, 8 do -- lintel Y 12..16 across the 36-wide opening in 4-wide segments, NO header above it (the notch is open to the sky)
 	mk(Gate, "Lintel_" .. i, GATE_X0 + 4 * i, 234, GATE_X0 + 4 * i + 4, 236, 12, 4, (i % 2 == 0) and Z1.floorB or Z1.floorA)
 end
+-- M5 G2 (scripter-g2): the scenery, the fallback spawn and the wall/terrace checks restored from 612b32e (the W1 sign-board
+-- removal had deleted them with it; BuildHub errored at the spawn check)
+-- ============ Scenery: terrace trees and bushes, floor flowers and bushes, mirrored about X 206 ============
+local Scenery = folder(Hub, "Scenery")
+local cornerL = folder(Scenery, "BackCornerLeft")
+local cornerR = folder(Scenery, "BackCornerRight")
+local frontL = folder(Scenery, "FrontLeft")
+local frontR = folder(Scenery, "FrontRight")
+local function box(parent, mirror, name, x, z, w, d, y0, h, col)
+	if mirror then x = X1 - x - w end
+	return mk(parent, name, x, z, x + w, z + d, y0, h, col)
+end
+local TIER_TOP = { 8, 20, 30 }
+local TRUNK = { { 4, 0, 0 }, { 4, 0, 0 }, { 3, 1, 0 }, { 3, 1, 0 }, { 2, 2, 1 }, { 2, 2, 1 } }
+local function tree(parent, mirror, id, cx, cz, yb)
+	local tx, tz = cx - 2, cz - 2
+	for i, t in ipairs(TRUNK) do
+		box(parent, mirror, ("Tree%d_Trunk%d"):format(id, i), tx + t[2], tz + t[3], t[1], t[1], yb + i - 1, 1, C.dirt)
+	end
+	box(parent, mirror, ("Tree%d_Canopy1"):format(id), cx - 4, cz - 5, 10, 10, yb + 6, 1, C.zone1.foliage)
+	box(parent, mirror, ("Tree%d_Canopy2"):format(id), cx - 2, cz - 4, 8, 8, yb + 7, 1, C.zone1.ground2)
+	box(parent, mirror, ("Tree%d_Canopy3"):format(id), cx - 1, cz - 2, 6, 6, yb + 8, 1, C.zone1.foliage)
+end
+local function bush(parent, mirror, id, x, z, yb)
+	box(parent, mirror, ("Bush%d_Low"):format(id), x, z, 4, 4, yb, 1, C.zone1.foliage)
+	box(parent, mirror, ("Bush%d_High"):format(id), x, z + 1, 4, 2, yb + 1, 1, C.zone1.ground2)
+end
+local function bushPair(parent, mirror, id, x, z, yb)
+	bush(parent, mirror, id * 2 - 1, x, z, yb)
+	bush(parent, mirror, id * 2, x + 5, z + 2, yb)
+end
+local function flowers(parent, mirror, id, x, z)
+	for i, o in ipairs({ { 0, 0 }, { 2, 1 }, { 1, 3 } }) do
+		box(parent, mirror, ("Flower%d_%d"):format(id, i), x + o[1], z + o[2], 1, 1, 0, 1, (i == 2) and C.kerbWhite or C.zone1.accent)
+	end
+end
+for _, mirror in ipairs({ false, true }) do
+	local cp, fp = mirror and cornerR or cornerL, mirror and frontR or frontL
+	for i, t in ipairs(D.cornerTrees) do tree(cp, mirror, i, t[1], t[2], TIER_TOP[t[3]]) end
+	for i, t in ipairs(D.cornerBushes) do bushPair(cp, mirror, i, t[1], t[2], TIER_TOP[t[3]]) end
+	for i, t in ipairs(D.cornerFlowers) do flowers(cp, mirror, i, t[1], t[2]) end
+	for i, t in ipairs(D.frontBushes) do bushPair(fp, mirror, i, t[1], t[2], 0) end
+	for i, t in ipairs(D.frontFlowers) do flowers(fp, mirror, i, t[1], t[2]) end
+end
+
+-- ============ Fallback spawn: the yard centre (206, 160), used only before a plot is given ============
+local sl = workspace:FindFirstChildOfClass("SpawnLocation")
+if not sl then
+	sl = Instance.new("SpawnLocation")
+	sl.Name = "SpawnLocation"
+	sl.Anchored = true
+	sl.Parent = workspace
+end
+sl.Size = Vector3.new(6, 1, 6)
+sl.Position = Vector3.new(206, 0.7, 160)
+sl.Neutral = true
+sl.Duration = 0
+sl.Transparency = 1
+sl.CanCollide = false
+sl.CanQuery = false
+sl.CanTouch = true
+for _, c in ipairs(sl:GetChildren()) do if c:IsA("Decal") then c:Destroy() end end
+sl:SetAttribute("Fallback", true)
+
+-- ============ checks ============
+-- the highest and lowest points of a wall's merlons / body
+local function maxTop(model, prefix)
+	local m = -1e9
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") and p.Name:find(prefix, 1, true) then m = math.max(m, top(p)) end
+	end
+	return m
+end
+check("inside the walls 412 x 216 (X 0..412, Z 18..234)",
+	near(xmax(Left.Body_1), 0) and near(xmin(Right.Body_1), 412) and near(zmax(Back.Body_1), 18) and near(zmin(FW.FL_Body_1), 234),
+	("X %g..%g, Z %g..%g"):format(xmax(Left.Body_1), xmin(Right.Body_1), zmax(Back.Body_1), zmin(FW.FL_Body_1)))
+check("walls 2 thick, bodies Y -1..26, shade band 26..34, cap 34..37, merlons 37..40",
+	near(Back.Body_1.Size.Z, 2) and near(Left.Body_1.Size.X, 2) and near(FW.FL_Body_1.Size.Z, 2) and near(top(Back.Body_1), 26)
+	and near(bottom(Back.Body_1), -1) and near(bottom(Back.Band_2), 26) and near(top(Back.Band_2), 34) and near(top(Back.Cap_3), 37)
+	and near(maxTop(Back, "Merlon"), H) and near(maxTop(Left, "Merlon"), H) and near(maxTop(Right, "Merlon"), H) and near(maxTop(FW, "Merlon"), H),
+	("merlon tops back %g left %g right %g front %g"):format(maxTop(Back, "Merlon"), maxTop(Left, "Merlon"), maxTop(Right, "Merlon"), maxTop(FW, "Merlon")))
+do
+	local cells, proud, pilasters, drips, bodyColA, cellColB = 0, 0, 0, 0, 0, 0
+	local badCell = {}
+	for _, w in ipairs({ Back, Left, Right, FW }) do
+		for _, p in ipairs(w:GetChildren()) do
+			if p.Name:find("Cell_", 1, true) then
+				cells += 1
+				cellColB += ((p.Color.R - Z1.wallB.R) ^ 2 + (p.Color.G - Z1.wallB.G) ^ 2 + (p.Color.B - Z1.wallB.B) ^ 2 < 1e-4) and 1 or 0 -- a Part stores 8-bit colour
+				-- grid: the along-edges sit on multiples of 8 (or the run's ends); the along size is at most 8
+				local along = (w == Back or w == FW) and p.Size.X or p.Size.Z
+				if along > 8 + 1e-3 then table.insert(badCell, p.Name) end
+			elseif p.Name:find("Pilaster_", 1, true) then pilasters += 1
+			elseif p.Name:find("Drip_", 1, true) then drips += 1 end
+		end
+	end
+	check(("wall pattern: %d block cells (all wallB, none over 8 wide), %d drips, %d pilasters"):format(cells, drips, pilasters),
+		cells > 100 and #badCell == 0 and cellColB == cells and drips > 100 and pilasters >= 8, table.concat(badCell, ","))
+end
+do
+	local nT, ok = 0, true
+	local want = { 8, 20, 30, 38 }
+	for _, side in ipairs({ "L", "R" }) do
+		for i = 1, 4 do
+			local s = Terr:FindFirstChild(("%s_T%d_Slab"):format(side, i))
+			nT += 1
+			if not (s and near(top(s), want[i])) then ok = false end
+		end
+	end
+	check("8 terrace tiers (tops 8 / 20 / 30 / 38, both corners)", ok and nT == 8)
+	local okS = true
+	for _, side in ipairs({ "L", "R" }) do
+		for i, h in ipairs({ 8, 16, 24 }) do
+			local s = Stacks:FindFirstChild(("%s_S%d_Slab"):format(side, i))
+			if not (s and near(top(s), h)) then okS = false end
+		end
+	end
+	check("6 front-wall step-stack tiers (tops 8 / 16 / 24, both sides)", okS)
+end
 -- (M5 G5: no sign plate and no SignGui on the lintel; the zone pop-up replaces the board)
 check("gate opening 36 wide at X 188..224 between 8 x 8 towers 48 tall (+2 merlons), notch open (no Header)",
 	near(xmax(Gate.TowerLeft_0), 188) and near(xmin(Gate.TowerRight_0), 224) and near(Gate.TowerLeft_0.Size.X, 8) and near(Gate.TowerLeft_0.Size.Z, 8)

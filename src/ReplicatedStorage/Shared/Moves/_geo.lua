@@ -38,7 +38,11 @@ Geo.creatures = {
 	-- estimated from the mesh box (3.78 x 4.05 x 2.70: half the depth behind the feet); M5-B-2 measures them when it writes the defeat.
 	z1_t0 = {
 		Upper = { 0, 0.1333, 0 }, Head = { 0, 0.5333, 0.0667 }, FistL = { -0.2667, 0.3333, -0.1333 },
-		FistR = { 0.2667, 0.3333, -0.1333 }, Sig = { 0, 0.8667, 0 }, lie = 0.36, back = 0.333,
+		FistR = { 0.2667, 0.3333, -0.1333 }, Sig = { 0, 0.8667, 0 }, lie = 0.28, back = 0.34,
+		-- M5-B-2 MEASURED on the imported meshes. lie: the defeat's 85 degree flop puts the rear (1.08 studs = 0.267 H behind the feet) 0.266 H under the
+		-- pad, so lie = 0.266 + 0.01 = 0.28 (the flop is keyed in steps in sig/z1_t0.lua: the rear's depth is sin of the angle, not linear). back feeds
+		-- the 12 degree hit's lift (back x sin 12 = 0.07 H): the mesh reaches only 0.267 H behind the feet, but the hit widens the base 1.1 and the stagger
+		-- holds 14 degrees, so 0.34 (play mode: hitBig +0.00 studs at the peak, staggered -0.06 studs = 0.015 H, checks/BagBoss.lua).
 	},
 }
 

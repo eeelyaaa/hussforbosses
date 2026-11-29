@@ -109,8 +109,25 @@ GATE_DATA = {
 		{ est = 30, id = "FightBackFx/z1z2", module = "FightBackFx", globals = { FB_ONLY = { "z1_t1", "z2_t2" } } },
 		{ est = 30, id = "FightBackFx/z3z4", module = "FightBackFx", globals = { FB_ONLY = { "z3_t3", "z4_t4" } } },
 		{ est = 30, id = "FightBackFx/z5z6", module = "FightBackFx", globals = { FB_ONLY = { "z5_t5", "z6_t6" } } },
+		{ est = 30, id = "FightBackFx/z1t0", module = "FightBackFx", globals = { FB_ONLY = { "z1_t0" } } }, -- M5 G2: the Bag Brute (B-2)
 		{ est = 480, fresh = true, id = "Fairness/four", module = "Fairness", arg = { fightAttack = true, attacks = 5, conds = "redline:0:60:0,redline:0:15:0,redline:0:15:250,react:300:15:250" } },
+		-- W1-FIX: RESOLVE_S 0.45 re-measured at 60 / 30 / 15 fps, each without and with SendLag 200/300, and the reacting player
+		{ est = 840, fresh = true, id = "Fairness/w1", module = "Fairness", arg = { fightAttack = true, attacks = 5, conds = "redline:0:60:0,redline:0:30:0,redline:0:15:0,redline:0:60:250,redline:0:30:250,redline:0:15:250,react:300:15:250" } },
 		{ est = 120, fresh = true, id = "E2EM5/all", module = "E2EM5", arg = { fightAttack = true } },
+		-- M5 G2 (scripter-g2, 2026-11-29): wave 2 (M5-R-1 patch P1, M5-T-1 rows). Tutorial b -> c -> d share one tutorial run (one session)
+		{ est = 12, id = "Rewards/a", module = "Rewards", arg = { phase = "a" } },
+		{ est = 8, id = "Rewards/b", module = "Rewards", arg = { phase = "b" } },
+		{ est = 15, id = "Rewards/c", module = "Rewards", arg = { phase = "c" } },
+		{ est = 22, id = "Rewards/d", module = "Rewards", arg = { phase = "d" } },
+		{ est = 4, id = "Rewards/e", module = "Rewards", arg = { phase = "e" } },
+		{ est = 15, id = "Tutorial/a", module = "Tutorial", arg = { phase = "a" } },
+		{ est = 20, fresh = true, id = "Tutorial/b", module = "Tutorial", arg = { phase = "b" } },
+		{ est = 30, id = "Tutorial/c", module = "Tutorial", arg = { phase = "c" } },
+		{ est = 40, id = "Tutorial/d", module = "Tutorial", arg = { phase = "d" } },
+		{ est = 25, fresh = true, id = "Tutorial/e", module = "Tutorial", arg = { phase = "e" } },
+		{ est = 45, fresh = true, id = "Tutorial/f", module = "Tutorial", arg = { phase = "f" } },
+		{ est = 45, fresh = true, id = "Tutorial/g", module = "Tutorial", arg = { phase = "g" } },
+		{ est = 30, fresh = true, id = "Tutorial/h", module = "Tutorial", arg = { phase = "h" } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {
@@ -153,6 +170,11 @@ GATE_DATA = {
 		{ id = "edit:UiFun", file = "checks/UiFun.lua" },
 		{ id = "edit:AudioM5", file = "checks/AudioM5.lua" },
 		{ id = "edit:TextFit", file = "checks/TextFit.lua" },
+		-- M5 G2: the wave-2 edit-mode checks
+		{ id = "edit:ScreensRewards", file = "checks/ScreensRewards.lua" },
+		{ id = "edit:ScreensZoneCard", file = "checks/ScreensZoneCard.lua" },
+		{ id = "edit:ScreensTutorial", file = "checks/ScreensTutorial.lua" },
+		{ id = "edit:BagBoss", file = "checks/BagBoss.lua" },
 	},
 	ROWS = {
 		{ id = "S1", text = "System 1: untimed, Good, Perfect, Miss values; windows; rate (P3)", needs = { "Punch2/a", "Punch2/b" } },
@@ -173,7 +195,7 @@ GATE_DATA = {
 			unverified = "a real purchase dialog and the web buyer in a published game" },
 		{ id = "S19", text = "Rebirth: reset and kept lists exact, buyer's bosses back lowest first, bought-cash rule, zones beaten survive", needs = { "Rebirth/a", "Rebirth/b" } },
 		{ id = "S20", text = "Bought mark: only Spin and Starter Pack set it; no remote writes it or boughtCash", needs = { "Rebirth/c", "edit:BoughtScan", "Robux/a" } },
-		{ id = "S21", text = "First session: fresh profile, 12 events once in order, arrow gone, offer once", needs = { "FirstSession/all" } },
+		{ id = "S21", text = "First session: funnel names once, 19 onboarding steps once, enrolled only", needs = { "FirstSession/all" } },
 		{ id = "S22", text = "Six bosses: groups and pivots named exactly; one set of offsets per body type; triangle counts", needs = { "MovesM2Real/z4z6", "MovesM2Real/z2", "MovesM2Real/z5", "MovesM2Real/z3", "FrogMoves/-" } },
 		{ id = "S23", text = "Skin check, all three parts (3: a save under brickbrawl loads under stub); stub CoreLoop re-run", needs = { "edit:CheckSkin", "scan:check_skin", "SkinCheck3/save", "SkinCheck3/load", "CoreLoop/a stub", "CoreLoop/b stub" } },
 		{ id = "S24", text = "P1 label scan; P7 stud distance; P3 and P4 checks", needs = { "scan:check_labels", "FightCamera/a", "FightCamera/b", "edit:PerfectFloat" },

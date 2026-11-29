@@ -22,6 +22,7 @@ local HOOKS: { [string]: Hook } = {
 	-- M0
 	ForceSkin = { kind = "config", type = "string", doc = "a skin id under ReplicatedStorage.Skins; read once when Shared/Skin is first required (the skin check uses 'stub'). Set it BEFORE play starts" },
 	SaveOff = { kind = "config", type = "boolean", doc = "no DataStore reads or writes; profiles start fresh and are not saved" },
+	AgentGuard = { kind = "config", type = "number", doc = "unix expiry; while in the future a join never loads the REAL Players store (temp profile). Armed by DevSync on every studio/checks/ run and by GateRun; cleared at the end of an agent's run (M5 G2, the manager's profile guard)" },
 
 	-- M1 state hooks (server applies, then clears the attribute)
 	SetPower = { kind = "state", type = "number", doc = "the test player's Power becomes this" },

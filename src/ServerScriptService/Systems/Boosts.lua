@@ -6,8 +6,11 @@
 --
 --   Boosts.register(name, fn)       fn(player, profile) -> { [key]: { mult: number?, add: number? } } (or nil). Cheap,
 --                                   never yields, reads only server state (the profile, Passes.owns). One per name.
---   Boosts.get(player, key) -> number   clamp((base + sum add) x product mult, min, max) (Config.Boosts.KEYS[key]);
+--   Boosts.get(player, key, opts?) -> number   clamp((base + sum add) x product mult, min, max) (Config.Boosts.KEYS[key]);
 --                                   never yields; recomputed on every read unless Config.Boosts.CACHE_S > 0.
+--                                   opts.without = a provider left out (M5-R-1: { without = "timed" }). valuesWithout too.
+--   M5: Boosts.addTimed / timedLive / sendTimed (the timed provider below), leaveSettle / joinResume / incomeGateOpen
+--                                   (offline ignores timed income: the gate, M5-R-1).
 --   Boosts.carrySpeed(player) -> number   walk x carryShare (studs/s): the speed the server holds a carrier to.
 --   Boosts.refresh(player, settle?) drop the cache, recompute, write the replicated summary, tell the listeners. A
 --                                   provider calls it whenever its answer changes (a buy, an equip, a rebirth, an event).
@@ -84,12 +87,13 @@ local function keySpec(key: string): any
 end
 
 -- Every provider's parts for one player: { [provider]: { [key]: Part } }. A provider that errors counts as nothing.
-local function collect(player: Player): { [string]: { [string]: Part } }
+-- without: a provider name left out (M5-R-1: "timed", for the rewards' income measure and offline earnings).
+local function collect(player: Player, without: string?): { [string]: { [string]: Part } }
 	local p = Session.get(player)
 	local out = {}
 	for _, name in ipairs(order) do
 		local fn = providers[name]
-		if fn then
+		if fn and name ~= without then
 			local ok, parts = pcall(fn, player, p)
 			if ok and type(parts) == "table" then
 				out[name] = parts
@@ -106,9 +110,9 @@ local function finite(x: any): boolean
 	return typeof(x) == "number" and x == x and math.abs(x) ~= math.huge
 end
 
-local function compute(player: Player): { [string]: number }
+local function compute(player: Player, without: string?): { [string]: number }
 	Boosts.stats.computes += 1
-	local all = collect(player)
+	local all = collect(player, without)
 	local values = {}
 	for _, key in ipairs(Ids.BOOST_KEYS) do
 		local spec = keySpec(key)
@@ -150,13 +154,22 @@ local function valuesFor(player: Player): { [string]: number }
 	return values
 end
 
--- The one read. Never yields.
-function Boosts.get(player: Player, key: string): number
+-- The one read. Never yields. opts.without = a provider name to leave out (M5-R-1: Boosts.get(player, "income",
+-- { without = "timed" }) is the income without the timed boosts: the rewards' "minutes of income" and offline earnings).
+function Boosts.get(player: Player, key: string, opts: { without: string? }?): number
 	keySpec(key)
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return Config.Boosts.KEYS[key].base(Config)
 	end
+	if opts ~= nil and typeof(opts.without) == "string" then
+		return compute(player, opts.without)[key]
+	end
 	return valuesFor(player)[key]
+end
+
+-- Every key's value without one provider (never cached). For Rewards and checks.
+function Boosts.valuesWithout(player: Player, without: string): { [string]: number }
+	return compute(player, without)
 end
 
 function Boosts.carrySpeed(player: Player): number
@@ -190,10 +203,37 @@ local function publish(player: Player, values: { [string]: number })
 	end
 end
 
+-- M5-R-1: the timed boosts' gate for income (see "built-in provider: timed"): true once this session's join settle ran.
+local incomeGate: { [Player]: boolean } = {}
+-- What the timed provider gives now, as a string: which timed boosts run and whether the income gate is open. When it
+-- differs from the last refresh's, that refresh settles the pads at the old values even if the caller did not ask
+-- (a boost that ends, noticed first by the safety-net loop, must still be settled at 2x: SF2, the pet rule).
+local publishedSig: { [Player]: string } = {}
+local function liveSig(player: Player): string
+	local p = Session.get(player)
+	local b = type(p) == "table" and (p :: any).boosts
+	local keys = {}
+	local now = os.time()
+	if type(b) == "table" then
+		for k, exp in pairs(b) do
+			if Config.Boosts.TIMED[k] ~= nil and type(exp) == "number" and exp > now then
+				table.insert(keys, k)
+			end
+		end
+	end
+	table.sort(keys)
+	return table.concat(keys, ",") .. (if incomeGate[player] == true then "|open" else "|shut")
+end
+
 function Boosts.refresh(player: Player, settle: boolean?)
 	Boosts.stats.refreshes += 1
 	local before = published[player]
 	local values = compute(player)
+	local sig = liveSig(player)
+	if publishedSig[player] ~= nil and publishedSig[player] ~= sig then
+		settle = true
+	end
+	publishedSig[player] = sig
 	if settle == true and before ~= nil and settler ~= nil and (before.income ~= values.income or before.padCap ~= values.padCap) then
 		-- SF2: settle the pads at the old income and cap before the new ones apply (never yields)
 		Boosts.stats.settles += 1
@@ -286,10 +326,21 @@ function Boosts.timedLive(profile: any, now: number?): { [string]: number }
 	return out
 end
 
-Boosts.register("timed", function(_player: Player, p: any)
+-- M5-R-1, offline ignores timed boosts (D 4.1; contract section 4 "Owed by R-1"). Pads settle lazily: the multiplier
+-- of the next settle pays the whole unsettled stretch. So the income part of a timed boost is gated per session:
+--   * leave (Session.onLeaving): while a timed income boost runs, every pad is settled at the boosted values (the
+--     online stretch is paid at 2x), then the gate shuts;
+--   * join: the gate is shut while the profile loads and Offline computes its summary (Income.mult then has no timed
+--     part: the away stretch counts at 1x, as the summary says), then one deferred step settles the pads at those 1x
+--     values and opens the gate (Boosts.refresh with settle), so from then on the boost pays 2x again.
+-- Power boosts are not gated (power is never earned offline). A boost's expiry still runs in real time while away.
+Boosts.register("timed", function(player: Player, p: any)
 	local out: { [string]: Part } = {}
 	for k in pairs(Boosts.timedLive(p)) do
 		local row = Config.Boosts.TIMED[k]
+		if row.key == "income" and Config.Boosts.TIMED_OFFLINE ~= true and incomeGate[player] ~= true then
+			continue
+		end
 		local o = out[row.key] or { mult = 1 }
 		o.mult = (o.mult :: number) * row.mult
 		out[row.key] = o
@@ -352,8 +403,54 @@ function Boosts.addTimed(player: Player, timedKey: string, seconds: number): boo
 	if ok then
 		Boosts.refresh(player, true)
 		Boosts.sendTimed(player)
+		-- M5-R-1: notice the end at the second it comes (the 3 s loop stays as the safety net), settled at the old values
+		local p = Session.get(player)
+		local exp = p and type((p :: any).boosts) == "table" and (p :: any).boosts[timedKey]
+		if typeof(exp) == "number" then
+			task.delay(math.max(0, exp - os.time()) + Config.Boosts.END_SLACK_S, function()
+				if player.Parent == Players and Session.get(player) ~= nil and timedSent[player] ~= nil
+					and timedSignature(Boosts.timedLive(Session.get(player))) ~= timedSent[player] then
+					Boosts.refresh(player, true)
+					Boosts.sendTimed(player)
+				end
+			end)
+		end
 	end
 	return ok
+end
+
+-- M5-R-1: the leave half of the income gate (see the timed provider): settle at the published (boosted) values, shut.
+function Boosts.leaveSettle(player: Player)
+	local p = Session.get(player)
+	local live = p and Boosts.timedLive(p) or {}
+	local boostsIncome = false
+	for k in pairs(live) do
+		if Config.Boosts.TIMED[k].key == "income" then
+			boostsIncome = true
+		end
+	end
+	if boostsIncome and incomeGate[player] == true and settler ~= nil and published[player] ~= nil then
+		Boosts.stats.settles += 1
+		local ok, err = pcall(settler :: any, player, published[player])
+		if not ok then
+			warn(("[HFB] Boosts leave settle for %d failed: %s"):format(player.UserId, tostring(err)))
+		end
+	end
+	incomeGate[player] = nil
+end
+
+-- M5-R-1: the join half: pads settled at the gate-shut (1x) values, then the gate opens. Called deferred after the
+-- profile loads (Offline's summary has been computed by then). Returns nothing; never yields.
+function Boosts.joinResume(player: Player)
+	if typeof(player) ~= "Instance" or player.Parent ~= Players or Session.get(player) == nil then
+		return
+	end
+	incomeGate[player] = true
+	Boosts.refresh(player, true)
+end
+
+function Boosts.incomeGateOpen(player: Player): boolean
+	return incomeGate[player] == true
 end
 
 local started = false
@@ -366,9 +463,18 @@ function Boosts.start()
 	-- re-send. Boosts.State on every profile load.
 	if type((Session :: any).onJoin) == "function" then
 		(Session :: any).onJoin(function(player: Player)
-			task.defer(Boosts.sendTimed, player)
+			incomeGate[player] = nil -- shut until the deferred step below (Offline computes in its own join fn first)
+			task.defer(function()
+				Boosts.joinResume(player)
+				Boosts.sendTimed(player)
+			end)
 		end)
 	end
+	Session.onLeaving(function(player: Player)
+		if typeof(player) == "Instance" then
+			Boosts.leaveSettle(player)
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Boosts.REPUBLISH_S)
@@ -383,6 +489,13 @@ function Boosts.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		timedSent[player] = nil
+		-- incomeGate and publishedSig are dropped after the leave path ran (onLeaving needs them): deferred twice
+		task.delay(Config.Boosts.SWEEP_AFTER_LEAVE_S, function()
+			if player.Parent ~= Players then
+				incomeGate[player] = nil
+				publishedSig[player] = nil
+			end
+		end)
 	end)
 	local P = passes()
 	if P and type(P.onChanged) == "function" then
@@ -410,6 +523,7 @@ function Boosts.start()
 	if type((Session :: any).onJoin) == "function" then
 		(Session :: any).onJoin(function(player: Player)
 			published[player] = nil
+			publishedSig[player] = nil
 			Boosts.refresh(player)
 		end)
 	end

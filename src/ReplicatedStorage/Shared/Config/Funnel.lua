@@ -22,6 +22,62 @@ Funnel.ARROW = {
 	-- M4-Q1 fix 2: the first boss's creature id; the arrow stays on the cash pad until the wallet holds its level 1 -> 2 upgrade cost
 	-- (Config.Upgrades.COST(Config.Zones.INCOME[id], 1), $30 for the first boss).
 	FIRST_BOSS = "z1_t1",
+	-- M5-T-2: the first-session funnel (the five steps above) is REPLACED by the tutorial (Controllers/Tutorial aims this arrow, one guide at
+	-- a time). LEGACY = true brings the old flag-driven funnel back (a rollback switch; nothing sets it).
+	LEGACY = false,
+	-- M5-T-2: aiming owners and their rank: the highest rank with an aim wins, so the tutorial beats an event's zone arrow (M5-EV-1 aims as "event").
+	RANK = { tutorial = 100, event = 50 },
+	-- M5-T-2: the no-progress flash (Arrow.pulse): the column and outline blink this many times, this long each (seconds)
+	PULSE = { BLINKS = 4, BLINK_S = 0.18 },
+	-- M5-T-2: the studs the tip floats above the aimed point by default, and the column's step flag for aims (true = a beacon)
+	AIM_LIFT = 6,
+}
+
+-- M5-T-2 (m5-fun-ui.md 3.10): the tutorial overlay's numbers. Design px (the Kit's scale), seconds. No colours (Skin tokens), no text (Skin names).
+Funnel.TUT_UI = {
+	HOLE_PAD = 10, -- the hole is the target's bounds + this on every side
+	RIM_PX = 3, -- the white rim on the hole's edge
+	RIM_INK_PX = 2, -- and the ink line outside it
+	RING_PX = 6, -- each of the three hard steps outside the hole (15, 30, 45 percent of the dim, then the full dim)
+	RING_STEPS = 3,
+	CORNER = 4,
+	MOVE_S = 0.25, -- the hole to a new target (Quad Out)
+	LEVEL_S = 0.15, -- a change of dim level (Linear)
+	WORLD_TRACK = 25, -- a projected 3D target: the shown hole closes on the live one at this rate (1/s); the live one is read every WORLD_READ_S
+	WORLD_READ_S = 0.1,
+	WORLD_BOX_PX = 110, -- the hole around a projected point or a model (at least this wide and tall)
+	VIGNETTE_SHARE = 0.14, -- world steps: four edge bands, this share of the short side, at Config.Tutorial.VIGNETTE
+	EDGE_KEEP_PX = 20, -- the counter step leaves this band at the screen edge undimmed (the red hit flash lives there)
+	ARROW_PX = 72, -- the bouncing screen arrow
+	ARROW_GAP = 8,
+	ARROW_BOUNCE = 14,
+	ARROW_S = 0.45,
+	POINTER_PX = 56, -- the edge-of-screen pointer toward an off-screen world target
+	POINTER_MARGIN = 10,
+	PLATE_W = 460,
+	PLATE_MIN_W = 260,
+	PLATE_H = 56,
+	PLATE_H2 = 80,
+	LINE_PX = 22,
+	LINE_PAD = 14, -- text well padding, each side
+	GLOVE_PX = 60,
+	GLOVE_OVERLAP = 20,
+	GLOVE_TILT = 10,
+	TOP_GAP = 8,
+	PROGRESS_H = 6,
+	CHIP_W = 220,
+	CHIP_H = 24,
+	CHIP_ICON = 36,
+	SKIP_W = 84,
+	SKIP_H = 44,
+	CONFIRM_W = 380,
+	CONFIRM_H = 150,
+	CLAIM_W = 180,
+	CLAIM_H = 52,
+	GHOST_S = 0.9, -- the T3 ghost fill rising to the yellow band
+	GHOST_HOLD_S = 0.5, -- the band flashes this long when it arrives
+	DONE_FLASH_S = 0.15,
+	NUDGE_SHAKE_PX = 4,
 }
 
 return Funnel

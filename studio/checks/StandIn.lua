@@ -34,8 +34,14 @@ t0 = os.clock()
 while (Session.state(P) == nil or Session.state(P) == "loading") and os.clock() - t0 < 30 do
 	task.wait(0.1)
 end
-local wasOff = workspace:GetAttribute("HFB_SaveOff") == true
+local guarded = Session.agentGuarded and Session.agentGuarded()
+local wasOff = workspace:GetAttribute("HFB_SaveOff") == true or guarded
 local st0 = Session.state(P)
+if st0 == "live" and T.store.storeName() == ("HFB_%s_Players"):format(Config.Env) then
+	-- M5 G2: the real profile is live in this session: refuse before anything can change or save it. Stop play now; the
+	-- leave save writes leftAt only (nothing else ran); ProfileGuard verify shows it.
+	error("PROFILE-GUARD: the REAL profile is live in this play session (HFB_SaveOff and HFB_AgentGuard were both off at play start); refusing to run any check. Stop play, arm the guard (run any checks/ script), start again", 0)
+end
 local left = T.leave(P, "standin")
 workspace:SetAttribute("HFB_SaveOff", nil)
 Config.Data.STORE_BASE = BASE

@@ -40,7 +40,7 @@ for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("Model") and d.Name:match("^Boss_z%d_t%d$") then table.insert(sources, d) end
 end
 table.sort(sources, function(a, b) return a.Name < b.Name end)
-check("six bosses found", #sources == 6, #sources .. " found")
+check("seven bosses found (the six + the Bag Brute z1_t0, M5-B-2)", #sources == 7, #sources .. " found")
 
 -- M2-34 streaming: the root is ONE Persistent Model (a Folder cannot carry a streaming mode), so the whole showcase (bosses, dummies, plates,
 -- floor) reaches the client at join and is never streamed out. It is Studio-only and far from spawn, which is exactly what Default would drop. TEAM CALL M2-34-1.
@@ -143,7 +143,8 @@ anchorPart("HomeSpawn", CFrame.new(hx, hy + 1, hz), Vector3.new(1, 1, 1), root)
 -- The pad to GO to the line: off every walking route, in the hub's front-left corner behind plot 1's back fence (X 18..24, Z 225..231: the floor strip between the
 -- fence line Z 222 and the front-wall blockers from Z 232, clear of the front bushes at X 8..17 and the flowers at X 28; the dead end is reached only by walking past the
 -- fence corner, no route crosses it). It only acts on a held prompt (1.2 s), never on touch. TEAM CALL M3-close-1.
-local GOX, GOZ = 21, 228
+-- M5 G2: Z 228 -> 227 (X 18..24, Z 224..230): the front wall's pilasters now reach Z 231, the 6 x 6 pad touched FL_Pilaster_26
+local GOX, GOZ = 21, 227
 pad("GoPad", GOX, 0, GOZ, "Boss review line", "Boss review line", "Visit")
 
 -- scripts

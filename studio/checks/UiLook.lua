@@ -182,7 +182,7 @@ local ok, err = pcall(function()
 		local root = setup(v)
 		-- S3: the slots
 		local tiles = root:FindFirstChild("Tiles")
-		local names = { "shop", "upgrades", "pets", "rebirth", "settings", "bag" }
+		local names = { "shop", "upgrades", "pets", "rebirth", "settings", "rewards" } -- M5 G2: the BAG tile went (m5-design 10); Rewards took its slot
 		for _, n in ipairs(names) do
 			local t = tiles and tiles:FindFirstChild("Tile_" .. n)
 			check(t ~= nil, tag .. ": S3 slot " .. n .. " exists")

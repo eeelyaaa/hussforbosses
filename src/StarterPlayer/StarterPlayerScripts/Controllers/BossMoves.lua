@@ -305,7 +305,10 @@ local function restore(st)
 			g.sized = false
 		end
 	end
-	st.body.CFrame = st.restCF
+	-- M5 W1-FIX: a placed model is restored where it stands (st.place), upright and in its rest pose; only an unplaced one goes
+	-- back to its rest CFrame (a pooled roamer used to jump back to where its state began)
+	st.body.CFrame = if st.place then st.place * st.restPivot:Inverse() * st.restCF else st.restCF
+	st.raw = nil
 end
 
 local function release(st)
@@ -431,7 +434,12 @@ local function apply(st, now)
 			end
 		end
 		local c = bodyg.cOff
-		st.body.CFrame = pivotCF * CFrame.new(c.X * sx, c.Y * sy, c.Z * sz)
+		-- M5 W1-FIX: the pose is written where the model STANDS (st.place, BossMoves.place), not at the rest pivot it was started at.
+		-- Before, this Heartbeat write put the Body back at the rest pivot (77 studs behind a walking roamer, measured) and the next
+		-- RenderStepped's place() moved it again: the tag (adorned to the Body) and any read between the two saw the wrong spot.
+		local raw = pivotCF * CFrame.new(c.X * sx, c.Y * sy, c.Z * sz)
+		st.raw = raw
+		st.body.CFrame = if st.place then st.place * st.restPivot:Inverse() * raw else raw
 		if sx ~= 1 or sy ~= 1 or sz ~= 1 or bodyg.sized then
 			local rs = bodyg.restSize
 			st.body.Size = Vector3.new(rs.X * sx, rs.Y * sy, rs.Z * sz)
@@ -1062,6 +1070,27 @@ function BossMoves.stop(model: Model)
 	release(st)
 end
 
+-- M5 W1-FIX (look item 6, "a frog lying tilted while walking"): drop a HELD overlay (final = "hold": the wind-up's raised pose,
+-- a defeat) so a roamer that walks on after a fight it was held by walks in its own pose. A running overlay is left alone.
+function BossMoves.clearHeld(model: Model): boolean
+	local st = states[model]
+	if not (st and st.overlay and st.overlay.held) then
+		return false
+	end
+	st.overlay = nil
+	if st.flashEnd then
+		setFlash(st, false)
+	end
+	if st.base == nil then
+		restore(st)
+		release(st)
+	else
+		ensureConn(st)
+		apply(st, os.clock())
+	end
+	return true
+end
+
 function BossMoves.isPlaying(model: Model, name: string?): boolean
 	local st = states[model]
 	if not st then
@@ -1096,11 +1125,10 @@ function BossMoves.place(model: Model, target: CFrame)
 		model:PivotTo(target)
 		return
 	end
-	if st.written == nil or body.CFrame ~= st.written then
-		st.raw = body.CFrame -- a fresh pose from BossMoves
-	end
-	body.CFrame = target * st.restPivot:Inverse() * st.raw
-	st.written = body.CFrame
+	-- M5 W1-FIX: one position source. The target is kept on the state so apply() writes every later pose there too (the Body never
+	-- visits the rest pivot again); st.raw is the last pose at the rest pivot (the rest CFrame before any pose was applied).
+	st.place = target
+	body.CFrame = target * st.restPivot:Inverse() * (st.raw or st.restCF)
 end
 
 function BossMoves.startPadIdle(model: Model)

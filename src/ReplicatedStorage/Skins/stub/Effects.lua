@@ -3,7 +3,7 @@
 local grey = Color3.fromRGB(128, 128, 128)
 local light = Color3.fromRGB(200, 200, 200)
 local tierFx = {}
-for t = 1, 6 do
+for t = 0, 6 do
 	tierFx[t] = { main = grey, accent = light }
 end
 return {

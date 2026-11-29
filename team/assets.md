@@ -295,4 +295,17 @@ event 95597180108642, focus 123560501292743, mult 84177955170396, rareRush 72822
 | sfx bagboss_defeat_1 (m5) | audio | 70546438753019 |
 
 ## M5 batch 2 image ids resolved (main session, 2026-11-29) and wired in `Skins/brickbrawl/Icons.lua`
-bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845, counter 120468093364434, crown 77818183561978, group 102489994496127, invite 92923869931160, rewards 127656041440349, pets 77162024803312 (the generated Penny Pig icon; replaces the portrait on the Pets slot); portrait z1_t0 110849410048143 (NOT wired: no portrait key for z1_t0 found; for B-2). Decal ids: `verification/m5-uploads-2.md`.
+bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845, counter 120468093364434, crown 77818183561978, group 102489994496127, invite 92923869931160, rewards 127656041440349, pets 77162024803312 (the generated Penny Pig icon; replaces the portrait on the Pets slot); portrait z1_t0 110849410048143 (wired by M5-B-2 as `portraitZ1T0`). Decal ids: `verification/m5-uploads-2.md`.
+
+## M5 model import (main session, 2026-11-28; `verification/m5-model-import.md`); arrow rows by W1-FIX
+| Asset | Kind | Id |
+|---|---|---|
+| arrow_voxel Body (voxel guide arrow) | mesh | 97226383534612 |
+| arrow_voxel atlas | texture | 110415555418961 |
+| z1_t0 Bag Brute Body | mesh | 133892211961204 |
+| z1_t0 Bag Brute Upper | mesh | 84581896071166 |
+| z1_t0 Bag Brute Head | mesh | 120964791495910 |
+| z1_t0 Bag Brute Sig (chain and hook) | mesh | 86887274327743 |
+| z1_t0 Bag Brute FistL | mesh | 105311667460403 |
+| z1_t0 Bag Brute FistR | mesh | 136911108164789 |
+| z1_t0 Bag Brute atlas | texture | 113112061048743 |

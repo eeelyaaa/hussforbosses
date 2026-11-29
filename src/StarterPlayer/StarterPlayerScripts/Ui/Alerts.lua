@@ -22,13 +22,15 @@ local C, N = Skin.Tokens.colors, Skin.Names
 local Alerts = { AUTO_START = true }
 
 -- the modal each slot's screen opens (Hud.modal names); a slot opened = its modal opened
-local SCREEN = { shop = "Shop", pets = "Pets", rebirth = "Rebirth", upgrades = "Upgrades", settings = "Settings" }
+local SCREEN = { shop = "Shop", pets = "Pets", rebirth = "Rebirth", upgrades = "Upgrades", settings = "Settings", rewards = "Rewards" }
 
 local cond: { [string]: boolean } = {}
 local acked: { [string]: boolean } = {}
 local openedOnce: { [string]: boolean } = {} -- slots whose screen opened this session (Rebirth's badge stops hopping)
 local pets = { baseline = false, owned = {}, viewed = {} }
 local shop = { starterUnseen = false, seen = false }
+local rw = { daily = false, group = false, welcome = false, opened = false }
+local tutorialActive = false
 local started = false
 
 local function rules()
@@ -36,6 +38,9 @@ local function rules()
 end
 
 function Alerts.active(slot: string): boolean
+	if tutorialActive and Config.Alerts.QUIET_IN_TUTORIAL then
+		return false -- the tutorial points at things itself
+	end
 	local r = rules()[slot]
 	if not r or not r.condition then
 		return false
@@ -118,6 +123,32 @@ function Alerts.onShopState(p)
 	shopCondition()
 end
 
+-- M5 G9 / G10-G12: today's daily is unclaimed (stays until claimed), or the group reward is unclaimed / the invitee gift waits and the
+-- Rewards screen was never opened this session
+local function rewardsCondition()
+	local rule = Config.Alerts.REWARDS or {}
+	local on = (rule.daily and rw.daily) or ((rule.groupUntilOpened and rw.group or rule.invite and rw.welcome) and not rw.opened)
+	Alerts.set("rewardsReady", on == true)
+end
+
+function Alerts.onRewardsState(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	rw.daily = typeof(p.daily) == "table" and p.daily.claimable == true
+	rw.group = typeof(p.group) == "table" and p.group.rewarded ~= true
+	rw.welcome = typeof(p.invite) == "table" and p.invite.welcome == true
+	rewardsCondition()
+end
+
+function Alerts.onTutorialState(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	tutorialActive = p.done ~= true and (tonumber(p.step) or 0) > 0
+	Alerts.apply()
+end
+
 -- a slot's screen opened
 function Alerts.opened(slot: string)
 	openedOnce[slot] = true
@@ -130,6 +161,9 @@ function Alerts.opened(slot: string)
 	elseif slot == "shop" then
 		shop.seen = true
 		shopCondition()
+	elseif slot == "rewards" then
+		rw.opened = true
+		rewardsCondition()
 	end
 	if r and r.clearOnOpen and r.condition and cond[r.condition] then
 		acked[slot] = true
@@ -141,6 +175,8 @@ function Alerts.reset()
 	cond, acked, openedOnce = {}, {}, {}
 	pets = { baseline = false, owned = {}, viewed = {} }
 	shop = { starterUnseen = false, seen = false }
+	rw = { daily = false, group = false, welcome = false, opened = false }
+	tutorialActive = false
 	Alerts.apply()
 end
 
@@ -176,7 +212,7 @@ function Alerts.start()
 	end
 	started = true
 	Alerts.hook()
-	for _, e in ipairs({ { "Shop", "State", Alerts.onShopState }, { "Pets", "State", Alerts.onPetsState } }) do
+	for _, e in ipairs({ { "Shop", "State", Alerts.onShopState }, { "Pets", "State", Alerts.onPetsState }, { "Rewards", "State", Alerts.onRewardsState }, { "Tutorial", "State", Alerts.onTutorialState } }) do
 		task.spawn(function()
 			local ok, r = pcall(Net.get, e[1], e[2])
 			if ok and r then

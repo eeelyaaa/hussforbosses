@@ -212,6 +212,8 @@ local function runAll()
 	H.fight.hit({})
 end
 local okRun, errRun = pcall(runAll)
+-- W1-FIX: the counter's stagger is a real task.delay; let it land here (id 0, silent), not inside the wired section's first wait
+task.wait((CFG.COUNTER_STAGGER_DELAY_S or 0.05) + 0.15)
 check(okRun, "id 0: every M5 hook runs without error (windup, countered, dodge, hit, moved, ended, 14 kit kinds, three remotes, garbage payloads)", tostring(errRun))
 check(sum(Audio.counts) == 0 and Audio.snapshot().sounds == 0 and #warnings == w0 and #errors == 0, "id 0: nothing played, no Sound anywhere, no warning, no error", #warnings - w0 .. " warnings, " .. #errors .. " errors")
 
@@ -234,7 +236,8 @@ check(pre == preExpected and pre == 27, "wired: the M5 preload covers the 11 fig
 
 local events = {}
 local function ev(label, fn, expected, wait) table.insert(events, { label = label, fn = fn, expected = expected, wait = wait }) end
-ev("FightEvents windup, body type 1 (swing)", function() H.fight.windup(attack(bt1, "z1_t1", 1.0)) end, { windup_swing = 1 })
+-- W1-FIX: this row is body type 1; it passed the frog's own body type (bt1 = 2 since the M3 skin: windup_pull), a check bug
+ev("FightEvents windup, body type 1 (swing)", function() H.fight.windup(attack(1, nil, 1.0)) end, { windup_swing = 1 })
 ev("windup, body type 2 (pull)", function() H.fight.windup(attack(2, nil, 1.0)) end, { windup_pull = 1 })
 ev("windup, body type 4 (heavy)", function() H.fight.windup(attack(4, nil, 1.0)) end, { windup_heavy = 1 })
 ev("windup, body type 6 (flap)", function() H.fight.windup(attack(6, nil, 1.0)) end, { windup_flap = 1 })
@@ -383,7 +386,7 @@ for i = 1, 12 do
 	if #Audio.log > #speeds then speeds[#speeds + 1] = Audio.log[#Audio.log].speed end
 	tick(0.07)
 end
-check((Audio.counts.ui_count or 0) == 6, "a count-up roll: at most 6 ui_count ticks", Audio.counts.ui_count)
+check((Audio.counts.ui_count or 0) == 6, "a count-up roll: at most 6 ui_count ticks", ("%s (dropped %s silent %s requested %s)"):format(tostring(Audio.counts.ui_count), tostring(Audio.dropped.ui_count), tostring(Audio.silent.ui_count), tostring(Audio.requested.ui_count)))
 check(#speeds == 6 and speeds[6] > 1.1, "the sixth tick of a roll is about +20 % up in pitch (+4 % each, within the +-4 % variation)", speeds[6])
 tick(1)
 H.kit("tick", "cash")

@@ -65,6 +65,7 @@ local TAG_NEAREST = 6 -- only the nearest roamers carry a tag; the rest show the
 local TAG_EXIT_RANK = TAG_NEAREST + 2 -- a tag that has text keeps it until it is past this rank
 local TAG_BAND_PAD = 4 -- studs either side of TAG_POWER_ONLY_FROM (enter power-only at 49, back to full at 41)
 local TAG_HOLD_S = 1.2 -- a tag holds its mode at least this long (beaten / leaving excepted)
+local TAG_COVER_HOLD_S = 1.0 -- W1-FIX: ... except a covered tag going to its dot, after this
 local TAG_FADE_S = 0.18
 local TAG_OVERLAP_IN, TAG_OVERLAP_OUT = 0.8, 1.15 -- screen distance / tag height: covered below IN, clear again above OUT
 local TweenService = game:GetService("TweenService")
@@ -444,7 +445,10 @@ local function buildTag(rec, body: BasePart, lift: number)
 	local tier = tierOf(rec.c)
 	local home = Ids.homeZone(rec.c)
 	local visitZone = Ids.parseRoamer(rec.id)
-	local tierWord = Skin.get("Names.tiers." .. tier) or ""
+	-- M5 G2 (M5-B-2 patch 1): tier 0 is the Starter (the Bag Brute): its own word and grey chip, not a blank white one
+	local starter = tier == 0
+	local tierWord = (if starter then Skin.get("Names.rarity.starter") else Skin.get("Names.tiers." .. tier)) or ""
+	local tierFill = (if starter then (C.rarity and C.rarity.starter) else C.tier[tier]) or C.white
 	-- the rarity is a chip plate (a tier-coloured Frame, ink stroke, rounded), as wide as its word + 20%
 	local word = string.upper(tierWord)
 	local nameText = Skin.get("Names.creatures." .. rec.c) or rec.c
@@ -464,7 +468,7 @@ local function buildTag(rec, body: BasePart, lift: number)
 	local cw = math.clamp((#word * 0.5 * TAG_H * 0.24 * 1.2 + 0.5) / TAG_W, 0.2, 1)
 	chip.Size = UDim2.fromScale(cw, 0.24)
 	chip.Position = UDim2.fromScale(0.5, 0)
-	chip.BackgroundColor3 = C.tier[tier] or C.white
+	chip.BackgroundColor3 = tierFill
 	chip.BorderSizePixel = 0
 	local chipCorner = Instance.new("UICorner")
 	chipCorner.CornerRadius = UDim.new(0.12, 0)
@@ -485,7 +489,7 @@ local function buildTag(rec, body: BasePart, lift: number)
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
 	dot.Position = UDim2.fromScale(0.5, 0.75)
 	dot.Size = UDim2.fromScale(0.09, 0.2)
-	dot.BackgroundColor3 = C.tier[tier] or C.white
+	dot.BackgroundColor3 = tierFill
 	dot.BorderSizePixel = 0
 	dot.Visible = false
 	local corner = Instance.new("UICorner")
@@ -931,7 +935,9 @@ local function slowTick(camPos: Vector3?, now: number)
 				local wp = (body and body.Position or Roam.at(rec.leg, now)) + rec.gui.StudsOffset
 				local sp, onScreen = cam:WorldToViewportPoint(wp)
 				if onScreen and sp.Z > 0 then
-					local f = math.clamp(sp.Z / TAG_NEAR, WorldLabel.NEAR_MIN, 1)
+					-- W1-FIX: the size WorldLabel actually draws (its screen-space cap included), not a re-derived one
+					local ws = WorldLabel.state(rec.gui)
+					local f = (ws and ws.fs) or math.clamp(sp.Z / TAG_NEAR, WorldLabel.NEAR_MIN, 1)
 					local h = TAG_H * f * cam.ViewportSize.Y / (2 * sp.Z * math.tan(math.rad(cam.FieldOfView) / 2))
 					local hit = false
 					for _, q in ipairs(placed) do
@@ -949,7 +955,11 @@ local function slowTick(camPos: Vector3?, now: number)
 					end
 				end
 			end
-			if want ~= rec.mode and clk - (rec.modeAt or 0) >= TAG_HOLD_S then
+			-- W1-FIX (G1 PlaytestBugs P2, two tags over each other 2.07 s): a tag COVERED by a nearer one drops to its dot after
+			-- TAG_COVER_HOLD_S (1.0, still at most one change a second: P2's other row) instead of TAG_HOLD_S; worst overlap
+			-- 1.0 + one 0.25 s tick + the 0.18 s fade, under P2's 1.5 s
+			local held = clk - (rec.modeAt or 0)
+			if want ~= rec.mode and (held >= TAG_HOLD_S or (want == "dot" and rec.covered and held >= TAG_COVER_HOLD_S)) then
 				rec.mode = want
 				rec.modeAt = clk
 				rec.gui:SetAttribute("TagMode", want)
@@ -1085,6 +1095,12 @@ initRoam = function()
 						if rec.born and not rec.frozen then
 							local pa = math.clamp((clk - rec.born) / POP_S, 0, 1)
 							target = target + Vector3.new(0, POP_RISE * (1 - pa) * (1 - pa), 0)
+						end
+						if not rec.mine and not rec.frozen and not leg.f and rec.heldPose ~= false then
+							-- W1-FIX look item 6: a fight's held pose (wind-up raised, defeat) never walks on with the roamer
+							rec.heldPose = if BossMoves.clearHeld(m) then nil else false
+						elseif leg.f or rec.mine then
+							rec.heldPose = nil -- a fight may leave a held pose again: look once more when it walks on
 						end
 						if rec.anim and not rec.mine then
 							local walking = Roam.walking(leg, now)

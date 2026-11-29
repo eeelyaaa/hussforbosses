@@ -78,6 +78,11 @@ else
 				q.power, q.cash, q.strengthLevel, q.speedLevel = e.power, e.cash, e.strengthLevel, e.speedLevel
 				q.flags.Joined = true
 			end)
+			-- M5 G2: tutorial-done (as every saved M2-M4 profile is), so the stub session's join has nothing to write
+			Session.mutate(P, function(q)
+				q.tutorialDone = true
+				q.welcomePadCash = true
+			end, Session.claim("Tutorial"))
 			check(ok, "content set")
 			local st = T.leave(P, "check")
 			local _, rec = T.rawRead(uid0)

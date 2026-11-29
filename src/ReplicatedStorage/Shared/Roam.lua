@@ -5,7 +5,8 @@
 -- A leg is the Zones.Roam payload entry: { id, a: Vector3 from, b: Vector3 to, t: walk start (server time, after the
 -- turn), s: speed studs/s (0 = standing at a), p: pause end at b, e?: life end, f?: held by a fight, x?: gone }.
 -- A held leg (f = true) has s = 0 and stands at a; b - a (0.05 stud) points at the roamer's most recent fighter, so
--- Roam.heading(leg) is the way it faces. Position at server time T is Roam.at(leg, T): the server's Fight.Start range
+-- Roam.heading(leg) is the way it faces. M5 W1-FIX: a NOTICE leg (n = true) is the same shape (s = 0, standing at a, b - a
+-- 0.05 stud toward the player it noticed; Systems/Roam, Config.Zones.ROAM.NOTICE), ending at p. Position at server time T is Roam.at(leg, T): the server's Fight.Start range
 -- test and the client's drawing read the same function, so nothing is replicated per frame.
 --
 -- A rect is one zone's roam area: { cf: CFrame (centre on the ground, Y up), halfX: number (across), halfZ: number
@@ -122,10 +123,34 @@ function Roam.pointBlocked(blocks: { any }, p: Vector3): boolean
 	return false
 end
 
+-- Flat distance from point x to the segment p -> q (M5 W1-FIX: a leg never passes through a player).
+function Roam.segDist(p: Vector3, q: Vector3, x: Vector3): number
+	local dx, dz = q.X - p.X, q.Z - p.Z
+	local len2 = dx * dx + dz * dz
+	local k = if len2 > 1e-9 then math.clamp(((x.X - p.X) * dx + (x.Z - p.Z) * dz) / len2, 0, 1) else 0
+	local cx, cz = p.X + dx * k - x.X, p.Z + dz * k - x.Z
+	return math.sqrt(cx * cx + cz * cz)
+end
+
+-- Does the leg p -> q pass within `clear` studs of any of `avoid` (player roots)? (M5 W1-FIX)
+function Roam.legNearAny(p: Vector3, q: Vector3, avoid: { Vector3 }?, clear: number?): boolean
+	if not avoid or not clear or clear <= 0 then
+		return false
+	end
+	for _, x in ipairs(avoid) do
+		if Roam.segDist(p, q, x) < clear then
+			return true
+		end
+	end
+	return false
+end
+
 -- The next target (D 2.1): a random point of the rect at least P.MIN_LEG from `from`, at least P.TARGET_SPACING from
 -- every other roamer's current target in the zone, outside every keep-out and with a straight leg that crosses none.
+-- M5 W1-FIX: and (when `avoid` is given) a leg that passes no player root closer than `clear` studs: the waypoint is
+-- steered away from players, so a path never goes through one.
 -- P.TRIES draws; nil when none fits (the caller pauses again). rng: a Random.
-function Roam.pickTarget(rng: Random, rect: any, from: Vector3, others: { Vector3 }, blocks: { any }, P: any): Vector3?
+function Roam.pickTarget(rng: Random, rect: any, from: Vector3, others: { Vector3 }, blocks: { any }, P: any, avoid: { Vector3 }?, clear: number?): Vector3?
 	for _ = 1, P.TRIES do
 		local q = Roam.point(rect, rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
 		local ok = Vector3.new(q.X - from.X, 0, q.Z - from.Z).Magnitude >= P.MIN_LEG
@@ -144,6 +169,9 @@ function Roam.pickTarget(rng: Random, rect: any, from: Vector3, others: { Vector
 					break
 				end
 			end
+		end
+		if ok and Roam.legNearAny(from, q, avoid, clear) then
+			ok = false
 		end
 		if ok then
 			return q
@@ -183,9 +211,10 @@ end
 -- The next leg after `prev` (pure given rng): it stands at prev.b until prev.p, turns for P.TURN_S, walks to the target
 -- at `speed`, pauses. nil target = it stays where it is for another pause. Times chain from prev.p (never from the
 -- server's tick), so every leg is a pure function of the one before it, its random draws and the others' targets.
-function Roam.nextLeg(rng: Random, prev: any, rect: any, others: { Vector3 }, blocks: { any }, P: any, speed: number, band: any): any
+-- avoid / clear (M5 W1-FIX): player roots the leg keeps `clear` studs from (pickTarget).
+function Roam.nextLeg(rng: Random, prev: any, rect: any, others: { Vector3 }, blocks: { any }, P: any, speed: number, band: any, avoid: { Vector3 }?, clear: number?): any
 	local from = prev.b
-	local target = Roam.pickTarget(rng, rect, from, others, blocks, P)
+	local target = Roam.pickTarget(rng, rect, from, others, blocks, P, avoid, clear)
 	local t = prev.p + P.TURN_S
 	if not target then
 		return { id = prev.id, a = from, b = from, t = t, s = 0, p = t + Roam.pause(rng, P, band), e = prev.e }

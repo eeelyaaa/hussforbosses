@@ -31,6 +31,7 @@ local Bag = require(script.Parent.Bag)
 local Carry = require(script.Parent.Carry)
 local Income = require(script.Parent.Income)
 local Funnel = require(script.Parent.Funnel)
+local Analytics = require(script.Parent.Analytics) -- M5-T-1: tutorial_pad_cash (the first pad's welcome cash)
 
 local Base = {}
 
@@ -308,6 +309,8 @@ local function markPlaced(player: Player, creatureId: string)
 	local zone = Ids.parseCreature(creatureId)
 	if zone == 2 then
 		Funnel.mark(player, "Zone2BossPlaced")
+	elseif zone == 3 then
+		Funnel.mark(player, "Zone3BossPlaced") -- M5 G2 (M5-T-1 P3)
 	end
 end
 
@@ -362,10 +365,25 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	local collected = {}
 	table.insert(Base.stats.placed, { userId = player.UserId, spotIndex = spotIndex, uid = c.uid, creatureId = c.creatureId, origin = c.origin, at = now })
 	local cc = table.clone(c)
+	-- M5-T-1 (D 8 T9): the first boss ever placed (a new boss: from a fight or the crate) starts with
+	-- Config.Tutorial.PAD_WELCOME_CASH on its pad, once per account (welcomePadCash, claim "Tutorial", same mutate)
+	local welcome = 0
 	if not Session.mutate(player, function(q)
 		placeOp(q, cc, spotIndex, now, mult, collected)
-	end) then
+		if q.welcomePadCash ~= true and (cc.origin == "fight" or cc.origin == "crate") then
+			for _, b in ipairs(q.bosses) do
+				if b.uid == cc.uid then
+					b.padCash = (tonumber(b.padCash) or 0) + Config.Tutorial.PAD_WELCOME_CASH
+					q.welcomePadCash = true
+					welcome = Config.Tutorial.PAD_WELCOME_CASH
+				end
+			end
+		end
+	end, Session.claim("Tutorial")) then
 		return result(player, "place", "state", spotIndex)
+	end
+	if welcome > 0 then
+		Analytics.economy(player, "tutorial_pad_cash", welcome, (Session.get(player) :: any).cash)
 	end
 	Carry.take(player)
 	sendCollected(player, collected)

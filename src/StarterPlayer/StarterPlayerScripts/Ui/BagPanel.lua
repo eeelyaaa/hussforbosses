@@ -235,16 +235,9 @@ end
 
 function BagPanel.build()
 	modal = Hud.modal("Bag", { title = N.ui.bag.title, width = 640 })
-	tile = Hud.tile("bag", N.ui.tiles.bag, 4, function()
-		if modal.isOpen() then
-			modal.close()
-		else
-			BagPanel.open()
-		end
-	end)
-	if tile then
-		tile.setVisible(false)
-	end
+	-- M5 G2 (m5-design 10, M5-RU-1 patch): the BAG HUD tile goes; its slot is the Rewards tile. The panel still opens from the
+	-- bag pad's prompt (open()) and from Upgrades. `tile` stays nil, so the pad loop below has nothing to show.
+	tile = nil
 end
 
 function BagPanel.start(ctx)

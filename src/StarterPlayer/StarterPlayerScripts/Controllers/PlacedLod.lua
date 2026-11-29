@@ -26,7 +26,7 @@ local acc = 0
 local function tierColour(model: Model): Color3
 	local id = model:GetAttribute("CreatureId")
 	local tier = if typeof(id) == "string" then tonumber(string.match(id, "_t(%d+)$")) else nil
-	return (tier and C.tier[tier]) or C.white
+	return (tier == 0 and C.rarity.starter) or (tier and C.tier[tier]) or C.white -- M5-B-2: tier 0 = the Starter
 end
 
 local function dropBlock(e)

@@ -221,6 +221,11 @@ function Training.buy(player: Player, payload: any): string?
 	end
 	Boosts.refresh(player)
 	answer(player, track, nil, newLevel)
+	-- M5 G2 (M5-T-1 P3): onboarding step 16 (Funnel keeps it once, enrolled only); lazy: Funnel is a leaf of Session
+	local okF, Funnel = pcall(require, script.Parent.Funnel)
+	if okF and type(Funnel) == "table" then
+		Funnel.mark(player, "FirstTrackUpgradeBought")
+	end
 	Training.sendState(player)
 	if settle then
 		Base.refresh(player)

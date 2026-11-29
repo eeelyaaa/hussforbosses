@@ -478,10 +478,10 @@ function FightOverlay.show(info)
 	end
 	local tier = tierOf(info)
 	local name = info.bossName or (N.creatures and N.creatures[info.creatureId]) or ""
-	local word = info.tierWord or (tier and N.tiers[tier]) or ""
+	local word = info.tierWord or (tier == 0 and N.rarity.starter) or (tier and N.tiers[tier]) or ""
 	S.name.Text = string.upper(name)
 	S.chipText.Text = string.upper(word)
-	local tc = (tier and C.tier[tier]) or C.tier[1]
+	local tc = (tier == 0 and C.rarity.starter) or (tier and C.tier[tier]) or C.tier[1]
 	S.chip.BackgroundColor3 = tc
 	S.fill.BackgroundColor3 = tc
 	if info.band then

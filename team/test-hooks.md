@@ -19,6 +19,7 @@ two-player test passes the target through module seams, M2).
 |---|---|---|---|---|---|---|
 | ForceSkin | `HFB_ForceSkin` | config | string | Loads `Skins/<id>` instead of `Config.SkinId`; read once when `Shared/Skin` is first required, so set it **before play starts** (the skin check uses `stub`) | M0 | `Shared/Skin` |
 | SaveOff | `HFB_SaveOff` | config | boolean | No DataStore reads or writes; fresh unsaved profiles | M0 | save module (M2); at M1 nothing is saved anyway |
+| AgentGuard | `HFB_AgentGuard` | config | number | Unix expiry; while in the future a join never loads the REAL `Players` store (temp profile, nothing read or written). Armed for 30 min by DevSync on every `studio/checks/` run and by GateRun; cleared with the other `HFB_` attributes at the end of an agent run. The manager's own play (no checks run) has no guard | M5 G2 | `Data/Session` (the manager's profile guard) |
 | SetPower | `HFB_SetPower` | state | number | Power becomes this; `Profile.Changed` sent | M1 | M1-06 `Data/Session` or `Systems/Bag` |
 | SetCash | `HFB_SetCash` | state | number | Cash becomes this; `Profile.Changed` sent | M1 | M1-06 |
 | SetStrength | `HFB_SetStrength` | state | number | Punch Strength level (1..30) | M1 | M1-06 |

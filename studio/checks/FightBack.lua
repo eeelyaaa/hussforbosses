@@ -197,8 +197,8 @@ local function phaseA()
 		local d = D[b.id]
 		L.check(ctx, ("%s: WINDUP_S %.2f, GAP %d (design 1.3)"):format(b.id, d[1], d[2]), d ~= nil and near(K.WINDUP_S[b.id], d[1]) and K.GAP[b.id] == d[2], ("%s / %s"):format(s(K.WINDUP_S[b.id]), s(K.GAP[b.id])))
 	end
-	L.check(ctx, "keys: MODE counter, LEAD 0.35, OPEN_LEAD 1.0, grace 0.05 / 0.10, RESOLVE 0.30, COUNTER 1.5, HIT_BUSY 0.45, rebirth 0.02 cap 10, tutorial 2.0",
-		K.MODE == "counter" and K.LEAD_S == 0.35 and K.OPEN_LEAD_S == 1.0 and K.EARLY_GRACE_S == 0.05 and K.LATE_GRACE_S == 0.10 and K.RESOLVE_S == 0.30
+	L.check(ctx, "keys: MODE counter, LEAD 0.35, OPEN_LEAD 1.0, grace 0.05 / 0.10, RESOLVE 0.45, COUNTER 1.5, HIT_BUSY 0.45, rebirth 0.02 cap 10, tutorial 2.0",
+		K.MODE == "counter" and K.LEAD_S == 0.35 and K.OPEN_LEAD_S == 1.0 and K.EARLY_GRACE_S == 0.05 and K.LATE_GRACE_S == 0.10 and K.RESOLVE_S == 0.45
 			and K.COUNTER_MULT == 1.5 and K.HIT_BUSY_S == 0.45 and K.WINDUP_REBIRTH == 0.02 and K.WINDUP_REBIRTH_CAP == 10 and K.TUTORIAL_WINDUP_S == 2.0)
 	L.check(ctx, "TEAM CALLs: MOVE_MAX 1, STALL_LEAD_S = LEAD_S, SEND_AHEAD_S = LEAD_S", K.MOVE_MAX == 1 and K.STALL_LEAD_S == K.LEAD_S and K.SEND_AHEAD_S == K.LEAD_S)
 	L.check(ctx, "rebirth factor: fair 1.20 / 1.32 / 1.44 / 1.44 at 0 / 5 / 10 / 15 rebirths (cap 10)",
@@ -277,7 +277,9 @@ local function phaseB()
 	-- a hold open through the strike is cancelled by it
 	-- M5 G1: press 0.5 s before the strike (was windupAt + 0.3: with the stand-in's rebirths the wind-up is longer than the bar,
 	-- so that hold reached its bar end and landed before the strike resolved: a punch, not a cancel)
-	waitUntil(math.max(a3.windupAt + 0.05, a3.strikeAt - 0.5))
+	-- M5 G2: the un-countered strike resolves at strikeAt + RESOLVE_S (0.45 since W1-FIX); the hold must still be open then,
+	-- so it starts no earlier than resolve - barEnd + 0.15 (a hold that reaches its bar end lands as a punch, not a cancel)
+	waitUntil(math.max(a3.windupAt + 0.05, a3.strikeAt + K.RESOLVE_S - z.barEnd + 0.15, a3.strikeAt - 0.5))
 	local hd = down("fight")
 	local rc = resultFor(hd and hd.seq, a3.strikeAt - now() + 1)
 	task.wait(0.05)
@@ -334,7 +336,7 @@ local function phaseC()
 		local hd = down("fight")
 		local nh0 = Punch.stats.noHold
 		local rc = resultFor(hd.seq, 2) -- the strike's cancel
-		upAt(hd.seq, a.strikeAt + 0.36, a.strikeAt + 0.05)
+		upAt(hd.seq, a.strikeAt + K.RESOLVE_S + 0.06, a.strikeAt + 0.05) -- W1-FIX: was + 0.36 (RESOLVE_S 0.30)
 		L.check(ctx, "an up stamped 0.05 s after the strike but received after strikeAt + RESOLVE_S: the hit stands (hold cancelled why 'hit', the up finds no hold)",
 			rc and rc.reason == "cancelled" and rc.why == "hit" and hearts(f.fightId, "hit") == 1 and attackEntry(f.fightId, 1, "countered") == nil and Punch.stats.noHold == nh0 + 1, order(f.fightId))
 	end
@@ -373,10 +375,14 @@ local function phaseC()
 	end
 	-- an early release moves the attack once; then it is pinned and still counterable
 	L.hook(ctx, "FightWindup", 1.0)
+	-- M5 G2: start c8 idle. c7's lagged releases leave busyEndRx later than busyEndAt (receipt vs claimed clock); a press
+	-- inside that window opens a hold at the claimed busy end and its up, before the receipt busy end, is 'busy' (no punch,
+	-- so no move). RESOLVE_S 0.45 (W1-FIX) ends c7 later, which is when c8 started landing inside it.
+	idle(0.05)
 	f, a = fresh(BP, "c8 moved then pinned")
 	if a then
 		local fid = f.fightId
-		local r1 = hold("fight", 0.05) -- at once: long before windupAt (start + 1.0)
+		local r1, hd1 = hold("fight", 0.05) -- at once: long before windupAt (start + 1.0)
 		task.wait(0.05)
 		local mv = attackEntry(fid, 1, "moved")
 		local be = Punch.state(p).busyEndRx
@@ -444,14 +450,15 @@ local function phaseC2()
 		waitUntil(a.strikeAt - 0.3)
 		local hd = down("fight")
 		upAt(hd.seq, a.strikeAt + 0.27, a.strikeAt + 0.10)
-		task.wait(0.15)
+		waitUntil(a.strikeAt + K.RESOLVE_S + 0.1) -- M5 G2: the hit resolves at strikeAt + RESOLVE_S (0.45), not 0.30
 		L.check(ctx, "forged: let go 0.27 s after the strike, stamp backdated 0.17 s (past the slack): judged at the receipt, late -> hit", attackEntry(f.fightId, 1, "countered") == nil and hearts(f.fightId, "hit") == 1, order(f.fightId))
 	end
 	endFight(f)
 	-- a NaN stamp
 	f, a = fresh(BP, "f5 NaN stamp")
 	if a then
-		waitUntil(a.windupAt + 0.1)
+		local z5 = Punch.zoneFor(p, f)
+		waitUntil(math.max(a.windupAt + 0.1, a.strikeAt + K.RESOLVE_S - z5.barEnd + 0.15)) -- M5 G2: open until the resolve
 		local hd = down("fight")
 		local dr0 = Punch.stats.dropped
 		Punch.huss(p, { seq = hd.seq, phase = "up", at = 0 / 0 })

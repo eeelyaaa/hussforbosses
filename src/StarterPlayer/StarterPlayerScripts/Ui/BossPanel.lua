@@ -66,14 +66,28 @@ end
 local function build(body: Frame)
 	local zone, tier = Ids.parseCreature(info.creatureId)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
-	local tierColor = C.tier[tier or 1]
+	-- M5-B-2: the Starter (z1_t0, tier 0) has no tier colour or word: its rarity token and word (Skin rarity.starter)
+	local starter = tier == 0
+	local tierColor = if starter then C.rarity.starter else C.tier[tier or 1]
 	local leftW = 200
 	-- picture slot (the render comes with the art pass; a tier-coloured plate with the tier word until then)
 	local pic = Kit.Plate(body, { name = "Picture", fill = tierColor, size = UDim2.fromOffset(leftW, 2 * th + 96), quiet = true })
 	pic.ZIndex = 3
 	-- the creature's rarity (its tier, M3 feedback design 1.4) as the kit's rarity tag
-	local chip = Kit.RarityTag(pic, { name = "TierWord", tier = tier or 1, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
+	local chip
+	if starter then
+		chip = Kit.Chip(pic, { name = "TierWord", fill = C.rarity.starter, text = string.upper(N.rarity.starter), textColor = C.ink, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
+	else
+		chip = Kit.RarityTag(pic, { name = "TierWord", tier = tier or 1, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
+	end
 	chip.ZIndex = 4
+	-- M5-B-2: the creature's uploaded portrait (Skin.Icons portraitZ<zone>T<tier>, the Bag Brute's is portraitZ1T0) fills the plate above the rarity chip; no id = the plain plate
+	local portraitId = Skin.Icons["portraitZ" .. tostring(zone or 1) .. "T" .. tostring(tier or 1)]
+	if portraitId and portraitId ~= 0 then
+		local px = 2 * th + 96 - U.tierChipH - 24
+		local pic2 = Kit.Icon(pic, "portraitZ" .. tostring(zone or 1) .. "T" .. tostring(tier or 1), { name = "Portrait", size = px, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0) })
+		pic2.ZIndex = 4
+	end
 	for _, d in ipairs(chip:GetDescendants()) do
 		if d:IsA("GuiObject") then
 			d.ZIndex = 5

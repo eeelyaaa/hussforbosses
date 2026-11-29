@@ -500,7 +500,9 @@ function Audio.play(key: string, opts: any?): Sound?
 		s.RollOffMaxDistance = 0
 		voice.in3D = false
 	end
-	local len = if s.TimeLength > 0 then s.TimeLength else cfg.len
+	-- W1-FIX: dry mode (checks) times a voice by the key's own length: its fixture ids are other keys' files (a 0.3 s thud made
+	-- the 0.04 s count tick hold its two voices, 4-5 of 6 ticks, depending on whether the file had loaded)
+	local len = if s.TimeLength > 0 and not isDry() then s.TimeLength else cfg.len
 	local from = math.clamp(tonumber(opts.from) or 0, 0, math.max(0, len - 0.02)) -- M5: start inside the file (a riser that must end at the strike)
 	voice.busyUntil = now + (len - from) / speed + 0.01
 	lastTake[rk] = voice.take

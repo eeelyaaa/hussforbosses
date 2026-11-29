@@ -175,6 +175,11 @@ else
 				p.settings.reducedMotion = true
 				p.spinTickets = 3
 			end)
+			-- M5 G2: a tutorial-done profile (as every M2-M4 save is), so the rejoin's tutorial join decision has nothing to write
+			Session.mutate(P, function(p)
+				p.tutorialDone = true
+				p.welcomePadCash = true
+			end, Session.claim("Tutorial"))
 			check(okM and u1 ~= nil and u2 ~= nil and u1 ~= u2 and u1:find(tostring(uid0) .. "-", 1, true) == 1, "mutate + newUid", tostring(u1) .. " " .. tostring(u2))
 			local before = strip(Session.get(P))
 			local st = T.leave(P, "check")

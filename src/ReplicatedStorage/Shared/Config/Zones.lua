@@ -141,6 +141,18 @@ Zones.ROAM = {
 	FALLBACK_AREA = { GATE_FIRST = 236, GATE_STEP = 120, GROUND_Y = 0 },
 	-- A creature with no template model on the server (Boss_* tagged HFB_Boss): its box from its skin height, this wide.
 	EXTENT_FALLBACK = { WIDTH_PER_H = 1.2 },
+	-- M5 W1-FIX (the orchestrator's look, item 1: "no fight started in three tries"; TEAM CALL M5-W1F-1): a roaming boss
+	-- NOTICES a player inside its engage radius (its fight range + PAD): it stops, turns to face them and holds HOLD_S
+	-- (a notice leg, server-owned, sent like any leg). Bounded: one player at a time per boss and one boss at a time per
+	-- player; the hold ends early when that player is past the fight range + KEEP_PAD, starts a fight with another boss or
+	-- leaves; after a notice the boss walks on and notices nobody for COOLDOWN_S, so nobody can freeze it for long.
+	-- It re-faces a moving player when they are more than REFACE_DEG off, at most every REFACE_EVERY_S.
+	NOTICE = { PAD = 4, HOLD_S = 4, KEEP_PAD = 8, COOLDOWN_S = 6, REFACE_DEG = 25, REFACE_EVERY_S = 0.5 },
+	-- ... and its path never goes through a player: while it cools down after a notice (or for a player it cannot notice:
+	-- in a fight, or noticed by another boss) a new leg keeps (ground half-extent + CLEAR) studs from that player's root,
+	-- and a walking boss whose next AHEAD_S of walk passes one that close re-picks its waypoint from where it is, at most
+	-- once every SIDESTEP_EVERY_S. Otherwise it walks on and the notice stops it in front of the player.
+	AVOID = { CLEAR = 3, SIDESTEP_EVERY_S = 1.5, AHEAD_S = 4 },
 }
 
 -- ================================================================================================================

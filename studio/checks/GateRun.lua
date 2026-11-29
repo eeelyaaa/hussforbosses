@@ -34,7 +34,7 @@ if type(ARGS.ids) == "table" then
 end
 local budget = ARGS.budget or 50
 local T0 = os.clock()
-local KEEP = { HFB_ForceSkin = true, HFB_PlayStopValue = true }
+local KEEP = { HFB_ForceSkin = true, HFB_PlayStopValue = true, HFB_AgentGuard = true } -- M5 G2: the profile guard stays armed
 
 -- M5 G0 (scripter-g0, 2026-11-28; STANDING RULE: never wipe the manager's Studio profile): every run moves the player to
 -- the stand-in store first (checks/StandIn.lua; set Workspace.HFB_SaveOff = true in edit mode before starting play so the

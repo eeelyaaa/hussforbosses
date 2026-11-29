@@ -69,7 +69,7 @@ function Offline.compute(player: Player): (Pending?, number)
 	if away < Config.Offline.MIN_AWAY_S then
 		return nil, away
 	end
-	local mult = Income.mult(player, p)
+	local mult = Income.multNoTimed(player, p) -- M5 G2 (R-1 P2): timed boosts never count offline
 	local per: { [string]: Entry } = {}
 	local total = 0
 	for _, b in ipairs(p.bosses) do
@@ -139,7 +139,7 @@ function Offline.collect(player: Player): number?
 	end
 	pendings[player] = nil -- collect once: a second Collect finds nothing pending
 	local now = Zones.now()
-	local mult = Income.mult(player)
+	local mult = Income.multNoTimed(player) -- M5 G2 (R-1 P2)
 	local paid = 0
 	local ok = Session.mutate(player, function(q)
 		paid = 0

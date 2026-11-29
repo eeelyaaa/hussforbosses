@@ -21,6 +21,20 @@ local autoOn, perfectOn = false, false
 local backoffUntil = 0
 local Hold = nil
 
+local tutorialMod: any = nil
+local function tutorialActive(): boolean
+	if tutorialMod == nil then
+		local m = script.Parent:FindFirstChild("Tutorial")
+		local ok, t = pcall(require, m :: any)
+		tutorialMod = if ok and type(t) == "table" then t else false
+	end
+	if not tutorialMod or type(tutorialMod.active) ~= "function" then
+		return false
+	end
+	local ok, on = pcall(tutorialMod.active)
+	return ok and on == true
+end
+
 local function step()
 	local now = os.clock()
 	local cur = Hold.current()
@@ -36,6 +50,10 @@ local function step()
 		return
 	end
 	if now < backoffUntil or cur.fight or cur.context ~= "bag" then
+		return
+	end
+	-- M5 G2 (M5-T-2 patch): no auto downs while the tutorial runs (the server answers them 'tutorial'; one refusal a cycle)
+	if tutorialActive() then
 		return
 	end
 	if now >= cur.busyUntil then

@@ -144,8 +144,10 @@ local function setBodyShown(d, shown: boolean)
 		return
 	end
 	d.bodyOn = shown
-	for _, p in ipairs({ d.body, d.chain, d.shadow }) do
-		if p and p:IsA("BasePart") then
+	-- M5-HZ-1: the model is a Body proxy plus welded detail parts (they ride along when Body is posed): hide every part of it.
+	-- A model of the old single-part shape has only Body / Chain / Shadow, so this covers both.
+	for _, p in ipairs(d.model:GetDescendants()) do
+		if p:IsA("BasePart") then
 			p.LocalTransparencyModifier = if shown then 0 else 1
 		end
 	end

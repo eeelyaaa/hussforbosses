@@ -20,7 +20,9 @@ local GLYPH = {
 	grab = { keyboard = "E", gamepad = "X" },
 	start = { keyboard = "F", gamepad = "RT" },
 }
-local WORD = { place = "place", grab = "grab", start = "huss" }
+-- M5 W1-FIX (the orchestrator's look item 5: the plate said "F HUSS!" while the button said FIGHT): the start prompt shows only
+-- in a boss's fight range (Controllers/Fight), so its word is the button's there, Names.hudWords.fight (both skins carry it)
+local WORD = { place = "place", grab = "grab", start = "fight" }
 local ORDER = { place = 1, grab = 2, start = 3 }
 local PLATE_W = 190
 local HOLDER_W = 300

@@ -64,14 +64,14 @@ Quality passes (per feature, table in the plan): Function in W1-W3; Friction FR-
 ### Wave 2: rewards, tutorial, zone pop-up, bag boss in game
 | Id | Task | Owner | Model | Studio | Status | Evidence |
 |---|---|---|---|---|---|---|
-| M5-R-1 | G10-G12 server: daily, timed boosts, group, invite + inbox | scripter | opus | G | TODO | `verification/m5-r1-rewards-server.md` |
-| M5-T-1 | G15 server: 14 steps, skip, resume, rewards, 19 funnel marks | scripter | opus | G | TODO | `verification/m5-t1-tutorial-server.md` |
-| M5-T-2 | G15 client: darken, spotlight, arrow, strip, skip; voxel arrow in use | gui-designer | sonnet | G | TODO | `verification/m5-t2-tutorial-ui.md` |
-| M5-RU-1 | Rewards screen, Rewards tile, boost chip, "!" rules | gui-designer | sonnet | G | TODO | `verification/m5-ru1-rewards-ui.md` |
-| M5-ZC-1 | G5 zone pop-up + G13 pet portraits, UNFOLLOW ALL | gui-designer | sonnet | G | TODO | `verification/m5-zc1-zone-card.md` |
-| M5-B-2 L | G8 bag boss set-up, Swing Slam, idle, skin rows, 37 counts | animator-vfx | sonnet | own | TODO (after the main session's import) | `verification/m5-b2-bag-boss.md` |
-| M5-HZ-1 L | Hazards 2-6 detail (look review F12) | scripter | sonnet | own | TODO | `verification/m5-hz1-hazards.md` |
-| G2 L | Wave 2 gate + `E2E/m5` (fresh in-memory profile) | integration scripter | opus | own | TODO | `verification/m5-w2-gate.md` |
+| M5-R-1 | G10-G12 server: daily, timed boosts, group, invite + inbox | scripter | opus | G | PASS in G2 (Rewards a 36/0 b 16/0 c 30/0 d 18/0 e 12/0; P1-P4 applied; group OFF live until Q-M5-R1); published-only rows UNVERIFIED | `verification/m5-r1-rewards-server.md` |
+| M5-T-1 | G15 server: 14 steps, skip, resume, rewards, 19 funnel marks | scripter | opus | G | PASS in G2 (Tutorial a-h 18/12/9/17/9/6/5/5 /0, FirstSession 13/0; P1-P4 applied; scripted T1..T14 33.1 s); on-screen OS2 UNVERIFIED | `verification/m5-t1-tutorial-server.md` |
+| M5-T-2 | G15 client: darken, spotlight, arrow, strip, skip; voxel arrow in use | gui-designer | sonnet | G | PASS in G2 (ScreensTutorial 6058/0 after the a+b rect fix; AutoHold patch); on-screen OS2 UNVERIFIED | `verification/m5-t2-tutorial-ui.md` |
+| M5-RU-1 | Rewards screen, Rewards tile, boost chip, "!" rules | gui-designer | sonnet | G | PASS in G2 (ScreensRewards 180/0 after 6 fixes; Names patch; BAG tile removed); boost chip deferred; on-screen UNVERIFIED | `verification/m5-ru1-rewards-ui.md` |
+| M5-ZC-1 | G5 zone pop-up + G13 pet portraits, UNFOLLOW ALL | gui-designer | sonnet | G | G2: ScreensZoneCard 300/4 (Z7 card over the Huss button/hold bar at phone sizes, routed FX-2), ScreensPets 380/0, TextFit 529/0; on-screen UNVERIFIED | `verification/m5-zc1-zone-card.md` |
+| M5-B-2 L | G8 bag boss set-up, Swing Slam, idle, skin rows, 37 counts | animator-vfx | sonnet | own | PASS in G2 (SetupBosses 0, BagBoss edit 0 / play 0 + 0, FightBackFx/z1t0 142/0 after windupStill, StandIns 12/0, review line go pad moved, tier-0 patches 1-3 applied); on-screen UNVERIFIED | `verification/m5-b2-bag-boss.md` |
+| M5-HZ-1 L | Hazards 2-6 detail (look review F12) | scripter | sonnet | own | PASS in G2 (BuildHazards 0 failed, CheckSkin 13/0 with the stub keys, Hazards a-c, HazardWay 32/0); on-screen UNVERIFIED | `verification/m5-hz1-hazards.md` |
+| G2 L | Wave 2 gate + `E2E/m5` (fresh in-memory profile) | integration scripter | opus | own | RUN 2026-11-29 (scripter-g2): profile guard in code; every wave-2 check + full regression PASS but ScreensZoneCard Z7 (FX-2); see the report | `verification/m5-g2-gate.md` |
 
 ### Wave 3: map fill-in, fun pass, analytics, sounds, leftovers
 | Id | Task | Owner | Model | Studio | Status | Evidence |
@@ -124,3 +124,5 @@ Quality passes (per feature, table in the plan): Function in W1-W3; Friction FR-
 - DROPPED: home-pointing floor chevrons (M4-Q1 item 13), replaced by G2 (runway arrows removed).
 - 2026-11-28 M5-I-1 icons cut (6, 2.0 credits): see verification/m5-i1-icons.md. Awaiting art-director PNG look, then upload.
 - 2026-11-28 M5-I-1 follow-up: crown, chestClosed, chestOpen added; bossBag redone to the block-out (2.0 credits).
+- 2026-11-29 M5-HZ-1 BUILT (builder-hz1): hazards 2-6 voxel models, BuildHazards/World/HazardWay PASS, ZFIGHT 0; on-screen UNVERIFIED: verification/m5-hz1-hazards.md
+- 2026-11-29 W1-FIX CHECK (scripter-w1fix, opus): bosses notice and face a player (TEAM CALL M5-W1F-1), one position source for model/tag/ring (77-stud render offset fixed), WorldLabel screen-space cap + HUD shrink-out, FIGHT prompt word, held pose cleared, swayer reel lift, AudioM5 47/0, RESOLVE_S 0.45, voxel arrow wired. W1Probe 15/0; on-screen UNVERIFIED: verification/m5-w1-fixes.md

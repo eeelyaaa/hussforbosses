@@ -54,4 +54,18 @@ Tutorial.PAD_WELCOME_CASH = 25 -- T9: the first boss pad starts with $25, once p
 -- offer and the daily pop-up wait for T14.
 Tutorial.HOLD_BACK = { autoPunch = true, badges = true, starterOffer = true, dailyPopup = true }
 
+-- M5-T-1 (Systems/Tutorial, server): how the steps are watched.
+Tutorial.POLL_S = 0.1 -- the server looks at each tutorial player's state this often (releases, pad, gate 1, plot, collects)
+-- T5 target: the first of these that is live and not beaten by THIS player (anchors are per player: another player's
+-- win or capture never hides the Bag Brute from a tutorial player; Systems/Roam M5-Z-2)
+Tutorial.TARGET_ROAMERS = { "z1_anchor2", "z1_anchor" }
+-- T12 to T14 (doneBy client): Tutorial.Advance is refused 'early' sooner than this after the step began (seconds). The
+-- client's own pacing (UPGRADES_DWELL_S, TILE_SHOW_S, a tap) is longer; this only stops a scripted Advance chain.
+Tutorial.ADVANCE_MIN_S = { [12] = 1.0, [13] = 1.0, [14] = 0.5 }
+-- T8 / T9 with nothing carried (a rejoin lost the carry, the boss was lost) for this long: back to T5 (beat another)
+Tutorial.CARRY_GONE_S = 2
+-- T5 / T6 / T7 after a lost fight: back to T4, goal = max(the bag boss's Power, the beaten-you boss's Power); a run: T5
+Tutorial.BACK_ON_LOSS = 4
+Tutorial.BACK_ON_RUN = 5
+
 return Tutorial

@@ -378,6 +378,9 @@ end
 
 local function tierWord(creatureId: string): string?
 	local tier = tonumber(string.match(creatureId, "_t(%d+)$") or "")
+	if tier == 0 then
+		return Skin.get("Names.rarity.starter") -- M5 G2 (M5-B-2 patch 3)
+	end
 	return tier and Skin.get("Names.tiers." .. tier)
 end
 

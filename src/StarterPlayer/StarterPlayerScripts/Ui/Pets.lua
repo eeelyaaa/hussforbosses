@@ -196,6 +196,23 @@ function Pets.toggle(petId: string): (boolean, string?)
 	return true, nil
 end
 
+-- M5 P1 / G13 (ZC-1): UNFOLLOW ALL sends an empty list; with petsChosen set by the server, zero followers stays zero (the default three do not come back).
+function Pets.unfollowAll(): (boolean, string?)
+	if #shown == 0 then
+		return false, "none"
+	end
+	local gap = 1 / math.max((Config.Pets and Config.Pets.SHOW_RATE) or 2, 1)
+	if os.clock() - lastShow < gap then
+		return false, "rate"
+	end
+	lastShow = os.clock()
+	pendingPrev = shown
+	shown = {}
+	send({})
+	Pets.refresh()
+	return true, nil
+end
+
 -- ---------------------------------------------------------------- the screen
 
 local function thH(): number
@@ -336,14 +353,29 @@ local function build(body: Frame, m)
 	local S = SECTION()
 	local w = m.params.width
 	local inner = w - 2 * U.panelPad
+	-- M5 G2: with UNFOLLOW ALL beside it the hint wraps; the strip is as tall as the wrapped hint at the text floor
+	local bwAll = if #shown > 0 and S.unfollowAll then math.ceil(Kit.measure(S.unfollowAll, TY.small, 300).X) + 28 else 0
+	local hintW = inner - 212 - (if bwAll > 0 then bwAll + 8 else 0)
+	local hintH = math.ceil(Kit.measure(Hud.fill(S.hint, { max = maxFollow() }), TY.small, hintW, true).Y) + 4
+	local stripH = math.max(STRIP_H, thH(), hintH)
 	-- the strip: how many follow, and the one rule
-	local strip = Kit.Plate(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, STRIP_H), quiet = true, outline = U.wellOutlinePx })
+	local strip = Kit.Plate(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, stripH), quiet = true, outline = U.wellOutlinePx })
 	strip.ZIndex = 3
-	local count = Kit.Text(strip, { name = "Count", text = Hud.fill(S.following, { n = #shown, max = maxFollow() }), size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8, 0), sizeU = UDim2.fromOffset(190, STRIP_H) })
+	local count = Kit.Text(strip, { name = "Count", text = Hud.fill(S.following, { n = #shown, max = maxFollow() }), size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8, 0), sizeU = UDim2.fromOffset(190, stripH) })
 	count.ZIndex = 4
 	local hint = Kit.Text(strip, { name = "Hint", text = Hud.fill(S.hint, { max = maxFollow() }), size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(204, 0), sizeU = UDim2.new(1, -212, 1, 0) })
-	hint.TextTruncate = Enum.TextTruncate.AtEnd
+	hint.TextWrapped = true -- M5 G2 (was truncated at the end)
 	hint.ZIndex = 4
+	if #shown > 0 and S.unfollowAll then
+		-- UNFOLLOW ALL (P1): shown only while something follows; the hint gives it the room
+		local bw = bwAll
+		hint.Size = UDim2.new(1, -(212 + bw + 8), 1, 0)
+		local ub = Kit.Button(strip, { name = "UnfollowAll", text = S.unfollowAll, fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(bw, stripH - 6), position = UDim2.new(1, -(bw + 4), 0, 1) })
+		ub.root.ZIndex = 5
+		ub.onActivated(function()
+			Pets.unfollowAll()
+		end)
+	end
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Scroll"
@@ -351,13 +383,13 @@ local function build(body: Frame, m)
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.Position = UDim2.fromOffset(0, STRIP_H + 6)
+	scroll.Position = UDim2.fromOffset(0, stripH + 6)
 	scroll.ZIndex = 3
 	scroll.Parent = body
 	local total, first = layout(scroll, inner - 12)
 	local _, dh = designSize()
 	local ins = Kit.safeInsets()
-	local avail = dh - 2 * math.max(ins.top, ins.bottom) - headerH() - 2 * U.panelPad - STRIP_H - 6 - 12
+	local avail = dh - 2 * math.max(ins.top, ins.bottom) - headerH() - 2 * U.panelPad - stripH - 6 - 12
 	local viewH = math.max(math.min(total, avail), 120)
 	scroll.Size = UDim2.fromOffset(inner, viewH)
 	scroll.CanvasSize = UDim2.fromOffset(0, total)
@@ -365,7 +397,7 @@ local function build(body: Frame, m)
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
 	end)
-	return STRIP_H + 6 + viewH, first
+	return stripH + 6 + viewH, first
 end
 
 function Pets.build()

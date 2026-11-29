@@ -1,0 +1,292 @@
+if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- M5-RU-1 (gui-designer): the Rewards screen (Ui/Rewards), the Rewards HUD tile and its "!" (Ui/Alerts).
+--   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensRewards.lua")     (edit mode, after a sync)
+-- The screen is driven with fake server payloads (Rewards.onQuote / onState / onResult) and the _fire / _svc seams, so nothing needs the server.
+--   R1 states of the strip: day 1 claimable (today green, one tile has the hop claim, six future), day 3 (two claimed with the done tick), claimed today
+--      (no today tile, the NEXT well "Next reward in ..."), day 7 (large tile, boss well on the Epic colour)
+--   R2 seven tiles in one row (equal y for the six, day 7 wider), no clip inside the body
+--   R3 CLAIM calls Rewards.Claim exactly once with the quote key (a second press while pending sends nothing)
+--   R4 results: ok shows the claim moment (chest swap) and ends; a stale / claimed result draws a toast and re-asks the quote; no remote needed
+--   R5 group card: JOIN when not a member (the prompt, never a claim on the client), CLAIM when a member, GroupClaim sent once after Joined,
+--      notMember -> TRY AGAIN + the "still updating" line, rewarded -> CLAIMED, pending -> the approval line
+--   R6 invite card: the count line from State; INVITE asks CanSend then prompts once and reports; unavailable -> the neutral line, button off
+--   R7 the HUD tile: a "rewards" slot with the Rewards label; the "!" rules (daily claimable, group unclaimed until opened, none in the tutorial)
+--   R8 look at 874x402, 640x300, 1024x768, 1280x720: strict stud audit, no string cut (Kit.textAudit), no text under the floor, touch targets 44 px
+--   R9 reduced motion: today's tile holds no Hop tween (Kit.motionStats().hops / pulses unchanged by the screen) and the claim ends at once
+--   R10 garbage payloads raise nothing
+local StarterGui = game:GetService("StarterGui")
+local StarterPlayer = game:GetService("StarterPlayer")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Ui = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Ui")
+local Hud = require(Ui.Hud)
+local Kit = require(Ui.Kit)
+local Rewards = require(Ui.Rewards)
+local Alerts = require(Ui.Alerts)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Skin = require(ReplicatedStorage.Shared.Skin)
+local C, N = Skin.Tokens.colors, Skin.Names
+
+local VPS = {
+	{ name = "phone 874x402", vp = Vector2.new(874, 402), mouse = false },
+	{ name = "small phone 640x300", vp = Vector2.new(640, 300), mouse = false },
+	{ name = "tablet 1024x768", vp = Vector2.new(1024, 768), mouse = false },
+	{ name = "desktop 1280x720", vp = Vector2.new(1280, 720), mouse = true },
+}
+local passed, failed = 0, 0
+local function check(ok, what, detail)
+	if ok then passed += 1 else failed += 1 print(("ScreensRewards: FAIL %s%s"):format(what, detail and (" [" .. tostring(detail) .. "]") or "")) end
+end
+local function find(root, name) return root and root:FindFirstChild(name, true) end
+local function hasText(tree, str)
+	for _, d in ipairs(tree:GetDescendants()) do
+		if d:IsA("TextLabel") and string.find(d.Text, str, 1, true) then return true end
+	end
+	return false
+end
+
+local sent = {}
+Rewards._fire = function(family, name, payload) table.insert(sent, { family = family, name = name, payload = payload }) end
+local function sentCount(name) local n = 0 for _, s in ipairs(sent) do if s.name == name then n += 1 end end return n end
+local svcLog = { joinCalls = 0, invites = 0 }
+local svcState = { member = false, join = "None", can = true }
+Rewards._svc = {
+	isMember = function() return svcState.member end,
+	joinPrompt = function() svcLog.joinCalls += 1 return svcState.join end,
+	canInvite = function() return svcState.can end,
+	invite = function() svcLog.invites += 1 return true end,
+}
+Rewards._now = function() return 1000000 end
+
+local function quote(index, claimable)
+	local cards = {}
+	for i, row in ipairs(Config.Rewards.DAILY) do
+		local c = { kind = row.kind }
+		if row.kind == "boost" then c.boost, c.seconds = row.boost, row.seconds else c.cash = 1000 * i end
+		if row.kind == "boss" then c.creatureId = "z2_t4" end
+		cards[i] = c
+	end
+	return { quoteKey = "k" .. index, expiresAt = 1000300, day = 20000, index = index, claimable = claimable, cards = cards, nextDayAt = 1000000 + 5 * 3600 + 12 * 60 }
+end
+local function state(index, claimable, lastDay, groupRewarded, welcome)
+	return { daily = { index = index, claimable = claimable, lastDay = lastDay, weeks = 0, nextDayAt = 1000000 + 5 * 3600 + 12 * 60 }, group = { rewarded = groupRewarded or false, cash = 1500, seconds = 1800 }, invite = { total = 2, today = 1, cap = 5, cash = 1200, welcome = welcome or false } }
+end
+local function feed(index, claimable, lastDay, groupRewarded)
+	Rewards.onQuote(quote(index, claimable))
+	Rewards.onState(state(index, claimable, lastDay, groupRewarded))
+end
+local function reopen()
+	Rewards.close()
+	task.wait()
+	Rewards.open()
+	task.wait(0.2) -- the deferred refresh
+end
+local function body() return Hud.layer():FindFirstChild("Modal_Rewards") end
+
+local ok, err = pcall(function()
+	for _, v in ipairs(VPS) do
+		local tag = v.name
+		Rewards.reset()
+		sent = {}
+		Hud.build(StarterGui, { viewport = v.vp, mouse = v.mouse })
+		local root = Hud.root()
+		Alerts.reset()
+		Alerts.hook()
+		Rewards.start({ Hud = Hud })
+		task.wait()
+
+		-- R7 the tile
+		local tile = find(root, "Tile_rewards")
+		check(tile ~= nil, tag .. ": R7 the Rewards tile exists in the HUD")
+		check(tile ~= nil and hasText(tile, N.ui.tiles.rewards), tag .. ": R7 tile label is the skin's")
+		Alerts.onRewardsState(state(1, true, 0, false))
+		check(Alerts.active("rewards"), tag .. ": R7 '!' when today's daily is claimable")
+		Alerts.onRewardsState(state(2, false, 20000, false))
+		check(Alerts.active("rewards"), tag .. ": R7 '!' while the group reward is unclaimed and the screen was never opened")
+		Alerts.onRewardsState(state(2, false, 20000, true))
+		check(not Alerts.active("rewards"), tag .. ": R7 no '!' when everything is claimed")
+		Alerts.onRewardsState(state(1, true, 0, true))
+		Alerts.onTutorialState({ step = 3, done = false })
+		check(not Alerts.active("rewards"), tag .. ": R7 no '!' during the tutorial")
+		Alerts.onTutorialState({ step = 14, done = true })
+		check(Alerts.active("rewards"), tag .. ": R7 the '!' is back after the tutorial")
+		Alerts.onRewardsState(state(2, false, 20000, true))
+
+		-- R1 day 1 claimable
+		feed(1, true, 0, false)
+		Rewards.open()
+		task.wait(0.2)
+		local m = body()
+		check(m ~= nil, tag .. ": R1 the screen opens")
+		local snap = Rewards.snapshot()
+		local tiles = snap.refs.tiles
+		check(tiles ~= nil and #tiles == 7, tag .. ": R2 seven tiles")
+		if tiles then
+			local today, claimed, future = 0, 0, 0
+			for _, t in ipairs(tiles) do
+				if t.status == "today" then today += 1 elseif t.status == "claimed" then claimed += 1 else future += 1 end
+			end
+			check(today == 1 and claimed == 0 and future == 6, tag .. ": R1 day 1: one today, six future", ("%d/%d/%d"):format(today, claimed, future))
+			local y1 = tiles[2].tile.Position.Y.Offset
+			local sameRow = true
+			for i = 2, 6 do if tiles[i].tile.Position.Y.Offset ~= y1 then sameRow = false end end
+			check(sameRow, tag .. ": R2 days 2-6 share one row")
+			check(tiles[1].tile.Position.Y.Offset == 0 and y1 == 10, tag .. ": R1 today raised 10 px", tiles[1].tile.Position.Y.Offset)
+			check(tiles[7].tile.AbsoluteSize.X > tiles[1].tile.AbsoluteSize.X, tag .. ": R2 day 7 is the large tile")
+			local strip = snap.refs.strip
+			check(tiles[7].tile.AbsolutePosition.X + tiles[7].tile.AbsoluteSize.X <= strip.AbsolutePosition.X + strip.AbsoluteSize.X + 1, tag .. ": R2 no clip at the right")
+			check(tiles[1].tile.BackgroundColor3 == C.cashGreen, tag .. ": R1 today is cash green")
+			check(tiles[7].tile.BackgroundColor3 == C.plateBlue, tag .. ": R1 day 7 future is plate blue")
+			local well = find(tiles[7].tile, "BossWell")
+			check(well ~= nil and well.BackgroundColor3 == C.tier[4], tag .. ": R1 day 7 boss on the Epic colour")
+		end
+		check(find(m, "Claim") ~= nil, tag .. ": R3 CLAIM button present")
+
+		-- R3 claim once
+		local claimBtn = snap.refs.claim
+		sent = {}
+		if claimBtn then
+			for _, cb in ipairs(claimBtn.callbacks) do cb() end
+			for _, cb in ipairs(claimBtn.callbacks) do cb() end
+		end
+		task.wait(0.1)
+		check(sentCount("Claim") == 1 and sent[1] and sent[1].payload.quoteKey == "k1", tag .. ": R3 CLAIM sends Rewards.Claim once with the quote key", sentCount("Claim"))
+
+		-- R4 result ok -> the moment runs, then the state redraws as claimed
+		Rewards.onResult({ action = "daily", ok = true, cash = 1000 })
+		task.wait(0.6)
+		check(not Rewards.snapshot().anim, tag .. ": R4 the claim moment ends")
+		feed(2, false, 20000, false)
+		task.wait(0.3)
+		snap = Rewards.snapshot()
+		check(snap.refs.nextIn ~= nil and string.find(snap.refs.nextIn.Text, N.ui.rewards.nextIn:gsub("{time}.*", ""), 1, true) ~= nil, tag .. ": R1 after the claim the NEXT well shows the countdown", snap.refs.nextIn and snap.refs.nextIn.Text)
+		check(snap.refs.today == nil, tag .. ": R1 no bouncing tile once claimed")
+		check(snap.refs.tiles[1].status == "claimed", tag .. ": R1 day 1 claimed with the tick")
+		-- stale result re-asks the quote
+		sent = {}
+		Rewards.onResult({ action = "daily", ok = false, reason = "stale" })
+		check(sentCount("Quote") == 1, tag .. ": R4 a stale claim asks for a new quote")
+
+		-- day 3 and day 7 states
+		feed(3, true, 19999, false)
+		task.wait(0.2)
+		local t3 = Rewards.snapshot().refs.tiles
+		check(t3[1].status == "claimed" and t3[2].status == "claimed" and t3[3].status == "today", tag .. ": R1 day 3: two claimed, today third")
+		feed(7, true, 19999, false)
+		task.wait(0.2)
+		local t7 = Rewards.snapshot().refs.tiles
+		check(t7[7].status == "today" and t7[6].status == "claimed", tag .. ": R1 day 7 can be today")
+
+		-- R5 group
+		feed(2, false, 20000, false)
+		svcState.member = false
+		Rewards.reset()
+		Rewards.close()
+		task.wait()
+		feed(2, false, 20000, false)
+		Rewards.open()
+		task.wait(0.3)
+		local gb = Rewards.snapshot().refs.groupButton
+		check(gb ~= nil and gb.face:GetAttribute("Mode") == "join", tag .. ": R5 not a member: JOIN")
+		sent = {}
+		svcState.join = "None"
+		if gb then for _, cb in ipairs(gb.callbacks) do cb() end end
+		task.wait(0.2)
+		check(svcLog.joinCalls >= 1 and sentCount("GroupClaim") == 0, tag .. ": R5 JOIN opens the prompt and never claims on its own")
+		svcState.join = "Joined"
+		gb = Rewards.snapshot().refs.groupButton
+		if gb then for _, cb in ipairs(gb.callbacks) do cb() end end
+		task.wait(0.2)
+		check(sentCount("GroupClaim") == 1, tag .. ": R5 Joined -> GroupClaim sent once", sentCount("GroupClaim"))
+		Rewards.onResult({ action = "group", ok = false, reason = "notMember" })
+		task.wait(0.3)
+		gb = Rewards.snapshot().refs.groupButton
+		check(gb ~= nil and gb.face:GetAttribute("Mode") == "again" and hasText(body(), N.ui.rewards.groupUpdating), tag .. ": R5 notMember -> TRY AGAIN and the updating line")
+		sent = {}
+		if gb then for _, cb in ipairs(gb.callbacks) do cb() end end
+		check(sentCount("GroupClaim") == 1, tag .. ": R5 TRY AGAIN sends one GroupClaim")
+		Rewards.onResult({ action = "group", ok = true, cash = 1500, seconds = 1800 })
+		task.wait(0.3)
+		check(Rewards.snapshot().refs.groupDone == true and hasText(body(), N.ui.rewards.groupDone), tag .. ": R5 granted -> CLAIMED and the done line")
+		Rewards.reset()
+		Rewards.close()
+		task.wait()
+		svcState.member = true
+		feed(2, false, 20000, false)
+		Rewards.open()
+		task.wait(0.3)
+		gb = Rewards.snapshot().refs.groupButton
+		check(gb ~= nil and gb.face:GetAttribute("Mode") == "claim", tag .. ": R5 a member: CLAIM")
+		Rewards.onResult({ action = "group", ok = false, reason = "once" })
+		task.wait(0.2)
+		check(hasText(body(), N.ui.rewards.reasonOnce), tag .. ": R5 'once' shows its line")
+		Rewards.reset()
+		Rewards.close()
+		task.wait()
+		feed(2, false, 20000, false)
+		svcState.member = false
+		svcState.join = "JoinRequestPending"
+		Rewards.open()
+		task.wait(0.3)
+		gb = Rewards.snapshot().refs.groupButton
+		if gb then for _, cb in ipairs(gb.callbacks) do cb() end end
+		task.wait(0.3)
+		check(hasText(body(), N.ui.rewards.groupPending), tag .. ": R5 pending request line")
+
+		-- R6 invite
+		local count = N.ui.rewards.inviteCount:gsub("{n}", "2"):gsub("{m}", "1"):gsub("{cap}", "5")
+		check(hasText(body(), count), tag .. ": R6 the count line from State", count)
+		local ib = Rewards.snapshot().refs.inviteButton
+		sent = {}
+		svcLog.invites = 0 -- M5 G2: per viewport (the count ran on across the four sizes)
+		if ib then for _, cb in ipairs(ib.callbacks) do cb() end end
+		task.wait(0.3)
+		check(svcLog.invites == 1 and sentCount("InviteReport") >= 2, tag .. ": R6 INVITE prompts once and reports", svcLog.invites)
+		check(hasText(body(), N.ui.rewards.inviteSent), tag .. ": R6 neutral line after the prompt")
+		Rewards.reset()
+		Rewards.close()
+		task.wait()
+		svcState.can = false
+		feed(2, false, 20000, true)
+		Rewards.open()
+		task.wait(0.4)
+		check(hasText(body(), N.ui.rewards.inviteUnavailable), tag .. ": R6 unavailable account: the line")
+		svcState.can = true
+
+		-- R8 look (day 1 claimable, both cards)
+		Rewards.reset()
+		Rewards.close()
+		task.wait()
+		feed(1, true, 0, false)
+		Rewards.open()
+		task.wait(0.4)
+		local frame = body()
+		local st = Kit.studAudit(frame, true)
+		check(#st.flat == 0, tag .. ": R8 every surface studded", st.flat[1])
+		local ta = Kit.textAudit(frame)
+		check(#ta.cut == 0, tag .. ": R8 no string cut", ta.cut[1] and (ta.cut[1].name or ta.cut[1]))
+		check(#ta.hidden == 0, tag .. ": R8 no text hidden in an inner scroll")
+		local au = Kit.audit(frame)
+		check(#au.smallText == 0, tag .. ": R8 no text under the floor", au.smallText[1] and au.smallText[1].name)
+		check(#au.smallTarget == 0, tag .. ": R8 touch targets 44 px", au.smallTarget[1] and au.smallTarget[1].name)
+
+		-- R10 garbage
+		local okG, eG = pcall(function()
+			Rewards.onQuote(nil) Rewards.onQuote({}) Rewards.onQuote({ cards = "x" })
+			Rewards.onState(nil) Rewards.onState({}) Rewards.onState({ daily = "x", group = 5, invite = {} })
+			Rewards.onResult(nil) Rewards.onResult({}) Rewards.onResult({ action = "daily", ok = false }) Rewards.onResult({ action = "zzz" })
+			Alerts.onRewardsState(nil) Alerts.onRewardsState({ daily = 1 })
+		end)
+		check(okG, tag .. ": R10 garbage raises nothing", eG)
+		Rewards.reset()
+		Rewards.close()
+		Alerts.reset()
+		Hud.destroy()
+	end
+end)
+if not ok then failed += 1 print("ScreensRewards: ERROR " .. tostring(err)) end
+Rewards._fire, Rewards._svc, Rewards._now = nil, nil, nil
+pcall(function() Rewards.reset() end)
+pcall(function() Hud.destroy() end)
+for _, g in ipairs(StarterGui:GetChildren()) do if g.Name == "HussHud" then g:Destroy() end end
+print(("ScreensRewards: %d passed, %d failed"):format(passed, failed))
+print(failed == 0 and "ScreensRewards: PASS" or "ScreensRewards: FAIL")

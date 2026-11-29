@@ -39,7 +39,11 @@ Boosts.TIMED = {
 	income2x = { key = "income", mult = 2 }, -- online boss income (D 4.1 day 5; inviter 15 min)
 }
 Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
+-- false = offline earnings ignore timed boosts. M5-R-1 builds it in Systems/Boosts (the income gate: pads settled at
+-- 2x at the leave, the timed income part shut at the join until a 1x settle) and Boosts.get(p, key, { without = "timed" }).
 Boosts.TIMED_OFFLINE = false
+Boosts.END_SLACK_S = 0.1 -- a boost's end is re-checked this long after its expiry (the 3 s loop is the safety net)
+Boosts.SWEEP_AFTER_LEAVE_S = 30 -- per-player boost state is dropped this long after PlayerRemoving (after the leave save)
 
 -- The server may cache a player's values this long. 0 = no cache (TEAM CALL M3-FC-1-4): every read recomputes, so a
 -- pass hook, an upgrade or a rebirth counts on the very next read even inside a check that never yields. A compute is a

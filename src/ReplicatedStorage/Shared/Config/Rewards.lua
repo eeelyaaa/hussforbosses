@@ -26,6 +26,11 @@ Rewards.QUOTE_S = 300 -- a claim within this of its quote grants the quoted amou
 Rewards.AUTO_OPEN_DELAY_S = 5 -- the screen opens by itself once a UTC day, this long after the player is on their plot
 -- and the prompt guard is clear (no fight, carry or other prompt); never before the tutorial is done
 Rewards.CLAIM_RATE = 2 -- Rewards.Claim per second (Net rate)
+Rewards.DAILY_ENABLED = true -- the daily track (no official rule for or against; the analytics enum treats it as normal)
+-- M5-R-1: Rewards.State is re-sent at most once per STATE_DEBOUNCE_S after a change it shows (income, flags), and every
+-- STATE_TICK_S the server checks each player's UTC day (midnight makes today's card claimable without a rejoin).
+Rewards.STATE_DEBOUNCE_S = 1
+Rewards.STATE_TICK_S = 30
 
 -- ---------------------------------------------------------------- group (D 5.2)
 -- The group is Config.GroupId (432262304, the game's owner). Once per account: cash `minutes` of income (at least `min`)
@@ -36,6 +41,11 @@ Rewards.GROUP = {
 	boost = "power2x",
 	seconds = 30 * 60,
 	CLAIM_GAP_S = 10, -- at most one GroupClaim per player per 10 s (the handler's rule; Net rate 1/s on top)
+	-- M5-R-1 (TEAM CALL M5-R1-1): the docs neither allow nor forbid a group-join reward (social-rewards-policy.md: "common
+	-- practice, not confirmed"; the Community Standards page was not reached). Built as the manager asked (G11), ON in
+	-- Studio so it can be tested and seen, OFF on a live server until the manager answers Q-M5-R1 in manager-todo.md (the
+	-- safe side). Off: the card is hidden (Rewards.State group.enabled false) and a GroupClaim answers 'state'.
+	ENABLED = { Studio = true, Live = false } :: { [string]: boolean },
 }
 
 -- ---------------------------------------------------------------- invite (D 5.3)
@@ -60,6 +70,18 @@ Rewards.INVITE = {
 	INBOX_POLL_S = 120, -- the inviter's server reads and clears it at join and every 120 s while they are online
 	JOINDATA_TRIES = 10, -- GetJoinData().ReferredByPlayerId read up to 10 times ...
 	JOINDATA_GAP_S = 1, -- ... 1 s apart
+	-- M5-R-1. The referral system page documents and advises this reward (both sides, one per invitee, a cooldown).
+	ENABLED = { Studio = true, Live = true } :: { [string]: boolean },
+	-- D 5.3 "a brand-new player whose FIRST SESSION reaches FirstBossPlaced": true = a first boss placed in a later
+	-- session credits nothing (the safe side against made-up accounts that leave and come back)
+	FIRST_SESSION_ONLY = true,
+	-- the inbox record also keeps the last SEEN_MAX invitee ids it ever credited, so one invitee counts once per inviter
+	-- even if the invitee's own save rolls back (the invitee's referralDone flag is the first guard)
+	SEEN_MAX = 500,
+	PUSH_TRIES = 3, -- the invitee's server writes the credit up to 3 times ...
+	PUSH_RETRY_S = 30, -- ... 30 s apart; then it gives up (never a grant without the write)
+	JOIN_POLL_DELAY_S = 5, -- the inviter's first inbox read, this long after their profile loads
+	REPORTS_PER_SESSION = 40, -- Rewards.InviteReport / GroupPromptReport accepted per player per session (analytics only)
 }
 
 -- The Rewards screen's quote and the client's prompt reports are rate-limited in Net (Rewards family).

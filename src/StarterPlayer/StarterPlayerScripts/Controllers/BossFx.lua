@@ -137,7 +137,7 @@ local function cubesOf(rec): number
 	return CFG.ORBIT_CUBES[math.min(rec.tier, 6)] or 6
 end
 local function ringRateOf(rec): number
-	local r = if rec.titan then (if rec.roam then TITAN.RING_RATE else TITAN.PLACED_RING_RATE) else CFG.RING_RATE[rec.tier]
+	local r = if rec.titan then (if rec.roam then TITAN.RING_RATE else TITAN.PLACED_RING_RATE) else (CFG.RING_RATE[rec.tier] or 0) -- M5-B-2: no ring row for tier 0 (the Starter has no aura)
 	return r * (if rec.enraged then 2 else 1)
 end
 local function sparksOf(rec): boolean

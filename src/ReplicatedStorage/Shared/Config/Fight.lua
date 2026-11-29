@@ -116,7 +116,10 @@ Fight.ATTACK = {
 	OPEN_LEAD_S = 1.0, -- the same on the fight's first slot (always an attack) while the camera settles
 	EARLY_GRACE_S = 0.05, -- a release this much before the wind-up still counters
 	LATE_GRACE_S = 0.10, -- ... and this much after the strike
-	RESOLVE_S = 0.30, -- the server decides at strikeAt + this (a counter in flight arrives first); later = the hit stands
+	-- W1-FIX (TEAM CALL by the orchestrator, G1 Fairness proposal): 0.30 -> 0.45. A let-go at the red line on a phone at 15 fps
+	-- with 300 ms on the release edge arrived 0.30-0.37 s after the strike and the hit stood (2/5 .. 0/5 in the harder bands).
+	-- The cheat ceiling is LATE_GRACE_S (the stamp bound), unchanged; this is only the receipt bound and the resolve time.
+	RESOLVE_S = 0.45, -- the server decides at strikeAt + this (a counter in flight arrives first); later = the hit stands
 	COUNTER_MULT = 1.5, -- a counter's damage x this (x the brawler pet's 1.5 through Boosts damage)
 	HIT_BUSY_S = 0.45, -- after a hit, then the next slot (counted toward the gap)
 	WINDUP_REBIRTH = 0.02, -- wind-up x (1 + 0.02 x min(rebirths, WINDUP_REBIRTH_CAP)): +20% at 10 rebirths

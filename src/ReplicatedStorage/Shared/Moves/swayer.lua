@@ -153,7 +153,7 @@ function W.build(geo)
 		}), geo, NEST),
 	}
 
-	S.staggered = Lib.stagger(S.hitBig) -- M5-F-4: the counter reaction (hitBig is already flat)
+	S.staggered = Lib.stagger(S.hitBig, { outEase = "Quad", holdLift = 0.05 }) -- M5-F-4: the counter reaction (hitBig is already flat); W1-FIX: no Back overshoot into the pad
 	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
 
 	-- M3-F2-1 walk (spec section 2): a slither. The body swings in an S (p.x +-0.02, r.y +-8 just behind it), bobs twice a cycle

@@ -138,3 +138,14 @@ answer only where you want something else.
 
 ## Asset ownership finding (orchestrator, 2026-11-28)
 The Studio importer puts meshes under your user account (ixClassic) even with "Huss for Bosses" chosen as Creator: see `verification/m5-model-import.md`. It affects all boss, pet, Bag Brute and arrow meshes (about 66 ids). They load fine in the group's place. Decide: (a) accept user-owned meshes (default; nothing to do), or (b) want them group-owned: say so and the team will find another upload route. Re-importing through Studio does not change it.
+
+## Rewards (scripter-r1, 2026-11-29): one question, nothing waits on it
+- **Q-M5-R1: the group join reward on the live game.** You asked for it (G11) and it is built: cash for 15 minutes of
+  income (at least $1,000) + 2x Power for 30 minutes, once per account, checked with Roblox's own group check at the
+  claim. Roblox's official pages neither allow nor forbid rewarding a group join (it is common practice; the Community
+  Standards page could not be read by the team). So it is **on in Studio and off on the live game** until you say.
+  Say "group reward on" to switch `Config.Rewards.GROUP.ENABLED.Live` to true; or read the Community Standards and the
+  experience guidelines yourself first. Default: off live.
+- The Referral Rewards banner (Creator Hub > Engagement) stays yours, after one day live. Text the code really does:
+  "Invite a friend: when they join for the first time and place their first boss, you get 10 minutes of income (at least
+  $1,000) and 2x Cash for 15 minutes; they get $500 and 2x Power for 15 minutes. Up to 5 friends a day."

@@ -35,10 +35,11 @@ return {
 		-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.
 		hazards = {
 			log = { trunk = hex("#7B4B2A"), pale = hex("#E8D3A0") }, -- Rolling Log: trunk brown, pale ring-ends
-			cactus = { body = hex("#3FA34D") },
-			anchor = { body = hex("#5E5560"), chain = hex("#101820"), gantry = hex("#8A5A3C") }, -- basalt grey head, ink chain, plank gantry
-			ice = { body = hex("#9FD8F5"), cap = hex("#F1F6FB"), plate = hex("#5AA9E0") }, -- the body is drawn at Transparency 0.2
-			meteor = { body = hex("#B9C0D4"), shadow = hex("#101820") },
+			cactus = { body = hex("#3FA34D"), core = hex("#5CC46A"), spine = hex("#F2E9C9"), bloom = hex("#F06FA8"), pollen = hex("#FFE36E") }, -- M5 G2: HZ-1's keys (same shape as brickbrawl)
+			anchor = { body = hex("#5E5560"), chain = hex("#101820"), gantry = hex("#8A5A3C"), fluke = hex("#B9C0D4"), rust = hex("#8A5A3C") }, -- basalt grey head, ink chain, plank gantry
+			ice = { body = hex("#9FD8F5"), cap = hex("#F1F6FB"), plate = hex("#5AA9E0"), mid = hex("#C6E8FA") }, -- the body is drawn at Transparency 0.2
+			meteor = { body = hex("#B9C0D4"), shadow = hex("#101820"), core = hex("#8E96AE"), chip = hex("#E4E8F2"), ember = hex("#FF8A1F") },
+			lava = { rock = hex("#3E3842"), rockHi = hex("#5E5560"), ember = hex("#FF8A1F") },
 		},
 		-- One row per bag tier (style-guide "The six bag tiers"). height in studs; bodyT = body Transparency; d1 / d2 = the tier's detail colours
 		-- (T2 patch, T3 hoops, T4 crystals, T5 cracks, T6 star cubes and the star ring). The red band is Tokens.bagRed on every tier.

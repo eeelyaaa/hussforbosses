@@ -143,6 +143,27 @@ do -- 1 Rolling Log: the voxel log, 21 parts (stepped octagon slabs). Frame F: l
 	t.Parent = Zone1
 end
 
+-- M5-HZ-1: a themed voxel model around the Body proxy. Body keeps the server's hit-sized shape (Transparency 1) and is the
+-- part the client moves; every detail part is a WeldConstraint child (unanchored, Massless, no collision), so it rides along.
+local function kid(m, body, name, off, size, col, neon)
+	local p = part(m, name, body.CFrame * CFrame.new(off), size, col)
+	p.Anchored = false
+	p.Massless = true
+	if neon then p.Material = Enum.Material.Neon end
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = body, p
+	w.Parent = p
+	return p
+end
+-- a stepped voxel ball of radius r (the shape of the log's octagon, three crossing slabs and a core cube): no two faces share a plane
+local function voxBall(m, body, r, colMain, colCore)
+	local s = r / 4
+	kid(m, body, "VoxA", Vector3.zero, Vector3.new(7, 4, 4) * s, colMain)
+	kid(m, body, "VoxB", Vector3.zero, Vector3.new(4, 7, 3.5) * s, colMain)
+	kid(m, body, "VoxC", Vector3.zero, Vector3.new(3.5, 3.5, 7) * s, colMain)
+	kid(m, body, "VoxCore", Vector3.zero, Vector3.one * 4.5 * s, colCore)
+end
+
 -- ============ hazards 2..6: the same models as before (the client poses Body / Chain / Shadow / Tile_k), restyled, plus a static track beside them
 local built = 1
 for n = 2, 6 do
@@ -171,8 +192,20 @@ for n = 2, 6 do
 		slab(t, "FrameN", 189, zc - d - 1, 223, zc - d, LANE_TOP, LANE_TOP + 0.2, OR)
 		slab(t, "FrameS", 189, zc + d, 223, zc + d + 1, LANE_TOP, LANE_TOP + 0.2, INK)
 		counts.track += 2
+		-- M5-HZ-1 basalt: a post at every tile boundary on both frames (the tiles keep the lane), each capped with a neon ember vent
+		local DL = DH.lava
+		for _, side in ipairs({ { "N", zc - d - 1, zc - d }, { "S", zc + d, zc + d + 1 } }) do
+			for k = 1, V.tiles - 1 do
+				local bx = 188 + 6 * k
+				local y1 = LANE_TOP + 0.2
+				slab(t, ("Basalt%s_%d"):format(side[1], k), bx - 1, side[2], bx + 1, side[3], y1, y1 + 3, if k % 2 == 1 then DL.rock else DL.rockHi)
+				local c = slab(t, ("Ember%s_%d"):format(side[1], k), bx - 0.5, side[2], bx + 0.5, side[3], y1 + 3, y1 + 3.5, DL.ember)
+				c.Material = Enum.Material.Neon
+				counts.track += 2
+			end
+		end
 	else
-		local v = SH.volumes(n, track, if n == 2 then 0.5 else 0)[1]
+		local v = SH.volumes(n, track, if n == 2 then 0.5 elseif n == 3 then 1.5 else 0)[1] -- M5-HZ-1: the anchor rests mid-lane (t 1.5), not against the wall slot
 		assert(v, "no volume at rest for hazard " .. n)
 		local cf = SH.toWorld(track, v)
 		local body
@@ -180,9 +213,60 @@ for n = 2, 6 do
 			body = part(m, "Body", cf, Vector3.one * (2 * v.r), if n == 2 then DH.cactus.body else DH.meteor.body, Enum.PartType.Ball)
 		else
 			body = part(m, "Body", cf, Vector3.new(2 * v.ha, 2 * v.hy, 2 * v.hl), if n == 3 then DH.anchor.body else DH.ice.body)
-			if n == 4 then body.Transparency = 0.2 end
 		end
+		body.Transparency = 1 -- the hit-sized proxy; the model is the welded children
 		m.PrimaryPart = body
+		local V3 = Vector3.new
+		if n == 2 then
+			-- Tumble Cactus: a barrel cactus of voxel slabs, cream spines (tips stay inside r 4.0), a pink flower on top
+			voxBall(m, body, v.r, DH.cactus.body, DH.cactus.core)
+			for k, o in ipairs({ V3(3.75, 0, 0), V3(-3.75, 0, 0), V3(0, 0, 3.75), V3(0, 0, -3.75), V3(0, -3.75, 0) }) do
+				kid(m, body, "Spine_" .. k, o, Vector3.one * 0.5, DH.cactus.spine)
+			end
+			kid(m, body, "FlowerHeart", V3(0, 3.75, 0), Vector3.one * 0.5, DH.cactus.pollen)
+			for k, o in ipairs({ V3(0.5, 3.75, 0), V3(-0.5, 3.75, 0), V3(0, 3.75, 0.5), V3(0, 3.75, -0.5) }) do
+				kid(m, body, "Petal_" .. k, o, Vector3.one * 0.5, DH.cactus.bloom)
+			end
+			local k = 0
+			for _, sa in ipairs({ -1, 1 }) do for _, sb in ipairs({ -1, 1 }) do
+				k += 1; kid(m, body, "SpikeXY_" .. k, V3(2.4 * sa, 2.4 * sb, 0), Vector3.one * 0.6, DH.cactus.spine)
+				kid(m, body, "SpikeXZ_" .. k, V3(2.4 * sa, 0, 2.4 * sb), Vector3.one * 0.6, DH.cactus.spine)
+				kid(m, body, "SpikeYZ_" .. k, V3(0, 2.4 * sa, 2.4 * sb), Vector3.one * 0.6, DH.cactus.spine)
+			end end
+		elseif n == 3 then
+			-- Swinging Anchor: ring, stock with knobs, shank, crown bar, two arms and pale flukes; all inside the 4 x 5 x 3 hit box
+			kid(m, body, "Ring", V3(0, 2.25, 0), V3(1.2, 0.5, 0.5), DH.anchor.fluke)
+			kid(m, body, "Stock", V3(0, 1.5, 0), V3(3, 0.6, 0.6), DH.anchor.rust)
+			kid(m, body, "KnobL", V3(-1.75, 1.5, 0), V3(0.5, 1, 0.8), DH.anchor.rust)
+			kid(m, body, "KnobR", V3(1.75, 1.5, 0), V3(0.5, 1, 0.8), DH.anchor.rust)
+			kid(m, body, "Shank", V3(0, 0.125, 0), V3(0.9, 3.75, 0.9), DH.anchor.body)
+			kid(m, body, "Crown", V3(0, -2.125, 0), V3(4, 0.75, 1.5), DH.anchor.body)
+			kid(m, body, "ArmL", V3(-1.625, -1, 0), V3(0.75, 1.5, 1.5), DH.anchor.body)
+			kid(m, body, "ArmR", V3(1.625, -1, 0), V3(0.75, 1.5, 1.5), DH.anchor.body)
+			kid(m, body, "FlukeL", V3(-1.625, 0.125, 0), V3(0.75, 0.75, 2), DH.anchor.fluke)
+			kid(m, body, "FlukeR", V3(1.625, 0.125, 0), V3(0.75, 0.75, 2), DH.anchor.fluke)
+		elseif n == 4 then
+			-- Sliding Ice Block: stacked layers inside the 10 x 6 x 10 hit box: base, collar, mid, snow cap and four snow lumps
+			kid(m, body, "IceBase", V3(0, -1.5, 0), V3(10, 3, 10), DH.ice.body).Transparency = 0.2
+			kid(m, body, "Collar", V3(0, 0.375, 0), V3(9.5, 0.75, 9.5), DH.ice.plate)
+			kid(m, body, "IceMid", V3(0, 1.375, 0), V3(10, 1.25, 10), DH.ice.body).Transparency = 0.2
+			kid(m, body, "SnowCap", V3(0, 2.3, 0), V3(9, 0.6, 9), DH.ice.cap)
+			kid(m, body, "SnowTop", V3(0, 2.8, 0), V3(6, 0.4, 6), DH.ice.cap)
+			local k = 0
+			for _, sa in ipairs({ -1, 1 }) do for _, sb in ipairs({ -1, 1 }) do
+				k += 1; kid(m, body, "SnowLump_" .. k, V3(4 * sa, 2.8, 4 * sb), V3(2, 0.4, 2), DH.ice.cap)
+			end end
+		elseif n == 6 then
+			-- Orbit Meteor: a voxel rock with dark craters, pale chips and a neon ember vent on top (tips inside r 3)
+			voxBall(m, body, v.r, DH.meteor.body, DH.meteor.core)
+			for k, o in ipairs({ V3(2.7, 0, 0), V3(-2.7, 0, 0), V3(0, 0, 2.7), V3(0, 0, -2.7), V3(0, -2.7, 0) }) do
+				kid(m, body, "Crater_" .. k, o, Vector3.one * 0.6, INK)
+			end
+			kid(m, body, "EmberVent", V3(0, 2.6, 0), Vector3.one * 0.8, DH.meteor.ember, true)
+			for k, o in ipairs({ V3(1.8, 1.8, 0), V3(-1.8, 1.8, 0), V3(0, 1.8, 1.8), V3(0, 1.8, -1.8) }) do
+				kid(m, body, "Chip_" .. k, o, Vector3.one * 0.5, DH.meteor.chip)
+			end
+		end
 		if n == 2 then
 			-- the zigzag marked by striped plates down the lane: the cactus's own path at five moments of its run, alternate orange / ink
 			for k = 1, 5 do
@@ -222,6 +306,11 @@ for n = 2, 6 do
 				slab(t, "Orbit_" .. (k + 1), x - 1, z - 1, x + 1, z + 1, LANE_TOP, LANE_TOP + 0.2, if k % 2 == 0 then OR else INK)
 				counts.track += 1
 			end
+			-- the mast at the circle's centre: an ink plate, a kerb-white post and a neon orange lamp
+			slab(t, "MastBase", CX - 2, zc - 2, CX + 2, zc + 2, LANE_TOP, LANE_TOP + 0.6, INK)
+			slab(t, "MastPost", CX - 0.5, zc - 0.5, CX + 0.5, zc + 0.5, LANE_TOP + 0.6, LANE_TOP + 5.6, KERB)
+			slab(t, "MastLamp", CX - 1, zc - 1, CX + 1, zc + 1, LANE_TOP + 5.6, LANE_TOP + 6.6, OR).Material = Enum.Material.Neon
+			counts.track += 3
 		end
 	end
 	m.Parent = zone
@@ -236,11 +325,11 @@ local function countParts(root)
 	for _, d in ipairs(root:GetDescendants()) do if d:IsA("BasePart") then c += 1 end end
 	return c
 end
-do -- the new parts, the budget line (hazards at most +60; the old stand-ins' 6 parts of hazard 1 gone)
+do -- the new parts, the budget line (M5-HZ-1: the six hazards and their tracks at most 260)
 	local nm, nt = 0, 0
 	for _, d in ipairs(CollectionService:GetTagged("HFB_Hazard")) do nm += countParts(d) end
 	for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("Model") and d:GetAttribute("TrackOf") then nt += countParts(d) end end
-	check(("hazard parts: %d in the six models, %d in the six Track models (track parts built %d)"):format(nm, nt, counts.track), nt == counts.track and nm + nt <= 80, nm + nt)
+	check(("hazard parts: %d in the six models, %d in the six Track models (track parts built %d)"):format(nm, nt, counts.track), nt == counts.track and nm + nt <= 260, nm + nt)
 	print(("BuildHazards: hazard parts %d"):format(nm + nt))
 end
 -- the log's extents (in its own frame) equal Config within 0.1 stud: 12 long, 6 across, 6 up

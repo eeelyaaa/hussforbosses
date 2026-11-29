@@ -77,6 +77,11 @@ function L.begin(name, args)
 	-- session must not read it before it is live
 	local tl = os.clock()
 	while L.Session.state(p) ~= "live" and os.clock() - tl < 30 do task.wait(0.1) end
+	-- M5 G2 (the manager's profile guard, enforced here, not by convention): no check runs on the REAL profile
+	local ST = L.Session._test
+	if ST and L.Session.state(p) == "live" and ST.store.storeName() == ("HFB_%s_Players"):format(L.Config.Env) then
+		error("PROFILE-GUARD: " .. ctx.tag .. " refused: the REAL Players profile is live; run on the stand-in (GateRun / TmpChecks.StandIn)", 0)
+	end
 	-- every Profile.TestReport the real client sends, in order
 	table.insert(ctx.conns, L.Net.get("Profile", "TestReport").OnServerEvent:Connect(function(pl, payload)
 		if pl ~= p or type(payload) ~= "table" or type(payload.name) ~= "string" or type(payload.json) ~= "string" then return end
@@ -351,7 +356,7 @@ function L.finish(ctx)
 	workspace:SetAttribute("HFB_CheckProbe", nil)
 	local left = {}
 	for k in pairs(workspace:GetAttributes()) do
-		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" then table.insert(left, k) end
+		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" and k ~= "HFB_AgentGuard" then table.insert(left, k) end
 	end
 	L.check(ctx, "every HFB_ attribute the check set is cleared", #left == 0, #left > 0 and table.concat(left, ",") or nil)
 	if ctx.unsubLedger then ctx.unsubLedger() end

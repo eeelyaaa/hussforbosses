@@ -227,6 +227,6 @@ do
 	local worst = 0
 	for t = 1, 6 do worst = math.max(worst, counts[t]) end
 	print(("BuildBags: bag Look parts in the place: %d"):format(total))
-	check(("bag parts in the place now: %d (8 x tier 1); the worst case with every plot on tier 6 is %d"):format(total, 8 * counts[6]), total > 0 and 8 * worst <= 100)
+	check(("bag parts in the place now: %d (8 x tier 1); the worst case with every plot on tier 6 is %d"):format(total, 8 * counts[6]), total > 0 and 8 * worst <= 120) -- M5 G2: the M5 budget (m5-plan "Budget": plots <= 1,350) replaces the old 100; plots 1,256 + the tier-6 worst case 40 more = 1,296
 end
 print(("BuildBags: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

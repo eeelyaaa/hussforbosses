@@ -363,7 +363,10 @@ local function buildBig(key: string, kind: string, args)
 		nm.AutomaticSize = Enum.AutomaticSize.X
 		nm.LayoutOrder = 1
 		if tier then
-			local chip = Kit.RarityTag(row, { name = "Rarity", tier = tier })
+			-- M5 G2 (M5-B-2 patch 2): RarityTag clamps tier 0 to COMMON; the Starter has its own chip
+			local chip = if tier == 0
+				then Kit.Chip(row, { name = "Rarity", fill = C.rarity.starter, text = string.upper(N.rarity.starter), textColor = C.ink })
+				else Kit.RarityTag(row, { name = "Rarity", tier = tier })
 			chip.LayoutOrder = 2
 		end
 	elseif kind == "rush" then
@@ -470,6 +473,13 @@ local function pump()
 	if fighting then
 		return
 	end
+	-- M5-ZC-1 (m5-design 7): a zone card goes first in the slot; the queue waits while it shows (it holds its place; NOTICE_WAIT_S counts)
+	local okZ, ZC = pcall(function()
+		return require(script.Parent.ZoneCard)
+	end)
+	if okZ and ZC and ZC.busy() then
+		return
+	end
 	local item = table.remove(queue, 1)
 	if item then
 		startStage(item)
@@ -548,6 +558,14 @@ refreshBanner = function()
 	rot = ((rot - 1) % #act) + 1
 	local kind = act[rot]
 	local visible = stage == nil
+	do
+		local okZ, ZC = pcall(function()
+			return require(script.Parent.ZoneCard)
+		end)
+		if okZ and ZC and ZC.busy() then
+			visible = false -- the zone card owns the slot while it shows
+		end
+	end
 	if banner.kind ~= kind then
 		banner.kind = kind
 		styleBanner(kind)

@@ -188,6 +188,11 @@ function DevSync.run(name)
 	if not UNGUARDED[name] then
 		guard("studio/" .. name)
 	end
+	-- M5 G2 (the manager's profile guard): any check run means an agent is testing; for the next 30 min a play
+	-- session's join never loads the real Players store (Data/Session.agentGuarded). Cleared with the HFB_ attributes.
+	if name:sub(1, 7) == "checks/" then
+		workspace:SetAttribute("HFB_AgentGuard", os.time() + 1800)
+	end
 	local m = Instance.new("ModuleScript")
 	m.Name = (name:gsub("%.lua$", ""):gsub("/", "_"))
 	m.Source = HttpService:GetAsync(BASE .. "/studio/" .. name, true) .. "\nreturn true\n"

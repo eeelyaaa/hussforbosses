@@ -699,7 +699,7 @@ local function showCard(creatureId: string?)
 	local tfx = Skin.Effects.tierFx and tier and Skin.Effects.tierFx[tier]
 	card.f.BackgroundColor3 = if tfx then tfx.main else fx("white")
 	card.name.Text = tostring(Skin.get("Names.creatures." .. tostring(creatureId)) or "")
-	card.tier.Text = tostring(tier and Skin.get("Names.tiers." .. tier) or "")
+	card.tier.Text = tostring(tier and (if tier == 0 then Skin.get("Names.rarity.starter") else Skin.get("Names.tiers." .. tier)) or "") -- M5-B-2: tier 0 = the Starter
 	card.live, card.t0 = true, shake.ft
 	card.f.Visible = true
 	return true

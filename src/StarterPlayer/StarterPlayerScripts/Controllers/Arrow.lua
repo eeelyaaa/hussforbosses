@@ -1,6 +1,11 @@
 --!nonstrict
--- Controllers/Arrow: the first-session arrow (brief "The first session": one arrow that moves between the bag, the first boss, home,
--- the first spot and the first upgrade, and is gone after FirstBossUpgraded; no tutorial screens). Built by M2-21.
+-- Controllers/Arrow: the world guide arrow (brief "The first session"; M5 G1: the voxel arrow and its beacon column). Built by M2-21.
+-- M5-T-2 (G15): the arrow is AIMED. Controllers/Tutorial aims it at each world step's target (Arrow.aim); M5-EV-1 aims it at an event's zone gate
+-- (owner "event"). One guide at a time: the highest-ranked aim wins (Config.Funnel.ARROW.RANK), and the old flag-driven first-session funnel
+-- described below is OFF (Config.Funnel.ARROW.LEGACY = false); its step names (bag, boss, home, cash, upgrade) are kept as the aim's `name`.
+--   Arrow.aim{ owner, name?, pos = Vector3 | () -> Vector3?, lift? (studs, number or a LIFT key), column? (default true) }   set / replace that owner's aim
+--   Arrow.clear(owner)    Arrow.pulse()    the no-progress flash          Arrow.aimed() -> owner?, name?
+-- (the legacy description, kept for LEGACY = true:)
 -- A bouncing arrow in the world (a real part, sized in studs: it shrinks with distance, never a pixel-sized BillboardGui). Display only.
 -- The step comes from the saved funnel flags (Profile.Changed.flags, kept by Systems/Funnel) and the carry state:
 --   bag      no boss Power yet (not ReachedFirstBossPower)           -> over the own bag pad
@@ -35,9 +40,13 @@ local voxelPart = nil -- the voxel arrow MeshPart template (M5 G1), nil until it
 local voxelState = "idle" -- idle | loading | ready | failed
 local column = nil -- the beacon column part (a child of model while its step wants it)
 local conn = nil
-local done = false
+local done = false -- legacy funnel finished (FirstBossUpgraded)
 local stepName = nil
 local targetPos = nil
+local aims = {} -- owner -> { owner, name, pos, lift, column, last }
+local aimLift, aimColumn = nil, nil -- of the aim driving the arrow now (nil when the legacy funnel or nothing does)
+local pulseUntil, pulseBlinks = 0, 0
+local KitM = nil -- Ui/Kit, only for Kit.reduced (the arrow stands still in reduced motion); nil when it cannot load
 local lastPos = {} -- step -> last position seen (static world)
 local pollAcc = math.huge
 local t0 = os.clock()
@@ -247,43 +256,73 @@ local function build()
 	return m
 end
 
+-- the legacy funnel is over (FirstBossUpgraded); the loop keeps running for aims
 local function destroy()
 	done = true
-	if conn then
-		conn:Disconnect()
-		conn = nil
+end
+
+local function reducedMotion(): boolean
+	if KitM == nil then
+		local ok, k = pcall(function()
+			return require(script.Parent.Parent.Ui.Kit)
+		end)
+		KitM = if ok then k else false
 	end
-	if model then
-		model:Destroy()
-		model = nil
+	return KitM ~= false and type(KitM.reduced) == "function" and KitM.reduced() == true
+end
+
+local function bestAim()
+	local best, rank = nil, -1
+	local R = Config.Funnel.ARROW.RANK or {}
+	for owner, a in pairs(aims) do
+		local r = R[owner] or 0
+		if r > rank then
+			best, rank = a, r
+		end
 	end
-	if column then
-		column:Destroy()
+	return best
+end
+
+local function aimPoint(a): Vector3?
+	local v = a.pos
+	if type(v) == "function" then
+		local ok, r = pcall(v)
+		v = if ok then r else nil
 	end
-	column = nil
-	modelVoxel = false
-	stepName = nil
-	targetPos = nil
+	if typeof(v) == "Vector3" then
+		a.last = v
+		return v
+	end
+	return a.last
 end
 
 local function frame(dt: number)
-	if done then
-		return
-	end
+	local A = Config.Funnel.ARROW
 	pollAcc += dt
-	if pollAcc >= Config.Funnel.ARROW.POLL_S then
+	if pollAcc >= A.POLL_S then
 		pollAcc = 0
-		stepName = Arrow.stepFor(flags, carrying(), cashNow)
 		loadVoxel()
-		if stepName == nil then
-			if flags ~= nil and flags.FirstBossUpgraded then
-				destroy()
-			elseif model then
-				model.Parent = nil
+		local aim = bestAim()
+		if aim then
+			stepName = aim.name or ("aim:" .. aim.owner)
+			targetPos = aimPoint(aim)
+			aimLift = if type(aim.lift) == "number" then aim.lift else (A.LIFT[aim.lift] or A.AIM_LIFT or 6)
+			aimColumn = aim.column ~= false
+		elseif A.LEGACY and not done then
+			aimLift, aimColumn = nil, nil
+			stepName = Arrow.stepFor(flags, carrying(), cashNow)
+			if stepName == nil then
+				if flags ~= nil and flags.FirstBossUpgraded then
+					done = true
+				end
+				targetPos = nil
+			else
+				targetPos = targetFor(stepName)
 			end
-			return
+		else
+			aimLift, aimColumn = nil, nil
+			stepName, targetPos = nil, nil
 		end
-		targetPos = targetFor(stepName)
 	end
 	if not stepName or not targetPos then
 		if model and model.Parent then
@@ -291,7 +330,6 @@ local function frame(dt: number)
 		end
 		return
 	end
-	local A = Config.Funnel.ARROW
 	if model and voxelPart and not modelVoxel then
 		model:Destroy() -- the mesh arrived after the old arrow was built: swap
 		if column then
@@ -305,13 +343,70 @@ local function frame(dt: number)
 	if model.Parent == nil then
 		model.Parent = workspace
 	end
+	local still = reducedMotion()
 	if column then
-		column.Parent = if A.COLUMN.STEPS[stepName] then model else nil
+		local want = if aimColumn ~= nil then aimColumn else (A.COLUMN.STEPS[stepName] == true)
+		column.Parent = if want then model else nil
 	end
-	local bob = (0.5 + 0.5 * math.sin((os.clock() - t0) * 2 * math.pi / A.BOB_S)) * A.BOB
-	local lift = A.LIFT[stepName] or 6
-	local spin = if modelVoxel then math.rad(A.SPIN_DEG_S or 0) * (os.clock() - t0) else 0
+	-- the no-progress flash: the beacon and the outline blink (reduced motion: they stay on, nothing blinks)
+	local hl = model:FindFirstChild("Outline")
+	if pulseBlinks > 0 and os.clock() < pulseUntil then
+		local on = (math.floor((pulseUntil - os.clock()) / A.PULSE.BLINK_S) % 2) == 0
+		if not still then
+			if column then
+				column.Transparency = if on then 0 else 0.8
+			end
+			if hl and hl:IsA("Highlight") then
+				hl.OutlineTransparency = if on then 0 else 1
+			end
+		end
+	else
+		pulseBlinks = 0
+		if column then
+			column.Transparency = 0
+		end
+		if hl and hl:IsA("Highlight") then
+			hl.OutlineTransparency = 0
+		end
+	end
+	local bob = if still then 0 else (0.5 + 0.5 * math.sin((os.clock() - t0) * 2 * math.pi / A.BOB_S)) * A.BOB
+	local lift = aimLift or A.LIFT[stepName] or 6
+	local spin = if modelVoxel and not still then math.rad(A.SPIN_DEG_S or 0) * (os.clock() - t0) else 0
 	model:PivotTo(CFrame.new(targetPos + Vector3.new(0, lift + bob, 0)) * CFrame.Angles(0, spin, 0))
+end
+
+-- ---------------------------------------------------------------- the aiming API (M5-T-2)
+function Arrow.aim(spec)
+	assert(type(spec) == "table" and type(spec.owner) == "string", "Arrow.aim{ owner, pos, ... }")
+	local old = aims[spec.owner]
+	aims[spec.owner] = { owner = spec.owner, name = spec.name, pos = spec.pos, lift = spec.lift, column = spec.column, last = old and old.last or nil }
+	if old and old.name ~= spec.name then
+		aims[spec.owner].last = nil
+	end
+	pollAcc = math.huge -- looked at on the next frame
+end
+
+function Arrow.clear(owner: string)
+	if aims[owner] then
+		aims[owner] = nil
+		pollAcc = math.huge
+	end
+end
+
+-- the owner and name of the aim driving the arrow now (nil: none)
+function Arrow.aimed(): (string?, string?)
+	local a = bestAim()
+	if a then
+		return a.owner, a.name
+	end
+	return nil, nil
+end
+
+-- the no-progress flash (D 8: "the beacon flashes"): BLINKS blinks, BLINK_S each
+function Arrow.pulse()
+	local P = Config.Funnel.ARROW.PULSE
+	pulseBlinks = P.BLINKS
+	pulseUntil = os.clock() + P.BLINKS * 2 * P.BLINK_S
 end
 
 function Arrow.step(): string?
@@ -333,6 +428,9 @@ function Arrow.snapshot()
 		voxel = modelVoxel,
 		voxelState = voxelState,
 		cash = cashNow,
+		owner = (Arrow.aimed()),
+		aimLift = aimLift,
+		legacy = Config.Funnel.ARROW.LEGACY == true,
 	}
 end
 
@@ -350,11 +448,10 @@ function Arrow.start(ctx)
 				-- a wiped profile (the Wipe hook) is a fresh first session
 				done = false
 				pollAcc = math.huge
-				conn = RunService.Heartbeat:Connect(frame)
 			end
 		end
 	end)
-	if not done then
+	if not conn then
 		conn = RunService.Heartbeat:Connect(frame)
 	end
 end

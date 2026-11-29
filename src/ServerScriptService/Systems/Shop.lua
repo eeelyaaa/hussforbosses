@@ -183,7 +183,7 @@ function Shop.incomePerSecond(player: any): number
 	if not p then
 		return 0
 	end
-	local mult = Income.mult(player, p)
+	local mult = Income.multNoTimed(player, p) -- M5 G2 (R-1 P3): a cash pack is not doubled by a timed 2x Cash
 	local total = 0
 	for _, b in ipairs(p.bosses) do
 		total += Income.rate(p, b, mult)

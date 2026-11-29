@@ -23,6 +23,10 @@
 --     RUSH.STAGGER_S apart from the others); after the rush an extra finishes its life and is removed, not re-rolled.
 --   * Titan: spawns in the room's far half (Config.Zones.M5.TITAN_SPAWN: along 110..190, AWAY studs from every player),
 --     then roams the whole area as before.
+-- M5 W1-FIX (scripter-w1fix, 2026-11-29; the orchestrator's look item 1, TEAM CALL M5-W1F-1): a roamer NOTICES a player
+-- inside its fight range + ROAM.NOTICE.PAD: a notice leg (n = true; stands, faces them) for NOTICE.HOLD_S, one player per
+-- boss and one boss per player, then NOTICE.COOLDOWN_S of walking; and its legs keep the boss's half-extent +
+-- ROAM.AVOID.CLEAR from every player root (new legs, and a sidestep when a player is on the remaining leg).
 -- The server decides everything: the roll (Zones.rollCreature, the ONE roll function), every leg, where a roamer is at
 -- any server time (Shared/Roam.at on the last leg: nothing per frame), who has beaten which roll, holds, respawns.
 -- Server instances: NONE per roamer. Clients draw each roamer as a clone of the Persistent Boss_* template models
@@ -70,7 +74,7 @@ local TestHooks = require(Shared.TestHooks)
 local RoamMath = require(Shared.Roam)
 local Zones = require(script.Parent.Zones)
 
-type Leg = { id: string, a: Vector3, b: Vector3, t: number, s: number, p: number, e: number?, f: boolean?, x: boolean? }
+type Leg = { id: string, a: Vector3, b: Vector3, t: number, s: number, p: number, e: number?, f: boolean?, x: boolean?, n: boolean? }
 type Roamer = {
 	id: string,
 	zone: number,
@@ -95,6 +99,10 @@ type Roamer = {
 	captured: number?, -- UserId of the first winner of THIS roll (it leaves once its fights end; no new fights)
 	capturedGone: boolean?, -- gone because it was captured (the next roll comes RESPAWN_S after the leave)
 	leftAt: number?, -- server time of the last leave
+	-- M5 W1-FIX (Config.Zones.ROAM.NOTICE / AVOID)
+	notice: { player: Player, untilT: number, refaceAt: number }?, -- noticing this player (standing, facing them)
+	noticeReady: number?, -- server time it may notice someone again (the cooldown after a notice)
+	sidestepAt: number?, -- server time it may re-pick its waypoint around a player again
 }
 
 local Roam = {}
@@ -120,6 +128,8 @@ local anchorBack: { [number]: { [string]: number } } = {}
 -- the fight each player runs on a roamer (a win marks the roll that was fought)
 local fightOf: { [Player]: { id: string, rollId: number, creatureId: string, fightId: number } } = {}
 local extents: { [string]: any } = {}
+-- M5 W1-FIX: which boss is noticing each player (one boss at a time per player; cleared at the notice's end and on leave)
+local noticing: { [Player]: string } = {}
 local started = false
 local rollRng = Random.new()
 
@@ -456,6 +466,9 @@ local function entry(r: Roamer, withCreature: boolean): any
 	if l.f then
 		e.f = true
 	end
+	if (l :: any).n then
+		e.n = true -- M5 W1-FIX: a notice leg (standing, facing the player it noticed)
+	end
 	if withCreature then
 		e.c = r.creatureId
 		e.v = r.variant
@@ -640,7 +653,20 @@ end
 
 -- A new life at `t`: a roll (or the given creature), a spawn point, a standing first leg (it turns, then walks).
 -- spawn (M5 Titan): { area, away } replaces the spawn area and SPAWN_AWAY for this arrival only.
+-- M5 W1-FIX: end a notice's bookkeeping (the leg is the caller's)
+local function dropNotice(r: Roamer)
+	local nt = r.notice
+	if nt then
+		if noticing[nt.player] == r.id then
+			noticing[nt.player] = nil
+		end
+		r.notice = nil
+	end
+end
+
 local function arrive(r: Roamer, t: number, creatureId: string?, spawn: any?)
+	dropNotice(r)
+	r.noticeReady, r.sidestepAt = nil, nil
 	if r.capturedGone and r.leftAt then
 		-- M5-Z-2: what the respawn row of checks/Roam reads (bounded)
 		local list = Roam.stats.respawns
@@ -690,6 +716,7 @@ end
 -- The end of a life (or a capture): the leave burst at once; the next roll LEAVE_S later, or Config.Zones.M5.RESPAWN_S
 -- after a capture (M5-GD-3).
 local function leave(r: Roamer, t: number)
+	dropNotice(r)
 	local pos = RoamMath.at(r.leg, t)
 	r.leg = { id = r.id, a = pos, b = pos, t = t, s = 0, p = t, e = r.endsAt }
 	r.gone = true
@@ -721,8 +748,17 @@ Roam.captureForCheck = function(id: string, userId: number?) -- checks: a win by
 	end
 end
 
-local function newLeg(r: Roamer)
-	local leg = RoamMath.nextLeg(r.rng, r.leg, areaOf(r), othersTargets(r.zone, r.id), Roam.blocks(r.zone), R(), speedOf(r), band(r))
+-- M5 W1-FIX: how close a leg may pass a player root: the boss's ground half-extent + AVOID.CLEAR (0 = no steering)
+local function avoidClear(r: Roamer): number
+	local A = R().AVOID
+	if not A or clockOverride ~= nil then
+		return 0 -- Roam.simulate (a private copy on a simulated clock) never reads the live players
+	end
+	return Roam.extent(r.id).half + A.CLEAR
+end
+
+local function newLeg(r: Roamer, avoid: { Vector3 }?)
+	local leg = RoamMath.nextLeg(r.rng, r.leg, areaOf(r), othersTargets(r.zone, r.id), Roam.blocks(r.zone), R(), speedOf(r), band(r), avoid, if avoid then avoidClear(r) else nil)
 	r.leg = leg :: Leg
 	Roam.stats.legs += 1
 	markDirty(r.id)
@@ -852,8 +888,129 @@ function Roam.rushOn(zone: number): boolean
 	return rushAt(zone, now())
 end
 
+-- ---------------------------------------------------------------- M5 W1-FIX: notice and avoid (Config.Zones.ROAM.NOTICE / AVOID)
+-- Live player roots (alive characters), read once per step; empty inside Roam.simulate.
+local function liveRoots(): { [Player]: Vector3 }
+	local out = {}
+	if clockOverride ~= nil then
+		return out
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local c = p.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		if root and root:IsA("BasePart") and hum and hum.Health > 0 then
+			out[p] = root.Position
+		end
+	end
+	return out
+end
+
+local function flatDist(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function noticeLeg(r: Roamer, pos: Vector3, face: Vector3, t: number, untilT: number)
+	r.leg = { id = r.id, a = pos, b = pos + face * R().HOLD_FACE, t = t, s = 0, p = untilT, e = r.endsAt, n = true }
+	markDirty(r.id)
+end
+
+-- The notice ends: it stands one beat where it is (no 0.05-stud hop: b = a), then the chain walks on (newLeg, away from players).
+local function endNotice(r: Roamer, t: number)
+	dropNotice(r)
+	r.noticeReady = t + R().NOTICE.COOLDOWN_S
+	local pos = r.leg.a
+	r.leg = { id = r.id, a = pos, b = pos, t = t, s = 0, p = t, e = r.endsAt }
+	markDirty(r.id)
+end
+
+-- One step of a roamer's notice. true = it is noticing (the caller makes no new leg this step).
+local function noticeStep(r: Roamer, t: number, roots: { [Player]: Vector3 }): boolean
+	local N = R().NOTICE
+	if not N or clockOverride ~= nil or r.nHolds > 0 or r.captured ~= nil then
+		return false
+	end
+	local range = RoamMath.range(Roam.extent(r.id).half, R().FIGHT_RANGE_PAD)
+	local nt = r.notice
+	if nt then
+		local pp = roots[nt.player]
+		if not pp or t >= nt.untilT or flatDist(pp, r.leg.a) > range + N.KEEP_PAD or fightOf[nt.player] ~= nil then
+			endNotice(r, t)
+			return false
+		end
+		if t >= nt.refaceAt then
+			nt.refaceAt = t + N.REFACE_EVERY_S
+			local to = Vector3.new(pp.X - r.leg.a.X, 0, pp.Z - r.leg.a.Z)
+			local cur = RoamMath.heading(r.leg)
+			if to.Magnitude > 0.5 and (not cur or cur:Dot(to.Unit) < math.cos(math.rad(N.REFACE_DEG))) then
+				noticeLeg(r, r.leg.a, to.Unit, t, nt.untilT)
+			end
+		end
+		return true
+	end
+	if t < (r.noticeReady or 0) then
+		return false
+	end
+	local pos = RoamMath.at(r.leg, t)
+	local best, bestD = nil :: Player?, math.huge
+	for p, pp in pairs(roots) do
+		if noticing[p] == nil and fightOf[p] == nil and math.abs(pp.Y - pos.Y) <= 10 then
+			local d = flatDist(pp, pos)
+			if d <= range + N.PAD and d < bestD then
+				best, bestD = p, d
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	local pp = roots[best :: Player]
+	local to = Vector3.new(pp.X - pos.X, 0, pp.Z - pos.Z)
+	local face = if to.Magnitude > 0.1 then to.Unit else (RoamMath.heading(r.leg) or Vector3.zAxis)
+	r.notice = { player = best :: Player, untilT = t + N.HOLD_S, refaceAt = t + N.REFACE_EVERY_S }
+	noticing[best :: Player] = r.id
+	Roam.stats.notices = (Roam.stats.notices or 0) + 1
+	noticeLeg(r, pos, face, t, t + N.HOLD_S)
+	return true
+end
+
+-- A walking boss whose remaining leg passes a player root closer than avoidClear re-picks its waypoint from where it is.
+local function sidestepStep(r: Roamer, t: number, avoid: { Vector3 })
+	local A = R().AVOID
+	if not A or #avoid == 0 or not RoamMath.walking(r.leg, t) or t < (r.sidestepAt or 0) then
+		return
+	end
+	local pos = RoamMath.at(r.leg, t)
+	-- look AHEAD_S of walking ahead (not the whole leg: a player far down a long leg is met by a later sidestep or notice)
+	local rest = r.leg.b - pos
+	local ahead = math.min(rest.Magnitude, r.leg.s * (A.AHEAD_S or 4))
+	local q = if rest.Magnitude > 1e-3 then pos + rest.Unit * ahead else pos
+	if not RoamMath.legNearAny(pos, q, avoid, avoidClear(r)) then
+		return
+	end
+	r.sidestepAt = t + A.SIDESTEP_EVERY_S
+	Roam.stats.sidesteps = (Roam.stats.sidesteps or 0) + 1
+	-- stand here now (p = t - TURN_S so the new leg's turn starts at once), then a leg that keeps clear of every player
+	r.leg = { id = r.id, a = pos, b = pos, t = t, s = 0, p = t - R().TURN_S, e = r.endsAt }
+	newLeg(r, avoid)
+end
+
 local function step()
 	local t = now()
+	local roots = liveRoots()
+	-- The players a roamer's path must keep clear of: while it may notice (no cooldown) only those it cannot notice (in a fight,
+	-- or noticed by another boss), since it stops in front of the others; while it cools down after a notice, everyone.
+	local function avoidIn(r: Roamer): { Vector3 }
+		local a = {}
+		local rect = Roam.rect(r.zone)
+		local cooling = t < (r.noticeReady or 0)
+		for p, pp in pairs(roots) do
+			if RoamMath.inRect(rect, pp, R().PLAYER_IN_ZONE) and (cooling or fightOf[p] ~= nil or (noticing[p] ~= nil and noticing[p] ~= r.id)) then
+				table.insert(a, pp)
+			end
+		end
+		return a
+	end
 	for _, r in pairs(roamers) do
 		if r.gone then
 			if r.nextAt and t >= r.nextAt then
@@ -876,8 +1033,12 @@ local function step()
 			end
 		elseif r.endsAt and t >= (r.endsAt :: number) and canLeave(r) then
 			leave(r, math.max(r.endsAt :: number, t - R().TICK_S))
+		elseif noticeStep(r, t, roots) then
+			-- M5 W1-FIX: standing, facing the player it noticed (until the notice ends)
 		elseif t >= r.leg.p then
-			newLeg(r)
+			newLeg(r, if clockOverride == nil then avoidIn(r) else nil)
+		elseif clockOverride == nil and RoamMath.walking(r.leg, t) then
+			sidestepStep(r, t, avoidIn(r))
 		end
 	end
 end
@@ -896,6 +1057,7 @@ function Roam.hold(id: string, fightId: number, player: Player?)
 	if root and root:IsA("BasePart") then
 		face = flatUnit(root.Position - pos)
 	end
+	dropNotice(r) -- M5 W1-FIX: the fight takes over from a notice (whoever noticed is free again)
 	r.holds[fightId] = player or true
 	r.nHolds += 1
 	Roam.stats.holds += 1
@@ -967,6 +1129,8 @@ function Roam.get(id: string): any
 		held = r.nHolds > 0,
 		captured = r.captured ~= nil, -- M5: won by someone; no new fights, leaves once its fights end
 		extra = r.extra == true, -- M5: a Rare Rush extra roller
+		noticing = if r.notice then r.notice.player.UserId else nil, -- M5 W1-FIX: the player it stands facing
+		noticeReady = r.noticeReady,
 	}
 end
 
@@ -1087,6 +1251,14 @@ function Roam.playerLeft(p: Player)
 		anchorBack[p.UserId] = nil
 	end
 	fightOf[p] = nil
+	local nid = noticing[p]
+	if nid then
+		noticing[p] = nil
+		local r = roamers[nid]
+		if r and r.notice and r.notice.player == p then
+			r.notice.untilT = 0 -- ends on the next step (endNotice)
+		end
+	end
 end
 
 function Roam.start()

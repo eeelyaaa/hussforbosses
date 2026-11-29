@@ -142,18 +142,23 @@ do
 		end
 	end
 end
--- M5-C-1 (m5-contract.md section 2; D 3): the 37th creature z1_t0, the punching-bag boss (swayer, body type 5, a tier 1 boss's
--- height). STAND-IN until M5-B-2 imports its voxel model (B-1 builds it): it draws the modelled swayer z3_t3 at tier 1's height,
--- like the 30. B-2 replaces this row with a full row (model, groups Body/Head/FistL/FistR/Sig = chain and hook, standIn false).
+-- M5-B-2 (m5-contract.md section 2; D 3; requirements/m5-bag-boss-look.md): the 37th creature z1_t0, the punching-bag boss "Bag Brute"
+-- (swayer, body type 5, a tier 1 boss's height 4.05). A real model, no longer a stand-in: the importer's meshes (team/verification/m5-model-import.md,
+-- 2026-11-28, Studio 3D importer; one mesh per moving group, the m5 atlas) built into Boss_z1_t0 by studio/SetupBosses.lua. Sig (the snapped chain
+-- and hook) rides Head, Head and the fists ride Upper (Shared/Moves/_geo.lua z1_t0, sig/z1_t0.lua).
 do
 	local C = M.creatures
-	local base = C.z3_t3
 	C.z1_t0 = {
-		model = base.model, bodyType = base.bodyType, heightStuds = C.z1_t1.heightStuds, groups = base.groups, textureId = base.textureId,
-		standIn = true, baseId = "z3_t3", scale = C.z1_t1.heightStuds / base.heightStuds,
+		model = "Boss_z1_t0",
+		bodyType = 5,
+		standIn = false,
+		heightStuds = 4.05,
+		groups = { Body = 133892211961204, Upper = 84581896071166, Head = 120964791495910, Sig = 86887274327743, FistL = 105311667460403, FistR = 136911108164789 },
+		textureId = 113112061048743,
 	}
 end
--- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow; ids 0 until the main session imports assets-src/models/arrow_voxel.fbx (Controllers/Arrow draws the old arrow meanwhile)
-M.arrow = { meshId = 0, textureId = 0 }
+-- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:
+-- arrow_voxel, Body mesh 97226383534612, atlas 110415555418961; the stub skin keeps 0 = the old arrow)
+M.arrow = { meshId = 97226383534612, textureId = 110415555418961 }
 
 return M

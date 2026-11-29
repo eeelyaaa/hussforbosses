@@ -1,56 +1,1285 @@
---!strict
--- Ui/Tutorial: the tutorial overlay (G15): the darkened screen with a soft-edged hole, the bouncing arrow at the hole,
--- the one-line strip at top centre, Skip and its confirm. STUB by M5-C-1 (m5-contract.md section 7, the spotlight API);
--- filled by M5-T-2 (W2) from the kit (Ui/Kit, frozen in W2) and Config.Tutorial. The overlay NEVER blocks input: every
--- frame it draws has Active = false and no button under the hole.
+--!nonstrict
+-- Ui/Tutorial: the tutorial overlay (G15; m5-fun-ui.md 3.10; m5-design.md section 8). M5-T-2. Display only: it never decides a step.
+--   The screen darkens (Config.Tutorial.DIM; 0.4 on the counter step) with a hard-stepped hole on the target (the target's bounds + 10 px, three
+--   6 px rings at 15 / 30 / 45 percent of the dim, then the full dim), a white rim, a big yellow arrow bouncing at the hole, the speech plate at top
+--   centre (the glove talks; ONE line), a progress strip, the Power goal chip, a small Skip with its confirm, the T3 ghost fill, the T14 reward card.
+--   World steps do not darken: a 25 percent vignette (four edge bands) and, when the target is off screen, an edge pointer toward it; the tall voxel arrow
+--   and its beacon belong to Controllers/Arrow (the controller aims it).
+--   THE OVERLAY NEVER BLOCKS INPUT: every dim, rim, arrow and pointer frame is a plain Frame with Active = false (no button, nothing selectable); only
+--   the Skip button, the skip confirm and the T14 CLAIM button are buttons. Holes are not cut out of anything: the dim is built AROUND them.
 --
--- The spotlight API (Controllers/Tutorial calls it; screens register their targets):
---   Tutorial.setTarget(name, getter)   getter() -> GuiObject | BasePart | Model | Vector3 | nil. Registered names
---                                      (Config.Tutorial.STEPS[i].target; 'a+b' = one hole around both, 'a>b' = a then b):
---                                      hussButton, holdBar (Ui/HussButton, Ui/HussBar: F-3); tile.<slot> (Ui/Hud: U-1 /
---                                      RU-1); upgrades.strength (Ui/Upgrades: UF-2); bossPanel.upgrade (Ui/BossPanel:
---                                      UF-2); rewardCard (this module); bagPad, cashPad, emptySpot, placedBoss, bagBoss,
---                                      fightBoss, powerGoal (Controllers/Tutorial resolves these from the world and
---                                      Tutorial.State.target).
+-- The spotlight API (Controllers/Tutorial calls it; screens may register their own targets with setTarget, this module registers defaults):
+--   Tutorial.setTarget(name, getter)   getter() -> GuiObject | BasePart | Model | Vector3 | nil. Names (Config.Tutorial.STEPS[i].target; the controller splits
+--                                      'a>b' into stages and passes 'a+b' whole): hussButton, holdBar, tile.<slot>, upgrades.strength, bossPanel.upgrade,
+--                                      rewardCard (defaults here); bagPad, cashPad, emptySpot, placedBoss, bagBoss, fightBoss, powerGoal (the controller).
 --   Tutorial.target(name) -> any?      the getter's answer now
---   Tutorial.show(spec)                spec = { kind = 'screen'|'world', target = name | GuiObject | BasePart | Vector3,
---                                      dim = 0..1 (screen; default Config.Tutorial.DIM), vignette = 0..1 (world),
---                                      line = string (already filled from Names.ui.tutorial), lineColor = 'normal'|'red',
---                                      skip = boolean, arrow = boolean (default true on screen steps), chip = { have, need }? }
---   Tutorial.hide()                    removes everything (fades)
---   Tutorial.pulse()                   the 45 s no-progress pulse (line and beacon)
---   Tutorial.onSkip(fn())              the confirm's SKIP press (Controllers/Tutorial sends Tutorial.Skip)
---   Tutorial.onClaim(fn())             the T14 card's CLAIM press (Controllers/Tutorial sends Tutorial.Advance)
+--   Tutorial.show(spec)                spec = { kind = 'screen'|'world', target = 'a+b' | name | GuiObject | BasePart | Model | Vector3 | { items },
+--                                      dim = 0..1, vignette = 0..1, line = string (filled) | nil, lineColor = 'normal'|'red', skip = boolean,
+--                                      key = string? (a stable id of the target; a new key moves the hole in 0.25 s), arrow = boolean (default true on screen steps), chip = { have, need }?, progress = 0..1?, keepEdge = boolean? (leave
+--                                      the screen edge undimmed: the fight's red flash lives there), noPlate = boolean? }
+--   Tutorial.hide()                    removes everything at once (skip, completion)
+--   Tutorial.pulse()                   the 45 s no-progress nudge: the plate shakes, the glove wobbles
+--   Tutorial.complete()                a step is done: the rim flashes cashGreen, a small burst at the target, emits tut_done
+--   Tutorial.ghost()                   T3: a ghost fill rises the hold bar to its yellow band and the band flashes
+--   Tutorial.showReward(spec) / closeReward()   T14: the Kit.celebrate card with a CLAIM button; spec = { ribbon, big, sub, claimText }
+--   Tutorial.onSkip(fn()) / onClaim(fn())      the confirm's SKIP press / the CLAIM press
+--   Tutorial.build(parentGui?, override?) / destroy() / setViewport(vp, mouse)   (the checks build it into StarterGui at any size)
+--   Tutorial.snapshot()                what is drawn (design px), for the checks
 --   Tutorial.start(ctx)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Kit = require(script.Parent.Kit)
+local Hud = require(script.Parent.Hud)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Skin = require(Shared.Skin)
+local Config = require(Shared.Config)
+local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+
 local Tutorial = {}
 Tutorial.AUTO_START = false
-Tutorial.STUB = true
+
+local T = Config.Funnel.TUT_UI
+local ZI = { DIM = 1, RIM = 3, GHOST = 4, ARROW = 6, PLATE = 8, SKIP = 9, CONFIRM = 20 }
 
 local targets: { [string]: () -> any } = {}
 local skipFns: { () -> () } = {}
 local claimFns: { () -> () } = {}
+local S = nil -- the built overlay (nil until build)
+
+-- ---------------------------------------------------------------- targets
+
+local function lazy(modName: string)
+	local ok, m = pcall(function()
+		return require(script.Parent[modName])
+	end)
+	return if ok then m else nil
+end
+
+local function hudRoot(): Instance?
+	return Hud.root and Hud.root() or nil
+end
+
+local function tileGetter(slot: string): () -> any
+	return function()
+		local r = hudRoot()
+		local holder = r and r:FindFirstChild("Tile_" .. slot, true)
+		return holder and (holder:FindFirstChild("Button") or holder) or nil
+	end
+end
+
+local function register(name: string, getter: () -> any)
+	targets[name] = getter
+end
+register("hussButton", function()
+	local HB = lazy("HussButton")
+	return HB and HB.instance() or nil
+end)
+register("holdBar", function()
+	local HBar = lazy("HussBar")
+	local p = HBar and HBar.parts()
+	return p and p.root or nil
+end)
+register("upgrades.strength", function()
+	local r = hudRoot()
+	return r and r:FindFirstChild("Row_strength", true) or nil
+end)
+register("bossPanel.upgrade", function()
+	local r = hudRoot()
+	local m = r and r:FindFirstChild("Modal_Boss", true)
+	return m and m:FindFirstChild("Upgrade", true) or nil
+end)
+register("rewardCard", function()
+	local r = hudRoot()
+	return r and r:FindFirstChild("Celebrate", true) or nil
+end)
+local HIDDEN_OK = { holdBar = true } -- the bar's root is hidden until a hold: its rect is still where the ghost and the hole go
 
 function Tutorial.setTarget(name: string, getter: () -> any)
 	assert(typeof(name) == "string" and type(getter) == "function", "Ui/Tutorial.setTarget(name, getter)")
 	targets[name] = getter
 end
+
 function Tutorial.target(name: string): any?
 	local g = targets[name]
+	if not g then
+		local slot = string.match(name, "^tile%.(.+)$")
+		if slot then
+			g = tileGetter(slot)
+		end
+	end
 	if not g then
 		return nil
 	end
 	local ok, v = pcall(g)
 	return if ok then v else nil
 end
-function Tutorial.show(_spec: any) end
-function Tutorial.hide() end
-function Tutorial.pulse() end
+
+-- ---------------------------------------------------------------- geometry (design px in the overlay's root)
+
+local function rootSize(): Vector2
+	return S.root.AbsoluteSize / Kit.scale()
+end
+
+local function visibleChain(o: GuiObject, selfOk: boolean): boolean
+	local cur: Instance? = o
+	while cur and not cur:IsA("ScreenGui") do
+		if cur:IsA("GuiObject") and not cur.Visible and not (selfOk and cur == o) then
+			return false
+		end
+		cur = cur.Parent
+	end
+	return cur ~= nil and (cur :: ScreenGui).Enabled
+end
+
+local function guiRect(o: GuiObject)
+	local s = Kit.scale()
+	local p = (o.AbsolutePosition - S.root.AbsolutePosition) / s
+	local sz = o.AbsoluteSize / s
+	return { x0 = p.X, y0 = p.Y, x1 = p.X + sz.X, y1 = p.Y + sz.Y }
+end
+
+local function corners(cf: CFrame, size: Vector3)
+	local out = {}
+	for _, sx in ipairs({ -0.5, 0.5 }) do
+		for _, sy in ipairs({ -0.5, 0.5 }) do
+			for _, sz in ipairs({ -0.5, 0.5 }) do
+				table.insert(out, (cf * CFrame.new(size.X * sx, size.Y * sy, size.Z * sz)).Position)
+			end
+		end
+	end
+	return out
+end
+
+-- A world target (Vector3 / BasePart / Model) on the screen: { rect, world = true } on screen, { off = true, dir } off it (dir: unit vector in screen space).
+local function worldDesc(tv)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return nil
+	end
+	local s = Kit.scale()
+	local pts, centre
+	if typeof(tv) == "Vector3" then
+		pts, centre = { tv }, tv
+	elseif typeof(tv) == "Instance" and tv:IsA("BasePart") then
+		pts, centre = corners(tv.CFrame, tv.Size), tv.Position
+	elseif typeof(tv) == "Instance" and tv:IsA("Model") then
+		local cf, size = tv:GetBoundingBox()
+		pts, centre = corners(cf, size), cf.Position
+	else
+		return nil
+	end
+	local W, H = cam.ViewportSize.X, cam.ViewportSize.Y
+	local minX, minY, maxX, maxY, front = math.huge, math.huge, -math.huge, -math.huge, 0
+	for _, p in ipairs(pts) do
+		local v = cam:WorldToViewportPoint(p)
+		if v.Z > 0 then
+			front += 1
+			minX, minY, maxX, maxY = math.min(minX, v.X), math.min(minY, v.Y), math.max(maxX, v.X), math.max(maxY, v.Y)
+		end
+	end
+	local cv = cam:WorldToViewportPoint(centre)
+	local inView = cv.Z > 0 and cv.X >= 0 and cv.X <= W and cv.Y >= 0 and cv.Y <= H
+	if front == 0 or not inView then
+		local d = Vector2.new(cv.X - W / 2, cv.Y - H / 2)
+		if cv.Z < 0 then
+			d = -d
+		end
+		if d.Magnitude < 1e-3 then
+			d = Vector2.new(0, 1)
+		end
+		return { off = true, dir = d.Unit, world = true }
+	end
+	local box = T.WORLD_BOX_PX * s
+	local mx, my = (minX + maxX) / 2, (minY + maxY) / 2
+	local w, h = math.max(maxX - minX, box), math.max(maxY - minY, box)
+	return { world = true, rect = { x0 = (mx - w / 2) / s, y0 = (my - h / 2) / s, x1 = (mx + w / 2) / s, y1 = (my + h / 2) / s } }
+end
+
+local function describe(tv, name: string?)
+	if tv == nil then
+		return nil
+	end
+	if typeof(tv) == "Instance" and tv:IsA("GuiObject") then
+		if not visibleChain(tv, name ~= nil and HIDDEN_OK[name] == true) or tv.AbsoluteSize.X <= 0 or tv.AbsoluteSize.Y <= 0 then
+			return nil
+		end
+		local r = guiRect(tv)
+		local sz = rootSize()
+		if r.x1 <= 0 or r.y1 <= 0 or r.x0 >= sz.X or r.y0 >= sz.Y then
+			return nil
+		end
+		return { rect = r, world = false }
+	end
+	return worldDesc(tv)
+end
+
+-- ---------------------------------------------------------------- small builders
+
+local function frame(parent: Instance, name: string, z: number): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = C.ink
+	f.Active = false
+	f.Selectable = false
+	f.ZIndex = z
+	f.Parent = parent
+	return f
+end
+
+local function hideAll(list)
+	for _, f in ipairs(list) do
+		f.Visible = false
+	end
+end
+
+local function lerpRect(a, b, t: number)
+	return { x0 = a.x0 + (b.x0 - a.x0) * t, y0 = a.y0 + (b.y0 - a.y0) * t, x1 = a.x1 + (b.x1 - a.x1) * t, y1 = a.y1 + (b.y1 - a.y1) * t }
+end
+
+local function pad(r, p: number)
+	return { x0 = r.x0 - p, y0 = r.y0 - p, x1 = r.x1 + p, y1 = r.y1 + p }
+end
+
+-- ---------------------------------------------------------------- dim: the grid of cells around the holes
+
+local function paintDim(holes, level: number, keepEdge: boolean)
+	local sz = rootSize()
+	local W, H = sz.X, sz.Y
+	local R, steps = T.RING_PX, T.RING_STEPS
+	local xs, ys = { 0, W }, { 0, H }
+	for _, h in ipairs(holes) do
+		for k = 0, steps do
+			table.insert(xs, math.clamp(h.x0 - k * R, 0, W))
+			table.insert(xs, math.clamp(h.x1 + k * R, 0, W))
+			table.insert(ys, math.clamp(h.y0 - k * R, 0, H))
+			table.insert(ys, math.clamp(h.y1 + k * R, 0, H))
+		end
+	end
+	if keepEdge then
+		local e = T.EDGE_KEEP_PX
+		table.insert(xs, e)
+		table.insert(xs, W - e)
+		table.insert(ys, e)
+		table.insert(ys, H - e)
+	end
+	table.sort(xs)
+	table.sort(ys)
+	local function dedupe(a)
+		local out = {}
+		for _, v in ipairs(a) do
+			if #out == 0 or v - out[#out] > 0.01 then
+				table.insert(out, v)
+			end
+		end
+		return out
+	end
+	xs, ys = dedupe(xs), dedupe(ys)
+	local used = 0
+	local function put(x0: number, y0: number, x1: number, y1: number, opacity: number)
+		used += 1
+		local f = S.dim[used]
+		if not f then
+			f = frame(S.root, "Dim", ZI.DIM)
+			S.dim[used] = f
+		end
+		f.Visible = true
+		f.Position = UDim2.fromOffset(x0, y0)
+		f.Size = UDim2.fromOffset(x1 - x0, y1 - y0)
+		f.BackgroundTransparency = 1 - opacity
+	end
+	local function opacityAt(px: number, py: number): number
+		if keepEdge then
+			local e = T.EDGE_KEEP_PX
+			if px < e or px > W - e or py < e or py > H - e then
+				return 0
+			end
+		end
+		local idx = steps + 1
+		for _, h in ipairs(holes) do
+			local dx = math.max(h.x0 - px, 0, px - h.x1)
+			local dy = math.max(h.y0 - py, 0, py - h.y1)
+			local d = math.max(dx, dy)
+			local i = if d <= 0 then 0 else math.min(math.ceil(d / R), steps + 1)
+			idx = math.min(idx, i)
+		end
+		return level * idx / (steps + 1)
+	end
+	for j = 1, #ys - 1 do
+		local y0, y1 = ys[j], ys[j + 1]
+		local py = (y0 + y1) / 2
+		local runStart, runOp = nil, nil
+		for i = 1, #xs - 1 do
+			local op = opacityAt((xs[i] + xs[i + 1]) / 2, py)
+			if runOp ~= nil and math.abs(op - runOp) < 0.0005 then
+				-- the run goes on
+			else
+				if runOp ~= nil and runOp > 0.0005 then
+					put(runStart, y0, xs[i], y1, runOp)
+				end
+				runStart, runOp = xs[i], op
+			end
+		end
+		if runOp ~= nil and runOp > 0.0005 then
+			put(runStart, y0, xs[#xs], y1, runOp)
+		end
+	end
+	for i = used + 1, #S.dim do
+		S.dim[i].Visible = false
+	end
+	S.dimUsed = used
+end
+
+local function paintVignette(level: number)
+	local sz = rootSize()
+	local W, H = sz.X, sz.Y
+	local band = math.min(W, H) * T.VIGNETTE_SHARE
+	local defs = {
+		{ 0, 0, W, band },
+		{ 0, H - band, W, band },
+		{ 0, band, band, H - 2 * band },
+		{ W - band, band, band, H - 2 * band },
+	}
+	for i, d in ipairs(defs) do
+		local f = S.vig[i]
+		f.Visible = level > 0.0005
+		f.Position = UDim2.fromOffset(d[1], d[2])
+		f.Size = UDim2.fromOffset(d[3], d[4])
+		f.BackgroundTransparency = 1 - level
+	end
+end
+
+-- ---------------------------------------------------------------- plate, glove, chip, progress
+
+local function plateBounds()
+	local sz = rootSize()
+	local ins = Kit.safeInsets()
+	local lo, hi = ins.left + 8, sz.X - (ins.right + 8)
+	local top = ins.top + T.TOP_GAP
+	local counters = Hud.root and require(script.Parent.Counters).instance()
+	if counters and counters.AbsoluteSize.X > 0 then
+		local r = guiRect(counters)
+		lo = math.max(lo, r.x1 + 8)
+	end
+	if S.skipOn then
+		hi = math.min(hi, sz.X - ins.right - 8 - T.SKIP_W - 8)
+	end
+	return lo, hi, top, sz
+end
+
+local function layoutPlate()
+	local g = S.group
+	if not g.Visible then
+		return
+	end
+	local lo, hi, top, sz = plateBounds()
+	local w = math.clamp(hi - lo, T.PLATE_MIN_W, T.PLATE_W)
+	local roomy = w >= T.PLATE_W - 80
+	local textX = if roomy then T.GLOVE_PX - T.GLOVE_OVERLAP + 8 else T.GLOVE_PX + 10
+	if S.redTag.Visible then
+		textX += 38
+	end
+	local textW = w - textX - T.LINE_PAD
+	local m = Kit.measure(S.lineText, T.LINE_PX, textW, false)
+	local h = math.max(T.PLATE_H, math.ceil(m.Y) + 16)
+	if m.Y > Kit.textSize(T.LINE_PX) * 1.8 then
+		h = math.max(h, T.PLATE_H2)
+	end
+	S.plate.Size = UDim2.fromOffset(w, h)
+	S.shadow.Size = UDim2.fromOffset(w, h)
+	S.label.Position = UDim2.fromOffset(textX, 0)
+	S.label.Size = UDim2.fromOffset(textW, h)
+	S.redTag.Position = UDim2.fromOffset(textX - 36, h / 2 - 13)
+	-- the glove: overlapping the plate's left edge when there is room, else inside it
+	S.glove.Position = if roomy then UDim2.fromOffset(-T.GLOVE_OVERLAP, h / 2 - T.GLOVE_PX / 2) else UDim2.fromOffset(4, h / 2 - T.GLOVE_PX / 2)
+	-- the group: left edge near the centre, kept inside [lo, hi]; under the fight plate while one shows
+	local x0 = math.clamp(sz.X / 2 - w / 2, lo, math.max(lo, hi - w))
+	local y = top
+	local fo = lazy("FightOverlay")
+	local fp = fo and fo.parts and fo.parts()
+	if Hud.fightShowing and Hud.fightShowing() and fp and fp.plate and fp.plate.AbsoluteSize.Y > 0 then
+		y = math.max(y, guiRect(fp.plate).y1 + 6)
+	end
+	g.Position = UDim2.fromOffset(x0, y)
+	g.Size = UDim2.fromOffset(w, h)
+	local yy = h + 4
+	S.progress.frame.Position = UDim2.fromOffset(0, yy)
+	S.progress.frame.Size = UDim2.fromOffset(w, T.PROGRESS_H)
+	yy += T.PROGRESS_H + 6
+	S.chip.Position = UDim2.fromOffset((w - T.CHIP_W) / 2 + T.CHIP_ICON / 4, yy)
+	S.plateRect = { x0 = x0, y0 = y, x1 = x0 + w, y1 = y + h + 4 + T.PROGRESS_H + (if S.chip.Visible then 6 + T.CHIP_H else 0) }
+end
+
+local function setLine(text: string?, red: boolean?)
+	local g = S.group
+	if text == nil or text == "" or S.spec.noPlate then
+		g.Visible = false
+		S.lineText = ""
+		S.plateRect = nil
+		return
+	end
+	local up = string.upper(text)
+	local isNew = (S.lineText ~= up) or not g.Visible
+	g.Visible = true
+	S.lineText = up
+	S.label.Text = up
+	S.redTag.Visible = red == true
+	if isNew then
+		layoutPlate()
+		Kit.popScale(g, 1.08, 0.06, 0.12)
+		if not Kit.reduced() then
+			S.glove.Rotation = -T.GLOVE_TILT
+			local tw = TweenService:Create(S.glove, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = T.GLOVE_TILT })
+			tw:Play()
+			tw.Completed:Once(function()
+				if S and S.glove.Parent then
+					Kit.tween(S.glove, { Rotation = -T.GLOVE_TILT }, 0.12)
+				end
+			end)
+		end
+		Kit.emitSound("tut_step", g)
+	end
+end
+
+-- ---------------------------------------------------------------- the screen arrow and the edge pointer
+
+local function arrowSide(r)
+	local sz = rootSize()
+	local need = T.ARROW_PX + T.ARROW_GAP
+	local top = 0
+	if S.plateRect then
+		top = S.plateRect.y1 + 4
+	else
+		top = Kit.safeInsets().top
+	end
+	local room = { above = r.y0 - top, left = r.x0, right = sz.X - r.x1, below = sz.Y - r.y1 }
+	for _, k in ipairs({ "above", "left", "right", "below" }) do
+		if room[k] >= need then
+			return k
+		end
+	end
+	local best, bv = "above", -math.huge
+	for k, v in pairs(room) do
+		if v > bv then
+			best, bv = k, v
+		end
+	end
+	return best
+end
+
+local SIDE = {
+	above = { rot = 0, toward = Vector2.new(0, 1) },
+	left = { rot = -90, toward = Vector2.new(1, 0) },
+	right = { rot = 90, toward = Vector2.new(-1, 0) },
+	below = { rot = 180, toward = Vector2.new(0, -1) },
+}
+
+local function startBounce(side: string)
+	local a = S.arrow
+	if a.tween then
+		a.tween:Cancel()
+		a.tween = nil
+	end
+	a.img.Position = UDim2.fromScale(0, 0)
+	if Kit.reduced() then
+		return
+	end
+	local d = SIDE[side].toward * T.ARROW_BOUNCE
+	local tw = TweenService:Create(a.img, TweenInfo.new(T.ARROW_S, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.fromOffset(d.X, d.Y) })
+	a.tween = tw
+	tw:Play()
+end
+
+local function placeArrow(r)
+	local a = S.arrow
+	local sz = rootSize()
+	local side = arrowSide(r)
+	local half = T.ARROW_PX / 2
+	local cx, cy
+	if side == "above" then
+		cx, cy = (r.x0 + r.x1) / 2, r.y0 - T.ARROW_GAP - half
+	elseif side == "below" then
+		cx, cy = (r.x0 + r.x1) / 2, r.y1 + T.ARROW_GAP + half
+	elseif side == "left" then
+		cx, cy = r.x0 - T.ARROW_GAP - half, (r.y0 + r.y1) / 2
+	else
+		cx, cy = r.x1 + T.ARROW_GAP + half, (r.y0 + r.y1) / 2
+	end
+	cx, cy = math.clamp(cx, half, sz.X - half), math.clamp(cy, half, sz.Y - half)
+	a.holder.Position = UDim2.fromOffset(cx, cy)
+	a.holder.Rotation = SIDE[side].rot
+	a.holder.Visible = true
+	if a.side ~= side or a.reduced ~= Kit.reduced() then
+		a.side, a.reduced = side, Kit.reduced()
+		startBounce(side)
+	end
+	a.rect = { x0 = cx - half, y0 = cy - half, x1 = cx + half, y1 = cy + half }
+	if not a.shown then
+		a.shown = true
+		Kit.slam(a.holder)
+		a.release = Kit.attention(S.attentionDummy, 100, { peak = 1 })
+	end
+end
+
+local function hideArrow()
+	local a = S.arrow
+	if a.shown then
+		a.shown = false
+		a.side = nil
+		if a.tween then
+			a.tween:Cancel()
+			a.tween = nil
+		end
+		if a.release then
+			a.release()
+			a.release = nil
+		end
+	end
+	a.holder.Visible = false
+	a.rect = nil
+end
+
+local function placePointer(dir: Vector2)
+	local p = S.pointer
+	local sz = rootSize()
+	local ins = Kit.safeInsets()
+	local half = T.POINTER_PX / 2
+	local m = T.POINTER_MARGIN
+	local x0, x1 = ins.left + m + half, sz.X - ins.right - m - half
+	local y0, y1 = ins.top + m + half, sz.Y - ins.bottom - m - half
+	local cx, cy = sz.X / 2, sz.Y / 2
+	-- the point where the ray from the centre along dir leaves the inset box
+	local tx = if dir.X > 1e-4 then (x1 - cx) / dir.X elseif dir.X < -1e-4 then (x0 - cx) / dir.X else math.huge
+	local ty = if dir.Y > 1e-4 then (y1 - cy) / dir.Y elseif dir.Y < -1e-4 then (y0 - cy) / dir.Y else math.huge
+	local t = math.min(tx, ty)
+	local px, py = cx + dir.X * t, cy + dir.Y * t
+	p.holder.Position = UDim2.fromOffset(px, py)
+	p.holder.Rotation = math.deg(math.atan2(-dir.X, dir.Y))
+	p.holder.Visible = true
+	p.rect = { x0 = px - half, y0 = py - half, x1 = px + half, y1 = py + half }
+end
+
+-- ---------------------------------------------------------------- the T3 ghost
+
+local function paintGhost(now: number)
+	local g = S.ghostState
+	local f = S.ghostFrames
+	if not g then
+		f.track.Visible = false
+		return
+	end
+	local HBar = lazy("HussBar")
+	local parts = HBar and HBar.parts()
+	if not parts or not parts.root then
+		f.track.Visible = false
+		return
+	end
+	local r = guiRect(parts.root)
+	local t = now - g.t0
+	local perfTop, perfH = 0.3, 0.15
+	if parts.perfect and parts.perfect.Size.Y.Scale > 0 then
+		perfTop, perfH = parts.perfect.Position.Y.Scale, parts.perfect.Size.Y.Scale
+	end
+	local centreShare = 1 - (perfTop + perfH / 2) -- 0 bottom .. 1 top
+	if t > T.GHOST_S + T.GHOST_HOLD_S then
+		S.ghostState = nil
+		f.track.Visible = false
+		return
+	end
+	local a = if Kit.reduced() then 1 else 1 - (1 - math.clamp(t / T.GHOST_S, 0, 1)) ^ 2
+	local w, h = r.x1 - r.x0, r.y1 - r.y0
+	f.track.Visible = true
+	f.track.Position = UDim2.fromOffset(r.x0, r.y0)
+	f.track.Size = UDim2.fromOffset(w, h)
+	local fh = h * centreShare * a
+	f.fill.Position = UDim2.fromOffset(0, h - fh)
+	f.fill.Size = UDim2.fromOffset(w, fh)
+	f.band.Position = UDim2.fromScale(0, perfTop)
+	f.band.Size = UDim2.fromScale(1, perfH)
+	local arrived = t >= T.GHOST_S
+	local blink = arrived and (math.floor((t - T.GHOST_S) / 0.12) % 2 == 0 or Kit.reduced())
+	f.band.BackgroundTransparency = if blink then 0 else 0.55
+end
+
+-- ---------------------------------------------------------------- build
+
+function Tutorial.build(parentGui: Instance?, override)
+	Tutorial.destroy()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HFB_Tutorial"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3 -- above the HUD (1) and Feel's overlay (0), under Feel's top layer (5)
+	gui.Parent = parentGui or Players.LocalPlayer:WaitForChild("PlayerGui")
+	local handle = Kit.Scale(gui, override)
+	local root = handle.root
+	S = {
+		gui = gui, handle = handle, root = root, dim = {}, vig = {}, rims = {}, holes = {}, levels = { dim = 0, vig = 0 }, spec = nil, lineText = "",
+		conns = {}, worldAt = 0, worldCache = {}, sig = "",
+	}
+	for i = 1, 4 do
+		S.vig[i] = frame(root, "Vignette", ZI.DIM)
+		S.vig[i].Visible = false
+	end
+	-- the rims (up to three holes): the ink line outside, the white rim inside it, both hollow
+	for i = 1, 3 do
+		local function ring(name: string, color: Color3, px: number)
+			local f = frame(root, name, ZI.RIM)
+			f.BackgroundTransparency = 1
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, T.CORNER)
+			c.Parent = f
+			local st = Instance.new("UIStroke")
+			st.Color = color
+			st.Thickness = px
+			st.Parent = f
+			f.Visible = false
+			return f, st
+		end
+		local ink = ring("RimInk", C.ink, T.RIM_INK_PX)
+		local white, whiteStroke = ring("Rim", C.white, T.RIM_PX)
+		S.rims[i] = { ink = ink, white = white, stroke = whiteStroke }
+	end
+	-- the arrow (the firstArrow icon, pointing DOWN at rotation 0)
+	local holder = frame(root, "Arrow", ZI.ARROW)
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(T.ARROW_PX, T.ARROW_PX)
+	holder.Visible = false
+	local img = Kit.Icon(holder, "firstArrow", { name = "Img", size = T.ARROW_PX })
+	img.Active = false
+	S.arrow = { holder = holder, img = img }
+	S.attentionDummy = frame(root, "AttentionHolder", ZI.DIM)
+	S.attentionDummy.BackgroundTransparency = 1
+	S.attentionDummy.Visible = false
+	-- the edge pointer
+	local ph = frame(root, "Pointer", ZI.ARROW)
+	ph.BackgroundTransparency = 1
+	ph.AnchorPoint = Vector2.new(0.5, 0.5)
+	ph.Size = UDim2.fromOffset(T.POINTER_PX, T.POINTER_PX)
+	ph.Visible = false
+	local pi = Kit.Icon(ph, "firstArrow", { name = "Img", size = T.POINTER_PX })
+	pi.Active = false
+	S.pointer = { holder = ph, img = pi }
+	-- the ghost
+	local gt = frame(root, "GhostTrack", ZI.GHOST)
+	gt.BackgroundColor3 = C.pipEmpty
+	gt.BackgroundTransparency = 0.35
+	gt.Visible = false
+	local gs = Instance.new("UIStroke")
+	gs.Color = C.ink
+	gs.Thickness = U.wellOutlinePx
+	gs.Parent = gt
+	local gband = frame(gt, "Band", ZI.GHOST)
+	gband.BackgroundColor3 = C.flashYellow
+	local gfill = frame(gt, "Fill", ZI.GHOST + 1)
+	gfill.BackgroundColor3 = C.white
+	gfill.BackgroundTransparency = 0.25
+	S.ghostFrames = { track = gt, band = gband, fill = gfill }
+	-- the speech plate group: shadow, plate (white text well), the glove, the red "!" tag, the progress strip, the chip
+	local g = frame(root, "PlateGroup", ZI.PLATE)
+	g.BackgroundTransparency = 1
+	g.Visible = false
+	S.group = g
+	local shadow = frame(g, "Shadow", ZI.PLATE)
+	shadow.Position = UDim2.fromOffset(5, 5)
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(0, U.radiusPx)
+	sc.Parent = shadow
+	S.shadow = shadow
+	local plate = Kit.Plate(g, { name = "Plate", fill = C.white, size = UDim2.fromOffset(T.PLATE_W, T.PLATE_H), textWell = true, outline = U.outlinePx })
+	plate.ZIndex = ZI.PLATE + 1
+	plate.Active = false
+	S.plate = plate
+	local label = Kit.Text(plate, { name = "Line", text = "", size = T.LINE_PX, color = C.ink, plain = true })
+	label.ZIndex = ZI.PLATE + 3
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	S.label = label
+	local tag, tagLabel = Kit.Tag(plate, { name = "RedTag", text = "!", fill = C.band.brutal, textColor = C.white, size = TY.small, height = 26 })
+	tag.ZIndex = ZI.PLATE + 3
+	tagLabel.ZIndex = ZI.PLATE + 4
+	tag.Visible = false
+	S.redTag = tag
+	local glove = Kit.Icon(g, "hussGlove", { name = "Glove", size = T.GLOVE_PX })
+	glove.ZIndex = ZI.PLATE + 5
+	glove.Rotation = -T.GLOVE_TILT
+	S.glove = glove
+	S.progress = Kit.ProgressBar(g, { name = "Progress", size = UDim2.fromOffset(T.PLATE_W, T.PROGRESS_H), fill = C.plateBlue, value = 0 })
+	S.progress.frame.ZIndex = ZI.PLATE + 1
+	S.progress.label.Visible = false
+	local chip = Kit.Plate(g, { name = "GoalChip", fill = C.white, size = UDim2.fromOffset(T.CHIP_W, T.CHIP_H), textWell = true, outline = U.wellOutlinePx })
+	chip.ZIndex = ZI.PLATE + 1
+	chip.Visible = false
+	chip.Active = false
+	S.chip = chip
+	local chipBar = Instance.new("Frame")
+	chipBar.Name = "Fill"
+	chipBar.BackgroundColor3 = C.plateBlue
+	chipBar.BorderSizePixel = 0
+	chipBar.Active = false
+	chipBar.ZIndex = ZI.PLATE + 2
+	chipBar.Size = UDim2.fromScale(0, 1)
+	chipBar.Parent = chip
+	local cc = Instance.new("UICorner")
+	cc.CornerRadius = UDim.new(0, U.radiusPx)
+	cc.Parent = chipBar
+	S.chipBar = chipBar
+	local chipText = Kit.Text(chip, { name = "Text", text = "", size = TY.small, color = C.white, plain = false })
+	chipText.ZIndex = ZI.PLATE + 3
+	S.chipText = chipText
+	local chipIcon = Kit.Icon(chip, "power", { name = "Icon", size = T.CHIP_ICON, position = UDim2.fromOffset(-T.CHIP_ICON / 2 - 4, T.CHIP_H / 2 - T.CHIP_ICON / 2) })
+	chipIcon.ZIndex = ZI.PLATE + 4
+	chipIcon.Active = false
+	-- Skip: a white 84 x 44 button top right
+	local skip = Kit.Button(root, { name = "Skip", text = string.upper(N.ui.tutorial.skip), fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(T.SKIP_W, T.SKIP_H) })
+	skip.root.ZIndex = ZI.SKIP
+	skip.root.Visible = false
+	skip.onActivated(function()
+		Tutorial.askSkip()
+	end)
+	S.skip = skip
+	-- the confirm (its own blocking dim: it is a modal question, the only time the overlay takes input)
+	local cf = Instance.new("TextButton")
+	cf.Name = "ConfirmDim"
+	cf.Text = ""
+	cf.AutoButtonColor = false
+	cf.Selectable = false
+	cf.BackgroundColor3 = C.ink
+	cf.BackgroundTransparency = 0.45
+	cf.BorderSizePixel = 0
+	cf.Size = UDim2.fromScale(1, 1)
+	cf.ZIndex = ZI.CONFIRM
+	cf.Visible = false
+	cf.Parent = root
+	local panel = Kit.Panel(cf, { name = "Panel", size = UDim2.fromOffset(T.CONFIRM_W, T.CONFIRM_H), position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+	panel.ZIndex = ZI.CONFIRM + 1
+	local well = Kit.Well(panel, { name = "Well", fill = C.white, size = UDim2.new(1, -24, 0, 64), position = UDim2.fromOffset(12, 12) })
+	well.ZIndex = ZI.CONFIRM + 2
+	local q = Kit.Text(well, { name = "Question", text = N.ui.tutorial.skipConfirm, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(8, 0), sizeU = UDim2.new(1, -16, 1, 0) })
+	q.ZIndex = ZI.CONFIRM + 3
+	q.TextWrapped = true
+	local keep = Kit.Button(panel, { name = "Keep", text = string.upper(N.ui.tutorial.skipNo), fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(150, 44), position = UDim2.new(0, 12, 1, -56) })
+	keep.root.ZIndex = ZI.CONFIRM + 2
+	local yes = Kit.Button(panel, { name = "Yes", text = string.upper(N.ui.tutorial.skipYes), fill = C.hussRed, textSize = TY.small, size = UDim2.fromOffset(150, 44), position = UDim2.new(1, -162, 1, -56) })
+	yes.root.ZIndex = ZI.CONFIRM + 2
+	keep.onActivated(function()
+		Tutorial.closeConfirm()
+	end)
+	yes.onActivated(function()
+		Tutorial.closeConfirm()
+		for _, fn in ipairs(table.clone(skipFns)) do
+			task.spawn(fn)
+		end
+	end)
+	cf.Activated:Connect(function()
+		Tutorial.closeConfirm()
+	end)
+	S.confirm = { dim = cf, keep = keep, yes = yes }
+	S.conns.hb = RunService.Heartbeat:Connect(function(dt)
+		Tutorial._frame(dt)
+	end)
+	return gui
+end
+
+function Tutorial.destroy()
+	if not S then
+		return
+	end
+	for _, c in pairs(S.conns) do
+		c:Disconnect()
+	end
+	if S.arrow and S.arrow.release then
+		S.arrow.release()
+	end
+	if S.arrow and S.arrow.tween then
+		S.arrow.tween:Cancel()
+	end
+	S.handle.destroy()
+	S.gui:Destroy()
+	S = nil
+end
+
+function Tutorial.setViewport(vp: Vector2?, mouse: boolean?)
+	if S then
+		S.handle.set(vp, mouse)
+		S.sig = ""
+	end
+end
+
+function Tutorial.root(): Frame?
+	return S and S.root
+end
+
+-- ---------------------------------------------------------------- public: show / hide
+
+local function targetKey(spec): string
+	if spec.key then
+		return tostring(spec.key) -- the caller's stable key (its target getters are new closures every call)
+	end
+	local t = spec.target
+	if type(t) == "string" then
+		return t
+	end
+	if type(t) == "table" and typeof(t) ~= "Instance" then
+		local parts = {}
+		for _, x in ipairs(t) do
+			table.insert(parts, tostring(x))
+		end
+		return table.concat(parts, "+")
+	end
+	return tostring(t)
+end
+
+local function items(spec): { any }
+	local t = spec.target
+	if t == nil then
+		return {}
+	end
+	if type(t) == "string" then
+		local out = {}
+		for part in string.gmatch(t, "[^+]+") do
+			table.insert(out, part)
+		end
+		return out
+	end
+	if type(t) == "table" and typeof(t) ~= "Instance" then
+		return t
+	end
+	return { t }
+end
+
+function Tutorial.show(spec)
+	if not S then
+		return
+	end
+	spec = spec or {}
+	local prev = S.spec
+	S.spec = spec
+	local key = targetKey(spec)
+	if S.targetKey ~= key then
+		S.targetKey = key
+		S.moveAt = os.clock()
+		S.worldAt = 0
+		S.worldCache = {}
+		for _, h in ipairs(S.holes) do
+			h.from = h.cur
+		end
+	end
+	S.skipOn = spec.skip == true
+	S.skip.root.Visible = S.skipOn
+	setLine(spec.line, spec.lineColor == "red")
+	if spec.progress then
+		S.progress.set(math.clamp(spec.progress, 0, 1), nil, prev ~= nil and not Kit.reduced())
+	end
+	S.progress.frame.Visible = S.group.Visible and spec.progress ~= nil
+	if spec.chip then
+		local have, need = spec.chip.have or 0, math.max(spec.chip.need or 1, 1)
+		S.chip.Visible = true
+		S.chipBar.Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1)
+		S.chipText.Text = string.upper(Hud.fill(N.ui.tutorial.powerChip, { have = Hud.fill and require(script.Parent.Counters).short(have) or have, need = require(script.Parent.Counters).short(need) }))
+	else
+		S.chip.Visible = false
+	end
+	layoutPlate()
+	S.sig = ""
+end
+
+function Tutorial.hide()
+	if not S then
+		return
+	end
+	S.spec = nil
+	S.targetKey = nil
+	S.holes = {}
+	S.lineText = ""
+	S.group.Visible = false
+	S.plateRect = nil
+	S.skipOn = false
+	S.skip.root.Visible = false
+	S.levels.dim, S.levels.vig = 0, 0
+	hideAll(S.dim)
+	S.dimUsed = 0
+	paintVignette(0)
+	for _, r in ipairs(S.rims) do
+		r.ink.Visible, r.white.Visible = false, false
+	end
+	hideArrow()
+	S.pointer.holder.Visible = false
+	S.pointer.rect = nil
+	S.ghostState = nil
+	S.ghostFrames.track.Visible = false
+	S.sig = ""
+	Tutorial.closeConfirm()
+end
+
+function Tutorial.pulse()
+	if not S or not S.group.Visible then
+		return
+	end
+	Kit.shake(S.group, T.NUDGE_SHAKE_PX, 2)
+	if not Kit.reduced() then
+		S.glove.Rotation = -T.GLOVE_TILT
+		local tw = TweenService:Create(S.glove, TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), { Rotation = T.GLOVE_TILT })
+		tw:Play()
+	end
+end
+
+function Tutorial.complete()
+	if not S then
+		return
+	end
+	Kit.emitSound("tut_done", S.root)
+	local at
+	for i, h in ipairs(S.holes) do
+		local r = S.rims[i]
+		if r and r.white.Visible then
+			if not Kit.reduced() then
+				r.stroke.Color = C.white
+				local tw = TweenService:Create(r.stroke, TweenInfo.new(T.DONE_FLASH_S, Enum.EasingStyle.Linear), { Color = C.cashGreen })
+				tw:Play()
+				tw.Completed:Once(function()
+					if r.stroke.Parent then
+						r.stroke.Color = C.white
+					end
+				end)
+			end
+			at = at or Vector2.new((h.cur.x0 + h.cur.x1) / 2, (h.cur.y0 + h.cur.y1) / 2)
+		end
+	end
+	if at then
+		Kit.burst(S.root, at, { count = "small", colors = { C.cashGreen, C.white }, spread = 60 })
+	end
+end
+
+function Tutorial.ghost()
+	if S then
+		S.ghostState = { t0 = os.clock() }
+	end
+end
+
 function Tutorial.onSkip(fn: () -> ())
 	table.insert(skipFns, fn)
 end
 function Tutorial.onClaim(fn: () -> ())
 	table.insert(claimFns, fn)
 end
-function Tutorial.start(_ctx: any) end
+
+function Tutorial.askSkip()
+	if not S then
+		return
+	end
+	S.confirm.dim.Visible = true
+	pcall(function()
+		GuiService.SelectedObject = S.confirm.keep.face
+	end)
+end
+
+function Tutorial.closeConfirm()
+	if not S or not S.confirm.dim.Visible then
+		return
+	end
+	S.confirm.dim.Visible = false
+	pcall(function()
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(S.confirm.dim) then
+			GuiService.SelectedObject = nil
+		end
+	end)
+end
+
+function Tutorial.confirmOpen(): boolean
+	return S ~= nil and S.confirm.dim.Visible
+end
+
+-- ---------------------------------------------------------------- the reward card (T14)
+
+function Tutorial.showReward(spec)
+	if not S then
+		return
+	end
+	Tutorial.closeReward()
+	local R = Config.Tutorial.REWARD
+	local claimText = spec.claimText or N.ui.tutorial.claim
+	local h = Kit.celebrate({
+		ribbon = spec.ribbon or N.ui.tutorial.done,
+		icon = "bossBeaten",
+		title = "",
+		big = spec.big or (N.ui.cashPrefix .. tostring(R.cash)),
+		bigColor = C.cashGreen,
+		sub = spec.sub,
+		hold = math.huge,
+	})
+	S.reward = { h = h, claimText = claimText }
+	task.spawn(function()
+		-- the card is made now, or when the celebration queue reaches it
+		local t0 = os.clock()
+		while S and S.reward and S.reward.h == h and not h.card and os.clock() - t0 < 5 do
+			task.wait(0.1)
+		end
+		if not (S and S.reward and S.reward.h == h and h.card) then
+			return
+		end
+		local card = h.card
+		local tap = card:FindFirstChild("Tap")
+		if tap then
+			tap:Destroy() -- a CLAIM press closes it, a stray tap does not
+		end
+		card.Size = UDim2.fromOffset(card.Size.X.Offset, card.Size.Y.Offset + T.CLAIM_H + 12)
+		local btn = Kit.Button(card, { name = "Claim", text = string.upper(claimText), fill = C.cashGreen, textSize = TY.button, size = UDim2.fromOffset(T.CLAIM_W, T.CLAIM_H), position = UDim2.new(0.5, -T.CLAIM_W / 2, 1, -(T.CLAIM_H + 10)) })
+		btn.root.ZIndex = 30
+		S.reward.btn = btn
+		local release = Kit.attention(btn.root, 80, {})
+		btn.root.Destroying:Once(release)
+		btn.onActivated(function()
+			if S and S.reward and not S.reward.sent then
+				S.reward.sent = true
+				btn.setEnabled(false)
+				for _, fn in ipairs(table.clone(claimFns)) do
+					task.spawn(fn)
+				end
+			end
+		end)
+		pcall(function()
+			GuiService.SelectedObject = btn.face
+		end)
+	end)
+end
+
+-- the server answered: ok closes the card; not ok lets CLAIM be pressed again
+function Tutorial.rewardResult(ok: boolean)
+	if not S or not S.reward then
+		return
+	end
+	if ok then
+		Tutorial.closeReward()
+	else
+		S.reward.sent = false
+		if S.reward.btn then
+			S.reward.btn.setEnabled(true)
+		end
+	end
+end
+
+function Tutorial.closeReward()
+	if S and S.reward then
+		local r = S.reward
+		S.reward = nil
+		pcall(function()
+			if GuiService.SelectedObject and r.btn and GuiService.SelectedObject:IsDescendantOf(r.btn.root) then
+				GuiService.SelectedObject = nil
+			end
+			r.h.close()
+		end)
+	end
+end
+
+function Tutorial.rewardShowing(): boolean
+	return S ~= nil and S.reward ~= nil
+end
+
+-- ---------------------------------------------------------------- the frame
+
+local function targetsNow(now: number, dt: number)
+	local spec = S.spec
+	local list = items(spec)
+	local holes, off = {}, nil
+	local readWorld = now - S.worldAt >= T.WORLD_READ_S
+	if readWorld then
+		S.worldAt = now
+	end
+	for i, item in ipairs(list) do
+		local tv, name = item, nil
+		if type(item) == "string" then
+			name = item
+			tv = Tutorial.target(item)
+		elseif type(item) == "function" then
+			local ok, v = pcall(item)
+			tv = if ok then v else nil
+		end
+		local d
+		if typeof(tv) == "Instance" and tv:IsA("GuiObject") then
+			d = describe(tv, name)
+		elseif tv ~= nil then
+			if readWorld or S.worldCache[i] == nil then
+				S.worldCache[i] = describe(tv, name) or false
+			end
+			d = S.worldCache[i] or nil
+		end
+		if d then
+			if d.rect then
+				table.insert(holes, { live = pad(d.rect, T.HOLE_PAD), world = d.world })
+			elseif d.off and not off then
+				off = d
+			end
+		end
+	end
+	-- animate the shown rects toward the live ones
+	local reduced = Kit.reduced()
+	local old = S.holes
+	local moveA = nil
+	if S.moveAt then
+		moveA = math.clamp((now - S.moveAt) / T.MOVE_S, 0, 1)
+	end
+	local out = {}
+	for i, h in ipairs(holes) do
+		local prev = old[i]
+		local from = (prev and prev.cur) or (old[1] and old[1].cur) or h.live
+		local cur
+		if reduced or not prev and not S.moveAt then
+			cur = h.live
+		elseif moveA ~= nil and moveA < 1 then
+			local e = 1 - (1 - moveA) ^ 2
+			cur = lerpRect(prev and prev.from or from, h.live, e)
+		elseif h.world and prev then
+			cur = lerpRect(prev.cur, h.live, 1 - math.exp(-dt * T.WORLD_TRACK))
+		else
+			cur = h.live
+		end
+		out[i] = { cur = cur, live = h.live, from = (prev and prev.from) or from, world = h.world }
+	end
+	if moveA ~= nil and moveA >= 1 then
+		S.moveAt = nil
+	end
+	S.holes = out
+	return off
+end
+
+function Tutorial._frame(dt: number)
+	if not S or not S.spec then
+		return
+	end
+	local now = os.clock()
+	local spec = S.spec
+	local off = targetsNow(now, dt)
+	local haveHoles = #S.holes > 0
+	-- levels: a screen step with a hole dims; a world step (or a screen step whose target is not on screen) draws the vignette
+	local dimT, vigT = 0, 0
+	if spec.kind == "screen" and haveHoles then
+		dimT = spec.dim or Config.Tutorial.DIM
+	elseif spec.kind ~= "screen" or not haveHoles then
+		vigT = spec.vignette or Config.Tutorial.VIGNETTE
+	end
+	if spec.kind == "screen" and spec.dim == 0 then
+		dimT, vigT = 0, 0
+	end
+	local lv = S.levels
+	if Kit.reduced() then
+		lv.dim, lv.vig = dimT, vigT
+	else
+		local step = dt / T.LEVEL_S
+		lv.dim += math.clamp(dimT - lv.dim, -step * math.max(dimT, lv.dim, 0.25), step * math.max(dimT, lv.dim, 0.25))
+		lv.vig += math.clamp(vigT - lv.vig, -step * math.max(vigT, lv.vig, 0.25), step * math.max(vigT, lv.vig, 0.25))
+	end
+	-- repaint only on change
+	local sz = rootSize()
+	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge)) }
+	for _, h in ipairs(S.holes) do
+		table.insert(parts, string.format("%.1f,%.1f,%.1f,%.1f", h.cur.x0, h.cur.y0, h.cur.x1, h.cur.y1))
+	end
+	local sig = table.concat(parts, ";")
+	if sig ~= S.sig then
+		S.sig = sig
+		if lv.dim > 0.0005 and haveHoles then
+			local rects = {}
+			for _, h in ipairs(S.holes) do
+				table.insert(rects, h.cur)
+			end
+			paintDim(rects, lv.dim, spec.keepEdge == true)
+		else
+			hideAll(S.dim)
+			S.dimUsed = 0
+		end
+		paintVignette(lv.vig)
+		for i, r in ipairs(S.rims) do
+			local h = S.holes[i]
+			if h and spec.kind == "screen" then
+				local rc = h.cur
+				r.white.Visible, r.ink.Visible = true, true
+				r.white.Position = UDim2.fromOffset(rc.x0, rc.y0)
+				r.white.Size = UDim2.fromOffset(rc.x1 - rc.x0, rc.y1 - rc.y0)
+				r.ink.Position = UDim2.fromOffset(rc.x0 - T.RIM_PX, rc.y0 - T.RIM_PX)
+				r.ink.Size = UDim2.fromOffset(rc.x1 - rc.x0 + 2 * T.RIM_PX, rc.y1 - rc.y0 + 2 * T.RIM_PX)
+			else
+				r.white.Visible, r.ink.Visible = false, false
+			end
+		end
+	end
+	layoutPlate()
+	-- the arrow: at the first hole of a screen step
+	local wantArrow = spec.arrow ~= false and spec.kind == "screen" and haveHoles
+	if wantArrow then
+		placeArrow(S.holes[1].cur)
+	else
+		hideArrow()
+	end
+	-- the edge pointer: a target not on screen (world steps and screen steps alike)
+	if off and not haveHoles then
+		placePointer(off.dir)
+	else
+		S.pointer.holder.Visible = false
+		S.pointer.rect = nil
+	end
+	paintGhost(now)
+end
+
+-- ---------------------------------------------------------------- inspection (the checks)
+
+function Tutorial.snapshot()
+	if not S then
+		return { built = false }
+	end
+	local holes = {}
+	for _, h in ipairs(S.holes) do
+		table.insert(holes, { cur = h.cur, live = h.live })
+	end
+	local blockers = {}
+	for _, d in ipairs(S.root:GetDescendants()) do
+		if d:IsA("GuiObject") and d.Visible then
+			local isButton = d:IsA("GuiButton")
+			if (isButton or d.Active) and not (d:FindFirstAncestor("Skip") or d:FindFirstAncestor("ConfirmDim") or d:FindFirstAncestor("Claim")) and d.Name ~= "ConfirmDim" then
+				table.insert(blockers, d:GetFullName())
+			end
+		end
+	end
+	return {
+		built = true, active = S.spec ~= nil, kind = S.spec and S.spec.kind, holes = holes, dimLevel = S.levels.dim, vigLevel = S.levels.vig, dimFrames = S.dimUsed or 0,
+		arrow = S.arrow.rect, arrowSide = S.arrow.side, arrowShown = S.arrow.shown == true, pointer = S.pointer.rect, plate = S.plateRect, line = S.lineText,
+		chipShown = S.chip.Visible, skipShown = S.skip.root.Visible, confirmOpen = S.confirm.dim.Visible, ghost = S.ghostState ~= nil,
+		redTag = S.redTag.Visible, blockers = blockers, rootSize = rootSize(), reward = S.reward ~= nil,
+	}
+end
+
+-- the live rect of a target name now (design px), for the check
+function Tutorial.rectOf(name: string)
+	if not S then
+		return nil
+	end
+	-- M5 G2: 'a+b' (several holes in one step) resolves to the union of its parts' rects
+	if string.find(name, "+", 1, true) then
+		local u = nil
+		for part in string.gmatch(name, "[^+]+") do
+			local r = Tutorial.rectOf(part)
+			if not r then
+				return nil
+			end
+			u = if u then { x0 = math.min(u.x0, r.x0), y0 = math.min(u.y0, r.y0), x1 = math.max(u.x1, r.x1), y1 = math.max(u.y1, r.y1) } else table.clone(r)
+		end
+		return u
+	end
+	local d = describe(Tutorial.target(name), name)
+	return d and d.rect or nil
+end
+
+function Tutorial.start(_ctx)
+	if S then
+		return
+	end
+	Tutorial.build(Players.LocalPlayer:WaitForChild("PlayerGui"))
+end
 
 return Tutorial

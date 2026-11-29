@@ -31,4 +31,21 @@ function BoostRead.onChanged(key: string, fn: (number) -> (), player: Player?): 
 	end)
 end
 
+-- M5-R-1, for the HUD boost chip (RU-1): seconds left of a timed boost from the last Boosts.State payload
+-- ({ timed = { [key] = { endsAt, left } }, nowUnix }) at unix time `now` (the client passes
+-- workspace:GetServerTimeNow(), which is unix seconds too). 0 when it is not running. Display only.
+function BoostRead.timedLeft(state: any, timedKey: string, now: number?): number
+	local t = type(state) == "table" and type(state.timed) == "table" and state.timed[timedKey]
+	if type(t) ~= "table" or typeof(t.endsAt) ~= "number" then
+		return 0
+	end
+	local at = now or workspace:GetServerTimeNow()
+	return math.max(0, math.floor(t.endsAt - at))
+end
+
+-- Minutes left rounded up, as the chip shows them ("12 min"); 0 when not running.
+function BoostRead.timedMinutes(state: any, timedKey: string, now: number?): number
+	return math.ceil(BoostRead.timedLeft(state, timedKey, now) / 60)
+end
+
 return BoostRead

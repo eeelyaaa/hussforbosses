@@ -49,7 +49,9 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- M5 G0 (scripter-g0, 2026-11-28): the stand-in profile (GateRun calls it first; set HFB_SaveOff in edit mode before play)
 	"StandIn", "MigrateV3",
 	-- M5 G1 (scripter-g1, 2026-11-28): the fight-back server check (M5-F-1)
-	"FightBack", "E2EM5", "Fairness", "FightBackFx" }
+	"FightBack", "E2EM5", "Fairness", "FightBackFx",
+	-- M5 G2 (scripter-g2, 2026-11-29): wave 2
+	"Rewards", "Tutorial", "BagBoss" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)

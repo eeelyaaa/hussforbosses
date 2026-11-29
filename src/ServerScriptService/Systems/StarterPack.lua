@@ -35,6 +35,21 @@ local retrying: { [any]: boolean } = {}
 local offered: { [any]: boolean } = {}
 local seen: { [any]: boolean } = {}
 local levels: { [any]: { [string]: number } } = {}
+-- M5 G2 (M5-T-1 patch P1): the offer waits for the tutorial's end (Config.Tutorial.HOLD_BACK.starterOffer)
+local heldForTutorial: { [any]: boolean } = {}
+local tutorialMod: any = nil
+local function tutorialHolds(player: any): boolean
+	if tutorialMod == nil then
+		local m = script.Parent:FindFirstChild("Tutorial")
+		local ok, t = pcall(require, m :: any)
+		tutorialMod = if ok and type(t) == "table" then t else false
+	end
+	if not tutorialMod or type(tutorialMod.holdsBack) ~= "function" then
+		return false
+	end
+	local ok, held = pcall(tutorialMod.holdsBack, player, "starterOffer")
+	return ok and held == true
+end
 
 StarterPack.stats = { grants = {} :: { any }, skipped = {} :: { any }, offers = {} :: { any } }
 
@@ -123,6 +138,10 @@ function StarterPack.offer(player: any)
 	if offered[player] or not offerOwed(player) then
 		return
 	end
+	if tutorialHolds(player) then
+		heldForTutorial[player] = true
+		return
+	end
 	offered[player] = true
 	task.spawn(function()
 		local t0 = os.clock()
@@ -180,7 +199,17 @@ function StarterPack.start()
 			end
 		end
 	end)
+	local okT, Tut = pcall(require, script.Parent:FindFirstChild("Tutorial") :: any)
+	if okT and type(Tut) == "table" and type(Tut.onStep) == "function" then
+		Tut.onStep(function(pl, _step, done)
+			if done and heldForTutorial[pl] then
+				heldForTutorial[pl] = nil
+				StarterPack.offer(pl)
+			end
+		end)
+	end
 	Players.PlayerRemoving:Connect(function(p)
+		heldForTutorial[p] = nil
 		busy[p] = nil
 		offered[p] = nil
 		seen[p] = nil

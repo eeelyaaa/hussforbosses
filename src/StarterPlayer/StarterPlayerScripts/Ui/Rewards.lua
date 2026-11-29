@@ -1,31 +1,1018 @@
---!strict
--- Ui/Rewards: the Rewards screen (G10-G12): the 7-day strip (today raised with CLAIM, future cards at today's values, day 7
--- large with the boss portrait, the countdown in local time), the group card (emblem, JOIN / CLAIM / TRY AGAIN) and the
--- invite card (counts, neutral after-prompt text). STUB by M5-C-1 (m5-contract.md section 7); filled by M5-RU-1 (W2).
--- The HUD slot: 'rewards' takes the BAG tile's place (D 10; RU-1 owns Ui/Hud in W2: Hud.SLOTS.rewards, its tile, icon
--- Skin.Icons.rewards). This module registers on it with Hud.onOpen('rewards', open), so the tile works the moment it
--- exists. The client calls Roblox's own prompts (GroupService:PromptJoinAsync, SocialService:CanSendGameInviteAsync /
--- PromptGameInvite, all in pcall) and reports them with Rewards.GroupPromptReport / InviteReport; it never grants.
---   Rewards.start(ctx)  Rewards.open()  Rewards.close()  Rewards.isOpen() -> boolean
+--!nonstrict
+-- Ui/Rewards: the Rewards screen (G10 daily, G11 group join, G12 invite a friend; m5-design.md sections 4 and 5, m5-fun-ui.md 3.9 and 3.11).
+--   * the 7-day strip: seven tiles in one row (days 1-6 at 76 x 96, day 7 at 112 x 96), a track line behind; claimed days dim with the done
+--     tick, today's tile is cash green, raised 10 px, and bounces (Kit.attention priority 80, mode "hop": the only thing that moves); a future
+--     day shows its reward at TODAY's values (the quote); day 7 holds the Epic boss portrait on the Epic tier colour.
+--   * CLAIM (green, 160 x 52) under the strip; after the claim it becomes a white well "Next reward in 5h 12m" (once a minute).
+--   * the claim moment on the tile itself (1.5 s, a tap skips to the end): chestClosed shakes, chestOpen slams with a burst, the reward icon
+--     rises and its amount counts up, six icons fly to the cash plate, the tile stamps CLAIMED. Day 7 then shows the rarity reveal card.
+--   * the group card (emblem, JOIN / CLAIM / TRY AGAIN) and the invite card (counts, INVITE, a neutral line after the prompt).
+-- Authority: nothing here grants or computes a reward. Every amount shown is the server's quote (Rewards.Quote) or state (Rewards.State); the
+-- client sends Rewards.Claim { quoteKey }, Rewards.GroupClaim {} (after Roblox's own group prompt said Joined / AlreadyMember, or CLAIM as a
+-- member) and the analytics-only GroupPromptReport / InviteReport. A missing remote or state is guarded: the screen shows what it has.
+-- Roblox's prompts (vault/roblox-docs/social-rewards-policy.md, 2026-11-28): GroupService:PromptJoinAsync(groupId) and
+-- SocialService:CanSendGameInviteAsync / PromptGameInvite, each in a pcall. The group claim after a Joined result is the player's, the
+-- server asks IsInGroupAsync only then.
+--   Rewards.start(ctx)  Rewards.open()  Rewards.close()  Rewards.isOpen()
+--   Check seams: Rewards.onQuote(q) / onState(s) / onResult(r) (what the remotes call), Rewards._fire(family, name, payload) (replaces the
+--   remote), Rewards._svc ({ joinPrompt(groupId) -> status, isMember() -> bool, canInvite() -> bool, invite(message) }), Rewards._now() (server
+--   time), Rewards.snapshot(), Rewards.reset().
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Kit = require(script.Parent.Kit)
+local Hud = require(script.Parent.Hud)
+local Counters = require(script.Parent.Counters)
+local Toasts = require(script.Parent.Toasts)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Skin = require(Shared:WaitForChild("Skin"))
+local Net = require(Shared:WaitForChild("Net"))
+local Config = require(Shared:WaitForChild("Config"))
+local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+
 local Rewards = {}
 Rewards.AUTO_START = false
-Rewards.STUB = true
 
-local openNow = false
-function Rewards.open()
-	openNow = false -- the stub has no screen
+-- design px layout of the screen (874 x 402 frame); the amounts, texts and timings are the server's, the skin's and Config's.
+local L = {
+	WIDTH = 640,
+	TILE_W = 76, TILE_W7 = 112, TILE_H = 96, TILE_GAP = 6, RAISE = 10, LIP = 3,
+	STRIP_H = 106, TRACK_H = 6,
+	CLAIM_W = 160, CLAIM_H = 52,
+	CARD_W = 304, CARD_H = 112, CARD_GAP = 12,
+	SEQ_S = 1.5, -- the claim moment
+	COUNTDOWN_EVERY_S = 60,
+	HOP_PX = 6, HOP_T = 0.16, HOP_PERIOD = 1.6,
+}
+
+local S = {
+	quote = nil, -- the last Rewards.Quote
+	state = nil, -- the last Rewards.State
+	member = nil, -- the client's own read of the group (true / false / nil unknown); display only, the server decides at the claim
+	groupPhase = nil, -- nil | "claiming" | "updating" | "pending" | "failed"
+	groupMsg = nil,
+	inviteCan = nil, -- true / false / nil (not asked yet)
+	inviteMsg = nil,
+	pendingDaily = false,
+	anim = nil, -- { skip = function, done = boolean } while the claim moment plays
+	dirty = false,
+	reported = {},
+	clock = 0, -- bumps on every build: stops the countdown loop of a closed screen
+}
+local modal = nil
+local refs = {} -- the live widgets of the open screen (for the checks)
+
+-- ---------------------------------------------------------------- helpers
+
+local function T(): any
+	return N.ui.rewards
 end
-function Rewards.close()
-	openNow = false
+
+local function fill(text: string, vals): string
+	return Hud.fill(text, vals)
 end
-function Rewards.isOpen(): boolean
-	return openNow
+
+local function reduced(): boolean
+	return Kit.reduced()
 end
-function Rewards.start(ctx: any)
-	local Hud = ctx and ctx.Hud
-	if Hud and type(rawget(Hud, "onOpen")) == "function" then
-		Hud.onOpen("rewards", Rewards.open)
+
+local function serverNow(): number
+	if Rewards._now then
+		return Rewards._now()
 	end
+	return os.time()
+end
+
+local function fire(family: string, name: string, payload)
+	if Rewards._fire then
+		Rewards._fire(family, name, payload)
+		return
+	end
+	task.spawn(function()
+		local ok, remote = pcall(Net.get, family, name)
+		if ok and remote then
+			remote:FireServer(payload)
+		end
+	end)
+end
+
+local function cashText(n: number?): string
+	return (N.ui.cashPrefix or "") .. Counters.short(n or 0)
+end
+
+-- M5 G2: a day tile's cash when the full number does not fit its well at the text floor (640x300): one decimal and a suffix
+local function compactCash(n: number): string
+	local suf = N.ui.suffix or {}
+	local v, i = n, 0
+	while v >= 1000 and i < #suf do
+		v /= 1000
+		i += 1
+	end
+	local str = if i == 0 then tostring(math.floor(v + 0.5)) else (string.format("%.1f", math.floor(v * 10) / 10):gsub("%.0$", "") .. suf[i])
+	return (N.ui.cashPrefix or "") .. str
+end
+
+local function minutes(seconds: number?): number
+	return math.max(1, math.floor((seconds or 0) / 60 + 0.5))
+end
+
+local function key(k: string, fallback: string): string
+	local t = T()
+	return t[k] or t[fallback] or ""
+end
+
+-- "5h 12m" from a number of seconds, in the skin's words when it has them (Names.ui.rewards.timeHM / timeM), digits only otherwise
+local function durationText(sec: number): string
+	sec = math.max(0, math.floor(sec))
+	local h, m = math.floor(sec / 3600), math.floor((sec % 3600) / 60)
+	local t = T()
+	if h > 0 then
+		return if t.timeHM then fill(t.timeHM, { h = h, m = m }) else string.format("%d:%02d", h, m)
+	end
+	return if t.timeM then fill(t.timeM, { m = math.max(1, m) }) else string.format("0:%02d", math.max(1, m))
+end
+
+-- the icon key of a daily card
+local function iconFor(card): string
+	if card.kind == "boost" then
+		return if card.boost == "income2x" then "cash2x" else "power2x"
+	elseif card.kind == "boss" then
+		return "bossBeaten"
+	end
+	return "cash"
+end
+
+-- the boss portrait key for the day 7 boss: the uploaded one for that creature if there is one, else the zone's own, else the generic one
+local function portraitFor(creatureId: string?): string
+	local zone, tier = nil, nil
+	if type(creatureId) == "string" then
+		zone, tier = string.match(creatureId, "^z(%d+)_t(%d+)$")
+	end
+	if zone then
+		for _, k in ipairs({ string.format("portraitZ%sT%s", zone, tier), string.format("portraitZ%sT%s", zone, zone) }) do
+			local id = Skin.Icons[k]
+			if id and id ~= 0 then
+				return k
+			end
+		end
+	end
+	return "bossBeaten"
+end
+
+-- ---------------------------------------------------------------- what to draw (from the server's quote and state only)
+
+local function dailyView()
+	local q, st = S.quote, S.state and S.state.daily
+	local rows = Config.Rewards.DAILY
+	local cards = {}
+	for i = 1, #rows do
+		local qc = q and q.cards and q.cards[i]
+		cards[i] = qc or { kind = rows[i].kind, boost = rows[i].boost, seconds = rows[i].seconds, pending = true }
+	end
+	local index = (q and q.index) or (st and st.index) or 1
+	local claimable = false
+	if q then
+		claimable = q.claimable == true
+	elseif st then
+		claimable = st.claimable == true
+	end
+	local lastDay = (st and st.lastDay) or 0
+	local through
+	if claimable then
+		through = index - 1
+	elseif lastDay == 0 then
+		through = 0
+	else
+		through = if index == 1 then #rows else index - 1
+	end
+	local nextAt = (st and st.nextDayAt) or (q and q.nextDayAt)
+	return { index = index, claimable = claimable, through = math.clamp(through, 0, #rows), cards = cards, nextAt = nextAt, known = q ~= nil or st ~= nil }
+end
+
+local function amountText(card): string
+	if card.kind == "boost" then
+		local t = key("boostTile", "boostPower")
+		return fill(t, { n = minutes(card.seconds) })
+	elseif card.kind == "boss" then
+		return key("epicBoss", "epicBoss")
+	end
+	if card.pending or not card.cash then
+		return "..."
+	end
+	return cashText(card.cash)
+end
+
+-- ---------------------------------------------------------------- small builders
+
+local function text(parent, str: string, size: number, p)
+	p = p or {}
+	local l = Kit.Text(parent, { name = p.name or "Text", text = str, size = size, color = p.color or C.white, plain = p.plain, body = p.body, align = p.align or Enum.TextXAlignment.Center, position = p.position, sizeU = p.sizeU, anchor = p.anchor })
+	l.ZIndex = p.z or 5
+	if p.wrap then
+		l.TextWrapped = true
+	end
+	return l
+end
+
+local function wellText(parent, str: string, size: number, p)
+	p = p or {}
+	p.color, p.plain, p.body = C.ink, true, true
+	return text(parent, str, size, p)
+end
+
+local function sticker(parent, str: string, fillColour: Color3, deg: number)
+	local tag, lab = Kit.Tag(parent, { name = "Sticker", text = str, fill = fillColour, size = TY.small, textColor = C.white })
+	Kit.outlineLabel(lab)
+	Kit.tilt(tag, deg)
+	tag.ZIndex = 5
+	return tag
+end
+
+local function stampTag(parent, str: string)
+	return Kit.stamp(parent, { text = str, fill = C.cashGreen, deg = -8, height = 26, size = TY.small, still = true })
+end
+
+-- ---------------------------------------------------------------- the strip
+
+local function tileStatus(i: number, d): string
+	if i <= d.through then
+		return "claimed"
+	elseif i == d.index and d.claimable then
+		return "today"
+	end
+	return "future"
+end
+
+local function buildStrip(body, W: number, d)
+	local strip = Instance.new("Frame")
+	strip.Name = "Strip"
+	strip.BackgroundTransparency = 1
+	strip.Size = UDim2.new(1, 0, 0, L.STRIP_H)
+	strip.Parent = body
+	local rows = Config.Rewards.DAILY
+	local total = 6 * L.TILE_W + L.TILE_W7 + 6 * L.TILE_GAP
+	local x0 = math.floor((W - total) / 2)
+	local xs, ws = {}, {}
+	local x = x0
+	for i = 1, #rows do
+		ws[i] = if i == #rows then L.TILE_W7 else L.TILE_W
+		xs[i] = x
+		x += ws[i] + L.TILE_GAP
+	end
+	-- the track line behind the tiles: done part plateBlue, the rest pipEmpty
+	local midY = L.RAISE + math.floor(L.TILE_H / 2)
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.BackgroundColor3 = C.pipEmpty
+	track.BorderSizePixel = 0
+	track.Size = UDim2.fromOffset(total, L.TRACK_H)
+	track.Position = UDim2.fromOffset(x0, midY - L.TRACK_H / 2)
+	track.Parent = strip
+	local upTo = math.min(d.index, #rows)
+	local doneW = xs[upTo] + ws[upTo] / 2 - x0
+	local trackDone = Instance.new("Frame")
+	trackDone.Name = "TrackDone"
+	trackDone.BackgroundColor3 = C.plateBlue
+	trackDone.BorderSizePixel = 0
+	trackDone.Size = UDim2.fromOffset(if d.claimable or d.through > 0 then doneW else 0, L.TRACK_H)
+	trackDone.Parent = track
+	local tiles = {}
+	for i = 1, #rows do
+		local card = d.cards[i]
+		local status = tileStatus(i, d)
+		local isToday = status == "today"
+		local fillC = C.panelGrey
+		if status == "claimed" then
+			fillC = Kit.shade(C.panelGrey, 0.9)
+		elseif isToday then
+			fillC = C.cashGreen
+		elseif i == #rows then
+			fillC = C.plateBlue
+		end
+		local y = if isToday then 0 else L.RAISE
+		if isToday then
+			local lip = Instance.new("Frame")
+			lip.Name = "Lip" -- M5 G2: the kit's lip name (smooth by rule); only today's tile has one
+			lip.BackgroundColor3 = Kit.shade(C.cashGreen, 0.6)
+			lip.Size = UDim2.fromOffset(ws[i], L.TILE_H)
+			lip.Position = UDim2.fromOffset(xs[i], y + L.LIP)
+			lip.BorderSizePixel = 0
+			lip.ZIndex = 2
+			local lc = Instance.new("UICorner")
+			lc.CornerRadius = UDim.new(0, U.radiusPx)
+			lc.Parent = lip
+			local ls = Instance.new("UIStroke")
+			ls.Color = C.ink
+			ls.Thickness = U.outlinePx
+			ls.Parent = lip
+			lip.Parent = strip
+		end
+		local tile = Kit.Plate(strip, { name = "Day" .. i, fill = fillC, size = UDim2.fromOffset(ws[i], L.TILE_H), position = UDim2.fromOffset(xs[i], y) })
+		tile.ZIndex = 3
+		tile:SetAttribute("Status", status)
+		tile:SetAttribute("Day", i)
+		local dayLab = text(tile, fill(T().day, { n = i }), TY.small, { name = "DayLabel", position = UDim2.fromOffset(0, 1), sizeU = UDim2.new(1, 0, 0, 21) }) -- M5 G2: 21 tall for the 640x300 floor
+		Kit.outlineLabel(dayLab)
+		local icon
+		if status == "claimed" then
+			icon = Kit.Icon(tile, "done", { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
+		elseif i == #rows then
+			local ground = Kit.Plate(tile, { name = "BossWell", fill = C.tier[4], size = UDim2.fromOffset(68, 60), position = UDim2.new(0.5, -34, 0, 21), quiet = true })
+			ground.ZIndex = 4
+			icon = Kit.Icon(ground, portraitFor(card.creatureId), { name = "Icon", size = 56, position = UDim2.fromOffset(6, 2) })
+		else
+			icon = Kit.Icon(tile, iconFor(card), { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
+		end
+		icon.ZIndex = 6
+		local well = Kit.Well(tile, { name = "AmountWell", size = UDim2.new(1, -12, 0, 22), position = UDim2.new(0, 6, 1, -28) })
+		well.ZIndex = 5
+		local amtStr = amountText(card)
+		if card.kind ~= "boost" and card.kind ~= "boss" and typeof(card.cash) == "number" and Kit.measure(amtStr, TY.small, 400).X > ws[i] - 18 then
+			amtStr = compactCash(card.cash)
+		end
+		local amt = wellText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, -4, 1, 0), position = UDim2.fromOffset(2, 0) })
+		tiles[i] = { tile = tile, icon = icon, amount = amt, status = status, w = ws[i] }
+	end
+	return strip, tiles
+end
+
+-- ---------------------------------------------------------------- the claim moment (on the tile itself)
+
+local function finishAnim()
+	local a = S.anim
+	if not a or a.done then
+		return
+	end
+	a.done = true
+	S.anim = nil
+	if S.dirty then
+		S.dirty = false
+		Rewards.refresh(true)
+	end
+end
+
+-- res = the Rewards.Result of the claim, info = the tile record, card = the quoted card
+local function claimMoment(res, info, card, fromScreen: Vector2?)
+	local tile = info.tile
+	local layer = Hud.layer()
+	local a = { done = false, skipped = false }
+	S.anim = a
+	local function alive(): boolean
+		return not a.done and tile.Parent ~= nil
+	end
+	local function stampIt()
+		if tile.Parent then
+			local tag = stampTag(tile, key("claimed", "claimed"))
+			tag.AnchorPoint = Vector2.new(0.5, 0.5)
+			tag.Position = UDim2.new(0.5, 0, 0.5, 0)
+			tag.ZIndex = 9
+			Kit.slam(tag)
+			Kit.emitSound("stamp", tag)
+		end
+	end
+	local function flyIt()
+		if not (layer and tile.Parent) then
+			return
+		end
+		local to
+		local parts = Counters.parts()
+		if card.kind == "cash" or card.kind == "boss" then
+			to = parts and parts.cashPlate
+		end
+		local from = Kit.toDesign(layer, tile)
+		from = from + Vector2.new(tile.AbsoluteSize.X / Kit.scale() / 2, tile.AbsoluteSize.Y / Kit.scale() / 2)
+		if to then
+			Kit.fly(layer, { icon = "cash", from = from, to = to, count = 6 })
+		end
+	end
+	local function revealBoss()
+		if card.kind == "boss" and res.creatureId then
+			local id = res.creatureId
+			local zone, tier = string.match(id, "^z(%d+)_t(%d+)$")
+			tier = tonumber(tier) or 4
+			Kit.celebrate({
+				ribbon = key("newBoss", "claimed"),
+				title = N.creatures[id] or "",
+				portrait = portraitFor(id),
+				fill = C.tier[tier] or C.tier[4],
+				big = string.upper(N.tiers[tier] or ""),
+				bigColor = C.tier[tier] or C.tier[4],
+				reveal = true,
+				hold = 2.6,
+				burst = { colors = { C.tier[tier] or C.tier[4], C.white } },
+			})
+		end
+	end
+	local function done()
+		stampIt()
+		revealBoss()
+		task.delay(0.1, finishAnim)
+	end
+	if reduced() then
+		-- appears complete: the reward lands, the stamp, no shake, no flyers
+		task.defer(function()
+			if tile.Parent then
+				flyIt()
+				done()
+			end
+		end)
+		return
+	end
+	-- a tap anywhere on the tile skips to the end
+	local skipBtn = Instance.new("TextButton")
+	skipBtn.Name = "Skip"
+	skipBtn.Text = ""
+	skipBtn.BackgroundTransparency = 1
+	skipBtn.Size = UDim2.fromScale(1, 1)
+	skipBtn.ZIndex = 20
+	skipBtn.Parent = tile
+	skipBtn.Activated:Connect(function()
+		if not a.skipped and not a.done then
+			a.skipped = true
+			if info.icon.Parent then
+				info.icon.Visible = false
+			end
+			done()
+		end
+	end)
+	local chestIcon = Kit.Icon(tile, "chestClosed", { name = "Chest", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
+	chestIcon.ZIndex = 8
+	info.icon.Visible = false
+	Kit.emitSound("chest_shake", chestIcon)
+	Kit.shake(chestIcon, 4, 3)
+	local centre = Kit.toDesign(layer, tile) + Vector2.new(tile.AbsoluteSize.X / Kit.scale() / 2, tile.AbsoluteSize.Y / Kit.scale() / 2 - 12)
+	task.delay(0.35, function()
+		if not alive() or a.skipped then
+			return
+		end
+		chestIcon:Destroy()
+		local open = Kit.Icon(tile, "chestOpen", { name = "ChestOpen", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
+		open.ZIndex = 8
+		Kit.slam(open)
+		Kit.emitSound("chest_open", open)
+		local colours = if card.kind == "cash" then { C.cashGreen, C.white } else { C.plateBlue, C.white }
+		Kit.burst(layer, centre, { count = "big", colors = colours, spread = 90 })
+		task.delay(0.10, function()
+			if not alive() or a.skipped then
+				return
+			end
+			-- the reward icon rises 34 px out of the chest and its amount counts up above it
+			local rise = Kit.Icon(tile, if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
+			rise.ZIndex = 9
+			Kit.tween(rise, { Position = UDim2.new(0.5, -18, 0, 22 - 34) }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			Kit.popScale(rise, 1.25, 0.1, 0.1)
+			local amtLab = text(tile, "", TY.big, { name = "RiseAmount", position = UDim2.new(0, -20, 0, -12), sizeU = UDim2.new(1, 40, 0, 28), z = 10 })
+			Kit.outlineLabel(amtLab)
+			if card.kind == "cash" or card.kind == "boss" then
+				local n = res.cash or card.cash or 0
+				Kit.countTo(amtLab, 0, n, { dur = 0.5, tick = true, fmt = function(v: number): string
+					return cashText(v)
+				end })
+			else
+				amtLab.Text = fill(key("boostTile", "boostPower"), { n = minutes(res.seconds or card.seconds) })
+			end
+		end)
+	end)
+	task.delay(1.0, function()
+		if alive() and not a.skipped then
+			flyIt()
+		end
+	end)
+	task.delay(1.2, function()
+		if alive() and not a.skipped then
+			done()
+		end
+	end)
+	task.delay(L.SEQ_S + 0.6, function()
+		-- safety: never leave the screen waiting on the moment
+		if S.anim == a and not a.done then
+			finishAnim()
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- the CLAIM row
+
+local function claimDaily()
+	local q = S.quote
+	if S.pendingDaily or not q or not q.quoteKey then
+		return
+	end
+	S.pendingDaily = true
+	refs.claimTapped = (refs.claimTapped or 0) + 1
+	fire("Rewards", "Claim", { quoteKey = q.quoteKey })
+	task.delay(6, function()
+		if S.pendingDaily then
+			S.pendingDaily = false -- no answer: the button comes back
+			Rewards.refresh()
+		end
+	end)
+	Rewards.refresh()
+end
+
+local function buildClaimRow(body, W: number, y: number, d)
+	local th = math.max(L.CLAIM_H, Kit.minDesign(U.touchMin))
+	if d.claimable then
+		local day = d.index
+		local b = Kit.Button(body, { name = "Claim", text = fill(key("claimDay", "claim"), { n = day }), fill = C.cashGreen, textSize = TY.button, size = UDim2.fromOffset(L.CLAIM_W, th), position = UDim2.fromOffset(math.floor((W - L.CLAIM_W) / 2), y) })
+		b.root.ZIndex = 4
+		local ic = Kit.Icon(b.face, iconFor(d.cards[day]), { name = "DayIcon", size = 28, position = UDim2.new(1, -34, 0.5, -14) })
+		ic.ZIndex = 8
+		b.label.Size = UDim2.new(1, -40, 1, 0)
+		b.label.Position = UDim2.fromOffset(4, 0)
+		b.setEnabled(not S.pendingDaily and S.quote ~= nil)
+		b.onActivated(claimDaily)
+		refs.claim = b
+		return th
+	end
+	local well = Kit.Well(body, { name = "NextWell", size = UDim2.fromOffset(300, th - 8), position = UDim2.fromOffset(math.floor((W - 300) / 2), y + 4) })
+	well.ZIndex = 4
+	local function line(): string
+		if d.nextAt then
+			return fill(T().nextIn, { time = durationText(d.nextAt - serverNow()) })
+		end
+		return ""
+	end
+	local lab = wellText(well, line(), TY.small, { name = "NextIn", sizeU = UDim2.new(1, -8, 1, 0), position = UDim2.fromOffset(4, 0) })
+	refs.nextIn = lab
+	-- once a minute, never per second; a rebuild bumps S.clock and ends this loop
+	local mine = S.clock
+	task.spawn(function()
+		while S.clock == mine and lab.Parent do
+			task.wait(L.COUNTDOWN_EVERY_S)
+			if S.clock == mine and lab.Parent then
+				lab.Text = line()
+			end
+		end
+	end)
+	return th
+end
+
+-- ---------------------------------------------------------------- services (Roblox's own prompts), seams for the checks
+
+local function svc()
+	if Rewards._svc then
+		return Rewards._svc
+	end
+	return {
+		isMember = function(): boolean
+			local player = Players.LocalPlayer
+			local ok, r = pcall(function()
+				return player:IsInGroupAsync(Config.GroupId)
+			end)
+			return ok and r == true
+		end,
+		joinPrompt = function(groupId: number): string
+			local ok, r = pcall(function()
+				return game:GetService("GroupService"):PromptJoinAsync(groupId)
+			end)
+			if not ok then
+				return "error"
+			end
+			return tostring(r):gsub("^Enum%.GroupMembershipStatus%.", "")
+		end,
+		canInvite = function(): boolean
+			local ok, r = pcall(function()
+				return game:GetService("SocialService"):CanSendGameInviteAsync(Players.LocalPlayer)
+			end)
+			return ok and r == true
+		end,
+		invite = function(message: string): boolean
+			local ok = pcall(function()
+				local options = Instance.new("ExperienceInviteOptions")
+				options.PromptMessage = message
+				game:GetService("SocialService"):PromptGameInvite(Players.LocalPlayer, options)
+			end)
+			return ok
+		end,
+	}
+end
+
+local function report(family: string, name: string, payload, once: string?)
+	if once then
+		if S.reported[once] then
+			return
+		end
+		S.reported[once] = true
+	end
+	fire(family, name, payload)
+end
+
+-- the group button: JOIN opens Roblox's prompt; CLAIM / a Joined result sends GroupClaim (the server decides; nothing is granted here)
+local function groupPressed()
+	if S.groupPhase == "claiming" then
+		return
+	end
+	local function claim()
+		S.groupPhase = "claiming"
+		S.groupMsg = nil
+		fire("Rewards", "GroupClaim", {})
+		task.delay(6, function()
+			if S.groupPhase == "claiming" then
+				S.groupPhase = "failed"
+				S.groupMsg = T().reasonError
+				Rewards.refresh()
+			end
+		end)
+		Rewards.refresh()
+	end
+	if S.member == true or S.groupPhase == "updating" or S.groupPhase == "failed" then
+		claim() -- CLAIM, or TRY AGAIN (a member whose first check the server could not confirm yet)
+		return
+	end
+	task.spawn(function()
+		report("Rewards", "GroupPromptReport", { stage = "promptShown" }, "gp_shown")
+		local status = svc().joinPrompt(Config.GroupId)
+		report("Rewards", "GroupPromptReport", { stage = "result", status = status })
+		if status == "Joined" or status == "AlreadyMember" then
+			S.member = true
+			claim()
+		elseif status == "JoinRequestPending" then
+			S.groupPhase = "pending"
+			S.groupMsg = T().groupPending
+			Rewards.refresh()
+		end -- None / error: nothing happens (the player closed the prompt)
+	end)
+end
+
+local function invitePressed()
+	task.spawn(function()
+		report("Rewards", "InviteReport", { stage = "pressed" })
+		local can = svc().canInvite()
+		S.inviteCan = can
+		if not can then
+			report("Rewards", "InviteReport", { stage = "unavailable" })
+			S.inviteMsg = T().inviteUnavailable
+			Rewards.refresh()
+			return
+		end
+		report("Rewards", "InviteReport", { stage = "promptShown" })
+		local ok = svc().invite(T().invitePrompt)
+		if ok then
+			report("Rewards", "InviteReport", { stage = "closed" })
+			S.inviteMsg = T().inviteSent -- neutral: never "sent" or "declined"
+		else
+			report("Rewards", "InviteReport", { stage = "error" })
+			S.inviteMsg = T().reasonError
+		end
+		Rewards.refresh()
+	end)
+end
+
+-- ---------------------------------------------------------------- the two cards
+
+local function buildCard(parent, name: string, x: number, y: number, iconKey: string, head: string)
+	local card = Kit.Panel(parent, { name = name, size = UDim2.fromOffset(L.CARD_W, L.CARD_H), position = UDim2.fromOffset(x, y) })
+	card.ZIndex = 3
+	local emblem = Kit.Well(card, { name = "EmblemWell", size = UDim2.fromOffset(56, 56), position = UDim2.fromOffset(8, 8) })
+	emblem.ZIndex = 4
+	local ic = Kit.Icon(emblem, iconKey, { name = "Emblem", size = 48, position = UDim2.fromOffset(2, 2) })
+	ic.ZIndex = 6
+	local hd = text(card, head, TY.name, { name = "Head", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(72, 6), sizeU = UDim2.new(1, -80, 0, 22) })
+	Kit.strongStroke(hd)
+	hd.TextTruncate = Enum.TextTruncate.AtEnd
+	local row = Instance.new("Frame")
+	row.Name = "Stickers"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(72, 32)
+	row.Size = UDim2.new(1, -80, 0, 26)
+	row.ZIndex = 4
+	local lay = Instance.new("UIListLayout")
+	lay.FillDirection = Enum.FillDirection.Horizontal
+	lay.Padding = UDim.new(0, 6)
+	lay.VerticalAlignment = Enum.VerticalAlignment.Center
+	lay.Parent = row
+	row.Parent = card
+	return card, row
+end
+
+local function messageWell(card, str: string, x: number, w: number)
+	-- M5 G2: as tall as its wrapped text at the text floor (640x300 wraps the count line onto a third line); the card grows with it
+	local h = math.max(42, math.ceil(Kit.measure(str, TY.small, w - 12, true).Y) + 4)
+	if 62 + h + 8 > card.Size.Y.Offset then
+		card.Size = UDim2.fromOffset(card.Size.X.Offset, 62 + h + 8)
+	end
+	local well = Kit.Well(card, { name = "MessageWell", size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, 62) })
+	well.ZIndex = 4
+	local lab = wellText(well, str, TY.small, { name = "Message", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0), wrap = true })
+	return well, lab
+end
+
+local function buildGroupCard(body, x: number, y: number, d)
+	local t = T()
+	local g = (S.state and S.state.group) or { rewarded = false, cash = 0, seconds = Config.Rewards.GROUP.seconds }
+	local card, stickers = buildCard(body, "GroupCard", x, y, "group", key("groupHead", "groupTitle"))
+	sticker(stickers, fill(t.cash, { cash = cashText(g.cash) }), C.cashGreen, -4)
+	sticker(stickers, fill(t.boostPower, { n = minutes(g.seconds) }), C.hussRed, 4)
+	local bw = 112
+	local bx = L.CARD_W - 8 - bw
+	if g.rewarded then
+		messageWell(card, S.groupMsg or t.groupDone, 8, bx - 14) -- M5 G2 (R5): a 'once' answer keeps its own line
+		local tag = stampTag(card, key("claimed", "claimed"))
+		tag.AnchorPoint = Vector2.new(0.5, 0.5)
+		tag.Position = UDim2.fromOffset(bx + bw / 2, 84)
+		tag.ZIndex = 8
+		refs.groupDone = true
+		return card
+	end
+	if S.groupMsg then
+		messageWell(card, S.groupMsg, 8, bx - 14)
+	end
+	local mode = "join"
+	if S.groupPhase == "updating" or S.groupPhase == "failed" then
+		mode = "again"
+	elseif S.member == true then
+		mode = "claim"
+	end
+	local label = if mode == "claim" then t.claim elseif mode == "again" then t.tryAgain else t.join
+	local btn = Kit.Button(card, { name = "GroupButton", text = label, fill = if mode == "claim" then C.cashGreen else C.white, ink = mode ~= "claim", textSize = TY.button, size = UDim2.fromOffset(bw, 44), position = UDim2.fromOffset(bx, 62) })
+	btn.root.ZIndex = 5
+	btn.setEnabled(S.groupPhase ~= "claiming" and S.groupPhase ~= "pending")
+	btn.onActivated(groupPressed)
+	btn.face:SetAttribute("Mode", mode)
+	refs.groupButton = btn
+	if mode == "claim" and not d.claimable then
+		Kit.attention(btn.root, 80) -- the only claim on screen: it pulses (priority 80)
+	end
+	return card
+end
+
+local function buildInviteCard(body, x: number, y: number)
+	local t = T()
+	local iv = (S.state and S.state.invite) or { total = 0, today = 0, cap = Config.Rewards.INVITE.DAILY_CAP, cash = 0 }
+	local card, stickers = buildCard(body, "InviteCard", x, y, "invite", key("inviteHead", "inviteTitle"))
+	sticker(stickers, fill(t.cash, { cash = cashText(iv.cash) }), C.cashGreen, -4)
+	sticker(stickers, fill(t.boostCash, { n = minutes(Config.Rewards.INVITE.INVITER_SECONDS) }), C.cashGreen, 4)
+	local bw = 112
+	local bx = L.CARD_W - 8 - bw
+	local count = fill(t.inviteCount, { n = iv.total or 0, m = iv.today or 0, cap = iv.cap or Config.Rewards.INVITE.DAILY_CAP })
+	messageWell(card, S.inviteMsg or count, 8, bx - 14)
+	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, 44), position = UDim2.fromOffset(bx, 62) })
+	btn.root.ZIndex = 5
+	btn.setEnabled(S.inviteCan ~= false)
+	btn.onActivated(invitePressed)
+	refs.inviteButton = btn
+	return card
+end
+
+-- ---------------------------------------------------------------- the screen
+
+local function build(body, m)
+	S.clock += 1
+	refs = { claimTapped = refs.claimTapped }
+	local W = L.WIDTH - 2 * U.panelPad
+	local d = dailyView()
+	-- the gift on the header's corner, the title moved clear of it
+	local ci = Kit.cornerIcon(m.panel, "rewards", { size = 72, position = UDim2.fromOffset(-22, -26), deg = -8, zindex = 6 })
+	if m.title then
+		m.title.Position = UDim2.fromOffset(58, 0)
+	end
+	refs.cornerIcon = ci
+	local strip, tiles = buildStrip(body, W, d)
+	refs.strip, refs.tiles = strip, tiles
+	-- today bounces; nothing else on the screen moves (priority 80)
+	local todayInfo = tiles[d.index]
+	if todayInfo and todayInfo.status == "today" then
+		Kit.attention(todayInfo.tile, 80, { mode = "hop", px = L.HOP_PX, t = L.HOP_T, period = L.HOP_PERIOD })
+		refs.today = todayInfo.tile
+	end
+	local y = L.STRIP_H + 8
+	local th = buildClaimRow(body, W, y, d)
+	y += th + 8
+	-- M5 G2 (M5-R-1 P4): a card whose server switch is off (State.<card>.enabled == false; live group card until Q-M5-R1) is not built
+	local st = S.state or {}
+	local showGroup = not (st.group and st.group.enabled == false)
+	local showInvite = not (st.invite and st.invite.enabled == false)
+	local n = (if showGroup then 1 else 0) + (if showInvite then 1 else 0)
+	if n == 0 then
+		return y + U.lipPx + 6
+	end
+	local gx = math.floor((W - (n * L.CARD_W + (n - 1) * L.CARD_GAP)) / 2)
+	if showGroup then
+		buildGroupCard(body, gx, y, d)
+		gx += L.CARD_W + L.CARD_GAP
+		if not S.reported.cardShown then
+			report("Rewards", "GroupPromptReport", { stage = "cardShown" }, "cardShown")
+		end
+	end
+	local cardH = L.CARD_H
+	if showInvite then
+		local ic = buildInviteCard(body, gx, y)
+		cardH = math.max(cardH, ic.Size.Y.Offset)
+	end
+	local gc = body:FindFirstChild("GroupCard")
+	if gc then
+		cardH = math.max(cardH, gc.Size.Y.Offset)
+	end
+	return y + cardH + U.lipPx + 6
+end
+
+function Rewards.refresh(force: boolean?)
+	if not modal or not modal.isOpen() then
+		return
+	end
+	if S.anim and not force then
+		S.dirty = true
+		return
+	end
+	modal.refresh()
+end
+
+function Rewards.open()
+	if not modal then
+		modal = Hud.modal("Rewards", { title = T().title, width = L.WIDTH })
+	end
+	fire("Rewards", "Quote", {}) -- ask for a fresh quote (rate 2 a second)
+	S.pendingDaily = false
+	modal.open(build)
+	-- the client's own read of the group (display only; the server asks IsInGroupAsync at the claim and nowhere else)
+	if S.member == nil then
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return svc().isMember()
+			end)
+			S.member = ok and r == true
+			Rewards.refresh()
+		end)
+	end
+	if S.inviteCan == nil then
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return svc().canInvite()
+			end)
+			if ok then
+				S.inviteCan = r
+				if r == false then
+					S.inviteMsg = T().inviteUnavailable
+				end
+				Rewards.refresh()
+			end
+		end)
+	end
+end
+
+function Rewards.close()
+	if modal then
+		modal.close()
+	end
+end
+
+function Rewards.isOpen(): boolean
+	return modal ~= nil and modal.isOpen()
+end
+
+-- ---------------------------------------------------------------- what the server sends
+
+function Rewards.onQuote(q)
+	if typeof(q) ~= "table" or type(q.cards) ~= "table" then
+		return
+	end
+	S.quote = q
+	Rewards.refresh()
+end
+
+function Rewards.onState(s)
+	if typeof(s) ~= "table" then
+		return
+	end
+	-- M5 G2 (R10): a section of the wrong type is dropped (the server always sends tables)
+	for _, k in ipairs({ "daily", "group", "invite" }) do
+		if s[k] ~= nil and typeof(s[k]) ~= "table" then
+			s[k] = nil
+		end
+	end
+	S.state = s
+	if s.group and s.group.rewarded then
+		S.groupPhase, S.groupMsg = nil, nil
+	end
+	Rewards.refresh()
+	-- once a UTC day the screen opens by itself, when nothing else is in the way (the server already checked the fight / carry / prompt guard)
+	if s.autoOpen == true and not Rewards.isOpen() and not Hud.fightShowing() and not Kit.celebrateActive() then
+		Rewards.open()
+	end
+end
+
+-- Rewards.Result: the claim answered. ok = the moment; not ok = a short line and the screen as it is.
+function Rewards.onResult(r)
+	if typeof(r) ~= "table" or type(r.action) ~= "string" then
+		return
+	end
+	local t = T()
+	if r.action == "daily" then
+		S.pendingDaily = false
+		if r.ok then
+			local d = dailyView()
+			local idx = d.index
+			local info = refs.tiles and refs.tiles[idx]
+			local card = d.cards[idx]
+			local from = nil
+			if info and info.tile and info.tile.Parent and Rewards.isOpen() then
+				-- the server's quote is spent: mark the tile claimed through the moment, then the next State redraws the strip
+				claimMoment(r, info, card, from)
+			else
+				Rewards.refresh(true)
+			end
+		else
+			local reasons = { claimed = t.reasonClaimed, state = t.reasonState, stale = t.reasonStale, save = t.reasonSave, wait = t.reasonWait, bad = t.reasonError, error = t.reasonError }
+			Toasts.show(reasons[r.reason or ""] or t.reasonError, "warn")
+			if r.reason == "stale" then
+				fire("Rewards", "Quote", {})
+			end
+			Rewards.refresh()
+		end
+	elseif r.action == "group" then
+		if r.ok then
+			S.groupPhase, S.groupMsg = nil, nil
+			local g = (S.state and S.state.group) or {}
+			if S.state then
+				S.state.group = { rewarded = true, cash = r.cash or g.cash or 0, seconds = r.seconds or g.seconds or 0 }
+			end
+			Kit.celebrate({
+				ribbon = key("thanks", "claimed"),
+				icon = "group",
+				fill = C.white,
+				big = cashText(r.cash or g.cash or 0),
+				bigColor = C.cashGreen,
+				sub = fill(t.boostPower, { n = minutes(r.seconds or g.seconds) }),
+				burst = { colors = { C.cashGreen, C.white } },
+			})
+			local parts = Counters.parts()
+			local layer = Hud.layer()
+			if parts and parts.cashPlate and layer then
+				Kit.fly(layer, { icon = "cash", from = Vector2.new(layer.AbsoluteSize.X / Kit.scale() / 2, layer.AbsoluteSize.Y / Kit.scale() / 2), to = parts.cashPlate, count = 6 })
+			end
+		else
+			local reason = r.reason
+			if reason == "once" then
+				S.groupPhase, S.groupMsg = nil, t.reasonOnce
+				if S.state then
+					S.state.group = S.state.group or {}
+					S.state.group.rewarded = true
+				end
+			elseif reason == "notMember" or reason == "error" or reason == "wait" then
+				S.groupPhase, S.groupMsg = "updating", t.groupUpdating -- never a grant: TRY AGAIN
+			else
+				S.groupPhase, S.groupMsg = "failed", t.reasonError
+			end
+		end
+		Rewards.refresh()
+	elseif r.action == "inviteCredit" then
+		local name = ""
+		if type(r.friendUserId) == "number" then
+			local ok, n = pcall(function()
+				return Players:GetNameFromUserIdAsync(r.friendUserId)
+			end)
+			name = ok and n or ""
+		end
+		Toasts.show(fill(t.friendJoined, { name = name, cash = cashText(r.cash or 0) }), "good")
+	elseif r.action == "inviteWelcome" then
+		Toasts.show(fill(t.welcome, { cash = cashText(r.cash or 0) }), "good")
+	end
+end
+
+function Rewards.snapshot()
+	return { quote = S.quote, state = S.state, member = S.member, groupPhase = S.groupPhase, pendingDaily = S.pendingDaily, anim = S.anim ~= nil, refs = refs, claimTapped = refs.claimTapped or 0 }
+end
+
+-- test seam: clear what the screen has seen
+function Rewards.reset()
+	S.quote, S.state, S.member, S.groupPhase, S.groupMsg, S.inviteCan, S.inviteMsg = nil, nil, nil, nil, nil, nil, nil
+	S.pendingDaily, S.anim, S.dirty, S.reported = false, nil, false, {}
+	refs = {}
+	if modal and modal.isOpen() then
+		modal.close()
+	end
+end
+
+local started = false
+function Rewards.start(ctx: any)
+	local HudRef = (ctx and ctx.Hud) or Hud
+	if type(rawget(HudRef, "onOpen")) == "function" then
+		HudRef.onOpen("rewards", Rewards.open)
+	end
+	if started then
+		return
+	end
+	started = true
+	for _, e in ipairs({ { "Quote", Rewards.onQuote }, { "State", Rewards.onState }, { "Result", Rewards.onResult } }) do
+		task.spawn(function()
+			local ok, remote = pcall(Net.get, "Rewards", e[1])
+			if ok and remote then
+				remote.OnClientEvent:Connect(e[2])
+			end
+		end)
+	end
+	pcall(function()
+		local Ev = Players.LocalPlayer and game:GetService("SocialService")
+		if Ev then
+			Ev.GameInvitePromptClosed:Connect(function()
+				if S.inviteMsg == nil then
+					S.inviteMsg = T().inviteSent
+					Rewards.refresh()
+				end
+			end)
+		end
+	end)
 end
 
 return Rewards

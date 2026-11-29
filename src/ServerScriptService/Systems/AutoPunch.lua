@@ -22,12 +22,31 @@ local Session = require(script.Parent.Parent.Data.Session)
 
 local AutoPunch = {}
 
-AutoPunch.stats = { accepted = 0, downs = 0, fight = 0, refused = {} :: { [string]: number } } -- fight: auto downs refused in a fight (M5-F-1)
+AutoPunch.stats = { accepted = 0, downs = 0, fight = 0, tutorial = 0, refused = {} :: { [string]: number } } -- fight: auto downs refused in a fight (M5-F-1); tutorial: refused while the tutorial runs (M5-T-1)
+
+-- M5-T-1 (D 8 "During the tutorial: Auto Punch is off (owners keep the toggle after T14)"): Systems/Tutorial.holdsBack
+-- 'autoPunch'. Lazy (Systems/Tutorial requires Punch, which requires this module).
+local tutorialMod: any = nil
+local function tutorialHolds(player: Player): boolean
+	if tutorialMod == nil then
+		local m = script.Parent:FindFirstChild("Tutorial")
+		local ok, t = pcall(require, m :: any)
+		tutorialMod = if ok and type(t) == "table" then t else false
+	end
+	if not tutorialMod or type(tutorialMod.holdsBack) ~= "function" then
+		return false
+	end
+	local ok, held = pcall(tutorialMod.holdsBack, player, "autoPunch")
+	return ok and held == true
+end
 
 local lastAutoDown: { [Player]: number } = {}
 
 -- The release grade the owner's auto runs at now ('three' Perfect Auto Punch, 'two' Auto Punch), or nil when off.
 function AutoPunch.release(player: Player): string?
+	if tutorialHolds(player) then
+		return nil -- M5-T-1: no auto grade (nor a takeover's better grade) while the tutorial runs
+	end
 	local t = Bag.toggles(player)
 	if t.perfect and Bag.perfectOwned(player) then
 		return Config.AutoPunch.PERFECT_RELEASE
@@ -39,7 +58,7 @@ function AutoPunch.release(player: Player): string?
 end
 
 -- At an auto DOWN: nil when it may open a hold (Systems/Punch's own place/state/holding rules still apply), else the
--- refusal reason ('place' | 'pass' | 'rate'). now = the down's receipt time (server time).
+-- refusal reason ('place' | 'tutorial' | 'pass' | 'rate'). now = the down's receipt time (server time).
 function AutoPunch.refuse(player: Player, context: string, now: number): string?
 	if context ~= "bag" then
 		return "place"
@@ -51,6 +70,10 @@ function AutoPunch.refuse(player: Player, context: string, now: number): string?
 	if Fight.get(player) then
 		AutoPunch.stats.fight += 1
 		return "place"
+	end
+	if tutorialHolds(player) then
+		AutoPunch.stats.tutorial += 1
+		return "tutorial" -- M5-T-1: Punch.Hold reason 'tutorial' (the toggle stays; it works again after T14)
 	end
 	if not AutoPunch.release(player) then
 		return "pass"

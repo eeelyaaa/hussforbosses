@@ -112,8 +112,8 @@ try("D", function()
 	C("D1 Fight.ATTACK = D 1.3 (wind-ups 1.40/1.20/1.00/0.85/0.70/0.60, gaps 2/1/1/1/1/1, mode counter)", A.MODE == "counter"
 		and near(A.WINDUP_S.easy, 1.4) and near(A.WINDUP_S.fair, 1.2) and near(A.WINDUP_S.hard, 1.0) and near(A.WINDUP_S.veryHard, 0.85) and near(A.WINDUP_S.brutal, 0.7) and near(A.WINDUP_S.impossible, 0.6)
 		and A.GAP.easy == 2 and A.GAP.fair == 1 and A.GAP.impossible == 1)
-	C("D2 Fight.ATTACK other keys (lead 0.35, open 1.0, grace 0.05/0.10, resolve 0.30, x1.5, busy 0.45, +2%/rebirth cap 10, tutorial 2.0)",
-		near(A.LEAD_S, 0.35) and near(A.OPEN_LEAD_S, 1.0) and near(A.EARLY_GRACE_S, 0.05) and near(A.LATE_GRACE_S, 0.10) and near(A.RESOLVE_S, 0.30)
+	C("D2 Fight.ATTACK other keys (lead 0.35, open 1.0, grace 0.05/0.10, resolve 0.45 (W1-FIX: was 0.30), x1.5, busy 0.45, +2%/rebirth cap 10, tutorial 2.0)",
+		near(A.LEAD_S, 0.35) and near(A.OPEN_LEAD_S, 1.0) and near(A.EARLY_GRACE_S, 0.05) and near(A.LATE_GRACE_S, 0.10) and near(A.RESOLVE_S, 0.45)
 		and near(A.COUNTER_MULT, 1.5) and near(A.HIT_BUSY_S, 0.45) and near(A.WINDUP_REBIRTH, 0.02) and A.WINDUP_REBIRTH_CAP == 10 and near(A.TUTORIAL_WINDUP_S, 2.0))
 	C("D3 Fight.windupS: easy 1.40, easy at 10 rebirths 1.68, at 15 still 1.68", near(Config.Fight.windupS("easy", 0), 1.4) and near(Config.Fight.windupS("easy", 10), 1.68) and near(Config.Fight.windupS("easy", 15), 1.68))
 	local Z = Config.Zones
@@ -282,7 +282,7 @@ try("G", function()
 		if type(N.ui.tiles.rewards) ~= "string" then table.insert(bad, skinId .. " tiles.rewards") end
 		if typeof(Tk.colors.rarity and Tk.colors.rarity.starter) ~= "Color3" then table.insert(bad, skinId .. " Tokens.colors.rarity.starter") end
 		local row = Mo.creatures.z1_t0
-		if type(row) ~= "table" or row.standIn ~= true or row.baseId ~= "z3_t3" or row.bodyType ~= Mo.creatures.z3_t3.bodyType then table.insert(bad, skinId .. " Models.z1_t0") end
+		if type(row) ~= "table" or row.standIn ~= false or row.bodyType ~= 5 or type(row.groups) ~= "table" or row.groups.Sig == nil or row.groups.Upper == nil then table.insert(bad, skinId .. " Models.z1_t0") end
 		for _, step in ipairs(Config.Tutorial.STEPS) do
 			if step.line and type(N.ui.tutorial[step.line]) ~= "string" then table.insert(bad, skinId .. " tutorial." .. step.line) end
 		end
@@ -290,7 +290,7 @@ try("G", function()
 			if type(N.ui.tutorial[sub]) ~= "string" then table.insert(bad, skinId .. " tutorial." .. sub) end
 		end
 	end
-	C("G1 both skins: Names.ui.{fightBack,boosts,rewards,tutorial,zoneCard}, creatures.z1_t0, rarity.starter, tiles.rewards, Tokens rarity.starter, Models z1_t0 stand-in, every tutorial line", #bad == 0, table.concat(bad, "; "))
+	C("G1 both skins: Names.ui.{fightBack,boosts,rewards,tutorial,zoneCard}, creatures.z1_t0, rarity.starter, tiles.rewards, Tokens rarity.starter, Models z1_t0 real row (M5-B-2), every tutorial line", #bad == 0, table.concat(bad, "; "))
 	local diff = {}
 	local B, St = require(RS.Skins.brickbrawl.Names), require(RS.Skins.stub.Names)
 	for _, k in ipairs(M5KEYS) do
