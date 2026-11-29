@@ -259,3 +259,40 @@ Imported through Studio by the manager's account: **owned by the user 28683760, 
 
 ## M5 image ids resolved (main session, 2026-11-28, InsertService in Studio) and wired in `Skins/brickbrawl/Icons.lua`
 event 95597180108642, focus 123560501292743, mult 84177955170396, rareRush 72822956508440, titan 139440713509599, vault 80648637544233; portraits pet_brawler 75983659219563, pet_cash 93904547849772 (also `Icons.pets`: the Pets button uses the Penny Pig picture), pet_focus 80851978813097, pet_guard 83566481716848, pet_power 124252892826132, pet_vault 98768165853388, pet_zoom 110009438294306. Decal ids: `verification/m5-uploads.md`.
+
+## M5 uploads 2 (2026-11-28; details `verification/m5-uploads-2.md`)
+| Asset | Kind | Id |
+|---|---|---|
+| HFB icon pets | decal | 102446701525893 |
+| HFB icon rewards | decal | 90384296735975 |
+| HFB icon group | decal | 134776846984967 |
+| HFB icon invite | decal | 81396717654989 |
+| HFB icon counter | decal | 129292128097193 |
+| HFB icon bossBag | decal | 125342909687547 |
+| HFB icon crown | decal | 76534566885319 |
+| HFB icon chestClosed | decal | 121013020277133 |
+| HFB icon chestOpen | decal | 87610167367929 |
+| HFB portrait z1_t0 | decal | 116178491705748 |
+| sfx windup_swing_1 (m5) | audio | 101440895296554 |
+| sfx windup_pull_1 (m5) | audio | 73377547572136 |
+| sfx windup_heavy_1 (m5) | audio | 86773201285299 |
+| sfx windup_flap_1 (m5) | audio | 111488099882235 |
+| sfx chain_rattle_1 (m5) | audio | 80455625679753 |
+| sfx counter_sting_1 (m5) | audio | 98184469612584 |
+| sfx strike_hit_1 (m5) | audio | 101771723513091 |
+| sfx heart_break_1 (m5) | audio | 79319785708219 |
+| sfx heart_last_1 (m5) | audio | 120071010070320 |
+| sfx stagger_1 (m5) | audio | 98372111094094 |
+| sfx chest_open_1 (m5) | audio | 77343785252703 |
+| sfx streak_day7_1 (m5) | audio | 125900589131326 |
+| sfx reward_card_1 (m5) | audio | 94460181946180 |
+| sfx reveal_sting_1 (m5) | audio | 125394734917664 |
+| sfx rebirth_sting_1 (m5) | audio | 91251738469053 |
+| sfx tut_step_1 (m5) | audio | 107158063041972 |
+| sfx tut_done_1 (m5) | audio | 86138299125037 |
+| sfx zone_first_1 (m5) | audio | 102868997347663 |
+| sfx bagboss_thud_1 (m5) | audio | 121593076764338 |
+| sfx bagboss_defeat_1 (m5) | audio | 70546438753019 |
+
+## M5 batch 2 image ids resolved (main session, 2026-11-29) and wired in `Skins/brickbrawl/Icons.lua`
+bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845, counter 120468093364434, crown 77818183561978, group 102489994496127, invite 92923869931160, rewards 127656041440349, pets 77162024803312 (the generated Penny Pig icon; replaces the portrait on the Pets slot); portrait z1_t0 110849410048143 (NOT wired: no portrait key for z1_t0 found; for B-2). Decal ids: `verification/m5-uploads-2.md`.

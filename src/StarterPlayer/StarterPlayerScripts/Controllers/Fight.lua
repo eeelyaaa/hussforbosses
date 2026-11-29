@@ -9,6 +9,12 @@
 --   * Beats -> hitGood / hitPerfect (a three) / hitBig; Fight.Beat won -> cutContact on the later beats (B22);
 --     Fight.Heart -> attack (lastHeart, which ends in the gloat, then idle, when last); win -> defeat; run -> idle.
 --   * Run (Backspace, B, the Run button) sends Fight.Run {}; a loss or run cancels a running burst (F fades 40 ms).
+--   * M5 fights that fight back (m5-design.md section 1; Fight.Attack): the server sends each attack 0.35 s ahead. This module
+--     keeps ONE attack at a time and raises it through Controllers/FightEvents (the hub the overlay, boss moves, Feel and Audio
+--     read): 'windup' at windupAt on the SERVER clock (a Heartbeat step, so within one frame of the time, not on receipt),
+--     'countered' the frame a release stamped inside the window is made (predicted from the synced clock; the server's word
+--     confirms or, when it says hit, corrects), 'hit' at strikeAt + LATE_GRACE_S when this player has released nothing (the hold
+--     is cancelled, the boss plays the strike; the server's Fight.Attack / Fight.Heart confirm), 'moved', 'ended'.
 -- API: Fight.init(views, deps), Fight.active() -> fight?, Fight.inStartRing() -> padId?, Fight.requestStart(),
 --      Fight.run(), Fight.lastGlyph, Fight.log (events seen, for checks).
 local RunService = game:GetService("RunService")
@@ -23,6 +29,7 @@ local BurstClock = require(script.Parent:WaitForChild("BurstClock"))
 local Hold = require(script.Parent:WaitForChild("Hold"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local BossVisuals = require(script.Parent:WaitForChild("BossVisuals"))
+local FightEvents = require(script.Parent:WaitForChild("FightEvents"))
 
 local START_PENDING_S = 2
 local Config = require(Shared:WaitForChild("Config"))
@@ -35,6 +42,8 @@ local views: any = {}
 local moves: any = nil -- Controllers/BossMoves (M1-09), or a no-op
 local fx: any = nil -- Controllers/BossFx (M3-F4-1), or nil: setFighting / setHealth (M3-FC-1 wiring)
 local current: any = nil -- the running fight
+local attack: any = nil -- M5: the boss attack in play { fightId, seq, windupAt, strikeAt, mode, state pending|windup|countered|hit|moved, ... }
+local earlyAttack: any = nil -- a Fight.Attack that arrived before its Fight.State started
 local pendingUntil = 0
 local saved: any = nil -- movement and camera values to restore
 local promptShown = false
@@ -151,6 +160,26 @@ function Fight.run()
 	Net.get("Fight", "Run"):FireServer({})
 end
 
+-- Eases the camera toward frameBoss of the boss as it is now for `secs` (SETTLE_LERP of the way each frame), at Camera priority
+-- (between Feel's undo and its shake); one follow at a time. Used by the start (SETTLE_S) and by the keep-in-view net (M5-F-2).
+function Fight.followCamera(boss: Model, secs: number)
+	local cam = workspace.CurrentCamera
+	if secs <= 0 or not cam or not saved then
+		return
+	end
+	local t0 = os.clock()
+	local me = saved
+	pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
+	RunService:BindToRenderStep("HFB_FightSettle", Enum.RenderPriority.Camera.Value, function()
+		local r = rootPart()
+		if saved ~= me or os.clock() - t0 > secs or not boss.Parent or not r or cam.CameraType ~= Enum.CameraType.Scriptable then
+			pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
+			return
+		end
+		cam.CFrame = cam.CFrame:Lerp(Fight.frameBoss(boss, r.Position, cam), Config.Fight.CAMERA.SETTLE_LERP or 0.25)
+	end)
+end
+
 -- Held in place and the fight camera (B13). Saved values are restored on end.
 -- `spot` (Fight.State started, M1-26b): the server already stood the character there facing the boss; the client sets
 -- the same CFrame at once (it owns the character's physics, and the move may replicate after the remote), then frames.
@@ -180,26 +209,42 @@ local function hold(boss: Model?, spot: Vector3?)
 			-- M4 integration (TEAM CALL M4-INT-4): a roaming boss snaps to its held spot and turns to face the player AFTER this
 			-- first framing, so for SETTLE_S the camera follows frameBoss of the boss as it is now (eased; RenderStep at Camera
 			-- priority, between Feel's undo and its shake), then stays still as before. FightCamera/a found the box off screen.
-			local settle = Config.Fight.CAMERA.SETTLE_S or 0
-			if settle > 0 then
-				local t0 = os.clock()
-				local me = saved
-				pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
-				RunService:BindToRenderStep("HFB_FightSettle", Enum.RenderPriority.Camera.Value, function()
-					local r = rootPart()
-					if saved ~= me or os.clock() - t0 > settle or not boss.Parent or not r or cam.CameraType ~= Enum.CameraType.Scriptable then
-						pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
-						return
-					end
-					cam.CFrame = cam.CFrame:Lerp(Fight.frameBoss(boss, r.Position, cam), Config.Fight.CAMERA.SETTLE_LERP or 0.25)
-				end)
-			end
+			Fight.followCamera(boss, Config.Fight.CAMERA.SETTLE_S or 0)
 		end
 	end
 end
 
 -- The camera CFrame that frames the whole boss (M1-26, Config.Fight.CAMERA). Pure: reads the boss's bounding box and H,
 -- the player's position and the camera's FOV and viewport; moves nothing.
+-- The camera's view scale (tan of half the vertical and horizontal angle). The model is FOV + aspect; on the real camera
+-- (M5-F-2, ultrawide) it is measured: a point at the model's top-right and bottom-left corner of the view, 100 studs ahead of
+-- a camera at the origin, is projected by WorldToViewportPoint and the ratio gives the real scale. A fake camera (a table
+-- with ViewportSize and FieldOfView, as the checks pass) keeps the model. The camera's CFrame is put back in the same frame.
+local function viewTans(cam: any): (number, number)
+	local vp = cam.ViewportSize
+	local tanV = math.tan(math.rad(cam.FieldOfView) / 2)
+	local tanH = tanV * (vp.X / math.max(vp.Y, 1))
+	if Config.Fight.CAMERA.CALIBRATE and typeof(cam) == "Instance" and cam:IsA("Camera") and vp.X > 1 and vp.Y > 1 then
+		local prevCf = cam.CFrame
+		local ok, tr, bl = pcall(function()
+			cam.CFrame = CFrame.new()
+			local a = cam:WorldToViewportPoint(Vector3.new(100 * tanH, 100 * tanV, -100))
+			local b = cam:WorldToViewportPoint(Vector3.new(-100 * tanH, -100 * tanV, -100))
+			return a, b
+		end)
+		cam.CFrame = prevCf
+		if ok and tr and bl then
+			local du, dv = (tr.X - bl.X) / vp.X, (bl.Y - tr.Y) / vp.Y -- the model says 1 and 1
+			if du > 0.2 and dv > 0.2 then
+				tanH /= math.clamp(du, 0.5, 2)
+				tanV /= math.clamp(dv, 0.5, 2)
+			end
+		end
+	end
+	return tanV, tanH
+end
+Fight.viewTans = viewTans
+
 local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: number): CFrame
 	local C = Config.Fight.CAMERA
 	local bbCf, bbSize = boss:GetBoundingBox()
@@ -211,14 +256,13 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 	local yawed = CFrame.Angles(0, math.rad(sideDeg), 0) * toPlayer
 	local elev = math.rad(C.ELEV_DEG)
 	local dir = (yawed * math.cos(elev) + Vector3.new(0, math.sin(elev), 0)).Unit
-	local vp = cam.ViewportSize
-	local tanV = math.tan(math.rad(cam.FieldOfView) / 2)
-	local tanH = tanV * (vp.X / math.max(vp.Y, 1))
+	local tanV, tanH = viewTans(cam)
+	local pad = 1 + (C.BOX_PAD or 0) -- M5-F-2: room for a lunge and the wind-up shake
 	local corners = {}
 	for _, sx in { -0.5, 0.5 } do
 		for _, sy in { -0.5, 0.5 } do
 			for _, sz in { -0.5, 0.5 } do
-				table.insert(corners, (bbCf * CFrame.new(bbSize.X * sx, bbSize.Y * sy, bbSize.Z * sz)).Position)
+				table.insert(corners, (bbCf * CFrame.new(bbSize.X * sx * pad, bbSize.Y * sy * pad, bbSize.Z * sz * pad)).Position)
 			end
 		end
 	end
@@ -274,9 +318,7 @@ function Fight.frameBoss(boss: Model, playerPos: Vector3, cam: Camera): CFrame
 		return first
 	end
 	local bbCf, bbSize = boss:GetBoundingBox()
-	local vp = cam.ViewportSize
-	local tanV = math.tan(math.rad(cam.FieldOfView) / 2)
-	local tanH = tanV * (vp.X / math.max(vp.Y, 1))
+	local tanV, tanH = viewTans(cam)
 	local function rect(cf: CFrame, centre: CFrame, size: Vector3): (number, number, number, number)
 		local minU, minV, maxU, maxV = math.huge, math.huge, -math.huge, -math.huge
 		for _, sx in { -0.5, 0.5 } do
@@ -357,6 +399,7 @@ local function endFight(how: string)
 	end
 	Hold.setFight(nil)
 	release()
+	Fight.clearAttack("ended", f.fightId)
 	call(views.FightOverlay, "hide")
 	logEvent("end", { how = how, fightId = f.fightId })
 end
@@ -392,8 +435,12 @@ local function onState(p: any)
 			boss = boss,
 			maxHealth = p.maxHealth,
 			lastHeartPlaying = false,
+			hearts = p.hearts,
+			attackMode = if p.attackMode == "dodge" or p.attackMode == "counter" then p.attackMode else nil, -- nil: an old server, no attacks
+			windupS = p.windupS,
 		}
-		Hold.setFight({ fightId = p.fightId, zoneMult = p.zoneMult, band = p.band })
+		attack = nil
+		Hold.setFight({ fightId = p.fightId, zoneMult = p.zoneMult, band = p.band, attackMode = current.attackMode })
 		local info = table.clone(p)
 		info.bossName = Skin.get("Names.creatures." .. tostring(p.creatureId))
 		info.tierWord = tierWord(tostring(p.creatureId))
@@ -405,6 +452,11 @@ local function onState(p: any)
 		if boss then
 			call(moves, "loop", boss, "guard")
 			call(fx, "setFighting", boss, true)
+		end
+		if earlyAttack and earlyAttack.fightId == p.fightId then -- Fight.Attack beat the state to us (separate remotes)
+			local e = earlyAttack
+			earlyAttack = nil
+			Fight._onAttack(e)
 		end
 		return
 	end
@@ -474,11 +526,21 @@ local function onHeart(p: any)
 	if typeof(p) ~= "table" or not f or p.fightId ~= f.fightId then
 		return
 	end
-	logEvent("heart", { hearts = p.hearts, last = p.last })
+	logEvent("heart", { hearts = p.hearts, last = p.last, why = p.why })
 	call(views.FightOverlay, "setHearts", p.hearts)
+	if typeof(p.hearts) == "number" then
+		f.hearts = p.hearts
+	end
 	local boss = f.boss
+	if p.why == "hit" and attack and attack.state ~= "hit" then
+		-- the server's word beat Fight.Attack 'hit' (and our own prediction): the strike lands now
+		Fight._strike(attack, false, p)
+	end
 	if not boss then
 		return
+	end
+	if p.why == "hit" and not p.last then
+		return -- the strike's own move was played when the hit was raised (Fight._strike)
 	end
 	if p.last then
 		f.lastHeartPlaying = true
@@ -509,6 +571,240 @@ local function onClientBeat(ev: any)
 			call(moves, "loop", boss, "guard")
 		end
 	end })
+end
+
+-- ---------------------------------------------------------------------------------------------- M5: the boss fights back
+-- (m5-design.md section 1; the server decides every result, this shows it on time. Config.Fight.ATTACK is read with defaults
+-- because the F-1 server may land after this file.)
+local ATTACK_STATES = { windup = true, countered = true, hit = true, moved = true }
+
+local function atk(): any
+	return (Config.Fight :: any).ATTACK or {}
+end
+
+local function attackInfo(a: any): any
+	local f = current
+	local boss = f and f.boss
+	local bodyType = boss and boss:GetAttribute("BodyType")
+	return {
+		fightId = a.fightId, seq = a.seq, windupAt = a.windupAt, strikeAt = a.strikeAt, mode = a.mode,
+		boss = boss, creatureId = f and f.creatureId, bodyType = if typeof(bodyType) == "number" then bodyType else nil,
+	}
+end
+
+-- Clears the telegraph: 'moved' (this attack was carried to the next slot) or 'ended' (the fight is over).
+function Fight.clearAttack(how: string, fightId: number?)
+	local a = attack
+	attack = nil
+	earlyAttack = nil
+	if how == "ended" then
+		FightEvents.emit("ended", { fightId = fightId or (a and a.fightId), seq = a and a.seq, windupAt = a and a.windupAt, strikeAt = a and a.strikeAt })
+	elseif a then
+		FightEvents.emit("moved", attackInfo(a))
+	end
+end
+
+local function startWindup(a: any)
+	if a.state == "pending" then
+		a.state = "windup"
+		logEvent("windup", { seq = a.seq, late = workspace:GetServerTimeNow() - a.windupAt })
+		FightEvents.emit("windup", attackInfo(a))
+	end
+end
+
+-- The release countered (predicted from the release's server-time stamp, or confirmed by the server). Once per attack.
+local function counter(a: any, predicted: boolean, damage: number?)
+	if not current or a.state == "countered" then
+		return
+	end
+	startWindup(a)
+	local corrected = a.state == "hit"
+	a.state = "countered"
+	local info = attackInfo(a)
+	info.damage = damage
+	info.predicted = predicted
+	info.corrected = corrected
+	logEvent("countered", { seq = a.seq, predicted = predicted })
+	FightEvents.emit("countered", info)
+end
+
+-- The strike lands: a heart (the server's Fight.Heart says so, and comes after), the hold is cancelled, the boss plays the
+-- strike. Predicted at strikeAt + LATE_GRACE_S when this player released nothing (their own releases are all they could
+-- have countered with); the server's Fight.Attack 'hit' or Fight.Heart 'hit' then finds it done.
+function Fight._strike(a: any, predicted: boolean, p: any?)
+	local f = current
+	if not f or a.state == "hit" then
+		return
+	end
+	startWindup(a)
+	local corrected = a.state == "countered"
+	a.state = "hit"
+	local holdCancelled = Hold.holding()
+	if holdCancelled then
+		Hold.cancel("hit")
+	end
+	Hold.hitBusy(atk().HIT_BUSY_S or 0.45)
+	local hearts = f.hearts
+	if p and typeof(p.hearts) == "number" then
+		hearts = p.hearts
+	elseif predicted and typeof(hearts) == "number" then
+		hearts = math.max(hearts - 1, 0)
+	end
+	local info = attackInfo(a)
+	info.hearts = hearts
+	info.last = (p and p.last == true) or (typeof(hearts) == "number" and hearts <= 0)
+	info.holdCancelled = holdCancelled
+	info.predicted = predicted
+	info.corrected = corrected
+	if f.boss and not info.last then -- the last heart plays lastHeart (with its gloat) from Fight.Heart
+		call(moves, "play", f.boss, "attack", { onDone = function()
+			if current == f then
+				call(moves, "loop", f.boss, "guard")
+			end
+		end })
+	end
+	logEvent("hit", { seq = a.seq, predicted = predicted, holdCancelled = holdCancelled })
+	FightEvents.emit("hit", info)
+end
+
+function Fight._onAttack(p: any)
+	if typeof(p) ~= "table" or typeof(p.fightId) ~= "number" or typeof(p.seq) ~= "number" or not ATTACK_STATES[p.state] then
+		return
+	end
+	local f = current
+	if not f then
+		earlyAttack = p
+		return
+	end
+	if p.fightId ~= f.fightId then
+		return
+	end
+	local a = attack
+	if a and p.seq < a.seq then
+		return -- an older attack's message
+	end
+	local now = workspace:GetServerTimeNow()
+	local windupAt = if typeof(p.windupAt) == "number" then p.windupAt else (a and a.windupAt) or now
+	local strikeAt = if typeof(p.strikeAt) == "number" and p.strikeAt > windupAt then p.strikeAt else windupAt + (f.windupS or 1.0)
+	local mode = if p.mode == "dodge" or p.mode == "counter" then p.mode else (f.attackMode or "counter")
+	if not a or p.seq > a.seq then
+		if a and a.state == "windup" then
+			FightEvents.emit("moved", attackInfo(a)) -- an unresolved telegraph is replaced: clear it
+		end
+		a = { fightId = p.fightId, seq = p.seq, windupAt = windupAt, strikeAt = strikeAt, mode = mode, state = "pending", localReleased = false }
+		attack = a
+	elseif p.state == "windup" then
+		a.windupAt, a.strikeAt, a.mode = windupAt, strikeAt, mode -- resent with a change
+	end
+	logEvent("attack", { seq = p.seq, state = p.state, ahead = windupAt - now })
+	if p.state == "windup" then
+		-- nothing to raise yet: the step raises 'windup' at windupAt on the server clock
+	elseif p.state == "countered" then
+		counter(a, false, p.damage)
+	elseif p.state == "hit" then
+		Fight._strike(a, false, nil)
+	elseif p.state == "moved" then
+		if a.state == "pending" or a.state == "windup" then
+			a.state = "moved"
+			attack = nil
+			FightEvents.emit("moved", attackInfo(a))
+		end
+	end
+end
+
+-- The release edge: a release stamped inside [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S] counters (mode counter);
+-- the server's Punch.Result counter flag confirms. Any release at or before the end of the window stops the hit prediction
+-- (the server's word decides that attack).
+local function onHoldEvent(kind: string, data: any)
+	local a = attack
+	if not current or not a or typeof(data) ~= "table" then
+		return
+	end
+	local A = atk()
+	if kind == "released" then
+		if data.context ~= "fight" or typeof(data.meta) ~= "table" or typeof(data.meta.at) ~= "number" then
+			return
+		end
+		if a.state ~= "pending" and a.state ~= "windup" then
+			return
+		end
+		local at = data.meta.at
+		local lo, hi = a.windupAt - (A.EARLY_GRACE_S or 0.05), a.strikeAt + (A.LATE_GRACE_S or 0.10)
+		if at <= hi then
+			a.localReleased = true
+		end
+		if at >= lo and at <= hi then
+			a.releaseSeq = data.seq
+			if a.mode == "counter" then
+				counter(a, true, nil)
+			end
+		end
+	elseif kind == "counter" and a.releaseSeq ~= nil and a.releaseSeq == data.seq then
+		counter(a, false, data.damage)
+	end
+end
+
+local function stepAttack()
+	local f, a = current, attack
+	if not f or not a then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	local A = atk()
+	if a.state == "pending" and now >= a.windupAt then
+		startWindup(a)
+	end
+	if a.state == "windup" and not a.localReleased then
+		if a.mode == "dodge" then
+			if now >= a.strikeAt and Hold.holding() then
+				Fight._strike(a, true, nil)
+			end
+		elseif now >= a.strikeAt + (A.LATE_GRACE_S or 0.10) then
+			Fight._strike(a, true, nil)
+		end
+	end
+	if now > a.strikeAt + (A.RESOLVE_S or 0.30) + 2 then -- the server's answer never came: let the telegraph go
+		if a.state == "windup" or a.state == "pending" then
+			Fight.clearAttack("moved")
+		else
+			attack = nil
+		end
+	end
+end
+
+-- Keep-in-view net (M5-F-2, ultrawide): the camera holds still after the start, so a wind-up shake, a lunge or a turn that
+-- takes a box corner off the real viewport starts a short re-frame (the settle's own follow).
+local keepAt = 0
+local function stepCamera()
+	local f = current
+	if not f or not f.boss or not saved then
+		return
+	end
+	local C = Config.Fight.CAMERA
+	local now = os.clock()
+	if now < keepAt or not C.KEEP_PERIOD_S then
+		return
+	end
+	keepAt = now + C.KEEP_PERIOD_S
+	local cam = workspace.CurrentCamera
+	if not cam or cam.CameraType ~= Enum.CameraType.Scriptable or not f.boss.Parent then
+		return
+	end
+	local vp = cam.ViewportSize
+	local m = C.KEEP_MARGIN or 0.01
+	local bbCf, bbSize = f.boss:GetBoundingBox()
+	for _, sx in { -0.5, 0.5 } do
+		for _, sy in { -0.5, 0.5 } do
+			for _, sz in { -0.5, 0.5 } do
+				local v, onScreen = cam:WorldToViewportPoint((bbCf * CFrame.new(bbSize.X * sx, bbSize.Y * sy, bbSize.Z * sz)).Position)
+				if not onScreen or v.X < -m * vp.X or v.X > (1 + m) * vp.X or v.Y < -m * vp.Y or v.Y > (1 + m) * vp.Y then
+					logEvent("keepInView", { x = v.X / vp.X, y = v.Y / vp.Y })
+					Fight.followCamera(f.boss, C.KEEP_FOLLOW_S or 0.8)
+					return
+				end
+			end
+		end
+	end
 end
 
 -- The Huss button reads FIGHT while a roaming boss is in range (its own label through HussButton.parts(); the word is the skin's).
@@ -552,6 +848,11 @@ function Fight.init(v: any, deps: any?)
 	Net.get("Fight", "State").OnClientEvent:Connect(onState)
 	Net.get("Fight", "Beat").OnClientEvent:Connect(onBeat)
 	Net.get("Fight", "Heart").OnClientEvent:Connect(onHeart)
+	local attackRemote = Net.get("Fight", "Attack")
+	if attackRemote then -- (guarded: the remote is the contract's; an older Net has none)
+		attackRemote.OnClientEvent:Connect(Fight._onAttack)
+	end
+	Hold.onEvent(onHoldEvent)
 	BurstClock.onBeat(onClientBeat)
 	Input.onRun(function()
 		Fight.run()
@@ -593,10 +894,18 @@ function Fight.init(v: any, deps: any?)
 			endFight("respawn") -- release() puts the camera back on the new humanoid
 		end
 	end)
-	RunService.Heartbeat:Connect(updatePrompt)
+	RunService.Heartbeat:Connect(function()
+		updatePrompt()
+		if not Fight.manualStep then -- (a check drives the step itself at 15 fps)
+			stepAttack()
+		end
+		stepCamera()
+	end)
 end
 
 -- For checks: feed server events without a server (edit-mode test).
 Fight._onState, Fight._onBeat, Fight._onHeart = onState, onBeat, onHeart
+Fight.manualStep = false
+Fight._step = stepAttack
 
 return Fight

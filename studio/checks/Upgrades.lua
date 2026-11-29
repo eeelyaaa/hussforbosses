@@ -53,7 +53,11 @@ local rounded = 0
 for lv = 1, 19 do rounded += Config.Upgrades.COST(1, lv) end
 L.check(ctx, "total 1 -> 20 = 14,519 x base (exact sum; whole-cash costs add to within $10)", math.floor(exact + 0.5) == 14519 and math.abs(rounded - 14519) <= 10, ("exact %s, rounded %s"):format(s(exact), s(rounded)))
 L.check(ctx, "Chomp Frog (base $1): $30, then $39, then $51", Upgrades.cost("z1_t1", 1) == 30 and Upgrades.cost("z1_t1", 2) == 39 and Upgrades.cost("z1_t1", 3) == 51)
-L.check(ctx, "a $60 base boss (z3_t1): $1,800 for level 2", Upgrades.cost("z3_t1", 1) == 1800)
+-- M5 G1: zone 3's incomes moved with the M5-D-1 tune (m5-economy s10: z3_t1 $60 -> $85), so the base is read from Config
+do
+	local inc = Config.Zones.INCOME.z3_t1
+	L.check(ctx, ("a $%s base boss (z3_t1, Config.Zones.INCOME): $%s for level 2 (30 x base)"):format(s(inc), s(Config.Upgrades.COST(inc, 1))), Upgrades.cost("z3_t1", 1) == Config.Upgrades.COST(inc, 1) and Config.Upgrades.COST(inc, 1) == math.floor(30 * inc + 0.5))
+end
 
 -- in play
 clearCarry()

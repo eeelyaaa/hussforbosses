@@ -13,7 +13,7 @@ GATE_DATA = {
 		{ est = 15, id = "Refusals/a", module = "Refusals", arg = { phase = "a" } },
 		{ est = 17, id = "Refusals/b", module = "Refusals", arg = { phase = "b" } },
 		{ est = 41, id = "BurstValues/a", module = "BurstValues", arg = { phase = "a" } },
-		{ est = 35, id = "BurstValues/b", module = "BurstValues", arg = { phase = "b" } },
+		{ est = 35, fresh = true, id = "BurstValues/b", module = "BurstValues", arg = { phase = "b" } },
 		{ est = 45, fresh = true, id = "NoDelay/a", module = "NoDelay", arg = { phase = "a", seconds = 30 } },
 		{ est = 15, id = "Punch2/a", module = "Punch2", arg = { phase = "a" } },
 		{ est = 26, id = "Punch2/b", module = "Punch2", arg = { phase = "b" } },
@@ -87,14 +87,30 @@ GATE_DATA = {
 		{ est = 7, id = "Events/e", module = "Events", arg = { phase = "e" } },
 		-- the end-to-end player: phase all, then m4a and m4b, each in its own session, in this order (they build on the saved record)
 		{ est = 45, id = "E2E/all", module = "E2E", arg = { phase = "all" } },
-		{ est = 45, id = "E2E/m4a", module = "E2E", arg = { phase = "m4a" } },
-		{ est = 35, id = "E2E/m4b", module = "E2E", arg = { phase = "m4b" } },
+		{ fresh = true, est = 45, id = "E2E/m4a", module = "E2E", arg = { phase = "m4a" } },
+		{ fresh = true, est = 35, id = "E2E/m4b", module = "E2E", arg = { phase = "m4b" } },
 		-- M4-50 (scripter-m4gate): the sync test with the real sounds' wiring, one frame cap a call (it reads _G.HFB_SYNC_CAPS)
 		{ est = 45, id = "SyncTest/60", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 60 } } },
 		{ est = 45, id = "SyncTest/30", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 30 } } },
 		{ est = 50, id = "SyncTest/15", module = "SyncTest", globals = { HFB_SYNC_CAPS = { 15 } } },
 		-- M5 G0 (scripter-g0, 2026-11-28): Saving/c then the real v3 -> v4 step on a copy of the manager's v3 record (ProfileGuard backup)
 		{ est = 30, id = "MigrateV3/savingC", module = "MigrateV3", arg = { savingC = true } },
+		-- M5 G1 (scripter-g1, 2026-11-28): the fight-back (M5-F-1 server, M5-F-2 client probe), attacks ON
+		{ est = 10, id = "FightBack/a", module = "FightBack", arg = { phase = "a", fightAttack = true } },
+		{ est = 30, fresh = true, id = "FightBack/b", module = "FightBack", arg = { phase = "b", fightAttack = true } },
+		{ est = 40, fresh = true, id = "FightBack/c", module = "FightBack", arg = { phase = "c", fightAttack = true } },
+		{ est = 30, fresh = true, id = "FightBack/c2", module = "FightBack", arg = { phase = "c2", fightAttack = true } },
+		{ est = 40, fresh = true, id = "FightBack/d", module = "FightBack", arg = { phase = "d", fightAttack = true } },
+		{ est = 40, fresh = true, id = "FightBack/e", module = "FightBack", arg = { phase = "e", fightAttack = true } },
+		{ est = 30, fresh = true, id = "FightBackClient/a", special = "fightbackclient" },
+		{ est = 30, id = "Zones/e", module = "Zones", arg = { phase = "e" } },
+		{ est = 30, id = "Events/r", module = "Events", arg = { phase = "r" } },
+		{ est = 5, id = "Curves/m5", module = "Curves", arg = { phase = "m5", seeds = 30 } },
+		{ est = 30, id = "FightBackFx/z1z2", module = "FightBackFx", globals = { FB_ONLY = { "z1_t1", "z2_t2" } } },
+		{ est = 30, id = "FightBackFx/z3z4", module = "FightBackFx", globals = { FB_ONLY = { "z3_t3", "z4_t4" } } },
+		{ est = 30, id = "FightBackFx/z5z6", module = "FightBackFx", globals = { FB_ONLY = { "z5_t5", "z6_t6" } } },
+		{ est = 480, fresh = true, id = "Fairness/four", module = "Fairness", arg = { fightAttack = true, attacks = 5, conds = "redline:0:60:0,redline:0:15:0,redline:0:15:250,react:300:15:250" } },
+		{ est = 120, fresh = true, id = "E2EM5/all", module = "E2EM5", arg = { fightAttack = true } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {
@@ -130,6 +146,13 @@ GATE_DATA = {
 		{ id = "edit:AudioM4", file = "checks/AudioM4.lua" },
 		{ id = "edit:ScreensEvent", file = "checks/ScreensEvent.lua" },
 		{ id = "edit:Assets", file = "checks/Assets.lua" },
+		-- M5 G1: the wave-1 edit-mode checks
+		{ id = "edit:ContractM5", file = "checks/ContractM5.lua" },
+		{ id = "edit:FightBackFx", file = "checks/FightBackFx.lua" },
+		{ id = "edit:ScreensFight", file = "checks/ScreensFight.lua" },
+		{ id = "edit:UiFun", file = "checks/UiFun.lua" },
+		{ id = "edit:AudioM5", file = "checks/AudioM5.lua" },
+		{ id = "edit:TextFit", file = "checks/TextFit.lua" },
 	},
 	ROWS = {
 		{ id = "S1", text = "System 1: untimed, Good, Perfect, Miss values; windows; rate (P3)", needs = { "Punch2/a", "Punch2/b" } },

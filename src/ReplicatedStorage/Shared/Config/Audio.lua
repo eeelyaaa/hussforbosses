@@ -71,6 +71,12 @@ Audio.DUCK = {
 	rush_start = { 0.5, 1.2 },
 	cash_big = { 0.5, 1.2 },
 	spin = { 0.25, 2.5 }, -- the spin's slow-down and reveal
+	-- M5 (m5-sound-map.md "rolloff and ducking" column)
+	streak_day7 = { 0.5, 1.7 },
+	chest_open = { 0.5, 1.0 },
+	reward_card = { 0.5, 0.8 },
+	tut_done = { 0.5, 1.5 },
+	bagboss_defeat = { 0.5, 1.2 },
 }
 Audio.DUCK_ATTACK_S = 0.12
 Audio.DUCK_RELEASE_S = 0.6
@@ -185,5 +191,77 @@ Audio.KEYS = {
 	bed_z5 = { len = 30, max = 1, vary = "none", prio = 20 },
 	bed_z6 = { len = 33.47, max = 1, vary = "none", prio = 20 },
 }
+
+-- ---------------------------------------------------------------------------------------------- M5 (M5-S-2, m5-sound-map.md)
+-- The 32 M5 keys. Their ids, volume, group and 2D/3D are Skins/<id>/Sounds.lua `m5`; the structure is here. A separate table from KEYS so the M4
+-- set stays 83 keys (checks/AudioM4); Controllers/Audio looks a key up in KEYS, then KEYS_M5. Id 0 = silent: no cross-key fall-back for an M5 key
+-- (TEAM CALL M5-S2-1: a fall-back would double the M4 cues that BossMoves and Feel still play: windup_b, impact_b, heart_lost).
+-- Same columns as KEYS. prio: counter 96 > strike 94 > last heart 93 > heart 92 > the boss's own cues 70 (the map's TEAM CALL 4).
+Audio.KEYS_M5 = {
+	windup_swing = { len = 1.00, max = 3, vary = "none", prio = 70, rolloff = { 10, 80 } },
+	windup_pull = { len = 0.51, max = 3, vary = "none", prio = 70, rolloff = { 10, 80 } },
+	windup_heavy = { len = 1.00, max = 3, vary = "none", prio = 70, rolloff = { 10, 80 } },
+	windup_flap = { len = 1.00, max = 3, vary = "none", prio = 70, rolloff = { 10, 80 } },
+	chain_rattle = { len = 0.90, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	counter_sting = { len = 0.50, max = 1, vary = "subtle", prio = 96 },
+	strike_hit = { len = 0.35, max = 1, vary = "subtle", prio = 94 },
+	heart_break = { len = 0.40, max = 1, vary = "subtle", prio = 92 },
+	heart_last = { len = 0.60, max = 1, vary = "none", prio = 93 },
+	stagger = { len = 0.71, max = 3, vary = "subtle", prio = 75, rolloff = { 10, 80 } },
+	dodge = { len = 0.50, max = 1, vary = "none", prio = 70 },
+	chest_shake = { len = 0.50, max = 1, vary = "none", prio = 60 },
+	streak_day7 = { len = 1.60, max = 1, vary = "none", prio = 85 },
+	chest_open = { len = 0.90, max = 1, vary = "none", prio = 80 },
+	group_claim = { len = 0.80, max = 1, vary = "none", prio = 60 },
+	invite_reward = { len = 0.80, max = 1, vary = "none", prio = 60 },
+	boost_start = { len = 1.10, max = 1, vary = "none", prio = 60 },
+	boost_end = { len = 0.50, max = 1, vary = "none", prio = 55 },
+	ui_stamp = { len = 0.30, max = 1, vary = "subtle", prio = 60 },
+	reward_card = { len = 0.31, max = 1, vary = "none", prio = 80 },
+	reveal_sting = { len = 0.48, max = 1, vary = "none", prio = 80 },
+	rebirth_sting = { len = 2.50, max = 1, vary = "none", prio = 85 },
+	tut_step = { len = 0.20, max = 1, vary = "subtle", prio = 60 },
+	tut_done = { len = 1.40, max = 1, vary = "none", prio = 80 },
+	zone_first = { len = 1.30, max = 1, vary = "none", prio = 60 },
+	zone_repeat = { len = 0.40, max = 1, vary = "none", prio = 55 },
+	bagboss_thud = { len = 0.16, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } },
+	bagboss_defeat = { len = 1.74, max = 1, vary = "none", prio = 85, rolloffOther = { 8, 70 } },
+	ui_pop = { len = 0.30, max = 3, vary = "subtle", prio = 60 },
+	ui_tab = { len = 0.07, max = 3, vary = "subtle", prio = 60 },
+	ui_count = { len = 0.04, max = 2, vary = "subtle", prio = 60 },
+	ui_badge = { len = 0.15, max = 1, vary = "subtle", prio = 60 },
+}
+-- Preloaded with tier A (the fight keys: a riser that loads on its first play would miss its strike). The other M5 keys build on first use.
+Audio.TIER_A_M5 = {
+	"windup_swing", "windup_pull", "windup_heavy", "windup_flap", "chain_rattle", "counter_sting", "strike_hit", "heart_break", "heart_last", "stagger",
+	"bagboss_thud",
+}
+
+-- The fight-back wind-up cue (FightEvents 'windup'). Per body type (TEAM CALL 1 of the map); the Bag Brute (z1_t0) plays chain_rattle.
+-- align "end": a 1.0 s riser whose END meets strikeAt: PlaybackSpeed = clamp(len / windupS, speedMin, speedMax), start TimePosition =
+-- max(0, len - remaining x speed), and the start is delayed by whatever is left over (a 1.4 s wind-up at x0.8 ends 0.15 s early otherwise).
+-- align "start": plays at windupAt at x1 (a pull and a rattle are not risers). Tier slowTier+ bosses play x slow.
+Audio.WINDUP = {
+	byBodyType = { [1] = "windup_swing", [2] = "windup_pull", [3] = "windup_swing", [4] = "windup_heavy", [5] = "windup_swing", [6] = "windup_flap", [7] = "windup_flap" },
+	bagBoss = "chain_rattle",
+	bagBossCreature = "z1_t0",
+	align = { windup_swing = "end", windup_heavy = "end", windup_flap = "end", windup_pull = "start", chain_rattle = "start" },
+	speedMin = 0.8,
+	speedMax = 1.5,
+	slowTier = 4,
+	slow = 0.92,
+	defaultS = 1.0, -- when an event carries no times
+}
+Audio.COUNTER_STAGGER_DELAY_S = 0.05 -- the stagger follows the counter sting by this
+Audio.STRIKE_GATE_S = 0.34 -- strike_hit + the heart sound: at most one pair per (as the red edge flash)
+Audio.REVEAL_STEP = 1.059 -- reveal_sting: speed x this per tier above Rare (one tone step)
+Audio.REVEAL_RARE_TIER = 3
+Audio.COUNT = { gap = 0.06, max = 6, step = 0.04, idle = 0.5 } -- ui_count / cash tick: >= gap apart, at most max a roll (idle ends a roll), speed +step each
+Audio.BADGE_GAP_S = 2 -- ui_badge, at most one per
+Audio.TUT_STEP_GAP_S = 0.5 -- tut_step, never two inside
+Audio.STACK = { n = 2, window = 0.1 } -- the fun layer: never more than n sounds inside window (m5-fun-ui section 5)
+Audio.ZONE_GAP_S = 1.0 -- the zone sting from Zones.Entered and the Kit's zone_card kind: one
+Audio.CHEST_RECENT_S = 3 -- a chest sound this recent: boost_start waits BOOST_AFTER_CHEST_S, and a chest_open is day 7 when Rewards.Result said so
+Audio.BOOST_AFTER_CHEST_S = 0.6
 
 return Audio

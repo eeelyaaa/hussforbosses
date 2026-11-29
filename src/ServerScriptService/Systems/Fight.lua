@@ -4,8 +4,10 @@
 -- queue), win on the beat that empties the bar (B22), loss on the last heart (2 s knockdown, that pad closed to the
 -- player for 5 s), Run, and the player held in place for the fight (B13, server half).
 --
--- c2s: Fight.Start { padId }, Fight.Run {}. s2c: Fight.State, Fight.Beat, Fight.Heart (owner only).
--- Fight.Watch (nearby) is reserved for M2 and never sent here.
+-- c2s: Fight.Start { padId }, Fight.Run {}. s2c: Fight.State, Fight.Beat, Fight.Heart, Fight.Attack (owner only),
+-- Fight.Watch (nearby, M5-F-1: kinds windup / countered / attack, one per WATCH_GAP_S per boss).
+-- M5-F-1 (P3, m5-design.md 1.2-1.8): the boss's attacks. This module owns the attack schedule and judges releases
+-- against it; Systems/Punch owns holds, busy times and slots and calls the attack API below (section "attacks").
 -- Other systems: Fight.onStart(fn(player, fight)), Fight.onEnd(fn(player, fight, state)) (M1-11's Carry
 -- listens for state == "win" to put the boss on the player's head).
 local Players = game:GetService("Players")
@@ -21,6 +23,7 @@ local Bag = require(script.Parent.Bag)
 local Funnel = require(script.Parent.Funnel)
 local Boosts = require(script.Parent.Boosts) -- M3-FC-1: hearts (hearts track, pet_guard), damage (pet_brawler)
 local Ids = require(Shared.Ids) -- M3-F1-1+F5-1 start entry: roamer ids
+local TestHooks = require(Shared.TestHooks) -- M5-F-1: HFB_FightAttack, HFB_FightWindup (nil outside Studio)
 
 export type FightT = {
 	fightId: number,
@@ -40,6 +43,29 @@ export type FightT = {
 	over: boolean,
 	spot: Vector3?, -- where the server stood the player for the fight (M1-26b), sent in Fight.State started
 	bossPos: Vector3?, -- where the boss stood (froze) for this fight (contract E), sent in Fight.State started
+	attack: AttackState?, -- M5-F-1: nil = no attacks (HFB_FightAttack false: the M3/M4 rules)
+}
+
+-- M5-F-1: one attack (Fight.Attack). Times on the server clock.
+export type Attack = {
+	seq: number,
+	windupAt: number,
+	strikeAt: number,
+	state: string, -- 'windup' until it resolves: 'countered' | 'hit' | 'moved'
+	pinned: boolean, -- moved MOVE_MAX times already: an early release no longer moves it
+	watched: boolean, -- Fight.Watch 'windup' sent (at windupAt)
+}
+export type AttackState = {
+	mode: string, -- Config.Fight.ATTACK.MODE at fight start
+	windupS: number, -- the band's wind-up x the rebirth factor at fight start (Fight.State started)
+	gap: number, -- GAP[band]
+	seq: number,
+	free: number, -- free slots left before the next attack slot (0 = the next slot is an attack)
+	first: boolean, -- the fight's first slot not opened yet (OPEN_LEAD_S)
+	moves: number, -- times the current attack moved
+	cur: Attack?,
+	lastClose: { startAt: number, tr: number }?, -- the last closed fight hold (dodge mode: holding at strikeAt?)
+	watchAt: number,
 }
 
 local Fight = {}
@@ -62,7 +88,13 @@ function Fight.onEnd(fn: (Player, FightT, string) -> ())
 end
 
 -- Checks read these (module-level state, never the client's).
-Fight.stats = { refused = {} :: { [string]: number }, log = {} :: { any } }
+Fight.stats = {
+	refused = {} :: { [string]: number },
+	log = {} :: { any },
+	-- M5-F-1: attacks by outcome (pinned = an early release on a pinned attack; future = a stamp in the window received
+	-- before it opened; stall = attacks opened by a stall)
+	attacks = { windup = 0, countered = 0, hit = 0, moved = 0, dodged = 0, pinned = 0, future = 0, stall = 0 },
+}
 local function logEvent(e: any)
 	table.insert(Fight.stats.log, e)
 	if #Fight.stats.log > 300 then
@@ -102,6 +134,9 @@ local function statePayload(f: FightT, state: string, reason: string?): any
 		-- M3 W3 integration (fix-up list): the roamer id (also in padId for the M2 readers) and its variant ('titan')
 		roamerId = (f :: any).roamerId,
 		variant = (f :: any).variant,
+		-- M5-F-1 (contract section 1): started carries the attack mode and this fight's wind-up (nil = no attacks)
+		attackMode = if state == "started" and f.attack then f.attack.mode else nil,
+		windupS = if state == "started" and f.attack then f.attack.windupS else nil,
 	}
 end
 
@@ -263,16 +298,19 @@ Fight.finish = finish
 -- release grade 'one'|'two'|'three', n = 1..hussies; damage = Power at fight start x HUSS_VALUE[grade] x (BIG_MULT on
 -- beat 3). Fight.Beat.size = the grade. Returns (contact, won). B22: health is checked first; the beat that empties
 -- the bar wins and the caller stops the burst.
-function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grade: string, n: number): (boolean, boolean)
+-- M5-F-1: counter = the release countered the boss's wind-up: damage x Config.Fight.ATTACK.COUNTER_MULT (and x the
+-- brawler pet's 1.5 through Boosts 'damage', which multiplies); Fight.Beat.counter = true on each of its beats.
+function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grade: string, n: number, counter: boolean?): (boolean, boolean)
 	local f = fights[player]
 	if not f or f.over or f.fightId ~= fightId or f.health <= 0 then
 		return false, false
 	end
 	local gv = Config.Punch.HUSS_VALUE[grade] or 0
-	local damage = f.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Boosts.get(player, "damage")
+	local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
+	local damage = f.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Boosts.get(player, "damage") * cm
 	f.health = math.max(0, f.health - damage)
 	local won = f.health <= 0
-	logEvent({ kind = "beat", fightId = f.fightId, burstSeq = burstSeq, n = n, damage = damage, health = f.health, won = won, at = workspace:GetServerTimeNow() })
+	logEvent({ kind = "beat", fightId = f.fightId, burstSeq = burstSeq, n = n, damage = damage, health = f.health, won = won, counter = counter == true, at = workspace:GetServerTimeNow() })
 	Net.get("Fight", "Beat"):FireClient(player, {
 		fightId = f.fightId,
 		burstSeq = burstSeq,
@@ -282,6 +320,7 @@ function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grad
 		damage = damage,
 		health = f.health,
 		won = won,
+		counter = if counter then true else nil,
 	})
 	if won then
 		finish(player, f, "win")
@@ -289,8 +328,9 @@ function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grad
 	return true, won
 end
 
--- A heart lost in the fight (M3: why 'stall' = a slot with no press, 'one' = a one-huss release from
--- Config.Fight.ONE_HUSS_HEART_FROM up; Ids.HEART_WHY): one heart; the last heart is the loss.
+-- A heart lost in the fight (Ids.HEART_WHY). M5-F-1: 'hit' = the boss's strike landed (the only heart with attacks
+-- on). The M3 whys 'stall' (a slot with no press) and 'one' (a one-huss release from ONE_HUSS_HEART_FROM up) happen
+-- only on the legacy path (HFB_FightAttack false). One heart; the last heart is the loss.
 function Fight.miss(player: Player, why: string)
 	local f = fights[player]
 	if not f or f.over then
@@ -304,6 +344,268 @@ function Fight.miss(player: Player, why: string)
 		finish(player, f, "loss")
 	end
 end
+
+-- ================================================================ M5-F-1: attacks (P3; m5-design.md 1.2 to 1.8)
+-- The schedule is the server's: a fight is slots (Systems/Punch opens one at fight start, at each busy end after a
+-- landed fight release, and after a strike's busy). The FIRST slot is always an attack; after each attack come
+-- GAP[band] free slots, then the next attack. An attack slot: wind-up at slot open + LEAD_S (first slot OPEN_LEAD_S),
+-- strike WINDUP_S[band] x the rebirth factor later (HFB_FightWindup, then Tutorial.windupOverride, override it).
+-- Fight.Attack 'windup' is sent when the slot is scheduled, at least LEAD_S before windupAt.
+-- Judging a landed release (Fight.attackRelease, from Punch.land), on tr = the release time Punch judged the hold with
+-- (the claimed stamp while it is within HOLD_SLACK_S of the receipt hold, else the receipt time: the M3 trust rule):
+--   counter   tr in [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S], the up RECEIVED in [windupAt - EARLY_GRACE_S,
+--             strikeAt + RESOLVE_S]: damage x COUNTER_MULT, 'countered', then GAP free slots.
+--   moved     tr before windupAt - EARLY_GRACE_S: a normal release; the attack moves to the next slot (a new seq), at
+--             most MOVE_MAX times, then it is pinned and stays.
+--   neither   (late, or an expiry, which is never the player letting go): the attack stands.
+-- Resolution (Fight.attackTick, from Punch's Heartbeat) at strikeAt + RESOLVE_S: no counter = 'hit' (Punch cancels an
+-- open fight hold, why 'hit', busy HIT_BUSY_S, then calls Fight.strike: one heart, why 'hit'; the next slot is the
+-- first free one). Dodge mode (MODE 'dodge', D 1.8): no release judging; at the resolve the player was holding at
+-- strikeAt (a hold that started by strikeAt and was open past strikeAt + LATE_GRACE_S) = hit, else dodged (sent as
+-- 'countered' with mode 'dodge', no damage bonus).
+-- A stall (Punch: a free slot with no press by slot open + barEnd + STALL_SLACK_S) becomes an attack at once
+-- (Fight.stallAttack: wind-up at now + STALL_LEAD_S). Taps never cost a heart; only strikes do.
+
+local tutorialMod: any = nil
+local function tutorialWindup(player: Player): number?
+	if tutorialMod == nil then
+		-- lazy: Systems/Tutorial (T-1) may come to require this module
+		local ok, m = pcall(require, script.Parent:FindFirstChild("Tutorial") :: any)
+		tutorialMod = if ok and type(m) == "table" then m else false
+	end
+	if not tutorialMod or type(tutorialMod.windupOverride) ~= "function" then
+		return nil
+	end
+	local ok, v = pcall(tutorialMod.windupOverride, player)
+	if ok and typeof(v) == "number" and v == v and v > 0 and v < math.huge then
+		return v
+	end
+	return nil
+end
+
+-- The wind-up of the attack being scheduled now (hook, tutorial, else the fight's).
+local function windupFor(player: Player, A: AttackState): number
+	local K = Config.Fight.ATTACK
+	local hw = TestHooks.get("FightWindup")
+	if typeof(hw) == "number" and hw == hw then
+		return math.clamp(hw, K.HOOK_WINDUP_MIN_S, K.HOOK_WINDUP_MAX_S)
+	end
+	return tutorialWindup(player) or A.windupS
+end
+
+-- The attack state for a fight starting now, or nil when attacks are off (HFB_FightAttack false, Studio only).
+local function newAttackState(player: Player, band: string): AttackState?
+	if TestHooks.get("FightAttack") == false then
+		return nil
+	end
+	local K = Config.Fight.ATTACK
+	local p = Session.get(player)
+	local rebirths = if p and typeof(p.rebirths) == "number" then p.rebirths else 0
+	return {
+		mode = if K.MODE == "dodge" then "dodge" else "counter",
+		windupS = Config.Fight.windupS(band, rebirths),
+		gap = K.GAP[band] or 1,
+		seq = 0,
+		free = 0,
+		first = true,
+		moves = 0,
+		cur = nil,
+		lastClose = nil,
+		watchAt = -math.huge,
+	}
+end
+
+local function sendAttack(player: Player, f: FightT, a: Attack)
+	local A = f.attack :: AttackState
+	logEvent({ kind = "attack", state = a.state, fightId = f.fightId, seq = a.seq, windupAt = a.windupAt, strikeAt = a.strikeAt, at = workspace:GetServerTimeNow() })
+	if player.Parent == Players then
+		Net.get("Fight", "Attack"):FireClient(player, {
+			fightId = f.fightId,
+			seq = a.seq,
+			state = a.state,
+			windupAt = a.windupAt,
+			strikeAt = a.strikeAt,
+			mode = A.mode,
+		})
+	end
+end
+
+-- Fight.Watch to the players near the boss (not the fighter): at most one per WATCH_GAP_S per fight's boss.
+local function watch(player: Player, f: FightT, kind: string)
+	local A = f.attack
+	local at = f.bossPos
+	if not A or not at then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	if t - A.watchAt < Config.Fight.ATTACK.WATCH_GAP_S then
+		return
+	end
+	A.watchAt = t
+	Net.fireNear("Fight", "Watch", at :: Vector3, Config.Fight.ATTACK.WATCH_STUDS, player, {
+		padId = f.padId,
+		userId = player.UserId,
+		kind = kind,
+	})
+end
+
+local function schedule(player: Player, f: FightT, windupAt: number)
+	local A = f.attack :: AttackState
+	A.seq += 1
+	local a: Attack = {
+		seq = A.seq,
+		windupAt = windupAt,
+		strikeAt = windupAt + windupFor(player, A),
+		state = "windup",
+		pinned = A.moves >= Config.Fight.ATTACK.MOVE_MAX,
+		watched = false,
+	}
+	A.cur = a
+	Fight.stats.attacks.windup += 1
+	sendAttack(player, f, a)
+end
+
+-- True when this player's running fight has attacks.
+function Fight.attackOn(player: Player): boolean
+	local f = Fight.get(player)
+	return f ~= nil and f.attack ~= nil
+end
+
+-- The attack waiting to resolve (state 'windup'), or nil.
+function Fight.attackCurrent(player: Player): Attack?
+	local f = Fight.get(player)
+	return if f and f.attack then f.attack.cur else nil
+end
+
+-- Punch: a slot opens at openAt (server time; may be in the future, at a busy end). Returns true when it is an attack
+-- slot (scheduled now). Nothing while an attack is waiting (a pinned one stays), and nothing with attacks off.
+function Fight.attackSlot(player: Player, openAt: number): boolean
+	local f = Fight.get(player)
+	local A = f and f.attack
+	if not f or not A or A.cur then
+		return false
+	end
+	if A.free > 0 then
+		A.free -= 1
+		return false
+	end
+	local K = Config.Fight.ATTACK
+	local lead = if A.first then K.OPEN_LEAD_S else K.LEAD_S
+	A.first = false
+	schedule(player, f, openAt + lead)
+	return true
+end
+
+-- Punch: a free slot stalled at `now` (no press by slot open + barEnd + STALL_SLACK_S): an attack at once.
+function Fight.stallAttack(player: Player, now: number): boolean
+	local f = Fight.get(player)
+	local A = f and f.attack
+	if not f or not A or A.cur then
+		return false
+	end
+	A.free = 0
+	A.first = false
+	Fight.stats.attacks.stall += 1
+	schedule(player, f, now + Config.Fight.ATTACK.STALL_LEAD_S)
+	return true
+end
+
+-- Punch.land: a fight hold closed with a punch. tr = the judged release time (see above), rx = the up's receipt,
+-- startAt / startRx = the hold's start on each clock, expiry = the server ended it (never a counter, never a move).
+-- Returns true when this release counters the current attack (its damage x COUNTER_MULT).
+function Fight.attackRelease(player: Player, tr: number, rx: number, startAt: number, startRx: number, expiry: boolean): boolean
+	local f = Fight.get(player)
+	local A = f and f.attack
+	if not f or not A then
+		return false
+	end
+	A.lastClose = { startAt = math.min(startAt, startRx), tr = if expiry then rx else tr } -- an expiry was held until rx
+	local a = A.cur
+	if not a or a.state ~= "windup" or expiry or A.mode ~= "counter" then
+		return false
+	end
+	local K = Config.Fight.ATTACK
+	local open = a.windupAt - K.EARLY_GRACE_S
+	if tr < open then
+		if a.pinned then
+			Fight.stats.attacks.pinned += 1
+			return false
+		end
+		a.state = "moved"
+		A.cur = nil
+		A.moves += 1
+		A.free = 0 -- the next slot is the attack's
+		Fight.stats.attacks.moved += 1
+		sendAttack(player, f, a)
+		return false
+	end
+	if tr > a.strikeAt + K.LATE_GRACE_S or rx > a.strikeAt + K.RESOLVE_S then
+		return false -- late: the strike lands at the resolve
+	end
+	if rx < open then
+		-- a stamp later than its own arrival by more than the grace (only a forged clock does that): no counter
+		Fight.stats.attacks.future += 1
+		return false
+	end
+	a.state = "countered"
+	A.cur = nil
+	A.moves = 0
+	A.free = A.gap
+	Fight.stats.attacks.countered += 1
+	sendAttack(player, f, a)
+	watch(player, f, "countered")
+	return true
+end
+
+-- Punch's Heartbeat. holdStart = the open fight hold's start (min of its claimed and receipt starts), nil if none.
+-- Sends the watchers' 'windup' at windupAt; at strikeAt + RESOLVE_S returns ('hit', attack) or ('dodged', attack).
+-- A 'hit' is not applied here: Punch cancels the hold first, then calls Fight.strike.
+function Fight.attackTick(player: Player, now: number, holdStart: number?): (string?, Attack?)
+	local f = Fight.get(player)
+	local A = f and f.attack
+	local a = A and A.cur
+	if not f or not A or not a then
+		return nil, nil
+	end
+	if not a.watched and now >= a.windupAt then
+		a.watched = true
+		watch(player, f, "windup")
+	end
+	local K = Config.Fight.ATTACK
+	if a.state ~= "windup" or now < a.strikeAt + K.RESOLVE_S then
+		return nil, nil
+	end
+	A.cur = nil
+	A.moves = 0
+	A.free = A.gap
+	if A.mode == "dodge" then
+		local lc = A.lastClose
+		local holding = (holdStart ~= nil and holdStart <= a.strikeAt)
+			or (lc ~= nil and lc.startAt <= a.strikeAt and lc.tr > a.strikeAt + K.LATE_GRACE_S)
+		if not holding then
+			a.state = "countered" -- mode 'dodge': dodged
+			Fight.stats.attacks.dodged += 1
+			sendAttack(player, f, a)
+			watch(player, f, "countered")
+			return "dodged", a
+		end
+	end
+	a.state = "hit"
+	return "hit", a
+end
+
+-- Punch, after cancelling the hold: the strike lands (Fight.Attack 'hit', the watchers' 'attack', one heart 'hit').
+function Fight.strike(player: Player, a: Attack)
+	local f = Fight.get(player)
+	if not f or not f.attack then
+		return
+	end
+	Fight.stats.attacks.hit += 1
+	sendAttack(player, f, a)
+	watch(player, f, "attack")
+	Fight.miss(player, "hit")
+end
+-- ================================================================ end of attacks
 
 -- Fight.Start's checks, in order; returns nil when the fight may start, else the refusal reason.
 -- Reasons (TEAM CALL M1-06c): bad, pad, dead, running, knocked, carrying, closed, ring.
@@ -500,6 +802,7 @@ local function beginRoamer(player: Player, id: string): FightT?
 	}
 	;(f :: any).roamerId = id
 	;(f :: any).variant = info.variant
+	f.attack = newAttackState(player, band.id) -- M5-F-1 (Systems/Punch opens the first slot from Fight.onStart)
 	fights[player] = f
 	freeze(player)
 	-- the roamer stops for everyone (D 2.3) where the server has it now; the spot is built around that point

@@ -22,6 +22,16 @@ local TMP = ServerStorage:WaitForChild("TmpChecks", 10)
 assert(TMP, "GateRun: ServerStorage.TmpChecks missing (Gate mode 'prepare' or 'install' first)")
 local D = require(TMP.GateData)
 local list = ARGS.list == "stub" and D.STUB or D.PLAY
+-- M5 G1: { ids = { "<call id>", ... } } runs just those calls, in that order, in this session (re-runs; `fresh` is ignored)
+if type(ARGS.ids) == "table" then
+	local byId, picked = {}, {}
+	for _, c in ipairs(list) do byId[c.id] = c end
+	for _, id in ipairs(ARGS.ids) do
+		local c = byId[id]
+		if c then local cc = table.clone(c); cc.fresh = nil; table.insert(picked, cc) else print("GATE error no call " .. tostring(id)) end
+	end
+	list = picked
+end
 local budget = ARGS.budget or 50
 local T0 = os.clock()
 local KEEP = { HFB_ForceSkin = true, HFB_PlayStopValue = true }
@@ -109,6 +119,36 @@ local function fightCamera(set, t)
 	if not done then t.fail += 1; table.insert(t.fails, any and "the probe did not finish in 75 s" or "no probe report in 25 s (is StarterPlayerScripts.HFB_FightCamProbe installed?)") end
 end
 
+-- M5 G1: FightBackClient (M5-F-2): the client probe HFB_FightBackProbe runs phases a-f on Workspace.HFB_FightBackRun; its FB| lines
+-- come back as Profile.TestReport fb_<n>, then fb_done
+local function fightBackClient(t)
+	local Net = require(ReplicatedStorage.Shared.Net)
+	local p = waitPlayer()
+	local done, any = false, false
+	local conn = Net.get("Profile", "TestReport").OnServerEvent:Connect(function(pl, payload)
+		if pl ~= p or type(payload) ~= "table" or type(payload.name) ~= "string" then return end
+		if payload.name == "fb_done" then done = true return end
+		if not payload.name:match("^fb_%d+$") or type(payload.json) ~= "string" then return end
+		local ok, d = pcall(HttpService.JSONDecode, HttpService, payload.json)
+		if not (ok and type(d) == "table" and type(d.line) == "string") then return end
+		any = true
+		print("FBC " .. d.line:sub(1, 300))
+		if d.line:find("|PASS", 1, true) then t.pass += 1
+		elseif d.line:find("|FAIL", 1, true) then t.fail += 1; table.insert(t.fails, d.line:sub(1, 110)) end
+	end)
+	workspace:SetAttribute("HFB_FightBackRun", nil)
+	task.wait(4) -- the client settles after StandIn's leave/rejoin (a run started 1 s after it read 0.15 s waits as > 1 s: phase a failed)
+	workspace:SetAttribute("HFB_FightBackRun", "a")
+	local t1 = os.clock()
+	while not done and os.clock() - t1 < 55 do
+		if not any and os.clock() - t1 > 20 then break end
+		task.wait(0.25)
+	end
+	workspace:SetAttribute("HFB_FightBackRun", nil)
+	conn:Disconnect()
+	if not done then t.fail += 1; table.insert(t.fails, any and "the probe did not finish in 55 s" or "no probe report in 20 s (StarterPlayerScripts.HFB_FightBackProbe installed?)") end
+end
+
 local function runOne(call)
 	local t = newTally()
 	local started = os.clock()
@@ -116,6 +156,10 @@ local function runOne(call)
 	local ok, err = pcall(function()
 		if call.special == "fightcamera" then
 			fightCamera(call.arg, t)
+			return
+		end
+		if call.special == "fightbackclient" then
+			fightBackClient(t)
 			return
 		end
 		local mod = require(TMP[call.module])

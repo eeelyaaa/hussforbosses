@@ -27,7 +27,9 @@ local Moves = {}
 
 Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "lastHeart", "gloat", "defeat", "halfIdle", "carryRock",
 	-- M3-F2-1 / F3-1: the walk loop, the four pad extras, the two pad reactions (`cheer` is the set's `gloat`) and the enrage roar
-	"walk", "pad1", "pad2", "pad3", "pad4", "notice", "cheer", "enrageRoar" }
+	"walk", "pad1", "pad2", "pad3", "pad4", "notice", "cheer", "enrageRoar",
+	-- M5-F-4: the counter reaction (every body type's set has one)
+	"staggered" }
 -- Upper (the rearing swayer's upper body), TailA and TailB (the tailed striker's tail) are M2's; a boss without a group
 -- skips it. All joints hang off Body (B11), so a group riding another is made flat in Moves/_lib.lua.
 -- LegL and LegR are optional (M3-F2-1): a boss with separate leg groups gets leg swing keys; none of the built six has them.
@@ -40,6 +42,7 @@ Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45,
 local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [5] = "swayer" }
 
 local Geo = require(script._geo)
+local Lib = require(script._lib)
 local built = {} -- sets made from a pivot layout, one per creature (or per body type when the creature has no layout yet)
 
 -- The body type's set. Squat's is a plain table; the others are built from the creature's pivot layout (_geo.lua), the
@@ -75,13 +78,141 @@ function Moves.sig(creatureId: string)
 	return m and require(m) or nil
 end
 
+-- M5-F-4 (P3): the fight-back moves derived from a creature's own `attack` (or `lastHeart`), so every body type and every signature
+-- gets a wind-up and a strike that join without a pop, and a set or signature may still override any of them by name.
+--   windup      the attack's wind-up: from rest to the raised pose (the pose at windupEnd), the last quarter of it shaking, then
+--               held (final = "hold"). Its length is the attack's wind-up in attack seconds; BossMoves plays it with
+--               speed = length / (seconds to the strike), so the raised pose is reached two thirds into the server's wind-up
+--               (0.10 of 0.15), the shake fills the rest, and the move ends AT the strike on exactly the pose the strike starts from.
+--   strike      the attack from the raised pose on (impactAt, impact2At and flashAt move with it): 0.06 s to the impact.
+--   strikeLast  the same from lastHeart (it keeps the gloat).
+--   unwind      the raised pose back to rest in 0.25 s (the attack moved on, or the fight ended).
+-- windupEnd(move) = move.windupEnd or impactAt - 0.06 (every attack in the game: 0.15, lastHeart 0.2).
+Moves.SHAKE_DEG, Moves.SHAKE_P = 3, 0.012 -- Body roll (degrees) and slide (fractions of H) of the wind-up's shake
+Moves.UNWIND_S = 0.25
+function Moves.windupEnd(mv): number
+	return mv.windupEnd or ((mv.impactAt or 0.21) - 0.06)
+end
+
+local function copyPose(p)
+	return { p = p.p, r = p.r, s = p.s }
+end
+
+local function snapshot(mv, wt: number)
+	local peak = {}
+	for _, k in ipairs(mv.keys) do
+		if k.t <= wt + 1e-6 then
+			for g, p in pairs(k.pose) do
+				peak[g] = p
+			end
+		end
+	end
+	return peak
+end
+
+local derivedCache = setmetatable({}, { __mode = "k" })
+
+local function deriveWindup(mv)
+	local wt = Moves.windupEnd(mv)
+	local t0 = wt - 0.05
+	local keys = {}
+	for _, k in ipairs(mv.keys) do
+		if k.t <= wt + 1e-6 then
+			if k.t > t0 + 1e-6 and k.pose.Body then
+				-- Body is re-keyed below for the shake (a group may not have two keys at one time): the others stay
+				local pose = {}
+				local any = false
+				for g, p in pairs(k.pose) do
+					if g ~= "Body" then
+						pose[g] = p
+						any = true
+					end
+				end
+				if any then
+					table.insert(keys, Lib.K(k.t, k.ease, pose))
+				end
+			else
+				table.insert(keys, k)
+			end
+		end
+	end
+	-- the shake: Body rolls and slides alternately over the last quarter of the pose's hold, ending exactly on the raised pose
+	local peak = snapshot(mv, wt)
+	local b = peak.Body or Lib.rest()
+	local bp, br = b.p or { 0, 0, 0 }, b.r or { 0, 0, 0 }
+	for i = 1, 3 do
+		local sign = (i % 2 == 1) and 1 or -1
+		table.insert(keys, Lib.K(t0 + i * 0.0125, "Linear", {
+			Body = { p = { bp[1] + sign * Moves.SHAKE_P, bp[2], bp[3] }, r = { br[1], br[2], br[3] + sign * Moves.SHAKE_DEG }, s = b.s },
+		}))
+	end
+	table.insert(keys, Lib.K(wt, "Linear", { Body = copyPose(b) }))
+	table.sort(keys, function(a, c)
+		return a.t < c.t
+	end)
+	return { length = wt, final = "hold", strike = mv.strike, windupOf = true, keys = keys }
+end
+
+local function deriveStrike(mv)
+	local wt = Moves.windupEnd(mv)
+	local keys = { Lib.K(0, "Quad", snapshot(mv, wt)) }
+	for _, k in ipairs(mv.keys) do
+		if k.t > wt + 1e-6 then
+			table.insert(keys, Lib.K(k.t - wt, k.ease, k.pose))
+		end
+	end
+	local function shift(t)
+		return t and math.max(0, t - wt) or nil
+	end
+	return {
+		length = mv.length - wt, impactAt = shift(mv.impactAt), impact2At = shift(mv.impact2At), strike = mv.strike,
+		flashAt = shift(mv.flashAt), strikeOf = true, keys = keys,
+	}
+end
+
+local function deriveUnwind(mv)
+	local wt = Moves.windupEnd(mv)
+	local peak = snapshot(mv, wt)
+	local from, to = {}, {}
+	for g, p in pairs(peak) do
+		from[g] = p
+		to[g] = Lib.rest()
+	end
+	return { length = Moves.UNWIND_S, keys = { Lib.K(0, "Quad", from), Lib.K(Moves.UNWIND_S, "Quad", to) } }
+end
+
+local DERIVE = { windup = { "attack", deriveWindup }, strike = { "attack", deriveStrike }, unwind = { "attack", deriveUnwind },
+	strikeLast = { "lastHeart", deriveStrike } }
+Moves.DERIVED = { "windup", "strike", "strikeLast", "unwind" }
+
 function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 	local sig = creatureId and Moves.sig(creatureId)
 	if sig and sig[name] then
 		return sig[name]
 	end
 	local set = Moves.get(bodyType, creatureId)
-	return set and set[name] or nil
+	if set and set[name] then
+		return set[name]
+	end
+	local d = DERIVE[name]
+	if d then
+		local src = Moves.resolve(bodyType, creatureId, d[1])
+		if not src then
+			return nil
+		end
+		local per = derivedCache[src]
+		if not per then
+			per = {}
+			derivedCache[src] = per
+		end
+		local mv = per[name]
+		if not mv then
+			mv = d[2](src)
+			per[name] = mv
+		end
+		return mv
+	end
+	return nil
 end
 
 -- Quad eases out, QuadIn eases in (a landing), Sine eases in and out, Back overshoots, Linear is for sampled curves.

@@ -98,8 +98,10 @@ end
 
 -- ================================================================================================================
 -- M5 fights that fight back (P3; M5-C-1, m5-contract.md section 3; m5-design.md section 1.2 to 1.8 verbatim).
--- Read by Systems/Fight (M5-F-1, which owns this block from W1) and Controllers/Fight (M5-F-2). Until F-1 lands nothing
--- reads it: fights play as M3/M4 (the HFB_FightAttack hook false also keeps attacks off for the old checks).
+-- Read by Systems/Fight + Systems/Punch (M5-F-1, which owns this block from W1) and Controllers/Fight (M5-F-2). Live
+-- from F-1: every fight has attacks; HFB_FightAttack = false (Studio only) plays the M3/M4 rules instead (no attacks,
+-- the stall heart and the one-huss heart) so the old checks keep their numbers. ONE_HUSS_HEART_FROM and
+-- oneHussCostsHeart below are read only on that legacy path now.
 -- An attack slot: the wind-up starts at slot open + LEAD_S (the fight's first slot: OPEN_LEAD_S), the strike lands
 -- WINDUP_S[band] x windupFactor(rebirths) later. An accepted release whose judged time tr is in
 -- [windupAt - EARLY_GRACE_S, strikeAt + LATE_GRACE_S] counters (damage x COUNTER_MULT); none by then = a hit (one heart,
@@ -121,6 +123,17 @@ Fight.ATTACK = {
 	WINDUP_REBIRTH_CAP = 10,
 	TUTORIAL_WINDUP_S = 2.0, -- tutorial step T6 only (Systems/Tutorial.windupOverride; D 8)
 	SEND_AHEAD_S = 0.35, -- Fight.Attack goes out this long before windupAt (= LEAD_S; D 1.5)
+	-- M5-F-1 (TEAM CALL M5-F1-2): D 1.2 "the boss always gets its swing". An attack moves at most MOVE_MAX times for a
+	-- release before its wind-up; after that it is pinned (an early release is a normal release and the wind-up stays
+	-- where it was, still counterable after the busy time). Without it a tap at every slot open dodges every attack.
+	MOVE_MAX = 1,
+	-- M5-F-1 (TEAM CALL M5-F1-3): a stall (a free slot with no press by slot open + barEnd + STALL_SLACK_S) opens an
+	-- attack slot at once: wind-up at now + STALL_LEAD_S (= LEAD_S), so the 0.35 s send-ahead of D 1.5 holds for it too.
+	STALL_LEAD_S = 0.35,
+	WATCH_GAP_S = 0.3, -- Fight.Watch windup / countered / attack: at most one per this long per boss (D 1.7 watcher rule)
+	WATCH_STUDS = 150, -- watchers within this of the boss (as Punch.Burst)
+	HOOK_WINDUP_MIN_S = 0.2, -- HFB_FightWindup is clamped to this range (test-hooks.md)
+	HOOK_WINDUP_MAX_S = 5,
 }
 
 -- The wind-up length for a band and a rebirth count (both sides use this; the tutorial override is applied by the

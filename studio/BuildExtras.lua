@@ -31,10 +31,11 @@ end
 for _, d in ipairs(workspace:GetDescendants()) do if d:GetAttribute("BuiltBy") == "BuildExtras" then d:Destroy() end end
 
 -- ---------------------------------------------------------------- water
-local REG, FA = ZC.REGION, ZC.ROAM.FALLBACK_AREA
+local REG, FA = ZC.M5.REGION, ZC.M5.FALLBACK_AREA -- M5-Z-1: Config.Zones.M5 read directly
 local CX = ZC.LANE.origin.X
 local XL, XR = CX - REG.ROOM_WIDTH / 2, CX + REG.ROOM_WIDTH / 2
-local BAY_Z0, BAY_Z1, BAY_X = 63, 87, 16 -- BuildZones' bay (u along the zone, depth)
+local BAY_MID = (REG.ROOM_START + REG.ROOM_END) / 2
+local BAY_Z0, BAY_Z1, BAY_X = BAY_MID - 12, BAY_MID + 12, 16 -- BuildZones' bay (u along the zone, depth)
 local W = Dr.water
 local nWater = 0
 for i, spot in ipairs(W.spots) do

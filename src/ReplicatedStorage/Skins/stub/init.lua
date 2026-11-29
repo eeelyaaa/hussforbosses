@@ -17,19 +17,19 @@ return {
 	Sounds = require(script.Sounds),
 	Lighting = require(script.Lighting),
 	Effects = require(script.Effects), -- M3-F4-1: same keys as brickbrawl
-	Dressing = { hub = { gate = { title = "{n} Z{n}", sub = "P {power}" }, -- stub values, same keys AND same shape as brickbrawl (M3-12; positions are structure, only the gate text differs)
+	Dressing = { hub = { -- stub values, same keys AND same shape as brickbrawl (M3-12; M5: the gate sign rows are gone from both)
 		cornerTrees = { { 74, 94, 1 }, { 50, 70, 2 }, { 28, 48, 3 } }, cornerBushes = { { 70, 100, 1 } }, cornerFlowers = { { 90, 60 }, { 40, 108 }, { 60, 110 } },
 		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 }, { 104, 224 }, { 166, 222 } },
 		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 118, 222 }, { 172, 214 } } },
 		-- M3-14 zones rows, same keys and shape as brickbrawl (only the gate text differs)
-		zones = { gate = { title = "{n} Z{n}", sub = "P {power}" }, landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
+		zones = { layout = "m5", landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
 			props = {
-				{ { "R", 42, "bush" }, { "L", 50, "crate" }, { "R", 72, "post" }, { "L", 104, "bush" }, { "R", 100, "bush" }, { "L", 40, "post" } },
-				{ { "L", 44, "post" }, { "R", 54, "crate" }, { "L", 100, "crate" }, { "R", 76, "post" }, { "R", 108, "bush" }, { "L", 110, "bush" } },
-				{ { "R", 44, "crate" }, { "L", 52, "bush" }, { "R", 74, "crate" }, { "L", 102, "post" }, { "R", 104, "post" }, { "L", 40, "crate" } },
-				{ { "L", 46, "bush" }, { "R", 56, "post" }, { "L", 98, "crate" }, { "R", 78, "bush" }, { "R", 106, "crate" }, { "L", 112, "post" } },
-				{ { "R", 40, "post" }, { "L", 48, "post" }, { "R", 70, "crate" }, { "L", 106, "crate" }, { "R", 102, "bush" }, { "L", 100, "bush" } },
-				{ { "L", 42, "crate" }, { "R", 52, "post" }, { "L", 96, "post" }, { "R", 80, "crate" }, { "R", 110, "bush" }, { "L", 112, "bush" } },
+				{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
+				{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
+				{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
+				{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
+				{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
+				{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
 			} },
 		-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 		-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.

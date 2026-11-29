@@ -46,7 +46,7 @@ ev.OnServerEvent:Connect(function(player, line)
 	dirty = true
 	if line == "FORCE z1" then
 		task.spawn(function()
-			for i, cid in ipairs({ "z5_t5", "z6_t6", "z5_t5", "z6_t6" }) do
+			for i, cid in ipairs({ "z5_t5", "z6_t6" }) do -- M5 G1 (M5-Z-2 patch 2): zone 1 has 2 rolling roamers now (z1_roam1..2)
 				workspace:SetAttribute("HFB_ForceRoam", ("z1_roam%d=%s"):format(i, cid))
 				task.wait(0.6)
 			end

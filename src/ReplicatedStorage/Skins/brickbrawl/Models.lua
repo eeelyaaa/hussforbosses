@@ -153,4 +153,7 @@ do
 		standIn = true, baseId = "z3_t3", scale = C.z1_t1.heightStuds / base.heightStuds,
 	}
 end
+-- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow; ids 0 until the main session imports assets-src/models/arrow_voxel.fbx (Controllers/Arrow draws the old arrow meanwhile)
+M.arrow = { meshId = 0, textureId = 0 }
+
 return M

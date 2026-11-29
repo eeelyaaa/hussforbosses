@@ -139,6 +139,9 @@ local feelExpect = {
 	bossHit = { voice_z1 = 1 }, bossHitPerfect = { voice_z1 = 1 }, playerHit = { heart_lost = 1 }, hazardHit = { hazard_hit = 1 },
 	bossDefeated = { voice_z3 = 1, hit_large = 1, boss_defeat = 1, pop_lift = 1 }, carryPickup = { pop_lift = 1 }, bossPlaced = { brick_thump = 1, cash_tick = 1 },
 	incomeCollect = { cash_collect = 1 }, upgradeBought = { upgrade_buy = 1 }, petEquipped = { pet_equip = 1 }, refusal = { ui_refuse = 1 },
+	-- M5 G1 (M5-F-4 rows, M5-S-2 decision): silent in Audio.onFeel by design. hit / windupStart are heard as their alias (playerHit,
+	-- bossWindup); counter's sound is FightEvents countered (counter_sting); the three screen moments sound through Kit kinds / Rewards.Result
+	counter = {}, hit = {}, windupStart = {}, rewardClaimed = {}, rebirthDone = {}, rarityReveal = {},
 }
 local missing = {}
 for _, name in ipairs(feelNames) do if feelExpect[name] == nil then table.insert(missing, name) end end

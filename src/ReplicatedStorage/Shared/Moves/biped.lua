@@ -133,6 +133,7 @@ function B.build(geo, o)
 			K(0.3, "Back", { Body = rest(), FistL = rest(), FistR = rest() }),
 		}),
 	}
+	S.staggered = Lib.stagger(S.hitBig) -- M5-F-4: the counter reaction
 	S.gloat = { length = 0.35, keys = gloatKeys(0) }
 
 	-- Attack template: the right fist raised behind the head, then down through the target. Impact 0.21 s.

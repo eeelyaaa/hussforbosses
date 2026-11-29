@@ -14,9 +14,12 @@ local SSS = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
 local HttpService = game:GetService("HttpService")
 local fails, passes = 0, 0
+local LOG = {} -- also left in Workspace attribute HFB_WorldLog (the console buffer truncates a long run; read it, then clear it)
 local function check(label, ok, detail)
 	if ok then passes += 1 else fails += 1 end
-	print(("%s World %s%s"):format(ok and "PASS" or "FAIL", label, detail and (" | " .. tostring(detail)) or ""))
+	local l = ("%s World %s%s"):format(ok and "PASS" or "FAIL", label, detail and (" | " .. tostring(detail)) or "")
+	print(l)
+	table.insert(LOG, l)
 end
 local function loadLib(name)
 	local m = Instance.new("ModuleScript"); m.Name = name
@@ -28,7 +31,8 @@ local brick = RS.Skins.brickbrawl
 local Dr, Models = require(brick.Dressing), require(brick.Models)
 local ZC = require(RS.Shared.Config.Zones)
 local SH = require(RS.Shared.Hazards)
-local REG, FA = ZC.REGION, ZC.ROAM.FALLBACK_AREA
+-- M5-Z-1: the world is the M5 layout; read Config.Zones.M5 directly so this check is right before and after M5_LAYOUT flips
+local REG, FA = ZC.M5.REGION, ZC.M5.FALLBACK_AREA
 local CX = ZC.LANE.origin.X
 local function near(a, b, t) return math.abs(a - b) <= (t or 1e-3) end
 local function gateZ(n) return FA.GATE_FIRST + FA.GATE_STEP * (n - 1) end
@@ -56,12 +60,28 @@ for n = 1, 6 do
 end
 do
 	local gates, signs = 0, 0
-	if Hub and Hub:FindFirstChild("Gate") then gates += 1; if Hub.Gate:FindFirstChild("Sign") then signs += 1 end end
+	local function hasSign(gt) return gt:FindFirstChild("Sign") ~= nil or gt:FindFirstChild("SignGui", true) ~= nil end
+	if Hub and Hub:FindFirstChild("Gate") then gates += 1; if hasSign(Hub.Gate) then signs += 1 end end
 	for n = 2, 6 do
 		local gt = Zones and Zones["Z" .. n] and Zones["Z" .. n].Region:FindFirstChild("Gate")
-		if gt then gates += 1; if gt:FindFirstChild("Sign") then signs += 1 end end
+		if gt then gates += 1; if hasSign(gt) then signs += 1 end end
 	end
-	check("G5 six gates (the hub's arch + zones 2..6) with their sign plates", gates == 6 and signs == 6, ("%d gates, %d signs"):format(gates, signs))
+	check("G5 (M5) six gates (the hub's arch + zones 2..6), NO sign board or SignGui on any", gates == 6 and signs == 0, ("%d gates, %d signs"):format(gates, signs))
+	local bad = {}
+	for _, root in ipairs({ Zones, Hub }) do
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") and (d.Name:find("^Arrow%d") or (d.Name:find("^Chevron") and not d:FindFirstAncestorWhichIsA("Model").Name:find("^Track_"))) then table.insert(bad, d:GetFullName()) end
+		end
+	end
+	check("G2 (M5) no runway arrow or floor chevron in the hub or the zones (centre dashes stay; hazard path plates in Track_<n> are not arrows)", #bad == 0 and (Hub == nil or Hub:FindFirstChild("Arrows") == nil), table.concat(bad, ",", 1, math.min(#bad, 3)))
+	local gz = {}
+	for n = 1, 6 do
+		local ln = Zones["Z" .. n].Region.Lane:FindFirstChild("Lane")
+		table.insert(gz, ln and ("%d..%d"):format(ln.Position.Z - ln.Size.Z / 2, ln.Position.Z + ln.Size.Z / 2) or "?")
+	end
+	local last = Zones.Z6.Region.Walls:FindFirstChild("End") and Zones.Z6.Region.Walls.End:FindFirstChild("Body_1")
+	check(("M5 gates at Config.Zones.M5 (%s); lane end wall inner face at Z %g = LANE_END_Z - 2"):format(table.concat((function() local t = {} for n = 1, 6 do t[n] = gateZ(n) end return t end)(), ", "), ZC.M5.LANE_END_Z - 2),
+		last ~= nil and near(last.Position.Z - last.Size.Z / 2, ZC.M5.LANE_END_Z - 2, 0.01), table.concat(gz, " | "))
 end
 do
 	local vis = {}
@@ -106,6 +126,7 @@ end
 for n = 1, 6 do
 	local R = Zones["Z" .. n].Region
 	local want = Dr.zones.props[n]
+	if Dr.zones.layout ~= "m5" then print("INFO World G6 zone " .. n .. ": the synced Dressing is the M4 one (no zones.layout); props are checked against the builder's own M5 rows only after a sync") ; want = {} end
 	local missing, inside = {}, 0
 	local box = R.RoamArea
 	for _, pr in ipairs(want) do
@@ -123,8 +144,8 @@ for n = 1, 6 do
 	local lm = R.Landmark
 	local top = -1e9
 	for _, p in ipairs(lm:GetChildren()) do if p:IsA("BasePart") then top = math.max(top, p.Position.Y + p.Size.Y / 2) end end
-	check(("G6 zone %d: %d props by name from the skin (%s), none inside the roam box; landmark %s %g tall (>= 40)"):format(n, #want - #missing, table.concat(missing, ","), tostring(lm:GetAttribute("Kind")), top),
-		#missing == 0 and #want == 6 and inside == 0 and lm:GetAttribute("Kind") == Dr.zones.landmark[n] and top >= 40)
+	check(("G6 zone %d: %d props by name from the skin (%s), none inside the roam box (a prop may sit on a shifted spot: names carry the wanted u); landmark %s %g tall (>= 40)"):format(n, #want - #missing, table.concat(missing, ","), tostring(lm:GetAttribute("Kind")), top),
+		#missing == 0 and (#want >= 6 or Dr.zones.layout ~= "m5") and inside == 0 and lm:GetAttribute("Kind") == Dr.zones.landmark[n] and top >= 40)
 end
 
 -- ============================================================ hazards
@@ -207,8 +228,11 @@ do
 	local base = 2439 + 2186 + 1248
 	local regions = 0
 	for n = 1, 6 do regions += partsOf(Zones["Z" .. n].Region) end
-	check(("part budget: Regions + hub + plots = %d <= 6000 (M3-14 counted 5,757; now +%d); every part under Zones + hub + plots %d, +%d from the %d measured before W1-A (cap +150)"):format(regions + hub + plots, regions + hub + plots - 5757, zones + hub + plots, zones + hub + plots - base, base),
-		regions + hub + plots <= 6000 and zones + hub + plots - base <= 150)
+	-- M5-Z-1: the zones are 2.3x the floor; the budget is per zone (<= 1,000 each at this stage, the rest left for the wave-3 fill) and the world total is reported
+	local perZone, worst = {}, 0
+	for n = 1, 6 do perZone[n] = partsOf(Zones["Z" .. n].Region); worst = math.max(worst, perZone[n]) end
+	check(("part budget: Regions %s (worst %d <= 1000, headroom %d); regions %d + hub %d + plots %d = %d; every part under Zones + hub + plots %d"):format(table.concat(perZone, " / "), worst, 1000 - worst, regions, hub, plots, regions + hub + plots, zones + hub + plots),
+		worst <= 1000)
 	local nBad = 0
 	for _, root in ipairs({ Zones, Plots }) do
 		local function inBoss(d) local x = d.Parent while x and x ~= workspace do if x.Name:match("^Boss_") then return true end x = x.Parent end return false end -- the voxel bosses are atlas meshes, no stud material by design
@@ -224,3 +248,4 @@ do
 	check("no Baseplate", workspace:FindFirstChild("Baseplate") == nil)
 end
 print(("World: %s, %d passed, %d failed"):format(fails == 0 and "PASS" or "FAIL", passes, fails))
+workspace:SetAttribute("HFB_WorldLog", table.concat(LOG, "\n") .. ("\nWorld: %s, %d passed, %d failed"):format(fails == 0 and "PASS" or "FAIL", passes, fails))

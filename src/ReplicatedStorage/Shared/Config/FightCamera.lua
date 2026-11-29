@@ -25,6 +25,13 @@ FightCamera.CAMERA = {
 	AVOID_OVERLAP = 0.04, -- when the avatar would cover more than this share of the boss's screen box, turn the camera further round
 	SIDE_STEP = 8, -- degrees per try
 	SIDE_MAX = 90, -- never past a pure side view
+	-- M5-F-2 (ultrawide fix; m4-gate-run G2: 2208 x 487 showed the boss box's feet at 1.01 to 1.13 of the screen height mid-lunge while
+	-- 874 x 402 and 1280 x 720 passed). Three defences, none of which touch the phone framing's look:
+	BOX_PAD = 0.06, -- the box the camera fits is this much bigger on every side: a lunge or a wind-up shake leaves the frame
+	CALIBRATE = true, -- measure the real camera's vertical and horizontal view scale (WorldToViewportPoint) and fit with that, not the FOV model
+	KEEP_PERIOD_S = 0.2, -- while a fight runs, how often the boss box is tested against the real viewport
+	KEEP_MARGIN = 0.01, -- a box corner this far (of the screen) beyond an edge, or behind the camera, starts a re-frame
+	KEEP_FOLLOW_S = 0.8, -- how long a re-frame eases the camera (SETTLE_LERP a frame), then it holds still again
 }
 
 return FightCamera

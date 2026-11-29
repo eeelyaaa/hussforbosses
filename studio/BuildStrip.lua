@@ -7,7 +7,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   zone n starts at Z0 = 236 + 120 (n - 1). Pads sit 40 / 60 / 80 / 100 studs in (fixed, roll1, roll2, roll3), alternating
 --   east (X 233, ring X 227..239) and west (X 179, ring X 173..185) of the 36-wide lane (X 188..224). Each boss walks 14
 --   either way along Z (Config.Zones.PATROL), so every pad has 15 studs of clear bay each way along Z.
---   Zone 1: BuildSlice made the ground (Z 236..380), the lane to 300 and z1_fixed. This script adds LaneExt (300..380) and
+--   M5: zone n starts at Config.Zones.M5 GATE_FIRST + GATE_STEP (n-1), 200 long (the paragraph below is the M4 layout). Zone 1: BuildSlice made the ground (Z 236..380), the lane to 300 and z1_fixed. This script adds LaneExt (300..380) and
 --   z1_roll1..3. Zones 2..6: ground (zone 2: 380..476, then 120 each to Z 956), lane the same range, a white start line at
 --   Z0 (zone 2's lies on LaneExt), four pads each.
 -- Names: Workspace.Zones.Z<n>.Pads.<Fixed|Roll1|Roll2|Roll3>, tag HFB_BossPad, attributes PadId / ZoneId / Kind, parts Ring
@@ -27,6 +27,9 @@ local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "St
 	m.Source = game:GetService("HttpService"):GetAsync("http://127.0.0.1:34874/studio/lib/StudLook.lua", true)
 	return require(m) end)()
 local ZC = require(RS.Shared.Config.Zones)
+-- M5-Z-1: zone n starts at GATE_FIRST + GATE_STEP (n - 1) (Config.Zones.M5, read directly so this builds the M5 strip before and after the layout flips); zones are GATE_STEP long
+local FA, LANE_END = ZC.M5.FALLBACK_AREA, ZC.M5.LANE_END_Z
+local STEP = FA.GATE_STEP
 
 local Zones = workspace:FindFirstChild("Zones")
 local Z1 = Zones and Zones:FindFirstChild("Z1")
@@ -97,17 +100,17 @@ local function pad(zone, slot, parent, z0)
 end
 
 -- ============ zone 1: lane extension + the three rolling pads ============
-mk(Z1, "LaneExt", LANE_X0, 300, LANE_X1, 380, 0, 0.2, C.laneGrey)
+mk(Z1, "LaneExt", LANE_X0, 300, LANE_X1, FA.GATE_FIRST + STEP, 0, 0.2, C.laneGrey)
 for slot = 2, 4 do pad(1, slot, Z1.Pads, 236) end
 
 -- ============ zones 2..6 ============
 for n = 2, 6 do
-	local z0 = 236 + 120 * (n - 1)
-	local g0 = (n == 2) and 380 or z0 -- zone 1's ground already runs to 380
+	local z0 = FA.GATE_FIRST + STEP * (n - 1)
+	local g0 = z0
 	local zt = C["zone" .. n]
 	local Z = folder(Zones, "Z" .. n)
-	mk(Z, "Ground", 0, g0, 412, z0 + 120, -2, 2, zt.ground)
-	mk(Z, "Lane", LANE_X0, g0, LANE_X1, z0 + 120, 0, 0.2, C.laneGrey)
+	mk(Z, "Ground", 0, g0, 412, z0 + STEP, -2, 2, zt.ground)
+	mk(Z, "Lane", LANE_X0, g0, LANE_X1, z0 + STEP, 0, 0.2, C.laneGrey)
 	-- start line: 2 deep, 0.2 above the lane (on zone 1's LaneExt for zone 2)
 	mk(Z, "StartLine", LANE_X0, z0, LANE_X1, z0 + 2, 0.2, 0.2, C.kerbWhite, { nocollide = true })
 	local Pads = folder(Z, "Pads")
@@ -168,9 +171,9 @@ do
 	for _, m in pairs(byId) do
 		local z = m.BossAnchor.Position.Z
 		worst = math.max(worst, z) -- last pad
-		if z - 15 < 236 or z + 15 > 956 then worst = math.huge end
+		if z - 15 < FA.GATE_FIRST or z + 15 > LANE_END then worst = math.huge end
 	end
-	check("every pad's 14 stud walk (+1) lies inside Z 236..956 (worst pad Z " .. worst .. ")", worst < math.huge)
+	check("every pad's 14 stud walk (+1) lies inside Z GATE_FIRST..LANE_END_Z (worst pad Z " .. worst .. ")", worst < math.huge)
 end
 check("no part taller than 4 studs built by this script", (function()
 	for n = 2, 6 do

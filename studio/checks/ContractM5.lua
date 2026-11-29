@@ -126,8 +126,8 @@ try("D", function()
 		and M.ROAM.MIN_LIVE == 3 and M.ROAM.MIN_LIVE_BY_ZONE[1] == 4 and M.ROAM.TARGET_SPACING == 20 and M.RUSH_ROLLING == 4 and M.TITAN_SPAWN.ALONG_MIN == 110)
 	C("D6 zone 1 anchors: z1_t1 and the bag boss z1_t0 at along 50, across -14, leash 30, speed 3",
 		M.ANCHORS[1][1].creatureId == "z1_t1" and M.ANCHORS[1][2].creatureId == "z1_t0" and M.ANCHORS[1][2].ALONG == 50 and M.ANCHORS[1][2].ACROSS == -14 and M.ANCHORS[1][2].LEASH == 30 and M.ANCHORS[1][2].SPEED == 3)
-	C("D7 NOT LIVE YET: M5_LAYOUT false, the live bounds are still M4's (room end 120, width 76, gate step 120, rolling 4); gateZ(2) = 356",
-		Z.M5_LAYOUT == false and not Z.m5Live() and Z.REGION.ROOM_END == 120 and Z.REGION.ROOM_WIDTH == 76 and Z.ROAM.FALLBACK_AREA.GATE_STEP == 120 and Z.ROAM.ROLLING == 4 and Z.gateZ(2) == 356,
+	C("D7 LIVE since M5-Z-2: M5_LAYOUT true, REGION / ROAM / FALLBACK_AREA = Zones.M5 (room end 200, width 92, gate step 200, rolling 2); gateZ(2) = 436",
+		Z.M5_LAYOUT == true and Z.m5Live() and Z.REGION.ROOM_END == 200 and Z.REGION.ROOM_WIDTH == 92 and Z.ROAM.FALLBACK_AREA.GATE_STEP == 200 and Z.ROAM.ROLLING == 2 and Z.gateZ(2) == 436,
 		("M5_LAYOUT=%s end=%s step=%s"):format(tostring(Z.M5_LAYOUT), tostring(Z.REGION.ROOM_END), tostring(Z.ROAM.FALLBACK_AREA.GATE_STEP)))
 	C("D8 z1_t0 Power 10, income 0.5, first upgrade $15", Z.POWER.z1_t0 == 10 and Z.INCOME.z1_t0 == 0.5 and Config.Upgrades.COST(Z.INCOME.z1_t0, 1) == 15)
 	local R = Config.Rewards

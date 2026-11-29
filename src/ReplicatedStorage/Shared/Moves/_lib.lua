@@ -246,4 +246,65 @@ function Lib.lookKeys(groups, extra)
 	}
 end
 
+-- M5-F-4 (P3): the counter reaction. `hit` is a body type's hitBig. The boss reels: it takes the big hit's peak pose
+-- (knocked a step back, tilted, fists dropped, head thrown back), holds it a little further back and looser for `holdT`
+-- seconds with a slow wobble, then recovers with Back at `endT`. Every group the hitBig poses is keyed, so the recovery
+-- goes back to the group's own final pose (a tail's guard angle, not zero). The lift that keeps the tilted rear out of the
+-- pad comes with the peak pose, so nothing sinks or clips while it is held.
+function Lib.stagger(hit, o)
+	o = o or {}
+	local peakT, holdT, endT = o.peakT or 0.06, o.holdT or 0.5, o.endT or 0.7
+	local keys, peak, final = {}, {}, {}
+	for _, k in ipairs(hit.keys) do
+		for g, p in pairs(k.pose) do
+			final[g] = p
+		end
+		if k.t <= peakT + 1e-6 then
+			local pose = {}
+			for g, p in pairs(k.pose) do
+				if g == "Body" and o.lift and k.t > 0.01 and p.r and p.r[1] > 0 then
+					-- a body type whose big hit has no lift of its own (the squat): lift it so the tilted rear is not in the pad
+					local pp = p.p or { 0, 0, 0 }
+					p = { p = { pp[1], math.max(pp[2], o.lift), pp[3] }, r = p.r, s = p.s }
+				end
+				pose[g] = p
+				peak[g] = p
+			end
+			table.insert(keys, { t = k.t, ease = k.ease, pose = pose })
+		end
+	end
+	local hold, mid, out = {}, {}, {}
+	for g, p in pairs(peak) do
+		hold[g], mid[g], out[g] = p, p, final[g] or Lib.rest()
+	end
+	local b = peak.Body
+	if b then
+		local bp, br = b.p or { 0, 0, 0 }, b.r or { 0, 0, 0 }
+		mid.Body = { p = { bp[1], bp[2], bp[3] * 1.25 }, r = { br[1], br[2], br[3] - 2 }, s = { 1.06, 0.94, 1.06 } }
+		hold.Body = { p = { bp[1], bp[2], bp[3] * 1.5 }, r = { br[1], br[2], br[3] + 2 }, s = { 1.04, 0.96, 1.04 } }
+	end
+	table.insert(keys, Lib.K((peakT + holdT) * 0.5, "Sine", mid))
+	table.insert(keys, Lib.K(holdT, "Sine", hold))
+	table.insert(keys, Lib.K(endT, "Back", out))
+	return { length = endT, flashAt = 0, reel = true, keys = Lib.sorted(keys) }
+end
+
+-- A group that rides another (the bag boss's hook on its head, which rides the upper body) after `expand` made the parent
+-- flat: every key that poses `parent` gives `child` its flat pose from the parent's and the child's own local pose.
+-- Run once per move table (several names may share one table).
+function Lib.followAll(set, geo, parent, child)
+	local seen = {}
+	for _, mv in pairs(set) do
+		if type(mv) == "table" and mv.keys and not seen[mv] then
+			seen[mv] = true
+			for _, k in ipairs(mv.keys) do
+				local pp = k.pose[parent]
+				if pp then
+					k.pose[child] = Lib.follow(geo, parent, child, pp, k.pose[child] or {})
+				end
+			end
+		end
+	end
+end
+
 return Lib

@@ -6,6 +6,23 @@
 -- Per zone (D 2.2): one anchor 'z<z>_anchor' (always the zone's Common, never leaves) + Config.Zones.ROAM.ROLLING
 -- rolling roamers 'z<z>_roam<k>' (each lives ROAM.LIFE_S, staggered by STAGGER_S, then a 0.5 s leave and the next roll
 -- appears at least SPAWN_AWAY from every player in the zone). A Titan 'z<z>_titan' comes and goes through Events.
+--
+-- M5-Z-2 (scripter, opus, 2026-11-28; G7 "zones longer ... just a few and if captured it respawns"; m5-design 2.3,
+-- m5-economy.md 4 and 10; evidence verification/m5-z2-roam.md). With Config.Zones.M5_LAYOUT on:
+--   * Anchors from Config.Zones.M5.ANCHORS: zone 1 has two, 'z1_anchor' (Chomp Frog, the Common) and 'z1_anchor2' (the
+--     punching-bag boss z1_t0, the tutorial's first fight: walks LEASH studs around (ALONG, ACROSS) at SPEED). Zones 2-6
+--     one. Anchors stay PER PLAYER: a win hides it for that player for ANCHOR_BACK_S (Zones.RoamBeaten backAt).
+--   * 2 rolling a zone (live 3; zone 1: 4). CAPTURE (TEAM CALL M5-GD-3, per server, m5-economy.md 4): the first win on
+--     a roll captures it; no new fight may start on it ('beaten' for everyone); once every fight running on it has
+--     ended it leaves for everyone (x = true, the 0.5 s burst) and the next roll appears Config.Zones.M5.RESPAWN_S
+--     after the leave, SPAWN_AWAY from every player, with a fresh life. A fight already running finishes and wins its
+--     own copy (its creature was taken at its start). The beaten list stays keyed by UserId (M3-06 SF1).
+--   * MIN_LIVE is the zone's full count (TEAM CALL M5-Z2-1): a natural end of life leaves only while the whole zone is
+--     live; captures are never held back.
+--   * Rare Rush: Roam.setRush adds Config.Events.RUSH.ROLLING - ROLLING extra rollers to the zone at its start (phased
+--     RUSH.STAGGER_S apart from the others); after the rush an extra finishes its life and is removed, not re-rolled.
+--   * Titan: spawns in the room's far half (Config.Zones.M5.TITAN_SPAWN: along 110..190, AWAY studs from every player),
+--     then roams the whole area as before.
 -- The server decides everything: the roll (Zones.rollCreature, the ONE roll function), every leg, where a roamer is at
 -- any server time (Shared/Roam.at on the last leg: nothing per frame), who has beaten which roll, holds, respawns.
 -- Server instances: NONE per roamer. Clients draw each roamer as a clone of the Persistent Boss_* template models
@@ -70,12 +87,23 @@ type Roamer = {
 	holds: { [number]: Player | boolean },
 	nHolds: number,
 	rng: Random,
+	-- M5-Z-2
+	fixed: string?, -- an anchor's creature (Config.Zones.M5.ANCHORS; the zone's Common when nil)
+	area: any?, -- its own walk area inside the zone's (the bag boss's leash); nil = the zone's roam area
+	speed: number?, -- its own walk speed (the bag boss: 3); nil = by tier
+	extra: boolean?, -- a Rare Rush extra roller: removed at the end of a life once the rush is over
+	captured: number?, -- UserId of the first winner of THIS roll (it leaves once its fights end; no new fights)
+	capturedGone: boolean?, -- gone because it was captured (the next roll comes RESPAWN_S after the leave)
+	leftAt: number?, -- server time of the last leave
 }
 
 local Roam = {}
 
 -- What checks read.
-Roam.stats = { sends = 0, fullSends = 0, entries = 0, bytes = 0, spawns = 0, leaves = 0, legs = 0, holds = 0, started = 0 }
+local function freshStats(): any
+	return { sends = 0, fullSends = 0, entries = 0, bytes = 0, spawns = 0, leaves = 0, legs = 0, holds = 0, started = 0, captures = 0, extras = 0, respawns = {} }
+end
+Roam.stats = freshStats()
 
 local roamers: { [string]: Roamer } = {}
 local rects: { [number]: any } = {}
@@ -115,11 +143,59 @@ local function band(r: Roamer): any
 		return "titan"
 	end
 	local _, tier = Ids.parseCreature(r.creatureId)
-	return tier or 1
+	-- the Starter (z1_t0, tier 0) pauses like a tier 1 boss; its speed is its own (Config.Zones.M5.ANCHORS)
+	return if tier and tier >= 1 then tier else 1
 end
 
 local function speedOf(r: Roamer): number
-	return R().SPEED[band(r)] or R().SPEED[1]
+	return r.speed or R().SPEED[band(r)] or R().SPEED[1]
+end
+
+-- ---------------------------------------------------------------- M5-Z-2: the M5 layout's rules
+local function m5(): boolean
+	return Config.Zones.m5Live()
+end
+
+-- The live count of a zone when nothing is leaving or respawning (Config.Zones.ROAM.MIN_LIVE, TEAM CALL M5-Z2-1).
+function Roam.minLive(zone: number): number
+	local by = R().MIN_LIVE_BY_ZONE
+	return (by and by[zone]) or R().MIN_LIVE
+end
+
+-- The anchors of a zone, in roamer order: { { k = nil | 2, creatureId, ALONG?, ACROSS?, LEASH?, SPEED? } }.
+local function anchorsOf(zone: number): { any }
+	local rows = m5() and Config.Zones.M5.ANCHORS and Config.Zones.M5.ANCHORS[zone]
+	local out = {}
+	if rows and #rows > 0 then
+		for i, row in ipairs(rows) do
+			local a = table.clone(row)
+			a.k = if i == 1 then nil else i
+			a.creatureId = a.creatureId or Ids.creature(zone, 1)
+			table.insert(out, a)
+		end
+	else
+		table.insert(out, { creatureId = Ids.creature(zone, 1) })
+	end
+	return out
+end
+Roam.anchorsOf = anchorsOf
+
+local function respawnS(): number
+	local v = m5() and Config.Zones.M5.RESPAWN_S
+	return if type(v) == "number" then v else R().LEAVE_S
+end
+
+local function capturesOn(): boolean
+	return m5() and type(Config.Zones.M5.RESPAWN_S) == "number"
+end
+
+-- Rare Rush rollers (Config.Events.RUSH.ROLLING / STAGGER_S; M5 only): nil when there are no extras.
+local function rushCfg(): (number?, number?)
+	local E = (Config :: any).Events and (Config :: any).Events.RUSH
+	if not m5() or not E or type(E.ROLLING) ~= "number" then
+		return nil, nil
+	end
+	return E.ROLLING, (if type(E.STAGGER_S) == "number" then E.STAGGER_S else R().STAGGER_S)
 end
 
 -- ---------------------------------------------------------------- the roll
@@ -133,8 +209,14 @@ function Roam.rollWith(rng: Random, zone: number, rushOn: boolean?): string
 	return Zones.rollCreature(zone, rng:NextNumber(), rng:NextNumber(), rushOn)
 end
 
+-- Events (Rare Rush start and end). M5: at a start the zone gets its extra rollers (Config.Events.RUSH.ROLLING in all,
+-- defined below with the roamers: addExtrasFor); at the end nothing is taken away: each extra finishes its life.
+local addExtrasFor: ((number, number) -> ())? = nil
 function Roam.setRush(zone: number, endsAt: number?)
 	rush[zone] = endsAt
+	if endsAt and addExtrasFor and started then
+		(addExtrasFor :: any)(zone, now())
+	end
 end
 
 -- ---------------------------------------------------------------- the area
@@ -226,6 +308,65 @@ function Roam.blocks(zone: number): { any }
 		readWorld()
 	end
 	return blocksByZone[zone]
+end
+
+-- M5-Z-2: places in a zone's own frame. `along` = studs past the zone's gate (lane axis), `across` = world X offset
+-- from the lane centre line (m5-world-fill.md: v = X - 206; the bag boss's ACROSS -14 is X 192). The roam area's
+-- centre is at along ROAM_ALONG_MIN + halfZ on the centre line (both the fallback and the builder's box).
+local function zonePoint(rect: any, along: number, across: number): Vector3
+	local axis = flatUnit(Config.Zones.LANE.axis)
+	local acrossDir = flatUnit(Vector3.yAxis:Cross(axis)) -- +X for the +Z lane
+	local mid = Config.Zones.REGION.ROAM_ALONG_MIN + rect.halfZ
+	return (rect.cf :: CFrame).Position + axis * (along - mid) + acrossDir * across
+end
+Roam.zonePoint = zonePoint
+
+-- The part of `rect` inside the flat box spanned by world points p0 and p1 (the box is lane-aligned, so it is
+-- axis-aligned in the rect's own frame). The rect itself when the overlap is under 2 studs a side.
+local function subRect(rect: any, p0: Vector3, p1: Vector3, tag: string): any
+	local cf = rect.cf :: CFrame
+	local a, b = cf:PointToObjectSpace(p0), cf:PointToObjectSpace(p1)
+	local x0, x1 = math.max(-rect.halfX, math.min(a.X, b.X)), math.min(rect.halfX, math.max(a.X, b.X))
+	local z0, z1 = math.max(-rect.halfZ, math.min(a.Z, b.Z)), math.min(rect.halfZ, math.max(a.Z, b.Z))
+	if x1 - x0 < 2 or z1 - z0 < 2 then
+		return rect
+	end
+	return { cf = cf * CFrame.new((x0 + x1) / 2, 0, (z0 + z1) / 2), halfX = (x1 - x0) / 2, halfZ = (z1 - z0) / 2, zone = rect.zone, source = tostring(rect.source) .. "+" .. tag }
+end
+
+-- An anchor's leash: LEASH studs either way of (ALONG, ACROSS), clipped to the zone's roam area.
+local function leashArea(zone: number, a: any): any?
+	if type(a.ALONG) ~= "number" or type(a.ACROSS) ~= "number" or type(a.LEASH) ~= "number" then
+		return nil
+	end
+	local rect = Roam.rect(zone)
+	local axis = flatUnit(Config.Zones.LANE.axis)
+	local acrossDir = flatUnit(Vector3.yAxis:Cross(axis))
+	local c = zonePoint(rect, a.ALONG, a.ACROSS)
+	local d = axis * a.LEASH + acrossDir * a.LEASH
+	return subRect(rect, c - d, c + d, "leash")
+end
+
+-- The Titan's spawn area (M5: the room's far half, Config.Zones.M5.TITAN_SPAWN along ALONG_MIN..ALONG_MAX, full width).
+function Roam.titanSpawnArea(zone: number): any
+	local rect = Roam.rect(zone)
+	local T = m5() and Config.Zones.M5.TITAN_SPAWN
+	if not T then
+		return rect
+	end
+	local axis = flatUnit(Config.Zones.LANE.axis)
+	local acrossDir = flatUnit(Vector3.yAxis:Cross(axis))
+	local w = acrossDir * (rect.halfX + 1)
+	return subRect(rect, zonePoint(rect, T.ALONG_MIN, 0) - w, zonePoint(rect, T.ALONG_MAX, 0) + w, "far")
+end
+
+-- Where a roamer may walk: its own area (the bag boss's leash) or the zone's roam area.
+local function areaOf(r: Roamer): any
+	return r.area or Roam.rect(r.zone)
+end
+Roam.areaOf = function(id: string): any?
+	local r = roamers[id]
+	return if r then areaOf(r) else nil
 end
 
 -- ---------------------------------------------------------------- boxes (fight range and fight spot)
@@ -413,9 +554,15 @@ function Roam.isBeaten(player: Player, id: string): boolean
 		local t = anchorBack[player.UserId] and anchorBack[player.UserId][id]
 		return t ~= nil and now() < t
 	end
+	if r.captured ~= nil then
+		return true -- M5: a captured roll takes no new fight from anyone (it leaves once its running fights end)
+	end
 	local b = beaten[player.UserId] and beaten[player.UserId][id]
 	return b ~= nil and b == r.rollId
 end
+
+-- M5 capture (defined after leave(), below)
+local capture: (Roamer, number) -> ()
 
 -- After a fight win on a roamer (Zones.markBeaten, from Systems/Fight.finish). Returns the fought creature id.
 function Roam.markBeaten(player: Player, id: string): string?
@@ -435,6 +582,8 @@ function Roam.markBeaten(player: Player, id: string): string?
 		entryOut = { id = id }
 		if r and r.rollId ~= rid then
 			entryOut = nil -- the fought roll is already gone: nothing to fade
+		elseif r and not r.gone then
+			capture(r, player.UserId) -- M5: the first win takes this roll (it leaves once its fights end)
 		end
 	end
 	if entryOut and player.Parent == Players then
@@ -490,16 +639,31 @@ local function seedFor(id: string, rollId: number, t: number): number
 end
 
 -- A new life at `t`: a roll (or the given creature), a spawn point, a standing first leg (it turns, then walks).
-local function arrive(r: Roamer, t: number, creatureId: string?)
+-- spawn (M5 Titan): { area, away } replaces the spawn area and SPAWN_AWAY for this arrival only.
+local function arrive(r: Roamer, t: number, creatureId: string?, spawn: any?)
+	if r.capturedGone and r.leftAt then
+		-- M5-Z-2: what the respawn row of checks/Roam reads (bounded)
+		local list = Roam.stats.respawns
+		table.insert(list, { id = r.id, leftAt = r.leftAt, at = t })
+		if #list > 200 then
+			table.remove(list, 1)
+		end
+	end
 	r.rollId += 1
-	r.creatureId = creatureId or (if r.kind == "anchor" then Ids.creature(r.zone, 1) else Roam.roll(r.zone))
+	r.creatureId = creatureId or (if r.kind == "anchor" then (r.fixed or Ids.creature(r.zone, 1)) else Roam.roll(r.zone))
 	r.rng = Random.new(seedFor(r.id, r.rollId, t))
 	r.gone = false
 	r.nextAt = nil
 	r.holds = {}
 	r.nHolds = 0
-	local rect = Roam.rect(r.zone)
-	local at = RoamMath.pickSpawn(r.rng, rect, playersInZone(r.zone), Roam.blocks(r.zone), R())
+	r.captured = nil
+	r.capturedGone = nil
+	local rect = if spawn and spawn.area then spawn.area else areaOf(r)
+	local P = R()
+	if spawn and type(spawn.away) == "number" then
+		P = { TRIES = R().TRIES, SPAWN_AWAY = spawn.away }
+	end
+	local at = RoamMath.pickSpawn(r.rng, rect, playersInZone(r.zone), Roam.blocks(r.zone), P)
 	if r.kind == "roam" then
 		r.endsAt = t + lifeS()
 	end
@@ -523,17 +687,42 @@ local function arrive(r: Roamer, t: number, creatureId: string?)
 	markDirty(r.id, true)
 end
 
+-- The end of a life (or a capture): the leave burst at once; the next roll LEAVE_S later, or Config.Zones.M5.RESPAWN_S
+-- after a capture (M5-GD-3).
 local function leave(r: Roamer, t: number)
 	local pos = RoamMath.at(r.leg, t)
 	r.leg = { id = r.id, a = pos, b = pos, t = t, s = 0, p = t, e = r.endsAt }
 	r.gone = true
-	r.nextAt = t + R().LEAVE_S
+	r.leftAt = t
+	r.capturedGone = r.captured ~= nil
+	r.nextAt = t + (if r.capturedGone then respawnS() else R().LEAVE_S)
+	r.captured = nil
 	Roam.stats.leaves += 1
 	markDirty(r.id)
 end
 
+-- M5 capture (TEAM CALL M5-GD-3): the first win on a live roll. Idempotent; a Titan is never captured (every player
+-- may beat it once, D 6.1 unchanged); anchors are per player. If nothing holds it any more it leaves now, else at its
+-- last release (Roam.release) or, mid-fight past the extension cap, at hardEnd (step).
+capture = function(r: Roamer, userId: number)
+	if not capturesOn() or r.kind ~= "roam" or r.gone or r.captured ~= nil then
+		return
+	end
+	r.captured = userId
+	Roam.stats.captures += 1
+	if r.nHolds == 0 then
+		leave(r, now())
+	end
+end
+Roam.captureForCheck = function(id: string, userId: number?) -- checks: a win by a stand-in player (Studio has one)
+	local r = roamers[id]
+	if r then
+		capture(r, userId or -1)
+	end
+end
+
 local function newLeg(r: Roamer)
-	local leg = RoamMath.nextLeg(r.rng, r.leg, Roam.rect(r.zone), othersTargets(r.zone, r.id), Roam.blocks(r.zone), R(), speedOf(r), band(r))
+	local leg = RoamMath.nextLeg(r.rng, r.leg, areaOf(r), othersTargets(r.zone, r.id), Roam.blocks(r.zone), R(), speedOf(r), band(r))
 	r.leg = leg :: Leg
 	Roam.stats.legs += 1
 	markDirty(r.id)
@@ -558,10 +747,89 @@ local function make(zone: number, kind: string, k: number?): Roamer
 	return r
 end
 
+-- The stagger in force (STAGGER_S scaled with the RoamLife hook, as the lives are).
+local function staggerS(base: number): number
+	return base * lifeS() / R().LIFE_S
+end
+
+-- Every zone's anchors and rolling roamers at t (Roam.start and Roam.simulate). Rolling roamer k's first life ends
+-- k x STAGGER_S from now (M5: 30, 60 s; M4: 15 .. 60 s).
+local function spawnAll(t: number)
+	local n = R().ROLLING
+	local st = if m5() then staggerS(R().STAGGER_S) else lifeS() / n
+	for zone = 1, 6 do
+		for _, a in ipairs(anchorsOf(zone)) do
+			local r = make(zone, "anchor", a.k)
+			r.fixed = a.creatureId
+			r.speed = if type(a.SPEED) == "number" then a.SPEED else nil
+			r.area = leashArea(zone, a)
+			arrive(r, t)
+		end
+		for k = 1, n do
+			local r = make(zone, "roam", k)
+			arrive(r, t)
+			r.endsAt = t + math.min(lifeS(), st * k)
+			r.hardEnd = r.endsAt :: number + R().FIGHT_EXTEND_MAX_S
+			r.leg.e = r.endsAt
+		end
+	end
+end
+
+-- M5 Rare Rush extras: `count` more rolling roamers in the zone, each first life ending at the phase (a multiple of
+-- `stagger` within one life from t) farthest from every other roller's end, so the zone turns over every `stagger`.
+local function addExtras(zone: number, t: number, total: number, stagger: number)
+	local life = lifeS()
+	local st = staggerS(stagger)
+	local base = R().ROLLING
+	for k = base + 1, total do
+		local id = Ids.roamer(zone, "roam", k)
+		local have = roamers[id]
+		if have then
+			have.extra = true -- still alive from the last rush (or between lives): it simply carries on
+		else
+			local ends = {}
+			for _, o in pairs(roamers) do
+				if o.zone == zone and o.kind == "roam" and not o.gone and o.endsAt then
+					table.insert(ends, (o.endsAt :: number) - t)
+				end
+			end
+			local best, bestD = life, -1
+			local j = 1
+			while j * st <= life + 1e-6 do
+				local c = j * st
+				local d = math.huge
+				for _, e in ipairs(ends) do
+					local x = math.abs(((c - e) % life + life) % life)
+					d = math.min(d, x, life - x)
+				end
+				if d > bestD then
+					best, bestD = c, d
+				end
+				j += 1
+			end
+			local r = make(zone, "roam", k)
+			r.extra = true
+			arrive(r, t)
+			r.endsAt = t + best
+			r.hardEnd = r.endsAt :: number + R().FIGHT_EXTEND_MAX_S
+			r.leg.e = r.endsAt
+			Roam.stats.extras += 1
+		end
+	end
+end
+addExtrasFor = function(zone: number, t: number)
+	local total, st = rushCfg()
+	if total and st and total > R().ROLLING then
+		addExtras(zone, t, total, st)
+	end
+end
+
 -- A zone never runs below Config.Zones.ROAM.MIN_LIVE live bosses (anchor + 3 rolling: D 2.2/2.3 stagger the four
 -- rolling roamers 15 s apart, so at most one is in its 0.5 s leave). Fight extensions and releases can bunch the ends
 -- (found by the W3 gate: 2 live in a simulated hour); a roamer whose life is over waits for the one leaving to arrive.
 -- Titans are extra and never counted or held back.
+-- M5 (TEAM CALL M5-Z2-1): MIN_LIVE is the zone's full count, so a natural leave needs every other boss live (the floor
+-- is MIN_LIVE - 1 during a leave). A capture never asks (it was won); Rare Rush extras count as live bosses.
 local function canLeave(r: Roamer): boolean
 	if r.kind == "titan" then
 		return true
@@ -572,7 +840,16 @@ local function canLeave(r: Roamer): boolean
 			n += 1
 		end
 	end
-	return n - 1 >= R().MIN_LIVE
+	local floor = if m5() then Roam.minLive(r.zone) - 1 else R().MIN_LIVE
+	return n - 1 >= floor
+end
+
+-- Is a Rare Rush running in this zone at server time t?
+local function rushAt(zone: number, t: number): boolean
+	return rush[zone] ~= nil and t < rush[zone]
+end
+function Roam.rushOn(zone: number): boolean
+	return rushAt(zone, now())
 end
 
 local function step()
@@ -583,12 +860,18 @@ local function step()
 				if r.kind == "titan" then
 					roamers[r.id] = nil
 					pendingFull = true
+				elseif r.extra and not rushAt(r.zone, r.nextAt :: number) then
+					-- M5: a Rare Rush extra after the rush: its life is done and it is not replaced (its leave already
+					-- told every client to drop it)
+					roamers[r.id] = nil
 				else
 					arrive(r, r.nextAt :: number)
 				end
 			end
+		elseif r.captured ~= nil and r.nHolds == 0 then
+			leave(r, t) -- M5 capture: no fight holds it any more (normally done at the last release already)
 		elseif r.nHolds > 0 then
-			if r.hardEnd and t >= (r.hardEnd :: number) and canLeave(r) then
+			if r.hardEnd and t >= (r.hardEnd :: number) and (r.captured ~= nil or canLeave(r)) then
 				leave(r, t) -- the extension cap: it goes even mid-fight (the fight keeps its own creature)
 			end
 		elseif r.endsAt and t >= (r.endsAt :: number) and canLeave(r) then
@@ -631,6 +914,10 @@ function Roam.release(id: string, fightId: number)
 		return
 	end
 	local t = now()
+	if r.captured ~= nil then
+		leave(r, t) -- M5 capture: the last fight on it ended; it leaves for everyone, the next roll in RESPAWN_S
+		return
+	end
 	if r.endsAt and t >= (r.endsAt :: number) and canLeave(r) then
 		leave(r, t)
 		return
@@ -678,6 +965,8 @@ function Roam.get(id: string): any
 		endsAt = r.endsAt,
 		rollId = r.rollId,
 		held = r.nHolds > 0,
+		captured = r.captured ~= nil, -- M5: won by someone; no new fights, leaves once its fights end
+		extra = r.extra == true, -- M5: a Rare Rush extra roller
 	}
 end
 
@@ -744,7 +1033,10 @@ function Roam.spawnTitan(zone: number, creatureId: string, life: number): string
 	r.rollId = titanRolls * 1000
 	local t = now()
 	r.endsAt = t + life -- set before arrive (which keeps a Titan's endsAt and derives hardEnd and the leg's e from it)
-	arrive(r, t, creatureId)
+	-- M5 (D 2.3): it appears in the room's far half, TITAN_SPAWN.AWAY studs from every player (a destination down the
+	-- longer room); afterwards it roams the whole area
+	local T = m5() and Config.Zones.M5.TITAN_SPAWN
+	arrive(r, t, creatureId, if T then { area = Roam.titanSpawnArea(zone), away = T.AWAY } else nil)
 	pendingFull = true
 	return id
 end
@@ -805,18 +1097,7 @@ function Roam.start()
 	Roam.stats.started = os.clock()
 	readWorld()
 	local t = now()
-	local n = R().ROLLING
-	for zone = 1, 6 do
-		arrive(make(zone, "anchor"), t)
-		for k = 1, n do
-			local r = make(zone, "roam", k)
-			arrive(r, t)
-			-- staggered (D 2.3): roamer k's first life ends k / n of a life from now (15, 30, 45, 60 s)
-			r.endsAt = t + lifeS() * k / n
-			r.hardEnd = r.endsAt :: number + R().FIGHT_EXTEND_MAX_S
-			r.leg.e = r.endsAt
-		end
-	end
+	spawnAll(t) -- anchors (M5: zone 1 has two) and the staggered rolling roamers
 	table.clear(pending)
 	table.clear(newRoll)
 	local src, nBlocks = {}, 0
@@ -824,7 +1105,7 @@ function Roam.start()
 		table.insert(src, ("%d:%s"):format(zone, rects[zone].source))
 		nBlocks += #blocksByZone[zone]
 	end
-	print(("Roam: %d roamers; areas %s; %d keep-outs"):format(#Roam.list(), table.concat(src, " "), nBlocks))
+	print(("Roam: %d roamers; areas %s; %d keep-outs; layout %s"):format(#Roam.list(), table.concat(src, " "), nBlocks, if m5() then "M5" else "M4"))
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -888,38 +1169,37 @@ function Roam.raw(id: string): any
 	return roamers[id]
 end
 
--- For checks: `seconds` of the real roam code (make, arrive, step, hold, release, the batching) on a PRIVATE copy of
--- the state, on a simulated clock, in one non-yielding run (so the Heartbeat never sees the copy and nothing is sent);
--- the live roamers are untouched. Every `dt` it steps, accounts what one Heartbeat flush would send (entries, bytes),
--- and samples every live roamer's position. Fights: every opts.fightEvery s (default 25) a random roamer is held for
--- 5 .. 25 s (one in opts.longEvery, default 6, for 45 s: past the extension cap). Returns the report table.
+-- For checks: `seconds` of the real roam code (make, arrive, step, hold, release, capture, the batching) on a PRIVATE
+-- copy of the state, on a simulated clock, in one non-yielding run (so the Heartbeat never sees the copy and nothing is
+-- sent); the live roamers are untouched. Every `dt` it steps, accounts what one Heartbeat flush would send (entries,
+-- bytes), and samples every live roamer's position. Fights: every opts.fightEvery s (default 25) a random roamer is
+-- held for 5 .. 25 s (one in opts.longEvery, default 6, for 45 s: past the extension cap); M5: a fight on a rolling
+-- roamer ends in a win (a capture) with chance opts.winShare (default 0.5). opts.rush = { zone, at, life } (seconds
+-- from the start) runs a Rare Rush in the copy. Returns the report table.
 function Roam.simulate(seconds: number, opts: any?): any
 	local o = opts or {}
 	local dt = o.dt or R().TICK_S
 	local P = R()
-	local live = { roamers = roamers, pending = pending, newRoll = newRoll, pendingFull = pendingFull, beaten = beaten, anchorBack = anchorBack, stats = Roam.stats }
-	roamers, pending, newRoll, pendingFull, beaten, anchorBack = {}, {}, {}, false, {}, {}
-	Roam.stats = { sends = 0, fullSends = 0, entries = 0, bytes = 0, spawns = 0, leaves = 0, legs = 0, holds = 0, started = 0 }
+	local live = { roamers = roamers, pending = pending, newRoll = newRoll, pendingFull = pendingFull, beaten = beaten, anchorBack = anchorBack, stats = Roam.stats, rush = rush }
+	roamers, pending, newRoll, pendingFull, beaten, anchorBack, rush = {}, {}, {}, false, {}, {}, {}
+	Roam.stats = freshStats()
 	local rep = {
 		seconds = seconds, samples = 0, outside = 0, inBlock = 0, worstOutside = 0, legs = 0, minLeg = math.huge,
 		minStill = math.huge, lives = 0, maxLife = 0, minLife = math.huge, maxOverCap = -math.huge, sends = 0, entries = 0,
 		bytes = 0, maxSendBytes = 0, maxEntryBytes = 0, minLivePerZone = math.huge, maxLivePerZone = 0, holds = 0,
 		heldMoved = 0, creatures = {} :: { [string]: number }, visitors = 0, rolls = 0, ms = 0,
+		-- M5-Z-2
+		captures = 0, respawnMin = math.huge, respawnMax = -math.huge, respawns = 0,
+		natSlack = math.huge, -- min over samples of (live - minLive) in a zone with no capture respawn pending and no rush
+		overFull = -math.huge, -- max over samples of (live - minLive) outside a rush (0 = never more than the full count)
+		leashOutside = 0, leashSamples = 0, rushMax = 0, rushRolls = 0, rushExtrasLeft = -1, liveHist = {} :: { [string]: number },
+		rollsPerZone = { 0, 0, 0, 0, 0, 0 }, wins = 0,
 	}
 	local clock0 = os.clock()
 	local ok, err = pcall(function()
 		local t0 = Zones.now()
 		clockOverride = t0
-		for zone = 1, 6 do
-			arrive(make(zone, "anchor"), t0)
-			for k = 1, P.ROLLING do
-				local r = make(zone, "roam", k)
-				arrive(r, t0)
-				r.endsAt = t0 + lifeS() * k / P.ROLLING
-				r.hardEnd = r.endsAt :: number + P.FIGHT_EXTEND_MAX_S
-				r.leg.e = r.endsAt
-			end
-		end
+		spawnAll(t0)
 		table.clear(pending)
 		table.clear(newRoll)
 		local rng = Random.new(o.seed or 11)
@@ -929,6 +1209,11 @@ function Roam.simulate(seconds: number, opts: any?): any
 		local held: { { id: string, fid: number, untilT: number, pos: Vector3, rollId: number } } = {}
 		local fid = -1
 		local nextFight = t0 + (o.fightEvery or 25)
+		local winShare = if type(o.winShare) == "number" then o.winShare else 0.5
+		local rz = o.rush and o.rush.zone
+		local rushStart = if o.rush then t0 + (o.rush.at or 0) else math.huge
+		local rushEnd = if o.rush then rushStart + (o.rush.life or 180) else math.huge
+		local rushBegun = false
 		for id, r in pairs(roamers) do
 			prevLeg[id] = r.leg
 			bornAt[id] = t0
@@ -938,18 +1223,27 @@ function Roam.simulate(seconds: number, opts: any?): any
 		while t < t0 + seconds do
 			t += dt
 			clockOverride = t
+			if rz and not rushBegun and t >= rushStart then
+				rushBegun = true
+				rush[rz] = rushEnd
+				if addExtrasFor then
+					(addExtrasFor :: any)(rz, t)
+				end
+			end
 			step()
 			-- simulated fights
 			if t >= nextFight then
 				nextFight = t + (o.fightEvery or 25)
 				local ids = Roam.list()
 				local id = ids[rng:NextInteger(1, #ids)]
-				local long = rng:NextInteger(1, o.longEvery or 6) == 1
-				Roam.hold(id, fid, nil)
 				local r = roamers[id]
-				table.insert(held, { id = id, fid = fid, untilT = t + (if long then 45 else rng:NextNumber(5, 25)), pos = RoamMath.at(r.leg, t), rollId = r.rollId })
-				fid -= 1
-				rep.holds += 1
+				if r and not r.captured then
+					local long = rng:NextInteger(1, o.longEvery or 6) == 1
+					Roam.hold(id, fid, nil)
+					table.insert(held, { id = id, fid = fid, untilT = t + (if long then 45 else rng:NextNumber(5, 25)), pos = RoamMath.at(r.leg, t), rollId = r.rollId })
+					fid -= 1
+					rep.holds += 1
+				end
 			end
 			for i = #held, 1, -1 do
 				local h = held[i]
@@ -959,6 +1253,11 @@ function Roam.simulate(seconds: number, opts: any?): any
 					rep.heldMoved = math.max(rep.heldMoved, Vector3.new(q.X - h.pos.X, 0, q.Z - h.pos.Z).Magnitude)
 				end
 				if t >= h.untilT then
+					-- a win on the same live roll captures it (Roam.markBeaten's path), then the fight releases it
+					if r and not r.gone and r.rollId == h.rollId and r.kind == "roam" and rng:NextNumber() < winShare then
+						rep.wins += 1
+						capture(r, -1)
+					end
 					Roam.release(h.id, h.fid)
 					table.remove(held, i)
 				end
@@ -972,6 +1271,8 @@ function Roam.simulate(seconds: number, opts: any?): any
 						local e = entry(r, newRoll[id] == true)
 						rep.maxEntryBytes = math.max(rep.maxEntryBytes, wireBytes(e))
 						table.insert(legs, e)
+					else
+						table.insert(legs, { id = id, a = Vector3.zero, b = Vector3.zero, t = t, s = 0, p = t, x = true })
 					end
 				end
 				table.clear(pending)
@@ -985,18 +1286,26 @@ function Roam.simulate(seconds: number, opts: any?): any
 			end
 			-- samples, legs, lives
 			local livePer = { 0, 0, 0, 0, 0, 0 }
+			local capPending = { false, false, false, false, false, false }
 			for id, r in pairs(roamers) do
 				local rect = Roam.rect(r.zone)
 				if r.rollId ~= lastRoll[id] then
 					lastRoll[id] = r.rollId
 					bornAt[id] = t
 					rep.rolls += 1
+					rep.rollsPerZone[r.zone] += 1
+					if r.zone == rz and t >= rushStart and t < rushEnd then
+						rep.rushRolls += 1
+					end
 					rep.creatures[r.creatureId] = (rep.creatures[r.creatureId] or 0) + 1
 					if Ids.homeZone(r.creatureId) ~= r.zone then
 						rep.visitors += 1
 					end
 				end
 				if r.gone then
+					if r.capturedGone and r.kind ~= "titan" then
+						capPending[r.zone] = true
+					end
 					if prevLeg[id] ~= r.leg and r.kind == "roam" then
 						rep.lives += 1
 						local life = t - bornAt[id]
@@ -1007,13 +1316,21 @@ function Roam.simulate(seconds: number, opts: any?): any
 						end
 					end
 				else
-					livePer[r.zone] += 1
+					if r.kind ~= "titan" then
+						livePer[r.zone] += 1
+					end
 					local pos = RoamMath.at(r.leg, t)
 					rep.samples += 1
 					if not RoamMath.inRect(rect, pos, 1e-3) then
 						rep.outside += 1
 						local l = (rect.cf :: CFrame):PointToObjectSpace(pos)
 						rep.worstOutside = math.max(rep.worstOutside, math.abs(l.X) - rect.halfX, math.abs(l.Z) - rect.halfZ)
+					end
+					if r.area then
+						rep.leashSamples += 1
+						if not RoamMath.inRect(r.area, pos, 1e-3) then
+							rep.leashOutside += 1
+						end
 					end
 					if RoamMath.pointBlocked(Roam.blocks(r.zone), pos) then
 						rep.inBlock += 1
@@ -1032,12 +1349,40 @@ function Roam.simulate(seconds: number, opts: any?): any
 			for z = 1, 6 do
 				rep.minLivePerZone = math.min(rep.minLivePerZone, livePer[z])
 				rep.maxLivePerZone = math.max(rep.maxLivePerZone, livePer[z])
+				local key = ("z%d:%d"):format(z, livePer[z])
+				rep.liveHist[key] = (rep.liveHist[key] or 0) + 1
+				local inRush = z == rz and t >= rushStart
+				local slack = livePer[z] - Roam.minLive(z)
+				if inRush then
+					rep.rushMax = math.max(rep.rushMax, livePer[z])
+				else
+					rep.overFull = math.max(rep.overFull, slack)
+					if not capPending[z] then
+						rep.natSlack = math.min(rep.natSlack, slack)
+					end
+				end
 			end
+		end
+		if rz then
+			local n = 0
+			for _, r in pairs(roamers) do
+				if r.zone == rz and r.extra then
+					n += 1
+				end
+			end
+			rep.rushExtrasLeft = n
+		end
+		rep.captures = Roam.stats.captures
+		for _, x in ipairs(Roam.stats.respawns) do
+			local g = x.at - x.leftAt
+			rep.respawns += 1
+			rep.respawnMin = math.min(rep.respawnMin, g)
+			rep.respawnMax = math.max(rep.respawnMax, g)
 		end
 	end)
 	rep.ms = (os.clock() - clock0) * 1000
 	clockOverride = nil
-	roamers, pending, newRoll, pendingFull, beaten, anchorBack = live.roamers, live.pending, live.newRoll, live.pendingFull, live.beaten, live.anchorBack
+	roamers, pending, newRoll, pendingFull, beaten, anchorBack, rush = live.roamers, live.pending, live.newRoll, live.pendingFull, live.beaten, live.anchorBack, live.rush
 	Roam.stats = live.stats
 	if not ok then
 		error(err, 0)

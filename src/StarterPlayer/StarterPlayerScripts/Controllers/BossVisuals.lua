@@ -40,7 +40,16 @@ local ROAM = Config.Zones.ROAM
 local SHADOW_DIST = Config.Perf.ROAMER_SHADOW_DIST -- M3-50: a roamer beyond this from the camera casts no shadow (shadow draw calls)
 local SHADOW_NEAR = Config.Perf.ROAMER_SHADOW_NEAR -- ... and within this every part casts; between the two only its body groups do
 
-local CREATE_DIST, DESTROY_DIST = 190, 240 -- studs from the camera: drawn / dropped (a zone room is 90 studs deep)
+-- Studs from the camera: drawn / dropped. M5 (G7): the draw distance follows the room's length from Config (170 deep on the M5
+-- layout -> 190 / 240; 90 deep on the M4 one -> 150 / 200), so a boss at the far end of the camera's own room is drawn and one in a
+-- room it cannot see through the gate never is (V.visibleFrom below: the hub, or a room behind a wall, sees only through the opening).
+local REGION = Config.Zones.REGION
+local ROOM_LEN = REGION.ROOM_END - REGION.ROOM_START
+local CREATE_DIST = math.max(150, ROOM_LEN + 20)
+local DESTROY_DIST = CREATE_DIST + 50
+-- A respawn or an anchor coming back arrives with a small pop (rises into place over POP_S while it fades in), not a blink.
+local POP_S = ROAM.POP_S or 0.6
+local POP_RISE = ROAM.POP_RISE or 1.2 -- studs it starts above its spot
 local WALK_BUDGET = 12 -- animated walkers, nearest first (M3-F5-3 brief); BossMoves has its own per-quality cap on top
 local MAX_CREATES_PER_FRAME = 1 -- M3-41: one clone a frame (each create measured up to 1.7 ms on desktop, the frame's worst spike)
 local LEAVE_S = ROAM.LEAVE_S or 0.5
@@ -679,6 +688,13 @@ local function isBeaten(id: string, now: number): boolean
 	return now < b
 end
 
+-- An ANCHOR this player beat is gone for them until its back time (G7: "anchors vanish for the winner only"): no ghost, a leave
+-- burst when it goes (unless the carry's hop already hid it) and a spawn burst + pop when it returns. A rolling roamer is not
+-- hidden this way: the server captures it for everyone (the leave path). Not while this player's fight or carry hop holds it.
+local function goneFor(rec, now: number): boolean
+	return rec.kind == "anchor" and not rec.mine and isBeaten(rec.id, now)
+end
+
 -- ------------------------------------------------------------------------------------------------------ roamers: feed
 local function dropRec(id: string)
 	local rec = recs[id]
@@ -728,7 +744,8 @@ function V.roamLeg(leg, isFull: boolean?)
 		if not newRoll then
 			return -- a leg for a boss this client never heard the creature of: the next full set carries it
 		end
-		rec = { id = id, c = leg.c, v = if typeof(leg.v) == "string" then leg.v else nil, leg = leg, arrive = not isFull }
+		local _, kind = Ids.parseRoamer(id)
+		rec = { id = id, c = leg.c, v = if typeof(leg.v) == "string" then leg.v else nil, leg = leg, arrive = not isFull, kind = kind }
 		recs[id] = rec
 	end
 	if rec.dying and rec.c == leg.c then
@@ -807,7 +824,7 @@ function V.roamState(id: string)
 		err = if pos then (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(want.X, 0, want.Z)).Magnitude else nil,
 		walking = Roam.walking(rec.leg, now), anim = rec.anim == true, beaten = isBeaten(id, now), held = rec.leg.f == true,
 		frozen = rec.frozen ~= nil, dying = rec.dying ~= nil, range = rec.range, band = rec.band, boss = rec.boss, ring = rec.ring,
-		ringShown = rec.ring ~= nil and rec.ring.Transparency < 1, tag = rec.gui ~= nil, leg = rec.leg,
+		popping = rec.born ~= nil, gone = rec.gone == true, kind = rec.kind, ringShown = rec.ring ~= nil and rec.ring.Transparency < 1, tag = rec.gui ~= nil, leg = rec.leg,
 		power = rec.power and rec.power.Text, power_color = rec.power and rec.power.TextColor3:ToHex(),
 	}
 end
@@ -1007,6 +1024,19 @@ initRoam = function()
 		for id, rec in pairs(recs) do
 			local leg = rec.leg
 			local pos = Roam.at(leg, now)
+			if not rec.dying and goneFor(rec, now) then
+				if rec.boss then
+					if rec.boss:GetAttribute("CarryHidden") ~= true then
+						burst(pos, C.tier[tierOf(rec.c)] or C.white, false, rec.H or 6)
+					end
+					destroyBoss(rec)
+				end
+				rec.gone = true
+				continue
+			elseif rec.gone then
+				rec.gone = nil
+				rec.popIn = true -- back: the next create arrives with the spawn burst and the pop
+			end
 			if rec.dying then
 				local a = (clk - rec.dying) / LEAVE_S
 				if a >= 1 or not rec.boss then
@@ -1021,8 +1051,8 @@ initRoam = function()
 				local d = if camPos then (camPos - pos).Magnitude else 0
 				if d < CREATE_DIST and not rec.dying and creates < MAX_CREATES_PER_FRAME and (not camPos or V.visibleFrom(camPos, pos)) then
 					creates += 1
-					local arrive = rec.arrive == true and (now - leg.t) < 3
-					rec.arrive = nil
+					local arrive = (rec.arrive == true and (now - leg.t) < 3) or rec.popIn == true
+					rec.arrive, rec.popIn = nil, nil
 					createBoss(rec, pos, arrive)
 				end
 			else
@@ -1052,6 +1082,10 @@ initRoam = function()
 						end
 						local face = rec.head or Vector3.zAxis
 						local target = rec.frozen or CFrame.lookAt(pos, pos + face)
+						if rec.born and not rec.frozen then
+							local pa = math.clamp((clk - rec.born) / POP_S, 0, 1)
+							target = target + Vector3.new(0, POP_RISE * (1 - pa) * (1 - pa), 0)
+						end
 						if rec.anim and not rec.mine then
 							local walking = Roam.walking(leg, now)
 							BossMoves.walk(m, if walking then leg.s else 0, face)
@@ -1059,7 +1093,7 @@ initRoam = function()
 						BossMoves.place(m, target)
 						-- arrival fade-in
 						if rec.born then
-							local a = (clk - rec.born) / LEAVE_S
+							local a = (clk - rec.born) / POP_S
 							if a >= 1 then
 								rec.born = nil
 								fadeParts(m, 0)

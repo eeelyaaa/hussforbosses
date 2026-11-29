@@ -379,7 +379,9 @@ local ok, err = pcall(function()
 		g = s.stage and s.stage.group
 		check(g ~= nil and g.GroupTransparency < 0.01 and g.Position.Y.Offset < -20, tag .. ": E7 with motion the plate starts above its place and opaque", g and ("gt %.2f y %.0f"):format(g.GroupTransparency, g.Position.Y.Offset))
 		local dx0 = s.stage.dx
+		Kit.forceMotion(true) -- M5 G1: Kit.shake is still outside play since M5-U-1 (M5-U1-1); this row measures the shake
 		EventBanner.tick(0.2)
+		Kit.forceMotion(false)
 		task.wait(0.01)
 		check(g ~= nil and math.abs(g.Position.X.Offset - dx0) > 0.5, tag .. ": E7 with motion the plate shakes once", g and g.Position.X.Offset)
 		drain()

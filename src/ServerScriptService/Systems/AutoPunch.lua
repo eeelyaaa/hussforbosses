@@ -22,7 +22,7 @@ local Session = require(script.Parent.Parent.Data.Session)
 
 local AutoPunch = {}
 
-AutoPunch.stats = { accepted = 0, downs = 0, refused = {} :: { [string]: number } }
+AutoPunch.stats = { accepted = 0, downs = 0, fight = 0, refused = {} :: { [string]: number } } -- fight: auto downs refused in a fight (M5-F-1)
 
 local lastAutoDown: { [Player]: number } = {}
 
@@ -42,6 +42,14 @@ end
 -- refusal reason ('place' | 'pass' | 'rate'). now = the down's receipt time (server time).
 function AutoPunch.refuse(player: Player, context: string, now: number): string?
 	if context ~= "bag" then
+		return "place"
+	end
+	-- M5-F-1 (the manager: auto "only works at the bag"; m5-design.md 1.4): never while a fight runs, whatever the
+	-- payload says (Systems/Punch's place rule refuses a 'bag' down in a fight first; this is the second lock).
+	-- Lazy require: Systems/Fight does not require this module, but keep the load order free.
+	local Fight = require(script.Parent.Fight) :: any
+	if Fight.get(player) then
+		AutoPunch.stats.fight += 1
 		return "place"
 	end
 	if not AutoPunch.release(player) then

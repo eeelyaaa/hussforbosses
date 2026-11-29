@@ -203,6 +203,7 @@ function T.build(geo)
 		}), geo, NEST),
 	}
 
+	S.staggered = Lib.stagger(S.hitBig) -- M5-F-4: the counter reaction (hitBig is already flat)
 	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
 
 	-- M3-F2-1 walk (spec section 2): the guard's S-shaped tail under an overlay. Two bobs a cycle (0.02 H), the body yaws +-6, the head

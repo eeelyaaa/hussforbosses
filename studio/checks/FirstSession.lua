@@ -92,13 +92,19 @@ local function stageA()
 	C("6c the beacon column shows on the boss step and its top clears the 40-stud walls", (arrow() or {}).column == true and A6.LIFT.boss + A6.COLUMN.HEIGHT > 40, ("lift %s + height %s"):format(A6.LIFT.boss, A6.COLUMN.HEIGHT))
 	-- W3 integration: the pads are retired; the first boss is the zone 1 anchor roamer (z1_anchor, always z1_t1) and the
 	-- arrow follows it. Its report is the arrow's target: within a few studs of where the server has the anchor now.
+	-- M5 G1 (M5-Z-3): the arrow's boss is the first live, unbeaten id of Config.Funnel.ARROW.BOSS_ROAMERS (the Bag Brute
+	-- z1_anchor2 first, then z1_anchor): measure against that roamer, not always L.BOSS (it read 110 studs to the frog)
+	local target = L.BOSS
+	for _, id in ipairs(A6.BOSS_ROAMERS or {}) do
+		if L.Roam.get(id) and not L.Roam.isBeaten(p, id) then target = id break end
+	end
 	local aw = L.waitFor(function()
 		local a = arrow()
-		local bp0 = L.Roam.positionAt(L.BOSS, L.Zones.now())
+		local bp0 = L.Roam.positionAt(target, L.Zones.now())
 		return a and a.step == "boss" and bp0 and flat(Vector3.new(a.x, 0, a.z) - bp0).Magnitude < 12 and a or nil
 	end, 4)
-	local bpNow = L.Roam.positionAt(L.BOSS, L.Zones.now())
-	C("6b the arrow stands over the walking anchor roamer (within 12 studs of its server position), not the retired pad", aw ~= nil, (function() local a = arrow(); return a and bpNow and ("%.1f studs"):format(flat(Vector3.new(a.x, 0, a.z) - bpNow).Magnitude) or "no report" end)())
+	local bpNow = L.Roam.positionAt(target, L.Zones.now())
+	C("6b the arrow stands over the walking anchor roamer (" .. target .. ", within 12 studs of its server position), not the retired pad", aw ~= nil, (function() local a = arrow(); return a and bpNow and ("%.1f studs"):format(flat(Vector3.new(a.x, 0, a.z) - bpNow).Magnitude) or "no report" end)())
 	-- the real fight: stand ahead of the walking anchor (a fresh spot every 0.8 s) until the real client's press starts it
 	L.hook(ctx, "PadFastBack", 0)
 	L.hook(ctx, "AutoTap", "good")

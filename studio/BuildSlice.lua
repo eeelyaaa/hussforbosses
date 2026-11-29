@@ -86,7 +86,8 @@ local Plot = Plots.Plot1
 -- ============ Zone 1 (strip) ============
 local Zones = folder(workspace, "Zones")
 local Z1 = folder(Zones, "Z1")
-mk(Z1, "Ground", 0, 236, 412, 380, -2, 2, K.floor)
+local M5FA = require(RS.Shared.Config.Zones).M5.FALLBACK_AREA -- M5-Z-1: zone 1 is GATE_STEP long (BuildZones replaces Ground / Lane with its Region)
+mk(Z1, "Ground", 0, M5FA.GATE_FIRST, 412, M5FA.GATE_FIRST + M5FA.GATE_STEP, -2, 2, K.floor)
 mk(Z1, "Lane", 188, 236, 224, 300, 0, 0.2, K.lane)
 -- Rolling Log stand-in (M1-21): Config.Hazards.LOG size (12 long, 6 thick, read from Config so it cannot drift), axis ALONG the lane
 -- (world Z; the part's own cylinder axis is X, turned 90 degrees about Y), pivot on the lane centre line (X 206) at the

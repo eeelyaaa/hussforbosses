@@ -11,12 +11,7 @@ end
 
 return {
 	hub = {
-		-- Sign on zone 1's arch (base-layout.md section 2 and TEAM CALL 5): two lines. {n} zone number, {name} zone name
-		-- (Names.zones), {power} the zone's Common Power (Config.Zones.POWER z<n>_t1). A sign, never a lock.
-		gate = {
-			title = "{n} {name}",
-			sub = "BOSSES FROM {power} POWER",
-		},
+		-- (The gate sign rows were removed in M5 (G5, 2026-11-28): the zone pop-up replaces the sign boards.)
 		-- M3 world look (m3-world-look.md 3.1): the hub is 412 x 216 (Z 18..234). Scenery stands on the back-corner terraces (trees and
 		-- bushes: `y` is the tier's top, 8 / 20 / 30 for tiers 1 / 2 / 3) and on the floor. Left half only; the builder mirrors about X 206.
 		-- cornerTrees: { cx, cz, tier } (centre of the 10 x 10 canopy; the trunk starts at that tier's top)
@@ -29,19 +24,19 @@ return {
 		frontBushes = { { 8, 226 }, { 40, 226 }, { 70, 226 }, { 104, 224 }, { 166, 222 } },
 		frontFlowers = { { 28, 226 }, { 56, 228 }, { 88, 228 }, { 118, 222 }, { 172, 214 } },
 	},
-	-- M3-14 zones (BuildZones.lua): the gate sign text for zones 2..6 (same placeholders as hub.gate), the landmark kind per zone (built in its wall
-	-- bay), and the props on the shoulder planter: { side "L"|"R" of the lane, u studs past the zone's gate, kind "bush"|"crate"|"post" }. The builder
+	-- M3-14 zones (BuildZones.lua): the landmark kind per zone (built in its wall bay), and the props on the shoulder planter (M5-Z-1: re-laid along the 200-stud
+	-- zones, u 30..190; `layout = "m5"` tells the builder these rows are the long-room ones, else it uses its own copy): { side "L"|"R" of the lane, u studs past the zone's gate, kind "bush"|"crate"|"post" }. The builder
 	-- shifts a prop along the planter when the spot is a pilaster or the bay mouth. M3-15 / M3-16 replace these with the full 8-prop tables.
 	zones = {
-		gate = { title = "{n} {name}", sub = "BOSSES FROM {power} POWER" },
+		layout = "m5",
 		landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
 		props = {
-			{ { "R", 42, "bush" }, { "L", 50, "crate" }, { "R", 72, "post" }, { "L", 104, "bush" }, { "R", 100, "bush" }, { "L", 40, "post" } },
-			{ { "L", 44, "post" }, { "R", 54, "crate" }, { "L", 100, "crate" }, { "R", 76, "post" }, { "R", 108, "bush" }, { "L", 110, "bush" } },
-			{ { "R", 44, "crate" }, { "L", 52, "bush" }, { "R", 74, "crate" }, { "L", 102, "post" }, { "R", 104, "post" }, { "L", 40, "crate" } },
-			{ { "L", 46, "bush" }, { "R", 56, "post" }, { "L", 98, "crate" }, { "R", 78, "bush" }, { "R", 106, "crate" }, { "L", 112, "post" } },
-			{ { "R", 40, "post" }, { "L", 48, "post" }, { "R", 70, "crate" }, { "L", 106, "crate" }, { "R", 102, "bush" }, { "L", 100, "bush" } },
-			{ { "L", 42, "crate" }, { "R", 52, "post" }, { "L", 96, "post" }, { "R", 80, "crate" }, { "R", 110, "bush" }, { "L", 112, "bush" } },
+			{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
+			{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
+			{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
+			{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
+			{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
+			{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
 		},
 	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build

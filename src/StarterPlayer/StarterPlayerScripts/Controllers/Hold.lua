@@ -35,7 +35,14 @@
 --   Hold.release(source, t, rawId?)    the release edge (Input.onPunchRelease)
 --   Hold.autoDown(t, perfect) / Hold.autoUp(t)   Controllers/AutoHold drives Auto Punch / Perfect Auto Punch
 --   Hold.setFight(info?)               Controllers/Fight: { zoneMult, band, fightId } on the fight's start, nil at its end
---   Hold.cancel(reason)                end an open hold with no punch (death, fight start, left the pad)
+--   Hold.cancel(reason)                end an open hold with no punch (death, fight start, left the pad, 'hit': the boss's strike)
+--   Hold.holding() -> boolean          a hold is open (the bar is filling or waiting)
+--   Hold.heldAt(serverT) -> number?    seconds the open hold has been held at that SERVER time (negative while it still waits
+--                                      for a busy time); nil with no open hold. M5-F-3's strike line reads it at strikeAt.
+--   Hold.fillAt(serverT) -> number?    the same as a share of the bar (held / barEnd), 0..1; hold.zone has T, w3, w2, centre
+--   Hold.hitBusy(s)                    the boss's strike: busy for s seconds (the server's HIT_BUSY_S), the next slot opens after
+--   events: 'released' meta = { cause, at } (at = the release's SERVER-time stamp, as sent), 'counter' { seq } when the
+--   server's Punch.Result says the release countered (M5), 'refused' also carries why (the strike's cancel says why = 'hit')
 --   Hold.onBagPad() -> boolean         the player stands on the own bag pad (same radius as the server's test)
 --   Hold.current() -> state            { phase 'idle'|'busy'|'holding', context, seq, startLocal, zone, auto, busyUntil, ... }
 --   Hold.busyEnd() -> number           local os.clock() the last huss's busy time ends
@@ -381,7 +388,7 @@ local function finish(t: number, cause: string)
 	else
 		sendHuss(payload)
 	end
-	local id, t0 = play(grade, how, h.context, h.seq, t, { cause = cause })
+	local id, t0 = play(grade, how, h.context, h.seq, t, { cause = cause, at = payload.at })
 	pushLog({
 		seq = h.seq, ctx = h.context, grade = grade, how = how, auto = h.auto, takeover = h.handTaken,
 		h = d, offMs = (d - h.zone.centre) * 1000, w3 = h.zone.w3, w2 = h.zone.w2, centre = h.zone.centre,
@@ -398,6 +405,35 @@ function Hold.cancel(reason: string?)
 	Hold.counts.cancelled += 1
 	callView("cancelHold")
 	emit("cancelled", { seq = h.seq, reason = reason })
+end
+
+function Hold.holding(): boolean
+	return hold ~= nil
+end
+
+function Hold.heldAt(serverT: number): number?
+	local h = hold
+	if not h then
+		return nil
+	end
+	return (os.clock() + (serverT - workspace:GetServerTimeNow())) - h.startLocal
+end
+
+function Hold.fillAt(serverT: number): number?
+	local held = Hold.heldAt(serverT)
+	if held == nil or not hold then
+		return nil
+	end
+	return math.clamp(held / hold.zone.barEnd, 0, 1)
+end
+
+-- The boss's strike landed (Controllers/Fight, M5): the next hold waits `s` seconds and the fight's slot reopens after it, as the
+-- server's busy time does; the server's Punch.Result busyUntil then corrects it if it differs.
+function Hold.hitBusy(s: number)
+	busyUntil = math.max(busyUntil, os.clock() + s)
+	if fight then
+		slot = { open = busyUntil, consumed = false }
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------- the press edge
@@ -498,7 +534,7 @@ end
 function Hold.setFight(info: any?)
 	if info then
 		Hold.cancel("fightStart") -- a bag hold is cancelled by the server at the fight's start
-		fight = { fightId = info.fightId, zoneMult = info.zoneMult, band = info.band }
+		fight = { fightId = info.fightId, zoneMult = info.zoneMult, band = info.band, attackMode = info.attackMode }
 		slot = { open = os.clock(), consumed = false }
 	else
 		if fight then
@@ -543,7 +579,9 @@ function Hold.step(now: number)
 		end
 	end
 	local s = slot
-	if s and fight and not hold and not s.consumed and now >= math.max(s.open, busyUntil) + zoneFor("fight").barEnd then
+	-- M5: with attacks (attackMode set by Fight.State) an idle slot is no Miss: the server turns it into a telegraphed attack the
+	-- player can still counter with a tap, and a client Miss's busy time would swallow that tap. Old servers keep the Miss.
+	if s and fight and not fight.attackMode and not hold and not s.consumed and now >= math.max(s.open, busyUntil) + zoneFor("fight").barEnd then
 		-- a slot with no press by its bar's end: the Miss (the server takes the heart; the boss's attack is Fight.Heart's)
 		Hold.counts.misses += 1
 		callView("missed")
@@ -611,7 +649,7 @@ local function onResult(p: any)
 			hold = nil -- the server cancelled the open hold (fight start or end, left the pad, died, carrying...)
 			callView("cancelHold")
 		end
-		emit("refused", { seq = p.seq, reason = p.reason, burstId = rec and rec.burstId, phase = "up" })
+		emit("refused", { seq = p.seq, reason = p.reason, why = p.why, burstId = rec and rec.burstId, phase = "up" })
 		return
 	end
 	if not RANK[p.grade] then
@@ -629,6 +667,9 @@ local function onResult(p: any)
 		end
 	end
 	pending[p.seq] = nil
+	if p.counter == true then
+		emit("counter", { seq = p.seq, grade = p.grade }) -- M5: the release countered the boss's attack (Controllers/Fight confirms the telegraph)
+	end
 	local sh = P.HUSSIES[p.grade]
 	local changed = nil
 	if sh ~= rec.hussies then

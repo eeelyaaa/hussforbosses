@@ -17,6 +17,11 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                    pays zonesBeaten 3, still 'beaten' after Leave + Rejoin (SF1); a loss: knocked, then 'closed' for PAD_COOLDOWN_S; the roamer walks on.
 -- The real-client core loop on a roaming boss needs M3-F5-3's client (Controllers/Pads); until then checks/CoreLoop.lua
 -- (pads) must still pass unchanged.
+-- M5-Z-2 (2026-11-28, G7; evidence team/verification/m5-z2-roam.md): rows marked M5 check the new layout (Config bounds
+-- 200 x 92, the anchors incl. the bag boss z1_anchor2 and its leash, live counts 3 / zone 1: 4, capture -> leave ->
+-- respawn after RESPAWN_S, Rare Rush 4 rollers in the simulated copy, traffic per player). Phase a's simulated hour now
+-- captures half of the simulated fights on rollers. Phase c's C6 is the capture with another fight still on the roll
+-- (SF1 kept: still 'beaten' after Leave + Rejoin while it is held), then the leave and the respawn; C8 the bag boss.
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 local L = {}
@@ -114,37 +119,104 @@ local function phaseA()
 			end
 		end
 	end
-	L.check(ctx, "F5 2,000 target draws: inside the area, >= MIN_LEG 12 away, >= TARGET_SPACING 10 from the others' targets, the leg crosses no keep-out", drawsOk and n > 1800, ("%d targets found"):format(n))
+	L.check(ctx, ("F5 2,000 target draws: inside the area, >= MIN_LEG %s away, >= TARGET_SPACING %s from the others' targets, the leg crosses no keep-out"):format(s(P.MIN_LEG), s(P.TARGET_SPACING)), drawsOk and n > 1800, ("%d targets found"):format(n))
 
-	-- one simulated hour of the real roam code
-	local rep = Roam.simulate(3600, { dt = P.TICK_S, seed = ARGS.seed or 11 })
-	L.check(ctx, "F5 simulated hour: no roamer ever outside its roam area (bounds minus shoulder and throat), sampled every 0.1 s", rep.outside == 0 and rep.samples > 900000, ("%d samples, %d outside (worst %.3f studs)"):format(rep.samples, rep.outside, rep.worstOutside))
+	-- M5-Z-2: the layout in force (G7: zones 200 x 92, 3 bosses a zone, zone 1: 4, capture respawn 6 s)
+	local M = Z.M5
+	local G = Z.REGION
+	local fullCount, fullMax, anchorsN = 0, 0, 0
+	for z = 1, 6 do
+		local na = #Roam.anchorsOf(z)
+		anchorsN += na
+		fullCount += na + P.ROLLING
+		fullMax = math.max(fullMax, na + P.ROLLING)
+	end
+	L.check(ctx, "M5 layout live: M5_LAYOUT on; REGION = Zones.M5.REGION (room 30..200, width 92, roam along 34..196 x +/-42); gates 236, 436 .. 1236 (Zones.gateZ)",
+		Z.m5Live() and G.ROOM_END == M.REGION.ROOM_END and G.ROOM_WIDTH == M.REGION.ROOM_WIDTH and G.ROAM_ALONG_MIN == M.REGION.ROAM_ALONG_MIN and G.ROAM_ALONG_MAX == M.REGION.ROAM_ALONG_MAX
+		and G.ROAM_HALF_WIDTH == M.REGION.ROAM_HALF_WIDTH and Z.gateZ(1) == M.FALLBACK_AREA.GATE_FIRST and Z.gateZ(6) == M.FALLBACK_AREA.GATE_FIRST + 5 * M.FALLBACK_AREA.GATE_STEP,
+		("room %s..%s width %s, roam %s..%s x %s, gate 2 %s, gate 6 %s"):format(s(G.ROOM_START), s(G.ROOM_END), s(G.ROOM_WIDTH), s(G.ROAM_ALONG_MIN), s(G.ROAM_ALONG_MAX), s(G.ROAM_HALF_WIDTH), s(Z.gateZ(2)), s(Z.gateZ(6))))
+	L.check(ctx, "M5 roam numbers: ROLLING 2, LIFE 60, STAGGER 30, SPACING 20, SPAWN_AWAY 20, RESPAWN 6, ANCHOR_BACK 10; MIN_LIVE 3 (zone 1: 4) = each zone's full count",
+		P.ROLLING == M.ROAM.ROLLING and P.LIFE_S == M.ROAM.LIFE_S and P.STAGGER_S == M.ROAM.STAGGER_S and P.TARGET_SPACING == M.ROAM.TARGET_SPACING and P.SPAWN_AWAY == M.ROAM.SPAWN_AWAY
+		and M.RESPAWN_S == 6 and P.ANCHOR_BACK_S == 10 and Roam.minLive(1) == #Roam.anchorsOf(1) + P.ROLLING and Roam.minLive(2) == #Roam.anchorsOf(2) + P.ROLLING,
+		("full count per zone 1..6: %d, %d x5; minLive %d / %d"):format(#Roam.anchorsOf(1) + P.ROLLING, #Roam.anchorsOf(2) + P.ROLLING, Roam.minLive(1), Roam.minLive(2)))
+	local A2 = Roam.anchorsOf(1)[2]
+	L.check(ctx, "M5 anchors: zone 1 = z1_t1 (z1_anchor) + the bag boss z1_t0 (z1_anchor2, leash 30 around along 50 / across -14, speed 3); zones 2-6 one Common",
+		#Roam.anchorsOf(1) == 2 and Roam.anchorsOf(1)[1].creatureId == "z1_t1" and A2 and A2.creatureId == "z1_t0" and A2.k == 2 and A2.SPEED == 3 and #Roam.anchorsOf(4) == 1 and Roam.anchorsOf(4)[1].creatureId == "z4_t1")
+	local ER = Config.Events.RUSH
+	L.check(ctx, "M5 Rare Rush rollers: Config.Events.RUSH.ROLLING 4, STAGGER_S 15 (m5-economy 10), and Zones.M5.RUSH_ROLLING agrees", ER.ROLLING == 4 and ER.STAGGER_S == 15 and M.RUSH_ROLLING == ER.ROLLING)
+	-- the zone rects: the fallback is REGION on the strip; a builder's box must match it within BOX_TOLERANCE
+	local rectOk, rectInfo = true, {}
+	for z = 1, 6 do
+		local rr = Roam.rect(z)
+		local wantX, wantZ = G.ROAM_HALF_WIDTH, (G.ROAM_ALONG_MAX - G.ROAM_ALONG_MIN) / 2
+		local centreAlong = (rr.cf.Position.Z - Z.LANE.origin.Z) - Z.gateZ(z)
+		if math.abs(rr.halfX - wantX) > P.BOX_TOLERANCE or math.abs(rr.halfZ - wantZ) > P.BOX_TOLERANCE or math.abs(centreAlong - (G.ROAM_ALONG_MIN + wantZ)) > P.BOX_TOLERANCE + 0.5 then rectOk = false end
+		table.insert(rectInfo, ("%d:%s %.0fx%.0f@%.0f"):format(z, rr.source, 2 * rr.halfX, 2 * rr.halfZ, centreAlong))
+	end
+	L.check(ctx, "M5 roam areas = bounds minus shoulder and hazard throat: 84 x 162 studs centred at along 115 past each gate (box or fallback)", rectOk, table.concat(rectInfo, " "))
+	local leash = Roam.areaOf("z1_anchor2")
+	local lc = leash and Roam.rect(1).cf:PointToObjectSpace(leash.cf.Position)
+	L.check(ctx, "M5 the bag boss's walk area: its leash clipped to zone 1's roam area (inside it, about 60 wide x 46 along)", leash ~= nil and leash ~= Roam.rect(1) and lc ~= nil
+		and math.abs(lc.X) + leash.halfX <= Roam.rect(1).halfX + 1e-3 and math.abs(lc.Z) + leash.halfZ <= Roam.rect(1).halfZ + 1e-3,
+		leash and ("%.1f x %.1f, %s"):format(2 * leash.halfX, 2 * leash.halfZ, tostring(leash.source)))
+
+	-- one simulated hour of the real roam code (fights every 25 s, half of those on a roller end in a win = a capture)
+	local rep = Roam.simulate(3600, { dt = P.TICK_S, seed = ARGS.seed or 11, winShare = 0.5 })
+	local tickN = 3600 / P.TICK_S
+	L.check(ctx, "F5 simulated hour: no roamer ever outside its roam area (bounds minus shoulder and throat), sampled every 0.1 s", rep.outside == 0 and rep.samples > fullCount * tickN * 0.85, ("%d samples, %d outside (worst %.3f studs)"):format(rep.samples, rep.outside, rep.worstOutside))
+	L.check(ctx, "M5 simulated hour: the bag boss never leaves its leash", rep.leashSamples > tickN * 0.9 and rep.leashOutside == 0, ("%d samples, %d outside"):format(rep.leashSamples, rep.leashOutside))
 	L.check(ctx, "F5 simulated hour: never inside a keep-out (HFB_RoamBlock)", rep.inBlock == 0, ("%d in a keep-out, %d keep-outs in the world"):format(rep.inBlock, #Roam.blocks(1) + #Roam.blocks(2) + #Roam.blocks(3) + #Roam.blocks(4) + #Roam.blocks(5) + #Roam.blocks(6)))
-	L.check(ctx, "F5 simulated hour: every walking leg >= MIN_LEG 12; at each target it stands >= 0.6 s (BM) and >= the pause floor + turn (1.8 s)", rep.minLeg >= P.MIN_LEG - 1e-6 and rep.minStill >= 1.8 - 1e-6, ("%d legs, shortest %.2f studs, shortest stand %.2f s"):format(rep.legs, rep.minLeg, rep.minStill))
+	L.check(ctx, ("F5 simulated hour: every walking leg >= MIN_LEG %s; at each target it stands >= 0.6 s (BM) and >= the pause floor + turn (1.8 s)"):format(s(P.MIN_LEG)), rep.minLeg >= P.MIN_LEG - 1e-6 and rep.minStill >= 1.8 - 1e-6, ("%d legs, shortest %.2f studs, shortest stand %.2f s"):format(rep.legs, rep.minLeg, rep.minStill))
 	L.check(ctx, "F5 simulated hour: a held roamer never moves (0 studs) while a fight holds it", rep.holds > 100 and rep.heldMoved < 1e-6, ("%d holds, moved %.4f"):format(rep.holds, rep.heldMoved))
-	local SLIP = 2 * P.LEAVE_S + P.TICK_S + 1e-6 -- MIN_LIVE: a roamer past its end waits for the one leaving (at most a couple of 0.5 s leaves)
-	L.check(ctx, "F5 simulated hour: no life past LIFE_S + FIGHT_EXTEND_MAX_S (90 s), lives 15..90 s, live per zone 4..5 (MIN_LIVE: one 0.5 s leave at a time)",
-		rep.maxOverCap <= SLIP and rep.maxLife <= P.LIFE_S + P.FIGHT_EXTEND_MAX_S + SLIP and rep.minLivePerZone >= P.MIN_LIVE and rep.maxLivePerZone == P.ROLLING + 1,
-		("%d lives, %.1f..%.1f s, over cap %.2f s, live per zone %d..%d"):format(rep.lives, rep.minLife, rep.maxLife, rep.maxOverCap, rep.minLivePerZone, rep.maxLivePerZone))
-	L.check(ctx, "F5 simulated hour: about 240 rolls per zone per hour (D 1.5: 4 lives a minute, plus the fight extensions)", rep.rolls >= 6 * 200 and rep.rolls <= 6 * 260, ("%d rolls (%d visitors)"):format(rep.rolls, rep.visitors))
+	local SLIP = 2 * P.LEAVE_S + P.TICK_S + 1e-6 -- a roamer past its end waits for the one leaving (at most a couple of 0.5 s leaves)
+	L.check(ctx, "F5 simulated hour: no life past LIFE_S + FIGHT_EXTEND_MAX_S (90 s)",
+		rep.maxOverCap <= SLIP and rep.maxLife <= P.LIFE_S + P.FIGHT_EXTEND_MAX_S + SLIP,
+		("%d lives, %.1f..%.1f s, over cap %.2f s"):format(rep.lives, rep.minLife, rep.maxLife, rep.maxOverCap))
+	local hist = {}
+	for k, v in pairs(rep.liveHist) do table.insert(hist, ("%s=%.1f%%"):format(k, v / tickN * 100)) end
+	table.sort(hist)
+	L.check(ctx, "M5 live counts: never more than the full count (3, zone 1: 4); without a capture respawn pending, never below full - 1 (one natural 0.5 s leave at a time)",
+		rep.overFull <= 0 and rep.natSlack >= -1 and rep.maxLivePerZone == fullMax,
+		("max over full %d, min natural slack %d, live per zone %d..%d"):format(rep.overFull, rep.natSlack, rep.minLivePerZone, rep.maxLivePerZone))
+	L.note(ctx, "LIVE share of time per zone:count  " .. table.concat(hist, " "))
+	L.check(ctx, ("M5 capture respawn: wins capture (%d), each next roll arrives RESPAWN_S %s s after the capture leave (one tick allowed)"):format(rep.captures, s(M.RESPAWN_S)),
+		rep.captures >= 20 and rep.respawns >= 20 and rep.respawnMin >= M.RESPAWN_S - 1e-6 and rep.respawnMax <= M.RESPAWN_S + P.TICK_S + 1e-6,
+		("%d wins, %d captures, %d respawns, gap %.2f..%.2f s"):format(rep.wins, rep.captures, rep.respawns, rep.respawnMin, rep.respawnMax))
+	local rollLo, rollHi = 6 * P.ROLLING * 3600 / P.LIFE_S * 0.9, 6 * P.ROLLING * 3600 / P.LIFE_S + rep.captures + fullCount + 30
+	L.check(ctx, ("M5 simulated hour: rolls = %d a zone an hour (ROLLING x 60 min / LIFE) plus one more for each capture"):format(P.ROLLING * 3600 / P.LIFE_S), rep.rolls >= rollLo and rep.rolls <= rollHi,
+		("%d rolls (band %d..%d; per zone %s; %d visitors)"):format(rep.rolls, rollLo, rollHi, table.concat(rep.rollsPerZone, ","), rep.visitors))
 	local perS = rep.entries / 3600
-	L.check(ctx, "F5 Zones.Roam send rate and size (budget: ~3 legs/s, ~60-100 B a leg, under 1.5 KB/s per player)", perS < 6 and rep.bytes / 3600 < 1500 and rep.maxEntryBytes < 200,
+	L.check(ctx, "F5 Zones.Roam send rate and size (M5 budget: under 1 KB/s per player, about 420 B/s expected with fewer bosses; a leg under 200 B)", perS < 6 and rep.bytes / 3600 < 1024 and rep.maxEntryBytes < 200,
 		("%.2f sends/s, %.2f legs/s, %.0f B/s per player (x8 players = %.1f KB/s), largest leg %d B, largest send %d B, %.0f ms for the hour"):format(rep.sends / 3600, perS, rep.bytes / 3600, rep.bytes / 3600 * 8 / 1024, rep.maxEntryBytes, rep.maxSendBytes, rep.ms))
+	L.note(ctx, ("TRAFFIC M5 per player: %.0f B/s, %.2f legs/s (M3-41 measured the M4 roster at about 30 roamers; this hour has %d)"):format(rep.bytes / 3600, perS, fullCount))
+	-- a Rare Rush in the copy: zone 2 from minute 1 for 3 minutes, then 6 minutes more
+	local rr = Roam.simulate(600, { dt = P.TICK_S, seed = (ARGS.seed or 11) + 1, winShare = 0.5, rush = { zone = 2, at = 60, life = 180 } })
+	L.check(ctx, ("M5 Rare Rush: the rushed zone runs %d rolling (live %d) and turns over every %s s (>= 13 rolls in its 3 minutes, M4 had about 16 with its 15 s stagger)"):format(ER.ROLLING, #Roam.anchorsOf(2) + ER.ROLLING, s(ER.STAGGER_S)),
+		rr.rushMax == #Roam.anchorsOf(2) + ER.ROLLING and rr.rushRolls >= 13 and rr.outside == 0,
+		("max live %d, %d rolls in the rush, %d outside"):format(rr.rushMax, rr.rushRolls, rr.outside))
+	L.check(ctx, "M5 Rare Rush end: the extras finish their life and are not replaced (none left 6 minutes after); other zones never above full",
+		rr.rushExtrasLeft == 0 and rr.overFull <= 0, ("%d extras left, max over full elsewhere %d"):format(rr.rushExtrasLeft, rr.overFull))
 
 	-- the live server
 	local ids = Roam.list()
-	local inside, anchors = true, true
+	local inside, anchors, n2, rollN, starters = true, true, 0, 0, 0
 	for _, id in ipairs(ids) do
 		local g = Roam.get(id)
 		if not RoamMath.inRect(Roam.rect(g.zone), Roam.positionAt(id, Zones.now()), 1e-3) then inside = false end
-		if g.kind == "anchor" and g.creatureId ~= Ids.creature(g.zone, 1) then anchors = false end
+		local _, _, k = Ids.parseRoamer(id)
+		if g.kind == "anchor" and k == nil and g.creatureId ~= Ids.creature(g.zone, 1) then anchors = false end
+		if g.kind == "anchor" and k == 2 then n2 += 1; if g.creatureId ~= "z1_t0" or g.power ~= 10 then anchors = false end end
+		if g.kind == "roam" then rollN += 1; if g.creatureId == "z1_t0" then starters += 1 end end
 	end
-	L.check(ctx, "F5 live: 30 roamers (6 anchors + 24 rolling), every one inside its area now; anchors are the zones' Commons", #ids >= 29 and #ids <= 30 and inside and anchors, ("%d live"):format(#ids))
+	local liveN = 0
+	for _, id in ipairs(ids) do if Roam.get(id).kind ~= "titan" and not Roam.get(id).extra then liveN += 1 end end
+	L.check(ctx, ("M5 live: %d roamers (%d anchors + %d rolling) minus at most 2 leaving or respawning, every one inside its area now; anchors are the Commons, z1_anchor2 the bag boss (Power 10); no roll is ever the Starter"):format(fullCount, anchorsN, 6 * P.ROLLING),
+		liveN >= fullCount - 2 and liveN <= fullCount and inside and anchors and n2 == 1 and starters == 0, ("%d live (%d rolling)"):format(liveN, rollN))
 	local src = {}
 	for z = 1, 6 do table.insert(src, Roam.rect(z).source) end
 	L.note(ctx, "AREAS per zone (box = HFB_RoamArea from the world, fallback = REGION on the strip frame): " .. table.concat(src, ","))
 	local full = Roam.payload(true)
-	L.check(ctx, "F5 the full Zones.Roam set (to a joining player) reported", #full.legs >= 29, ("%d legs, about %d B"):format(#full.legs, Roam.wireBytes(full)))
+	L.check(ctx, "F5 the full Zones.Roam set (to a joining player) reported", #full.legs >= fullCount - 2, ("%d legs, about %d B"):format(#full.legs, Roam.wireBytes(full)))
 	L.note(ctx, ("LIVE stats since start: %d sends (%d full), %d leg entries, %d B, %d spawns, %d leaves, %d legs"):format(Roam.stats.sends, Roam.stats.fullSends, Roam.stats.entries, Roam.stats.bytes, Roam.stats.spawns, Roam.stats.leaves, Roam.stats.legs))
 end
 
@@ -304,10 +376,16 @@ local function phaseC()
 	setv("SetPower", 1e7)
 	local f3 = startIn("z1_roam1")
 	L.check(ctx, "C6 the fight's creature is the roll's (z3_t1), power 2,500", f3 ~= nil and f3.creatureId == "z3_t1" and f3.bossPower == 2500, f3 and f3.creatureId)
+	-- M5-Z-2: another player's fight is running on the same roll (a stand-in hold: Studio has one player)
+	local OTHER = -7707
+	Roam.hold("z1_roam1", OTHER, nil)
+	local roll0 = Roam.raw("z1_roam1").rollId
 	if f3 then winNow(f3) end
 	L.check(ctx, "C6 zonesBeaten gains 3 (home zone), not a second 1 (D 1.3)", table.find(zonesBeaten(), 3) ~= nil, table.concat(zonesBeaten(), ","))
 	clearCarry()
-	L.check(ctx, "C6 the beaten roll is refused 'beaten' (once per roll)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	local g6 = Roam.get("z1_roam1")
+	L.check(ctx, "M5 C6 capture: the first win captures the roll; while another fight still holds it, it stays on the map for that fight (held, captured)", g6 ~= nil and g6.captured == true and g6.held and Roam.raw("z1_roam1").rollId == roll0, g6 and ("captured %s held %s"):format(tostring(g6.captured), tostring(g6.held)))
+	L.check(ctx, "C6 the beaten roll is refused 'beaten' (once per roll; M5: a captured roll takes no new fight)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
 	-- SF1 (M3-06): a leave and rejoin on the same server is the same player: still 'beaten' for that roll. Studio's
 	-- Leave / Rejoin hooks keep the Player object, so the leave's own cleanup (Roam.playerLeft) is called by hand.
 	L.hook(ctx, "Leave", true)
@@ -317,10 +395,41 @@ local function phaseC()
 	L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
 	task.wait(0.3)
 	setv("SetPower", 1e7)
-	standFrom("z1_roam1", Roam.extent("z1_roam1").half + 1)
-	L.check(ctx, "C6 SF1: after Leave + the leave's cleanup + Rejoin on the same server, the same roll is still refused 'beaten' (keyed by UserId)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	local stillSame = Roam.raw("z1_roam1") and Roam.raw("z1_roam1").rollId == roll0 and not Roam.raw("z1_roam1").gone
+	if stillSame then standFrom("z1_roam1", Roam.extent("z1_roam1").half + 1) end
+	L.check(ctx, "C6 SF1: after Leave + the leave's cleanup + Rejoin on the same server, the same roll is still refused 'beaten' (keyed by UserId)", stillSame and Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	-- the other fight ends: the roll leaves for everyone at once; the next roll RESPAWN_S later, SPAWN_AWAY from the player
+	local me = L.Bag.root(p)
+	local t0 = Zones.now()
+	Roam.release("z1_roam1", OTHER)
+	local raw = Roam.raw("z1_roam1")
+	L.check(ctx, "M5 C6 the last fight on the captured roll ended: it leaves for everyone at once (gone, x = true on the wire)", raw.gone == true and Roam.get("z1_roam1") == nil and Roam.legPayload("z1_roam1").x == true)
+	local back = L.waitFor(function() local r = Roam.raw("z1_roam1"); return r and not r.gone and r.rollId > roll0 and r end, Config.Zones.M5.RESPAWN_S + 2)
+	local gap = Zones.now() - t0
+	L.check(ctx, ("M5 C6 respawn: the next roll arrives RESPAWN_S (%s s) after the capture leave"):format(s(Config.Zones.M5.RESPAWN_S)), back ~= nil and math.abs(gap - Config.Zones.M5.RESPAWN_S) <= 0.35, ("%.2f s"):format(gap))
+	local d = back and me and L.flat(back.leg.a, me.Position)
+	L.check(ctx, ("M5 C6 the new roll spawns at least SPAWN_AWAY (%s) studs from the player, with a fresh life"):format(s(P.SPAWN_AWAY)), back ~= nil and d ~= nil and d >= P.SPAWN_AWAY - 1e-3 and back.endsAt and math.abs((back.endsAt - back.leg.t) - P.LIFE_S) < 0.5, d and ("%.1f studs"):format(d))
+	L.check(ctx, "C6 after the respawn: not beaten (a new roll), not captured", not Roam.isBeaten(p, "z1_roam1") and Roam.get("z1_roam1") ~= nil and not Roam.get("z1_roam1").captured)
 	setv("ForceRoam", "z1_roam1=z1_t2")
 	L.check(ctx, "C6 after the re-roll: not beaten", not Roam.isBeaten(p, "z1_roam1"))
+	-- C8 (M5): the punching-bag boss is zone 1's second anchor, per player: a win hides it for this player for ANCHOR_BACK_S
+	workspace:SetAttribute("HFB_PadFastBack", nil)
+	ctx.hooks.PadFastBack = nil
+	task.wait(0.15)
+	local bag = Roam.get("z1_anchor2")
+	L.check(ctx, "M5 C8 z1_anchor2 is live: the bag boss z1_t0, Power 10, inside its leash", bag ~= nil and bag.creatureId == "z1_t0" and bag.power == 10 and bag.kind == "anchor"
+		and RoamMath.inRect(Roam.areaOf("z1_anchor2"), Roam.positionAt("z1_anchor2", Zones.now()), 1e-3), bag and bag.creatureId)
+	local f8 = bag and startIn("z1_anchor2")
+	L.check(ctx, "M5 C8 a fight on the bag boss: creature z1_t0, health = HEALTH_PER_POWER x 10", f8 ~= nil and f8.creatureId == "z1_t0" and math.abs(f8.maxHealth - Config.Fight.HEALTH_PER_POWER * 10) < 1e-6, f8 and s(f8.maxHealth))
+	if f8 then winNow(f8) end
+	local tw = Zones.now()
+	clearCarry()
+	L.check(ctx, "M5 C8 won: beaten for this player only (anchorBack by UserId), back in ANCHOR_BACK_S 10; the bag boss stays on the server for everyone", Roam.isBeaten(p, "z1_anchor2") and Roam.get("z1_anchor2") ~= nil and not Roam.get("z1_anchor2").captured and Fight.canStart(p, "z1_anchor2") == "beaten",
+		tostring(Fight.canStart(p, "z1_anchor2")))
+	local payload = Roam.beatenPayload(p)
+	local backAt
+	for _, e in ipairs(payload.beaten) do if e.id == "z1_anchor2" then backAt = e.backAt end end
+	L.check(ctx, "M5 C8 Zones.RoamBeaten carries backAt = the win + 10 s (the client hides it for this player and brings it back with the spawn burst)", backAt ~= nil and math.abs((backAt - tw) - P.ANCHOR_BACK_S) <= 0.3, backAt and ("%.2f s"):format(backAt - tw))
 	-- C7 a loss: knocked, then closed; the roamer is released and walks on
 	setv("SetPower", 1)
 	local id2 = walkingRoamer(2)

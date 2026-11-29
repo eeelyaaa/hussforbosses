@@ -43,6 +43,8 @@ function L.begin(name, args)
 	args = args or {}
 	local ctx = { name = name, phase = tostring(args.phase or "-"), pass = 0, fail = 0, fails = {}, errs = {}, hooks = {}, reports = {}, remotes = {}, conns = {} }
 	ctx.tag = name .. "/" .. ctx.phase
+	-- M5 G1 (M5-F-1 patch 1): the M2-M4 checks run the legacy fight (no attacks); M5 checks pass fightAttack = true
+	if args.fightAttack ~= true then ctx.hooks.FightAttack = true; workspace:SetAttribute("HFB_FightAttack", false) end
 	table.insert(ctx.conns, LogService.MessageOut:Connect(function(m, t)
 		if m:find("CHECK ", 1, true) == 1 then return end
 		if t == Enum.MessageType.MessageError then

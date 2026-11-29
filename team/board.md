@@ -49,17 +49,17 @@ Quality passes (per feature, table in the plan): Function in W1-W3; Friction FR-
 ### Wave 1: fight-back, zone rebuild, fun layer, models
 | Id | Task | Owner | Model | Studio | Status | Evidence |
 |---|---|---|---|---|---|---|
-| M5-F-1 | P3 server: attack slots, counter judging, hits, stall -> attack, dodge switch, Auto Punch never in fights | scripter | opus | G | TODO | `verification/m5-f1-fight-server.md` |
-| M5-F-2 | P3 client timing + FightCamera ultrawide | scripter | sonnet | G | TODO | `verification/m5-f2-fight-client.md` |
-| M5-F-3 | P3 overlay: red rim, closing ring, strike line, COUNTER! | gui-designer | sonnet | G | TODO | `verification/m5-f3-fight-ui.md` |
-| M5-F-4 | P3 moves (windup, staggered, "!" block) and Feel rows | animator-vfx | sonnet | G | TODO | `verification/m5-f4-fight-moves.md` |
-| M5-Z-1 L | G7/G5/G2 rebuild: 200 x 92 zones, sign boards and chevrons out, hazards and landmarks moved | builder | sonnet | own | TODO | `verification/m5-z1-zones.md` |
-| M5-Z-2 | G7 server: 3 a zone (zone 1: 4), capture + 6 s respawn, anchors per player, Rush 4, Titan far half, `Zones.Entered`, D-1 values | scripter | opus | G | TODO | `verification/m5-z2-roam.md` |
-| M5-Z-3 | G7 client: leave/spawn bursts, steady tags and auras on the new roam | scripter | sonnet | G | TODO | `verification/m5-z3-roam-client.md` |
+| M5-F-1 | P3 server: attack slots, counter judging, hits, stall -> attack, dodge switch, Auto Punch never in fights | scripter | opus | G | CODE DONE 2026-11-28 (scripter-f1); G1 runs FightBack a/b/c/c2/d/e (103 rows) + Huss/CoreLoop/old fight rows with `HFB_FightAttack=false` (CheckLib patch in the evidence); UNVERIFIED until run | `verification/m5-f1-fight-server.md` |
+| M5-F-2 | P3 client timing + FightCamera ultrawide | scripter | sonnet | G | CODE DONE 2026-11-28 (scripter-f2); G1 runs FightBackClient + FightCamera a/a2/b/b2 (UNVERIFIED until run) | `verification/m5-f2-fight-client.md` |
+| M5-F-3 | P3 overlay: red rim, closing ring, strike line, COUNTER! | gui-designer | sonnet | G | CODE DONE 2026-11-28 (gui-f3): G1 runs ScreensFight + TextFit/UiLook/HudViews/ScreensEvent; needs Names `fightBack.letGo` patch; UNVERIFIED on screen | `verification/m5-f3-fight-ui.md` |
+| M5-F-4 | P3 moves (windup, staggered, "!" block) and Feel rows | animator-vfx | sonnet | G | CODE DONE 2026-11-28 (animator-f4); G1 runs `FightBackFx` (edit + play) + Feel / BossFx / MovesM3 re-runs; nothing run, on-screen UNVERIFIED | `verification/m5-f4-fight-moves.md` |
+| M5-Z-1 L | G7/G5/G2 rebuild: 200 x 92 zones, sign boards and chevrons out, hazards and landmarks moved | builder | sonnet | own | BUILT in the open place (unsaved); World 32/0, HazardWay and Plots8 no FAIL, jump 15/0, walk 52.5 s; sync + Dressing + on-screen UNVERIFIED | `verification/m5-z1-zones.md` |
+| M5-Z-2 | G7 server: 3 a zone (zone 1: 4), capture + 6 s respawn, anchors per player, Rush 4, Titan far half, `Zones.Entered`, D-1 values | scripter | opus | G | BUILT 2026-11-28 (`M5_LAYOUT` flipped, income s10 applied; checks Roam a/c, Zones a/e, Events a/r, Curves m5 written; nothing run: G1 runs them; ContractM5 D7 patch for G1; on-screen UNVERIFIED) | `verification/m5-z2-roam.md` |
+| M5-Z-3 | G7 client: leave/spawn bursts, steady tags and auras on the new roam | scripter | sonnet | G | BUILT 2026-11-28 (code + probe rows written; nothing run: G1 runs RoamClient, PlaytestBugs; on-screen UNVERIFIED) | `verification/m5-z3-roam-client.md` |
 | M5-B-1 | G8 bag boss + G1 voxel arrow models (Blender, FBX, renders) | modeler-3d | sonnet | none | BUILT, import UNVERIFIED | `verification/m5-models.md` |
-| M5-U-1 | G4 fun layer in Kit/HUD/Counters/Toasts/Alerts; Pets icon | gui-designer | sonnet | G | TODO | `verification/m5-u1-fun-layer.md` |
-| M5-S-2 | Fight-back sounds wired | audio-specialist | sonnet | G | TODO | `verification/m5-s2-fight-sounds.md` |
-| G1 L | Wave 1 gate + the old-coordinate sweep in checks + Curves | integration scripter | opus | own | TODO | `verification/m5-w1-gate.md` |
+| M5-U-1 | G4 fun layer in Kit/HUD/Counters/Toasts/Alerts; Pets icon | gui-designer | sonnet | G | CODE DONE, UNVERIFIED (G1 runs UiFun, UiKit, UiLook, HudViews, TextFit, Screens*; on-screen list in the evidence) | `verification/m5-u1-fun-layer.md` |
+| M5-S-2 | Fight-back sounds wired (32 M5 keys, ids 0 until the upload) | audio-specialist | sonnet | G | CHECK (code written; `AudioM5` + `AudioM4` runs owed to G1) | `verification/m5-s2-fight-sounds.md` |
+| G1 L | Wave 1 gate + the old-coordinate sweep in checks + Curves | integration scripter | opus | own | RUN 2026-11-28 (scripter-g1): syntax 167/167, smoke 0/0, every wave-1 check run; E2EM5 24/0; FAIL left: FightCamera real 1367x478 (F-2), RoamClient drawn-vs-leg 10-20 studs (Z-3), PlaytestBugs P2 tag overlap 2.07 s (Z-3/Z-2), AudioM5 4 (S-2), z3_t3 stagger dip 0.21 (F-4/B-2), Assets ownership (main W3); fairness proposal RESOLVE_S 0.45 (designer); place NOT saved | `verification/m5-g1-gate.md` |
 
 ### Wave 2: rewards, tutorial, zone pop-up, bag boss in game
 | Id | Task | Owner | Model | Studio | Status | Evidence |

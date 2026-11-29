@@ -31,14 +31,17 @@ Zones.POWER = {
 	z1_t0 = 10, -- M5 (D 3): the punching-bag boss, rarity Starter (health 100); never rolled
 }
 
--- Base income, cash per second at boss level 1 (brief system 5 table).
+-- Base income, cash per second at boss level 1.
+-- M5-D-1 (m5-economy.md section 3): the brief's table, zones 2 to 6 scaled x1.25 .. x1.79 for the 200-stud zones
+-- (applied by M5-Z-2 with the zone flip; zone 1 unchanged). The brief's table was: z2 8 .. 480, z3 60 .. 3,600,
+-- z4 450 .. 27,000, z5 3,500 .. 210,000, z6 28,000 .. 1,680,000.
 Zones.INCOME = {
 	z1_t1 = 1, z1_t2 = 2, z1_t3 = 4, z1_t4 = 8, z1_t5 = 20, z1_t6 = 60,
-	z2_t1 = 8, z2_t2 = 16, z2_t3 = 32, z2_t4 = 64, z2_t5 = 160, z2_t6 = 480,
-	z3_t1 = 60, z3_t2 = 120, z3_t3 = 240, z3_t4 = 480, z3_t5 = 1200, z3_t6 = 3600,
-	z4_t1 = 450, z4_t2 = 900, z4_t3 = 1800, z4_t4 = 3600, z4_t5 = 9000, z4_t6 = 27000,
-	z5_t1 = 3500, z5_t2 = 7000, z5_t3 = 14000, z5_t4 = 28000, z5_t5 = 70000, z5_t6 = 210000,
-	z6_t1 = 28000, z6_t2 = 56000, z6_t3 = 112000, z6_t4 = 224000, z6_t5 = 560000, z6_t6 = 1680000,
+	z2_t1 = 10, z2_t2 = 20, z2_t3 = 40, z2_t4 = 80, z2_t5 = 200, z2_t6 = 600,
+	z3_t1 = 85, z3_t2 = 170, z3_t3 = 340, z3_t4 = 680, z3_t5 = 1700, z3_t6 = 5000,
+	z4_t1 = 720, z4_t2 = 1450, z4_t3 = 2900, z4_t4 = 5800, z4_t5 = 14500, z4_t6 = 43000,
+	z5_t1 = 6300, z5_t2 = 12500, z5_t3 = 25000, z5_t4 = 50000, z5_t5 = 125000, z5_t6 = 375000,
+	z6_t1 = 50000, z6_t2 = 100000, z6_t3 = 200000, z6_t4 = 400000, z6_t5 = 1000000, z6_t6 = 3000000,
 	z1_t0 = 0.5, -- M5 (D 3): half a Chomp Frog; first upgrade COST(0.5, 1) = $15
 }
 
@@ -100,6 +103,9 @@ Zones.ROAM = {
 	TURN_S = 0.3, -- face the target over 0.3 s, then walk
 	LEAVE_S = 0.5, -- end of life: 0.5 s leave (cube burst); the next roll appears ...
 	SPAWN_AWAY = 20, -- ... at a random point of the area at least 20 studs from every player in the zone
+	-- M5-Z-3 (client, BossVisuals; its defaults): a respawn / an anchor's return fades in over POP_S, rising POP_RISE studs
+	POP_S = 0.6,
+	POP_RISE = 1.2,
 	FIGHT_EXTEND_MAX_S = 30, -- a roamer in a fight stops and stays, its life extended up to +30 s
 	FIGHT_RANGE_PAD = 6, -- FIGHT_RANGE = the boss box's ground half-extent + 6 studs (the Huss button shows FIGHT)
 	RING_SHOW = 40, -- the ground ring (fight range, difficulty colour) shows within 40 studs of the camera
@@ -118,8 +124,9 @@ Zones.ROAM = {
 	-- a margin so a boss does not pop at the opening's edge). Gate n stands at FALLBACK_AREA.GATE_FIRST + GATE_STEP x (n - 1).
 	VIEW = { GATE_HALF = 18, MARGIN = 6 },
 	MIN_LIVE = 4, -- a zone never has fewer live bosses than this (anchor + 3 rolling; one leave at a time)
-	-- The fallback the performance-optimizer may take after M3-41 (D 2.2): 3 rolling, 45 s (the M2 roll rate exactly).
-	FALLBACK = { ROLLING = 3, LIFE_S = 45 },
+	-- M5-D-1 (m5-economy.md section 10): the old 3 / 45 s fallback would ADD bosses to the M5 rooms; the performance
+	-- levers are now FLOOR_CELL and the streaming radius, so the fallback is the M5 count itself.
+	FALLBACK = { ROLLING = 2, LIFE_S = 60 },
 
 	-- M3-F1-1+F5-1 (scripter, 2026-11-28): the server's own tunables, not in D (TEAM CALLs M3-F15-1..4 in decisions.md).
 	TRIES = 24, -- random draws for a target or a spawn point before giving up (stay / farthest draw)
@@ -138,14 +145,13 @@ Zones.ROAM = {
 
 -- ================================================================================================================
 -- M5 zones: longer, a little wider, fewer bosses (G7; M5-C-1, m5-contract.md section 3; m5-design.md 2.1 to 2.3
--- verbatim). NOT LIVE YET: the world is still the M4 strip (gates 236 + 120 n), so REGION / ROAM above keep the M4
--- numbers and the place plays as before.
+-- verbatim). LIVE since M5-Z-2 (W1, 2026-11-28): M5_LAYOUT = true, so the block at the end of this file copies every
+-- M5 value into REGION, ROAM and ROAM.FALLBACK_AREA above when the module loads. The M4 numbers above stay as the
+-- record and the way back: M5_LAYOUT = false (edit + sync) puts the whole game on the M4 strip again.
 --   * Builders (M5-Z-1) build from Zones.M5.* directly (REGION, FALLBACK_AREA, LANE_END_Z), never from literals.
---   * M5-Z-2 (owner of this file in W1) flips M5_LAYOUT to true in the SAME wave as Z-1's rebuild; then the block below
---     copies every M5 value into REGION and ROAM in place (tables keep their identity, so every reader, client and
---     server, gets the M5 bounds with no other edit), and the G1 gate runs the coordinate sweep on the new world.
+--   * The G1 gate runs the coordinate sweep on the new world (checks read Zones.gateZ(n), never 236 + 120 n).
 -- ================================================================================================================
-Zones.M5_LAYOUT = false
+Zones.M5_LAYOUT = true
 
 Zones.M5 = {
 	-- D 2.1: along = studs past the zone's gate, across = from the lane centre (X 206). Throat and hazards unchanged.
@@ -173,7 +179,12 @@ Zones.M5 = {
 		ANCHOR_BACK_S = 10, -- an anchor beaten by you is gone for you this long, then comes back with the spawn burst
 		TARGET_SPACING = 20,
 		SPAWN_AWAY = 20,
-		MIN_LIVE = 3, -- anchor + 2 rolling; zone 1: MIN_LIVE_BY_ZONE
+		-- M5 meaning (TEAM CALL M5-Z2-1): the live count of a zone when nothing is leaving or respawning, anchor + 2
+		-- rolling; zone 1: MIN_LIVE_BY_ZONE. A roamer whose LIFE is over leaves only while every other boss of its zone is
+		-- live (so at most one natural leave at a time: never below MIN_LIVE - 1). A CAPTURE is not held back (the boss
+		-- was won), so for its RESPAWN_S a zone can show MIN_LIVE - 1 (two captures at once: - 2). (M4's MIN_LIVE 4 was
+		-- "anchor + 4 rolling, minus one leave"; with 3 a zone, that reading would let nothing ever leave.)
+		MIN_LIVE = 3,
 		MIN_LIVE_BY_ZONE = { [1] = 4 }, -- zone 1: 2 anchors (the bag boss and Chomp Frog) + 2 rolling
 	},
 	-- D 2.3 "if captured it respawns" (TEAM CALL M5-GD-3): a rolling roamer's first win captures it for everyone (after
@@ -189,6 +200,8 @@ Zones.M5 = {
 	},
 	-- D 2.3 events: a Rare Rush zone runs RUSH_ROLLING rolling roamers (two extra spawn at the start; at the end the extras
 	-- finish their life and are not replaced). A Titan spawns in the far half, TITAN_AWAY from every player.
+	-- (Systems/Roam reads Config.Events.RUSH.ROLLING / STAGGER_S, the economy's patch list; checks/Roam asserts the two
+	-- agree.)
 	RUSH_ROLLING = 4,
 	TITAN_SPAWN = { ALONG_MIN = 110, ALONG_MAX = 190, AWAY = 30 },
 	-- D 7: the zone pop-up. Zones.Entered goes out on the inward crossing of gate n's line (+Z), not carrying, not in a

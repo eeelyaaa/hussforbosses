@@ -18,6 +18,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                    finishes and pays; titanLeaving before the end; four more winners -> titanMore.
 --   { phase = "d" }  Rare Rush: 10,000 rolls in the rush zone during the window = Zones.expected(zone, true) within 2
 --                    points, another zone unchanged, after the window back to normal; announcements and state.
+--   { phase = "r" }  M5-Z-2 (m5-design 2.3): a Rare Rush adds the extra rollers at its start (4 rolling, lives a
+--                    stagger apart), takes nothing away at its end, and each extra leaves at the end of its life without
+--                    a replacement (lives shortened with RoamLife 8); a Titan spawns in the far half, 30 from the player.
 --   { phase = "e" }  refusals and fuzz: the client probe fires 80+ malformed and forged payloads at Events.State and
 --                    Events.Announce: all ignored (counted), no event starts, nothing changes; Fight.Start on a Titan
 --                    that is not there is 'bad'.
@@ -149,6 +152,8 @@ local function phaseA()
 	L.check(ctx, "D 6.2 rush mix rows: higher zones x5, lower unchanged, own pays, rows 100 (zone 3 own " .. s(Zones.mixRow(3, true)[3]) .. ")", mixOk)
 	L.check(ctx, "D 6.2 rush odds rows: Legendary and Mythic x3, Common pays, rows 100", oddsOk)
 	L.check(ctx, "rushStart minutes for the real 3 min: 3", math.max(1, math.floor(R.LIFE_S / 60 + 0.5)) == 3)
+	L.check(ctx, "M5 (m5-design 2.3, m5-economy 9-10): a rush runs ROLLING 4 rollers in its zone, turning over every STAGGER_S 15; the Titan spawns at along 110..190, 30 studs from every player",
+		R.ROLLING == 4 and R.STAGGER_S == 15 and Config.Zones.M5.TITAN_SPAWN.ALONG_MIN == 110 and Config.Zones.M5.TITAN_SPAWN.ALONG_MAX == 190 and Config.Zones.M5.TITAN_SPAWN.AWAY == 30)
 	L.check(ctx, "Events.announceGlobal is a no-op seam (M5): only counts", (function() local g = Events.stats.globals; Events.announceGlobal({ key = "titanBeatenGlobal" }); return Events.stats.globals == g + 1 end)())
 	L.check(ctx, "Ids: every key Events announces is in Ids.EVENT_ANNOUNCES", (function()
 		for _, k in ipairs({ "titanSoon", "titanHere", "titanBeaten", "titanMore", "titanLeaving", "titanGone", "rushStart", "rushEnd" }) do
@@ -477,6 +482,80 @@ local function phaseD()
 	stopAll()
 end
 
+-- ------------------------------------------------------------------ phase r: M5 rush rollers and the Titan's spawn (M5-Z-2)
+local function zoneRollers(zone)
+	local base, extra = 0, 0
+	for _, id in ipairs(Roam.list()) do
+		local g = Roam.get(id)
+		if g.zone == zone and g.kind == "roam" then
+			if g.extra then extra += 1 else base += 1 end
+		end
+	end
+	return base, extra
+end
+local function anyExtra(zone)
+	for k = Config.Zones.ROAM.ROLLING + 1, 9 do
+		if Roam.raw(Ids.roamer(zone, "roam", k)) then return true end
+	end
+	return false
+end
+
+local function phaseR()
+	setv("Wipe", true)
+	setv("SetZonesBeaten", "1,2")
+	stopAll()
+	local lifeHook = 8 -- RoamLife: lives (and the rush stagger) scaled to 8 s so the extras' end is seen
+	setv("RoamLife", lifeHook)
+	setv("EventTimes", QUIET .. ",rushLife=6")
+	L.waitFor(function() return not anyExtra(2) end, lifeHook * 2 + 2)
+	local b0 = zoneRollers(2)
+	local x0 = Roam.stats.extras
+	setv("EventStart", "rush,zone=2")
+	local b1, e1 = zoneRollers(2)
+	L.check(ctx, ("R1 rushStart in zone 2: the zone gets %d extra rollers at once (%d rolling in all), with the spawn burst (new legs)"):format(R.ROLLING - Config.Zones.ROAM.ROLLING, R.ROLLING),
+		e1 == R.ROLLING - Config.Zones.ROAM.ROLLING and b1 + e1 >= R.ROLLING - 1 and Roam.stats.extras - x0 == e1, ("base %d -> %d, extras %d"):format(b0, b1, e1))
+	-- the extras' first lives end on the stagger grid (k x STAGGER_S, scaled with the hook: 15 x 8 / 60 = 2 s), apart
+	local tR = Zones.now()
+	local st = R.STAGGER_S * lifeHook / Config.Zones.ROAM.LIFE_S
+	local xs, onGrid = {}, true
+	for _, id in ipairs(Roam.list()) do
+		local g = Roam.get(id)
+		if g.zone == 2 and g.extra and g.endsAt then
+			local q = (g.endsAt - tR) / st
+			if math.abs(q - math.floor(q + 0.5)) > 0.15 or q < 0.5 then onGrid = false end
+			table.insert(xs, g.endsAt)
+		end
+	end
+	L.check(ctx, ("R2 the extras' lives end on the stagger grid (scaled %.1f s) and a stagger apart, not bunched with each other"):format(st),
+		#xs == R.ROLLING - Config.Zones.ROAM.ROLLING and onGrid and (#xs < 2 or math.abs(xs[1] - xs[2]) >= st - 0.2),
+		table.concat((function() local t = {}; for _, e in ipairs(xs) do table.insert(t, ("%.2f"):format(e - tR)) end; return t end)(), ","))
+	L.waitFor(function() return Events.rush() == nil end, 8)
+	local _, eEnd = zoneRollers(2)
+	L.check(ctx, "R3 rushEnd: nothing is taken away at once (the extras finish their life)", Events.rush() == nil and anyExtra(2), ("extras live %d at the end"):format(eEnd))
+	local gone = L.waitFor(function() return not anyExtra(2) end, lifeHook + 3)
+	local b3 = zoneRollers(2)
+	L.check(ctx, "R4 after the rush: each extra leaves at the end of its life and is not replaced (zone 2 back to ROLLING rollers)", gone ~= nil and b3 <= Config.Zones.ROAM.ROLLING, ("base %d, extra records left %s"):format(b3, tostring(anyExtra(2))))
+	workspace:SetAttribute("HFB_RoamLife", nil)
+	ctx.hooks.RoamLife = nil
+	-- the Titan: far half, AWAY from every player (the player stands at the room's near end)
+	local T5 = Config.Zones.M5.TITAN_SPAWN
+	local rect = Roam.rect(2)
+	local near = Roam.zonePoint(rect, Config.Zones.REGION.ROAM_ALONG_MIN + 6, 0)
+	standAt(near)
+	setv("EventTimes", QUIET .. ",titanSoon=0,titanLife=30")
+	setv("EventStart", "titan,zone=2,creature=z2_t4,now=1")
+	local raw = Roam.raw("z2_titan")
+	local at = raw and raw.leg.a
+	local along = at and (at.Z - Config.Zones.LANE.origin.Z) - Config.Zones.gateZ(2)
+	local root = L.Bag.root(p)
+	local d = at and root and L.flat(at, root.Position)
+	L.check(ctx, ("R5 the Titan spawns in the far half (along %d..%d past gate 2) and at least %d studs from the player"):format(T5.ALONG_MIN, T5.ALONG_MAX, T5.AWAY),
+		along ~= nil and along >= T5.ALONG_MIN - 1e-3 and along <= T5.ALONG_MAX + 1e-3 and d ~= nil and d >= T5.AWAY - 1e-3, along and ("along %.1f, %.1f studs from the player"):format(along, d or -1))
+	L.check(ctx, "R5 ... and roams the whole area afterwards (its walk area is the zone's)", Roam.areaOf("z2_titan") == rect)
+	stopAll()
+	setv("EventTimes", QUIET)
+end
+
 -- ------------------------------------------------------------------ phase e: refusals and fuzz
 local function phaseE()
 	setv("Wipe", true)
@@ -510,6 +589,7 @@ local ok, err = pcall(function()
 	elseif ph == "c" then phaseC()
 	elseif ph == "d" then phaseD()
 	elseif ph == "e" then phaseE()
+	elseif ph == "r" then phaseR()
 	else L.check(ctx, "known phase", false, ph) end
 end)
 if not ok then L.check(ctx, "phase ran without an error", false, tostring(err)) end

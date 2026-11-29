@@ -1,6 +1,12 @@
 --!nonstrict
 -- Ui/FightOverlay: the plate across the top of a fight (style guide 6, screen 2; ui-kit/phone-hud-fight.png) and the Run button.
 --   show(info)   setHealth(h, max)   setHearts(n)   layoutHearts(total)   setBand(band)   hide()   onRun(fn)
+-- M5-F-3 (P3, the boss fights back; m5-fun-ui 3.7, m5-design 1.7): build() also listens to Controllers/FightEvents (the hub; this module
+-- never touches Controllers/Fight) and drives the telegraph: windup -> HussButton.windupStart (red rim, closing ring, LET GO! tag, the hold
+-- bar's strike line) + the hearts plate pulses once; countered -> COUNTER! (DODGE!) pop; hit -> a red edge flash 0.25 s; moved / ended ->
+-- clear. Hearts are 28 px wide (cell 4; 7 and 8 hearts use cell 3), the last one beats (lub-dub every Feel's lastHeart period, 0.85 s).
+-- Reduced motion (Controllers/Feel option, or FightOverlay._reduced in checks): no ring motion, no plate drop, no pop, no beat; the red
+-- edge flash is a plain fade at low strength. The plate drop-in and shake run only in a running game (or with FightOverlay._motion).
 -- info = the Fight.State payload (creatureId, band, health, maxHealth, hearts ...) plus bossName, tierWord (and tier, 1..6, optional:
 -- when absent it is read from the creature id "z<zone>_t<tier>"). Names, tier words and band words come from Skin.Names.
 -- The plate: boss name, tier chip, band word in its difficulty colour; the health bar (14 px, the boss's tier colour on an ink
@@ -8,18 +14,48 @@
 -- never under 44 px on screen. Nothing here sits over the Huss button (plate bottom y = 128 design px, ring top is below it).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local RunService = game:GetService("RunService")
 local Kit = require(script.Parent.Kit)
+local HussButton = require(script.Parent.HussButton)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
 
 local FightOverlay = {}
 local S = nil
+FightOverlay._reduced = nil -- check seam: boolean overrides the Feel option
+FightOverlay._motion = nil -- check seam: true runs the plate's drop-in in edit mode
+
+local function fightEvents()
+	local ok, m = pcall(function()
+		return require(script.Parent.Parent.Controllers.FightEvents)
+	end)
+	return ok and m or nil
+end
+
+local function reduced(): boolean
+	if FightOverlay._reduced ~= nil then
+		return FightOverlay._reduced == true
+	end
+	local ok, r = pcall(function()
+		return require(script.Parent.Parent.Controllers.Feel).options().reducedMotion
+	end)
+	return ok and r == true
+end
+
+local function beatPeriod(): number
+	local ok, p = pcall(function()
+		return require(ReplicatedStorage.Shared.Config).Feel.EVENTS.lastHeart.pulse.period
+	end)
+	return (ok and type(p) == "number" and p > 0.4) and p or 0.85
+end
 
 local PLATE_W, PLATE_H = 385, 82
 local PLATE_TOP = 46 -- below the counter row
 local RUN_POS = Vector2.new(12, 59)
 local RUN_W, RUN_H = 108, 50
-local HEART_CELL = 3
+local HEART_CELL = 4 -- 28 px wide hearts (m5-fun-ui 3.7: the stakes are bigger than the boss name)
+local HEART_Y, HEART_ROW_H = 52, 24
+local EDGE_PX = 18 -- the red edge flash's band, design px
 
 local function tierOf(info): number?
 	if info.tier then
@@ -41,24 +77,25 @@ function FightOverlay.layoutHearts(n: number)
 		return
 	end
 	n = math.clamp(math.floor(n), 1, 8)
+	FightOverlay.stopBeat()
+	S.beatAt = nil
 	for _, h in ipairs(S.hearts) do
 		h.holder:Destroy()
 	end
 	S.hearts = {}
 	S.heartMax = n
 	local cell = HEART_CELL
+	while cell > 2 and n * cell * 7 + (n - 1) * 2 > HEART_ROOM do
+		cell -= 1
+	end
 	local gap = 8
 	if n > 1 then
 		gap = math.clamp(math.floor((HEART_ROOM - n * cell * 7) / (n - 1)), 2, 8)
-		if n * cell * 7 + (n - 1) * gap > HEART_ROOM then
-			cell = 2
-			gap = math.clamp(math.floor((HEART_ROOM - n * cell * 7) / (n - 1)), 2, 8)
-		end
 	end
 	for i = 1, n do
 		local h = Kit.PixelHeart(S.plateRef, C.hussRed, cell)
 		h.holder.Name = "Heart" .. i
-		h.holder.Position = UDim2.fromOffset(U.panelPad + (i - 1) * (cell * 7 + gap), 62)
+		h.holder.Position = UDim2.fromOffset(U.panelPad + (i - 1) * (cell * 7 + gap), HEART_Y + math.floor((HEART_ROW_H - cell * 6) / 2))
 		h.holder.ZIndex = 3
 		for _, c in ipairs(h.holder:GetChildren()) do
 			c.ZIndex = 3
@@ -70,9 +107,77 @@ function FightOverlay.layoutHearts(n: number)
 	end
 end
 
+-- The last heart beats: a lub-dub, Pulse 1.0 -> 1.18 (0.08 s) -> 1.0 (0.10) -> 1.12 (0.08) -> 1.0, one cycle per period (0.85 s, in step with
+-- Feel's heartbeat edge pulse). Reduced: still, with a white mark around the heart instead. The scale lives on a UIScale named "Beat" on the heart.
+function FightOverlay.stopBeat()
+	if not S then
+		return
+	end
+	S.beatGen = (S.beatGen or 0) + 1
+	if S.beatTw then
+		S.beatTw:Cancel() -- a swell in flight must not land after the stop
+		S.beatTw = nil
+	end
+	for _, h in ipairs(S.hearts or {}) do
+		local sc = h.holder:FindFirstChild("Beat")
+		if sc then
+			sc.Scale = 1
+		end
+		local mark = h.holder:FindFirstChild("LastMark")
+		if mark then
+			mark:Destroy()
+		end
+	end
+end
+
+function FightOverlay.startBeat(i: number)
+	if not S then
+		return
+	end
+	local h = S.hearts[i]
+	if not h then
+		return
+	end
+	FightOverlay.stopBeat()
+	if reduced() then
+		local mark = Instance.new("ImageLabel") -- an ImageLabel: studAudit counts a stroked Frame as a surface
+		mark.Name = "LastMark"
+		mark.BackgroundTransparency = 1
+		mark.Size = UDim2.fromScale(1, 1)
+		mark.ZIndex = 4
+		local ms = Instance.new("UIStroke")
+		ms.Color = C.white
+		ms.Thickness = 2
+		ms.Parent = mark
+		mark.Parent = h.holder
+		return
+	end
+	local sc = h.holder:FindFirstChild("Beat")
+	if not sc then
+		sc = Instance.new("UIScale")
+		sc.Name = "Beat"
+		sc.Parent = h.holder
+	end
+	local gen = S.beatGen
+	local period = beatPeriod()
+	task.spawn(function()
+		while S and S.beatGen == gen and sc.Parent do
+			local rest = period - 0.34
+			for _, st in ipairs({ { 1.18, 0.08 }, { 1.0, 0.10 }, { 1.12, 0.08 }, { 1.0, 0.08 } }) do
+				if not (S and S.beatGen == gen and sc.Parent) then
+					return
+				end
+				S.beatTw = Kit.tween(sc, { Scale = st[1] }, st[2])
+				task.wait(st[2])
+			end
+			task.wait(math.max(0.05, rest))
+		end
+	end)
+end
+
 function FightOverlay.build(parent: Instance)
 	FightOverlay.destroy()
-	S = { runCallbacks = {}, hearts = 3, health = 0, max = 1 }
+	S = { runCallbacks = {}, hearts = 3, health = 0, max = 1, conns = {}, beatGen = 0, edgeGen = 0 }
 
 	local group = Instance.new("Folder")
 	group.Name = "FightOverlay"
@@ -93,8 +198,8 @@ function FightOverlay.build(parent: Instance)
 	local row = Instance.new("Frame")
 	row.Name = "Row"
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, -2 * U.panelPad, 0, 30)
-	row.Position = UDim2.fromOffset(U.panelPad, 6)
+	row.Size = UDim2.new(1, -2 * U.panelPad, 0, 28)
+	row.Position = UDim2.fromOffset(U.panelPad, 3)
 	row.ZIndex = 3
 	row.Parent = plate
 	local list = Instance.new("UIListLayout")
@@ -105,7 +210,7 @@ function FightOverlay.build(parent: Instance)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = row
 
-	S.name = Kit.Text(row, { name = "BossName", text = "", size = TY.button, sizeU = UDim2.fromOffset(0, 30) })
+	S.name = Kit.Text(row, { name = "BossName", text = "", size = TY.button, sizeU = UDim2.fromOffset(0, 28) })
 	S.name.AutomaticSize = Enum.AutomaticSize.X
 	S.name.LayoutOrder = 1
 
@@ -120,7 +225,7 @@ function FightOverlay.build(parent: Instance)
 	chipPad.PaddingRight = UDim.new(0, 8)
 	chipPad.Parent = S.chipText
 
-	S.bandWord = Kit.Text(row, { name = "BandWord", text = "", size = TY.button, sizeU = UDim2.fromOffset(0, 30) })
+	S.bandWord = Kit.Text(row, { name = "BandWord", text = "", size = TY.button, sizeU = UDim2.fromOffset(0, 28) })
 	S.bandWord.AutomaticSize = Enum.AutomaticSize.X
 	S.bandWord.LayoutOrder = 3
 
@@ -130,7 +235,7 @@ function FightOverlay.build(parent: Instance)
 	track.BackgroundColor3 = C.ink
 	track.BorderSizePixel = 0
 	track.Size = UDim2.new(1, -2 * U.panelPad, 0, U.healthBarH)
-	track.Position = UDim2.fromOffset(U.panelPad, 42)
+	track.Position = UDim2.fromOffset(U.panelPad, 33)
 	track.ZIndex = 3
 	local tc = Instance.new("UICorner")
 	tc.CornerRadius = UDim.new(0, U.radiusPx)
@@ -164,7 +269,7 @@ function FightOverlay.build(parent: Instance)
 		size = TY.small,
 		align = Enum.TextXAlignment.Right,
 		anchor = Vector2.new(1, 0),
-		position = UDim2.new(1, -U.panelPad, 0, 58),
+		position = UDim2.new(1, -U.panelPad, 0, HEART_Y + 2),
 		sizeU = UDim2.fromOffset(150, 20),
 	})
 	S.healthText.ZIndex = 3
@@ -194,11 +299,107 @@ function FightOverlay.build(parent: Instance)
 		end
 	end)
 	run.root.Size = UDim2.fromOffset(math.max(RUN_W, Kit.minDesign(U.touchMin)), math.max(RUN_H, Kit.minDesign(U.touchMin)))
+
+	-- M5-F-3: the red edge flash (a hit): four bands round the screen edge, under every HUD piece, taking no input
+	local edge = Instance.new("Frame")
+	edge.Name = "EdgeFlash"
+	edge.BackgroundTransparency = 1
+	edge.Size = UDim2.fromScale(1, 1)
+	edge.ZIndex = 1
+	edge.Visible = false
+	edge.Parent = group
+	S.edgeBands = {}
+	for _, d in ipairs({
+		{ "Top", UDim2.new(1, 0, 0, EDGE_PX), UDim2.new() },
+		{ "Bottom", UDim2.new(1, 0, 0, EDGE_PX), UDim2.new(0, 0, 1, -EDGE_PX) },
+		{ "Left", UDim2.new(0, EDGE_PX, 1, 0), UDim2.new() },
+		{ "Right", UDim2.new(0, EDGE_PX, 1, 0), UDim2.new(1, -EDGE_PX, 0, 0) },
+	}) do
+		local b = Instance.new("Frame")
+		b.Name = d[1]
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = C.band.brutal
+		b.BackgroundTransparency = 1
+		b.Size, b.Position = d[2], d[3]
+		b.ZIndex = 1
+		b.Parent = edge
+		table.insert(S.edgeBands, b)
+	end
+	S.edge = edge
+
+	-- the hub's events (Controllers/FightEvents: fired by Controllers/Fight, F-2). No hub, no telegraph, no error.
+	local FE = fightEvents()
+	if FE then
+		table.insert(S.conns, FE.on("windup", FightOverlay.onWindup))
+		table.insert(S.conns, FE.on("countered", FightOverlay.onCountered))
+		table.insert(S.conns, FE.on("hit", FightOverlay.onHit))
+		table.insert(S.conns, FE.on("moved", FightOverlay.clearTelegraph))
+		table.insert(S.conns, FE.on("ended", FightOverlay.clearTelegraph))
+	end
 	return group
+end
+
+-- ------------------------------------------------------------------------------------------------ M5-F-3: the telegraph
+
+-- A wind-up starts: rim, ring, tag and the bar's strike line (HussButton), and the hearts plate pops once. One onset per wind-up.
+function FightOverlay.onWindup(info)
+	if not S then
+		return
+	end
+	HussButton.windupStart(info, reduced())
+	if S.plate.Visible and not reduced() then
+		Kit.popScale(S.plate, 1.08, 0.06, 0.10)
+	end
+end
+
+function FightOverlay.onCountered(info)
+	if not S then
+		return
+	end
+	HussButton.windupEnd()
+	HussButton.counterPop(type(info) == "table" and info.mode or nil, reduced())
+end
+
+-- The strike landed: the telegraph clears and the screen edge flashes red for 0.25 s.
+function FightOverlay.onHit(_info)
+	if not S then
+		return
+	end
+	HussButton.windupEnd()
+	FightOverlay.edgeFlash()
+end
+
+function FightOverlay.clearTelegraph(_info)
+	HussButton.windupEnd()
+end
+
+function FightOverlay.edgeFlash()
+	if not S or not S.edge then
+		return
+	end
+	S.edgeGen += 1
+	local gen = S.edgeGen
+	local calm = reduced() -- a plain fade at low strength, no flash
+	local from = calm and 0.75 or 0.3
+	S.edge.Visible = true
+	for _, b in ipairs(S.edgeBands) do
+		b.BackgroundTransparency = from
+		Kit.tween(b, { BackgroundTransparency = 1 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
+	task.delay(0.28, function()
+		if S and S.edgeGen == gen then
+			S.edge.Visible = false
+		end
+	end)
 end
 
 function FightOverlay.destroy()
 	if S then
+		for _, c in ipairs(S.conns or {}) do
+			c()
+		end
+		FightOverlay.stopBeat()
+		HussButton.windupEnd()
 		if S.scaleConn then
 			S.scaleConn.Disconnect()
 		end
@@ -221,7 +422,11 @@ function FightOverlay.setHealth(h: number, max: number)
 	end
 	S.health, S.max = h, max
 	local frac = max > 0 and math.clamp(h / max, 0, 1) or 0
-	Kit.tween(S.fill, { Size = UDim2.fromScale(frac, 1) }, 0.1)
+	local before = S.fill.Size.X.Scale
+	Kit.tween(S.fill, { Size = UDim2.fromScale(frac, 1) }, 0.12)
+	if before - frac >= 0.10 and not reduced() then
+		Kit.popScale(S.track, 1.06, 0.04, 0.08) -- a hit of 10 percent or more: the bar bumps
+	end
 	S.healthText.Text = Kit.commas(math.max(0, h)) .. " / " .. Kit.commas(max)
 end
 
@@ -236,9 +441,25 @@ function FightOverlay.setHearts(n: number)
 		S.heartN = n
 		FightOverlay.layoutHearts(n)
 	end
+	local was = S.heartN
 	S.heartN = n
 	for i, h in ipairs(S.hearts) do
 		h.setColor(i <= n and C.hussRed or C.pipEmpty)
+	end
+	-- a lost heart (Feel's playerHit pops it and throws the shards: not doubled): the hearts that remain shake 3 px once
+	if was ~= nil and n < was and not reduced() then
+		for i = 1, math.min(n, #S.hearts) do
+			Kit.shake(S.hearts[i].holder, 3, 1)
+		end
+	end
+	if n == 1 then
+		if S.beatAt ~= 1 then
+			S.beatAt = 1
+			FightOverlay.startBeat(1)
+		end
+	elseif S.beatAt then
+		S.beatAt = nil
+		FightOverlay.stopBeat()
 	end
 end
 
@@ -276,9 +497,26 @@ function FightOverlay.show(info)
 		S.heartN = nil
 		FightOverlay.layoutHearts(total)
 	end
+	S.heartN = nil -- a fresh fight: no lost-heart shake for the first count
+	S.beatAt = nil
 	FightOverlay.setHearts(info.hearts or 3)
+	local wasHidden = not S.plate.Visible
 	S.plate.Visible = true
 	S.run.root.Visible = true
+	-- the plate drops in (0.15 s Quad Out, then a 4 px shake: the guide's banner rule). Only in a running game: edit-mode checks measure rects.
+	if wasHidden and not reduced() and (RunService:IsRunning() or FightOverlay._motion == true) then
+		S.dropGen = (S.dropGen or 0) + 1
+		local gen = S.dropGen
+		local rest = S.plateTarget or S.plate.Position
+		S.plate.Position = rest - UDim2.fromOffset(0, 60)
+		Kit.tween(S.plate, { Position = rest }, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(0.16, function()
+			if S and S.dropGen == gen then
+				S.plate.Position = S.plateTarget or rest
+				Kit.shake(S.plate, 4, 1)
+			end
+		end)
+	end
 end
 
 -- Hud places the overlay under the real top bar: Run sits under the Power/cash plates (kit: top left, below the counter row),
@@ -293,7 +531,8 @@ function FightOverlay.place(runX: number, runY: number, plateTop: number?, plate
 	if plateMinLeft and rootW then
 		dx = math.max(0, plateMinLeft - (rootW / 2 - PLATE_W / 2))
 	end
-	S.plate.Position = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0))
+	S.plateTarget = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0))
+	S.plate.Position = S.plateTarget
 end
 
 function FightOverlay.hide()
@@ -302,6 +541,10 @@ function FightOverlay.hide()
 	end
 	S.plate.Visible = false
 	S.run.root.Visible = false
+	S.dropGen = (S.dropGen or 0) + 1
+	FightOverlay.stopBeat()
+	S.beatAt = nil
+	HussButton.windupEnd()
 end
 
 function FightOverlay.onRun(fn)

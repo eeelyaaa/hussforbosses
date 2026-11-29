@@ -129,8 +129,64 @@ local function makePlan(cur: any, mode: string, legacy: boolean)
 	end
 end
 
+-- M5 G1 (fairness, the plan's top risk): two honest fight-back players. During a wind-up (FightEvents.current(), raised by
+-- Controllers/Fight on the frame of windupAt), outside one they play as "perfect".
+--   redline  let go on the first frame at or after strikeAt - AutoMix ms (default 0: when the falling fill meets the red strike line);
+--            not holding when the wind-up shows: press on that frame first
+--   react    a reaction: AutoMix ms (default 300) after the wind-up frame, let go (or tap, when not holding)
+local counterSeq: any = nil
+local function autoCounter(now: number, mode: string): boolean
+	local FightEvents = require(script.Parent:WaitForChild("FightEvents")) :: any
+	local info = FightEvents.current()
+	if not info then
+		return false
+	end
+	local key = tostring(info.fightId) .. ":" .. tostring(info.seq)
+	plan = nil
+	if counterSeq == key then
+		return true -- this attack is answered: wait for the next
+	end
+	local ms = tonumber(TestHooks.get("AutoMix"))
+	local st = workspace:GetServerTimeNow()
+	local cur = Hold.current()
+	if mode == "redline" then
+		local at = (tonumber(info.strikeAt) or 0) - (ms or 0) / 1000
+		if cur.phase == "holding" and not cur.auto then
+			if st + lastDt / 2 >= at then
+				counterSeq = key
+				lastRelease = now
+				Input.release("auto", now, cur.rawId)
+			end
+		elseif cur.context ~= nil and now >= cur.busyUntil then
+			pressN += 1
+			Input.fire("punch", "auto", now, "test" .. pressN)
+		end
+	else
+		local at = (tonumber(info.windupAt) or 0) + (ms or 300) / 1000
+		if st + lastDt / 2 >= at then
+			counterSeq = key
+			lastRelease = now
+			if cur.phase == "holding" and not cur.auto then
+				Input.release("auto", now, cur.rawId)
+			elseif cur.context ~= nil then
+				pressN += 1
+				local rawId = "test" .. pressN
+				Input.fire("punch", "auto", now, rawId)
+				Input.release("auto", now, rawId)
+			end
+		end
+	end
+	return true
+end
+
 local function autoRelease(now: number)
 	local mode = TestHooks.get("AutoRelease")
+	if mode == "redline" or mode == "react" then
+		if autoCounter(now, mode) then
+			return
+		end
+		mode = "perfect"
+	end
 	local legacy = false
 	if typeof(mode) ~= "string" then
 		local old = TestHooks.get("AutoTap")

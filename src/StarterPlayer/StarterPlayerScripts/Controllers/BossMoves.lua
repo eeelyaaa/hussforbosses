@@ -15,6 +15,11 @@
 --                                       keeps the loop it replaces sampling 1 -> 0 over Settings.CROSSFADE while the new one
 --                                       goes 0 -> 1. A loop("halfIdle") is a placed boss: it is registered for the pad extras,
 --                                       `notice` and `cheer` unless opts.pad == false.
+--   M5-F-4 (P3, fights that fight back): BossMoves.windup(model, seconds, opts?) plays the derived `windup` so its raised pose lands
+--                                       exactly `seconds` from now (the server's strikeAt); BossMoves.strike(model, opts?) is the blow
+--                                       from that pose (opts.last: the last heart's); play(model, "staggered") is the counter reaction;
+--                                       play(model, "unwind") lowers a held wind-up; BossMoves.setTint(model, color?, a?) the red tint.
+--                                       Moves/init.lua `resolve` derives windup / strike / strikeLast / unwind from each creature's attack.
 --   BossMoves.stop(model)               cut everything and put the model back at its exact rest pose.
 --   BossMoves.isPlaying(model, name?)   any move (or the named one) is running or holding.
 --   BossMoves.current(model)            -> base name, overlay name
@@ -573,7 +578,28 @@ local function startLoop(st, name, opts)
 	return true
 end
 
+-- M5-F-4 (P3): the fight-back moves. A running wind-up is continued, not restarted: an `attack` / `lastHeart` asked while the
+-- wind-up is held becomes the `strike` / `strikeLast` that leaves the raised pose (so Controllers/Fight's own onHeart play still
+-- reads right whichever event comes first), and one asked within FIGHT_STRIKE_S of a strike is dropped (one blow per hit). While
+-- a stagger plays, the client's own hit reactions do not cut it (the counter's beats land inside it).
+local FIGHT_STRIKE_S = 0.9
+local STAGGER_PROTECT_S = 0.45
+local REACTIONS = { hitGood = true, hitPerfect = true, hitBig = true }
+
 local function playState(st, name, opts)
+	if name == "attack" or name == "lastHeart" then
+		local cur = st.overlay
+		if cur and cur.name == "windup" then
+			name = if name == "attack" then "strike" else "strikeLast"
+		elseif st.fightStrikeUntil and os.clock() < st.fightStrikeUntil then
+			return true
+		end
+	elseif REACTIONS[name] then
+		local cur = st.overlay
+		if cur and cur.protectUntil and os.clock() < cur.protectUntil then
+			return true
+		end
+	end
 	local move = Moves.resolve(st.bodyType, st.creatureId, name)
 	if not move then
 		warn("BossMoves.play: no move " .. tostring(name))
@@ -593,6 +619,14 @@ local function playState(st, name, opts)
 	end
 	local r = newRunner(move, opts, now)
 	r.name = name
+	if move.reel then
+		r.protectUntil = now + STAGGER_PROTECT_S
+	end
+	if name == "strike" or name == "strikeLast" then
+		st.fightStrikeUntil = now + FIGHT_STRIKE_S
+	elseif name == "windup" then
+		st.fightStrikeUntil = nil
+	end
 	r.ambient = AMBIENT_OVERLAY[name] or false
 	st.overlay = r
 	if not r.ambient then
@@ -964,6 +998,51 @@ function BossMoves.play(model: Model, name: string, opts)
 		return false
 	end
 	return playState(st, name, opts)
+end
+
+-- M5-F-4: the boss winds up an attack that lands in `seconds` (the server's strikeAt minus now, 0.6 to 1.4 s). The raised pose is
+-- held and shaking at the strike, whatever the length (the move is played at speed = its length / seconds).
+function BossMoves.windup(model: Model, seconds: number, opts)
+	local st = stateOrDefer(model, function()
+		BossMoves.windup(model, seconds, opts)
+	end)
+	if not st then
+		return false
+	end
+	local move = Moves.resolve(st.bodyType, st.creatureId, "windup")
+	if not move then
+		return false
+	end
+	local o = opts and table.clone(opts) or {}
+	o.speed = move.length / math.max(seconds, 0.1)
+	return playState(st, "windup", o)
+end
+
+-- The blow, from the raised pose (opts.last: the last heart's, with the gloat); then opts.onDone. Same as play(model, "strike").
+function BossMoves.strike(model: Model, opts)
+	return BossMoves.play(model, if opts and opts.last then "strikeLast" else "strike", opts)
+end
+
+-- M5-F-4 red wind-up tint: the model's groups move toward `color` by `a` (0..1); nil or 0 puts them back. The colour is the caller's
+-- (BossFx takes it from the skin); the pre-tint colour is kept per part, so a Titan's own tint comes back too.
+function BossMoves.setTint(model: Model, color: Color3?, a: number?)
+	local st = states[model]
+	if not st then
+		return
+	end
+	local k = a or 0
+	for _, g in pairs(st.groups) do
+		local part = g.part
+		if color and k > 0.001 then
+			if not g.tintBase then
+				g.tintBase = part.Color
+			end
+			part.Color = g.tintBase:Lerp(color, math.min(k, 1))
+		elseif g.tintBase then
+			part.Color = g.tintBase
+			g.tintBase = nil
+		end
+	end
 end
 
 function BossMoves.stop(model: Model)

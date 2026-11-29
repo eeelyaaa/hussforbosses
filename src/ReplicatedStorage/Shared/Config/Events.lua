@@ -33,6 +33,11 @@ Events.RUSH = {
 	HIGHER_MIX_MULT = 5, -- that zone's higher-zone ZONE_MIX weights x5 (own zone pays for it)
 	TOP_TIER_MULT = 3, -- its ROLL_ODDS Legendary and Mythic x3 (Common pays)
 	TOP_TIERS = { 5, 6 },
+	-- M5 (m5-design 2.3, m5-economy.md section 9): the rushed zone runs ROLLING rolling roamers while the rush lasts (two
+	-- extra spawn at its start; at its end the extras finish their life and are not replaced), turning over every
+	-- STAGGER_S (M4's rate: about 16 rolls in the 3 minutes). Systems/Roam (M5-Z-2) reads both.
+	ROLLING = 4,
+	STAGGER_S = 15,
 }
 
 -- The announcement banner (D 6): one at a time, queued, 4 s each, top centre, never over the fight health bar.

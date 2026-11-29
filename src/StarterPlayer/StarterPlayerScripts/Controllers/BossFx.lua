@@ -10,6 +10,11 @@
 --                                       enrageRoar and defeat on "start", cheer on "start", walk on "step" (footfall dust, tier >= 4);
 --                                       tier 1 to 3 attack / lastHeart "impact": the pack's 3 or 4 strike cubes only;
 --                                       info.strike = the striking group (BossMoves.strikeGroup).
+--   M5-F-4 (P3, fights that fight back): hookFight() (called by start) listens to Controllers/FightEvents and, on the fought boss of ANY tier,
+--                                       plays BossMoves windup / staggered / strike and these: BossFx.fightWindup(model, secs) (red ground ring, the
+--                                       voxel "!", the red tint, the tier's charge burst), fightCounter(model) (yellow ring + burst at the boss),
+--                                       fightStrike(model, info) (red ring + burst on the avatar), fightEnd(model) (park all). One telegraph
+--                                       at a time, pooled; Config.BossFx.FIGHT. HFB_FxShow `<id>:fightWindup | fightCounter | fightHit | fightUnwind`.
 --   BossFx.setHealth(model, health, maxHealth)  Fight calls it on each beat: the first time health/max <= ENRAGE_AT -> enrage.
 --   BossFx.setFighting(model, on)       a fighting boss always has its place in the aura budget (on=false also ends the enrage).
 --   BossFx.add(model) / BossFx.remove(model)    track / untrack a boss model (discovery calls them; checks do too).
@@ -1269,6 +1274,363 @@ function BossFx.setHealth(model: Model, health: number, maxHealth: number)
 end
 
 -- Test hook: HFB_FxShow = "<creatureId>:<what>"
+-- fight-back dressing (M5-F-4, P3) ---------------------------------------------------------------------------
+-- The boss being fought winds up, is countered, or strikes: Controllers/FightEvents says so and hookFight() (below, started with this
+-- module) answers on the boss (BossMoves windup / staggered / strike) and with the effects here, for ANY tier (the bag boss too).
+-- One telegraph at a time, pooled: a red ground ring that pulses faster and stronger toward the strike, a voxel "!" (a bar and a dot,
+-- 2.5 studs: real parts, so it shrinks with distance), and the body tint (BossMoves.setTint). Held to the strike and cleared by
+-- the next event (countered, hit, moved, ended) or by HOLD_MAX_S after the strike time. The blow adds a red ring on the avatar's
+-- feet and a cube burst; the counter a yellow ring at the boss's feet and a burst. No Highlight, light, beam or soft sprite.
+local FIGHT = CFG.FIGHT
+local tg: any = nil -- the live telegraph: { model, t0, W, H, diam, ph, stopAt, nextTint }
+local tgParts: any = nil -- { ring, bar, dot, rings = { { part, live? } } }
+local BMmod: any = nil
+
+local function getBM()
+	if BMmod == nil then
+		local m = script.Parent:FindFirstChild("BossMoves")
+		local ok, r = pcall(require, m)
+		BMmod = if ok and type(r) == "table" then r else false
+	end
+	return BMmod or nil
+end
+
+local function skinColor(key: string, fallback: Color3): Color3
+	local c = Skin.get("Effects.feel." .. key)
+	return if typeof(c) == "Color3" then c else fallback
+end
+
+local function disc(name: string): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Size = Vector3.new(FIGHT.RING.THICK, 4, 4)
+	return p
+end
+
+local function buildTg()
+	if tgParts then
+		return tgParts
+	end
+	local bar = newPart(FIGHT.BANG.BAR, true)
+	bar.Name = "FightBang"
+	local dot = newPart(FIGHT.BANG.DOT, true)
+	dot.Name = "FightBangDot"
+	tgParts = { ring = disc("FightRing"), bar = bar, dot = dot, rings = {} }
+	for i = 1, FIGHT.RINGS do
+		table.insert(tgParts.rings, { part = disc("FightPulse" .. i), live = nil })
+	end
+	return tgParts
+end
+
+local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- a Cylinder's axis is X: turned up it is a flat disc
+
+local function localRoot(): (BasePart?, number)
+	local lp = Players.LocalPlayer
+	local ch = lp and lp.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local hum = ch:FindFirstChildOfClass("Humanoid")
+		return root, (if hum then hum.HipHeight else 2) + root.Size.Y / 2
+	end
+	return nil, 3
+end
+
+local function boxHeight(model: Model): number
+	local h = model:GetAttribute("H")
+	if type(h) == "number" and h > 0 then
+		return h
+	end
+	local rec = tracked[model]
+	return if rec then rec.H else 6
+end
+
+-- one cube + shock burst at `pos` (an attack set, the same pool as the impact effects; dropped when all are busy)
+local function burstAt(pos: Vector3, feet: Vector3, c1: Color3, c2: Color3, cubes: number, shock: number, star: number, radius: number)
+	if cubes + shock + star <= 0 then
+		return
+	end
+	local now = clock()
+	local set = acquireAttack(now)
+	if not set then
+		return
+	end
+	set.strike.Size = Vector3.one
+	set.strike.CFrame = CFrame.new(pos)
+	set.gB.Size = Vector3.new(0.4 * radius, 0.2, 0.4 * radius)
+	set.gB.CFrame = CFrame.new(feet)
+	local cm = ColorSequence.new(c1, c2)
+	set.cubes.Color, set.shock.Color = cm, cm
+	local tex = texture()
+	set.cubes.Texture, set.shock.Texture = tex, tex
+	local speed = radius / 0.3
+	set.shock.Speed = NumberRange.new(speed)
+	set.shock.Lifetime = NumberRange.new(0.3)
+	set.star.Color = ColorSequence.new(Skin.Tokens.colors.flashYellow)
+	set.star.Texture = Skin.get("Effects.star") or ""
+	set.star.Size = seq(kp(0, 2.5), kp(1, 0))
+	emit(set.cubes, cubes)
+	emit(set.shock, shock)
+	if star > 0 and (Skin.get("Effects.star") or "") ~= "" then
+		emit(set.star, star)
+	end
+	set.busyUntil = now + 0.8
+	BossFx.lastFightBurst = { cubes = cubes, shock = shock, star = star }
+end
+
+local function parkRings()
+	if tgParts then
+		for _, r in ipairs(tgParts.rings) do
+			r.live = nil
+			r.part.Parent = nil
+		end
+	end
+end
+
+-- an expanding ring on the ground: from -> to studs across over `life` s, fading from `alpha` to clear
+local function pulseRing(pos: Vector3, color: Color3, from: number, to: number, life: number, alpha: number)
+	local P = buildTg()
+	local slot
+	for _, r in ipairs(P.rings) do
+		if not r.live then
+			slot = r
+			break
+		end
+	end
+	if not slot then
+		return
+	end
+	slot.live = { t0 = clock(), life = life, from = from, to = to, alpha = alpha, pos = pos }
+	slot.part.Color = color
+	slot.part.Size = Vector3.new(FIGHT.RING.THICK, from, from)
+	slot.part.CFrame = CFrame.new(pos) * FLAT
+	slot.part.Transparency = alpha
+	slot.part.Parent = folder()
+end
+
+function BossFx.fightEnd(model: Model?)
+	local bm = getBM()
+	if tg then
+		if bm and tg.model.Parent then
+			bm.setTint(tg.model, nil, 0)
+		end
+		tg = nil
+	end
+	if tgParts then
+		tgParts.ring.Parent, tgParts.bar.Parent, tgParts.dot.Parent = nil, nil, nil
+	end
+end
+
+-- The boss winds up an attack that lands in `secs`. (The move itself is BossMoves.windup; hookFight calls both.)
+function BossFx.fightWindup(model: Model, secs: number)
+	if not model or not model.Parent then
+		return
+	end
+	BossFx.fightEnd(nil)
+	local P = buildTg()
+	local H = boxHeight(model)
+	local diam = math.max(FIGHT.RING.MIN_D, FIGHT.RING.DIAMETER_H * H)
+	local ringR = model:GetAttribute("RingRadius")
+	if type(ringR) == "number" and ringR > 0 then
+		diam = math.max(3, math.min(diam, 2 * ringR))
+	end
+	local now = clock()
+	secs = math.max(secs, FIGHT.MIN_WINDUP_S)
+	tg = { model = model, t0 = now, W = secs, H = H, diam = diam, ph = 0, stopAt = now + secs + FIGHT.HOLD_MAX_S, nextTint = 0 }
+	P.ring.Color = skinColor("hit", Skin.Tokens.colors.white)
+	P.bar.Color, P.dot.Color = P.ring.Color, P.ring.Color
+	P.ring.Parent, P.bar.Parent, P.dot.Parent = folder(), folder(), folder()
+	local rec = tracked[model]
+	if rec and rec.tier >= CFG.ATTACK_MIN_TIER then
+		BossFx.notify(model, "attack", "windup", nil) -- the tier's charge burst, once
+	end
+end
+
+local function stepFight(now: number, dt: number)
+	if tg then
+		local model = tg.model
+		if not model.Parent or now > tg.stopAt then
+			BossFx.fightEnd(model)
+		else
+			local P = tgParts
+			local R, B = FIGHT.RING, FIGHT.BANG
+			local prog = clamp((now - tg.t0) / tg.W, 0, 1)
+			local held = now > tg.t0 + tg.W
+			local hz = (R.HZ[1] + (R.HZ[2] - R.HZ[1]) * prog) * (if held then R.HELD_HZ_MULT else 1)
+			tg.ph += dt * hz * math.pi * 2
+			local pulse = 0.5 + 0.5 * math.sin(tg.ph)
+			local piv = model:GetPivot().Position
+			local d = tg.diam * (R.GROW[1] + (R.GROW[2] - R.GROW[1]) * prog)
+			P.ring.Size = Vector3.new(R.THICK, d, d)
+			P.ring.CFrame = CFrame.new(piv.X, piv.Y + 0.15, piv.Z) * FLAT
+			P.ring.Transparency = clamp(R.ALPHA[1] + (R.ALPHA[2] - R.ALPHA[1]) * prog - 0.15 * pulse, 0, 1)
+			local k = 1 + B.PULSE * pulse
+			P.bar.Size, P.dot.Size = B.BAR * k, B.DOT * k
+			local y0 = piv.Y + tg.H + B.LIFT + B.BOB * pulse
+			P.dot.CFrame = CFrame.new(piv.X, y0 + P.dot.Size.Y / 2, piv.Z)
+			P.bar.CFrame = CFrame.new(piv.X, y0 + P.dot.Size.Y + B.GAP + P.bar.Size.Y / 2, piv.Z)
+			if now >= tg.nextTint then
+				tg.nextTint = now + 1 / FIGHT.TINT.HZ
+				local bm = getBM()
+				if bm then
+					local a = FIGHT.TINT.START + (FIGHT.TINT.MAX - FIGHT.TINT.START) * prog
+					bm.setTint(model, skinColor("hit", Skin.Tokens.colors.white), a * (0.75 + 0.25 * pulse))
+				end
+			end
+		end
+	end
+	if tgParts then
+		for _, r in ipairs(tgParts.rings) do
+			local l = r.live
+			if l then
+				local a = (now - l.t0) / l.life
+				if a >= 1 then
+					r.live = nil
+					r.part.Parent = nil
+				else
+					local d = l.from + (l.to - l.from) * a
+					r.part.Size = Vector3.new(FIGHT.RING.THICK, d, d)
+					r.part.Transparency = l.alpha + (1 - l.alpha) * a
+				end
+			end
+		end
+	end
+end
+
+-- The counter: the boss reels (BossMoves staggered is played by hookFight): a yellow ring at its feet, a burst at its chest.
+function BossFx.fightCounter(model: Model)
+	BossFx.fightEnd(model)
+	if not model or not model.Parent then
+		return
+	end
+	local C, H = FIGHT.COUNTER, boxHeight(model)
+	local piv = model:GetPivot().Position
+	local yellow = Skin.Tokens.colors.flashYellow
+	pulseRing(Vector3.new(piv.X, piv.Y + 0.15, piv.Z), yellow, 0.6 * H, C.RING_TO_H * H, C.RING_S, C.RING_ALPHA)
+	burstAt(piv + Vector3.new(0, 0.55 * H, 0), piv + Vector3.new(0, 0.15, 0), yellow, Skin.Tokens.colors.white, C.CUBES[level] or 0, C.SHOCK[level] or 0, C.STAR, 0.5 * H)
+end
+
+-- The blow lands on the avatar: a red ring on the ground at its feet and a cube burst at its chest. Falls back to the boss's own
+-- striking group when there is no avatar.
+function BossFx.fightStrike(model: Model, info)
+	BossFx.fightEnd(model)
+	local Hh = FIGHT.HIT
+	local root, hip = localRoot()
+	local red = skinColor("hit", Skin.Tokens.colors.white)
+	local chest, feet
+	if root then
+		chest = root.Position
+		feet = root.Position - Vector3.new(0, hip - 0.1, 0)
+	elseif model and model.Parent then
+		local g = model:FindFirstChild((info and info.strike) or "FistR", true)
+		chest = if g and g:IsA("BasePart") then g.Position else model:GetPivot().Position + Vector3.new(0, 2, 0)
+		feet = Vector3.new(chest.X, model:GetPivot().Position.Y + 0.15, chest.Z)
+	else
+		return
+	end
+	pulseRing(feet, red, Hh.RING_FROM, Hh.RING_TO, Hh.RING_S, Hh.RING_ALPHA)
+	burstAt(chest, feet, red, Skin.Tokens.colors.white, Hh.CUBES[level] or 0, Hh.SHOCK[level] or 0, 0, 3)
+end
+
+-- FightEvents -> the boss and these effects. One place; every handler is protected so an error here never stops a fight.
+local fightOff = {}
+local fightHooked = false
+local function safe(name: string, fn)
+	return function(info)
+		local ok, err = pcall(fn, info)
+		if not ok then
+			warn(("[HFB] BossFx fight %s: %s"):format(name, tostring(err)))
+		end
+	end
+end
+
+local function hookFight()
+	if fightHooked then
+		return
+	end
+	local fm = script.Parent:FindFirstChild("FightEvents")
+	if not fm then
+		return
+	end
+	local okF, FE = pcall(require, fm)
+	if not okF or type(FE) ~= "table" or type(FE.on) ~= "function" then
+		return
+	end
+	fightHooked = true
+	local function boss(info): Model?
+		local b = info and info.boss
+		return if typeof(b) == "Instance" and b:IsA("Model") and b.Parent then b else nil
+	end
+	table.insert(fightOff, FE.on("windup", safe("windup", function(info)
+		local b = boss(info)
+		local bm = getBM()
+		if not b then
+			return
+		end
+		local secs = math.max(FE.untilStrike(info), FIGHT.MIN_WINDUP_S)
+		if bm then
+			bm.windup(b, secs)
+		end
+		BossFx.fightWindup(b, secs)
+	end)))
+	table.insert(fightOff, FE.on("countered", safe("countered", function(info)
+		local b = boss(info)
+		local bm = getBM()
+		if not b then
+			BossFx.fightEnd(nil)
+			return
+		end
+		BossFx.fightEnd(b) -- the tint is off before the stagger's white flash saves the colours
+		if bm then
+			bm.play(b, "staggered")
+		end
+		BossFx.fightCounter(b)
+	end)))
+	table.insert(fightOff, FE.on("hit", safe("hit", function(info)
+		local b = boss(info)
+		local bm = getBM()
+		if not b then
+			BossFx.fightEnd(nil)
+			return
+		end
+		BossFx.fightEnd(b)
+		local landed = false
+		local function land()
+			if not landed then
+				landed = true
+				BossFx.fightStrike(b, { strike = if bm then bm.strikeGroup(b, if info.last then "lastHeart" else "attack") else nil })
+			end
+		end
+		local name = if info.last then "strikeLast" else "strike"
+		if bm and bm.isPlaying(b, name) then
+			-- Controllers/Fight already asked for `attack` on the held wind-up (BossMoves played it as this strike): do not restart it,
+			-- land the ring at its impact frame (0.06 s in)
+			task.delay(0.06, land)
+		elseif bm then
+			bm.strike(b, { last = info.last == true, onImpact = land, onDone = function()
+				if info.last and b.Parent then
+					bm.loop(b, "idle")
+				end
+			end })
+		end
+		task.delay(0.2, land) -- no impact frame (the boss is not drawn whole yet): the ring and burst still land
+	end)))
+	local function clear(info)
+		local b = boss(info)
+		local bm = getBM()
+		BossFx.fightEnd(b)
+		if b and bm and bm.isPlaying(b, "windup") then
+			bm.play(b, "unwind")
+		end
+	end
+	table.insert(fightOff, FE.on("moved", safe("moved", clear)))
+	table.insert(fightOff, FE.on("ended", safe("ended", clear)))
+end
+BossFx.hookFight = hookFight
+
 local function show(value)
 	if type(value) ~= "string" then
 		return
@@ -1300,6 +1662,43 @@ local function show(value)
 	elseif what == "lastHeart" then
 		playEffect(best, "windup")
 		best.lastHeartAt = clock() + 0.2
+	elseif what == "fightWindup" or what == "fightCounter" or what == "fightHit" or what == "fightUnwind" then
+		-- M5-F-4: the fight-back pieces on the nearest <id>, without a fight: windup 1.0 s then held; counter (stagger + burst); hit
+		-- (a 0.8 s wind-up, then the blow and the ring on the avatar); unwind (lowers a held wind-up and clears the telegraph)
+		local bm = getBM()
+		local m = best.model
+		if what == "fightWindup" then
+			if bm then
+				bm.windup(m, 1.0)
+			end
+			BossFx.fightWindup(m, 1.0)
+		elseif what == "fightCounter" then
+			BossFx.fightEnd(m)
+			if bm then
+				bm.play(m, "staggered")
+			end
+			BossFx.fightCounter(m)
+		elseif what == "fightHit" then
+			if bm then
+				bm.windup(m, 0.8)
+			end
+			BossFx.fightWindup(m, 0.8)
+			task.delay(0.85, function()
+				if m.Parent then
+					BossFx.fightEnd(m)
+					if bm then
+						bm.strike(m, { onImpact = function()
+							BossFx.fightStrike(m, { strike = bm.strikeGroup(m, "attack") })
+						end })
+					end
+				end
+			end)
+		else
+			BossFx.fightEnd(m)
+			if bm and bm.isPlaying(m, "windup") then
+				bm.play(m, "unwind")
+			end
+		end
 	elseif what == "enrage" then
 		best.enraged = false
 		enrage(best)
@@ -1350,6 +1749,7 @@ function BossFx.step(dt: number)
 		end
 	end
 	parkSmall(now)
+	stepFight(now, dt)
 	beamStep(now)
 	if pendingArrive then
 		if now - pendingArrive.t > TITAN.ARRIVE.window then
@@ -1454,6 +1854,21 @@ end
 
 -- Destroys everything this module made (checks, and a clean shutdown).
 function BossFx.destroy()
+	BossFx.fightEnd(nil)
+	for _, off in ipairs(fightOff) do
+		off()
+	end
+	table.clear(fightOff)
+	fightHooked = false
+	if tgParts then
+		tgParts.ring:Destroy()
+		tgParts.bar:Destroy()
+		tgParts.dot:Destroy()
+		for _, r in ipairs(tgParts.rings) do
+			r.part:Destroy()
+		end
+		tgParts = nil
+	end
 	for model in pairs(tracked) do
 		remove(model)
 	end
@@ -1538,6 +1953,7 @@ function BossFx.start()
 	started = true
 	discover()
 	hookMoves()
+	hookFight()
 	table.insert(conns, CollectionService:GetInstanceAddedSignal("HFB_Boss"):Connect(function(m)
 		if m:IsA("Model") then
 			-- the model may arrive without its attributes' children; the attribute is on the Model itself
@@ -1552,6 +1968,9 @@ function BossFx.start()
 			discover()
 			if not bmConnected then
 				hookMoves()
+			end
+			if not fightHooked then
+				hookFight()
 			end
 			if RunService:IsStudio() and now - lastReportAt >= 1 then
 				lastReportAt = now

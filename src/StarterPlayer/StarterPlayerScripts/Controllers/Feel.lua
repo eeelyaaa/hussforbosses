@@ -1140,11 +1140,12 @@ function Feel.play(name: string, info: any?)
 	if name == "bagHit" or name == "bagHitBig" then
 		fired.bag = bagHit(info.n or 1)
 	end
+	local heard = row.alias or name -- M5-F-4: the row `hit` is heard as playerHit, `windupStart` as bossWindup
 	for _, fn in ipairs(listeners) do
-		task.spawn(fn, name, info)
+		task.spawn(fn, heard, info)
 	end
 	if ctx and ctx.Audio and type(rawget(ctx.Audio, "feel")) == "function" then -- M4's hook, when it exists
-		pcall(ctx.Audio.feel, name, info)
+		pcall(ctx.Audio.feel, heard, info)
 	end
 	return fired
 end
@@ -1402,13 +1403,15 @@ local function bossPos(boss: Model?): Vector3?
 end
 
 local pendingHeart: any = nil -- { p, boss, deadline }
+local lastImpact: any = { boss = nil, t = 0 } -- M5-F-4: the last blow of the fight boss that found no Fight.Heart waiting
+local BLOWS = { attack = true, lastHeart = true, strike = true, strikeLast = true }
 local function heartLanded(p, boss)
 	pendingHeart = nil
 	local from = bossPos(boss)
 	if p.last then
 		Feel.play("lastHeart", { from = from, boss = boss })
 	else
-		Feel.play("playerHit", { from = from, boss = boss })
+		Feel.play("hit", { from = from, boss = boss }) -- M5-F-4: the getting-hit set with the flinch; listeners hear it as playerHit
 		if typeof(p.hearts) == "number" and p.hearts == 1 then
 			local row = F.EVENTS.lastHeart.pulse
 			Feel.heartbeat(true, row.color, row.alpha, row.period)
@@ -1451,6 +1454,7 @@ end
 
 local function wire()
 	local Hold, BurstClock = ctx.Hold, ctx.BurstClock
+	local hasHub = ctx.FightEvents ~= nil and type(rawget(ctx.FightEvents, "on")) == "function"
 	if Hold and type(Hold.onEvent) == "function" then
 		table.insert(S.conns, Hold.onEvent(function(kind, d)
 			if kind ~= "released" or typeof(d) ~= "table" then
@@ -1494,6 +1498,13 @@ local function wire()
 			return
 		end
 		local boss = fightBoss()
+		-- M5-F-4: the strike is drawn when the hit event arrives, so the server's Heart can come after its impact frame: land at once
+		-- (it came within HEART_AFTER_IMPACT_S of the impact on this boss), instead of waiting for an impact that has gone
+		if boss and lastImpact.boss == boss and os.clock() - lastImpact.t < F.HEART_AFTER_IMPACT_S then
+			lastImpact.boss = nil
+			heartLanded(p, boss)
+			return
+		end
 		pendingHeart = { p = p, boss = boss, deadline = os.clock() + F.HEART_IMPACT_WAIT_S }
 		local mine = pendingHeart
 		task.delay(F.HEART_IMPACT_FALLBACK_S, function()
@@ -1527,13 +1538,35 @@ local function wire()
 			if boss == nil or boss ~= fightBoss() then
 				return
 			end
-			if phase == "windup" and (moveName == "attack" or moveName == "lastHeart") then
+			-- M5-F-4: with FightEvents the wind-up is announced by the hub (windupStart below); this old path stays for a build without it
+			if phase == "windup" and (moveName == "attack" or moveName == "lastHeart") and not hasHub then
 				Feel.play("bossWindup", { boss = boss, from = bossPos(boss) })
-			elseif phase == "impact" and pendingHeart and pendingHeart.boss == boss then
-				heartLanded(pendingHeart.p, boss)
+			elseif phase == "impact" and BLOWS[moveName] then
+				if pendingHeart and pendingHeart.boss == boss then
+					heartLanded(pendingHeart.p, boss)
+				else
+					lastImpact.boss, lastImpact.t = boss, os.clock()
+				end
 			end
 		end)
 		table.insert(S.conns, c)
+	end
+	-- M5-F-4 (P3): the fight-back hub. The wind-up warning, the counter's big hit, and the strike's getting-hit set (the strike itself
+	-- is landed by the boss's own `strike` impact frame above, with the server's Fight.Heart).
+	if hasHub then
+		local FE = ctx.FightEvents
+		local function bossOf(info)
+			local b = info and info.boss
+			return if typeof(b) == "Instance" and b.Parent then b else fightBoss()
+		end
+		table.insert(S.conns, { Disconnect = FE.on("windup", function(info)
+			local b = bossOf(info)
+			Feel.play("windupStart", { boss = b, from = bossPos(b) })
+		end) })
+		table.insert(S.conns, { Disconnect = FE.on("countered", function(info)
+			local b = bossOf(info)
+			Feel.play("counter", { boss = b, at = bossPos(b), from = bossPos(b), damage = info and info.damage })
+		end) })
 	end
 	local carryState = "none"
 	netOn("Carry", "State", function(p)

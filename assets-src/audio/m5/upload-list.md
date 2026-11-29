@@ -24,3 +24,9 @@ Every other take (`_2`, `_3` ...), body types 3 to 7 (`windup_b3..7`, `impact_b3
 
 ## Records
 After each upload: file -> asset id in `verification/m5-uploads.md` and `team/assets.md` (source: earshot render, ours, no third-party licence; uploader: the manager's group).
+
+## After wiring (M5-S-2, 2026-11-28): order check and where the ids go
+- The order above stands: M5-1 is exactly the 20 keys the fight-back, bag boss, reveal, rebirth, tutorial and zone card need (the 11 preloaded fight keys are all in it), so tier M5-1 alone makes the fights sound right; M5-2 and M5-3 only add.
+- Ids go into `src/ReplicatedStorage/Skins/brickbrawl/Sounds.lua`, table **`m5`** (not `m4`), `ids = { take1, take2, ... }` in `<key>_<n>` order. A take not uploaded yet stays `0` (the controller skips it and rotates the wired ones), so M5-1 can be pasted alone and `*_2` / `*_3` added later. `Skins/stub/Sounds.lua` stays 0.
+- Config for every key is already in `Config/Audio.lua` (`KEYS_M5`, `WINDUP`, `DUCK`); nothing else to edit after the paste. `python tools/check_assets.py` wants each pasted id in `team/assets.md`.
+- Re-run `checks/AudioM5.lua` (fake ids, expected 0 FAIL) and `checks/Assets.lua` (every id loads and belongs to the group) after the paste.

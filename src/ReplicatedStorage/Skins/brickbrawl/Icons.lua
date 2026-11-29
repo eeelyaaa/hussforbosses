@@ -82,11 +82,22 @@ return {
 	pet_vault = 98768165853388,
 	-- M3-36 new icons (assets-src/icons/<key>.png, accepted 2026-11-28; 0 = not uploaded yet: a HUD slot then shows its label only,
 	-- a row its plain stud tile). UI look pass keys; the uploader replaces each 0 and records it in team/assets.md.
-	pets = 93904547849772,
+	pets = 77162024803312,
 	focus = 123560501292743,
 	vault = 80648637544233,
 	mult = 84177955170396,
 	event = 95597180108642,
 	titan = 139440713509599,
 	rareRush = 72822956508440,
+	-- M5 I-1 / A-2 (assets-src/icons/m5/<key>.png, made 2026-11-28, NOT uploaded: id 0 until the uploader replaces it; Kit.Icon then falls
+	-- back to Config.UiFun.ICON_FALLBACK or the plain stand-in square). crown: the MAX tag; chestClosed / chestOpen: the daily claim;
+	-- rewards: the Rewards gift; group, invite: the two Rewards cards; counter: the COUNTER! burst; bossBag: the bag boss.
+	crown = 77818183561978,
+	chestClosed = 121132976532787,
+	chestOpen = 101414578839845,
+	rewards = 127656041440349,
+	group = 102489994496127,
+	invite = 92923869931160,
+	counter = 120468093364434,
+	bossBag = 100177052578868,
 }

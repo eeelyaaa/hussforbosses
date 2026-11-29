@@ -33,7 +33,11 @@ local function info(l)
 	say("INFO " .. l)
 end
 
-local LANE_X, GATE_FIRST, GATE_STEP = 206, 236, 120
+-- M5-Z-3: the lane and the gates come from Config.Zones (gate n at GATE_FIRST + GATE_STEP (n - 1): 236 + 120 n on the M4 layout,
+-- 236 + 200 n on the M5 one), never typed. The walk legs are fractions of the live roam area.
+local ZoneCfg = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")).Zones
+local LANE_X = ZoneCfg.LANE.origin.X
+local GATE_FIRST, GATE_STEP = ZoneCfg.ROAM.FALLBACK_AREA.GATE_FIRST, ZoneCfg.ROAM.FALLBACK_AREA.GATE_STEP
 
 local function fxFolder()
 	return workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
@@ -63,7 +67,10 @@ local function walk(root: BasePart, hum: Humanoid, zone: number, secs: number, s
 	root.CFrame = CFrame.new(LANE_X, 4, z0 + 12)
 	task.wait(2.5) -- the roamers of the room get drawn (one create a frame)
 	local t0 = os.clock()
-	local legs = { Vector3.new(LANE_X - 14, 3, z0 + 70), Vector3.new(LANE_X + 14, 3, z0 + 30), Vector3.new(LANE_X, 3, z0 + 95), Vector3.new(LANE_X - 10, 3, z0 + 15) }
+	local R = ZoneCfg.REGION
+	local span, side = R.ROAM_ALONG_MAX - R.ROAM_ALONG_MIN, R.ROAM_HALF_WIDTH * 0.4
+	local function along(f) return z0 + R.ROAM_ALONG_MIN + span * f end
+	local legs = { Vector3.new(LANE_X - side, 3, along(0.35)), Vector3.new(LANE_X + side, 3, along(0.15)), Vector3.new(LANE_X, 3, along(0.8)), Vector3.new(LANE_X - side * 0.7, 3, along(0.02)) }
 	local i = 0
 	local conn = RunService.RenderStepped:Connect(function()
 		sample(os.clock() - t0)

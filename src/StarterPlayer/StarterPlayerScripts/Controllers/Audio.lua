@@ -26,6 +26,11 @@
 -- Subscribed from here (nothing edits the others): Feel.onEvent, BossMoves.onMove, BurstClock.onBeat, Fight.State / Heart, Bag.State,
 -- Profile.Changed, Events.Announce, Offline.Result, Shop.Grant / SpinResult, Upgrades.State, Carry.State, Kit.onSound,
 -- ZoneLighting.onZone, Settings.onChange. Ids come only through Shared/Skin (Skin.Sounds, Skin.assetUrl).
+-- M5 (M5-S-2, team/requirements/m5-sound-map.md, 32 more keys in Skin.Sounds.m5 / Config.Audio.KEYS_M5, same play path; id 0 = silent):
+--   FightEvents windup / countered / hit / moved / ended (the wind-up riser meets strikeAt: Audio.windupPlan; counter sting + stagger; strike hit +
+--   heart_break / heart_last), BossMoves for another player's wind-up and stagger (3D), the bag boss's thump and defeat, Kit kinds tab / tick / pop /
+--   badge / celebrate / reveal / chest_shake / chest_open / stamp / rebirth / zone_card / tut_step / tut_done, Zones.Entered, Rewards.Result,
+--   Boosts.State. Audio.play opts.from = start TimePosition. AudioM5 (studio/checks/AudioM5.lua) is the check.
 -- Test seam: when the ReportBeats hook is on, each finished burst sends a Profile.TestReport "audio" (below).
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,7 +63,7 @@ Audio.requested = {} :: { [string]: number }
 Audio.dropped = {} :: { [string]: number } -- all voices busy, or outranked in the group
 Audio.silent = {} :: { [string]: number } -- asked for, not wired (id 0): nothing played, nothing made
 Audio.targets = {} :: { [string]: number } -- group volume targets (checks read these, not the tween)
-Audio.log = {} :: { { key: string, take: number, speed: number, volume: number, space: string, at: number } } -- ring of 120
+Audio.log = {} :: { { key: string, take: number, speed: number, volume: number, space: string, at: number, from: number? } } -- ring of 120
 Audio.dead = {} :: { [string]: boolean } -- content ids a preload reported failed
 Audio.loaded = false
 
@@ -67,6 +72,7 @@ type Handle = { sound: Sound, gen: number, base: number }
 local Sounds: any = Skin.Sounds
 local volumes: any = Sounds.volumes
 local M4: any = Sounds.m4 or {}
+local M5: any = Sounds.m5 or {} -- M5-S-2: the 32 M5 keys (Skins Sounds.m5), same row shape; looked up after M4
 local dry = false -- _setup: nothing is really played; voices stay busy for their length on os.clock
 local clock: () -> number = os.clock
 local rng = Random.new()
@@ -222,7 +228,7 @@ local function wiredTakes(key: string): { { take: number, id: number } }
 		return r
 	end
 	local out = {}
-	local row = M4[key]
+	local row = M4[key] or M5[key]
 	if type(row) == "table" and type(row.ids) == "table" then
 		for i, id in ipairs(row.ids) do
 			if type(id) == "number" and id > 0 and not Audio.dead[Skin.assetUrl(id) :: string] then
@@ -306,8 +312,8 @@ local function ensurePool(key: string): any
 	if #takes == 0 then
 		return nil
 	end
-	local row = M4[key]
-	local cfg = CFG.KEYS[key] or { max = 1, len = 0.5 }
+	local row = M4[key] or M5[key]
+	local cfg = CFG.KEYS[key] or CFG.KEYS_M5[key] or { max = 1, len = 0.5 }
 	buildGroups()
 	local g = Audio.groups[row.group] or Audio.groups.Gameplay
 	pool = { key = key, voices = {}, group = g, cfg = cfg, row = row }
@@ -495,7 +501,8 @@ function Audio.play(key: string, opts: any?): Sound?
 		voice.in3D = false
 	end
 	local len = if s.TimeLength > 0 then s.TimeLength else cfg.len
-	voice.busyUntil = now + len / speed + 0.01
+	local from = math.clamp(tonumber(opts.from) or 0, 0, math.max(0, len - 0.02)) -- M5: start inside the file (a riser that must end at the strike)
+	voice.busyUntil = now + (len - from) / speed + 0.01
 	lastTake[rk] = voice.take
 	if cap then
 		local rec = { voice = voice, prio = cfg.prio, busyUntil = voice.busyUntil }
@@ -505,12 +512,12 @@ function Audio.play(key: string, opts: any?): Sound?
 		lastResultAt = now
 	end
 	if not isDry() then
-		s.TimePosition = 0
+		s.TimePosition = from
 		s:Play()
 	end
 	Audio.counts[key] = (Audio.counts[key] or 0) + 1
 	Audio.resolved[rk] = (Audio.resolved[rk] or 0) + 1
-	table.insert(Audio.log, { key = rk, take = voice.take, speed = speed, volume = volume, space = if space3D then "3D" else "2D", at = now })
+	table.insert(Audio.log, { key = rk, take = voice.take, speed = speed, volume = volume, space = if space3D then "3D" else "2D", at = now, from = from })
 	if #Audio.log > 120 then
 		table.remove(Audio.log, 1)
 	end
@@ -791,6 +798,17 @@ local function bagThud(ev: any)
 	end
 end
 
+-- M5 (S-2): the own fight's creature (Fight.State started .. end), whether a FightEvents attack has been seen in it, and the wind-up cue key.
+local fightCid: string? = nil
+local fightAttackSeen = false
+local function windupKeyFor(bt: number, cid: string?): string
+	local W = CFG.WINDUP
+	if cid ~= nil and cid == W.bagBossCreature then
+		return W.bagBoss
+	end
+	return W.byBodyType[bt] or "windup_swing"
+end
+
 local function anyHitWired(): boolean
 	return isWired("hit_small") or isWired("hit_medium") or isWired("hit_large")
 end
@@ -798,6 +816,16 @@ end
 -- A landed punch in a fight, at the beat (the avatar's contact frame): the body-hit set, size by the release grade; the M1 thud
 -- until the set is uploaded.
 local function fightHit(ev: any)
+	-- M5: the punching-bag boss is leather: its own thump (3 takes) instead of the body-hit set, once its file is wired
+	if fightCid ~= nil and fightCid == CFG.WINDUP.bagBossCreature and isWired("bagboss_thud") then
+		if Audio.play("bagboss_thud", { own = true }) then
+			Audio.stats.thuds += 1
+		end
+		if ev.n == 3 and ev.grade == "three" then
+			Audio.play("brick_thump", { own = true })
+		end
+		return
+	end
 	if not anyHitWired() then
 		thud(ev.grade == "three" or ev.grade == "perfect")
 		return
@@ -956,7 +984,11 @@ handlers.feel.bossHitPerfect = function(info)
 	bossVoice(info and info.boss, nil, "grunt", 0.88, 3)
 end
 handlers.feel.playerHit = function(_info)
-	Audio.play("heart_lost", { own = true })
+	-- M5: in a fight-back fight the strike's FightEvents 'hit' plays the heart sound (heart_break / heart_last, once the files are wired); the
+	-- M4 heart_lost stays for every other loss (and until those files are uploaded)
+	if not (fightAttackSeen and (isWired("heart_break") or isWired("heart_last"))) then
+		Audio.play("heart_lost", { own = true })
+	end
 	if fightHearts.hearts == 1 then
 		startHeartbeat() -- one heart left: lub-dub until the fight ends
 	end
@@ -976,9 +1008,13 @@ handlers.feel.bossDefeated = function(info)
 	local cid = info and info.creatureId
 	bossVoice(boss, cid, "defeat")
 	local D = CFG.DEFEAT
-	task.delay(D.hit, function()
-		Audio.play("hit_large", { own = true })
-	end)
+	if cid ~= nil and cid == CFG.WINDUP.bagBossCreature and isWired("bagboss_defeat") then
+		Audio.play("bagboss_defeat", { own = true }) -- M5: the chain snaps, the bag thuds down (its own thud replaces the hit_large)
+	else
+		task.delay(D.hit, function()
+			Audio.play("hit_large", { own = true })
+		end)
+	end
 	task.delay(D.sting, function()
 		Audio.play("boss_defeat", { own = true })
 	end)
@@ -1048,6 +1084,15 @@ local function attackCue(model: Model, kind: string, moveName: string, phase: st
 		end
 	end
 	Audio.play(kind .. "_b" .. bt, { speed = speed, db = db, pos = pos, own = own })
+	if kind == "windup" and not own then
+		-- M5: a boss winding up at another player: the body type's cue, 3D at the boss, from its start at x1 (the strike time is not known here)
+		-- (asked for only when wired: an unwired key stays out of the M4 request counts)
+		local cidM = model:GetAttribute("CreatureId")
+		local wk = windupKeyFor(bt, if type(cidM) == "string" then cidM else nil)
+		if isWired(wk) then
+			Audio.play(wk, { speed = if tier >= CFG.WINDUP.slowTier then CFG.WINDUP.slow else 1, pos = pos })
+		end
+	end
 	if kind == "impact" and phase == "impact" then
 		local cid = model:GetAttribute("CreatureId")
 		local okM, Moves = pcall(require, Shared:WaitForChild("Moves"))
@@ -1110,6 +1155,14 @@ function Audio.onMove(model: any, moveName: string, phase: string)
 			end
 			attackCue(model, "impact", moveName, phase)
 		end
+	elseif moveName == "staggered" and phase == "start" then
+		-- M5 (F-4's staggered move): another player's counter; the own fight's stagger comes with the counter sting (FightEvents 'countered')
+		if not ownBoss(model) and isWired("stagger") then
+			local pos = bossPoint(model)
+			if pos then
+				Audio.play("stagger", { pos = pos })
+			end
+		end
 	elseif moveName == "enrageRoar" and phase == "start" then
 		local _, tier = bossFacts(model)
 		if tier >= 4 then
@@ -1137,6 +1190,8 @@ handlers.net["Fight.State"] = function(p)
 		return
 	end
 	if p.state == "started" then
+		fightCid = if typeof(p.creatureId) == "string" then p.creatureId else nil
+		fightAttackSeen = false
 		fightHearts.hearts = if typeof(p.hearts) == "number" then p.hearts else 0
 		stopHeartbeat()
 		Audio.duck("fight", CFG.DUCK.fight[1], 600) -- released by the fight's end; 600 s is only a failsafe
@@ -1144,6 +1199,7 @@ handlers.net["Fight.State"] = function(p)
 		bossVoice(nil, p.creatureId, "call")
 		-- the boss it is in: the model is drawn by the time the call matters; the voice is 2D (own fight)
 	elseif p.state == "loss" or p.state == "run" then
+		fightCid = nil
 		stopHeartbeat()
 		Audio.release("fight")
 		local wait = math.max(0, lastHeartImpactAt + CFG.LAST_HEART_IMPACT.lossAfter - clock())
@@ -1155,6 +1211,7 @@ handlers.net["Fight.State"] = function(p)
 			Audio.play("fight_lost", { own = true })
 		end
 	elseif p.state == "win" then
+		fightCid = nil
 		stopHeartbeat()
 		Audio.release("fight")
 	end
@@ -1354,8 +1411,234 @@ handlers.net["Upgrades.State"] = function(p)
 	lastAffordable = aff
 end
 
+-- ================================================================================================ M5 (S-2, m5-sound-map.md)
+-- The fight-back (Controllers/FightEvents: windup, countered, hit, moved, ended), the Kit's fun-layer kinds, the reward / zone / boost / tutorial
+-- remotes. Every handler is guarded (a module or remote that is not there yet only means that source stays silent) and plays through Audio.play, so
+-- an M5 key with id 0 is silent. Wave-2 systems (Rewards, Tutorial, zone card, alerts) are wired to their contract signals.
+local gates: { [string]: number } = {}
+-- true when `name` has not fired within `gap` seconds (and stamps it)
+local function gate(name: string, gap: number): boolean
+	local now = clock()
+	if now - (gates[name] or -1e9) < gap then
+		return false
+	end
+	gates[name] = now
+	return true
+end
+local stackLog: { number } = {}
+-- the fun layer: never more than STACK.n sounds inside STACK.window (m5-fun-ui section 5)
+local function stackOk(): boolean
+	local now = clock()
+	local S = CFG.STACK
+	for i = #stackLog, 1, -1 do
+		if now - stackLog[i] >= S.window then
+			table.remove(stackLog, i)
+		end
+	end
+	if #stackLog >= S.n then
+		return false
+	end
+	table.insert(stackLog, now)
+	return true
+end
+local function tutorialActive(): boolean
+	local T = ctl("Tutorial")
+	return T ~= nil and type(T.active) == "function" and T.active() == true
+end
+
+-- The wind-up plan for one key (pure; checks read it): speed, start TimePosition and start delay so a riser ends at strikeAt.
+-- windupS = the attack's wind-up length, rem = seconds left to strikeAt now (<= windupS), tier = the boss's tier.
+function Audio.windupPlan(key: string, windupS: number, rem: number, tier: number): (number, number, number)
+	local W = CFG.WINDUP
+	local slow = if tier >= W.slowTier then W.slow else 1
+	if W.align[key] ~= "end" then
+		return slow, 0, 0
+	end
+	local len = (CFG.KEYS_M5[key] or { len = 1 }).len
+	local speed = math.clamp(len / math.max(windupS, 0.05), W.speedMin, W.speedMax) * slow
+	local from = math.max(0, len - rem * speed)
+	local delay = math.max(0, rem - (len - from) / speed)
+	return speed, from, delay
+end
+
+local windupToken = 0
+local windupSound: Sound? = nil
+local windupEndsAt = -1e9
+local function stopWindup()
+	windupToken += 1
+	local s = windupSound
+	windupSound = nil
+	if s and clock() < windupEndsAt and not isDry() then
+		pcall(function()
+			s:Stop()
+		end)
+	end
+end
+
+handlers.fight = {}
+handlers.fight.windup = function(info)
+	if typeof(info) ~= "table" then
+		return
+	end
+	stopWindup()
+	fightAttackSeen = true
+	local cid = if typeof(info.creatureId) == "string" then info.creatureId else fightCid
+	local _zone, tier, bt = bossFacts(info.boss, cid)
+	local bodyType = tonumber(info.bodyType) or bt
+	local key = windupKeyFor(bodyType, cid)
+	local W = CFG.WINDUP
+	local a, b = tonumber(info.windupAt), tonumber(info.strikeAt)
+	local windupS = if a and b and b > a then b - a else W.defaultS
+	local rem = if b then math.clamp(b - workspace:GetServerTimeNow(), 0, windupS) else windupS
+	local speed, from, delay = Audio.windupPlan(key, windupS, rem, tier)
+	local len = (CFG.KEYS_M5[key] or { len = 1 }).len
+	local function start()
+		windupSound = Audio.play(key, { own = true, speed = speed, from = from })
+		windupEndsAt = clock() + (len - from) / speed
+	end
+	if delay > 0.01 then
+		local my = windupToken
+		task.delay(delay, function()
+			if windupToken == my then
+				start()
+			end
+		end)
+	else
+		start()
+	end
+end
+handlers.fight.countered = function(info)
+	stopWindup()
+	if typeof(info) == "table" and info.mode == "dodge" then
+		Audio.play("dodge", { own = true })
+		return
+	end
+	Audio.play("counter_sting", { own = true })
+	task.delay(CFG.COUNTER_STAGGER_DELAY_S, function()
+		Audio.play("stagger", { own = true })
+	end)
+end
+handlers.fight.hit = function(info)
+	stopWindup()
+	if not gate("strike", CFG.STRIKE_GATE_S) then
+		return
+	end
+	Audio.play("strike_hit", { own = true })
+	-- the heart sound only when the server said a heart was lost (hit carries hearts left): the last heart or one of several
+	local hearts = if typeof(info) == "table" then tonumber(info.hearts) else nil
+	if hearts ~= nil then
+		if info.last == true or hearts <= 0 then
+			lastHeartImpactAt = clock()
+			Audio.play("heart_last", { own = true })
+		else
+			Audio.play("heart_break", { own = true })
+		end
+	end
+end
+handlers.fight.moved = function(_info)
+	stopWindup()
+end
+handlers.fight.ended = function(_info)
+	stopWindup()
+	fightAttackSeen = false
+end
+
+-- zone sting: from Zones.Entered (the server's first / repeat word) and the Kit's zone_card kind; one per ZONE_GAP_S
+local lastEnteredFirst = false
+local function zoneSting(first: boolean)
+	if not gate("zone", CFG.ZONE_GAP_S) then
+		return
+	end
+	Audio.play(if first then "zone_first" else "zone_repeat", { own = true })
+end
+handlers.net["Zones.Entered"] = function(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	lastEnteredFirst = p.first == true
+	zoneSting(lastEnteredFirst)
+end
+
+-- Rewards.Result: the group and invite rewards and the tutorial's reward (T14 claim). The daily claim's chest sounds come with the card's own
+-- Kit kinds (chest_shake, chest_open); the result only marks day 7 (a boss in the result) so the chest_open there is the streak sting.
+local day7At = -1e9
+local lastChestAt = -1e9
+handlers.net["Rewards.Result"] = function(p)
+	if typeof(p) ~= "table" or p.ok ~= true then
+		return
+	end
+	if p.action == "group" then
+		Audio.play("group_claim", { own = true })
+	elseif p.action == "inviteCredit" or p.action == "inviteWelcome" then
+		Audio.play("invite_reward", { own = true })
+	elseif p.action == "tutorial" then
+		Audio.play("tut_done", { own = true })
+	elseif p.action == "daily" and p.creatureId ~= nil then
+		day7At = clock()
+	end
+end
+
+-- Boosts.State: a boost appears (boost_start; after a chest sound it waits BOOST_AFTER_CHEST_S) or leaves (boost_end, not in the tutorial).
+-- The first message of a session is the join snapshot: nothing plays for boosts that were already running.
+local boostLive: { [string]: boolean } = {}
+local boostSeen = false
+handlers.net["Boosts.State"] = function(p)
+	local nowLive: { [string]: boolean } = {}
+	if typeof(p) == "table" and typeof(p.timed) == "table" then
+		for k, v in pairs(p.timed) do
+			if typeof(v) == "table" and (tonumber(v.left) or 0) > 0 then
+				nowLive[k] = true
+			end
+		end
+	end
+	if boostSeen then
+		local started, ended = false, false
+		for k in pairs(nowLive) do
+			if not boostLive[k] then
+				started = true
+			end
+		end
+		for k in pairs(boostLive) do
+			if not nowLive[k] then
+				ended = true
+			end
+		end
+		if started then
+			if clock() - lastChestAt < CFG.CHEST_RECENT_S then
+				task.delay(CFG.BOOST_AFTER_CHEST_S, function()
+					Audio.play("boost_start", { own = true })
+				end)
+			else
+				Audio.play("boost_start", { own = true })
+			end
+		elseif ended and not tutorialActive() then
+			Audio.play("boost_end", { own = true })
+		end
+	end
+	boostLive, boostSeen = nowLive, true
+end
+
+-- the Kit's tick: a count-up step. Cash counts use cash_tick, others ui_count; at most COUNT.max a roll, COUNT.gap apart, +COUNT.step speed each.
+local tickRoll = { n = 0, at = -1e9 }
+local function kitTick(obj: any)
+	local now = clock()
+	local C = CFG.COUNT
+	if now - tickRoll.at > C.idle then
+		tickRoll.n = 0
+	end
+	if tickRoll.n >= C.max or now - tickRoll.at < C.gap or not stackOk() then
+		return
+	end
+	tickRoll.n += 1
+	tickRoll.at = now
+	local cash = obj == "cash" or (typeof(obj) == "table" and (obj.cash == true or obj.kind == "cash"))
+	Audio.play(if cash then "cash_tick" else "ui_count", { own = true, speed = 1 + (tickRoll.n - 1) * C.step })
+end
+
 -- Kit sounds (Ui/Kit.onSound): one sound per press; a press that also plays a result plays only the result.
-local function kitSound(kind: string, _obj: any)
+-- M5 kinds (m5-fun-ui.md section 5): tab, tick, pop, badge, celebrate, reveal, chest_shake, chest_open, stamp, rebirth, zone_card, tut_step, tut_done;
+-- "fly", "buy" and "equip" stay silent here (their sounds are played from the results already). An unknown kind is ignored.
+local function kitSound(kind: string, obj: any)
 	if kind == "press" then
 		local at = clock()
 		if CFG.PRESS_DEFER then
@@ -1381,6 +1664,45 @@ local function kitSound(kind: string, _obj: any)
 		if now - lastHoverAt >= CFG.HOVER_GAP_S then
 			lastHoverAt = now
 			Audio.play("ui_hover", { own = true })
+		end
+	elseif kind == "tab" then
+		if stackOk() then
+			Audio.play("ui_tab", { own = true })
+		end
+	elseif kind == "tick" then
+		kitTick(obj)
+	elseif kind == "pop" or kind == "tut_done" then -- a bar full, a button turning affordable, a pip filling; a tutorial step done
+		if stackOk() then
+			Audio.play("ui_pop", { own = true })
+		end
+	elseif kind == "badge" then
+		if not tutorialActive() and gate("badge", CFG.BADGE_GAP_S) and stackOk() then
+			Audio.play("ui_badge", { own = true })
+		end
+	elseif kind == "celebrate" then
+		Audio.play("reward_card", { own = true })
+	elseif kind == "reveal" then
+		local tier = if typeof(obj) == "number" then obj elseif typeof(obj) == "table" then (tonumber(obj.tier) or table.find(Ids.RARITY, obj.rarity)) else nil
+		local steps = math.max(0, (tier or CFG.REVEAL_RARE_TIER) - CFG.REVEAL_RARE_TIER)
+		Audio.play("reveal_sting", { own = true, speed = CFG.REVEAL_STEP ^ steps })
+	elseif kind == "chest_shake" then
+		lastChestAt = clock()
+		Audio.play("chest_shake", { own = true })
+	elseif kind == "chest_open" then
+		lastChestAt = clock()
+		local day7 = (typeof(obj) == "table" and (obj.day == 7 or obj.streak == true)) or clock() - day7At < CFG.CHEST_RECENT_S
+		Audio.play(if day7 then "streak_day7" else "chest_open", { own = true })
+	elseif kind == "stamp" then
+		if stackOk() then
+			Audio.play("ui_stamp", { own = true })
+		end
+	elseif kind == "rebirth" then
+		Audio.play("rebirth_sting", { own = true })
+	elseif kind == "zone_card" then
+		zoneSting(if typeof(obj) == "table" and typeof(obj.first) == "boolean" then obj.first else lastEnteredFirst)
+	elseif kind == "tut_step" then
+		if gate("tutStep", CFG.TUT_STEP_GAP_S) and stackOk() then
+			Audio.play("tut_step", { own = true })
 		end
 	end
 end
@@ -1427,12 +1749,14 @@ end
 -- Preload tier A only (the rest loads when first used). Builds those keys' pools now so the first play makes nothing.
 function Audio.preload()
 	local all: { Instance } = {}
-	for _, key in ipairs(CFG.TIER_A) do
-		if key ~= "music" and key ~= "bed_hub" then
-			local pool = ensurePool(key)
-			if pool then
-				for _, v in ipairs(pool.voices) do
-					table.insert(all, v.sound)
+	for _, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5 }) do
+		for _, key in ipairs(list) do
+			if key ~= "music" and key ~= "bed_hub" then
+				local pool = ensurePool(key)
+				if pool then
+					for _, v in ipairs(pool.voices) do
+						table.insert(all, v.sound)
+					end
 				end
 			end
 		end
@@ -1492,6 +1816,16 @@ function Audio.init()
 		if BM and BM.onMove and type(BM.onMove.Connect) == "function" then
 			table.insert(conns, BM.onMove:Connect(Audio.onMove))
 		end
+		-- M5: the fight-back's client hub (Controllers/FightEvents, one emitter: Controllers/Fight). Guarded: absent = no fight-back sounds.
+		local FE = ctl("FightEvents")
+		if FE and type(FE.on) == "function" then
+			for name, fn in pairs(handlers.fight) do
+				local ok, off = pcall(FE.on, name, fn)
+				if ok and off then
+					table.insert(conns, off)
+				end
+			end
+		end
 		local zl = ctl("ZoneLighting")
 		if zl and type(zl.onZone) == "function" then
 			table.insert(conns, zl.onZone(Audio.setZone))
@@ -1517,6 +1851,7 @@ function Audio.init()
 	for _, r in ipairs({
 		{ "Events", "Announce" }, { "Fight", "State" }, { "Fight", "Heart" }, { "Bag", "State" }, { "Profile", "Changed" }, { "Carry", "State" },
 		{ "Offline", "Result" }, { "Shop", "Grant" }, { "Shop", "SpinResult" }, { "Upgrades", "State" }, { "Base", "Crate" },
+		{ "Zones", "Entered" }, { "Rewards", "Result" }, { "Boosts", "State" }, -- M5
 	}) do
 		netOn(r[1], r[2], handlers.net[r[1] .. "." .. r[2]])
 	end
@@ -1565,6 +1900,14 @@ local function resetM4()
 	stopCarrySteps()
 	droppedBoss, lastChirpAt, lastCrateCount = false, -1e9, nil
 	lastTickAt.green, lastTickAt.dot = -1e9, -1e9
+	table.clear(gates)
+	table.clear(stackLog)
+	stopWindup()
+	fightCid, fightAttackSeen = nil, false
+	tickRoll.n, tickRoll.at = 0, -1e9
+	lastEnteredFirst, day7At, lastChestAt = false, -1e9, -1e9
+	table.clear(boostLive)
+	boostSeen = false
 	bag.tier, bag.level, bag.seen = 1, 1, nil
 	lastBossStep, lastBossStepN = {}, 0
 	for _, t in ipairs({ Audio.counts, Audio.resolved, Audio.requested, Audio.dropped, Audio.silent }) do
@@ -1582,6 +1925,8 @@ function Audio._setup(o: any?)
 	dry = o.dry == true
 	clock = o.clock or os.clock
 	M4 = o.sounds or Sounds.m4 or {}
+	-- a check wires fake ids for the M5 keys with sounds5; a check that replaces the M4 table only (AudioM4) gets NO M5 keys, so it stays as it was
+	M5 = o.sounds5 or (if o.sounds then {} else Sounds.m5 or {})
 	buildGroups()
 	return Audio
 end

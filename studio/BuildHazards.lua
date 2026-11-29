@@ -31,6 +31,7 @@ local SH = require(RS.Shared.Hazards)
 local Dressing = require(skins.brickbrawl.Dressing)
 if not (Dressing.hazards and Dressing.hazards.log) then error("BuildHazards: Skins.brickbrawl.Dressing.hazards missing; run the DevSync sync first", 0) end
 
+local ZFA = require(RS.Shared.Config.Zones).M5.FALLBACK_AREA
 local fails = 0
 local function check(label, ok, detail)
 	if not ok then fails += 1 end
@@ -146,7 +147,7 @@ end
 local built = 1
 for n = 2, 6 do
 	local zone = Zones:FindFirstChild("Z" .. n)
-	local z0 = 236 + 120 * (n - 1)
+	local z0 = ZFA.GATE_FIRST + ZFA.GATE_STEP * (n - 1) -- M5-Z-1: Config.Zones.M5 read directly (the layout)
 	local zc = z0 + 15
 	local home = CFrame.new(CX, LANE_TOP, zc)
 	local m = Instance.new("Model")
@@ -285,7 +286,7 @@ for id = 1, 6 do
 	end
 	local m = found[1]
 	local track = m and SH.trackOf(m)
-	local z0 = 236 + 120 * (id - 1)
+	local z0 = ZFA.GATE_FIRST + ZFA.GATE_STEP * (id - 1)
 	local zc = track and track.home.Position.Z
 	check(("hazard %d: one model, home in its throat (Z %d..%d)"):format(id, z0, z0 + 30), #found == 1 and zc ~= nil and zc >= z0 and zc <= z0 + 30 and math.abs(track.home.Position.X - 206) < 1e-3,
 		("%d models, home Z %s"):format(#found, tostring(zc)))

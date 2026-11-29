@@ -8,7 +8,8 @@ cash2x fastCarry extraSpots starterPack cashPackSmall cashPackMedium cashPackLar
 cashPackHuge spin1 spin3 spin10
 portraitZ1T1 portraitZ2T2 portraitZ3T3 portraitZ4T4 portraitZ5T5 portraitZ6T6
 pet_power pet_cash pet_zoom pet_brawler pet_guard pet_focus pet_vault
-pets focus vault mult event titan rareRush]]
+pets focus vault mult event titan rareRush
+crown chestClosed chestOpen rewards group invite counter bossBag]]
 
 local icons = {}
 for key in string.gmatch(KEYS, "%S+") do

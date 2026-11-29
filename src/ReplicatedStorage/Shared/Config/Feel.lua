@@ -127,6 +127,8 @@ Feel.GLOVE = {
 --   dust/coins/confetti/cubes   particle counts
 --   bar          true: the hold bar's outline flashes (never covers the bar)
 --   glove        'one'|'two'|'three'
+--   alias        (M5-F-4) the name listeners (Audio, Feel.onEvent) hear instead of the row's own: the new rows hit and windupStart keep the
+--                names the sounds already hang on (playerHit, bossWindup)
 Feel.EVENTS = {
 	-- the release huss (Hold 'released')
 	hussThree = { trauma = 0.42, punch = { pos = 0.28, up = 0, pitch = -0.7, roll = 0, dur = 0.12 }, bar = true, glove = "three", haptic = { strength = 0.55, dur = 0.07, kind = "GameplayCollision" } },
@@ -141,6 +143,17 @@ Feel.EVENTS = {
 	bossHitPerfect = { hitStop = 0.06, punch = { pos = 0.18, up = 0, pitch = -0.4, roll = 0, dur = 0.1 }, haptic = { strength = 0.5, dur = 0.06, kind = "GameplayCollision" } }, -- beat 3 of a three
 	-- the boss winds up an attack (BossMoves onMove windup on the fight boss)
 	bossWindup = { edge = { color = "warn", alpha = 0.32, dur = 0.3 }, punch = { pos = -0.12, up = 0, pitch = 0, roll = 0.9, dur = 0.3 } },
+	-- M5-F-4 (P3, fights that fight back; Controllers/FightEvents): the boss's wind-up starts (a soft tick under the warning edge; listeners
+	-- hear it as bossWindup), the player's release counters it (a big satisfying hit: 60 ms hit stop, a light shake, a punch in, a firm
+	-- buzz; the shake is off with Reduced motion or the Screen shake setting, the hit stop with Reduced motion), the strike lands (the
+	-- getting-hit set plus a flinch: the camera drops and tips; listeners hear it as playerHit).
+	windupStart = { alias = "bossWindup", edge = { color = "warn", alpha = 0.32, dur = 0.3 }, punch = { pos = -0.12, up = 0, pitch = 0, roll = 0.9, dur = 0.3 }, haptic = { strength = 0.12, dur = 0.03, kind = "UIClick" } },
+	counter = { trauma = 0.3, hitStop = 0.06, punch = { pos = 0.3, up = 0, pitch = -0.7, roll = 0, dur = 0.12 }, haptic = { strength = 0.7, dur = 0.08, kind = "GameplayCollision" } },
+	hit = { alias = "playerHit", trauma = 0.62, dir = 0.42, punch = { pos = -0.22, up = -0.1, pitch = 0.8, roll = 0, dur = 0.16 }, edge = { color = "hit", alpha = 0.55, dur = 0.32 }, desat = true, haptic = { strength = 0.9, dur = 0.16, kind = "GameplayExplosion" } },
+	-- M5 fun layer (m5-fun-ui.md "Haptics"): claims are felt on a phone. Called by the screens (Ui/Rewards, Rebirth, the rarity reveal).
+	rewardClaimed = { haptic = { strength = 0.5, dur = 0.08, kind = "UINotification" } },
+	rebirthDone = { haptic = { strength = 0.5, dur = 0.08, kind = "UINotification" } },
+	rarityReveal = { haptic = { strength = 0.5, dur = 0.08, kind = "UINotification" } },
 	-- the player is hit (Fight.Heart, at the attack's impact frame)
 	playerHit = { trauma = 0.62, dir = 0.42, edge = { color = "hit", alpha = 0.55, dur = 0.32 }, desat = true, haptic = { strength = 0.9, dur = 0.16, kind = "GameplayExplosion" } },
 	lastHeart = { trauma = 0.8, dir = 0.55, edge = { color = "hit", alpha = 0.7, dur = 0.4 }, desat = true, pulse = { color = "hit", alpha = 0.28, period = 0.85 }, haptic = { strength = 1, dur = 0.25, kind = "GameplayExplosion" } },
@@ -173,5 +186,6 @@ Feel.BUTTON_SHAKE = { px = 6, times = 2 } -- style guide: a disabled tap shakes 
 Feel.ZONE_POLL_S = 0.5 -- the avatar's zone is read this often (zone entered)
 Feel.HEART_IMPACT_WAIT_S = 0.6 -- Fight.Heart waits this long for the attack's impact frame, else plays at FALLBACK
 Feel.HEART_IMPACT_FALLBACK_S = 0.21
+Feel.HEART_AFTER_IMPACT_S = 0.5 -- M5-F-4: a Fight.Heart this soon after the boss's blow lands at once (the strike is drawn when the hit event comes)
 
 return Feel

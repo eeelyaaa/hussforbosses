@@ -14,6 +14,15 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --        fights only at r <= 1 (green), trip times from the base layout (walk 16, carry 12; 200 studs to zone 1's
 --        fixed pad, +120 a zone, +20 a pad), fight seconds from section 5; real server calls for place, swap,
 --        collect, upgrade, Strength and Speed. NOTE lines at minutes 3, 10, 30 and at each milestone.
+--        (M2-era policy: 3 rollers on 45 s; M5-Z-2 made its zone step read Config. The M5 targets are phase m5.)
+--   { phase = "m5", seeds = 30, hub = 160, minutes = 120 }  M5-Z-2: the M5-D-1 economy (requirements/m5-economy.md
+--        sections 2 and 11) on the LIVE Config: first the config read-back (a stale sync fails here), then a Luau port of
+--        tools/m5_design_numbers.py section 7 (the 2-hour greedy non-payer: anchors incl. the bag boss, 2 rollers with
+--        capture and RESPAWN_S, life / stagger, roam along ROAM_ALONG_MIN..MAX past each gate, hub `hub` studs to gate 1,
+--        walk 24 / carry 18 plus the tracks, early cash) over `seeds` seeds, medians against the paper bands
+--        [p10 x 0.8, p90 x 1.25], and the floor rule against the same port run with M4 as built. Pure (no server calls,
+--        no yields beyond one per seed); not modelled, as on paper: fight-back length (under 0.5 s a trip), Rare Rush,
+--        Titan, offline, rebirth, pets, passes. Z-1's measured walk times go in as `hub` (and `walk`, `carry` scale).
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 local L = {}
@@ -48,8 +57,355 @@ L.waitFor(function() return prof() and prof().power == 0 and workspace:GetAttrib
 task.wait(0.5)
 L.passesOff(ctx)
 
+-- ================================================================ phase m5 (M5-Z-2): the M5-D-1 targets
+-- M5-D-1 targets (requirements/m5-economy.md section 11). Paper: `python tools/m5_design_numbers.py 30 --econ`,
+-- "M5 TUNED", 30 seeds: { p10, p50, p90 }. PASS when inside [p10 x 0.8, p90 x 1.25]; NOTE the ratio to p50.
+-- m4 = the same model with M4 as built (the floor: M5 must not be slower than the build the manager played).
+local M5_ECON = {
+	config = { -- read back from Config before the run; a stale sync fails here
+		["Zones.INCOME.z1_t1"] = 1, ["Zones.INCOME.z2_t1"] = 10, ["Zones.INCOME.z3_t1"] = 85,
+		["Zones.INCOME.z4_t1"] = 720, ["Zones.INCOME.z5_t1"] = 6300, ["Zones.INCOME.z6_t1"] = 50000,
+		["Zones.INCOME.z6_t6"] = 3000000, ["Zones.INCOME.z1_t0"] = 0.5, ["Zones.POWER.z1_t0"] = 10,
+		["Zones.ROAM.ROLLING"] = 2, ["Zones.ROAM.LIFE_S"] = 60, ["Zones.ROAM.STAGGER_S"] = 30,
+		["Zones.M5.RESPAWN_S"] = 6, ["Events.RUSH.ROLLING"] = 4, ["Events.RUSH.STAGGER_S"] = 15,
+	},
+	milestones = { -- seconds from join
+		FirstBossPlaced = { 31, 36, 45 },
+		Zone2BossPlaced = { 114, 134, 240 },
+		Zone3BossPlaced = { 428, 497, 575 },
+		Zone4BossPlaced = { 1107, 1216, 1348 },
+		Zone5BossPlaced = { 2035, 2180, 2428 },
+		Zone6BossPlaced = { 3286, 3482, 3639 },
+	},
+	income = { -- $/s of placed bosses at the mark (seconds)
+		[300] = { 31, 42, 91 },
+		[900] = { 1349, 1834, 2949 },
+		[1800] = { 20034, 27704, 52437 },
+		[3600] = { 715344, 990990, 2234732 },
+		[7200] = { 22828438, 31102500, 48647500 },
+	},
+	power = { -- Power at the mark
+		[300] = { 1369, 1595, 1968 },
+		[900] = { 12411, 14350, 18891 },
+		[1800] = { 91092, 122183, 154508 },
+		[3600] = { 2129933, 2803392, 3773841 },
+		[7200] = { 74756579, 91518493, 109981505 },
+	},
+	powerToZone = { Power2 = { 66, 74, 99 }, Power3 = { 359, 379, 428 }, Power4 = { 1032, 1141, 1235 },
+		Power5 = { 2045, 2173, 2293 }, Power6 = { 3345, 3526, 3714 } },
+	m4 = {
+		milestones = { FirstBossPlaced = 37, Zone2BossPlaced = 208, Zone3BossPlaced = 662, Zone4BossPlaced = 1359,
+			Zone5BossPlaced = 2321, Zone6BossPlaced = 3608 },
+		income = { [300] = 48, [900] = 1327, [1800] = 23529, [3600] = 975975, [7200] = 27242600 },
+	},
+	-- the floor rule, checked on the run's own numbers: each milestone reached by 30 min <= m4 x 1.10, and income at 15
+	-- and 30 min >= m4 x 0.85 (minute 5 is NOTE only: paper 0.88)
+	M4_SLOWER_MAX = 1.10,
+	M4_INCOME_MIN = 0.85,
+}
+
+-- The tool's own tables (tools/m5_design_numbers.py section 7; the costs as built, copied there from Config.Bag /
+-- Config.Training). Kept here verbatim so this port and the paper run the same player; Config is read for everything
+-- M5-Z-2 owns (income, Power, odds, mix, roam numbers, bounds).
+local E = {
+	HOLD_T = { 1.05, .98, .91, .84, .77, .70, .63, .56, .48, .41 },
+	BURST = 0.61,
+	SCOST = { 0, 150, 400, 900, 1800, 3200, 5800, 10000, 19000, 34000, 61000, 110000, 200000, 360000, 640000, 1.2e6,
+		2.1e6, 3.7e6, 6.7e6, 12e6, 22e6, 39e6, 71e6, 130e6, 230e6, 410e6, 740e6, 1.3e9, 2.4e9, 4.3e9 },
+	VCOST = { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6 },
+	UP = { -- in the tool's (Python dict) order
+		{ "walk", { 300, 900, 2700, 8100, 24000, 73000, 220000, 660000 } },
+		{ "carry", { 500, 2000, 8000, 32000, 130000 } },
+		{ "focus", { 2000, 5600, 16000, 44000, 120000, 340000, 960000, 2.7e6, 7.6e6, 21e6 } },
+		{ "hearts", { 50000, 4e6, 400e6 } },
+		{ "mult", { 4000, 10000, 27000, 70000, 180000, 480000, 1.2e6, 3.2e6, 8.4e6, 22e6, 56e6, 150e6, 380e6, 990e6, 2.6e9, 6.7e9, 17e9, 45e9, 120e9, 310e9 } },
+		{ "cash", { 10000, 50000, 250000, 1.2e6, 6.2e6, 31e6, 160e6, 780e6, 3.9e9, 20e9 } },
+	},
+	-- M4 as built: the brief's income table (before M5-D-1's x1.25 .. x1.79)
+	INC_M4 = { { 1, 2, 4, 8, 20, 60 }, { 8, 16, 32, 64, 160, 480 }, { 60, 120, 240, 480, 1200, 3600 },
+		{ 450, 900, 1800, 3600, 9000, 27000 }, { 3500, 7000, 14000, 28000, 70000, 210000 },
+		{ 28000, 56000, 112000, 224000, 560000, 1680000 } },
+}
+local MARKS = { 300, 900, 1800, 3600, 7200 }
+
+-- One run of the greedy player (a line-by-line port of e_run). p: { step, alongLo, alongHi, nroll, life, stagger,
+-- capture, respawn, bagboss, firstGoal, early, inc (6 x 6 or nil = Config), hub }. Returns marks, events, captures.
+local function econRun(seed: number, p: any, T: number)
+	local Zc = Config.Zones
+	local rnd = Random.new(seed)
+	local POW, INC = {}, {}
+	for z = 1, 6 do
+		for t = 1, 6 do
+			local cid = ("z%d_t%d"):format(z, t)
+			POW[cid] = Zc.POWER[cid]
+			INC[cid] = if p.inc then p.inc[z][t] else Zc.INCOME[cid]
+		end
+	end
+	POW.z1_t0, INC.z1_t0 = Zc.POWER.z1_t0, Zc.INCOME.z1_t0
+	-- the composite roll per zone (ZONE_MIX x ROLL_ODDS), in the tool's order (home zone, then tier)
+	local COMP = {}
+	for z = 1, 6 do
+		local list = {}
+		for h = 1, 6 do
+			for t = 1, 6 do
+				table.insert(list, { ("z%d_t%d"):format(h, t), Zc.ZONE_MIX[z][h] * Zc.ROLL_ODDS[z][t] / 100 })
+			end
+		end
+		COMP[z] = list
+	end
+	local t, P, cash, earned, bonus = 0, 0, 0, 0, 0
+	local lv = { S = 1, V = 1, walk = 1, carry = 1, focus = 1, hearts = 1, mult = 1, cash = 1 }
+	local spent = 0
+	local bosses, beaten, marks, events = {}, {}, {}, {}
+	local boostUntil = 0
+	local life = p.life
+	local stagger = p.stagger or life / p.nroll
+	local slots, serial = {}, 0
+	local function draw(z)
+		local r, acc = rnd:NextNumber() * 100, 0
+		for _, e in ipairs(COMP[z]) do
+			acc += e[2]
+			if r < acc then return e[1] end
+		end
+		return COMP[z][#COMP[z]][1]
+	end
+	local function slot(z, k, now)
+		slots[z] = slots[z] or {}
+		local sl = slots[z][k]
+		if sl == nil then
+			local dies = life - (k - 1) * stagger
+			serial += 1
+			sl = { c = draw(z), id = serial, born = dies - life, dies = dies, gap = 0 }
+			slots[z][k] = sl
+		end
+		while now >= sl.dies do
+			local born = sl.dies + sl.gap
+			serial += 1
+			sl = { c = draw(z), id = serial, born = born, dies = born + life, gap = 0 }
+			slots[z][k] = sl
+		end
+		return if now >= sl.born then sl else nil
+	end
+	local function inc(b) return INC[b.c] * (1 + 0.25 * (b.L - 1)) * (1 + 0.05 * (lv.cash - 1)) end
+	local function rate() local x = 0; for _, b in ipairs(bosses) do x += inc(b) end; return x end
+	local function mix() return 6.7 + 0.04 * (lv.focus - 1) end
+	local function gainPerS()
+		local g = mix() / (E.HOLD_T[lv.V] + E.BURST) * 1.35 ^ (lv.S - 1) * (1 + 0.05 * (lv.mult - 1))
+		return g * (if t < boostUntil then 2 else 1)
+	end
+	local function advance(dt, bag)
+		while dt > 0 do
+			local stp = math.min(1, dt)
+			for _, m in ipairs(MARKS) do
+				if not marks[m] and t >= m then marks[m] = { rate = rate(), P = P, n = #bosses } end
+			end
+			t += stp
+			dt -= stp
+			earned += rate() * stp
+			for _, b in ipairs(bosses) do b.pad += inc(b) * stp end
+			if bag then P += gainPerS() * stp end
+			for z = 1, 6 do
+				if P >= POW[("z%d_t1"):format(z)] and not events["Power" .. z] then events["Power" .. z] = t end
+			end
+		end
+	end
+	local function grant(x) cash += x; bonus += x end
+	local function atBase()
+		for _, b in ipairs(bosses) do cash += b.pad; b.pad = 0 end
+		while true do
+			local best, bestScore, bestCost
+			local function opt(score, key, cost)
+				if cost <= cash and (best == nil or score < bestScore) then best, bestScore, bestCost = key, score, cost end
+			end
+			if lv.S < 30 then opt(E.SCOST[lv.S + 1] * 0.5, "S", E.SCOST[lv.S + 1]) end
+			if lv.V < 10 then opt(E.VCOST[lv.V + 1], "V", E.VCOST[lv.V + 1]) end
+			for _, u in ipairs(E.UP) do
+				local costs = u[2]
+				if lv[u[1]] <= #costs then opt(costs[lv[u[1]]], u[1], costs[lv[u[1]]]) end
+			end
+			for _, b in ipairs(bosses) do
+				if b.L < 20 then
+					local c = math.floor(30 * INC[b.c] * 1.3 ^ (b.L - 1) + 0.5)
+					if c / (INC[b.c] * 0.25) <= 600 then opt(c, b, c) end
+				end
+			end
+			if best == nil then return end
+			cash -= bestCost
+			spent += bestCost
+			if type(best) == "table" then
+				best.L += 1
+				if not events.FirstBossUpgraded then events.FirstBossUpgraded = t end
+			else
+				lv[best] += 1
+			end
+		end
+	end
+	local function fightS(r)
+		local taps = math.ceil(10 * r / mix())
+		return E.HOLD_T[lv.V] + (taps - 1) * (E.HOLD_T[lv.V] + E.BURST) + 0.4
+	end
+	local function rmax() return 1.0 + 0.2 * (lv.hearts - 1) end
+	local function walk() return (p.walk or 24) + 1.5 * (lv.walk - 1) end
+	local function carry() return walk() * (0.75 + 0.05 * (lv.carry - 1)) end
+	local first, bagT, tripT, captures = true, 0, 0, 0
+	while t < T do
+		if P >= p.firstGoal and bagT < tripT then
+			advance(5, true); bagT += 5; atBase()
+			continue
+		end
+		local low = nil
+		if #bosses >= 10 then
+			for _, b in ipairs(bosses) do if low == nil or inc(b) < inc(low) then low = b end end
+		end
+		local best = nil
+		for z = 1, 6 do
+			local cands = {}
+			table.insert(cands, { ("z%d_t1"):format(z), "anchor:" .. z .. ":1:" .. (t // 10), nil })
+			if p.bagboss and z == 1 then table.insert(cands, { "z1_t0", "anchor:1:0:" .. (t // 10), nil }) end
+			for k = 1, p.nroll do
+				local sl = slot(z, k, t)
+				if sl ~= nil then table.insert(cands, { sl.c, "roll:" .. z .. ":" .. k .. ":" .. sl.id, { z, k, sl.id } }) end
+			end
+			for _, cd in ipairs(cands) do
+				local c, key, sref = cd[1], cd[2], cd[3]
+				if not (beaten[key] or P <= 0 or POW[c] / P > rmax()) then
+					local d = (p.hub or 160) + p.step * (z - 1) + p.alongLo + (p.alongHi - p.alongLo) * rnd:NextNumber()
+					local fs = fightS(POW[c] / P)
+					local trip = d / walk() + fs + d / carry() + 4
+					local gain = INC[c] - (if low then INC[low.c] else 0)
+					if gain > 0 then
+						local score = gain / trip
+						if best == nil or score > best.score then best = { score = score, c = c, key = key, trip = trip, sref = sref, toWin = d / walk() + fs } end
+					end
+				end
+			end
+		end
+		if best == nil then
+			advance(5, true); bagT += 5; atBase()
+			continue
+		end
+		if best.sref and p.capture then
+			local z, k, sid = best.sref[1], best.sref[2], best.sref[3]
+			local sl = slot(z, k, t + best.toWin)
+			if sl ~= nil and sl.id == sid then
+				sl.dies = t + best.toWin; sl.gap = p.respawn; captures += 1
+			end
+		else
+			beaten[best.key] = true
+		end
+		advance(best.trip, false); tripT += best.trip
+		if low then
+			cash += 20 * inc(low)
+			table.remove(bosses, table.find(bosses, low) :: number)
+		end
+		table.insert(bosses, { c = best.c, L = 1, pad = 0 })
+		if first then
+			events.FirstBossPlaced = t; first = false
+			if p.early then
+				grant(25) -- the first pad's welcome cash (T9)
+				grant(100); boostUntil = math.max(boostUntil, t) + 600 + 35 -- tutorial T14 (about 35 s later)
+				grant(math.max(rate() * 300, 100)) -- daily day 1
+			end
+		end
+		local home = tonumber(string.match(best.c, "^z(%d)")) :: number
+		for zz = 2, 6 do
+			if home >= zz and not events[("Zone%dBossPlaced"):format(zz)] then events[("Zone%dBossPlaced"):format(zz)] = t end
+		end
+		atBase()
+	end
+	for _, m in ipairs(MARKS) do
+		if not marks[m] then marks[m] = { rate = rate(), P = P, n = #bosses } end
+	end
+	return marks, events, captures
+end
+
+local function median(xs: { number }): number
+	table.sort(xs)
+	return xs[#xs // 2 + 1]
+end
+
+local function m5Economy()
+	-- 1. the config read-back
+	local stale = {}
+	for path, want in pairs(M5_ECON.config) do
+		local v: any = Config
+		for part in string.gmatch(path, "[^%.]+") do v = if type(v) == "table" then v[part] else nil end
+		if v ~= want then table.insert(stale, ("%s = %s (want %s)"):format(path, tostring(v), tostring(want))) end
+	end
+	table.sort(stale)
+	C("M5 config read-back: the income table, the bag boss, the roam and rush numbers are m5-economy.md section 10's (a stale sync fails here)", #stale == 0, table.concat(stale, "; "))
+	local Zc = Config.Zones
+	C("M5 layout live for the run (Zones.M5_LAYOUT on: 200-stud zones, roam along 34..196)", Zc.m5Live() and Zc.ROAM.FALLBACK_AREA.GATE_STEP == 200 and Zc.REGION.ROAM_ALONG_MIN == 34 and Zc.REGION.ROAM_ALONG_MAX == 196)
+	-- 2. the runs
+	local seeds = tonumber(ARGS.seeds) or 30
+	local T = (tonumber(ARGS.minutes) or 120) * 60
+	local hub = tonumber(ARGS.hub) or 160
+	local M5P = { step = Zc.ROAM.FALLBACK_AREA.GATE_STEP, alongLo = Zc.REGION.ROAM_ALONG_MIN, alongHi = Zc.REGION.ROAM_ALONG_MAX,
+		nroll = Zc.ROAM.ROLLING, life = Zc.ROAM.LIFE_S, stagger = Zc.ROAM.STAGGER_S, capture = true, respawn = Zc.M5.RESPAWN_S,
+		bagboss = true, firstGoal = Zc.POWER.z1_t0, early = true, hub = hub, walk = tonumber(ARGS.walk) }
+	local M4P = { step = 120, alongLo = 30, alongHi = 120, nroll = 4, life = 60, stagger = nil, capture = false, respawn = 0,
+		bagboss = false, firstGoal = 25, early = false, inc = E.INC_M4, hub = hub, walk = tonumber(ARGS.walk) }
+	local function summary(p)
+		local ms, ev, cap = {}, {}, {}
+		for sd = 0, seeds - 1 do
+			local marks, events, captures = econRun(sd, p, T)
+			for _, m in ipairs(MARKS) do
+				ms[m] = ms[m] or { rate = {}, P = {} }
+				table.insert(ms[m].rate, marks[m].rate)
+				table.insert(ms[m].P, marks[m].P)
+			end
+			for _, k in ipairs({ "FirstBossPlaced", "Zone2BossPlaced", "Zone3BossPlaced", "Zone4BossPlaced", "Zone5BossPlaced", "Zone6BossPlaced", "Power2", "Power3", "Power4", "Power5", "Power6" }) do
+				ev[k] = ev[k] or {}
+				table.insert(ev[k], events[k] or 9e9)
+			end
+			table.insert(cap, captures)
+			task.wait() -- one yield a seed (the run itself never yields)
+		end
+		local out = { rate = {}, P = {}, ev = {}, captures = median(cap) }
+		for m, x in pairs(ms) do out.rate[m] = median(x.rate); out.P[m] = median(x.P) end
+		for k, x in pairs(ev) do out.ev[k] = median(x) end
+		return out
+	end
+	local c0 = os.clock()
+	local m5 = summary(M5P)
+	local m4 = summary(M4P)
+	N(("ECON %d seeds x %d min, hub %d studs, walk %s: %.1f s of Luau; M5 captures (median) %d"):format(seeds, T // 60, hub, tostring(ARGS.walk or 24), os.clock() - c0, m5.captures))
+	local function band(label, got, b)
+		local lo, hi = b[1] * 0.8, b[3] * 1.25
+		C(("M5 %s: %s inside the paper band [%s, %s]"):format(label, s(math.floor(got + 0.5)), s(math.floor(lo + 0.5)), s(math.floor(hi + 0.5))), got >= lo and got <= hi, ("x%.2f of the paper median %s"):format(got / b[2], s(b[2])))
+	end
+	for _, k in ipairs({ "FirstBossPlaced", "Zone2BossPlaced", "Zone3BossPlaced", "Zone4BossPlaced", "Zone5BossPlaced", "Zone6BossPlaced" }) do
+		if M5_ECON.milestones[k][1] <= T then band(k .. " (s)", m5.ev[k], M5_ECON.milestones[k]) end
+	end
+	for _, m in ipairs(MARKS) do
+		if m <= T then
+			band(("income at %d min ($/s)"):format(m // 60), m5.rate[m], M5_ECON.income[m])
+			band(("Power at %d min"):format(m // 60), m5.P[m], M5_ECON.power[m])
+		end
+	end
+	for _, k in ipairs({ "Power2", "Power3", "Power4", "Power5", "Power6" }) do
+		if M5_ECON.powerToZone[k][1] <= T then band(k .. " reached (s)", m5.ev[k], M5_ECON.powerToZone[k]) end
+	end
+	-- the floor rule: M5 no slower than M4 as built (same port, same seeds)
+	local slow = {}
+	for k, paper in pairs(M5_ECON.m4.milestones) do
+		if paper <= 1800 and m5.ev[k] > m4.ev[k] * M5_ECON.M4_SLOWER_MAX then table.insert(slow, ("%s %d vs M4 %d"):format(k, m5.ev[k], m4.ev[k])) end
+	end
+	C("M5 floor: every milestone the M4 build reached by minute 30 comes no later than M4 x 1.10 (this run's M4)", #slow == 0, table.concat(slow, "; "))
+	local low = {}
+	for _, m in ipairs({ 900, 1800 }) do
+		if m5.rate[m] < m4.rate[m] * M5_ECON.M4_INCOME_MIN then table.insert(low, ("min %d $%s vs M4 $%s"):format(m // 60, s(math.floor(m5.rate[m])), s(math.floor(m4.rate[m])))) end
+	end
+	C("M5 floor: income at minutes 15 and 30 >= M4 x 0.85 (this run's M4)", #low == 0, table.concat(low, "; "))
+	N(("ECON M4 port vs paper: FirstBossPlaced %d / %d s, Zone3 %d / %d s, income min 30 $%s / $%s (minute 5 NOTE: M5 $%s vs M4 $%s, paper ratio 0.88)"):format(
+		m4.ev.FirstBossPlaced, M5_ECON.m4.milestones.FirstBossPlaced, m4.ev.Zone3BossPlaced, M5_ECON.m4.milestones.Zone3BossPlaced,
+		s(math.floor(m4.rate[1800])), s(M5_ECON.m4.income[1800]), s(math.floor(m5.rate[300])), s(math.floor(m4.rate[300]))))
+end
+
 local ok, err = xpcall(function()
-	if ctx.phase == "a" then
+	if ctx.phase == "m5" then
+		m5Economy()
+	elseif ctx.phase == "a" then
 		local speed = tonumber(ARGS.speed) or 1
 		local secs = tonumber(ARGS.secs) or 30
 		L.hook(ctx, "SetSpeed", speed)
@@ -274,7 +630,8 @@ local ok, err = xpcall(function()
 					local cid = ("z%d_t%d"):format(z, tier)
 					local r = P > 0 and Z.POWER[cid] / P or math.huge
 					if not beaten[key] and r <= 1 then
-						local d = 200 + 120 * (z - 1) + 20 * k
+						-- M5-Z-2 (G0 coordinate list, Curves.lua:277): the zone step from Config (200 in M5, 120 in M4), never a literal
+					local d = 200 + Z.ROAM.FALLBACK_AREA.GATE_STEP * (z - 1) + 20 * k
 						local trip = d / 16 + fightSecs(r) + d / 12 + 4
 						local gain = Z.INCOME[cid] - (lowR or 0)
 						if gain > 0 and (not best or gain / trip > best.score) then best = { score = gain / trip, cid = cid, key = key, k = k, d = d, trip = trip, r = r, z = z } end

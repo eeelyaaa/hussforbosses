@@ -7,6 +7,8 @@
 --   Alerts.reset()               test seam: clears conditions, the opened marks and the pet baseline
 --   Alerts.onShopState(p) / onPetsState(p)   the two conditions it works out itself (from Shop.State and Pets.State)
 -- A slot's screen counts as opened when its modal opens (Hud.onModalOpened), however it was opened (slot, key, gamepad, shop card).
+-- M5-U-1 (A-2 2.5): Hud.badge pops the badge in on an off -> on change and hops it on the shared 3.0 s beat; Rebirth's badge hops until the
+-- Rebirth screen has been opened once this session, then stays lit and still (Alerts.apply passes `still`).
 -- The badge is Huss red with Names.ui.alerts.badge, and is never on Settings (no rule).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -24,6 +26,7 @@ local SCREEN = { shop = "Shop", pets = "Pets", rebirth = "Rebirth", upgrades = "
 
 local cond: { [string]: boolean } = {}
 local acked: { [string]: boolean } = {}
+local openedOnce: { [string]: boolean } = {} -- slots whose screen opened this session (Rebirth's badge stops hopping)
 local pets = { baseline = false, owned = {}, viewed = {} }
 local shop = { starterUnseen = false, seen = false }
 local started = false
@@ -45,7 +48,7 @@ end
 
 function Alerts.apply()
 	for slot in pairs(rules()) do
-		pcall(Hud.badge, slot, if Alerts.active(slot) then N.ui.alerts.badge else nil, C.hussRed)
+		pcall(Hud.badge, slot, if Alerts.active(slot) then N.ui.alerts.badge else nil, C.hussRed, slot == "rebirth" and openedOnce.rebirth == true)
 	end
 end
 
@@ -117,6 +120,7 @@ end
 
 -- a slot's screen opened
 function Alerts.opened(slot: string)
+	openedOnce[slot] = true
 	local r = rules()[slot]
 	if slot == "pets" then
 		for id in pairs(pets.owned) do
@@ -134,7 +138,7 @@ function Alerts.opened(slot: string)
 end
 
 function Alerts.reset()
-	cond, acked = {}, {}
+	cond, acked, openedOnce = {}, {}, {}
 	pets = { baseline = false, owned = {}, viewed = {} }
 	shop = { starterUnseen = false, seen = false }
 	Alerts.apply()

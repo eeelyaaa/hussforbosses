@@ -153,6 +153,7 @@ function W.build(geo)
 		}), geo, NEST),
 	}
 
+	S.staggered = Lib.stagger(S.hitBig) -- M5-F-4: the counter reaction (hitBig is already flat)
 	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
 
 	-- M3-F2-1 walk (spec section 2): a slither. The body swings in an S (p.x +-0.02, r.y +-8 just behind it), bobs twice a cycle
@@ -249,6 +250,11 @@ function W.build(geo)
 			K(0.80, "Back", allRest()),
 		}), geo, NEST),
 	}
+	-- M5-F-4: a creature whose Sig rides its Head (the bag boss's hook, Moves/_geo z1_t0 has a Sig pivot): the Head is flat by now,
+	-- so the hook follows it key for key.
+	if geo.Sig then
+		Lib.followAll(S, geo, "Head", "Sig")
+	end
 	return S
 end
 

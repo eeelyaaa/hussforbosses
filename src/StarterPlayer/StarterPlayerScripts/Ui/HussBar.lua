@@ -11,6 +11,13 @@
 --   HussBar.holdEnd(grade, how)    the fill stops where the release landed, a mark shows it, then it drops back. how 'over' flashes the top
 --   HussBar.cancel()               drop the fill at once (a fight started, the hold was refused)
 --   HussBar.progress()             fill share 0..1 (nil when no hold is open)
+--   HussBar.setWindup(info?)       M5-F-3 (P3, the boss winds up): info = FightEvents' windup info (needs strikeAt, server time); nil clears.
+--                                  The bar widens, its outline turns band.brutal, a red STRIKE LINE shows the fill the bar will have at
+--                                  strikeAt if held from now (a hold in progress: from its start), and everything above that line is tinted
+--                                  red (too late: still holding there when the boss strikes = a hit). Letting go anywhere below the line
+--                                  counters; a release in the yellow band below the line is a perfect counter. Always drawn, with or
+--                                  without reduced motion (it is data, not decoration).
+--   HussBar.windupShare()          the strike line's share 0..1 (nil when no wind-up or past the strike): for the checks
 -- Shape (the manager's words: "a bar"): a vertical track left of the button (the right thumb keeps the space above for PERFECT),
 -- bottom edge level with the button's bottom, barLengthPx tall (never under 180 design px: the perfect band stays 9 px at the floor).
 -- The perfect zone is flash yellow with a 2 px ink centre line, the near-miss zone a darker flash yellow around it, the fill white
@@ -42,12 +49,16 @@ local function frame(parent: Instance, name: string, color: Color3, z: number): 
 	return f
 end
 
-local function stroke(f: Frame, thick: number)
+local function stroke(f: Frame, thick: number): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = C.ink
 	s.Thickness = thick
 	s.Parent = f
+	return s
 end
+
+local WIDEN_PX = 12 -- the bar is this much wider while the boss winds up (centre fixed, into the gap beside the button)
+local WINDUP_STROKE_PX = 3
 
 -- A share 0..1 from the bottom of the track as a vertical scale position from the top.
 local function topScale(share: number): number
@@ -116,6 +127,66 @@ end
 function HussBar.update()
 	if S then
 		step()
+		HussBar.updateStrike()
+	end
+end
+
+-- The strike line's share of the track (0 bottom .. 1 top) = the fill at strikeAt: a hold in progress runs from its start, an idle bar from now
+-- (a press this instant). nil when no wind-up, no zone, or the strike has gone by.
+function HussBar.windupShare(): number?
+	local w = S and S.windup
+	local barEnd = S and S.zone and S.zone.barEnd
+	if not w or not barEnd or barEnd <= 0 or type(w.strikeAt) ~= "number" then
+		return nil
+	end
+	local from = S.holding and S.startAt or clock()
+	local share = (w.strikeAt - from) / barEnd
+	if share <= 0 then
+		return nil
+	end
+	return math.min(share, 1)
+end
+
+function HussBar.updateStrike()
+	if not S or not S.windup then
+		return
+	end
+	local share = HussBar.windupShare()
+	S.strike.Visible = share ~= nil
+	S.danger.Visible = share ~= nil and share < 0.999
+	if share == nil then
+		return
+	end
+	S.strike.Position = UDim2.fromScale(0.5, topScale(share))
+	S.danger.Position = UDim2.fromScale(0, 0)
+	S.danger.Size = UDim2.fromScale(1, topScale(share))
+end
+
+local function stopWindupLoop()
+	if S.windupConn then
+		S.windupConn:Disconnect()
+		S.windupConn = nil
+	end
+end
+
+function HussBar.setWindup(info)
+	if not S then
+		return
+	end
+	stopWindupLoop()
+	S.windup = type(info) == "table" and info or nil
+	local on = S.windup ~= nil
+	S.trackStroke.Color = on and C.band.brutal or C.ink
+	S.trackStroke.Thickness = on and WINDUP_STROKE_PX or U.wellOutlinePx
+	if not on then
+		S.strike.Visible, S.danger.Visible = false, false
+	end
+	if S.H then
+		HussBar.layout(S.H)
+	end
+	if on then
+		S.windupConn = RunService.RenderStepped:Connect(HussBar.updateStrike)
+		HussBar.updateStrike()
 	end
 end
 
@@ -133,21 +204,33 @@ function HussBar.build(holder: Instance)
 
 	S.track = frame(root, "Track", C.pipEmpty, 2)
 	S.track.Size = UDim2.fromScale(1, 1)
-	stroke(S.track, U.wellOutlinePx)
+	S.trackStroke = stroke(S.track, U.wellOutlinePx)
 	Kit.StudTile(S.track) -- UI look pass (styling only): the hold bar's track carries the stud tile
 	S.fill = frame(root, "Fill", C.white, 3)
 	S.fill.AnchorPoint = Vector2.new(0, 1)
 	S.fill.Position = UDim2.fromScale(0, 1)
 	S.fill.Size = UDim2.fromScale(1, 0)
 	S.fill.Visible = false
-	S.near = frame(root, "NearZone", Kit.shade(C.flashYellow, U.barNearShade), 4)
-	S.perfect = frame(root, "PerfectZone", C.flashYellow, 5)
-	S.centreLine = frame(root, "CentreLine", C.ink, 6)
+	S.near = frame(root, "NearZone", Kit.shade(C.flashYellow, U.barNearShade), 5)
+	S.perfect = frame(root, "PerfectZone", C.flashYellow, 6)
+	S.centreLine = frame(root, "CentreLine", C.ink, 7)
 	S.centreLine.Size = UDim2.new(1, 0, 0, 2)
 	S.near.Visible, S.perfect.Visible, S.centreLine.Visible = false, false, false
 
+	-- M5-F-3: the wind-up's "too late" tint (above the strike line, under the yellow band) and the strike line itself (over everything)
+	S.danger = frame(root, "DangerZone", C.band.brutal, 4)
+	S.danger.BackgroundTransparency = 0.45
+	S.danger.Visible = false
+	S.strike = frame(root, "StrikeLine", C.ink, 9)
+	S.strike.AnchorPoint = Vector2.new(0.5, 0.5)
+	S.strike.Size = UDim2.new(1, 14, 0, 6)
+	S.strike.Visible = false
+	local sl = frame(S.strike, "Red", C.band.brutal, 10)
+	sl.Position = UDim2.fromOffset(0, 1)
+	sl.Size = UDim2.new(1, 0, 1, -2) -- 4 px red with 1 px ink above and below (the 6 px frame)
+
 	-- the leading edge / the release mark: wider than the track so it reads over the zones
-	S.edge = frame(root, "Edge", C.white, 7)
+	S.edge = frame(root, "Edge", C.white, 8)
 	S.edge.AnchorPoint = Vector2.new(0.5, 0.5)
 	S.edge.Size = UDim2.new(1, 10, 0, 6)
 	stroke(S.edge, U.wellOutlinePx)
@@ -160,6 +243,7 @@ function HussBar.destroy()
 		return
 	end
 	stopLoop()
+	stopWindupLoop()
 	S.root:Destroy()
 	S = nil
 end
@@ -181,8 +265,9 @@ function HussBar.layout(H: number)
 		return
 	end
 	local w, len = U.barWidthPx, U.barLengthPx
-	S.root.Size = UDim2.fromOffset(w, len)
-	S.root.Position = UDim2.new(0.5, -(H / 2 + U.barGapPx + w / 2), 0.5, H / 2)
+	S.H = H
+	S.root.Size = UDim2.fromOffset(w + (S.windup and WIDEN_PX or 0), len)
+	S.root.Position = UDim2.new(0.5, -(H / 2 + U.barGapPx + w / 2), 0.5, H / 2) -- the centre never moves when the bar widens
 end
 
 function HussBar.setLive(on: boolean)
@@ -192,6 +277,7 @@ function HussBar.setLive(on: boolean)
 	S.root.Visible = on
 	if not on then
 		reset()
+		HussBar.setWindup(nil)
 	end
 end
 

@@ -144,6 +144,9 @@ S.hitBig = {
 	}),
 }
 
+-- M5-F-4: the counter reaction (the big hit's peak held and recovered)
+S.staggered = require(script.Parent._lib).stagger(S.hitBig, { lift = 0.07 }) -- hitBig has no lift: 0.3 H of rear x sin 12 = 0.062, held a little more
+
 -- Gloat keys starting at t0, 0.35 s: fists pumped up twice, a small hop each. Used by `gloat` and inside lastHeart.
 function S._gloat(t0)
 	local up = { p = { 0, 0.3, 0 } }

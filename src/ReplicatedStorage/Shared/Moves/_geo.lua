@@ -33,6 +33,13 @@ Geo.creatures = {
 	z6_t6 = { -- Star Golem, H 14 (tier 6); Sig is the halo, centre (0, 1.1143, 0)
 		Head = { 0, 0.7143, 0 }, FistL = { -0.3429, 0.6, 0 }, FistR = { 0.3429, 0.6, 0 }, Sig = { 0, 1.1143, 0 }, lie = 0.181, back = 0.257,
 	},
+	-- M5-F-4: the punching-bag boss, a swayer (z1_t0, H 4.05; studio/data/z1_t0.groups.lua pivots / 4.05). Upper is the lower bag that rears
+	-- from the base; Head and the fists ride Upper; Sig (the chain stub and hook) rides the HEAD (swayer.lua `followAll`). lie / back are
+	-- estimated from the mesh box (3.78 x 4.05 x 2.70: half the depth behind the feet); M5-B-2 measures them when it writes the defeat.
+	z1_t0 = {
+		Upper = { 0, 0.1333, 0 }, Head = { 0, 0.5333, 0.0667 }, FistL = { -0.2667, 0.3333, -0.1333 },
+		FistR = { 0.2667, 0.3333, -0.1333 }, Sig = { 0, 0.8667, 0 }, lie = 0.36, back = 0.333,
+	},
 }
 
 Geo.types = { [1] = "z4_t4", [3] = "z2_t2", [5] = "z3_t3" }

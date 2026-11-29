@@ -46,3 +46,22 @@ for _, id in ipairs(PADS) do
 end
 hum.WalkSpeed = 24
 print("HubMeasure done for pads " .. table.concat(PADS, ","))
+
+-- ============ M5-Z-1: the lane walk (hub gate to zone 6's far wall), zones laid out by Config.Zones.M5 ============
+-- Set WALK_ZONES = {2, 6} (a number of zones' rooms to time, each walked from the gate + room start to the room end on the lane centre, no hazard
+-- in a room) before running; skipped when WALK_ZONES is nil. Prints the seconds and the studs; the full gate-to-far-wall time at 24 = studs / measured speed.
+if WALK_ZONES then
+	local ZC = require(game:GetService("ReplicatedStorage").Shared.Config.Zones)
+	local FA, REG = ZC.M5.FALLBACK_AREA, ZC.M5.REGION
+	for _, n in ipairs(WALK_ZONES) do
+		local g = FA.GATE_FIRST + FA.GATE_STEP * (n - 1)
+		local a, b = Vector3.new(206, 3, g + REG.ROOM_START + 2), Vector3.new(206, 3, g + REG.ROOM_END - 4)
+		char:PivotTo(CFrame.new(a))
+		root.AssemblyLinearVelocity = Vector3.zero
+		task.wait(0.5)
+		local secs, len, why = walk({ b }, 24)
+		print(("%s HubMeasure M5 zone %d room (Z %d to %d, %d studs) at speed 24: %s, %.0f studs walked%s"):format(secs and "PASS" or "FAIL", n, a.Z, b.Z, b.Z - a.Z, secs and ("%.1f s"):format(secs) or "did not arrive", len, why and (" (" .. why .. ")") or ""))
+	end
+	local far = ZC.M5.LANE_END_Z - 4
+	print(("HubMeasure M5: hub gate (Z 234) to zone 6's far wall (Z %d) = %d studs = %.1f s at 24, %.1f s at 18, %.1f s at 36 (distance / speed)"):format(far, far - 234, (far - 234) / 24, (far - 234) / 18, (far - 234) / 36))
+end

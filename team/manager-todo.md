@@ -135,3 +135,6 @@ answer only where you want something else.
 - **The boss review line**: remove now or at M6? Default: M6.
 - Still open from before: Higgsfield music licence (no music meanwhile), pet prices Q12, the five steal items off sale
   (2a), the Referral Rewards banner after one day live.
+
+## Asset ownership finding (orchestrator, 2026-11-28)
+The Studio importer puts meshes under your user account (ixClassic) even with "Huss for Bosses" chosen as Creator: see `verification/m5-model-import.md`. It affects all boss, pet, Bag Brute and arrow meshes (about 66 ids). They load fine in the group's place. Decide: (a) accept user-owned meshes (default; nothing to do), or (b) want them group-owned: say so and the team will find another upload route. Re-importing through Studio does not change it.

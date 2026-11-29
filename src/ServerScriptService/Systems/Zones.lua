@@ -15,6 +15,12 @@
 --
 -- Remotes sent: Zones.Clock (every player, on join, every Config.Zones.CLOCK_EVERY_S and when the ClockOffset hook
 -- changes). Zones.Roam / Zones.RoamBeaten are Systems/Roam's.
+-- M5-Z-2 (G5, m5-design 7; contract section 1): Zones.Entered (owner) when the player's root crosses gate n's line
+-- moving away from the hub (+Z along Config.Zones.LANE.axis) inside the lane's width, not carrying, not in a fight, at
+-- most once per zone per Config.Zones.M5.ENTERED_DEBOUNCE_S (keyed by UserId), never on the way out. first = the zone
+-- is not in the saved zonesSeen; it is added in the same step (Session.mutate with the "Zones" claim). The server reads
+-- the root it already replicates 10 times a second; nothing c2s. A jump over several gates at once (a teleport)
+-- counts as entering the farthest one only. Zones.stats.entered logs every send (checks).
 -- Hooks honoured: SetZonesBeaten ('1,2', state), ClockOffset (M1). PadFastBack is Roam's (the anchor's back time).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +47,7 @@ export type Pad = {
 local Zones = {}
 
 -- What checks read.
-Zones.stats = { beatenWrites = {} :: { any } }
+Zones.stats = { beatenWrites = {} :: { any }, entered = {} :: { any }, enteredSkipped = {} :: { [string]: number } }
 
 -- availableAt[player][id] = Zones.now() at which that boss opens again for that player (the loss/run cooldown)
 local availableAt: { [Player]: { [string]: number } } = {}
@@ -251,6 +257,149 @@ local function sendClockAll()
 	Net.get("Zones", "Clock"):FireAllClients({ serverTime = Zones.now() })
 end
 
+-- ---------------------------------------------------------------- M5-Z-2: Zones.Entered (the zone pop-up's trigger)
+-- Pure: the zone whose gate line the flat move prev -> cur crosses going away from the hub, inside the lane's width at
+-- cur (|across| <= REGION.ROOM_WIDTH / 2); the farthest gate when several are crossed; nil otherwise (or going back).
+function Zones.crossing(prev: Vector3, cur: Vector3): number?
+	local lane = Config.Zones.LANE
+	local axis = Vector3.new(lane.axis.X, 0, lane.axis.Z)
+	axis = if axis.Magnitude > 1e-6 then axis.Unit else Vector3.new(0, 0, 1)
+	local o = Vector3.new(lane.origin.X, 0, lane.origin.Z)
+	local a0 = (Vector3.new(prev.X, 0, prev.Z) - o):Dot(axis)
+	local a1 = (Vector3.new(cur.X, 0, cur.Z) - o):Dot(axis)
+	if a1 <= a0 then
+		return nil
+	end
+	local flatCur = Vector3.new(cur.X, 0, cur.Z) - o
+	local across = (flatCur - axis * a1).Magnitude
+	if across > Config.Zones.REGION.ROOM_WIDTH / 2 then
+		return nil
+	end
+	local hit = nil
+	for n = 1, 6 do
+		local g = Config.Zones.gateZ(n)
+		if a0 < g and a1 >= g then
+			hit = n
+		end
+	end
+	return hit
+end
+
+-- The Entered payload for zone n (live odds: a Rare Rush there shows the rush row). first adds odds and homeShare.
+function Zones.enteredPayload(zone: number, first: boolean): any
+	local R = roamSys()
+	local rushOn = type(R.rushOn) == "function" and R.rushOn(zone) or false
+	local titanOn = R.get(Ids.roamer(zone, "titan")) ~= nil
+	local out: any = {
+		zone = zone,
+		first = first,
+		power = Config.Zones.POWER[Ids.creature(zone, 1)] or 0,
+		rush = if rushOn then true else nil,
+		titan = if titanOn then true else nil,
+	}
+	if first then
+		out.odds = Zones.oddsRow(zone, rushOn) -- six percents, tiers 1..6 (the Starter is never in it)
+		out.homeShare = Zones.mixRow(zone, rushOn)[zone]
+	end
+	return out
+end
+
+local lastPos: { [Player]: { root: Instance, pos: Vector3 } } = {}
+local enteredAt: { [number]: { [number]: number } } = {} -- UserId -> zone -> Zones.now() of the last send
+local function skip(why: string)
+	Zones.stats.enteredSkipped[why] = (Zones.stats.enteredSkipped[why] or 0) + 1
+end
+
+local FightSys: any = nil
+local function fighting(player: Player): boolean
+	if not FightSys then
+		local ok, m = pcall(require, script.Parent.Fight)
+		FightSys = if ok then m else false
+	end
+	return FightSys and type(FightSys.get) == "function" and FightSys.get(player) ~= nil or false
+end
+
+-- One player's crossing, if any (called 10 times a second from start, and directly by checks).
+function Zones.checkEntered(player: Player, prev: Vector3, cur: Vector3): any?
+	local zone = Zones.crossing(prev, cur)
+	if not zone then
+		return nil
+	end
+	local p = Session.get(player) :: any
+	if not p then
+		skip("profile")
+		return nil
+	end
+	if p.carry ~= nil then
+		skip("carrying")
+		return nil
+	end
+	if fighting(player) then
+		skip("fighting")
+		return nil
+	end
+	local M = Config.Zones.M5
+	local t = Zones.now()
+	local byZone = enteredAt[player.UserId]
+	if not byZone then
+		byZone = {}
+		enteredAt[player.UserId] = byZone
+	end
+	if byZone[zone] and t - byZone[zone] < M.ENTERED_DEBOUNCE_S then
+		skip("debounce")
+		return nil
+	end
+	byZone[zone] = t
+	local seen = p.zonesSeen or {}
+	local first = not table.find(seen, zone)
+	if first then
+		local ok = Session.mutate(player, function(q: any)
+			local list = table.clone(q.zonesSeen or {})
+			if not table.find(list, zone) then
+				table.insert(list, zone)
+				table.sort(list)
+			end
+			q.zonesSeen = list
+		end, Session.claim("Zones"))
+		if not ok then
+			warn("[HFB] Zones.Entered: zonesSeen write refused; the card shows, and shows again next time")
+		end
+	end
+	local payload = Zones.enteredPayload(zone, first)
+	local log = Zones.stats.entered
+	table.insert(log, { userId = player.UserId, zone = zone, first = first, at = t, payload = payload })
+	if #log > 100 then
+		table.remove(log, 1)
+	end
+	if player.Parent == Players then
+		Net.fire("Zones", "Entered", player, payload)
+	end
+	return payload
+end
+
+-- For checks: forget a player's debounce (so a check can cross the same gate again at once).
+function Zones.resetEnteredForCheck(player: Player)
+	enteredAt[player.UserId] = nil
+	lastPos[player] = nil
+end
+
+local function pollEntered()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local c = player.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local last = lastPos[player]
+			local pos = root.Position
+			if last and last.root == root then
+				Zones.checkEntered(player, last.pos, pos)
+			end
+			lastPos[player] = { root = root, pos = pos }
+		else
+			lastPos[player] = nil
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- hooks
 local function onSetZonesBeaten(v: any)
 	if typeof(v) ~= "string" then
@@ -294,6 +443,17 @@ function Zones.start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		availableAt[p] = nil
+		lastPos[p] = nil -- (enteredAt stays by UserId: a rejoin within the debounce is the same player)
+	end)
+
+	-- M5-Z-2: the gate crossings (Zones.Entered), 10 times a second
+	local acc = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 0.1 then
+			acc = 0
+			pollEntered()
+		end
 	end)
 
 	TestHooks.onSet("SetZonesBeaten", onSetZonesBeaten)

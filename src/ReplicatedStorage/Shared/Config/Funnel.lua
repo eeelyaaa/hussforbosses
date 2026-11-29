@@ -10,6 +10,10 @@ Funnel.ARROW = {
 	SHAFT = { 1.4, 3, 1.4 }, -- studs
 	BOB = 1.2, -- studs up and down
 	BOB_S = 0.9, -- seconds per bounce
+	SPIN_DEG_S = 90, -- M5 G1 (m5-world-fill.md 7.1): the voxel arrow turns about Y this many degrees a second (the old arrow does not)
+	-- M5: the "boss" step's target, tried in order; a roamer this player beat (or one not in the world, the M4 layout) is skipped.
+	-- The first fight is the bag boss (Config.Tutorial POWER_GOAL_CREATURE), then zone 1's Common.
+	BOSS_ROAMERS = { "z1_anchor2", "z1_anchor" },
 	-- studs from the target part's top (a model's pivot) to the arrow's tip, by step
 	LIFT = { bag = 6, boss = 22, home = 8, cash = 6, upgrade = 12 },
 	-- M4-Q1 fix 1: a thin hard-edged column standing up from the arrow so the cue clears the 40-stud hub walls (the pack's "in sight

@@ -52,6 +52,36 @@ BossFx.STEP_DUST = { minTier = 4, range = 50, count = 2, life = 0.4, speed = 2, 
 -- the striking part's own colour; life s, size studs.
 BossFx.STRIKE_CUBES = { count = { [0] = 0, 3, 4, 4 }, life = 0.4, size = 0.35 }
 
+-- M5-F-4 (P3, requirements/m5-design.md 1.7; verification/m5-f4-fight-moves.md): the fight-back dressing on the boss being fought, any tier.
+-- One telegraph at a time (the local fight), built once and pooled: a red ground ring, a voxel "!" of two blocks, the red body tint,
+-- and for tier >= ATTACK_MIN_TIER the existing charge burst. Particles stay inside PHONE_HIT_CAP per hit (24) at quality 1.
+-- Colours are Skin.Effects.feel.hit (red) and Tokens flashYellow; the moves are Shared/Moves.
+BossFx.FIGHT = {
+	RING = {
+		DIAMETER_H = 1.2, MIN_D = 5, GROW = { 0.85, 1.0 }, -- ground ring diameter = boss H x this, grows 85 to 100 percent over the wind-up
+		ALPHA = { 0.7, 0.3 }, -- transparency at the start and at the strike (the ring gets stronger); the pulse takes up to 0.15 off
+		HZ = { 2.5, 8 }, HELD_HZ_MULT = 1.5, -- pulses a second at the start / at the strike; faster once the pose is held
+		THICK = 0.2,
+	},
+	BANG = { -- the voxel "!" over the head: bar + dot, 2.5 studs in all
+		BAR = Vector3.new(0.6, 1.5, 0.6), DOT = Vector3.new(0.6, 0.6, 0.6), GAP = 0.4, LIFT = 1.0, PULSE = 0.12, BOB = 0.15,
+	},
+	TINT = { MAX = 0.5, HZ = 20, START = 0.3 }, -- body colour toward red: START share at the beginning growing to MAX at the strike
+	HOLD_MAX_S = 1.5, -- the telegraph clears itself this long after the strike time if no counter / hit / moved event cleared it
+	MIN_WINDUP_S = 0.15, -- a wind-up event that arrives with less than this left still plays this long
+	-- the blow landing on the avatar: a red ring on the ground that grows, and a cube burst at the chest
+	HIT = {
+		RING_FROM = 1.5, RING_TO = 7, RING_S = 0.3, RING_ALPHA = 0.35,
+		CUBES = { [0] = 0, 8, 10, 12 }, SHOCK = { [0] = 4, 8, 10, 12 },
+	},
+	-- the counter: the boss reels; a yellow ring at its feet and a burst at its chest (phone total 17)
+	COUNTER = {
+		RING_TO_H = 1.6, RING_S = 0.4, RING_ALPHA = 0.3,
+		CUBES = { [0] = 0, 10, 12, 16 }, SHOCK = { [0] = 3, 6, 8, 10 }, STAR = 1,
+	},
+	RINGS = 3, -- pooled expanding rings (hit, counter, spare)
+}
+
 -- M4-F10-3 the Titan (ultra-rare event boss, TEAM CALL M3-R4): a Titan is drawn as a full-aura boss whatever its creature's
 -- tier (effects use tier 6 counts), takes priority in the aura budget, and has the strongest aura in the game. Roaming Titan =
 -- the model carries RoamerId; a Titan on a base pad (no RoamerId) keeps the modest PLACED_* aura. Numbers only; colours are

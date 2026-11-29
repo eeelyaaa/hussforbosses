@@ -1,4 +1,6 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- M5-Z-1 (builder-z1, 2026-11-28): zones 200 x 92 from Config.Zones.M5 (read directly, so this builds the M5 world even before M5_LAYOUT flips), gate sign
+-- boards and runway arrows gone, bay and mountains re-laid on the longer walls.
 -- M3-14 = M3-F5-2 the six zones as tall-walled regions (builder-zones, 2026-11-28), to team/requirements/m3-world-look.md section 6
 -- and m3-replan.md (TEAM CALL M3-R3: props stand on the shoulder band; bosses roam the region minus shoulder and hazard track).
 -- The manager: "I like the tall walls and style"; "bosses should be able to walk around their region entirely... that square shouldn't
@@ -39,23 +41,22 @@ local mk, folder = K.mk, K.folder
 
 -- the zone rows of the skin; the place's synced Dressing may still be old: use the same rows from here, loudly
 local FALLBACK = {
-	gate = { title = "{n} {name}", sub = "BOSSES FROM {power} POWER" },
 	landmark = { "windmill", "pyramid", "ship", "fort", "volcano", "rocket" },
 	props = {
-		{ { "R", 42, "bush" }, { "L", 50, "crate" }, { "R", 72, "post" }, { "L", 104, "bush" }, { "R", 100, "bush" }, { "L", 40, "post" } },
-		{ { "L", 44, "post" }, { "R", 54, "crate" }, { "L", 100, "crate" }, { "R", 76, "post" }, { "R", 108, "bush" }, { "L", 110, "bush" } },
-		{ { "R", 44, "crate" }, { "L", 52, "bush" }, { "R", 74, "crate" }, { "L", 102, "post" }, { "R", 104, "post" }, { "L", 40, "crate" } },
-		{ { "L", 46, "bush" }, { "R", 56, "post" }, { "L", 98, "crate" }, { "R", 78, "bush" }, { "R", 106, "crate" }, { "L", 112, "post" } },
-		{ { "R", 40, "post" }, { "L", 48, "post" }, { "R", 70, "crate" }, { "L", 106, "crate" }, { "R", 102, "bush" }, { "L", 100, "bush" } },
-		{ { "L", 42, "crate" }, { "R", 52, "post" }, { "L", 96, "post" }, { "R", 80, "crate" }, { "R", 110, "bush" }, { "L", 112, "bush" } },
+			{ { "R", 52, "bush" }, { "L", 68, "crate" }, { "R", 110, "post" }, { "L", 170, "bush" }, { "R", 162, "bush" }, { "L", 48, "post" } },
+			{ { "L", 56, "post" }, { "R", 76, "crate" }, { "L", 162, "crate" }, { "R", 116, "post" }, { "R", 178, "bush" }, { "L", 182, "bush" } },
+			{ { "R", 56, "crate" }, { "L", 72, "bush" }, { "R", 114, "crate" }, { "L", 166, "post" }, { "R", 170, "post" }, { "L", 48, "crate" } },
+			{ { "L", 60, "bush" }, { "R", 80, "post" }, { "L", 158, "crate" }, { "R", 120, "bush" }, { "R", 174, "crate" }, { "L", 184, "post" } },
+			{ { "R", 48, "post" }, { "L", 64, "post" }, { "R", 106, "crate" }, { "L", 174, "crate" }, { "R", 166, "bush" }, { "L", 162, "bush" } },
+			{ { "L", 52, "crate" }, { "R", 72, "post" }, { "L", 154, "post" }, { "R", 124, "crate" }, { "R", 182, "bush" }, { "L", 184, "bush" } },
 	},
 }
 local DZ = Dr.zones
 local lines = {}
 local function log(s) print(s); table.insert(lines, s) end
-if not DZ then
+if not (DZ and DZ.layout == "m5") then
 	DZ = FALLBACK
-	log("BuildZones: DRESSING OLD in the place's synced Skins (Dressing.zones rows used from the script; sync, then run again)")
+	log("BuildZones: DRESSING OLD in the place's synced Skins (no zones.layout = m5; the script's own M5 rows used; sync, then run again to read the skin)")
 end
 if #P.missing > 0 then
 	log("BuildZones: TOKENS MISSING in the place's synced Skins (old tokens used instead; sync, then run again): " .. table.concat(P.missing, ", "))
@@ -74,8 +75,10 @@ local function zmax(p) return p.Position.Z + p.Size.Z / 2 end
 
 local function main()
 -- ---------------------------------------------------------------- numbers (all region numbers from Config)
-local REG = ZC.REGION
-local FA = ZC.ROAM.FALLBACK_AREA
+-- M5-Z-1: the layout is Config.Zones.M5 read DIRECTLY (not REGION / ROAM), so the build is the M5 world whether or not M5_LAYOUT has flipped yet;
+-- after the flip REGION / FALLBACK_AREA hold the same numbers (the first check below says so)
+local REG = ZC.M5.REGION
+local FA = ZC.M5.FALLBACK_AREA
 local CX = ZC.LANE.origin.X -- 206
 local HW = REG.ROOM_WIDTH / 2 -- 38
 local XL, XR = CX - HW, CX + HW -- the room's inner faces (168, 244)
@@ -86,12 +89,16 @@ local THROAT = REG.THROAT_LEN -- 30 (= ROOM_START)
 local WALL_R = 2 -- checker rows: H = 8 r + 16 = 32
 local H = 8 * WALL_R + 16
 local TOWER_H = H + 8 -- 40
-local FLOOR_CELL = 16 -- zone floors: 16 keeps the world under 6,000 parts (spec 4.1's named saving); the hub's own is 8
-local BAY_Z0, BAY_Z1 = 63, 87 -- u of the bay: 24 wide centred on (30 + 120) / 2 = 75
+local FLOOR_CELL = 16 -- zone floors: 16 (24 only if a zone passes 1,000 parts); the hub's own is 8
+local BAY_MID = (REG.ROOM_START + REG.ROOM_END) / 2 -- 115
+local BAY_Z0, BAY_Z1 = BAY_MID - 12, BAY_MID + 12 -- u of the bay: 24 wide centred on the room (103..127)
 local BAY_X = 16 -- the bay is 16 deep (the wall steps out from v 38 to 54)
 local SHOULDER_W = 2 -- the planter strip (props stand on it): X XL+2 .. XL+4
 local GUARD_H = 38
+local MX1 = XL - BAY_X - 2 - 16 -- the mountains stand 16 behind the bay back wall's outer face (X 126)
+local MX0 = MX1 - 40
 local function gateZ(n) return FA.GATE_FIRST + FA.GATE_STEP * (n - 1) end
+assert(not ZC.M5_LAYOUT or (ZC.REGION.ROOM_END == REG.ROOM_END and ZC.ROAM.FALLBACK_AREA.GATE_STEP == FA.GATE_STEP), "BuildZones: M5_LAYOUT is on but REGION / FALLBACK_AREA differ from Zones.M5")
 assert(FA.GATE_STEP == REG.ROOM_END, "BuildZones: GATE_STEP must equal REGION.ROOM_END")
 assert(REG.ROOM_START == THROAT, "BuildZones: ROOM_START must equal THROAT_LEN")
 assert(near(HW - REG.SHOULDER, REG.ROAM_HALF_WIDTH), "BuildZones: Config REGION shoulder / half width disagree")
@@ -210,7 +217,7 @@ local function build(n)
 	local info_n = { g = g, walls = {} }
 
 	-- ground outside the walls and under everything (top Y -1)
-	mk(R, "Dirt", 80, g, 332, g + REG.ROOM_END, -4, 3, C.dirt)
+	mk(R, "Dirt", MX0 - 8, g, FLIP - MX0 + 8, g + REG.ROOM_END, -4, 3, C.dirt)
 
 	-- ---- floor: two-tone checker on an absolute grid, flush Y -1..0 ----
 	local nA, nB, nF = 0, 0, 0
@@ -239,7 +246,7 @@ local function build(n)
 	local bayLeft = (n % 2 == 1)
 	if bayLeft then floorRect(XL - BAY_X, g + BAY_Z0, XL, g + BAY_Z1) else floorRect(XR, g + BAY_Z0, XR + BAY_X, g + BAY_Z1) end
 
-	-- ---- the lane: surface, throat hazard frame (orange / ink 2-stud plates), kerbs in the room, arrows, centre dashes ----
+	-- ---- the lane: surface, throat hazard frame (orange / ink 2-stud plates), kerbs in the room, centre dashes ----
 	local laneEnd = (n < 6) and (g + REG.ROOM_END + 3) or (g + REG.ROOM_END - 5) -- zone 6 stops 3 short of the end wall's pilasters
 	if n == 1 then mk(LaneF, "LanePre", LANE0, g, LANE1, g + 3, 0, 0.2, C.laneGrey) end -- between the hub gate's towers and zone 1's
 	mk(LaneF, "LaneThroat", LANE0 + 1, g + 3, LANE1 - 1, g + THROAT, 0, 0.2, C.laneGrey) -- 1 narrower each side: the throat walls' base course stands there
@@ -259,23 +266,12 @@ local function build(n)
 	local kerbEnd = g + REG.ROOM_END - 5
 	mk(LaneF, "KerbL", LANE0 - 1, g + THROAT, LANE0, kerbEnd, 0, 0.2, C.kerbWhite)
 	mk(LaneF, "KerbR", LANE1, g + THROAT, LANE1 + 1, kerbEnd, 0, 0.2, C.kerbWhite)
-	local chev = { g + 40, g + 72, g + 102 } -- block arrow centres (F5 review: shaft z-8..z+2, head to z+11); none in the throat; the third ends at g + 113, inside zone 6's lane end (g + 115)
-	for i, zc in ipairs(chev) do
-		local o = { nocollide = true }
-		mk(LaneF, ("Arrow%d_Shaft"):format(i), 202, zc - 8, 210, zc + 2, 0.2, 0.2, C.arrowYellow, o)
-		mk(LaneF, ("Arrow%d_Head1"):format(i), 194, zc + 2, 218, zc + 5, 0.2, 0.2, C.arrowYellow, o)
-		mk(LaneF, ("Arrow%d_Head2"):format(i), 198, zc + 5, 214, zc + 8, 0.2, 0.2, C.arrowYellow, o)
-		mk(LaneF, ("Arrow%d_Head3"):format(i), 202, zc + 8, 210, zc + 11, 0.2, 0.2, C.arrowYellow, o)
-	end
-	do -- centre dashes: 2 wide, 4 long every 8, the zone's floorB; none in the throat and none touching an arrow
+	-- (M5 G2: the runway arrows are gone; the lane reads by colour, kerbs and the centre dashes)
+	do -- centre dashes: 2 wide, 4 long every 8, the zone's floorB; none in the throat
 		local d = 0
 		for z = g + THROAT + 4, g + REG.ROOM_END - 12, 8 do
-			local hit = false
-			for _, zc in ipairs(chev) do if z < zc + 12 and z + 4 > zc - 9 then hit = true end end
-			if not hit then
-				d += 1
-				mk(LaneF, "Dash_" .. d, CX - 1, z, CX + 1, z + 4, 0.2, 0.2, pal.floorB, { nocollide = true })
-			end
+			d += 1
+			mk(LaneF, "Dash_" .. d, CX - 1, z, CX + 1, z + 4, 0.2, 0.2, pal.floorB, { nocollide = true })
 		end
 	end
 
@@ -311,7 +307,17 @@ local function build(n)
 		local function mr(a, b) if s < 0 then return a, b end return FLIP - b, FLIP - a end
 		local hasBay = (s < 0) == bayLeft
 		-- throat
-		wallRunIn(Walls, "Throat_" .. sfx, "z", fx(TL), sg, g + 3, g + THROAT - 2, g + 3, g + THROAT - 2, g + 3, g + THROAT - 2)
+		local _, tfo = wallRunIn(Walls, "Throat_" .. sfx, "z", fx(TL), sg, g + 3, g + THROAT - 2, g + 3, g + THROAT - 2, g + 3, g + THROAT - 2)
+			-- a throat pilaster (WallKit puts them every 48 from an absolute phase, so which zones get one depends on the gate Z) is 3 proud and would
+			-- overlap the lane's throat strip (X 189..223) in the same plane: make it 2 proud, flush with the strip's edge
+			for _, pil in ipairs(tfo:GetChildren()) do
+				if pil.Name:find("^Pilaster") and pil.Size.X > 2.5 then
+					local x0, x1 = xmin(pil), xmax(pil)
+					if sg > 0 then x1 = x0 + 2 else x0 = x1 - 2 end
+					pil.Size = Vector3.new(2, pil.Size.Y, pil.Size.Z)
+					pil.Position = Vector3.new((x0 + x1) / 2, pil.Position.Y, pil.Position.Z)
+				end
+			end
 		local gx0, gx1 = mr(TL, TL + 2)
 		guard("Throat_" .. sfx, gx0, g + 3, gx1, g + THROAT)
 		-- return wall at u = 30 (inner face faces +Z)
@@ -414,14 +420,14 @@ local function build(n)
 
 	-- ---- mountains behind the walls: stepped, bodies wallTrim, tops capA / capB, 16+ behind the outer faces, never in line with a bay ----
 	do
-		local MT = { { 8, 36, 56 }, { 92, 28, 64 } } -- u0, length along Z, top Y
+		local MT = { { 6, 40, 56 }, { 54, 30, 64 }, { 100, 36, 60 }, { 150, 40, 64 } } -- u0, length along Z, top Y (four along the 200-stud zone)
 		for mi, m in ipairs(MT) do
 			for _, s in ipairs({ -1, 1 }) do
 				local sfx = (s < 0) and "L" or "R"
 				local hasBay = (s < 0) == bayLeft
 				if not (hasBay and m[1] < BAY_Z1 and m[1] + m[2] > BAY_Z0) then
-					local bx0, bx1 = 94, 134
-					if s > 0 then bx0, bx1 = FLIP - 134, FLIP - 94 end
+					local bx0, bx1 = MX0, MX1
+					if s > 0 then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 					local tops = { 24, 44, m[3] }
 					for ti = 1, 3 do
 						local ins = (ti - 1) * 6
@@ -483,39 +489,7 @@ local function gate(n)
 	for i = 0, 8 do -- lintel Y 12..16, no header: the notch is open to the sky
 		mk(Gt, "Lintel_" .. i, LANE0 + 4 * i, g - 2, LANE0 + 4 * i + 4, g, 12, 4, (i % 2 == 0) and pal.floorB or pal.floorA)
 	end
-	local G = DZ.gate
-	local title = (G.title:gsub("{n}", tostring(n)):gsub("{name}", function() return Names.zones[n]:upper() end))
-	local sub = (G.sub:gsub("{power}", function() return tostring(ZC.POWER["z" .. n .. "_t1"]) end))
-	local plate = mk(Gt, "Sign", 190, g - 3, 222, g - 2, 12, 4, C.plateBlue, { stud = { smooth = true } })
-	plate:SetAttribute("Line1", title)
-	plate:SetAttribute("Line2", sub)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "SignGui"
-	gui.Face = Enum.NormalId.Front -- -Z: toward the zone before
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50 -- 32 x 4 studs: text sizes are studs x 50 (a world label sized in studs, memory rule)
-	gui.LightInfluence = 0
-	gui.Parent = plate
-	local font = Font.new("rbxasset://fonts/families/" .. Tokens.font.family .. ".json", Enum.FontWeight[Tokens.font.weight])
-	local function line(nm, text, y, h, size)
-		local l = Instance.new("TextLabel")
-		l.Name = nm
-		l.BackgroundTransparency = 1
-		l.Position = UDim2.fromOffset(0, y)
-		l.Size = UDim2.fromOffset(1600, h)
-		l.FontFace = font
-		l.Text = text
-		l.TextSize = size
-		l.TextScaled = false
-		l.TextColor3 = C.white
-		local st = Instance.new("UIStroke")
-		st.Color = C.ink
-		st.Thickness = 4
-		st.Parent = l
-		l.Parent = gui
-	end
-	line("Line1", title, 4, 118, 108)
-	line("Line2", sub, 124, 72, 62)
+	-- (M5 G5: no sign plate and no SignGui on the lintel; the zone pop-up says which zone this is)
 	return Gt
 end
 
@@ -563,12 +537,12 @@ for n = 1, 6 do
 		if W[nm] and not near(maxTop(W[nm], "Merlon"), H) then hOk = false end
 	end
 	check(("zone %d walls 32 tall (merlon tops)"):format(n), hOk)
-	-- closed except the gates: 360 horizontal rays from the room centre; only the two gate cones may reach 60 studs
-	local origin = Vector3.new(CX, 10, g + 75)
+	-- closed except the gates: 360 horizontal rays from the room centre; only the two gate cones may reach 120 studs
+	local origin = Vector3.new(CX, 10, g + BAY_MID)
 	local misses, bad = 0, {}
 	for deg = 0, 359, 1 do
 		local a = math.rad(deg)
-		local dir = Vector3.new(math.sin(a), 0, math.cos(a)) * 60
+		local dir = Vector3.new(math.sin(a), 0, math.cos(a)) * 120
 		local hit = workspace:Raycast(origin, dir)
 		if not hit then
 			misses += 1
@@ -577,7 +551,7 @@ for n = 1, 6 do
 			if not (fromAxis <= 26 or fromBack <= 26) then table.insert(bad, deg) end
 		end
 	end
-	check(("zone %d walls closed except the two gate cones (%d rays reach 60 studs, %d outside the cones)"):format(n, misses, #bad), #bad == 0, table.concat(bad, ","))
+	check(("zone %d walls closed except the two gate cones (%d rays reach 120 studs, %d outside the cones)"):format(n, misses, #bad), #bad == 0, table.concat(bad, ","))
 	-- landmark
 	local lm = info[n].landmark
 	check(("zone %d landmark %s %d tall (>= 48), in the %s bay"):format(n, lm.kind, lm.height, (n % 2 == 1) and "left" or "right"),
@@ -590,7 +564,7 @@ for n = 1, 6 do
 	check(("zone %d shoulder: %d planter segments, %d props, %d shifted"):format(n, #R.Shoulder:GetChildren(), #R.Props:GetChildren() // 2, info[n].propShifts), #R.Shoulder:GetChildren() > 0 and #R.Props:GetChildren() > 0)
 end
 do -- gates 2..6
-	local ok, signOk = true, true
+	local ok, noSign = true, true
 	for n = 2, 6 do
 		local Gt = Zones["Z" .. n].Region.Gate
 		local g = gateZ(n)
@@ -598,12 +572,10 @@ do -- gates 2..6
 		if not (near(xmax(Gt.TowerLeft_0), 188) and near(xmin(Gt.TowerRight_0), 224) and near(top(Gt.TowerLeft_9), TOWER_H) and near(top(Gt.TowerRight_9), TOWER_H)
 			and near(Gt.TowerLeft_0.Size.Z, 8) and near(zmin(Gt.TowerLeft_0), g - 5) and near(zmax(Gt.TowerLeft_0), g + 3) and Gt.TowerLeft_0.Color == pal.floorA
 			and Gt.TowerLeft_1.Color == pal.floorB and Gt:FindFirstChild("Header_0") == nil and near(Gt.Lintel_0.Position.Y - Gt.Lintel_0.Size.Y / 2, 12)) then ok = false end
-		local want1 = ("%d %s"):format(n, Names.zones[n]:upper())
-		local want2 = ("BOSSES FROM %d POWER"):format(ZC.POWER["z" .. n .. "_t1"])
-		if DZ.gate.title == "{n} {name}" and not (Gt.Sign:GetAttribute("Line1") == want1 and Gt.Sign:GetAttribute("Line2") == want2) then signOk = false end
+		if Gt:FindFirstChild("Sign") or Gt:FindFirstChild("SignGui", true) then noSign = false end
 	end
 	check("gates 2..6: opening X 188..224 between 8 x 8 x 40 banded towers, open notch above the lintel", ok)
-	check("gate signs: zone number + name over BOSSES FROM <power> POWER (from Config.POWER through the skin)", signOk)
+	check("gates 2..6: NO sign board and no SignGui (G5; openings and walls stay)", noSign)
 end
 -- hazards are found by the system lookup (tag HFB_Hazard, HazardId 1..6, TrackHome in the zone's throat on the lane axis)
 do
@@ -653,7 +625,7 @@ end
 do
 	local aOk, nStud, nBad = true, 0, 0
 	for n = 1, 6 do
-		local a = StudLook.audit(Zones["Z" .. n].Region, { smoothNames = { Sign = true, LavaCore = true } })
+		local a = StudLook.audit(Zones["Z" .. n].Region, { smoothNames = { LavaCore = true } })
 		nStud += a.studded
 		nBad += #a.bad
 		for i = 1, math.min(#a.bad, 3) do log("  bad: " .. a.bad[i]:GetFullName()) end
@@ -672,7 +644,20 @@ do
 	if hub then hubN = partsOf(hub) end
 	if plots then plotN = partsOf(plots) end
 	log(("BuildZones: part counts: zones %s (total %d), hub %d, plots %d; world %d (budget 6000; hub with plots 3000, m3-performance)"):format(table.concat(perZone, " / "), total, hubN, plotN, total + hubN + plotN))
-	check("world part count within 6000 (zones + hub + plots)", total + hubN + plotN <= 6000)
+	-- M5-PL-4: the 6,000 is the number a client loads at one place, no longer the world total (zones are 2.3x the floor): hub + plots + the two largest zones at once
+	local two = 0
+	for n = 1, 5 do two = math.max(two, perZone[n] + perZone[n + 1]) end
+	check(("loaded at one place (hub + plots + two neighbouring zones) = %d <= 6000 (world total %d is reported only)"):format(hubN + plotN + two, total + hubN + plotN), hubN + plotN + two <= 6000)
+	do -- M5: per-zone budget (1,000 a zone at this stage leaves room for the wave-3 fill) and no runway arrows
+		local worst, arrows = 0, 0
+		for n = 1, 6 do worst = math.max(worst, perZone[n]) end
+		for _, d in ipairs(Zones:GetDescendants()) do
+			if d:IsA("BasePart") and (d.Name:find("^Arrow%d") or d.Name:find("^Chevron") and not d:FindFirstAncestorWhichIsA("Model").Name:find("^Track_")) then arrows += 1 end
+		end
+		log(("BuildZones: per-zone Region parts %s (budget 1000, worst %d, headroom %d)"):format(table.concat(perZone, " / "), worst, 1000 - worst))
+		check("every zone Region within 1,000 parts (FLOOR_CELL 24 only if one passes)", worst <= 1000, worst)
+		check("no runway arrow or floor chevron under Workspace.Zones (the hazard path plates in Track_<n> are not arrows)", arrows == 0, arrows)
+	end
 end
 log(("BuildZones: %s, %d failed, built in %.2f s"):format(fails == 0 and "PASS" or "FAIL", fails, os.clock() - t0))
 workspace:SetAttribute("HFB_BuildZonesLog", table.concat(lines, "\n"))

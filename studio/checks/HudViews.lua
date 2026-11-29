@@ -166,7 +166,9 @@ local ok, err = pcall(function()
 			huss.cancelHold()
 			local face = P.face
 			local pos0, n0 = face.Position, huss.refusedCount
+			Kit.forceMotion(true) -- M5 G1: Kit.shake is still outside play since M5-U-1 (M5-U1-1); this row measures the shake
 			huss.refused()
+			Kit.forceMotion(false)
 			task.wait(0.02)
 			local moved = face.Position ~= pos0
 			task.wait(0.25)
@@ -188,7 +190,7 @@ local ok, err = pcall(function()
 		local wantPower = C.short(1234567)
 		check(wantPower ~= "1,234,567" and #wantPower <= 6 and cp.powerValue.Text == wantPower and cp.cashValue.Text == "$1,240", tag .. ": counters print numbers under 10,000 with separators and larger ones short (Counters.short)", cp.powerValue.Text .. " " .. cp.cashValue.Text)
 		local powerR = rect(root, cp.powerPlate)
-		check(near(powerR.y1 - powerR.y0, U.counterH * s, 1.5), tag .. ": counter plate 32 design px tall", ("%.1f px"):format(powerR.y1 - powerR.y0))
+		check(near(powerR.y1 - powerR.y0, require(game:GetService("ReplicatedStorage").Shared.Config).UiFun.COUNTER.H * s, 1.5), tag .. ": counter plate 38 design px tall (M5-U-1, Config.UiFun.COUNTER.H)", ("%.1f px"):format(powerR.y1 - powerR.y0))
 		check(powerR.y0 >= game:GetService("GuiService").TopbarInset.Max.Y + 8 - 0.5, tag .. ": Power plate below the top bar (>= 8 px under TopbarInset; M1-25)", ("y0 %.1f px"):format(powerR.y0))
 		local cashR = rect(root, cp.cashPlate)
 		check(not overlap(powerR, cashR), tag .. ": the two plates do not overlap")

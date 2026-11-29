@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Skin = require(Shared.Skin)
 local Net = require(Shared.Net)
+local InsertService = game:GetService("InsertService")
 
 local Arrow = { AUTO_START = true }
 
@@ -29,6 +30,9 @@ local cashNow = nil -- the wallet from Profile.Changed (nil until seen)
 local flags = nil -- nil until the first Profile.Changed that carries flags (a returning player must not see a flash)
 local carryCtl = nil
 local model = nil
+local modelVoxel = false -- the built model is the voxel mesh (a rebuild when the mesh turns up after an old-arrow build)
+local voxelPart = nil -- the voxel arrow MeshPart template (M5 G1), nil until its ids exist and the mesh has loaded
+local voxelState = "idle" -- idle | loading | ready | failed
 local column = nil -- the beacon column part (a child of model while its step wants it)
 local conn = nil
 local done = false
@@ -57,11 +61,16 @@ local function bossTarget(): Vector3?
 	if not ok or type(BV) ~= "table" or type(BV.roamState) ~= "function" then
 		return nil
 	end
-	local st = BV.roamState(ANCHOR)
-	if not st then
-		return nil
+	-- M5 (TEAM CALL M5-Z3-2): zone 1 has two anchors on the new layout; the first fight is the bag boss (Config.Tutorial's Power
+	-- goal), so the list is tried in order and a roamer this player already beat, or one that is not there (the M4 layout), is skipped.
+	local ids = Config.Funnel.ARROW.BOSS_ROAMERS or { ANCHOR }
+	for _, id in ipairs(ids) do
+		local st = BV.roamState(id)
+		if st and not st.beaten then
+			return st.wanted -- the ground point under it from its leg (drawn or not); Config.Funnel.ARROW.LIFT.boss lifts the tip
+		end
 	end
-	return st.wanted -- the ground point under it from its leg (drawn or not); Config.Funnel.ARROW.LIFT.boss lifts the tip
+	return nil
 end
 
 local function topOf(inst: Instance?): Vector3?
@@ -134,8 +143,72 @@ local function targetFor(step: string): Vector3?
 	return lastPos[step]
 end
 
+-- The voxel guide arrow (M5 G1, requirements/m5-world-fill.md 7.1): one MeshPart from the skin's ids, made once through
+-- InsertService (no template in the place to set up). Until both ids exist, or if the mesh cannot be made, the old cube-and-shaft arrow
+-- is drawn. Models.arrow = { meshId, textureId } in the skin (0 = not imported yet).
+local function loadVoxel()
+	if voxelState ~= "idle" then
+		return
+	end
+	local okRow, row = pcall(function()
+		return Skin.Models.arrow
+	end)
+	if not okRow or type(row) ~= "table" or type(row.meshId) ~= "number" or row.meshId <= 0 then
+		return -- stays idle: looked at again when the poll comes round (a re-synced skin)
+	end
+	voxelState = "loading"
+	task.spawn(function()
+		local ok, part = pcall(function()
+			return InsertService:CreateMeshPartAsync(Skin.assetUrl(row.meshId) :: string, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Automatic)
+		end)
+		if not ok or typeof(part) ~= "Instance" then
+			voxelState = "failed"
+			return
+		end
+		if type(row.textureId) == "number" and row.textureId > 0 then
+			part.TextureID = Skin.assetUrl(row.textureId) :: string
+		end
+		part.Name = "Voxel"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Color = Skin.Tokens.colors.white -- the atlas carries the colours (the bosses' Color fix)
+		part.Material = Enum.Material.SmoothPlastic
+		part.Reflectance = 0
+		voxelPart = part
+		voxelState = "ready"
+	end)
+end
+
 local function build()
 	local A = Config.Funnel.ARROW
+	if voxelPart then
+		-- tip at the model's origin, the mesh's bounding box standing on it (the arrow points down; spin about Y through the tip)
+		local m = Instance.new("Model")
+		m.Name = "HFB_FirstArrow"
+		local v = voxelPart:Clone()
+		v.CFrame = CFrame.new(0, v.Size.Y / 2, 0)
+		v.Parent = m
+		m.WorldPivot = CFrame.new(0, 0, 0)
+		local col = Instance.new("Part")
+		col.Name = "Column"
+		col.Size = Vector3.new(A.COLUMN.WIDTH, A.COLUMN.HEIGHT, A.COLUMN.WIDTH)
+		col.Anchored, col.CanCollide, col.CanQuery, col.CanTouch, col.CastShadow = true, false, false, false, false
+		col.Color = Skin.Tokens.colors.arrowYellow
+		col.Material = Enum.Material.SmoothPlastic
+		-- the column stands on the mesh's top, so the cue clears the walls by the same height as before (the M4-Q1 friction fix)
+		col.CFrame = CFrame.new(0, v.Size.Y + A.COLUMN.HEIGHT / 2, 0)
+		col.Parent = m
+		column = col
+		local hl = Instance.new("Highlight")
+		hl.Name = "Outline"
+		hl.FillTransparency = 1
+		hl.OutlineColor = Skin.Tokens.colors.white
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Adornee = v
+		hl.Parent = m
+		modelVoxel = true
+		return m
+	end
+	modelVoxel = false
 	local color = Skin.Tokens.colors.arrowYellow
 	local m = Instance.new("Model")
 	m.Name = "HFB_FirstArrow"
@@ -188,6 +261,7 @@ local function destroy()
 		column:Destroy()
 	end
 	column = nil
+	modelVoxel = false
 	stepName = nil
 	targetPos = nil
 end
@@ -200,6 +274,7 @@ local function frame(dt: number)
 	if pollAcc >= Config.Funnel.ARROW.POLL_S then
 		pollAcc = 0
 		stepName = Arrow.stepFor(flags, carrying(), cashNow)
+		loadVoxel()
 		if stepName == nil then
 			if flags ~= nil and flags.FirstBossUpgraded then
 				destroy()
@@ -217,6 +292,13 @@ local function frame(dt: number)
 		return
 	end
 	local A = Config.Funnel.ARROW
+	if model and voxelPart and not modelVoxel then
+		model:Destroy() -- the mesh arrived after the old arrow was built: swap
+		if column then
+			column:Destroy() -- (detached when its step does not show it)
+		end
+		model, column = nil, nil
+	end
 	if not model then
 		model = build()
 	end
@@ -228,7 +310,8 @@ local function frame(dt: number)
 	end
 	local bob = (0.5 + 0.5 * math.sin((os.clock() - t0) * 2 * math.pi / A.BOB_S)) * A.BOB
 	local lift = A.LIFT[stepName] or 6
-	model:PivotTo(CFrame.new(targetPos + Vector3.new(0, lift + bob, 0)))
+	local spin = if modelVoxel then math.rad(A.SPIN_DEG_S or 0) * (os.clock() - t0) else 0
+	model:PivotTo(CFrame.new(targetPos + Vector3.new(0, lift + bob, 0)) * CFrame.Angles(0, spin, 0))
 end
 
 function Arrow.step(): string?
@@ -247,6 +330,8 @@ function Arrow.snapshot()
 		z = pos and math.floor(pos.Z + 0.5),
 		flagged = flags ~= nil,
 		column = column ~= nil and column.Parent ~= nil,
+		voxel = modelVoxel,
+		voxelState = voxelState,
 		cash = cashNow,
 	}
 end

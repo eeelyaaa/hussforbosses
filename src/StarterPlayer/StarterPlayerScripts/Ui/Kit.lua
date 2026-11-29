@@ -33,13 +33,24 @@
 --   kit's smooth white or colour parts (boards 02 and 03 draw them smooth): they sit on a studded surface.
 --   Kit.audit(root)             text under 14 px on screen, pressable things under 44 px on screen, the Huss button under 96: for the checks.
 --   Kit.Button adds an invisible Hit area when the face is under 44 px on screen, so a small button is still a fair touch target.
+-- M5-U-1 (the fun layer, A-2 requirements/m5-fun-ui.md section 2; Kit is frozen after wave 1, so every primitive is here):
+--   Kit.setReduced(on) / Kit.reduced()   every primitive goes to its end state (also true outside play: edit-mode checks see end states
+--                                        unless Kit.forceMotion(true)); Kit.motionStats() the cost counters the UiFun check reads.
+--   Kit.openPop / closePop / stagger / dropIn / swap / tilt / popScale / slam / shake    entrances, the squash press is inside Kit.Button.
+--   Kit.countTo / bump / nowNext        numbers.   ProgressBar.set(f, text, animate) shine.   TabBar.select pops and slides.
+--   Kit.attention(obj, priority, opts?) -> release    one pulse at a time.   Kit.Badge -> f, label, ctl { appear, hop, stop, goes }.
+--   Kit.burst / fly / celebrate / cornerIcon / saveBar    bursts, flyers (pooled), the shared reward card, the corner icon, the saving strip.
+--   Kit.onSound kinds added: tab, tick, pop, badge, fly, celebrate (A-2 section 5).
 -- Stroke thickness is in design px under the UIScale (assumed to scale with it; checked on screen, and by M1-15).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local FUN = Config.UiFun
 local Tokens = Skin.Tokens
 local C = Tokens.colors
 local U = Tokens.ui
@@ -74,6 +85,87 @@ function Kit.emitSound(kind: string, obj: any?)
 			warn("[HFB] Kit.onSound listener failed: " .. tostring(err))
 		end
 	end
+end
+
+-- ---------------------------------------------------------------- motion core (M5-U-1, A-2 section 2.0)
+
+-- Reduced motion: the player's setting (Hud.start and Settings.onChange call Kit.setReduced), else the engine's. Outside play (the edit-mode
+-- checks, which have no running tweens to wait on) motion is off too unless a check turns it on with Kit.forceMotion(true).
+local reducedFlag: boolean? = nil
+local forced = false
+local stats = { started = 0, running = 0, pulses = 0, hops = 0, countUps = 0, perFrame = 0, burstPool = 0, flyPool = 0, burstsLive = 0, flyersLive = 0 }
+local reducedListeners: { (boolean) -> () } = {}
+local function engineReduced(): boolean
+	local ok, v = pcall(function()
+		return GuiService.ReducedMotionEnabled
+	end)
+	return ok and v == true
+end
+local reducedSource: (() -> boolean)? = nil
+local lastReduced = false
+local function userReduced(): boolean
+	if reducedFlag ~= nil then
+		return reducedFlag
+	end
+	if reducedSource then
+		local ok, v = pcall(reducedSource)
+		if ok then
+			return v == true
+		end
+	end
+	return engineReduced()
+end
+function Kit.reduced(): boolean
+	if forced then
+		return userReduced()
+	end
+	if not RunService:IsRunning() then
+		return true
+	end
+	return userReduced()
+end
+-- Recompute and tell the listeners (stops pulses and hops) when it changed; Hud.start calls it from Settings.onChange.
+function Kit.refreshReduced()
+	local now = Kit.reduced()
+	if now ~= lastReduced then
+		lastReduced = now
+		for _, fn in ipairs(table.clone(reducedListeners)) do
+			pcall(fn, now)
+		end
+	end
+end
+-- Whether tweens can run at all: in play, or forced by a check (outside play the checks read end states and nothing flashes).
+function Kit.motionLive(): boolean
+	return forced or RunService:IsRunning()
+end
+function Kit.setReduced(on: boolean?)
+	if on == nil then
+		reducedFlag = nil -- back to the setting source
+	else
+		reducedFlag = on == true
+	end
+	Kit.refreshReduced()
+end
+-- Where the player's setting lives (Hud.start passes Feel.options().reducedMotion); an explicit Kit.setReduced wins over it.
+function Kit.setReducedSource(fn: (() -> boolean)?)
+	reducedSource = fn
+	Kit.refreshReduced()
+end
+function Kit.forceMotion(on: boolean)
+	forced = on == true
+	Kit.refreshReduced()
+end
+function Kit.onReduced(fn: (boolean) -> ())
+	table.insert(reducedListeners, fn)
+	return function()
+		local i = table.find(reducedListeners, fn)
+		if i then
+			table.remove(reducedListeners, i)
+		end
+	end
+end
+function Kit.motionStats()
+	return table.clone(stats)
 end
 
 local state = {
@@ -551,24 +643,43 @@ end
 
 -- ---------------------------------------------------------------- tween helpers
 
+local OPEN, PRESS, BUMP, BAR, TAB, BADGE, BURST, FLY = FUN.OPEN, FUN.PRESS, FUN.BUMP, FUN.BAR, FUN.TAB, FUN.BADGE, FUN.BURST, FUN.FLY
+local rng = Random.new()
+
 function Kit.tween(obj: Instance, props, t: number, style: Enum.EasingStyle?, dir: Enum.EasingDirection?)
 	local tw = TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	stats.started += 1
+	stats.running += 1
+	tw.Completed:Once(function()
+		stats.running -= 1
+	end)
 	tw:Play()
 	return tw
 end
 
--- Scale pop through a child UIScale named "Pop": 1 -> peak in upT, back to 1 in downT. A new pop cancels the old.
-function Kit.popScale(obj: GuiObject, peak: number, upT: number, downT: number)
-	local s = obj:FindFirstChild("Pop")
+-- The child UIScale a primitive owns by name ("Pop", "Open", "Pulse"): they multiply, so primitives never fight over one.
+local function scaleChild(obj: Instance, name: string): UIScale
+	local s = obj:FindFirstChild(name)
 	if not s then
 		s = Instance.new("UIScale")
-		s.Name = "Pop"
+		s.Name = name
 		s.Parent = obj
 	end
+	return s :: UIScale
+end
+Kit.scaleChild = scaleChild
+
+-- Scale pop through a child UIScale named "Pop": 1 -> peak in upT, back to 1 in downT. A new pop cancels the old. Peak is kept
+-- between 0.85 and 1.25 (the style guide's squash limits); Kit.slam owns the one bigger start.
+function Kit.popScale(obj: GuiObject, peak: number, upT: number, downT: number)
+	if Kit.reduced() then
+		return
+	end
+	local s = scaleChild(obj, "Pop")
 	local gen = (s:GetAttribute("gen") or 0) + 1
 	s:SetAttribute("gen", gen)
 	s.Scale = 1
-	Kit.tween(s, { Scale = peak }, upT)
+	Kit.tween(s, { Scale = math.clamp(peak, 0.85, 1.25) }, upT)
 	task.delay(upT, function()
 		if s.Parent and s:GetAttribute("gen") == gen then
 			Kit.tween(s, { Scale = 1 }, downT)
@@ -576,8 +687,11 @@ function Kit.popScale(obj: GuiObject, peak: number, upT: number, downT: number)
 	end)
 end
 
--- Sideways shake: offsets in px, 0.03 s each, then back to base.
+-- Sideways shake: offsets in px, 0.03 s each, then back to base. Reduced motion: none.
 function Kit.shake(obj: GuiObject, px: number, times: number)
+	if Kit.reduced() then
+		return
+	end
 	local base = obj.Position
 	local gen = (obj:GetAttribute("shakeGen") or 0) + 1
 	obj:SetAttribute("shakeGen", gen)
@@ -596,12 +710,374 @@ function Kit.shake(obj: GuiObject, px: number, times: number)
 	end)
 end
 
+-- A big number or a stamp lands: Pop 1.6 -> 1.0 in 0.10 s (Quad In), then a 4 px shake. Reduced: appears at rest.
+function Kit.slam(obj: GuiObject)
+	if Kit.reduced() then
+		return
+	end
+	local s = scaleChild(obj, "Pop")
+	local gen = (s:GetAttribute("gen") or 0) + 1
+	s:SetAttribute("gen", gen)
+	s.Scale = FUN.SLAM.FROM
+	local tw = Kit.tween(s, { Scale = 1 }, FUN.SLAM.T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tw.Completed:Once(function(st)
+		if st == Enum.PlaybackState.Completed and obj.Parent then
+			Kit.shake(obj, FUN.SLAM.SHAKE_PX, 1)
+		end
+	end)
+end
+
+-- Set the tilt of a sticker, ribbon, corner icon (at most 8 degrees) or card (at most 3); never a text well or body text.
+-- Returns the rotation applied (0 when refused).
+function Kit.tilt(obj: GuiObject, deg: number, kind: string?): number
+	local max = if kind == "card" then FUN.TILT.CARD_MAX else FUN.TILT.STICKER_MAX
+	for _, d in ipairs(obj:GetDescendants()) do
+		if d:IsA("TextLabel") and d.FontFace == Kit.fontBody then
+			obj.Rotation = 0
+			return 0
+		end
+	end
+	if obj.Name == "Well" or string.find(obj.Name, "^Well") then
+		obj.Rotation = 0
+		return 0
+	end
+	local r = math.clamp(deg, -max, max)
+	obj.Rotation = r
+	return r
+end
+
+local function underLayout(obj: GuiObject): boolean
+	return obj.Parent ~= nil and obj.Parent:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil
+end
+
+-- Staggered entrance of a list of items (rows, cards, wells), in the order given: from Pop 0.90 and 8 px low, 0.12 s Back Out, each
+-- `step` (0.03 s) after the last; items past the `max`th (8) start with the max-th. Only on first fill, never on a refresh.
+function Kit.stagger(items: { GuiObject }, step: number?, max: number?, delay0: number?)
+	if Kit.reduced() then
+		return
+	end
+	step, max = step or OPEN.STEP, max or OPEN.MAX
+	local n = 0
+	for _, it in ipairs(items) do
+		if it:IsA("GuiObject") and it.Visible then
+			n += 1
+			local s = scaleChild(it, "Pop")
+			s:SetAttribute("gen", (s:GetAttribute("gen") or 0) + 1)
+			s.Scale = OPEN.ITEM_SCALE
+			local moved = not underLayout(it)
+			local base = it.Position
+			if moved then
+				it.Position = base + UDim2.fromOffset(0, OPEN.ITEM_DROP_PX)
+			end
+			task.delay((delay0 or 0) + step * (math.min(n, max) - 1), function()
+				if not it.Parent then
+					return
+				end
+				Kit.tween(s, { Scale = 1 }, OPEN.ITEM_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				if moved then
+					Kit.tween(it, { Position = base }, OPEN.ITEM_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				end
+			end)
+		end
+	end
+end
+
+-- A corner icon (or any picture) drops in: hidden until `delay`, then Pop 1.25 -> 1.0 in 0.12 s (Quad Out).
+function Kit.dropIn(obj: GuiObject, delay: number?)
+	if Kit.reduced() then
+		return
+	end
+	local s = scaleChild(obj, "Pop")
+	s:SetAttribute("gen", (s:GetAttribute("gen") or 0) + 1)
+	obj.Visible = false
+	task.delay(delay or OPEN.ICON_AT, function()
+		if not obj.Parent then
+			return
+		end
+		s.Scale = OPEN.ICON_FROM
+		obj.Visible = true
+		Kit.tween(s, { Scale = 1 }, OPEN.ICON_T)
+	end)
+end
+
+-- 2.1 open: the panel's Open UIScale 0.85 -> 1 and 12 px low -> rest (0.18 s Back Out), the dim in 0.12 s, the body's direct children
+-- staggered, the corner icon last. o: { dim, body, restPos }. Reduced: everything at rest at once.
+function Kit.openPop(panel: GuiObject, o)
+	o = o or {}
+	local dimTo = 1 - U.dimAlpha
+	if Kit.reduced() then
+		if o.dim then
+			o.dim.BackgroundTransparency = dimTo
+		end
+		return
+	end
+	local s = scaleChild(panel, "Open")
+	s.Scale = OPEN.SCALE0
+	local rest = o.restPos or panel.Position
+	panel.Position = rest + UDim2.fromOffset(0, OPEN.DROP_PX)
+	Kit.tween(s, { Scale = 1 }, OPEN.T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	Kit.tween(panel, { Position = rest }, OPEN.T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	if o.dim then
+		o.dim.BackgroundTransparency = 1
+		Kit.tween(o.dim, { BackgroundTransparency = dimTo }, OPEN.DIM_T, Enum.EasingStyle.Linear)
+	end
+	if o.body then
+		local list = {}
+		for _, c in ipairs(o.body:GetChildren()) do
+			if c:IsA("GuiObject") then
+				table.insert(list, c)
+			end
+		end
+		Kit.stagger(list)
+	end
+	local icon = panel:FindFirstChild("CornerIcon", true)
+	if icon and icon:IsA("GuiObject") then
+		Kit.dropIn(icon, OPEN.ICON_AT)
+	end
+end
+
+-- 2.1 close: Open 1.0 -> 0.9 in 0.12 s (Quad In), the dim to clear; `done` runs when it is over (at once when reduced).
+function Kit.closePop(panel: GuiObject, o, done: (() -> ())?)
+	if Kit.reduced() then
+		if done then
+			done()
+		end
+		return
+	end
+	local s = scaleChild(panel, "Open")
+	Kit.tween(s, { Scale = OPEN.CLOSE_SCALE }, OPEN.CLOSE_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	if o and o.dim then
+		Kit.tween(o.dim, { BackgroundTransparency = 1 }, OPEN.CLOSE_T, Enum.EasingStyle.Linear)
+	end
+	task.delay(OPEN.CLOSE_T, function()
+		if done then
+			done()
+		end
+	end)
+end
+
+-- 2.4 swap: new tab content starts 16 px to the side the tab is on and slides to rest in 0.12 s (no fade). dir: 1 from the right, -1 left.
+function Kit.swap(body: GuiObject, dir: number?)
+	if Kit.reduced() or underLayout(body) then
+		return
+	end
+	local base = body:GetAttribute("SwapBase")
+	if typeof(base) ~= "UDim2" then
+		base = body.Position
+		body:SetAttribute("SwapBase", base)
+	end
+	body.Position = base + UDim2.fromOffset((dir or 1) * TAB.SLIDE_PX, 0)
+	Kit.tween(body, { Position = base }, TAB.SLIDE_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+end
+
+-- ---------------------------------------------------------------- numbers (2.3)
+
+local function defaultFmt(n: number): string
+	local ok, Counters = pcall(function()
+		return require(script.Parent.Counters)
+	end)
+	if ok and type(Counters) == "table" and Counters.short then
+		return Counters.short(n)
+	end
+	return Kit.commas(n)
+end
+
+local rolls = setmetatable({}, { __mode = "k" })
+
+-- Rolls a number: 0.4 s Quad Out on a NumberValue (a Changed handler for at most the roll, nothing at rest); the text is written only
+-- when the formatted string changes; the label pops; opts.tick emits "tick" at most 6 times, evenly spaced (opts.cash marks a cash roll).
+-- opts: fmt(n) -> string, dur, tick, cash. Ends on exactly fmt(to). Reduced: the text is set at once. Returns { cancel }.
+function Kit.countTo(label: TextLabel, from: number, to: number, opts)
+	opts = opts or {}
+	local fmt = opts.fmt or defaultFmt
+	local old = rolls[label]
+	if old then
+		old.cancel()
+	end
+	local handle = { cancel = function() end }
+	if Kit.reduced() or from == to then
+		label.Text = fmt(to)
+		return handle
+	end
+	local dur = opts.dur or FUN.COUNT.T
+	local nv = Instance.new("NumberValue")
+	nv.Value = from
+	stats.countUps += 1
+	local live = true
+	local last = fmt(from)
+	label.Text = last
+	local conn = nv.Changed:Connect(function(v)
+		local t = fmt(v)
+		if t ~= last then
+			last = t
+			label.Text = t
+		end
+	end)
+	local tw = Kit.tween(nv, { Value = to }, dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local function cleanup()
+		if not live then
+			return
+		end
+		live = false
+		conn:Disconnect()
+		nv:Destroy()
+		stats.countUps -= 1
+		if rolls[label] == handle then
+			rolls[label] = nil
+		end
+	end
+	tw.Completed:Once(function(st)
+		local done = live
+		cleanup()
+		if done and st == Enum.PlaybackState.Completed and label.Parent then
+			label.Text = fmt(to)
+		end
+	end)
+	function handle.cancel()
+		if live then
+			tw:Cancel()
+			cleanup()
+		end
+	end
+	rolls[label] = handle
+	if not opts.noPop then
+		Kit.popScale(label, FUN.COUNT.POP, 0.05, 0.10)
+	end
+	if opts.tick then
+		label:SetAttribute("TickCash", opts.cash == true)
+		local n = FUN.COUNT.TICKS
+		for k = 0, n - 1 do
+			task.delay(dur * k / n, function()
+				if live and label.Parent then
+					Kit.emitSound("tick", label)
+				end
+			end)
+		end
+	end
+	return handle
+end
+
+-- A stat tile answers a gain: Pop 1.1 (1.2 big), the fill flashes lighter for 0.10 s, the icon child wobbles in from -12 degrees.
+-- At most one bump per tile per 0.10 s. Reduced: the flash only.
+function Kit.bump(plate: GuiObject, big: boolean?)
+	if not Kit.motionLive() then
+		return
+	end
+	local now = os.clock()
+	local last = plate:GetAttribute("BumpAt")
+	if typeof(last) == "number" and now - last < BUMP.GAP_S then
+		return
+	end
+	plate:SetAttribute("BumpAt", now)
+	if not plate:GetAttribute("Flashing") then
+		plate:SetAttribute("BumpBase", plate.BackgroundColor3)
+		plate:SetAttribute("Flashing", true)
+		plate.BackgroundColor3 = Kit.lighten(plate.BackgroundColor3, BUMP.FLASH)
+		task.delay(BUMP.FLASH_T, function()
+			local base = plate:GetAttribute("BumpBase")
+			if plate.Parent and typeof(base) == "Color3" then
+				plate.BackgroundColor3 = base
+			end
+			plate:SetAttribute("Flashing", nil)
+		end)
+	end
+	if Kit.reduced() then
+		return
+	end
+	Kit.popScale(plate, if big then BUMP.BIG else BUMP.SMALL, 0.06, 0.10)
+	local icon = plate:FindFirstChild("Icon")
+	if icon and icon:IsA("GuiObject") then
+		icon.Rotation = BUMP.ICON_DEG
+		Kit.tween(icon, { Rotation = 0 }, BUMP.ICON_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end
+end
+
+-- The "NOW -> NEXT" block: NOW in the big size (plain ink on the well it sits on), an arrow, NEXT in p.color with the ink outline.
+-- p: now, next (strings), color, size (default FUN.TYPE.big), position, anchor, name. Returns { frame, nowLabel, nextLabel, set(now, next, animate) }.
+function Kit.nowNext(parent: Instance?, p)
+	local size = p.size or FUN.TYPE.big
+	local h = Kit.textSize(size) + 8
+	local frame = Instance.new("Frame")
+	frame.Name = p.name or "NowNext"
+	frame.BackgroundTransparency = 1
+	frame.BorderSizePixel = 0
+	frame.AutomaticSize = Enum.AutomaticSize.X
+	frame.Size = UDim2.fromOffset(0, h)
+	frame.Position = p.position or UDim2.new()
+	frame.AnchorPoint = p.anchor or Vector2.zero
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 6)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = frame
+	frame.Parent = parent
+	local nowL = Kit.Text(frame, { name = "Now", text = p.now or "", size = size, color = C.ink, plain = true })
+	nowL.AutomaticSize = Enum.AutomaticSize.X
+	nowL.Size = UDim2.fromOffset(0, h)
+	nowL.LayoutOrder = 1
+	local arrow = Kit.Icon(frame, "upgrade", { name = "Arrow", size = FUN.NOWNEXT.ARROW_PX })
+	arrow.Rotation = 90
+	arrow.LayoutOrder = 2
+	local nextL = Kit.Text(frame, { name = "Next", text = p.next or "", size = size, color = p.color or C.white })
+	nextL.AutomaticSize = Enum.AutomaticSize.X
+	nextL.Size = UDim2.fromOffset(0, h)
+	nextL.LayoutOrder = 3
+	local o = { frame = frame, nowLabel = nowL, nextLabel = nextL, arrow = arrow }
+	function o.set(nowText: string, nextText: string, animate: boolean?)
+		if not animate or Kit.reduced() or not nextL.Parent then
+			nowL.Text, nextL.Text = nowText, nextText
+			return
+		end
+		-- NEXT slides left onto NOW (a ghost of it, so the layout stays put), then NOW lands as the new value and the new NEXT pops in
+		local ghost = Kit.Text(frame.Parent, { name = "NextGhost", text = nextL.Text, size = size, color = p.color or C.white, anchor = Vector2.zero })
+		ghost.AutomaticSize = Enum.AutomaticSize.None
+		ghost.Size = UDim2.fromOffset(nextL.AbsoluteSize.X / state.scale, h)
+		local s = state.scale
+		local origin = frame.Parent.AbsolutePosition
+		local from = (nextL.AbsolutePosition - origin) / s
+		local toPos = (nowL.AbsolutePosition - origin) / s
+		ghost.Position = UDim2.fromOffset(from.X, from.Y)
+		ghost.ZIndex = nextL.ZIndex + 5
+		nextL.TextTransparency = 1
+		local stroke = nextL:FindFirstChild("Outline")
+		if stroke then
+			stroke.Enabled = false
+		end
+		local tw = Kit.tween(ghost, { Position = UDim2.fromOffset(toPos.X, toPos.Y) }, FUN.NOWNEXT.SLIDE_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw.Completed:Once(function()
+			ghost:Destroy()
+			if not nextL.Parent then
+				return
+			end
+			nowL.Text = nowText
+			Kit.slam(nowL)
+			nextL.Text = nextText
+			nextL.TextTransparency = 0
+			if stroke then
+				stroke.Enabled = true
+			end
+			local ps = scaleChild(nextL, "Pop")
+			ps.Scale = 0.85
+			Kit.tween(ps, { Scale = 1 }, FUN.NOWNEXT.POP_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		end)
+	end
+	return o
+end
+
 -- ---------------------------------------------------------------- icons
 
 -- Icon by key (Skin.Icons), or a plain square stand-in while the id is 0 or unresolved.
 function Kit.Icon(parent: Instance?, key: string, p): GuiObject
 	local px = p.size or U.glyphPx
 	local id = Skin.Icons[key]
+	if (not id or id == 0) and FUN.ICON_FALLBACK[key] then
+		-- M5 (A-2 section 4.3): an icon made but not uploaded yet falls back to the one it stands in for, else the stand-in square
+		local fb = Skin.Icons[FUN.ICON_FALLBACK[key]]
+		if fb and fb ~= 0 then
+			id = fb
+		end
+	end
 	local url = (id and id ~= 0) and assetUrl(id) or nil
 	local obj
 	if url then
@@ -752,6 +1228,101 @@ function Kit.Button(parent: Instance?, p)
 	end)
 	b.growHit = growHit
 
+	-- M5-U-1 (A-2 2.2): the squash press. refresh() tweens `face` to a pose (rest, hover, press) instead of setting its Position; root
+	-- keeps the layout cell and the lip never moves except its enabled/disabled spot. Released inside 0.06 s of the press still plays
+	-- press then release (queued), so a quick tap squashes. Reduced: press is the 4 px drop only, everything else at once.
+	face:SetAttribute("PressTween", true)
+	b.pose, b.poseGen, b.pressedAt = "rest", 0, 0
+	local REST_SIZE = UDim2.fromScale(1, 1)
+	local function wobble()
+		if Kit.reduced() then
+			return
+		end
+		if b.rotTween then
+			b.rotTween:Cancel()
+		end
+		local d = PRESS.WOBBLE_DEG
+		local steps = { -d, d, 0 }
+		local i = 0
+		local function nextStep()
+			i += 1
+			if i > #steps or not face.Parent then
+				return
+			end
+			local tw = Kit.tween(face, { Rotation = steps[i] }, PRESS.WOBBLE_T, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			b.rotTween = tw
+			tw.Completed:Once(function(st)
+				if st == Enum.PlaybackState.Completed then
+					nextStep()
+				end
+			end)
+		end
+		nextStep()
+	end
+	local function setPose(want: string)
+		local prev = b.pose
+		if want == prev then
+			return
+		end
+		b.pose = want
+		b.poseGen += 1
+		local gen = b.poseGen
+		-- M5 G1: a release inside PRESS.T lets the press squash finish (queued release below); cancelling it here stopped a quick
+		-- tap from squashing at all (UiFun A2)
+		local pressLeft = if prev == "press" and want ~= "press" then PRESS.T - (os.clock() - b.pressedAt) else 0
+		if b.poseTween and not (pressLeft > 0.001 and not Kit.reduced()) then
+			b.poseTween:Cancel()
+			b.poseTween = nil
+		end
+		local reduced = Kit.reduced()
+		local target = if want == "hover" then UDim2.fromOffset(0, PRESS.HOVER_LIFT_PX) else UDim2.new()
+		if want == "press" then
+			b.pressedAt = os.clock()
+			if b.rotTween then
+				b.rotTween:Cancel()
+			end
+			face.Rotation = 0
+			if reduced then
+				face.Position = UDim2.fromOffset(0, U.pressedDropPx)
+				return
+			end
+			b.poseTween = Kit.tween(face, { Size = UDim2.fromScale(PRESS.SIZE[1], PRESS.SIZE[2]), Position = UDim2.new(PRESS.POS[1], 0, PRESS.POS[2], U.pressedDropPx) }, PRESS.T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			return
+		end
+		if reduced then
+			face.Size, face.Position, face.Rotation = REST_SIZE, target, 0
+			return
+		end
+		if prev == "press" then
+			local function release()
+				if b.poseGen ~= gen or not face.Parent then
+					return
+				end
+				local tw1 = Kit.tween(face, { Size = UDim2.fromScale(PRESS.REL1_SIZE[1], PRESS.REL1_SIZE[2]), Position = UDim2.new(PRESS.REL1_POS[1], 0, PRESS.REL1_POS[2], target.Y.Offset) }, PRESS.REL1_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				b.poseTween = tw1
+				tw1.Completed:Once(function(st)
+					if st ~= Enum.PlaybackState.Completed or b.poseGen ~= gen or not face.Parent then
+						return
+					end
+					b.poseTween = Kit.tween(face, { Size = REST_SIZE, Position = target }, PRESS.REL2_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				end)
+			end
+			local wait = PRESS.T - (os.clock() - b.pressedAt)
+			if wait > 0.001 then
+				task.delay(wait, release)
+			else
+				release()
+			end
+			return
+		end
+		b.poseTween = Kit.tween(face, { Size = REST_SIZE, Position = target }, PRESS.HOVER_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		if want == "hover" then
+			wobble()
+		end
+	end
+	b.setPose = setPose
+	b.wobble = wobble
+
 	local function refresh()
 		local base = b.enabled and fill or C.disabledGrey
 		if b.spent and b.enabled then
@@ -769,13 +1340,13 @@ function Kit.Button(parent: Instance?, p)
 		top.Visible = b.enabled
 		label.TextColor3 = b.enabled and textCol or C.disabledText
 		label.TextTransparency = b.spent and U.spentTextAlpha or 0
-		local dy = 0
 		if b.down and b.enabled and not b.spent then
-			dy = U.pressedDropPx
+			setPose("press")
 		elseif b.hover and b.enabled then
-			dy = -1
+			setPose("hover")
+		else
+			setPose("rest")
 		end
-		face.Position = UDim2.fromOffset(0, dy)
 		lip.Position = UDim2.fromOffset(0, b.enabled and U.lipPx or 2)
 	end
 	refresh()
@@ -792,6 +1363,12 @@ function Kit.Button(parent: Instance?, p)
 		b.hover = false
 		b.down = false
 		refresh()
+	end)
+	face.SelectionGained:Connect(function()
+		if b.enabled and not b.spent and Kit.glyphKind() == "gamepad" then
+			wobble()
+			Kit.popScale(root, PRESS.PAD_POP, 0.05, 0.08)
+		end
 	end)
 	face.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -958,18 +1535,21 @@ end
 -- size (number text, default Tokens.type.button). Returns plate, valueLabel. Ui/Counters builds Power and cash from this.
 function Kit.Counter(parent: Instance?, p)
 	local minW = p.minWidth or 96
-	local f = Kit.Plate(parent, { name = p.name or "Counter", fill = p.fill or C.panelGrey, size = UDim2.fromOffset(minW, U.counterH), position = p.position, anchor = p.anchor })
+	local H = p.height or U.counterH -- M5-U-1: Ui/Counters passes Config.UiFun.COUNTER (38 / 44 / 10); the skin's 32 / 36 / 8 stay the default
+	local ICON = p.iconPx or U.counterIconPx
+	local OVER = p.overlap or U.counterIconOverlapPx
+	local f = Kit.Plate(parent, { name = p.name or "Counter", fill = p.fill or C.panelGrey, size = UDim2.fromOffset(minW, H), position = p.position, anchor = p.anchor })
 	f.AutomaticSize = Enum.AutomaticSize.X
 	local min = Instance.new("UISizeConstraint")
-	min.MinSize = Vector2.new(minW, U.counterH)
+	min.MinSize = Vector2.new(minW, H)
 	min.Parent = f
 	local value = Kit.Text(f, {
 		name = "Value",
 		text = p.text or "0",
 		size = p.size or Tokens.type.button,
 		align = Enum.TextXAlignment.Left,
-		position = UDim2.fromOffset(U.counterIconPx - U.counterIconOverlapPx + 6, 0),
-		sizeU = UDim2.fromOffset(0, U.counterH),
+		position = UDim2.fromOffset(ICON - OVER + 6, 0),
+		sizeU = UDim2.fromOffset(0, H),
 	})
 	value.AutomaticSize = Enum.AutomaticSize.X
 	value.ZIndex = 3
@@ -978,14 +1558,13 @@ function Kit.Counter(parent: Instance?, p)
 	vpad.Parent = value
 	local icon = Kit.Icon(f, p.iconKey, {
 		name = "Icon",
-		size = U.counterIconPx,
-		position = UDim2.fromOffset(-U.counterIconOverlapPx, (U.counterH - U.counterIconPx) / 2),
+		size = ICON,
+		position = UDim2.fromOffset(-OVER, (H - ICON) / 2),
 		standIn = p.standIn,
 	})
 	icon.ZIndex = 4
 	return f, value
 end
-
 
 -- ---------------------------------------------------------------- M3-31: components the later screens are built from
 
@@ -1114,20 +1693,36 @@ function Kit.RarityTag(parent: Instance?, p)
 	return Kit.Chip(parent, { name = p.name or "RarityTag", tier = tier, text = text, textColor = ink and C.ink or C.white, position = p.position, anchor = p.anchor })
 end
 
--- Small badge in Huss red with a count or word ("NEW"), at least badgeMinPx square. p: text, name, position, anchor
+-- Small badge in Huss red with a count or word ("NEW"), at least badgeMinPx square (p.px: the "!" action badge is 22, A-2 2.5). p: text, name,
+-- position, anchor, px, textSize. Returns f, label, ctl: ctl.appear() (Pop 0 -> 1.25 -> 1, tilts 12 degrees, emits "badge"), ctl.hop() (on the
+-- shared 3.0 s beat), ctl.stop(), ctl.goes(done?) (Pop 1 -> 0 in 0.08 s, then destroyed).
 function Kit.Badge(parent: Instance?, p)
-	local f = Kit.Plate(parent, { name = p.name or "Badge", fill = p.fill or C.hussRed, size = UDim2.fromOffset(U.badgeMinPx, U.badgeMinPx), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: clean (it holds a character)
+	local px = p.px or U.badgeMinPx
+	local f = Kit.Plate(parent, { name = p.name or "Badge", fill = p.fill or C.hussRed, size = UDim2.fromOffset(px, px), position = p.position, anchor = p.anchor, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: clean (it holds a character)
 	f.AutomaticSize = Enum.AutomaticSize.X
 	local min = Instance.new("UISizeConstraint")
-	min.MinSize = Vector2.new(U.badgeMinPx, U.badgeMinPx)
+	min.MinSize = Vector2.new(px, px)
 	min.Parent = f
-	local l = Kit.Text(f, { name = "Text", text = p.text or "", size = Tokens.type.small })
+	local l = Kit.Text(f, { name = "Text", text = p.text or "", size = p.textSize or Tokens.type.small })
 	l.AutomaticSize = Enum.AutomaticSize.X
-	l.Size = UDim2.fromOffset(0, U.badgeMinPx)
+	l.Size = UDim2.fromOffset(0, px)
 	local pad = Instance.new("UIPadding") -- on the label (UI look pass: the tile reaches the badge's edges)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
 	pad.Parent = l
-	return f, l
+	local ctl = {}
+	function ctl.appear()
+		Kit.badgeAppear(f)
+	end
+	function ctl.hop()
+		Kit.badgeHop(f)
+	end
+	function ctl.stop()
+		Kit.badgeStop(f)
+	end
+	function ctl.goes(done)
+		Kit.badgeGoes(f, done)
+	end
+	return f, l, ctl
 end
 
 -- List row: a white well (smooth) with an optional icon on the left, a title, a smaller line under it, and a right-hand slot for a price or switch.
@@ -1193,7 +1788,8 @@ function Kit.Price(parent: Instance?, p)
 end
 
 -- Progress bar: pipEmpty back, fill in a job colour (default plate blue), text centred over it. p: name, size, position, fill, text, value (0..1)
--- Returns { frame, bar, label, set(fraction, text?) }.
+-- Returns { frame, bar, label, value, set(fraction, text?, animate?) }. With animate the fill tweens 0.25 s Quad Out and, when it grew, a shine
+-- (an opaque slanted frame, 14 px wide) crosses it once in 0.35 s; at full the bar pops (1.08) and emits "pop". Reduced: set at once, no shine.
 function Kit.ProgressBar(parent: Instance?, p)
 	local back = Kit.Plate(parent, { name = p.name or "Progress", fill = C.pipEmpty, size = p.size or UDim2.new(1, 0, 0, U.progressH), position = p.position, outline = U.wellOutlinePx, textWell = true }) -- M5 P4: text sits on it
 	local bar = Instance.new("Frame")
@@ -1201,18 +1797,66 @@ function Kit.ProgressBar(parent: Instance?, p)
 	bar.BackgroundColor3 = p.fill or C.plateBlue
 	bar.BorderSizePixel = 0
 	bar.Size = UDim2.fromScale(math.clamp(p.value or 0, 0, 1), 1)
+	bar.ClipsDescendants = true
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, U.radiusPx)
 	c.Parent = bar
 	bar.Parent = back
-	local label = Kit.Text(back, { name = "Text", text = p.text or "", size = Tokens.type.small })
+	local label = Kit.Text(back, { name = "Text", text = p.text or "", size = p.textSize or Tokens.type.small })
 	label.ZIndex = back.ZIndex + 2
-	local o = { frame = back, bar = bar, label = label }
-	function o.set(f: number, text: string?)
-		bar.Size = UDim2.fromScale(math.clamp(f, 0, 1), 1)
-		if text then
-			label.Text = text
+	local o = { frame = back, bar = bar, label = label, value = math.clamp(p.value or 0, 0, 1) }
+	local gen = 0
+	local shine = nil
+	local function doShine()
+		if not shine then
+			shine = Instance.new("Frame")
+			shine.Name = "Shine"
+			shine.BorderSizePixel = 0
+			shine.AnchorPoint = Vector2.new(0.5, 0.5)
+			shine.Rotation = BAR.SHINE_DEG
+			shine.ZIndex = back.ZIndex + 1
+			shine.Visible = false
+			shine.Parent = bar
 		end
+		local w = bar.AbsoluteSize.X / state.scale
+		local h = bar.AbsoluteSize.Y / state.scale
+		shine.BackgroundColor3 = Kit.lighten(bar.BackgroundColor3, 0.25)
+		shine.Size = UDim2.fromOffset(BAR.SHINE_W, h + BAR.SHINE_PAD)
+		shine.Position = UDim2.fromOffset(-20, h / 2)
+		shine.Visible = true
+		local tw = Kit.tween(shine, { Position = UDim2.fromOffset(w + 20, h / 2) }, BAR.SHINE_T, Enum.EasingStyle.Linear)
+		tw.Completed:Once(function()
+			if shine then
+				shine.Visible = false
+			end
+		end)
+	end
+	function o.set(f: number, textOrNil: string?, animate: boolean?)
+		f = math.clamp(f, 0, 1)
+		local grew = f > o.value + 1e-6
+		o.value = f
+		if textOrNil then
+			label.Text = textOrNil
+		end
+		gen += 1
+		local mine = gen
+		if not animate or Kit.reduced() then
+			bar.Size = UDim2.fromScale(f, 1)
+			return
+		end
+		local tw = Kit.tween(bar, { Size = UDim2.fromScale(f, 1) }, BAR.T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tw.Completed:Once(function(st)
+			if st ~= Enum.PlaybackState.Completed or mine ~= gen or not bar.Parent then
+				return
+			end
+			if grew then
+				doShine()
+			end
+			if f >= 1 then
+				Kit.popScale(back, BAR.FULL_POP, 0.06, 0.12)
+				Kit.emitSound("pop", back)
+			end
+		end)
 	end
 	return o
 end
@@ -1239,21 +1883,35 @@ function Kit.TabBar(parent: Instance?, p)
 			b.restyle(on and C.plateBlue or C.white, on and C.white or C.ink)
 		end
 	end
+	local order = {}
+	for i, t in ipairs(p.tabs) do
+		order[t.key] = i
+	end
 	function o.select(key: string)
+		local prev = o.selected
 		o.selected = key
 		paint()
+		local changed = prev ~= key
+		if changed and o.buttons[key] then
+			Kit.popScale(o.buttons[key].root, TAB.POP, 0.05, 0.10) -- A-2 2.4: the chosen tab pops, the tab sound plays
+			Kit.emitSound("tab", o.buttons[key].face)
+		end
+		local dir = if (order[key] or 0) >= (order[prev or key] or 0) then 1 else -1 -- the content slides in from the side the tab is on
 		for _, fn in ipairs(table.clone(o.callbacks)) do
-			task.spawn(fn, key)
+			task.spawn(fn, key, dir)
 		end
 	end
 	function o.onSelect(fn)
 		table.insert(o.callbacks, fn)
 	end
 	for i, t in ipairs(p.tabs) do
-		local b = Kit.Button(root, { name = "Tab_" .. t.key, text = t.text, fill = C.white, ink = true, textSize = Tokens.type.name, size = UDim2.new(1 / n, -math.ceil(U.gap * (n - 1) / n), 0, U.tabH) })
+		local b = Kit.Button(root, { name = "Tab_" .. t.key, text = t.text, fill = C.white, ink = true, textSize = Tokens.type.name, size = UDim2.new(1 / n, -math.ceil(U.gap * (n - 1) / n), 0, U.tabH), sound = false }) -- the tab sound is played by select
 		b.root.LayoutOrder = i
 		o.buttons[t.key] = b
 		b.onActivated(function()
+			if o.selected == t.key then
+				Kit.emitSound("press", b.face) -- the same tab again: an ordinary press (a change plays the tab sound in select)
+			end
 			o.select(t.key)
 		end)
 	end
@@ -1281,6 +1939,682 @@ function Kit.ScrollList(parent: Instance?, p)
 	l.Parent = sf
 	sf.Parent = parent
 	return sf
+end
+
+-- ---------------------------------------------------------------- M5-U-1: attention, badges, burst, fly, celebrate (A-2 2.5 to 2.8)
+
+-- 2.5 attention: only the highest-priority live claim pulses (a "Pulse" UIScale 1.0 <-> 1.06, 0.8 s Sine InOut, one tween with
+-- RepeatCount -1, reversing); the others sit still, and when the owner releases the next takes over. opts: { peak, t } for another
+-- pulse, or { mode = "hop", px, t, period } for a bounce on Position (the Rewards tile). Reduced: nothing pulses. Returns release().
+local claims: { any } = {}
+local claimSeq = 0
+local activeClaim, activeTween = nil, nil
+local function stopActive()
+	if activeTween then
+		activeTween:Cancel()
+		activeTween = nil
+		stats.pulses = math.max(0, stats.pulses - 1)
+	end
+	if activeClaim then
+		local c = activeClaim
+		activeClaim = nil
+		if c.obj.Parent then
+			if c.mode == "hop" then
+				c.obj.Position = c.base
+			else
+				local ps = c.obj:FindFirstChild("Pulse")
+				if ps then
+					ps.Scale = 1
+				end
+			end
+		end
+	end
+end
+local function arbitrate()
+	local best = nil
+	for i = #claims, 1, -1 do
+		local c = claims[i]
+		if not c.obj.Parent then
+			table.remove(claims, i)
+		end
+	end
+	for _, c in ipairs(claims) do
+		if not best or c.priority > best.priority or (c.priority == best.priority and c.seq > best.seq) then
+			best = c
+		end
+	end
+	if best == activeClaim and (activeTween ~= nil or best == nil) then
+		if Kit.reduced() and activeTween then
+			stopActive()
+		end
+		return
+	end
+	stopActive()
+	if not best or Kit.reduced() then
+		return
+	end
+	local o = best.opts
+	if o.mode == "hop" then
+		local t = o.t or 0.16
+		best.mode, best.base = "hop", best.obj.Position
+		activeTween = TweenService:Create(best.obj, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true, math.max(0, (o.period or 1.6) - 2 * t)), { Position = best.base - UDim2.fromOffset(0, o.px or 6) })
+	else
+		local ps = scaleChild(best.obj, "Pulse")
+		ps.Scale = 1
+		activeTween = TweenService:Create(ps, TweenInfo.new(o.t or FUN.ATTENTION.T, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = o.peak or FUN.ATTENTION.PEAK })
+	end
+	activeClaim = best
+	stats.pulses += 1
+	stats.started += 1
+	activeTween:Play()
+end
+function Kit.attention(obj: GuiObject, priority: number, opts)
+	claimSeq += 1
+	local c = { obj = obj, priority = priority, opts = opts or {}, seq = claimSeq }
+	table.insert(claims, c)
+	local released = false
+	local function release()
+		if released then
+			return
+		end
+		released = true
+		local i = table.find(claims, c)
+		if i then
+			table.remove(claims, i)
+		end
+		if activeClaim == c then
+			stopActive()
+		end
+		arbitrate()
+	end
+	obj.Destroying:Once(release)
+	arbitrate()
+	return release
+end
+function Kit.attentionOwner(): GuiObject?
+	return activeClaim and activeClaim.obj or nil
+end
+
+-- 2.5 the "!" badge: appears with a pop and a tilt, hops once every 3.0 s on the shared beat, goes with a shrink.
+local hopTokens = setmetatable({}, { __mode = "k" })
+local lastBadgeSound = -100
+function Kit.badgeAppear(f: GuiObject)
+	local now = os.clock()
+	if now - lastBadgeSound >= BADGE.SOUND_GAP_S then
+		lastBadgeSound = now
+		Kit.emitSound("badge", f)
+	end
+	if Kit.reduced() then
+		f.Rotation = BADGE.APPEAR_DEG
+		return
+	end
+	local s = scaleChild(f, "Pop")
+	s:SetAttribute("gen", (s:GetAttribute("gen") or 0) + 1)
+	s.Scale = 0
+	f.Rotation = 0
+	local tw = Kit.tween(s, { Scale = BADGE.APPEAR_PEAK }, 0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	Kit.tween(f, { Rotation = BADGE.APPEAR_DEG }, 0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tw.Completed:Once(function(st)
+		if st == Enum.PlaybackState.Completed and f.Parent then
+			Kit.tween(s, { Scale = 1 }, 0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
+	end)
+end
+function Kit.badgeStop(f: GuiObject)
+	local t = hopTokens[f]
+	if not t then
+		return
+	end
+	hopTokens[f] = nil
+	stats.hops = math.max(0, stats.hops - 1)
+	if t.tween then
+		t.tween:Cancel()
+		if f.Parent then
+			f.Position = t.base
+		end
+	end
+end
+function Kit.badgeHop(f: GuiObject)
+	if hopTokens[f] or Kit.reduced() or stats.hops >= BADGE.MAX_HOPS then
+		return
+	end
+	local token = {}
+	hopTokens[f] = token
+	stats.hops += 1
+	f.Destroying:Once(function()
+		Kit.badgeStop(f)
+	end)
+	-- every badge starts on the same beat: the next multiple of BEAT on the clock
+	task.delay(BADGE.BEAT - (os.clock() % BADGE.BEAT), function()
+		if hopTokens[f] ~= token or not f.Parent then
+			return
+		end
+		token.base = f.Position
+		token.tween = TweenService:Create(f, TweenInfo.new(BADGE.HOP_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true, BADGE.BEAT - 2 * BADGE.HOP_T), { Position = token.base - UDim2.fromOffset(0, BADGE.HOP_PX) })
+		stats.started += 1
+		token.tween:Play()
+	end)
+end
+function Kit.badgeHopping(f: GuiObject): boolean
+	return hopTokens[f] ~= nil
+end
+function Kit.badgeGoes(f: GuiObject, done: (() -> ())?)
+	Kit.badgeStop(f)
+	if Kit.reduced() or not f.Parent then
+		f:Destroy()
+		if done then
+			done()
+		end
+		return
+	end
+	local s = scaleChild(f, "Pop")
+	Kit.tween(s, { Scale = 0 }, BADGE.GOES_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(BADGE.GOES_T, function()
+		f:Destroy()
+		if done then
+			done()
+		end
+	end)
+end
+
+Kit.onReduced(function(on: boolean)
+	if on then
+		for f in pairs(hopTokens) do
+			Kit.badgeStop(f)
+		end
+	end
+	arbitrate()
+end)
+
+-- 2.6 burst / 2.7 fly: pooled (32 squares, 12 flyers made once), never an instance per use
+local burstFree, flyFree = {}, {}
+local poolsMade = false
+local function ensurePools()
+	if poolsMade then
+		return
+	end
+	poolsMade = true
+	for _ = 1, BURST.POOL do
+		local f = Instance.new("Frame")
+		f.Name = "BurstSquare"
+		f.BorderSizePixel = 0
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.ZIndex = BURST.ZINDEX
+		local st = Instance.new("UIStroke")
+		st.Color = C.ink
+		st.Thickness = 1
+		st.Parent = f
+		table.insert(burstFree, f)
+	end
+	for _ = 1, FLY.POOL do
+		local f = Instance.new("ImageLabel")
+		f.Name = "Flyer"
+		f.BorderSizePixel = 0
+		f.BackgroundTransparency = 1
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Size = UDim2.fromOffset(FLY.ICON_PX, FLY.ICON_PX)
+		f.ScaleType = Enum.ScaleType.Fit
+		f.ZIndex = FLY.ZINDEX
+		local st = Instance.new("UIStroke")
+		st.Name = "Edge"
+		st.Color = C.ink
+		st.Thickness = 1
+		st.Enabled = false
+		st.Parent = f
+		table.insert(flyFree, f)
+	end
+	stats.burstPool, stats.flyPool = BURST.POOL, FLY.POOL
+end
+function Kit.warmPools()
+	ensurePools()
+end
+
+-- Hard squares fly from `at` (design px in root) out to a ring 0.5 to 1.0 x spread away, +20 px of fall, spinning, shrinking in the last
+-- third (0.45 s Quad Out). p: count (number or "small" 8 / "buy" 14 / "big" 24; halved on touch), colors, spread. Reduced: nothing.
+function Kit.burst(root: GuiObject, at: Vector2, p)
+	if Kit.reduced() or not root or not root.Parent then
+		return
+	end
+	ensurePools()
+	p = p or {}
+	local n = if type(p.count) == "string" then BURST[string.upper(p.count)] else p.count
+	n = n or BURST.BUY
+	if not Kit.isMouse() then
+		n = math.max(1, math.floor(n * BURST.TOUCH + 0.5))
+	end
+	local colors = p.colors or { C.white }
+	local spread = p.spread or 70
+	for i = 1, n do
+		local f = table.remove(burstFree)
+		if not f then
+			break
+		end
+		local sz = rng:NextInteger(BURST.SIZE_MIN, BURST.SIZE_MAX)
+		f.Size = UDim2.fromOffset(sz, sz)
+		f.BackgroundColor3 = colors[(i - 1) % #colors + 1]
+		f.Rotation = 0
+		f.Position = UDim2.fromOffset(at.X, at.Y)
+		f.Parent = root
+		local ang = rng:NextNumber(0, 2 * math.pi)
+		local r = spread * rng:NextNumber(0.5, 1)
+		local to = Vector2.new(at.X + math.cos(ang) * r, at.Y + math.sin(ang) * r + BURST.FALL_PX)
+		local t = BURST.T
+		local move = TweenService:Create(f, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(to.X, to.Y), Rotation = rng:NextInteger(-180, 180) })
+		local shrink = TweenService:Create(f, TweenInfo.new(t / 3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, t * 2 / 3), { Size = UDim2.fromOffset(0, 0) })
+		stats.started += 2
+		stats.burstsLive += 1
+		move.Completed:Once(function()
+			stats.burstsLive -= 1
+			f.Parent = nil
+			table.insert(burstFree, f)
+		end)
+		move:Play()
+		shrink:Play()
+	end
+end
+
+-- Icons (20 px, at most 8) leave `from` (design px in root, jittered 18 px) 0.04 s apart and fly 0.35 s (Quad In) to the centre of `to`;
+-- each landing bumps `to`; onLand runs at the first landing. p: icon (Skin key), from, to, count, onLand, noBump. Emits "fly" once.
+-- Reduced: no flyers, onLand at once.
+function Kit.fly(root: GuiObject, p)
+	local to = p.to
+	local function landNow()
+		if p.onLand then
+			p.onLand()
+		end
+		if to and to.Parent and not p.noBump then
+			Kit.bump(to)
+		end
+	end
+	if Kit.reduced() or not root or not root.Parent or not to or not to.Parent then
+		landNow()
+		return
+	end
+	ensurePools()
+	local count = math.min(p.count or FLY.MAX, FLY.MAX)
+	local id = Skin.Icons[p.icon or "cash"]
+	local url = (id and id ~= 0) and assetUrl(id) or nil
+	Kit.emitSound("fly", p)
+	local made, landed = 0, 0
+	for i = 1, count do
+		local f = table.remove(flyFree)
+		if not f then
+			break
+		end
+		made += 1
+		local edge = f:FindFirstChild("Edge")
+		if url then
+			f.Image = url
+			f.BackgroundTransparency = 1
+			if edge then
+				edge.Enabled = false
+			end
+		else
+			f.Image = ""
+			f.BackgroundTransparency = 0
+			f.BackgroundColor3 = if p.icon == "cash" or p.icon == nil then C.cashGreen else C.white
+			if edge then
+				edge.Enabled = true
+			end
+		end
+		local function park()
+			f.Parent = nil
+			table.insert(flyFree, f)
+		end
+		task.delay((i - 1) * FLY.STEP, function()
+			if not (root.Parent and to.Parent) then
+				park()
+				if landed == 0 then
+					landed = 1
+					if p.onLand then
+						p.onLand()
+					end
+				end
+				return
+			end
+			local from = p.from or Kit.toDesign(root, to)
+			local j = FLY.JITTER_PX
+			f.Position = UDim2.fromOffset(from.X + rng:NextNumber(-j, j), from.Y + rng:NextNumber(-j, j))
+			f.Parent = root
+			local dest = Kit.toDesign(root, to)
+			local tw = TweenService:Create(f, TweenInfo.new(FLY.T, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(dest.X, dest.Y) })
+			stats.started += 1
+			stats.flyersLive += 1
+			tw.Completed:Once(function()
+				stats.flyersLive -= 1
+				park()
+				landed += 1
+				if not p.noBump and to.Parent then
+					Kit.bump(to)
+				end
+				if landed == 1 and p.onLand then
+					p.onLand()
+				end
+			end)
+			tw:Play()
+		end)
+	end
+	if made == 0 then
+		landNow()
+	end
+end
+
+-- ---------------------------------------------------------------- small shared pieces the P2 screens use
+
+-- A text label gets the ink outline (white text on a coloured sticker).
+function Kit.outlineLabel(l: TextLabel)
+	if not l:FindFirstChild("Outline") then
+		local st = Instance.new("UIStroke")
+		st.Name = "Outline"
+		st.Color = C.ink
+		st.Thickness = U.textOutlinePx
+		st.LineJoinMode = Enum.LineJoinMode.Round
+		st.Parent = l
+	end
+	return l
+end
+
+-- The corner icon: a picture hanging off a panel's corner, tilted, which Kit.openPop drops in last. p: size (72), position, deg (-8), zindex.
+function Kit.cornerIcon(parent: Instance?, key: string, p)
+	p = p or {}
+	local icon = Kit.Icon(parent, key, { name = "CornerIcon", size = p.size or 72, position = p.position or UDim2.fromOffset(-16, -16) })
+	icon.ZIndex = p.zindex or 6
+	Kit.tilt(icon, p.deg or -8)
+	return icon
+end
+
+-- A tilted stamp / sticker: a Kit.Tag in a job colour (default cash green) with outlined white text, slammed in with the "stamp" sound.
+-- p: text, fill, deg, height, size (text), position, anchor, name, still (no slam).
+function Kit.stamp(parent: Instance?, p)
+	local tag, label = Kit.Tag(parent, { name = p.name or "Stamp", text = p.text or "", fill = p.fill or C.cashGreen, textColor = C.white, size = p.size or Tokens.type.small, height = p.height or 26, position = p.position, anchor = p.anchor })
+	Kit.outlineLabel(label)
+	Kit.tilt(tag, p.deg or -8)
+	if not p.still then
+		Kit.emitSound("stamp", tag)
+		Kit.slam(tag)
+	end
+	return tag, label
+end
+
+-- Level pips: square pips 12 px with 3 px between (filled = colour, empty = pipEmpty, 2 px ink outline). set(value, animate) pops the pip
+-- that just filled (1.25) and emits "pop". p: max, value, color, position, anchor, name.
+function Kit.Pips(parent: Instance?, p)
+	local max = p.max or 5
+	local frame = Instance.new("Frame")
+	frame.Name = p.name or "Pips"
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.fromOffset(max * 12 + (max - 1) * 3, 12)
+	frame.Position = p.position or UDim2.new()
+	frame.AnchorPoint = p.anchor or Vector2.zero
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.Padding = UDim.new(0, 3)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = frame
+	frame.Parent = parent
+	local pips = {}
+	for i = 1, max do
+		local pip = Instance.new("Frame")
+		pip.Name = "Pip" .. i
+		pip.BorderSizePixel = 0
+		pip.Size = UDim2.fromOffset(12, 12)
+		pip.LayoutOrder = i
+		pip.BackgroundColor3 = C.pipEmpty
+		local st = Instance.new("UIStroke")
+		st.Color = C.ink
+		st.Thickness = 2
+		st.Parent = pip
+		pip.Parent = frame
+		pips[i] = pip
+	end
+	local o = { frame = frame, pips = pips, value = 0 }
+	function o.set(value: number, animate: boolean?)
+		local prev = o.value
+		o.value = value
+		for i, pip in ipairs(pips) do
+			pip.BackgroundColor3 = if i <= value then (p.color or C.cashGreen) else C.pipEmpty
+		end
+		if animate and value > prev and pips[value] then
+			Kit.popScale(pips[value], 1.25, 0.06, 0.10)
+			Kit.emitSound("pop", pips[value])
+		end
+	end
+	o.set(p.value or 0)
+	return o
+end
+
+-- The saving strip of a not-affordable buy button (A-2 3.2): a 6 px track along the face's bottom edge, fill = cash / price.
+-- Returns { track, fill, set(fraction), reached() } (reached: the button turns green with a pop, once, and emits "pop").
+function Kit.SaveBar(b, p)
+	p = p or {}
+	local track = Instance.new("Frame")
+	track.Name = "SaveTrack"
+	track.BackgroundColor3 = C.pipEmpty
+	track.BorderSizePixel = 0
+	track.Position = UDim2.new(0, 6, 1, -10)
+	track.Size = UDim2.new(1, -12, 0, 6)
+	track.ZIndex = 6
+	local fill = Instance.new("Frame")
+	fill.Name = "SaveFill"
+	fill.BackgroundColor3 = p.fill or C.cashGreen
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.ZIndex = 7
+	fill.Parent = track
+	track.Parent = b.face
+	local o = { track = track, fill = fill, value = 0 }
+	function o.set(f: number)
+		o.value = math.clamp(f, 0, 1)
+		fill.Size = UDim2.fromScale(o.value, 1)
+		track.Visible = o.value < 1
+	end
+	function o.reached()
+		Kit.popScale(b.root, 1.12, 0.06, 0.12)
+		Kit.emitSound("pop", b.face)
+	end
+	return o
+end
+
+-- 2.8 the celebration card: one shared card for every reward moment, in the HUD's top layer, one at a time (a second waits).
+-- p = { ribbon, title, big (string, or a number counted up from bigFrom), bigFrom, fmt, bigDur, bigColor, sub, icon | portrait (Skin keys), fill,
+--       burst = { colors }, hold (seconds; math.huge = until close()), onClose }. Returns { close }.
+local topLayer: GuiObject? = nil
+function Kit.setTopLayer(f: GuiObject?)
+	topLayer = f
+end
+local celebActive: any = nil
+local celebQueue: { any } = {}
+local startNextCelebrate: () -> ()
+
+-- WCAG contrast of two colours (the 4.5:1 rule the style guide uses for text)
+function Kit.contrast(a: Color3, b: Color3): number
+	local function lin(c: number): number
+		return if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	local function lum(col: Color3): number
+		return 0.2126 * lin(col.R) + 0.7152 * lin(col.G) + 0.0722 * lin(col.B)
+	end
+	local la, lb = lum(a), lum(b)
+	if la < lb then
+		la, lb = lb, la
+	end
+	return (la + 0.05) / (lb + 0.05)
+end
+
+local function showCelebrate(h)
+	local p, K = h.p, FUN.CELEBRATE
+	local layer = topLayer
+	if not layer or not layer.Parent then
+		h.finish()
+		return
+	end
+	local card = Kit.Panel(layer, { name = "Celebrate", size = UDim2.fromOffset(K.W, K.H), position = UDim2.fromScale(0.5, K.AT_Y), anchor = Vector2.new(0.5, 0.5) })
+	card.ZIndex = K.ZINDEX
+	h.card = card
+	local picFill = p.fill or C.white
+	local reveal = p.reveal and not Kit.reduced() -- the "what is it" beat: a grey square shakes, then the picture slams in
+	local pic = Kit.Well(card, { name = "Picture", fill = if reveal then C.pipEmpty else picFill, size = UDim2.fromOffset(K.PIC, K.PIC), position = UDim2.fromOffset((K.W - K.PIC) / 2, -K.PIC_OVER) })
+	pic.ZIndex = 3
+	local picKey = p.icon or p.portrait
+	if picKey then
+		local ic = Kit.Icon(pic, picKey, { name = "Pic", size = 96, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+		ic.ZIndex = 4
+		ic.Visible = not reveal
+		h.pic = ic
+	end
+	if p.ribbon then
+		local tag, label = Kit.Tag(card, { name = "Ribbon", text = string.upper(p.ribbon), fill = C.plateBlue, textColor = C.white, size = Tokens.type.small, height = K.RIBBON_H, position = UDim2.fromOffset((K.W - K.PIC) / 2 - 8, -K.PIC_OVER - 8) })
+		Kit.outlineLabel(label)
+		tag.ZIndex = 6
+		for _, d in ipairs(tag:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 7
+			end
+		end
+		Kit.tilt(tag, -6)
+	end
+	local title = Kit.Text(card, { name = "Title", text = p.title or "", size = Tokens.type.title, position = UDim2.fromOffset(8, K.PIC - K.PIC_OVER + 8), sizeU = UDim2.new(1, -16, 0, Kit.textSize(Tokens.type.title) + 6) })
+	title.ZIndex = 3
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	Kit.strongStroke(title)
+	local bigH = Kit.textSize(FUN.TYPE.hero) + 8
+	local subH = (p.sub and (Kit.textSize(Tokens.type.small) + 6)) or 0
+	local wellH = bigH + subH + 4
+	local wellY = K.PIC - K.PIC_OVER + 8 + Kit.textSize(Tokens.type.title) + 6 + 6
+	local bigColor = p.bigColor or C.ink
+	local filled = Kit.contrast(bigColor, C.white) < 4.5 -- the colour fails on white: the well takes the colour and the number goes white
+	local well = Kit.Well(card, { name = "BigWell", fill = if filled then bigColor else C.white, size = UDim2.fromOffset(K.WELL_W, wellH), position = UDim2.fromOffset((K.W - K.WELL_W) / 2, wellY) })
+	well.ZIndex = 3
+	local big = Kit.Text(well, { name = "Big", text = "", size = FUN.TYPE.hero, color = if filled then C.white else bigColor, sizeU = UDim2.new(1, 0, 0, bigH) })
+	big.ZIndex = 4
+	if p.sub then
+		local sub = Kit.Text(well, { name = "Sub", text = p.sub, size = Tokens.type.small, body = true, color = if filled then C.white else C.ink, plain = not filled, position = UDim2.fromOffset(0, bigH), sizeU = UDim2.new(1, 0, 0, subH) })
+		sub.ZIndex = 4
+	end
+	card.Size = UDim2.fromOffset(K.W, math.max(K.H, wellY + wellH + 14))
+	local numeric = type(p.big) == "number"
+	local fmt = p.fmt
+	if numeric then
+		fmt = fmt or defaultFmt
+		big.Text = fmt(if Kit.reduced() then p.big else (p.bigFrom or 0))
+	else
+		big.Text = tostring(p.big or "")
+	end
+	-- tap anywhere on the card after 0.6 s closes it
+	local tap = Instance.new("TextButton")
+	tap.Name = "Tap"
+	tap.Text = ""
+	tap.BackgroundTransparency = 1
+	tap.Size = UDim2.fromScale(1, 1)
+	tap.ZIndex = 20
+	tap.Parent = card
+	local shownAt = os.clock()
+	tap.Activated:Connect(function()
+		if os.clock() - shownAt >= K.TAP_AFTER then
+			h.close()
+		end
+	end)
+	Kit.emitSound("celebrate", card)
+	Kit.openPop(card, {})
+	local function at(t: number, fn: () -> ())
+		task.delay(t, function()
+			if h.card == card and card.Parent then
+				fn()
+			end
+		end)
+	end
+	local t0 = 0
+	if reveal then
+		t0 = 0.6
+		at(0.3, function()
+			Kit.shake(pic, 4, 2)
+		end)
+		at(t0, function()
+			pic.BackgroundColor3 = picFill
+			if h.pic then
+				h.pic.Visible = true
+			end
+			Kit.emitSound("reveal", pic)
+		end)
+	end
+	at(t0 + 0.08, function()
+		Kit.slam(pic)
+	end)
+	at(t0 + 0.14, function()
+		local c = p.burst and p.burst.colors or { C.white }
+		Kit.burst(layer, Kit.toDesign(layer, pic), { count = "big", colors = c, spread = 100 })
+	end)
+	if numeric and not Kit.reduced() then
+		at(t0 + 0.2, function()
+			Kit.countTo(big, p.bigFrom or 0, p.big, { dur = p.bigDur or 0.5, tick = true, fmt = fmt })
+		end)
+	end
+	local hold = (p.hold or K.HOLD) + t0
+	if hold < math.huge then
+		at(hold, function()
+			h.close()
+		end)
+	end
+end
+
+startNextCelebrate = function()
+	if celebActive then
+		return
+	end
+	local nextH = table.remove(celebQueue, 1)
+	if not nextH then
+		return
+	end
+	celebActive = nextH
+	showCelebrate(nextH)
+end
+
+function Kit.celebrate(p)
+	local h = { p = p, closed = false }
+	function h.finish()
+		if celebActive == h then
+			celebActive = nil
+		end
+		if h.card then
+			h.card:Destroy()
+			h.card = nil
+		end
+		if p.onClose then
+			task.spawn(p.onClose)
+		end
+		startNextCelebrate()
+	end
+	function h.close()
+		if h.closed then
+			return
+		end
+		h.closed = true
+		local i = table.find(celebQueue, h)
+		if i then
+			table.remove(celebQueue, i) -- never shown
+			if p.onClose then
+				task.spawn(p.onClose)
+			end
+			return
+		end
+		local card = h.card
+		if not card then
+			h.finish()
+			return
+		end
+		card:FindFirstChild("Tap").Active = false
+		Kit.closePop(card, {}, function()
+			h.finish()
+		end)
+	end
+	table.insert(celebQueue, h)
+	startNextCelebrate()
+	return h
+end
+
+-- the pooled instances and open celebration cards (for the checks)
+function Kit.celebrateActive()
+	return celebActive ~= nil
 end
 
 -- ---------------------------------------------------------------- input glyphs (docs/controls.md: key letters are controls, not skin names)

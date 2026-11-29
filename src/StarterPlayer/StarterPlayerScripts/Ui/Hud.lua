@@ -20,6 +20,9 @@
 --   screens register on them:  Hud.onOpen(name, fn)  (fn runs when the slot is pressed; several may register)   Hud.open(name)  (press it from code, gamepad)
 --   Hud.badge(name, text?, fill?)  puts a Kit.Badge on a slot (nil clears it; fill = its colour).   Hud.eventSlot()  the reserved top-centre frame (380 x 40 design px) for the M4 event banner:
 --   nothing else is drawn there, toasts drop below it while it holds something, and it is nowhere near the Huss button (bottom right).
+-- M5-U-1 (A-2 3.1): Hud.modal plays Kit.openPop only on a closed -> open change (a refresh() rebuild appears at rest) and Kit.closePop on close;
+-- Hud.badge draws the 22 px "!" badge with Kit.Badge's appear / hop (the shared 3.0 s beat) and takes `still` (Rebirth after its first open);
+-- Hud.topLayer() is the frame Kit.celebrate draws in; Hud.start hands the reduced-motion setting to the Kit.
 -- Layout (design px, 874 x 402): Power and cash plates top left, to the right of Roblox's own top-bar buttons; the Huss button
 -- bottom right beside the jump button (centre 184 px from the right edge and 142 px above the bottom, as the kit draws it).
 -- The plates sit below Roblox's real top bar: y = GuiService.TopbarInset.Max.Y + 10 screen px (re-laid out when it changes, M1-25). The jump button's rectangle on screen is 80 px at 22 px from the
@@ -33,6 +36,7 @@ local Kit = require(script.Parent.Kit)
 local Skin = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skin"))
 local U, C, TY, N = Skin.Tokens.ui, Skin.Tokens.colors, Skin.Tokens.type, Skin.Names
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
+local FUN = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiFun
 local HussButton = require(script.Parent.HussButton)
 local Counters = require(script.Parent.Counters)
 local FightOverlay = require(script.Parent.FightOverlay)
@@ -81,6 +85,8 @@ local tiles = {}
 local modalStack = {}
 local fightConn = nil
 local Clock = nil
+local staggerOpen, tileEnterIdx = false, 0 -- M5-U-1: the tiles stagger in once per HUD build (the first 2 s), never on a resize
+local topLayer = nil
 
 -- left edge of a phone's notch / rounded corner in screen px (0 when the API or a notch is absent)
 local function deviceLeftPx(): number
@@ -108,9 +114,9 @@ local function place()
 	end
 	-- fight overlay: Run directly under the counter plates (kit: top left under the first row), fight plate under the bar
 	local cw = c and (c.AbsoluteSize.X / s) or 0
-	FightOverlay.place(cx, cy + U.counterH + 4 + 8, math.ceil((inset.Max.Y + 8) / s), cx + cw + 8, handle.root.AbsoluteSize.X / s)
+	FightOverlay.place(cx, cy + Counters.height() + 4 + 8, math.ceil((inset.Max.Y + 8) / s), cx + cw + 8, handle.root.AbsoluteSize.X / s)
 	if tilesRow then
-		tilesRow.Position = UDim2.fromOffset(cx, cy + U.counterH + 12)
+		tilesRow.Position = UDim2.fromOffset(cx, cy + Counters.height() + 12)
 	end
 	if eventSlot then
 		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
@@ -140,6 +146,11 @@ end
 
 function Hud.layer()
 	return layer
+end
+
+-- The frame Kit.celebrate draws its card in (above the screens and the toasts).
+function Hud.topLayer()
+	return topLayer
 end
 
 local function isGamepadOnly(): boolean
@@ -225,7 +236,7 @@ function Hud.modal(name: string, p)
 		m.panel.Position = UDim2.new(0.5, 0, 0.5, math.floor(shift / 2))
 	end
 
-	local function build()
+	local function build(animate: boolean?)
 		destroyUi()
 		local frame = Instance.new("Frame")
 		frame.Name = "Modal_" .. name
@@ -293,6 +304,9 @@ function Hud.modal(name: string, p)
 				m.refresh()
 			end
 		end)
+		if animate then
+			Kit.openPop(panel, { dim = dim, body = body, restPos = panel.Position })
+		end
 	end
 
 	function m.open(builder, focus)
@@ -307,11 +321,14 @@ function Hud.modal(name: string, p)
 		if not table.find(modalStack, m) then
 			table.insert(modalStack, m)
 		end
-		if not m.opened and m.name ~= "Offline" then
+		local wasOpen = m.opened
+		if not wasOpen and m.name ~= "Offline" then
 			Kit.emitSound("open", m) -- M4-05: Controllers/Audio plays ui_open
 		end
+		local fresh = not wasOpen
 		m.opened = true
-		build()
+		m.closing = false
+		build(fresh) -- the open animation plays only on closed -> open; an open() on an open modal, and every refresh(), appear at rest
 		for _, fn in ipairs(modalOpenedFns) do
 			task.spawn(fn, m.name)
 		end
@@ -344,7 +361,20 @@ function Hud.modal(name: string, p)
 		if m.name ~= "Offline" then
 			Kit.emitSound("close", m) -- M4-05: ui_close
 		end
-		destroyUi()
+		-- the stack change is immediate (a second open is not blocked); the frame leaves in 0.12 s, or at once when motion is reduced.
+		-- Opening this modal again during that close destroys the leaving frame in build() and the new one appears.
+		local leaving = m.frame
+		if leaving and m.panel and not Kit.reduced() then
+			m.closing = true
+			Kit.closePop(m.panel, { dim = leaving:FindFirstChild("Dim") }, function()
+				if m.frame == leaving and not m.opened then
+					destroyUi()
+					m.closing = false
+				end
+			end)
+		else
+			destroyUi()
+		end
 		for _, fn in ipairs(table.clone(m.callbacks)) do
 			task.spawn(fn)
 		end
@@ -413,6 +443,24 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	ib.button.onActivated(function()
 		task.spawn(fn)
 	end)
+	if ib.icon then
+		-- A-2 3.1: each tile's icon tilts -4 degrees at rest and goes to 0 while pressed
+		Kit.tilt(ib.icon, FUN.TILE.TILT_DEG)
+		ib.button.face.InputBegan:Connect(function(io)
+			if io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch then
+				ib.icon.Rotation = 0
+			end
+		end)
+		ib.button.face.InputEnded:Connect(function(io)
+			if io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch then
+				ib.icon.Rotation = FUN.TILE.TILT_DEG
+			end
+		end)
+	end
+	if staggerOpen then
+		tileEnterIdx += 1
+		Kit.stagger({ ib.holder }, nil, nil, (tileEnterIdx - 1) * FUN.TILE.STAGGER_STEP)
+	end
 	local t = { holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, wanted = true, scaleConn = { Disconnect = function() end } }
 	function t.setVisible(v: boolean)
 		t.wanted = v
@@ -529,8 +577,10 @@ function Hud.open(name: string)
 end
 
 -- A count or NEW badge on a slot's top-right corner; nil text clears it. fill (W3 integration, fix-up list): a Tokens colour
--- for the badge (default Kit.Badge's Huss red), e.g. C.cashGreen for "you can afford an upgrade".
-function Hud.badge(name: string, text: string?, fill: Color3?)
+-- for the badge (default Kit.Badge's Huss red), e.g. C.cashGreen for "you can afford an upgrade". M5-U-1: 22 px with a 16 px "!", it
+-- appears with a pop only on an off -> on change, hops on the shared 3.0 s beat unless `still` (Rebirth after it was opened once), and goes
+-- with a shrink.
+function Hud.badge(name: string, text: string?, fill: Color3?, still: boolean?)
 	local t = tiles[name]
 	if not t then
 		return
@@ -539,13 +589,25 @@ function Hud.badge(name: string, text: string?, fill: Color3?)
 	-- idempotent (UI look pass): the same text and colour already shown is left alone, so a screen may call this on every update
 	-- (Upgrades no longer caches the last state, which went stale across a HUD rebuild: the W3 gate's badge failure)
 	if old and text and old:GetAttribute("BadgeText") == text and old:GetAttribute("BadgeFill") == tostring(fill) then
+		if still then
+			Kit.badgeStop(old)
+		elseif not Kit.badgeHopping(old) then
+			Kit.badgeHop(old)
+		end
 		return
 	end
+	local fresh = old == nil
 	if old then
-		old:Destroy()
+		if text and text ~= "" then
+			Kit.badgeStop(old)
+			old:Destroy()
+		else
+			Kit.badgeGoes(old)
+			return
+		end
 	end
 	if text and text ~= "" then
-		local b = Kit.Badge(t.button.face, { text = text, fill = fill, position = UDim2.new(1, 6, 0, -6), anchor = Vector2.new(1, 0) })
+		local b, _, ctl = Kit.Badge(t.button.face, { text = text, fill = fill, position = UDim2.new(1, 6, 0, -6), anchor = Vector2.new(1, 0), px = FUN.BADGE.PX, textSize = FUN.BADGE.TEXT })
 		b:SetAttribute("BadgeText", text)
 		b:SetAttribute("BadgeFill", tostring(fill))
 		b.ZIndex = 8
@@ -553,6 +615,14 @@ function Hud.badge(name: string, text: string?, fill: Color3?)
 			if d:IsA("GuiObject") then
 				d.ZIndex = 9
 			end
+		end
+		if fresh then
+			ctl.appear()
+		else
+			b.Rotation = FUN.BADGE.APPEAR_DEG
+		end
+		if not still then
+			ctl.hop()
 		end
 	end
 end
@@ -624,6 +694,15 @@ function Hud.build(playerGui: Instance, override)
 	layer.Size = UDim2.fromScale(1, 1)
 	layer.ZIndex = 50
 	layer.Parent = root
+	-- the card layer Kit.celebrate draws in: above the screens and the toasts, never over the safe top
+	topLayer = Instance.new("Frame")
+	topLayer.Name = "Celebrations"
+	topLayer.BackgroundTransparency = 1
+	topLayer.Size = UDim2.fromScale(1, 1)
+	topLayer.ZIndex = 70
+	topLayer.Parent = root
+	Kit.setTopLayer(topLayer)
+	Kit.warmPools()
 	local fo = FightOverlay.parts()
 	if fo and fo.plate then
 		fightConn = fo.plate:GetPropertyChangedSignal("Visible"):Connect(refreshTiles)
@@ -634,6 +713,10 @@ function Hud.build(playerGui: Instance, override)
 	end)
 	Hud.tile("pets", N.ui.tiles.pets, 1.6, function()
 		Hud.open("pets")
+	end)
+	staggerOpen, tileEnterIdx = true, 0
+	task.delay(2, function()
+		staggerOpen = false
 	end)
 	conn = Kit.onScale(function()
 		Hud.sizeTiles()
@@ -651,6 +734,32 @@ end
 function Hud.start()
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local g = Hud.build(pg)
+	-- A-2 2.0: the reduced-motion setting comes from Feel (Settings rows), checked again whenever Settings changes
+	local okF, Feel = pcall(function()
+		return require(script.Parent.Parent.Controllers.Feel)
+	end)
+	Kit.setReducedSource(function()
+		local o = okF and type(Feel.options) == "function" and Feel.options() or nil
+		return (o ~= nil and o.reducedMotion == true) or GuiService.ReducedMotionEnabled == true
+	end)
+	task.spawn(function()
+		local okS, Settings = pcall(function()
+			return require(script.Parent.Settings)
+		end)
+		if okS and type(Settings) == "table" and type(Settings.onChange) == "function" then
+			Settings.onChange(function()
+				Kit.refreshReduced()
+			end)
+		end
+	end)
+	task.spawn(function()
+		local okT, FunShow = pcall(function()
+			return require(script.Parent.FunShow)
+		end)
+		if okT and type(FunShow) == "table" and type(FunShow.start) == "function" then
+			FunShow.start(Hud)
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(io)
 		if io.KeyCode == Enum.KeyCode.ButtonB then
 			Hud.closeTop()
@@ -671,6 +780,8 @@ function Hud.destroy()
 		fightConn = nil
 	end
 	modalStack, tiles, layer, tilesRow, eventSlot, tilesGrid = {}, {}, nil, nil, nil, nil
+	topLayer = nil
+	Kit.setTopLayer(nil)
 	if conn then
 		conn.Disconnect()
 		conn = nil

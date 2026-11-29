@@ -26,9 +26,15 @@
 --         the game (state dropped). Knockdown follows a fight's loss, so the fight end cancels it.
 -- Beats: one Heartbeat queue (never task.delay), hussies beats at t0 + BEAT[n], t0 = the up's receipt. Values: bag
 -- Bag.value (HUSS_VALUE x Strength x Bag.mult, BIG_MULT on beat 3), fight Power x HUSS_VALUE (x BIG_MULT on beat 3).
--- Fights (section E, Q5's default): a slot opens at fight start and at each busy end; a slot with no accepted down by
--- slot open + barEnd + Config.Fight.STALL_SLACK_S is a Miss (heart 'stall', busy BURST_LEN, next slot). A one-huss
--- release from Config.Fight.ONE_HUSS_HEART_FROM up costs a heart after it lands (heart 'one', PROVISIONAL Q1).
+-- Fights (section E): a slot opens at fight start and at each busy end after a landed fight release.
+-- M5-F-1 (P3, m5-design.md 1.2-1.8; Systems/Fight "attacks" owns the schedule and the judging): each slot opening goes
+-- to Fight.attackSlot (the first slot, then every GAP[band] + 1-th, is an attack); a landed fight release goes to
+-- Fight.attackRelease with the time its hold was judged on (counter = every beat x COUNTER_MULT, Result counter=true);
+-- a free slot with no down by slot open + barEnd + STALL_SLACK_S becomes an attack (Fight.stallAttack); at strikeAt +
+-- RESOLVE_S with no counter the strike cancels an open fight hold (Result 'cancelled', why 'hit'), busy HIT_BUSY_S,
+-- one heart 'hit' (Fight.strike), next slot. Taps never cost a heart.
+-- Legacy (HFB_FightAttack false, Studio only; the M3/M4 checks): no attacks; a stalled slot is a Miss (heart 'stall',
+-- busy BURST_LEN, next slot) and a one-huss release from Config.Fight.ONE_HUSS_HEART_FROM up costs a heart ('one').
 -- Auto (section G): an auto hold's result is exactly its auto grade; takeover = max(hand, auto). Auto releases mark
 -- no funnel event. Funnel: FirstBagPunch on the first accepted hand bag release, FirstPerfectLanded on the first
 -- hand three (a takeover's hand must judge three itself).
@@ -65,8 +71,9 @@ type Burst = {
 	nextBeat: number, -- 1..hussies, the next beat to apply; hussies + 1 = done
 	fightId: number,
 	dead: boolean, -- B22: the fight was won on an earlier beat
-	heartAfter: boolean, -- a one-huss release from ONE_HUSS_HEART_FROM up: a heart once it lands
+	heartAfter: boolean, -- legacy (attacks off): a one-huss release from ONE_HUSS_HEART_FROM up: a heart once it lands
 	auto: boolean,
+	counter: boolean, -- M5-F-1: the release countered the boss's wind-up (every beat x COUNTER_MULT)
 }
 
 type Hold = {
@@ -207,7 +214,8 @@ local function sendHold(player: Player, seq: number, accepted: boolean, reason: 
 end
 
 -- Punch.Result for a hold that ends with no punch (refused up, cancel).
-local function sendNoPunch(player: Player, h: Hold, reason: string, heldS: number?)
+-- why (M5-F-1): 'hit' with reason 'cancelled' = the boss's strike cancelled the hold.
+local function sendNoPunch(player: Player, h: Hold, reason: string, heldS: number?, why: string?)
 	if reason == "cancelled" then
 		Punch.stats.cancelled += 1
 	end
@@ -221,6 +229,7 @@ local function sendNoPunch(player: Player, h: Hold, reason: string, heldS: numbe
 		heldS = heldS,
 		auto = if h.auto then true else nil,
 		busyUntil = if s then s.busyEndAt else nil,
+		why = why,
 	}
 	Punch.stats.lastResult[player.UserId] = payload
 	if player.Parent == Players then
@@ -252,7 +261,7 @@ local function drain(player: Player, now: number, force: boolean?)
 					contact = true
 				else
 					local won
-					contact, won = Fight.applyBeat(player, b.fightId, b.seq, b.grade, n)
+					contact, won = Fight.applyBeat(player, b.fightId, b.seq, b.grade, n, b.counter)
 					if won then
 						b.dead = true
 					end
@@ -348,7 +357,9 @@ end
 
 -- Ends the open hold with a punch (an accepted up or an expiry): value, beats, busy, funnel, slot, heart rule.
 -- hand = a hand release (a hand hold, or a takeover of an auto hold); handThree = the hand itself judged three.
-local function land(player: Player, s: State, h: Hold, rx: number, at: number, grade: string, how: string, heldS: number, hand: boolean, handThree: boolean)
+-- at = the release time the hold was judged with (claimed, or the receipt after a mismatch): M5-F-1 judges the
+-- counter on it. expiry = the server ended the hold (Heartbeat): never a counter and never moves an attack.
+local function land(player: Player, s: State, h: Hold, rx: number, at: number, grade: string, how: string, heldS: number, hand: boolean, handThree: boolean, expiry: boolean?)
 	s.hold = nil
 	local hussies = Config.Punch.HUSSIES[grade]
 	local busy = Config.Punch.busyAfter(grade, h.speed)
@@ -373,14 +384,24 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 	local offMs = (heldS - h.zone.centre) * 1000
 	local gains: { number } = {}
 	local fight = Fight.get(player)
+	local counter = false
+	local attacks = fight ~= nil and fight.attack ~= nil
 	if h.context == "bag" then
 		gains = Bag.gains(player, grade)
 	elseif fight then
+		-- M5-F-1: judged against the boss's attack first (counter / moved), then the next slot (maybe an attack)
+		if attacks then
+			counter = Fight.attackRelease(player, at, rx, h.startAt, h.startRx, expiry == true)
+		end
+		local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
 		local gv = Config.Punch.HUSS_VALUE[grade]
 		for n = 1, hussies do
-			gains[n] = fight.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1)
+			gains[n] = fight.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * cm
 		end
 		s.slotOpen = s.busyEndRx -- the next slot opens when this busy time ends
+		if attacks then
+			Fight.attackSlot(player, s.busyEndRx)
+		end
 	end
 	-- a burst still queued (never with the gap rule's numbers) lands its remaining beats first
 	drain(player, rx, true)
@@ -395,8 +416,10 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 		nextBeat = 1,
 		fightId = h.fightId,
 		dead = false,
-		heartAfter = h.context == "fight" and grade == "one" and fight ~= nil and Config.Fight.oneHussCostsHeart(fight.band),
+		-- M5-F-1: a tap never costs a heart with attacks on; the M3 one-huss heart only on the legacy path
+		heartAfter = h.context == "fight" and grade == "one" and fight ~= nil and not attacks and Config.Fight.oneHussCostsHeart(fight.band),
 		auto = isAuto,
+		counter = counter,
 	})
 	local payload = {
 		seq = h.seq,
@@ -411,6 +434,7 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 		gains = gains,
 		t0 = rx,
 		busyUntil = s.busyEndAt,
+		counter = if counter then true else nil,
 	}
 	Punch.stats.lastResult[player.UserId] = payload
 	if player.Parent == Players then
@@ -583,7 +607,7 @@ local function tick(player: Player, s: State, now: number)
 			Punch.stats.expired += 1
 			local heldS = now - h.startRx
 			local grade = h.auto or "one" -- TEAM CALL M3-03-3: an auto hold's result is its auto grade, expiry too
-			land(player, s, h, now, now, grade, "over", heldS, h.auto == nil, false)
+			land(player, s, h, now, now, grade, "over", heldS, h.auto == nil, false, true)
 		end
 	end
 	if s.slotOpen then
@@ -592,8 +616,16 @@ local function tick(player: Player, s: State, now: number)
 			s.slotOpen = nil
 		elseif not s.hold then
 			local z = Punch.zoneFor(player, f)
-			if now >= s.slotOpen + z.barEnd + Config.Fight.STALL_SLACK_S then
-				-- a Miss: one heart and the boss's attack, busy BURST_LEN, then the next slot
+			if f.attack then
+				-- M5-F-1: a free slot with no press becomes an attack at once (never an unseen heart); an attack slot
+				-- (one waiting) never stalls: its strike answers the idle player
+				if not f.attack.cur and now >= s.slotOpen + z.barEnd + Config.Fight.STALL_SLACK_S then
+					Punch.stats.stalls += 1
+					s.slotOpen = nil
+					Fight.stallAttack(player, now)
+				end
+			elseif now >= s.slotOpen + z.barEnd + Config.Fight.STALL_SLACK_S then
+				-- legacy (HFB_FightAttack false): a Miss: one heart and the boss's attack, busy BURST_LEN, then the next slot
 				Punch.stats.stalls += 1
 				s.busyEndRx = math.max(s.busyEndRx, now + Config.Punch.BURST_LEN)
 				s.busyEndAt = math.max(s.busyEndAt, now + Config.Punch.BURST_LEN)
@@ -601,6 +633,27 @@ local function tick(player: Player, s: State, now: number)
 				Fight.miss(player, "stall")
 			end
 		end
+	end
+	-- M5-F-1: the boss's strike at strikeAt + RESOLVE_S
+	local fh = s.hold
+	local outcome, atk = Fight.attackTick(player, now, if fh and fh.context == "fight" then math.min(fh.startAt, fh.startRx) else nil)
+	if outcome == "hit" and atk then
+		local K = Config.Fight.ATTACK
+		if fh and fh.context == "fight" and s.hold == fh then
+			s.hold = nil
+			sendNoPunch(player, fh, "cancelled", nil, "hit")
+		end
+		s.busyEndRx = math.max(s.busyEndRx, now + K.HIT_BUSY_S)
+		s.busyEndAt = math.max(s.busyEndAt, now + K.HIT_BUSY_S)
+		Fight.strike(player, atk)
+		if Fight.get(player) then
+			s.slotOpen = s.busyEndRx -- the next slot (the first free one of the gap) opens when the hit busy ends
+			Fight.attackSlot(player, s.busyEndRx)
+		end
+	elseif outcome == "dodged" and not s.hold then
+		-- dodge mode, nothing held: the next slot (the first free one of the gap) opens now (no busy)
+		s.slotOpen = math.max(now, s.busyEndRx)
+		Fight.attackSlot(player, s.slotOpen :: number)
 	end
 end
 
@@ -628,6 +681,7 @@ function Punch.start()
 		Punch.cancel(player, "bag")
 		s.slotOpen = workspace:GetServerTimeNow()
 		Punch.sendSchedule(player)
+		Fight.attackSlot(player, s.slotOpen :: number) -- M5-F-1: the first slot is always an attack (OPEN_LEAD_S)
 	end)
 	Fight.onEnd(function(player, _f, _state)
 		local s = states[player]

@@ -4,6 +4,8 @@
 --   Toasts.notice(kind, n?)    a Profile.Notice kind from Ids.NOTICES, text from Skin.Names.ui.notices
 --   Toasts.reason(reason)      a refusal reason (Result.reason), text from Skin.Names.ui.reasons
 -- Wired to Profile.Notice and to every failed Result of the screens' remotes (Bag, Boss, Base, Rebirth, Offline).
+-- M5-U-1 (A-2 3.1): a toast comes in with Pop 0.9 -> 1 (0.15 s Back Out; the 16 px rise is left out because the toasts sit in a list layout,
+-- which owns their Position) and leaves in 0.12 s (Quad In); a warning toast also shakes its text 4 px. Reduced: appears and goes at once.
 -- Not a decision-maker: the server's reason is only shown. At most 3 on screen, 2.6 s each, the oldest goes first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +14,7 @@ local Hud = require(script.Parent.Hud)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local TOAST = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiFun.TOAST
 
 local Toasts = { AUTO_START = true }
 local holder = nil
@@ -108,12 +111,25 @@ function Toasts.show(text: string, kind: string?)
 			d.ZIndex = 61
 		end
 	end
-	Kit.popScale(plate, 1.06, 0.06, 0.1)
+	if not Kit.reduced() then
+		local ps = Kit.scaleChild(plate, "Pop")
+		ps.Scale = TOAST.IN_FROM
+		Kit.tween(ps, { Scale = 1 }, TOAST.IN_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if kind == "warn" then
+			Kit.shake(label, TOAST.SHAKE_PX, 1)
+		end
+	end
 	task.delay(LIFE, function()
 		if plate.Parent then
-			Kit.tween(plate, { BackgroundTransparency = 1 }, 0.25)
-			Kit.tween(label, { TextTransparency = 1 }, 0.25)
-			task.delay(0.26, function()
+			if Kit.reduced() then
+				plate:Destroy()
+				return
+			end
+			local ps = Kit.scaleChild(plate, "Pop")
+			Kit.tween(ps, { Scale = 0.9 }, TOAST.OUT_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Kit.tween(plate, { BackgroundTransparency = 1 }, TOAST.OUT_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Kit.tween(label, { TextTransparency = 1 }, TOAST.OUT_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(TOAST.OUT_T + 0.01, function()
 				plate:Destroy()
 			end)
 		end

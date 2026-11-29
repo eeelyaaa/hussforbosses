@@ -8,6 +8,12 @@
 --   first two beats); landed("one") is the small pop of a single huss: a short star and a squash, no word. The M2 names still work:
 --   "perfect" = three, "good" = two, "untimed" = one. setRing is retired (M3-05): a no-op until the old controller is gone.
 --   pips(n)   clearPips()   onTap(fn)
+--   M5-F-3 (P3, the boss fights back; m5-fun-ui 3.7): windupStart(info, reduced?)  windupEnd()  counterPop(mode?, reduced?)  update()
+--   windupStart: the button's rim turns band.brutal, a red ring closes onto the button from 1.6x to 1.075x (FightEvents.progress, the
+--   server's clock; reduced: drawn at its end size, no motion), a red "LET GO!" tag shows where PERFECT pops, and the hold bar draws its
+--   strike line and "too late" tint (HussBar.setWindup). windupEnd clears all of it. counterPop: "COUNTER!" (or "DODGE!") in flash yellow,
+--   1.3x the PERFECT pop, with the star behind it. The ring is drawn UNDER the hold bar (ZIndex 1 against the bar's 2), so it never covers
+--   the counter zone. Driven from Ui/FightOverlay's FightEvents listeners; update() is the per-frame step (checks call it with a clock).
 -- The button is 120 design px, never under 96 px on screen (the diameter grows when the scale is small). All sizes come from Tokens.ui.
 -- The ring and the yellow hit band are gone: the bar is the timing UI. The button does not move (Hud places it with the band's radius).
 -- Taps fire on the touch or click going DOWN: TEAM CALL.
@@ -22,6 +28,19 @@ local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.
 local HussButton = {}
 local S = nil -- the one built instance
 
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local BRUTAL = C.band.brutal
+local RING_INK_PX = 2 -- the ink line each side of the ring (kit ring rule)
+local COUNTER_POP = 1.3 -- x the PERFECT pop (m5-fun-ui 3.7)
+
+local function fightEvents()
+	local ok, m = pcall(function()
+		return require(script.Parent.Parent.Controllers.FightEvents)
+	end)
+	return ok and m or nil
+end
+
 local ZERO = Vector2.new(0.5, 0.5)
 
 local function round(parent: Instance, name: string, z: number): Frame
@@ -31,6 +50,23 @@ local function round(parent: Instance, name: string, z: number): Frame
 	f.Position = UDim2.fromScale(0.5, 0.5)
 	f.BorderSizePixel = 0
 	f.ZIndex = z
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = f
+	f.Parent = parent
+	return f
+end
+
+-- An outline-only circle. An ImageLabel on purpose: Kit.studAudit (strict) treats every Frame with an ink stroke as a surface that needs studs,
+-- and a ring has no face to tile.
+local function ringShape(parent: Instance, name: string): ImageLabel
+	local f = Instance.new("ImageLabel")
+	f.Name = name
+	f.AnchorPoint = ZERO
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.ZIndex = 1
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = f
@@ -78,6 +114,7 @@ local function layout()
 	S.pipFrame.Position = UDim2.new(0.5, 0, 0.5, -bandTop)
 	S.floatBase = bandTop + U.pipPx + 4 -- where a floating grade word starts (just above the pips)
 	S.popLabel.Position = UDim2.new(0.5, 0, 0.5, -S.floatBase)
+	S.letGo.Position = UDim2.new(0.5, 0, 0.5, -S.floatBase)
 	HussBar.layout(H)
 	S.glyph.Size = UDim2.fromOffset(U.holdGlyphPx, U.holdGlyphPx)
 	S.glyph.Position = UDim2.new(0.5, 0, 0.5, math.floor(H * 0.27))
@@ -98,6 +135,9 @@ local function applyMode()
 	local live = mode == "bag" or mode == "fight"
 	S.pipFrame.Visible = live
 	HussBar.setLive(live)
+	if not live and S.windup then
+		HussButton.windupEnd() -- the button left fight mode: no telegraph on a hidden bar
+	end
 	S.glyph.Visible = live and S.hint == true
 end
 
@@ -150,6 +190,24 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	S.starA = square("YellowA", C.flashYellow, 0, 2)
 	S.starB = square("YellowB", C.flashYellow, 45, 2)
 
+	-- M5-F-3: the wind-up ring (hidden until a wind-up). ZIndex 1, UNDER the hold bar (2): it closes behind the counter zone, never over it.
+	local ring = ringShape(holder, "WindupRing")
+	ring.Visible = false
+	local rs = Instance.new("UIStroke")
+	rs.Name = "Line"
+	rs.Color = BRUTAL
+	rs.Thickness = U.ringThickPx
+	rs.Parent = ring
+	for _, e in ipairs({ { "InkOuter", 2 * U.ringThickPx }, { "InkInner", -2 * RING_INK_PX } }) do
+		local ink = ringShape(ring, e[1])
+		ink.Size = UDim2.new(1, e[2], 1, e[2]) -- a UIStroke sits outside its frame: the red line is 6 px outside the ring's edge, ink 2 px beyond it and 2 px inside
+		local st = Instance.new("UIStroke")
+		st.Color = C.ink
+		st.Thickness = RING_INK_PX
+		st.Parent = ink
+	end
+	S.ring, S.ringLine = ring, rs
+
 	-- the hold bar, beside the button
 	HussBar.build(holder)
 
@@ -161,6 +219,7 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	ls.Thickness = U.hussOutlinePx
 	ls.Parent = lip
 	S.lip = lip
+	S.lipStroke = ls
 
 	local face = round(holder, "Face", 5)
 	face.BackgroundColor3 = C.hussRed
@@ -169,6 +228,7 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	fs.Thickness = U.hussOutlinePx
 	fs.Parent = face
 	S.face = face
+	S.faceStroke = fs
 	Kit.StudTile(face, 0.5)
 
 	S.label = Kit.Text(face, { name = "Label", text = N.hudWords.huss, size = TY.huss })
@@ -256,6 +316,20 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	pop.Visible = false
 	S.popLabel = pop
 
+	-- M5-F-3: the "LET GO!" tag (band.brutal, white outlined 20 px Black), where PERFECT pops; shown during a wind-up only
+	local letgo = Kit.Plate(holder, { name = "LetGoTag", fill = BRUTAL, size = UDim2.fromOffset(0, 28), anchor = Vector2.new(0.5, 1), textWell = true, outline = U.wellOutlinePx })
+	letgo.AutomaticSize = Enum.AutomaticSize.X
+	letgo.ZIndex = 9
+	letgo.Visible = false
+	local lw = Kit.Text(letgo, { name = "Word", text = "", size = TY.huss, sizeU = UDim2.fromOffset(0, 28) })
+	lw.AutomaticSize = Enum.AutomaticSize.X
+	lw.ZIndex = 10
+	local lpad = Instance.new("UIPadding")
+	lpad.PaddingLeft = UDim.new(0, 10)
+	lpad.PaddingRight = UDim.new(0, 10)
+	lpad.Parent = lw
+	S.letGo, S.letGoWord = letgo, lw
+
 	S.scaleConn = Kit.onScale(function()
 		if S then
 			layout()
@@ -272,6 +346,9 @@ function HussButton.destroy()
 	end
 	for _, c in ipairs(S.conns) do
 		c:Disconnect()
+	end
+	if S.windupConn then
+		S.windupConn:Disconnect()
 	end
 	if S.scaleConn then
 		S.scaleConn.Disconnect()
@@ -381,23 +458,31 @@ function HussButton.pressed(down: boolean)
 	paintFace()
 end
 
--- PERFECT floats up above the button: pops in at 1.35x, rises U.perfectRisePx design px (drifting U.perfectDriftPx to the right, clear of the fight plate on a small phone) over U.perfectFloatS, and fades out over the
--- last part. Each one is its own label, so a second Perfect inside the first one's float does not cut it short.
-local function floatPerfect()
+-- A word floats up above the button: pops in at `pop`x, rises U.perfectRisePx design px (drifting U.perfectDriftPx to the right, clear of the fight plate on a small phone) over U.perfectFloatS, and fades out over the
+-- last part. Each one is its own label, so a second Perfect inside the first one's float does not cut it short. PERFECT and COUNTER! share it.
+local function floatWord(text: string, color: Color3, size: number, pop: number, reduced: boolean?, slam: boolean?)
 	local lbl = Kit.Text(S.holder, {
 		name = "PerfectFloat",
-		text = N.grades.perfect,
-		size = TY.title,
-		color = C.flashYellow,
+		text = text,
+		size = size,
+		color = color,
 		sizeU = UDim2.fromOffset(220, 30),
 		anchor = Vector2.new(0.5, 1),
 		position = UDim2.new(0.5, 0, 0.5, -S.floatBase),
 	})
 	lbl.ZIndex = 10
 	local outline = lbl:FindFirstChild("Outline")
-	Kit.popScale(lbl, U.perfectPopScale, 0.08, 0.1)
+	if not reduced then
+		if slam then
+			Kit.slam(lbl) -- M5 G1 (M5-F-3 x M5-U-1): COUNTER!'s big start; Kit.popScale clamps at 1.25 (A12), slam is the kit's one big pop
+		else
+			Kit.popScale(lbl, pop, 0.08, 0.1)
+		end
+	end
 	local T = U.perfectFloatS
-	Kit.tween(lbl, { Position = UDim2.new(0.5, U.perfectDriftPx, 0.5, -(S.floatBase + U.perfectRisePx)) }, T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	if not reduced then
+		Kit.tween(lbl, { Position = UDim2.new(0.5, U.perfectDriftPx, 0.5, -(S.floatBase + U.perfectRisePx)) }, T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
 	task.delay(T * U.perfectFadeFrom, function()
 		if lbl.Parent then
 			local fade = T * (1 - U.perfectFadeFrom)
@@ -413,6 +498,10 @@ local function floatPerfect()
 		end
 	end)
 	return lbl
+end
+
+local function floatPerfect()
+	return floatWord(N.grades.perfect, C.flashYellow, TY.title, U.perfectPopScale)
 end
 
 local ALIAS = { perfect = "three", good = "two", untimed = "one" } -- the M2 names, until the old controller is gone
@@ -524,6 +613,110 @@ function HussButton.clearPips()
 			paintPips(0)
 		end
 	end)
+end
+
+-- ------------------------------------------------------------------------------------------------ M5-F-3: the boss fights back
+
+local function ringScale(info, reduced: boolean?): number
+	if reduced then
+		return U.ringLandScale -- reduced motion: drawn at its end size, no closing
+	end
+	local FE = fightEvents()
+	local p = S.progressFn and S.progressFn(info) or (FE and FE.progress(info)) or 1
+	return U.ringStartScale + (U.ringLandScale - U.ringStartScale) * math.clamp(p, 0, 1)
+end
+
+function HussButton.update()
+	if not S then
+		return
+	end
+	if S.windup then
+		local d = S.H * ringScale(S.windup, S.windupReduced)
+		S.ring.Size = UDim2.fromOffset(d, d)
+	end
+	HussBar.update()
+end
+
+-- The boss starts to swing. `info` is FightEvents' windup info (windupAt, strikeAt: server times). One onset per wind-up.
+function HussButton.windupStart(info, reduced: boolean?)
+	if not S or type(info) ~= "table" then
+		return
+	end
+	S.windup, S.windupReduced = info, reduced == true
+	S.faceStroke.Color = BRUTAL
+	S.lipStroke.Color = BRUTAL
+	S.ringLine.Color = BRUTAL
+	S.ring.Visible = true
+	local fb = N.ui and N.ui.fightBack
+	S.letGoWord.Text = string.upper((fb and fb.letGo) or "")
+	-- M5 G1: sized from the measured text (AutomaticSize X lagged a frame and TextFit read the word cut at 640x300 and 1024x768)
+	local lwX = math.ceil(Kit.measure(S.letGoWord.Text, TY.huss, 400).X / (1 - (U.measureSlack or 0.06))) + 20 + 2
+	S.letGo.AutomaticSize, S.letGoWord.AutomaticSize = Enum.AutomaticSize.None, Enum.AutomaticSize.None
+	S.letGo.Size = UDim2.fromOffset(lwX + 2 * U.wellOutlinePx, 28)
+	S.letGoWord.Size = UDim2.new(1, 0, 0, 28)
+	S.letGo.Visible = (fb and fb.letGo) ~= nil
+	S.popLabel.Visible = false
+	if not S.windupReduced then
+		local sc = S.letGo:FindFirstChild("Slam")
+		if not sc then
+			sc = Instance.new("UIScale")
+			sc.Name = "Slam"
+			sc.Parent = S.letGo
+		end
+		sc.Scale = 0.5
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	HussBar.setWindup(info)
+	HussButton.update()
+	if S.windupConn then
+		S.windupConn:Disconnect()
+	end
+	S.windupConn = RunService.RenderStepped:Connect(function()
+		if S and S.windup then
+			HussButton.update()
+		end
+	end)
+end
+
+-- The wind-up is over (countered, hit, moved, or the fight ended): the rim back to ink, the ring and the tag away.
+function HussButton.windupEnd()
+	if not S then
+		return
+	end
+	if S.windupConn then
+		S.windupConn:Disconnect()
+		S.windupConn = nil
+	end
+	S.windup = nil
+	S.faceStroke.Color = C.ink
+	S.lipStroke.Color = C.ink
+	S.ring.Visible = false
+	S.letGo.Visible = false
+	HussBar.setWindup(nil)
+end
+
+-- "COUNTER!" (mode "dodge": "DODGE!"): flash-yellow, 1.3x the PERFECT pop, the star behind it, the face flashes. Reduced: at rest, no star.
+function HussButton.counterPop(mode: string?, reduced: boolean?)
+	if not S then
+		return
+	end
+	local fb = N.ui and N.ui.fightBack
+	local word = fb and (mode == "dodge" and fb.dodge or fb.counter) or ""
+	S.popLabel.Visible = false
+	S.flashGen += 1
+	local gen = S.flashGen
+	S.flash = true
+	paintFace()
+	task.delay(0.1, function()
+		if S and S.flashGen == gen then
+			S.flash = false
+			paintFace()
+		end
+	end)
+	if reduced ~= true then
+		starPop(0.5, 1.6, 0.12, 0.3)
+	end
+	return floatWord(string.upper(word), C.flashYellow, 26, U.perfectPopScale * COUNTER_POP, reduced == true, true)
 end
 
 function HussButton.onTap(fn)

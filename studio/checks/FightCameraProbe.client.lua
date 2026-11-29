@@ -280,7 +280,7 @@ local function runSet(set)
 			local results = {
 				{ evaluate(("real %dx%d"):format(cam.ViewportSize.X, cam.ViewportSize.Y), cam.ViewportSize, cam.CFrame, cam.FieldOfView, boss, char, huds) },
 			}
-			for _, sz in { Vector2.new(1280, 720), Vector2.new(874, 402) } do
+			for _, sz in { Vector2.new(1280, 720), Vector2.new(874, 402), Vector2.new(2208, 487) } do -- M5-F-2: + the ultrawide Studio window
 				local cf = Fight.frameBoss(boss, root.Position, { ViewportSize = sz, FieldOfView = cam.FieldOfView } :: any)
 				table.insert(results, { evaluate(("%dx%d"):format(sz.X, sz.Y), sz, cf, cam.FieldOfView, boss, char, huds) })
 			end

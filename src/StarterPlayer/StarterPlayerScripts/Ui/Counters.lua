@@ -1,6 +1,9 @@
 --!nonstrict
 -- Ui/Counters: the Power plate (Huss red) and the cash plate (cash green), top left (style guide 6, "Counter plates").
 --   setPower(n)   setCash(n)   popPower(amount, big, fromPos?)   popCash(amount, fromScreen?)  (popCash: M1-14)
+-- M5-U-1 (A-2 3.1): the plates are 38 px tall with a 24 px number and a 44 px icon overlapping the edge by 10 (Config.UiFun.COUNTER). A rise of
+-- 1 percent or more (or any rise a flyer carries) rolls with Kit.countTo (0.4 s) and bumps the plate; a smaller rise sets the text and bumps; a
+-- fall (a spend) counts down in 0.25 s with no pop and the number shakes 3 px. A rise a flyer carries waits for the first landing, then rolls.
 -- M2 (B16, TEAM CALL M2-13-1): below 10,000 full with separators (1,240); from 10,000 shortened with one decimal cut down,
 -- never rounded up, and ".0" dropped (48.2K, 10.4M, 10M); suffixes from Skin.Names.ui.suffix. Counters.short(n) is the one rule. The plates are studded, 32 px tall,
 -- 3 px ink outline, icon 36 px overlapping the left edge by 8 px, number 18 px white with an ink outline, not pressable.
@@ -9,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
+local FUN = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiFun
+local CNT = FUN.COUNTER
 local C, U, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type
 
 local Counters = {}
@@ -38,8 +43,12 @@ function Counters.short(n: number): string
 	return s .. suf[i]
 end
 
+function Counters.height(): number
+	return CNT.H
+end
+
 local function plate(parent: Instance, name: string, fill: Color3, iconKey: string, standIn: Color3)
-	return Kit.Counter(parent, { name = name, fill = fill, iconKey = iconKey, standIn = standIn, minWidth = MIN_PLATE_W, text = "0", size = TY.button })
+	return Kit.Counter(parent, { name = name, fill = fill, iconKey = iconKey, standIn = standIn, minWidth = MIN_PLATE_W, text = "0", size = FUN.TYPE.counter, height = CNT.H, iconPx = CNT.ICON, overlap = CNT.OVERLAP })
 end
 
 function Counters.build(parent: Instance, position: UDim2?)
@@ -49,7 +58,7 @@ function Counters.build(parent: Instance, position: UDim2?)
 	holder.Name = "Counters"
 	holder.BackgroundTransparency = 1
 	holder.AutomaticSize = Enum.AutomaticSize.X
-	holder.Size = UDim2.fromOffset(0, U.counterH + 4)
+	holder.Size = UDim2.fromOffset(0, CNT.H + 4)
 	holder.Position = position or UDim2.fromOffset(16, 48)
 	holder.Parent = parent
 	local list = Instance.new("UIListLayout")
@@ -64,6 +73,7 @@ function Counters.build(parent: Instance, position: UDim2?)
 	S.cashPlate, S.cashValue = plate(holder, "CashPlate", C.cashGreen, "cash", C.white)
 	S.cashPlate.LayoutOrder = 2
 	S.power, S.cash = 0, 0
+	S.flyLand, S.rollGen = { power = 0, cash = 0 }, { power = 0, cash = 0 }
 	return holder
 end
 
@@ -82,20 +92,63 @@ function Counters.parts()
 	return S
 end
 
+-- one stat's change: roll up (rise), roll down (spend), or just set
+local function change(kind: string, n: number)
+	local prev = S[kind]
+	S[kind] = n
+	local label = if kind == "power" then S.powerValue else S.cashValue
+	local plateObj = if kind == "power" then S.powerPlate else S.cashPlate
+	local fmt = if kind == "cash" then function(x: number): string
+		return CASH_PREFIX .. Counters.short(x)
+	end else Counters.short
+	if prev == n or Kit.reduced() or not Kit.motionLive() then
+		label.Text = fmt(n)
+		if prev ~= n and n > prev then
+			Kit.bump(plateObj)
+		end
+		return
+	end
+	S.rollGen[kind] += 1
+	local gen = S.rollGen[kind]
+	if n > prev then
+		local flying = os.clock() < S.flyLand[kind] + 0.6
+		local rise = (n - prev) / math.max(prev, 1)
+		if rise >= CNT.MIN_RISE or flying then
+			local function roll()
+				if S == nil or S.rollGen[kind] ~= gen or not label.Parent then
+					return
+				end
+				Kit.countTo(label, prev, n, { fmt = fmt, dur = FUN.COUNT.T, cash = kind == "cash" })
+				Kit.bump(plateObj)
+			end
+			local wait = S.flyLand[kind] - os.clock()
+			if flying and wait > 0 then
+				task.delay(wait, roll) -- the count-up starts at the first landing
+			else
+				roll()
+			end
+		else
+			label.Text = fmt(n)
+			Kit.bump(plateObj)
+		end
+	else
+		Kit.countTo(label, prev, n, { fmt = fmt, dur = CNT.FALL_T, noPop = true })
+		Kit.shake(label, CNT.SHAKE_PX, 1)
+	end
+end
+
 function Counters.setPower(n: number)
 	if not S then
 		return
 	end
-	S.power = n
-	S.powerValue.Text = Counters.short(n)
+	change("power", n)
 end
 
 function Counters.setCash(n: number)
 	if not S then
 		return
 	end
-	S.cash = n
-	S.cashValue.Text = CASH_PREFIX .. Counters.short(n)
+	change("cash", n)
 end
 
 -- keep a pop's start point (design px) out from under Roblox's top bar: its half height (15) plus 10 screen px below TopbarInset
@@ -123,6 +176,7 @@ function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?)
 		sizeU = UDim2.fromOffset(120, 30),
 	})
 	label.ZIndex = 20
+	S.flyLand.power = os.clock() + 0.35
 	Kit.tween(label, { Position = UDim2.fromOffset(target.X, target.Y) }, 0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	local plateRef = S.powerPlate
 	task.delay(0.35, function()
@@ -135,7 +189,7 @@ end
 
 -- "+$N" flies to the cash plate (0.35 s, Quad In) and the plate bumps. fromScreen: a Vector2 in screen px (the HUD ignores the
 -- GuiInset, so viewport px); default is below and right of the plate. (M1-14)
-function Counters.popCash(amount: number, fromScreen: Vector2?)
+function Counters.popCash(amount: number, fromScreen: Vector2?, coins: boolean?)
 	if not S then
 		return
 	end
@@ -151,6 +205,11 @@ function Counters.popCash(amount: number, fromScreen: Vector2?)
 		sizeU = UDim2.fromOffset(140, 30),
 	})
 	label.ZIndex = 20
+	S.flyLand.cash = os.clock() + 0.35
+	if coins ~= false then
+		-- A-2 3.1: a cash collect, claim or sell also flies six coins to the plate (the count-up waits for the first landing)
+		Kit.fly(root, { icon = "cash", from = from, to = S.cashPlate, count = CNT.FLY_COUNT, noBump = true })
+	end
 	Kit.tween(label, { Position = UDim2.fromOffset(target.X, target.Y) }, 0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	local plateRef = S.cashPlate
 	task.delay(0.35, function()
