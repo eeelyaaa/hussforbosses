@@ -415,6 +415,53 @@ function Lib.flap(keys, t0, t1, step, make)
 	end
 end
 
+-- M6-MO-FIX-1 (G1 FAIL 3: the compass walk planted the foot CENTRE, so a turned foot box put its toe or heel 0.3 to 0.8 studs into the pad).
+-- The lowest point of a foot group's box (geo.feet[g] = { x0, x1, y0, y1, z0, z1 } from the group's pivot) with the Body turned by bodyR (about the
+-- feet: the Body's pivot) and the group posed by legPose (p then r about its pivot, as BossMoves writes Motor6D.Transform). Fractions of H.
+local function poseCF(p, r)
+	p, r = p or { 0, 0, 0 }, r or { 0, 0, 0 }
+	return CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(rad(r[1]), rad(r[2]), rad(r[3]))
+end
+function Lib.footLow(geo, g, bodyR, legPose)
+	local b = geo.feet[g]
+	local cf = poseCF(nil, bodyR) * CFrame.new(vec(geo[g])) * poseCF(legPose and legPose.p, legPose and legPose.r)
+	local lo = math.huge
+	for _, x in ipairs({ b[1], b[2] }) do
+		for _, y in ipairs({ b[3], b[4] }) do
+			for _, z in ipairs({ b[5], b[6] }) do
+				lo = math.min(lo, cf:PointToWorldSpace(Vector3.new(x, y, z)).Y)
+			end
+		end
+	end
+	return lo
+end
+
+-- Plant the feet of one walk pose (a pose table with Body.r and every foot group's r set; `lift[g]` = the swing lift that foot is meant to have, H).
+-- The feet are rigid boxes turned about their hips, so a foot turned forward stands on its heel and one turned back on its toe, at different depths. The
+-- Body is set so the SHALLOWER planted foot stands with its lowest corner on the pad, and every deeper foot is drawn up into the hip by the difference
+-- (the leg's top hides inside the body: no gap), plus its own swing lift. So at every key: nothing is under the pad, every foot not swinging touches it.
+-- Writes Body.p (y only; x and z stay 0) and each foot's p (y). Returns the Body's y.
+function Lib.plantFeet(geo, pose, legs, lift)
+	local bodyR = pose.Body and pose.Body.r
+	local low, top = {}, -math.huge
+	for _, g in ipairs(legs) do
+		local lp = pose[g] or {}
+		low[g] = Lib.footLow(geo, g, bodyR, { r = lp.r })
+		top = math.max(top, low[g])
+	end
+	local by = math.huge
+	for _, g in ipairs(legs) do
+		local lp = pose[g] or {}
+		local up = (top - low[g]) + ((lift and lift[g]) or 0)
+		pose[g] = { p = { 0, up, 0 }, r = lp.r, s = lp.s }
+		-- measured again with the lift on (the lift is along the turned Body's y): the Body's height puts the deepest unlifted point at 0
+		by = math.min(by, Lib.footLow(geo, g, bodyR, pose[g]) - ((lift and lift[g]) or 0))
+	end
+	local b = pose.Body or {}
+	pose.Body = { p = { 0, -by, 0 }, r = b.r, s = b.s }
+	return -by
+end
+
 -- Raise every key of a base loop that poses Body by `h` (the flyer's hover): returns the set.
 function Lib.hoverBase(mv, h)
 	for _, k in ipairs(mv.keys) do

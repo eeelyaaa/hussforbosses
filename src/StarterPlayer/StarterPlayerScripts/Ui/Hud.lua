@@ -126,7 +126,31 @@ local function deviceRightPx(): number
 	return 0
 end
 
+-- slot face size (design px): the 44 px touch floor, or more where 44 screen px needs it (also read by Hud.sizeTiles)
+local function facePx(): number
+	return math.min(64, math.max(U.touchMin, Kit.minDesign(U.touchMin)))
+end
+
+local placing, placeDirty = false, false
+local placeNow
+
 local function place()
+	-- reparenting a slot changes sizes, which fire place again: run one at a time and re-run once if something asked meanwhile
+	if placing then
+		placeDirty = true
+		return
+	end
+	placing = true
+	local n = 0
+	repeat
+		placeDirty = false
+		n += 1
+		placeNow()
+	until not placeDirty or n >= 3
+	placing = false
+end
+
+function placeNow()
 	if not handle then
 		return
 	end
@@ -146,18 +170,15 @@ local function place()
 		-- M6 UI-0: the two columns. Cell step = one cell + the pad. The left column starts under the counters and stops above the
 		-- resting thumb; the right column stops above the jump button's keep-out rectangle (Kit.keepOut). A column that would be
 		-- taller than its room wraps into a second column toward the centre, so nothing is ever cut or hidden.
+		-- M6 UI-FIX-1 (G1 FAIL 1, TEAM CALL UIFIX1-1): where the Huss button's holder (its ring starts 216 across) reaches under the
+		-- right column, the column never overlaps it: cells as narrow as their labels (beside the holder) when that fits, else only
+		-- what fits above it; a slot that has no room moves to the end of the LEFT column (attribute Overflow on its holder).
 		local rootW, rootH = handle.root.AbsoluteSize.X / s, handle.root.AbsoluteSize.Y / s
 		local ko = Kit.keepOut(Vector2.new(rootW, rootH))
-		local step = tilesGrid.CellSize.Y.Offset + COL_PAD
-		local function count(frame: Instance): number
-			local n = 0
-			for _, ch in ipairs(frame:GetChildren()) do
-				if ch:IsA("GuiObject") and ch.Visible then
-					n += 1
-				end
-			end
-			return n
-		end
+		local px = facePx()
+		local cellH = tilesGrid.CellSize.Y.Offset
+		local step = cellH + COL_PAD
+		local natCell = tilesGrid.CellSize.X.Offset
 		local leftTop = cy + Counters.height() + 12
 		if saveChip then
 			-- the chip sits in the 12 px gap's place under the counters; the left column steps down past it while it shows
@@ -167,33 +188,105 @@ local function place()
 				leftTop += saveChip.AbsoluteSize.Y / s + SC_CHIP.GAP
 			end
 		end
+		local rightTop = cy
+		local rx = rootW - RIGHT_PAD - math.ceil(deviceRightPx() / s)
+		-- the Huss button's holder rect (design px)
+		local hb, hd = HussButton.instance(), HussButton.diameter()
+		local hussTop, hussL, hussR = math.huge, math.huge, -math.huge
+		if hb and hd then
+			local D = hb.Size.X.Offset
+			local fromRight = (JUMP_MARGIN_PX + JUMP_PX + JUMP_GAP_PX + (hd / 2 + U.bandThickPx) * s) / s
+			hussTop, hussR = rootH - HUSS_FROM_BOTTOM - D / 2, rootW - fromRight + D / 2
+			hussL = hussR - D
+		end
+		-- the wanted right-column slots, top to bottom, and the widest label among them
+		local rt, needR = {}, px
+		for name, t in pairs(tiles) do
+			if SIDE[name] == "R" and t.wanted then
+				table.insert(rt, { name = name, t = t })
+				local bx = t.label and t.label.TextBounds.X or 0
+				if bx > 0 then
+					needR = math.max(needR, math.ceil(bx / s) + 4)
+				end
+			end
+		end
+		table.sort(rt, function(a, b)
+			return (RIGHT_ORDER[a.name] or 9) < (RIGHT_ORDER[b.name] or 9)
+		end)
+		local jumpRoom = ko.jump.y0 - JUMP_CLEAR - rightTop
+		local aboveCap = math.floor((hussTop - JUMP_CLEAR - rightTop + COL_PAD) / step)
+		local reaches = hussR > rx - natCell
+		local cellR, keep, wrap = natCell, #rt, true
+		local rightLimit = ko.jump.y0 - JUMP_CLEAR
+		if reaches and aboveCap < #rt then
+			if needR <= rx - hussR then
+				-- beside the holder: narrow cells, no wrap (a second column would run into the holder)
+				cellR, wrap = needR, false
+				keep = math.min(#rt, math.max(0, math.floor((jumpRoom + COL_PAD) / step)))
+			else
+				-- above the holder only
+				rightLimit, wrap = hussTop - JUMP_CLEAR, false
+				keep = math.max(0, aboveCap)
+			end
+		elseif reaches then
+			rightLimit = hussTop - JUMP_CLEAR -- the whole column fits above the holder (tablet, desktop)
+		end
+		-- cell width of the right column
+		if gridR.CellSize.X.Offset ~= cellR then
+			gridR.CellSize = UDim2.fromOffset(cellR, cellH)
+		end
+		-- slots with no room go to the end of the left column; the others are home
+		local moved = false
+		for i, e in ipairs(rt) do
+			local home = if i <= keep then tilesRowR else tilesRow
+			local order = if home == tilesRowR then (RIGHT_ORDER[e.name] or 9) else 100 + (RIGHT_ORDER[e.name] or 9)
+			if e.t.holder.Parent ~= home then
+				e.t.holder.Parent = home
+				moved = true
+			end
+			if e.t.holder.LayoutOrder ~= order then
+				e.t.holder.LayoutOrder = order
+			end
+			e.t.holder:SetAttribute("Overflow", if home == tilesRow then true else nil)
+			local w = if home == tilesRowR then cellR else natCell -- a slot in the left column takes that column's cell width
+			if e.t.holder.Size.X.Offset ~= w then
+				e.t.setSize(px, w)
+			end
+		end
+		local colW = cellR
+		local nR = math.max(0, math.min(#rt, keep))
+		local capR = if wrap then math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step)) else math.max(1, nR)
+		gridR.FillDirectionMaxCells = capR
+		local colH = math.max(1, math.min(nR, capR)) * step - COL_PAD
+		-- centred on a big screen (clear of Roblox's player list at the very top right), pushed up to clear the jump button on a phone
+		local ry = math.clamp(rootH / 2 - colH / 2, rightTop, math.max(rightTop, rightLimit - colH))
+		tilesRowR.Position = UDim2.fromOffset(rx, ry)
+		-- the Sell slot sits left of the right column; where that would put it over the Huss button's holder it takes the first place
+		-- in the left column instead
+		local sell = tiles.sell
+		local sx1 = rx - (if nR > 0 then colW else 0) - SELL_GAP
+		if sell and sell.holder then
+			local sx0 = sx1 - natCell
+			local clash = reaches and sx1 > hussL and sx0 < hussR and ry + cellH > hussTop - 1
+			local home = if clash then tilesRow else tilesRowS
+			if sell.holder.Parent ~= home then
+				sell.holder.Parent = home
+				moved = true
+			end
+			local order = if clash then 0 else (sell.homeOrder or 90)
+			if sell.holder.LayoutOrder ~= order then
+				sell.holder.LayoutOrder = order
+			end
+			sell.holder:SetAttribute("Overflow", if clash then true else nil)
+		end
+		tilesRowS.Position = UDim2.fromOffset(sx1, ry)
 		local leftLimit = rootH - (U.thumbZonePx / s) * LEFT_THUMB_KEEP
 		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
 		tilesGrid.FillDirectionMaxCells = capL
 		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
-		local rightTop = cy
-		local rightLimit = ko.jump.y0 - JUMP_CLEAR
-		local rx = rootW - RIGHT_PAD - math.ceil(deviceRightPx() / s)
-		local colW = if tilesRowR.AbsoluteSize.X > 0 then tilesRowR.AbsoluteSize.X / s else gridR.CellSize.X.Offset
-		-- M6-G1 (ScreensM6 M1): the Huss button's holder (its ring starts at D across) reaches under the right column on every size; where
-		-- the whole column fits above the holder (tablet, desktop), the column stops above it. On phones it does not fit: see m6-g1-gate.md
-		local hb, hd = HussButton.instance(), HussButton.diameter()
-		if hb and hd then
-			local D = hb.Size.X.Offset
-			local fromRight = (JUMP_MARGIN_PX + JUMP_PX + JUMP_GAP_PX + (hd / 2 + U.bandThickPx) * s) / s
-			local hussTop, hussR = rootH - HUSS_FROM_BOTTOM - D / 2, rootW - fromRight + D / 2
-			local need = count(tilesRowR) * step - COL_PAD
-			if hussR > rx - colW and hussTop - JUMP_CLEAR - rightTop >= need then
-				rightLimit = math.min(rightLimit, hussTop - JUMP_CLEAR)
-			end
+		if moved then
+			Hud.linkPad()
 		end
-		local capR = math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step))
-		gridR.FillDirectionMaxCells = capR
-		local colH = math.max(1, math.min(count(tilesRowR), capR)) * step - COL_PAD
-		-- centred on a big screen (clear of Roblox's player list at the very top right), pushed up to clear the jump button on a phone
-		local ry = math.clamp(rootH / 2 - colH / 2, rightTop, math.max(rightTop, rightLimit - colH))
-		tilesRowR.Position = UDim2.fromOffset(rx, ry)
-		tilesRowS.Position = UDim2.fromOffset(rx - colW - SELL_GAP, ry)
 	end
 	if eventSlot then
 		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
@@ -542,7 +635,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 		tileEnterIdx += 1
 		Kit.stagger({ ib.holder }, nil, nil, (tileEnterIdx - 1) * FUN.TILE.STAGGER_STEP)
 	end
-	local t = { holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, wanted = true, scaleConn = { Disconnect = function() end } }
+	local t = { homeOrder = ib.holder.LayoutOrder, holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, wanted = true, scaleConn = { Disconnect = function() end } }
 	function t.setVisible(v: boolean)
 		t.wanted = v
 		ib.holder.Visible = v and not Hud.fightShowing()
@@ -571,7 +664,7 @@ function Hud.sizeTiles()
 	-- M6 UI-0: a column of slots must fit beside the jump button, so the face is the 44 px touch floor (not the old 52)
 	-- M6-G1: 44 DESIGN px (scaled like everything else), or more where 44 screen px needs it; without the max a desktop (scale > 1)
 	-- drew the faces 44 SCREEN px (21 design px at 1920 x 1080, half the M5 size: ScreensW5 W2)
-	local px = math.min(64, math.max(U.touchMin, Kit.minDesign(U.touchMin)))
+	local px = facePx()
 	local s = Kit.scale()
 	local cell = U.iconBtnCellW
 	for _, t in pairs(tiles) do
@@ -602,8 +695,8 @@ function Hud.linkPad()
 	local colL, colR, colS = {}, {}, {}
 	for name, t in pairs(tiles) do
 		if t.holder and t.holder.Parent and t.holder.Visible and t.button and t.button.face then
-			local side = SIDE[name] or "L"
-			table.insert(if side == "R" then colR elseif side == "S" then colS else colL, t)
+			local par = t.holder.Parent -- the column it is in now (a slot with no room sits in the left one)
+			table.insert(if par == tilesRowR then colR elseif par == tilesRowS then colS else colL, t)
 		end
 	end
 	local function sort(list)

@@ -93,7 +93,8 @@ local ok, err = pcall(function()
 			local holder = root:FindFirstChild("Tile_" .. slot, true)
 			if holder and holder.Visible and slot ~= "sell" then
 				local want = if side == "L" then L elseif side == "R" then R else S
-				check(holder.Parent == want, tag .. (": M1 slot %s is in its column %s"):format(slot, side), holder.Parent and holder.Parent.Name)
+				-- UI-FIX-1: a slot with no room beside the Huss holder sits at the end of the left column (Overflow attribute), never over the ring
+				check(holder.Parent == want or (holder:GetAttribute("Overflow") == true and holder.Parent == L), tag .. (": M1 slot %s is in its column %s (or the left one as Overflow)"):format(slot, side), holder.Parent and holder.Parent.Name)
 			end
 		end
 		local counters = require(Ui.Counters).instance()
@@ -126,10 +127,21 @@ local ok, err = pcall(function()
 		Hud.tile("sell", N.ui.tiles.sell or "SELL", 9, function() end)
 		task.wait()
 		local sellHolder = root:FindFirstChild("Tile_sell", true)
-		if sellHolder and R and R.AbsoluteSize.X > 0 then
-			local sr, rr = rect(root, sellHolder), rect(root, R)
-			check(sr.x1 <= rr.x0 + 0.5, tag .. ": M2 the Sell slot sits left of the right column", fmt(sr) .. " vs " .. fmt(rr))
-			if hb and visible(hb) then check(not overlap(sr, rect(root, hb)), tag .. ": M2 the Sell slot is clear of the Huss button", fmt(sr)) end
+		if sellHolder and R then
+			local sr = rect(root, sellHolder)
+			if sellHolder:GetAttribute("Overflow") == true then
+				-- UI-FIX-1: no room left of the right column without touching the Huss holder: it is the first place of the left column
+				check(sellHolder.Parent == L, tag .. ": M2 an Overflow Sell slot is in the left column", sellHolder.Parent and sellHolder.Parent.Name)
+			else
+				local rr = rect(root, R)
+				check(sr.x1 <= rr.x0 + 0.5, tag .. ": M2 the Sell slot sits left of the right column", fmt(sr) .. " vs " .. fmt(rr))
+			end
+			if hb then check(not overlap(sr, rect(root, hb)), tag .. ": M2 the Sell slot is clear of the Huss holder (the ring's start circle)", fmt(sr) .. " vs " .. fmt(rect(root, hb))) end
+			-- every column again, now that Sell is in
+			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
+				local f = root:FindFirstChild(nm)
+				if hb and f and f.AbsoluteSize.X > 0 then check(not overlap(rect(root, f), rect(root, hb)), tag .. (": M2 column %s is clear of the Huss holder with Sell carried"):format(nm), fmt(rect(root, f)) .. " vs " .. fmt(rect(root, hb))) end
+			end
 		end
 		-- M3 the NOT SAVING chip
 		local chip = root:FindFirstChild("SaveChip")

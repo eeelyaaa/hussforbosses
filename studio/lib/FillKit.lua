@@ -641,6 +641,7 @@ function FK.new(o)
 		if tpl[piece] then return tpl[piece] end
 		local scratch = ServerStorage:FindFirstChild("KitScratch")
 		local t = scratch and scratch:FindFirstChild(piece)
+		if t and t:IsA("Model") then t = t:FindFirstChild(piece, true) end -- the importer wraps each piece in a Model of the same name (measured 2026-11-30)
 		if not (t and t:IsA("MeshPart")) then error("KIT MISSING " .. piece .. " (no MeshPart ServerStorage.KitScratch." .. piece .. ")", 0) end
 		local want = o.kit and o.kit.meshes and o.kit.meshes[piece]
 		if want and want ~= 0 and not tostring(t.MeshId):find(tostring(want), 1, true) then

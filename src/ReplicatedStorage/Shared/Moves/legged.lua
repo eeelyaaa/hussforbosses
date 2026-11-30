@@ -69,6 +69,11 @@ function L.build(geo)
 				FistL = { r = { -22 * sn, 0, 0 } },
 				FistR = { r = { 22 * sn, 0, 0 } },
 			}
+			-- M6-MO-FIX-1 (TEAM CALL, no clipping into the floor): with the feet measured (geo.feet), the Body height and the legs' lift come from the
+			-- lowest CORNER of each foot box, not its centre (the heel of the forward foot, the toe of the back one)
+			if geo.feet and geo.feet.LegL and geo.feet.LegR then
+				Lib.plantFeet(geo, pose, { "LegL", "LegR" }, { LegL = 0.025 * math.max(0, cs), LegR = 0.025 * math.max(0, -cs) })
+			end
 			if hasSig then
 				pose.Sig = trailPose(trail, Lib.sin(ph, 1, trail.lag), 1 - Lib.lagBob(ph, trail.lag))
 			end

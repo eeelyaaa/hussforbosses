@@ -438,7 +438,9 @@ do
 	for i, r in ipairs({ { 104, 176 }, { 176, 132 }, { 122, 206 }, { 304, 150 }, { 232, 204 }, { 290, 180 } }) do
 		F.mesh(Lw, ("Rock%d_B"):format(i), "Rock_B", r[1] + 4, 0, r[2] + 3, 8, 5, 6, 25 * i, "padStone", 1, { collide = true })
 		F.mesh(Lw, ("Rock%d_A"):format(i), "Rock_A", r[1] + 8, 0, r[2] + 5, 4, 3, 4, 70 * i, "padStone", 1, {})
-		F.mesh(Lw, ("Rock%d_Moss"):format(i), "Blob_B", r[1] + 1, 0, r[2] + 7, 5, 3, 4, 30 * i, "leaf", 1, {})
+		-- (cluster 2's moss would hang 2 studs over the side footpath at Z 140: it sits 1.5 nearer the rocks and unturned, TEAM CALL M6-BH-2)
+		if i == 2 then F.mesh(Lw, "Rock2_Moss", "Blob_B", r[1] + 1, 0, r[2] + 5.5, 5, 3, 4, 0, "leaf", 1, {})
+		else F.mesh(Lw, ("Rock%d_Moss"):format(i), "Blob_B", r[1] + 1, 0, r[2] + 7, 5, 3, 4, 30 * i, "leaf", 1, {}) end
 	end
 	-- H-10 gym corner: three tyres, two stands (kept), a bar and two plates (cylinders)
 	local Gy = sub("GymCorner")
@@ -487,8 +489,16 @@ do
 			local rx, rz = PX + 6.5 * math.cos(a), PZ + 6.5 * math.sin(a)
 			F.mesh(Pd, "Reed" .. i, "Tuft", rx, 0, rz, 2, 4, 2, 70 * i, "leaf", 1, { double = true, amb = F.sway(Vector3.new(rx, 4, rz), Vector3.new(1, 0, 0), 3, 2.4) })
 		end
-		-- the fish: the box is long on X, the controller faces -Z, so it is turned 90 degrees (m6-kit1b-meshes.md, "Known problems")
-		F.mesh(Pd, "Fish", "Critter_Fish", PX, 0.2, PZ, 1.4, 0.6, 0.4, 90, "x1", 1, { amb = F.path("jump", Vector3.new(PX, 0.5, PZ), nil, nil, 6) })
+		-- the fish: the box is long on X and Ambient poses with lookAt (-Z forward), which drops a part's own turn. So the fish is a one-part Atomic Model whose
+		-- pivot faces -Z with the mesh turned 90 degrees inside it: the controller's PivotTo keeps the turn and the fish leaps nose-first (TEAM CALL M6-BH-3).
+		local fm = Instance.new("Model")
+		fm.Name = "Fish"
+		fm.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		F.mesh(fm, "FishBody", "Critter_Fish", PX, 0.2, PZ, 1.4, 0.6, 0.4, 90, "x1", 1, {})
+		fm.WorldPivot = CFrame.new(PX, 0.2, PZ)
+		local ft = F.path("jump", Vector3.new(PX, 0.5, PZ), nil, nil, 6)
+		F.tagIt(fm, ft.tag, ft.attrs)
+		fm.Parent = Pd
 	end
 	-- H-12-ish bunting between the lamp posts (H-16): four spans along Z, post top to post top, two 10-long buntings end to end each
 	local Bu = sub("Bunting")

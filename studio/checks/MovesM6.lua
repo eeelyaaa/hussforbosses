@@ -8,8 +8,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   C  groups: every group a move poses is a group of the creature's Models row (so no move turns a part the model lacks), and a Geo row (where there is one) has
 --      a pivot for every non-Body group; with the sync server up, _geo.lua equals studio/data/<id>.groups.lua within 0.03 H
 --   D  no NaN, no infinity, nothing absurd (|p| <= 2 H, |r| <= 3000, scale 0..1.2) in any key of any move of the 11
---   E  feet: in every walk the planted feet stay on the pad (lowest foot >= -0.01 H over 96 phases, a leg's foot height from its hip pivot, the body's dip, the
---      leg's own lift, the body's roll and pitch), the stance foot is within 0.01 H of the pad while it is planted; the flyer's hover stays 0.08 to 0.135 H in
+--   E  feet (M6-MO-FIX-1: the real template posed as BossMoves poses it, every part's box CORNERS, not the foot centre): in every legged walk nothing goes
+--      under the pad (lowest corner >= -0.01 H over 96 phases), a foot stands on the pad at every phase (<= 0.02 H) and each foot plants for >= 40% of the
+--      cycle; the flyer's hover stays 0.08 to 0.135 H in
 --      every base loop; the snake and the many-legged keep the body at or above the pad
 --   F  the special: idle = Config.Rewards.DAY7.JAB_EVERY_S long, one jab of JAB_COUNT jabs of JAB_S each, a cheer of 1.5 studs in about 0.35 s
 --   G  the review line reads the skin: every non-stand-in row has a stand-in-free model name
@@ -243,31 +244,86 @@ local FOOT_LEGS = {
 	z1_t2 = { "LegL", "LegR" }, z1_t5 = { "LegL", "LegR" }, z1_t6 = { "LegL", "LegR" }, z2_t4 = { "LegL", "LegR" },
 	z1_t4 = { "FistL", "FistR", "LegL", "LegR" }, z2_t6 = { "FistL", "FistR", "LegL", "LegR" },
 }
-try("E", function()
-	for id, legs in pairs(FOOT_LEGS) do
-		local mv = Moves.resolve(Brick[id].bodyType, id, "walk")
-		local geo = Geo.creatures[id]
-		local bodyK = track(mv, "Body")
-		local lowest, stance, steps = 1e9, 0, 0
-		for s = 0, 95 do
-			local t = s / 96
-			local by = at(bodyK, "Body", t, "p", 2, 0)
-			local rx, rz = at(bodyK, "Body", t, "r", 1, 0), at(bodyK, "Body", t, "r", 3, 0)
-			for _, g in ipairs(legs) do
-				local ks = track(mv, g)
-				local L = geo[g][2]
-				local th = math.rad(at(ks, g, t, "r", 1, 0))
-				local y = by + at(ks, g, t, "p", 2, 0) + L * (1 - math.cos(th)) + geo[g][1] * math.sin(math.rad(rz)) - geo[g][3] * math.sin(math.rad(rx))
-				lowest = math.min(lowest, y)
-				-- a leg in stance is the one NOT lifted (its own lift p.y is 0): its foot must be within 0.01 H of the pad
-				if at(ks, g, t, "p", 2, 0) < 1e-4 then
-					steps += 1
-					stance = math.max(stance, y)
+-- M6-MO-FIX-1 (G1 FAIL 3: E1/E2 measured the foot CENTRE and passed while every legged walker put a toe or heel 0.3 to 0.8 studs into the pad in play).
+-- Now E poses the REAL imported template (Boss_<id>, the first in Workspace.Zones) the way BossMoves does (Body = pivot x T(p) x R(r); each group =
+-- Body x C0 x Transform(p, r) x C1^-1) at 96 phases, Linear between keys as BossMoves plays a walk, and measures the 8 corners of every group's part box.
+local function templateOf(id)
+	local zones = workspace:FindFirstChild("Zones")
+	for _, d in ipairs((zones or workspace):GetDescendants()) do
+		if d:IsA("Model") and d.Name == "Boss_" .. id and d:FindFirstChild("Body") then return d end
+	end
+	return nil
+end
+local function rig(m)
+	local body = m.Body
+	local pv = body:GetPivot()
+	local H = m:GetAttribute("H") or 6
+	local r = { H = H, body = body, bodyRel = pv:Inverse() * body.CFrame, parts = {} }
+	for _, g in ipairs(Moves.GROUPS) do
+		local part = m:FindFirstChild(g, true)
+		if part and part:IsA("BasePart") and part ~= body then
+			for _, j in ipairs(m:GetDescendants()) do
+				if j:IsA("Motor6D") and j.Part1 == part and j.Part0 == body then
+					r.parts[g] = { part = part, C0 = j.C0, C1i = j.C1:Inverse() }
 				end
 			end
 		end
-		C(("E1 %s: walk, 96 phases: the lowest foot is %.4f H (>= -0.01 H: nothing sinks into the pad)"):format(id, lowest), lowest >= -0.01)
-		C(("E2 %s: walk: a planted foot is at most %.4f H above the pad (<= 0.01 H plus the dip's rounding: no skating or floating)"):format(id, stance), stance <= 0.012 and steps > 0)
+	end
+	return r
+end
+local function boxLow(cf, size)
+	local h, lo = size / 2, math.huge
+	for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+		lo = math.min(lo, cf:PointToWorldSpace(Vector3.new(sx * h.X, sy * h.Y, sz * h.Z)).Y)
+	end end end
+	return lo
+end
+-- the lowest corner (fractions of H, from the pad) of each group and of the whole model at walk time t
+local function posedLows(rg, mv, t)
+	local H = rg.H
+	local function pr(g)
+		local ks = track(mv, g)
+		return Vector3.new(at(ks, g, t, "p", 1, 0), at(ks, g, t, "p", 2, 0), at(ks, g, t, "p", 3, 0)) * H,
+			CFrame.Angles(math.rad(at(ks, g, t, "r", 1, 0)), math.rad(at(ks, g, t, "r", 2, 0)), math.rad(at(ks, g, t, "r", 3, 0)))
+	end
+	local bp, br = pr("Body")
+	local bodyCF = CFrame.new(bp) * br * rg.bodyRel
+	local lows = { Body = boxLow(bodyCF, rg.body.Size) / H }
+	local all = lows.Body
+	for g, j in pairs(rg.parts) do
+		local p, r = pr(g)
+		local cf = bodyCF * j.C0 * (CFrame.new(p) * r) * j.C1i
+		lows[g] = boxLow(cf, j.part.Size) / H
+		all = math.min(all, lows[g])
+	end
+	return lows, all
+end
+try("E", function()
+	for id, legs in pairs(FOOT_LEGS) do
+		local mv = Moves.resolve(Brick[id].bodyType, id, "walk")
+		local m = templateOf(id)
+		if not m then
+			C("E1 " .. id .. ": the imported template Boss_" .. id .. " is in Workspace.Zones (SetupBosses)", false)
+			continue
+		end
+		local rg = rig(m)
+		local lowest, worstFloat, planted = 1e9, -1e9, {}
+		for _, g in ipairs(legs) do planted[g] = 0 end
+		for s = 0, 95 do
+			local lows, all = posedLows(rg, mv, s / 96)
+			lowest = math.min(lowest, all)
+			local footMin = math.huge
+			for _, g in ipairs(legs) do
+				footMin = math.min(footMin, lows[g])
+				if lows[g] <= 0.02 then planted[g] += 1 end
+			end
+			worstFloat = math.max(worstFloat, footMin)
+		end
+		local fewest = 96
+		for _, g in ipairs(legs) do fewest = math.min(fewest, planted[g]) end
+		C(("E1 %s: walk, 96 phases on the real template: the lowest CORNER of any part is %.4f H (>= -0.01 H: nothing sinks into the pad)"):format(id, lowest), lowest >= -0.01)
+		C(("E2 %s: walk: at every phase a foot stands on the pad (the lowest foot corner is at most %.4f H up, <= 0.02 H: no floating)"):format(id, worstFloat), worstFloat <= 0.02)
+		C(("E2b %s: walk: every foot plants (within 0.02 H of the pad) for at least 40%% of the cycle (fewest %d of 96 phases)"):format(id, fewest), fewest >= 38)
 	end
 	-- the flyer: hover
 	do

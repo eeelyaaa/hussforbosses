@@ -47,7 +47,12 @@ Geo.creatures = {
 	-- M6-MO-1 batch A (assets-src/models/m6/a/<id>.groups.json, "pivot_fraction_of_tier_height_roblox"). lie / back: the rear reach behind the feet from the
 	-- groups.json bbox (back = y max cubes x cube / H), lie = back + 0.01; the chargers lie on their SIDE (the half width + 0.02, the bbox x). `trail` is the
 	-- trailing part's recipe (legged.lua): which group it rides, its axis (1 x, 2 y, 3 z), amplitude in degrees, lag in cycles, squash on contact.
+-- `feet` (M6-MO-FIX-1, G1 FAIL 3): the box of every group that stands on the pad, from that group's pivot, fractions of H (Lib.plantFeet: the walk keeps the
+-- lowest CORNER of each foot on the pad, not its centre). Measured on the imported templates (Boss_<id> in Zones) with the joint frames, 2026-11-30.
 	z1_t2 = { -- Bop Bunny, H 5.3 (tier 2); Sig = the bent ear, rides Head
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.083, 0.083, -0.208, 0, -0.208, 0.125 }, LegR = { -0.083, 0.083, -0.208, 0, -0.208, 0.125 },
+		},
 		LegL = { -0.125, 0.208, 0 }, LegR = { 0.125, 0.208, 0 }, Head = { 0, 0.457, 0 }, Sig = { -0.125, 0.872, 0.042 },
 		FistL = { -0.208, 0.457, 0 }, FistR = { 0.208, 0.457, 0 }, lie = 0.176, back = 0.166,
 		trail = { rides = "Head", axis = 3, amp = 20, lag = 0.12 },
@@ -57,20 +62,33 @@ Geo.creatures = {
 		FistL = { -0.268, 0.535, -0.076 }, FistR = { 0.268, 0.535, -0.076 }, lie = 0.584, back = 0.574,
 	},
 	z1_t4 = { -- Headbutt Ram, H 8.3 (tier 4), the charger's reference; FistL/FistR are the FRONT legs, LegL/LegR the hind
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.094, 0.063, -0.407, 0, -0.063, 0.094 }, LegR = { -0.063, 0.094, -0.407, 0, -0.063, 0.094 },
+			FistL = { -0.094, 0.094, -0.564, -0.063, -0.125, 0.063 }, FistR = { -0.094, 0.094, -0.564, -0.063, -0.125, 0.063 },
+		},
 		FistL = { -0.188, 0.564, -0.125 }, FistR = { 0.188, 0.564, -0.125 }, LegL = { -0.157, 0.407, 0.313 }, LegR = { 0.157, 0.407, 0.313 },
 		Head = { 0, 0.689, -0.157 }, hind = 0.313, lie = 0.46, back = 0.501,
 	},
 	z1_t5 = { -- Timber Bear, H 10.9 (tier 5); Sig = the leaf mantle, rides Body
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.083, 0.110, -0.275, 0, -0.165, 0.110 }, LegR = { -0.110, 0.083, -0.275, 0, -0.165, 0.110 },
+		},
 		LegL = { -0.138, 0.275, 0 }, LegR = { 0.138, 0.275, 0 }, Head = { 0, 0.743, -0.055 }, Sig = { 0, 0.716, 0.055 },
 		FistL = { -0.275, 0.688, 0 }, FistR = { 0.275, 0.688, 0 }, lie = 0.203, back = 0.193,
 		trail = { rides = "Body", axis = 3, amp = 3, lag = 0.12, squash = 0.95 },
 	},
 	z1_t6 = { -- Bloom Stag, H 14 (tier 6); Sig = the antlers, ride Head, heavy
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.057, 0.086, -0.343, 0, -0.086, 0.086 }, LegR = { -0.086, 0.057, -0.343, 0, -0.086, 0.086 },
+		},
 		LegL = { -0.114, 0.343, 0 }, LegR = { 0.114, 0.343, 0 }, Head = { 0, 0.743, -0.029 }, Sig = { 0, 1.0, 0 },
 		FistL = { -0.229, 0.686, 0 }, FistR = { 0.229, 0.686, 0 }, lie = 0.153, back = 0.143,
 		trail = { rides = "Head", axis = 3, amp = 4, lag = 0.15 },
 	},
 	z2_t4 = { -- Thump Camel, H 8.3 (tier 4); Sig = the humps and blanket, ride Body
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.063, 0.094, -0.345, 0, -0.157, 0.094 }, LegR = { -0.094, 0.063, -0.345, 0, -0.157, 0.094 },
+		},
 		LegL = { -0.125, 0.345, 0.031 }, LegR = { 0.125, 0.345, 0.031 }, Sig = { 0, 0.47, 0.188 }, Head = { 0, 0.752, -0.094 },
 		FistL = { -0.219, 0.72, 0 }, FistR = { 0.219, 0.72, 0 }, lie = 0.386, back = 0.376,
 		trail = { rides = "Body", axis = 2, amp = 8, lag = 0.12 },
@@ -80,6 +98,10 @@ Geo.creatures = {
 		sigRides = "Upper", lie = 0.368, back = 0.358,
 	},
 	z2_t6 = { -- Sun Sphinx, H 14 (tier 6): a charger; Sig = the detached sun disc
+		feet = { -- M6-MO-FIX-1: each foot group's box from its pivot (x0, x1, y0, y1, z0, z1; measured on the imported template)
+			LegL = { -0.057, 0.114, -0.400, 0, -0.114, 0.086 }, LegR = { -0.114, 0.057, -0.400, 0, -0.114, 0.086 },
+			FistL = { -0.114, 0.114, -0.571, 0, -0.171, 0.086 }, FistR = { -0.114, 0.114, -0.571, 0, -0.171, 0.086 },
+		},
 		FistL = { -0.171, 0.571, -0.114 }, FistR = { 0.171, 0.571, -0.114 }, LegL = { -0.171, 0.4, 0.429 }, LegR = { 0.171, 0.4, 0.429 },
 		Head = { 0, 0.686, -0.114 }, Sig = { 0, 1.0, 0 }, hind = 0.429, lie = 0.34, back = 0.714,
 	},

@@ -109,3 +109,23 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - Back, code only, none run: D7-1, FE-1, AU-1, UI-1 (evidence files `verification/m6-d7-1-special.md`, `m6-fe1-feel.md`, `m6-au1-audio.md`, `m6-ui1-screens.md`, each with "patches wanted").
 - Running: MO-1 + CR-S1 code half + id rewiring + REV-1 review place (animator-vfx, sonnet; resumed twice after limits).
 - Next: G1 gate (opus) when MO-1 lands.
+
+## 2026-11-30 00:10, G1 gate collected, waves 0+1 committed (9e634bc)
+- G1 (`verification/m6-g1-gate.md`): everything passes except 3 FAILs: (1) Huss ring's start circle over the right HUD column on
+  phones, (2) FightBackFx z3z4 156/2, (3) legged batch A walkers' toes 0.3-0.8 studs in the floor + ram drift 1.72.
+- Orchestrator look in play (SaveOff, attribute cleared after): two-column HUD shows; review place reached with
+  `PivotTo(workspace.ReviewLine.LineSpawn.CFrame + Vector3.new(0,4,0))`, 18 creatures named and cycling moves, Champ Roo jabbing.
+  Seen: during the tutorial the dim overlay shows as a rectangle when the target is off screen (review place only; fresh profile).
+  NOT looked at yet: HUD at 874x402 / 640x300, tutorial end to end, heavy hits, bag chain, day-7 card, zone card, shop under guard.
+- Place saved to Roblox 00:00:46. Game repo commit 9e634bc.
+- Running: gui-designer sonnet (UI-FIX-1, lock id gui-m6fix1), animator-vfx opus (MO-FIX-1, animator-m6fix1), builder sonnet resumed
+  for B-HUB phase 2 (builder-m6hub; budgets 110k hub / 5k plot). All three queue on `studio`.
+- Next action: collect the three; look at the fixes and the hub beside board-1/board-2 at phone sizes; save; commit; PERF-H (opus);
+  then zones B-Z1..6 one at a time.
+
+## 2026-11-30 01:02, hub redecoration in the place, saved 01:00:48
+- MO-FIX-1 PASS (MovesM6 159/0, MovesM6Real 0 FAIL, FightBackFx 0). B-HUB phase 2 PASS (WorldHub 25/25, 5,492 loaded parts, hub kit
+  107,942 tris, plot 4,582; 116 ambient movers in play). UI-FIX-1 passes its checks but is REVERSED on phones (TEAM CALL M6-ORC-HUD).
+- Seen at play stop: `Parent property of Tile_rewards is locked` from Hud.placeNow:244 via Kit.apply:281 (viewport change after teardown).
+- Edit camera for looks: set `CameraType = Scriptable` before `CFrame` (Fixed gave a rolled view); set back to Fixed after.
+- Next: gui-designer redo (3+3 on phones), PERF-H (opus), B-Z1 code (sonnet); then look, save, commit; zones 2..6.

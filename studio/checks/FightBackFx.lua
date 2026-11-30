@@ -424,8 +424,21 @@ if RunService:IsRunning() then
 			local H = m:GetAttribute("H") or 6
 			BM.setFocus(Vector3.new(x, PAD_Y, 20))
 			BM.loop(m, "guard")
-			task.wait(0.4)
-			local restLow = lowest(m)
+			-- M6-MO-FIX-1 (G1 FAIL 2): the reference is the guard's LOWEST over a whole loop, sampled every frame. The guard never settles (it is the
+			-- loop the stagger is layered on: z4_t4 bounces 0.000..0.249 studs, z3_t3 sways -0.230..0.062 on a 1.0 s loop, measured 2026-11-30), so the
+			-- one read at 0.4 s it used to take landed on a different phase each run and moved the line by up to 0.25 studs.
+			local function guardRange(sec)
+				local lo, hi, t0 = 1e9, -1e9, os.clock()
+				while os.clock() - t0 < sec do
+					RunService.Heartbeat:Wait()
+					local l = lowest(m)
+					lo, hi = math.min(lo, l), math.max(hi, l)
+				end
+				return lo, hi
+			end
+			task.wait(0.3) -- the guard's blend in
+			local restLow, restHigh = guardRange(1.2)
+			P("INFO", ("FightBackFx: %s: the guard's lowest point over 1.2 s runs %.3f..%.3f studs from the pad (H %.1f)"):format(id, restLow, restHigh, H))
 			for _, W in ipairs({ 0.6, 1.0, 1.4 }) do
 				local ended
 				local c = BM.onMove:Connect(function(b, name, phase)
@@ -475,12 +488,14 @@ if RunService:IsRunning() then
 			local low = 1e9
 			-- M5 G1: absolute sample times (the old loop waited each value in turn: 0.96 s in all, past the 0.45 s guard, so the
 			-- hitBig row below always read the guard as over); the reel and the recovery are both sampled
-			local tS = os.clock()
-			for _, at in ipairs({ 0.06, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9 }) do
-				task.wait(math.max(0, at - (os.clock() - tS)))
-				low = math.min(low, lowest(m))
+			-- M6-MO-FIX-1: every frame through the reel and the recovery (0.9 s), not seven reads
+			local tS, lowT = os.clock(), 0
+			while os.clock() - tS < 0.9 do
+				RunService.Heartbeat:Wait()
+				local l = lowest(m)
+				if l < low then low, lowT = l, os.clock() - tS end
 			end
-			check(low >= restLow - 0.03 * H, ("%s: while it reels no part sinks below the pad (lowest %.3f, rest %.3f, H %.1f)"):format(id, low, restLow, H))
+			check(low >= restLow - 0.03 * H, ("%s: while it reels no part sinks below the guard's own lowest point (lowest %.3f at %.2f s, the guard's lowest %.3f, H %.1f)"):format(id, low, lowT, restLow, H))
 			task.wait(0.4)
 			BM.play(m, "staggered")
 			task.wait(0.2) -- inside STAGGER_PROTECT_S (0.45)
@@ -490,7 +505,8 @@ if RunService:IsRunning() then
 			task.wait(0.7)
 			local _, ov3 = BM.current(m)
 			check(ov3 == nil, id .. ": the stagger ends and the guard carries on (overlay " .. tostring(ov3) .. ")")
-			check(math.abs(lowest(m) - restLow) < 0.05 * H, id .. ": after the stagger the boss stands where it did")
+			local afterLow = guardRange(1.0)
+			check(math.abs(afterLow - restLow) < 0.05 * H, ("%s: after the stagger the boss stands where it did (the guard's lowest %.3f, before %.3f)"):format(id, afterLow, restLow))
 			BM.stop(m)
 		end
 	end

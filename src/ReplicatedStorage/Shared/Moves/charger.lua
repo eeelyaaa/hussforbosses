@@ -206,6 +206,11 @@ function C.build(geo)
 				FistL = { r = { Af * sn, 0, 0 }, p = { 0, up[1], 0 } }, LegR = { r = { Ah * sn, 0, 0 }, p = { 0, up[1], 0 } },
 				FistR = { r = { -Af * sn, 0, 0 }, p = { 0, up[2], 0 } }, LegL = { r = { -Ah * sn, 0, 0 }, p = { 0, up[2], 0 } },
 			}
+			-- M6-MO-FIX-1 (TEAM CALL, no clipping into the floor): the lowest CORNER of each hoof box stays on the pad (Lib.plantFeet), not its centre
+			local f = geo.feet
+			if f and f.FistL and f.FistR and f.LegL and f.LegR then
+				Lib.plantFeet(geo, pose, { "FistL", "FistR", "LegL", "LegR" }, { FistL = up[1], LegR = up[1], FistR = up[2], LegL = up[2] })
+			end
 			if hasSig then
 				pose.Sig = { r = { 0, 0, 3 * Lib.sin(ph, 1, 0.12) } }
 			end

@@ -4,7 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- (HFB_SaveOff + HFB_TutorialReset + AgentGuard, as every probe). It changes nothing the server keeps: it only reads the live HUD and, for
 -- "sizes", re-applies the HUD scale rule with Hud.setViewport (a device check) and puts it back.
 -- Drive it with the workspace attribute M6Probe, wait 1 s, read the TestReport "m6ui" (< 1 KB), clear the attribute:
---   "sizes"     for 874x402 and 640x300 (touch) and 1280x720 (mouse): the left column, right column, Sell column, counters, Huss ring
+--   "sizes"     (UI-FIX-1: ring = the Huss holder rect; ovf = slots that moved to the left column) for 874x402 and 640x300 (touch) and 1280x720 (mouse): the left column, right column, Sell column, counters, Huss ring
 --               (button x RING.PEAK + white + ink + gap), the jump keep-out and the thumb stick keep-out are read at render. Expect hit = {}
 --               (no overlap among them), small = {} (every tile face >= 44 screen px), L.n >= 3, R.n >= 3 (a wrapped column still counts)
 --   "day7"      sets HFB_Day7Show = card, opens the Rewards screen, reads: the day-7 tile, its name line, the SPECIAL chip, whether the portrait
@@ -77,11 +77,12 @@ local function readSize()
 	if cr then named.counters = cr end
 	local hb = HussButton.instance()
 	local ring
-	if hb and visibleChain(hb) then
+	if hb then
+		-- UI-FIX-1: the HOLDER rect (the ring's start circle, 216 design px across) is what the columns must clear. It is measured whether or not the
+		-- button shows right now (the first cut skipped a hidden button and printed "-"); a zero-size read is reported as "0"
 		local r = rectOf(root, hb)
 		if r then
-			local cx, cy, rad = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2 * Config.UiScreens.RING.PEAK + Config.UiScreens.RING.WHITE_PX + Config.UiScreens.RING.INK_PX + Config.UiScreens.RING.GAP_PX
-			ring = { x0 = cx - rad, y0 = cy - rad, x1 = cx + rad, y1 = cy + rad }
+			ring = r
 			named.hussRing = ring
 		end
 	end
@@ -98,14 +99,15 @@ local function readSize()
 			if not ((a == "hussRing" and b == "jump") or (a == "jump" and b == "hussRing")) and hit(named[a], named[b]) then table.insert(hits, a .. "~" .. b) end
 		end
 	end
-	local small = {}
+	local small, ovf = {}, {}
 	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("Frame") and d.Name:sub(1, 5) == "Tile_" and d:GetAttribute("Overflow") == true then table.insert(ovf, d.Name:sub(6)) end
 		if d:IsA("Frame") and d.Name:sub(1, 5) == "Tile_" and visibleChain(d) then
 			local face = d:FindFirstChild("Face", true)
 			if face and (face.AbsoluteSize.X < 43.5 or face.AbsoluteSize.Y < 43.5) then table.insert(small, d.Name) end
 		end
 	end
-	return { vp = ("%dx%d"):format(root.AbsoluteSize.X, root.AbsoluteSize.Y), sc = math.floor(s * 100) / 100, L = L.n, R = R.n, S = S.n, Lr = fmt(Lr), Rr = fmt(Rr), ring = fmt(ring), hit = hits, small = small }
+	return { vp = ("%dx%d"):format(root.AbsoluteSize.X, root.AbsoluteSize.Y), sc = math.floor(s * 100) / 100, L = L.n, R = R.n, S = S.n, Lr = fmt(Lr), Rr = fmt(Rr), ring = fmt(ring), ringShown = hb ~= nil and visibleChain(hb), ovf = ovf, hit = hits, small = small }
 end
 
 local function sizes()

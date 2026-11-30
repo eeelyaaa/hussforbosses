@@ -72,3 +72,54 @@ only on the six lawn canopies (+ the M5 ring, glove, gantry, stall posts). No Bi
 Everything: no Luau parser here (block balance re-read by script: opens equal ends in all edited files; every edited file re-read against `git diff`), no Studio run. In particular the mesh `Size`
 -> scale behaviour (the pieces are assumed to import at their box size), `DoubleSided` (a `pcall` sets it; the row reads it back), the `CollisionFidelity = Box` on `Rock_B`, the facing of the awning's
 scalloped edge and the bunting's flags, whether `ParticleEmitter` volumes of 70 x 1 x 90 look right, and every number in the budget section.
+
+---
+# Phase 2: the Studio run (builder-m6hub, 2026-11-30, `studio` lock held, edit mode + play; place not saved, nothing committed)
+
+## Result: BuildHub 25/0, BuildPlots 30/0, Plots8 0 FAIL, WorldHub 25/0 (the two BUDGET rows now read the new budgets and pass), probes ok
+| Run | Result |
+|---|---|
+| sync | 188 files |
+| `BuildHub.lua` | **25 PASS, 0 FAIL**; Workspace.Hub **2,446 parts incl. the 32 planters** (2,414 + 32; budget 2,450; was 2,590); ZFIGHT 0 pairs over 7,891 boxes; KITFLAT 10 plates; 10 lights (all off), 12 Neon; kit instances 196 in the hub body (+16 planter meshes): Blob_A 24, Blob_B 27, Flower_Heads 44, Bunting_Run 38, Awning_Round 8, Vine_Hang 15, Rock_A 11, Rock_B 6, Hill_Mound 8, Tuft 3, Tyre 3, 4 birds, 4 butterflies, 1 fish; tags Sway 67, Path 9, Flow 1, Emit 2, Light 10 |
+| `BuildPlots.lua` | **30 PASS, 0 FAIL**; **952 plot parts (119 a plot; budget 960; was 1,272)**; 80 through-rails, 8 swings, 8 lights; ZFIGHT 0 over 7,411 boxes |
+| `checks/Plots8.lua` | 0 FAIL (the known-tags patch) |
+| `checks/WorldHub.lua` | **25 rows, 25 PASS, 0 FAIL**. Triangles: hub dressing kit **107,942 <= 110,000**; plots **4,582 a plot <= 5,000** (36,656 in all); hub box + round parts bring the hub to 136,802. **Loaded parts at the hub gate view: 5,492 of 8,235 <= 6,000** (6,142 before; other rows' levers still to land for the 5,400 target). Kit meshes 284, collide 0 except Rock_B, CastShadow only on the six lawn canopies, DoubleSided on all 76 thin pieces, stud audit 0 bad |
+| Real play, `WorldHubProbe` `hub_look` | **7/7 ok**: spawn 225 kit meshes replicated, gate 194; collide 0; GUI 0; the lane rays (X 192, 206, 220; Y 3, 7, 11) hit nothing |
+| Real play, `AmbientProbe` (window shortened to 8 s in my installed copy; the repo file is unchanged) | `amb_hub` **5/5 ok**: **116 tagged movers tracked, 0 refused** (near 23, mid 24, far 26), 24/24 sampled moved (max 20.9 studs), cost avg <= 0.114 ms, peak 0.37 ms, lights max 6 on of 18 (10 hub + 8 plots), emitters follow range. `amb_red` 2/2 ok (Reduced motion stops all, lights and emitters off, back on). `amb_z1` tracked ok, `z1_moves` FALSE by design: zone 1 is not rebuilt yet (0 pieces near). **Ambient is no longer UNVERIFIED for the hub.** |
+
+## Fixes made during the run (all in my files)
+1. `FillKit.template`: the imported kit is 27 **Models** (each wraps one MeshPart of the same name, sized to its box, `DoubleSided` default false); the helper now takes the MeshPart inside. Before this, the build failed with `KIT MISSING Blob_B` (the clear message did its job).
+2. WorldHub rows corrected after the first run: the track rule is the track X 188..224 (the kerb is ground cover only, <= 1.6 tall: the spec's kerb flower beds at X 185 / 227 overhang the kerb by 0.5), the plot fence-box row counts dressing below Y 10 only (wall vines and cap trees hang above the side-wall plots), and a tag-row label argument order. One real find: **cluster 2's moss clump hung 2 studs over the side footpath at Z 140**; it now sits 1.5 studs nearer the rocks, unturned (TEAM CALL M6-BH-2).
+3. **Fish leaps nose-first**: Ambient poses with `CFrame.lookAt` (-Z forward), which drops a part's own 90-degree turn. The fish is now a one-part Atomic Model (`Fish`, tagged `HFB_AmbPath jump`) whose pivot faces -Z with `FishBody` turned 90 degrees inside it, so the controller's `PivotTo` keeps the turn (TEAM CALL M6-BH-3). The row checks the model and its pivot; **whether the nose really leads in the jump is for the orchestrator's look** (the mesh's nose may be -X: then change the inner yaw 90 to 270).
+
+## Walk times (HubMeasure, play mode, real character, MoveTo, WalkSpeed 24, bag pad -> entrance -> (206, 234))
+Same script and build compared old (HEAD 9e634bc hub and plots, rebuilt for the test and then replaced by the new build) against new. The harness's MoveToFinished event can be missed when the character arrives the same frame (the character then idles until the 8 s MoveTo timeout), so the numbers below poll the distance (within 2 studs):
+
+| Plot | New s (studs) | Old s | M3 record |
+|---|---|---|---|
+| 2 | 7.85 (162) | 7.85 (161) | 6.40 |
+| 3 | 6.97 (157) | - | 6.95 |
+| 4 | 6.45 (137) | 6.72 (138) | 5.88 |
+| 5 | 6.15 (137) | - | 5.90 |
+| 6 | 6.98 (159) | 7.12 (160) | 6.60 |
+| 7 | 7.72 (162) | - | 6.88 |
+| 8 | 6.17 (131) | - | 5.67 |
+| 1 | FAIL, stuck at (139, 213) on the straight line | FAIL, stuck at (186, 227) on the straight line | 5.68 |
+
+Plot 1's straight line from its entrance (96, 197) to the exit hits the lawn tree S at (140, 210) in the new build (its trunk is 3 x 3 at X 139..142, Z 209..212, a subset of the M5 trunk's 4 x 4) and the front-wall step stack in the old build: a real player steers round either; plot 1 is the one bot path that fails in both builds. Everything else is equal to the old build within 0.3 s. The plot driveway, entrance, blockers and fence line are unchanged.
+
+## z-fighting and world labels
+ZFIGHT 0 pairs in BuildHub, BuildPlots and WorldHub (7,411 to 7,891 boxes; no Baseplate: `no Baseplate` rows pass). No BillboardGui in the hub or the plots; the 42 BillboardGuis in the place are all on `Workspace.ReviewLine` (sized in studs: Scale units, so they shrink with distance) and the 16 SurfaceGuis (NameBoard, BagSign) use PixelsPerStud. ReviewLine is untouched (GoPad at (21, 0.2, 227), ReturnPad, plates present).
+
+## End state
+Workspace attributes: `HussForBosses` only. The probes and the temporary kick script are removed from StarterPlayerScripts. The temporary old-build copies in `studio/` were deleted. Lock released.
+
+## On-screen list for the orchestrator's look (UNVERIFIED until looked at; FieldOfView 70; phone 874 x 402 first, then 640 x 300)
+Paste in the command bar (edit mode, `workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable` first, then):
+- **Board 1 A, hub from the gate** (the track centred, lane to the back wall, gantry and stalls left and right, ring left, glove right):
+  `workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(206, 9, 227), Vector3.new(206, 8, 125))`
+  Variants: kerb flowers and the left pond `CFrame.lookAt(Vector3.new(200, 7, 200), Vector3.new(172, 2, 160))`; the right glove and stall `CFrame.lookAt(Vector3.new(214, 7, 200), Vector3.new(272, 6, 172))`; the back wall (swags, vines, wall-top trees, mounds) `CFrame.lookAt(Vector3.new(206, 12, 150), Vector3.new(206, 28, 18))`.
+- **Board 2 A, a plot** (plot 5, the back-row plot at X 208..258, front line Z 114; gallows with the striped awning and the lantern at its right corner, the corner tree with the tyre swing at its far left, bunting on the front fence, the bird on the corner post):
+  `workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(226, 11, 130), Vector3.new(244, 7, 100))`
+  Closer on the gallows: `CFrame.lookAt(Vector3.new(240, 9, 118), Vector3.new(254, 9, 104))`; the swing tree: `CFrame.lookAt(Vector3.new(222, 8, 112), Vector3.new(212, 7, 99))`.
+- Check on screen: the awning's scalloped edge faces the player side; the stripes interleave without shimmer; the flags hang under the gantry beam; the fish nose-first in its jump (the pond is at (172, 160)); canopies sit on trunks without floating; the planters' bush and flowers at each plot entrance; at the gate the lintel opening is clear.

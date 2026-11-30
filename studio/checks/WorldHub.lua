@@ -136,11 +136,14 @@ do
 	end
 	scan(Hub)
 	check(("hub tags: Sway %d (all with Hinge, unit Axis, Deg <= 8; bad %d), Path %d = 9 (4 birds, 4 butterflies, 1 fish; bad %d), Flow %d = 1 (bad %d), Emit %d = 2 with an emitter, summed Rate %d <= 20 (bad %d), Light %d = 10 built off (bad %d), M5 HFB_Sway %d = 0"):format(
-		sway, swayBad, path, pathBad, flow, flowBad, emit, emitBad, rate, light, lightBad, oldSway),
+		sway, swayBad, path, pathBad, flow, flowBad, emit, rate, emitBad, light, lightBad, oldSway),
 		sway >= 53 and swayBad == 0 and path == 9 and pathBad == 0 and flow == 1 and flowBad == 0 and emit == 2 and emitBad == 0 and rate <= 20 and light == 10 and lightBad == 0 and oldSway == 0)
 	check(("hub tagged moving pieces %d <= 75 (spec 4.2; a two-colour bunting counts once)"):format(logical), logical <= 75)
 	local fish = Fill.Pond:FindFirstChild("Fish")
-	check("the fish is turned 90 degrees about Y (its box is long on X, the controller jumps it facing -Z)", fish ~= nil and math.abs(math.abs(fish.CFrame.LookVector.X) - 1) < 1e-3)
+	local fb = fish and fish:FindFirstChild("FishBody")
+	check("the fish is an Atomic Model facing -Z with its mesh turned 90 degrees inside (its box is long on X; Ambient poses by lookAt, so it leaps nose-first)",
+		fish ~= nil and fish:IsA("Model") and fish.ModelStreamingMode == Enum.ModelStreamingMode.Atomic and math.abs(fish:GetPivot().LookVector.Z + 1) < 1e-3
+		and fb ~= nil and math.abs(math.abs(fb.CFrame.LookVector.X) - 1) < 1e-3 and CollectionService:HasTag(fish, "HFB_AmbPath"))
 	-- plots: one light each, the swing is an Atomic Model of 2 parts tagged Sway, 8 tagged Path birds
 	local pl, pb, ps, pp = 0, 0, 0, 0
 	for _, plot in ipairs(Plots:GetChildren()) do
@@ -183,14 +186,16 @@ do
 				local lo, hi = aabb(p)
 				if hi.Y > 0.5 then
 					-- the track and its kerbs: nothing below 12 (a carried boss tops out at 11.5; the gantry buntings hang to 12.7)
-					if lo.X < 226 and hi.X > 186 and lo.Z < 239 and hi.Z > 118 and lo.Y < 12 then onTrack += 1 end
+					if lo.X < 224 and hi.X > 188 and lo.Z < 239 and hi.Z > 118 and lo.Y < 12 then onTrack += 1; if onTrack <= 3 then print("WorldHub: on the track: " .. p:GetFullName()) end end
+					-- the kerbs (X 187..188 and 224..225): ground cover only, nothing taller than 1.6
+					if ((lo.X < 188 and hi.X > 187) or (lo.X < 225 and hi.X > 224)) and lo.Z < 231 and hi.Z > 118 and hi.Y > 1.6 and lo.Y < 12 then onTrack += 1; if onTrack <= 3 then print("WorldHub: on a kerb: " .. p:GetFullName()) end end
 					-- a footpath: nothing below avatar height (6.5). The lamp-post buntings (spec H-16) cross the two side paths at Y 6.7..10, above heads.
-					for _, r in ipairs(paths) do if lo.X < r[3] and hi.X > r[1] and lo.Z < r[4] and hi.Z > r[2] and lo.Y < 6.5 then onPath += 1 end end
+					for _, r in ipairs(paths) do if lo.X < r[3] and hi.X > r[1] and lo.Z < r[4] and hi.Z > r[2] and lo.Y < 6.5 then onPath += 1; print("WorldHub: on a footpath: " .. p:GetFullName()) end end
 				end
 			end
 		end
 	end
-	check(("nothing below Y 12 over the track and kerbs (%d) and nothing below Y 6.5 over a footpath (%d)"):format(onTrack, onPath), onTrack == 0 and onPath == 0)
+	check(("nothing below Y 12 over the track, nothing taller than 1.6 on the kerbs (%d) and nothing below Y 6.5 over a footpath (%d)"):format(onTrack, onPath), onTrack == 0 and onPath == 0)
 	local hits = {}
 	for _, plot in ipairs(Plots:GetChildren()) do
 		if plot:IsA("Model") and plot:FindFirstChild("Fence") then
@@ -200,11 +205,11 @@ do
 				z0 = math.min(z0, d.Position.Z - d.Size.Z / 2); z1 = math.max(z1, d.Position.Z + d.Size.Z / 2)
 			end
 			for _, p in ipairs(Fill:GetDescendants()) do
-				if p:IsA("BasePart") and p.Transparency < 1 and topOf(p) > 0.5 and not p:FindFirstAncestor("Planters") and overlapXZ(p, x0, z0, x1, z1) then table.insert(hits, plot.Name .. ":" .. p.Name) end
+				if p:IsA("BasePart") and p.Transparency < 1 and topOf(p) > 0.5 and botOf(p) < 10 and not p:FindFirstAncestor("Planters") and overlapXZ(p, x0, z0, x1, z1) then table.insert(hits, plot.Name .. ":" .. p.Name) end
 			end
 		end
 	end
-	check(("no hub dressing inside a plot's fence box (%d; the planters stand outside, on the yard side)"):format(#hits), #hits == 0, table.concat(hits, ",", 1, math.min(#hits, 4)))
+	check(("no hub dressing below Y 10 inside a plot's fence box (%d; wall vines and cap trees hang above plots on the side walls; the planters stand outside)"):format(#hits), #hits == 0, table.concat(hits, ",", 1, math.min(#hits, 4)))
 end
 -- plots: no dressing below Y 10 in the aisle (x 14..36, y 12..78), on a spot, cash pad, the bag pad, the driveway, the entrance, the spawn, or the way from the spawn to the crate
 do
@@ -310,7 +315,7 @@ do
 	check(("KITFLAT %s: %d flat plates and discs (6 dirt paths, water, 3 lily pads), no two overlap in area at one height"):format(#badp == 0 and "PASS" or "FAIL", #list), #badp == 0 and #list == 10, table.concat(badp, ",", 1, math.min(#badp, 3)))
 end
 
--- ---- triangles vs the spec's budgets (4.2): BUDGET rows. The kit as modelled (10,033 tris for one of each) is far over the spec's caps (2,500). ----
+-- ---- triangles vs the budgets (TEAM CALL in decisions.md: hub dressing kit <= 110,000, plots <= 5,000 a plot) ----
 do
 	local function trisOf(root, skip)
 		local kit, boxes, round = 0, 0, 0
@@ -325,8 +330,8 @@ do
 	local hk, hb, hr = trisOf(Hub)
 	local pk, pb, pr = trisOf(Plots)
 	print(("WorldHub: triangles hub kit %d + boxes %d + round %d; plots kit %d + boxes %d + round %d"):format(hk, hb, hr, pk, pb, pr))
-	check(("BUDGET hub kit triangles %d <= 26,000 (spec 4.2; kit as modelled, hub total with boxes %d <= 70,000)"):format(hk, hk + hb + hr), hk <= 26000 and hk + hb + hr <= 70000)
-	check(("BUDGET plot kit triangles %d a plot <= 1,200 (spec 4.2; %d all 8 plots, plots total with boxes %d)"):format(pk // 8, pk, pk + pb + pr), pk // 8 <= 1200)
+	check(("BUDGET hub dressing kit triangles %d <= 110,000 (TEAM CALL, M6; planters included; hub total with boxes %d)"):format(hk, hk + hb + hr), hk <= 110000)
+	check(("BUDGET plot kit triangles %d a plot <= 5,000 (TEAM CALL, M6; %d all 8 plots, plots total with boxes %d)"):format(pk // 8, pk, pk + pb + pr), pk // 8 <= 5000)
 end
 
 -- ---- loaded parts at the hub gate view: <= 6,000 (spec 4.1) ----
