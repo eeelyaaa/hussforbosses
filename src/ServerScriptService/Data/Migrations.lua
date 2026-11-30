@@ -154,6 +154,67 @@ Migrations.steps[4] = function(rec: { [string]: any }): { [string]: any }
 	return rec
 end
 
+-- v5 -> v6 (M7-R0, team/verification/m7-r0-save-v6.md; roadmap section 4). Adds the six v6 keys at their defaults (frozen here
+-- as they were at v6: a step is history) and seeds two from what the record already shows. Nothing owned moves or changes:
+--   * specials: v5 records a day-7 special ONLY as a boss entry (creatureId "sp_champ", on a spot or in the crate; a carried one
+--     is still in the record where it came from, since the carry is never saved). Each special id found there gets ONE entry
+--     { got = true, stars = 0 } (got = true: the claim time is not in a v5 record), however many copies the record holds;
+--     the boss entries themselves stay exactly where they are (no copy, no removal). A Roo sold before v6 left no trace and
+--     gets no entry (no live v5 record exists: the game is unreleased).
+--   * powerBest = max(power, Config.Rebirth.REQUIRED[rebirths]) (the Power the last rebirth needed is a Power once held; the
+--     table is frozen below as it was at v6).
+--   * book.seen is NOT seeded from the bosses (a bought or a starter boss was never beaten); stats start at 0.
+-- Idempotent: every key is set only when missing, a special only when it has no entry, so running the step on its own output
+-- (or on a record that already has v6 keys) changes nothing. Rollback note for manager-todo: a place rolled back to v5 code
+-- after this ships answers 'newer' for every v6 record (temp profile, nothing written, nothing lost) until v6 code is back.
+local V6_SPECIALS = { "sp_champ", "sp_giant", "sp_scrap" }
+local V6_STATS = { "wins", "perfects", "counters", "carries", "titans", "underdogs", "meterFills", "giantWins" }
+local V6_REBIRTH_REQUIRED = { 10e6, 16e6, 25e6, 40e6, 65e6, 100e6, 160e6, 250e6, 400e6, 650e6 }
+Migrations.steps[5] = function(rec: { [string]: any }): { [string]: any }
+	if rec.specials == nil then
+		rec.specials = {}
+	end
+	if rec.events == nil then
+		rec.events = {}
+	end
+	if rec.offers == nil then
+		rec.offers = {}
+	end
+	if rec.book == nil then
+		rec.book = { seen = {} }
+	end
+	if rec.stats == nil then
+		local s = {}
+		for _, k in ipairs(V6_STATS) do
+			s[k] = 0
+		end
+		rec.stats = s
+	end
+	if rec.powerBest == nil then
+		local best = if type(rec.power) == "number" and rec.power == rec.power and rec.power >= 0 then rec.power else 0
+		local n = rec.rebirths
+		if type(n) == "number" and n >= 1 and n % 1 == 0 then
+			local need = V6_REBIRTH_REQUIRED[math.min(n, #V6_REBIRTH_REQUIRED)]
+			if need and need > best then
+				best = need
+			end
+		end
+		rec.powerBest = best
+	end
+	if type(rec.specials) == "table" then
+		for _, list in ipairs({ rec.bosses, rec.crate }) do
+			if type(list) == "table" then
+				for _, b in ipairs(list) do
+					if type(b) == "table" and table.find(V6_SPECIALS, b.creatureId) and rec.specials[b.creatureId] == nil then
+						rec.specials[b.creatureId] = { got = true, stars = 0 }
+					end
+				end
+			end
+		end
+	end
+	return rec
+end
+
 -- Runs every step from the record's version up to `target`. Errors (the load then keeps a temp profile and writes
 -- nothing) when a step is missing or the record is newer than `target`.
 function Migrations.run(rec: { [string]: any }, target: number): { [string]: any }

@@ -231,7 +231,9 @@ end)
 try("E", function()
 	local Schema = require(SSS.Data.Schema)
 	local Migrations = require(SSS.Data.Migrations)
-	C("E1 Schema v5 (DEFAULTS.version 5) with a step from every older version; steps[4] exists", Schema.VERSION == 5 and Schema.DEFAULTS.version == 5 and type(Migrations.steps[4]) == "function"
+	-- M7-R0 (save v6): E1, E2, E3 and E6 are version-relative now (they pinned 5 for M6); E2 runs the steps to 5 only, so it
+	-- still proves the v4 -> v5 step is a no-op. The v5 -> v6 rows are checks/SaveV6.lua.
+	C("E1 Schema v5 or later (DEFAULTS.version = VERSION) with a step from every older version; steps[4] exists", Schema.VERSION >= 5 and Schema.DEFAULTS.version == Schema.VERSION and type(Migrations.steps[4]) == "function"
 		and (function() for v = 1, Schema.VERSION - 1 do if type(Migrations.steps[v]) ~= "function" then return false end end return true end)())
 	-- a stand-in v4 record (never a real save): the special on spot 2 and in the crate, an ordinary boss beside it
 	local v4 = Schema.fresh()
@@ -243,9 +245,9 @@ try("E", function()
 	}
 	v4.crate = { { uid = "t-3", creatureId = SPECIAL, level = 1 } }
 	local before = Schema.copy(v4)
-	local okRun, m = pcall(Migrations.run, Schema.copy(v4), Schema.VERSION)
+	local okRun, m = pcall(Migrations.run, Schema.copy(v4), 5)
 	local okV, why = false, "migration errored"
-	if okRun then okV, why = Schema.validate(m) end
+	if okRun then okV, why = Schema.validate(m) end -- (a v5-shaped record: the v6 keys are nil, which validate allows)
 	local same = okRun and (function()
 		local a, b = Schema.copy(m), Schema.copy(before)
 		a.version, b.version = nil, nil
@@ -257,7 +259,7 @@ try("E", function()
 	fresh.bosses = { { uid = "f-2", creatureId = SPECIAL, level = 5, spot = 1, padCash = 0, padStamp = 0 } }
 	local okF = Schema.validate(fresh)
 	local rt = Migrations.run(Schema.copy(fresh), Schema.VERSION)
-	C("E3 a fresh v5 record with the special validates, and running the steps on it is the identity", okF and fresh.version == 5 and Schema.equal(rt, fresh))
+	C("E3 a fresh current-version record with the special validates, and running the steps on it is the identity", okF and fresh.version == Schema.VERSION and Schema.equal(rt, fresh))
 	local okNewer = pcall(Migrations.run, Schema.copy(fresh), 4)
 	C("E4 v4 code given a v5 record refuses it as newer (Migrations.run errors; Session answers 'newer', never writes)", not okNewer)
 	local badRec = Schema.fresh()
@@ -267,7 +269,7 @@ try("E", function()
 	for _, k in ipairs({ "daily", "boosts", "groupRewarded", "referredBy", "referralWelcomed", "referralDone", "invites", "tutorialStep", "tutorialDone", "welcomePadCash", "zonesSeen" }) do v3[k] = nil end
 	v3.version, v3.zonesBeaten = 3, { 1 }
 	local m3 = Migrations.run(v3, Schema.VERSION)
-	C("E6 v3 -> v4 -> v5 through the real steps: valid v5", Schema.validate(m3) and m3.version == 5)
+	C("E6 v3 -> v4 -> v5 (-> v6) through the real steps: valid at the current version", Schema.validate(m3) and m3.version == Schema.VERSION)
 	local Up = require(SSS.Systems.Upgrades)
 	local Income = require(SSS.Systems.Income)
 	C("E7 the special upgrades and earns from its rows: level-1 upgrade $240 (30 x $8, GD-1 s1.2 at B = 1), perSecond $8 at level 1", Up.cost(SPECIAL, 1) == 240 and Income.perSecond(SPECIAL, 1) == 8,

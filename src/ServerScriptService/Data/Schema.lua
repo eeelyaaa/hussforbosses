@@ -1,8 +1,15 @@
 --!strict
--- Data/Schema: the saved record, version 5 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
+-- Data/Schema: the saved record, version 6 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
 -- M3-FC-2: `upgrades`, `petsShown`, the boss entry's optional `variant`, m3-feedback-contract.md section 0; v3 -> v4,
 -- M5-C-1: daily, boosts, group, referral, invites, tutorial, zonesSeen, m5-contract.md section 0; v4 -> v5, M6-CT-1: no new key,
--- the bump marks records that may hold the day-7 special Ids.SPECIAL, m6-contract.md section 0). Pure: no services, no yields.
+-- the bump marks records that may hold the day-7 special Ids.SPECIAL, m6-contract.md section 0; v5 -> v6, M7-R0: specials,
+-- events, offers, powerBest, book, stats, and creature/zone validators driven by Config.Data.LIMITS.zones and Ids,
+-- team/verification/m7-r0-save-v6.md). Pure: no services, no yields.
+--
+-- Planned v7 (M8, roadmap section 4; NOT reserved here, nothing below accepts it): perks { [perkId] = level }; quests
+-- { day, list, allClaimed, week = { id, step, prog } }; owned { gloves, fx, skins, pets }; equipped { glove, fx, skins };
+-- likes { total, weekId, week, gaveDay, gaveTo (<= 10 ids) }; rush { weekId, bestMs, tries }; book.star, book.fused,
+-- book.claimed (maps); the boss entry's `fused` (1 or 2) and the variant value `star` (Ids.VARIANTS). One step, v6 -> v7.
 -- v3 ids and caps are read at call time from Ids.UPGRADE_TRACKS_NEW, Config.Training.TRACKS[k].max, Ids.PETS,
 -- Config.Pets.FOLLOW_MAX and Ids.VARIANTS (M3-FC-1); no number is copied here.
 -- The runtime profile is the record minus `lock`, plus two runtime-only keys the M1 systems use (`carry`, `spots`),
@@ -17,11 +24,23 @@ local Ids = require(Shared.Ids)
 
 local Schema = {}
 
-Schema.VERSION = 5 -- M6-CT-1 (audit A4): v5 records may hold Ids.SPECIAL; a v4 server answers 'newer' for them, never 'invalid'
+Schema.VERSION = 6 -- M7-R0: the v6 keys below; a v5 server answers 'newer' for a v6 record (temp profile, never written)
+
+-- v6 (M7-R0): the lifetime counters in `stats`, in one place (DEFAULTS, reconcile and validate read this list). Writers
+-- (Systems/History): wins, counters, titans, underdogs at a fight's end; perfects (a hand-judged PERFECT release, any context)
+-- and carries (a boss carried home from a fight and placed) batched; meterFills and giantWins stay 0 until M7 writes them.
+Schema.STATS = { "wins", "perfects", "counters", "carries", "titans", "underdogs", "meterFills", "giantWins" }
+local function zeroStats(): { [string]: number }
+	local t = {}
+	for _, k in ipairs(Schema.STATS) do
+		t[k] = 0
+	end
+	return t
+end
 
 -- Every saved key and its default (deep-copied per profile; never share a nested default).
 Schema.DEFAULTS = {
-	version = 5,
+	version = 6,
 	power = 0,
 	cash = 0,
 	boughtCash = 0,
@@ -61,6 +80,15 @@ Schema.DEFAULTS = {
 	tutorialDone = false, -- D 8: finished or skipped; the T14 reward is granted in the write that sets it (Tutorial)
 	welcomePadCash = false, -- D 8 T9: the first pad's $25 given (Base, with the Tutorial claim)
 	zonesSeen = {}, -- D 7: zones whose first-time card was shown (Zones)
+	-- v6 (M7-R0, roadmap section 4; team/verification/m7-r0-save-v6.md). Every key protected, kept through rebirth, not public
+	-- (nothing is sent to the client yet).
+	specials = {}, -- { [specialId] = { got = unix | true, stars = 0..LIMITS.specialStars } }: owned, independent of placed bosses.
+	-- Kept true to the bosses by Schema.track (any special in bosses/crate gets an entry; nothing removes one). Rewards, Events.
+	events = {}, -- { [eventId] = { window = int hour index of the last win, wins = int } }; an entry exists only after a win (Events)
+	offers = {}, -- { [offerKey] = last UTC day shown } (the pet prompt caps, m7-spec 7.2) (Offers)
+	powerBest = 0, -- the highest Power ever held; raised by Schema.track inside every mutate, never lowered (History)
+	book = { seen = {} }, -- seen = { [creatureId] = { first = unix, n = wins, r = best boss/player Power ratio of a win } } (History)
+	stats = zeroStats(), -- lifetime counters, Schema.STATS (History)
 } :: { [string]: any }
 
 -- Written only by the API that owns them (M2-02 M1). `bought` (on a boss) is checked separately.
@@ -87,6 +115,13 @@ Schema.PROTECTED = {
 	tutorialDone = true,
 	welcomePadCash = true,
 	zonesSeen = true,
+	-- v6 (M7-R0)
+	specials = true,
+	events = true,
+	offers = true,
+	powerBest = true,
+	book = true,
+	stats = true,
 }
 
 -- The owners of the v3 protected keys: Session merges these into its claim table (Session.claim(name) -> token).
@@ -94,10 +129,16 @@ Schema.CLAIMS = {
 	Training = { upgrades = true },
 	Pets = { petsShown = true, petsChosen = true },
 	-- v4 (M5-C-1, m5-contract.md section 0)
-	Rewards = { daily = true, groupRewarded = true, referredBy = true, referralWelcomed = true, referralDone = true, invites = true },
+	-- v6 (M7-R0): Rewards also writes specials (the day-7 rotation's stars, m7-spec 2.1)
+	Rewards = { daily = true, groupRewarded = true, referredBy = true, referralWelcomed = true, referralDone = true, invites = true, specials = true },
 	Boosts = { boosts = true },
 	Tutorial = { tutorialStep = true, tutorialDone = true, welcomePadCash = true },
 	Zones = { zonesSeen = true },
+	-- v6 (M7-R0): the giant and Boss Hours (M7 part one) write specials and events; the pet prompts write offers; the silent
+	-- history writer (Systems/History) writes book and stats. powerBest has no claim: only Schema.track raises it.
+	Events = { specials = true, events = true },
+	Offers = { offers = true },
+	History = { book = true, stats = true },
 }
 
 -- v3 keys a rebirth resets (D 3.3, Q16), as data. Systems/Training applies them with its claim from
@@ -190,6 +231,63 @@ function Schema.isVariant(x: any): boolean
 	return member((Ids :: any).VARIANTS, x)
 end
 
+-- v6 (M7-R0): the save's own id rules, read at call time so a new zone or special is a Config/Ids change, never a schema edit.
+-- The zone count the save accepts: Config.Data.LIMITS.zones (6 today; M7 part two sets 7).
+function Schema.zoneCount(): number
+	return Config.Data.LIMITS.zones
+end
+-- A special id a save may hold: Ids.SAVE_SPECIALS (declared ahead of content) or Ids.SPECIALS (in the game).
+function Schema.isSpecialId(x: any): boolean
+	if type(x) ~= "string" then
+		return false
+	end
+	return member((Ids :: any).SAVE_SPECIALS, x) or member((Ids :: any).SPECIALS, x)
+end
+-- A creature id a save may hold: z<zone>_t<tier> with zone 1..zoneCount() and tier in Ids.TIERS, the starter (z1_t0), or a special.
+-- Anything else (a name, z9_t1 with 6 zones, sp_fake, z01_t1) is refused, as before v6.
+function Schema.isCreature(x: any): boolean
+	if type(x) ~= "string" or #x > 12 then
+		return false
+	end
+	if x == Ids.STARTER_CREATURE or Schema.isSpecialId(x) then
+		return true
+	end
+	local zs, ts = string.match(x, "^z([1-9]%d?)_t([1-9])$")
+	local z, t = tonumber(zs), tonumber(ts)
+	return z ~= nil and t ~= nil and z <= Schema.zoneCount() and table.find(Ids.TIERS, t) ~= nil
+end
+
+-- v6 (M7-R0): the two rules every mutate (Session's prepare, after the protected-field check) and every load (clamp) apply.
+--   powerBest: raised to power whenever power is above it; never lowered here (a rebirth resets power, not powerBest).
+--   specials: any special in bosses or crate without an entry gets { got = now, stars = 0 } (now = unix in a mutate, true at a
+--   load, where the time is not known). An entry is never removed or changed here: a sold special stays owned.
+-- Returns what it changed (for the load's warn line).
+function Schema.track(q: { [string]: any }, now: any): { string }
+	local changed = {}
+	local pw = q.power
+	if type(pw) == "number" and pw == pw and math.abs(pw) ~= math.huge then
+		local best = q.powerBest
+		if type(best) ~= "number" or best ~= best or best < pw then
+			q.powerBest = pw
+			table.insert(changed, "powerBest")
+		end
+	end
+	local sp = q.specials
+	if type(sp) == "table" then
+		for _, list in ipairs({ q.bosses, q.crate }) do
+			if type(list) == "table" then
+				for _, b in ipairs(list) do
+					if type(b) == "table" and Schema.isSpecialId(b.creatureId) and sp[b.creatureId] == nil then
+						sp[b.creatureId] = { got = now, stars = 0 }
+						table.insert(changed, "specials." .. b.creatureId)
+					end
+				end
+			end
+		end
+	end
+	return changed
+end
+
 function Schema.defaultUpgrades(): { [string]: number }
 	local u = {}
 	for _, k in ipairs(Schema.tracks()) do
@@ -215,6 +313,7 @@ function Schema.fresh(): { [string]: any }
 	r.power = Config.Bag.START_POWER
 	r.strengthLevel = Config.Bag.DEFAULT_STRENGTH
 	r.speedLevel = Config.Bag.DEFAULT_SPEED
+	r.powerBest = r.power -- v6: the start Power is the first best
 	r.version = Schema.VERSION
 	return r
 end
@@ -233,12 +332,13 @@ function Schema.reconcile(r: { [string]: any }): { [string]: any }
 			end
 		end
 	end
-	-- v4 tables with fixed fields: a missing field gets its default (a record written before a field existed)
-	for _, name in ipairs({ "daily", "invites" }) do
+	-- v4 tables with fixed fields: a missing field gets its default (a record written before a field existed). v6 adds
+	-- stats (a counter added later is filled at 0) and book (book.seen). Defaults are copied (book.seen is a table).
+	for _, name in ipairs({ "daily", "invites", "stats", "book" }) do
 		if type(r[name]) == "table" then
 			for k, d in pairs(Schema.DEFAULTS[name]) do
 				if r[name][k] == nil then
-					r[name][k] = d
+					r[name][k] = Schema.copy(d)
 				end
 			end
 		end
@@ -313,6 +413,12 @@ function Schema.clamp(r: { [string]: any }): { string }
 			end
 		end
 	end
+	-- v6 (M7-R0): powerBest up to power, and an entry for every special held (got = true: the time is not known at a load).
+	-- Only ever ADDS: an unknown id or a bad value in a v6 key is not repaired by dropping it (that would lose it on the next
+	-- write); validate refuses the record instead (temp profile, nothing written), as for every id before v6.
+	for _, what in ipairs(Schema.track(r, true)) do
+		table.insert(fixes, what .. " (track)")
+	end
 	return fixes
 end
 
@@ -365,7 +471,8 @@ function Schema.validate(r: any): (boolean, string?)
 	end
 	local uids, spots = {}, {}
 	for i, b in ipairs(r.bosses) do
-		if type(b) ~= "table" or not str(b.uid, 40) or Ids.parseCreature(b.creatureId) == nil then
+		-- v6 (M7-R0): Schema.isCreature (zone count from Config, specials from Ids) in place of Ids.parseCreature
+		if type(b) ~= "table" or not str(b.uid, 40) or not Schema.isCreature(b.creatureId) then
 			return false, "bosses[" .. i .. "]"
 		end
 		if not int(b.level, 1, L.bossLevelMax) or not int(b.spot, 1, L.spots) then
@@ -393,7 +500,7 @@ function Schema.validate(r: any): (boolean, string?)
 		end
 	end
 	for i, b in ipairs(r.crate) do
-		if type(b) ~= "table" or not str(b.uid, 40) or Ids.parseCreature(b.creatureId) == nil then
+		if type(b) ~= "table" or not str(b.uid, 40) or not Schema.isCreature(b.creatureId) then
 			return false, "crate[" .. i .. "]"
 		end
 		if not int(b.level, 1, L.bossLevelMax) or not boughtOk(b.bought) then
@@ -493,6 +600,11 @@ function Schema.validate(r: any): (boolean, string?)
 	if not ok4 then
 		return false, why4
 	end
+	-- v6 (M7-R0)
+	local ok6, why6 = Schema.validateV6(r)
+	if not ok6 then
+		return false, why6
+	end
 	-- Keys outside the v3 rules (a stand-in newer version in the migration check): plain finite values only.
 	for k, v in pairs(r) do
 		if type(v) == "number" and not finite(v) then
@@ -560,6 +672,104 @@ function Schema.validateV4(r: { [string]: any }): (boolean, string?)
 		end
 		if n ~= #zs then
 			return false, "zonesSeen is not an array"
+		end
+	end
+	return true
+end
+
+-- v6 keys (M7-R0, team/verification/m7-r0-save-v6.md). A key that is nil passes (a record from before v6 is migrated and
+-- reconciled on load). Every map is bounded: specials by Ids (<= #SAVE_SPECIALS + #SPECIALS), book.seen by the creature ids
+-- Schema.isCreature accepts, events and offers by LIMITS.eventKeys / offerKeys. Unknown fields inside an entry are refused (the
+-- next field is a v7 step). Ids are refused, never dropped: a record from a server with more zones or specials than this one is
+-- not overwritten here (temp profile, nothing written).
+local function count(t: { [any]: any }): number
+	local n = 0
+	for _ in pairs(t) do
+		n += 1
+	end
+	return n
+end
+local function onlyKeys(t: { [any]: any }, allowed: { [string]: boolean }): boolean
+	for k in pairs(t) do
+		if not allowed[k] then
+			return false
+		end
+	end
+	return true
+end
+local SPECIAL_FIELDS = { got = true, stars = true }
+local EVENT_FIELDS = { window = true, wins = true }
+local SEEN_FIELDS = { first = true, n = true, r = true }
+local BOOK_FIELDS = { seen = true }
+function Schema.validateV6(r: { [string]: any }): (boolean, string?)
+	local L = Config.Data.LIMITS
+	local sp = r.specials
+	if sp ~= nil then
+		if type(sp) ~= "table" then
+			return false, "specials"
+		end
+		for k, v in pairs(sp) do
+			if not Schema.isSpecialId(k) or type(v) ~= "table" or not onlyKeys(v, SPECIAL_FIELDS) then
+				return false, "specials." .. tostring(k)
+			end
+			if not (v.got == true or int(v.got, 0, 1e11)) or not int(v.stars, 0, L.specialStars) then
+				return false, "specials." .. tostring(k) .. " got/stars"
+			end
+		end
+	end
+	local ev = r.events
+	if ev ~= nil then
+		if type(ev) ~= "table" or count(ev) > L.eventKeys then
+			return false, "events"
+		end
+		for k, v in pairs(ev) do
+			if not str(k, 32) or type(v) ~= "table" or not onlyKeys(v, EVENT_FIELDS) or not int(v.window, 0, 1e11) or not int(v.wins, 0, 1e9) then
+				return false, "events." .. tostring(k)
+			end
+		end
+	end
+	local of = r.offers
+	if of ~= nil then
+		if type(of) ~= "table" or count(of) > L.offerKeys then
+			return false, "offers"
+		end
+		for k, v in pairs(of) do
+			if not str(k, 32) or not int(v, 0, 1e7) then
+				return false, "offers." .. tostring(k)
+			end
+		end
+	end
+	if r.powerBest ~= nil and not num(r.powerBest, 0) then
+		return false, "powerBest"
+	end
+	local bk = r.book
+	if bk ~= nil then
+		if type(bk) ~= "table" or not onlyKeys(bk, BOOK_FIELDS) or type(bk.seen) ~= "table" then
+			return false, "book"
+		end
+		for k, v in pairs(bk.seen) do
+			if not Schema.isCreature(k) or type(v) ~= "table" or not onlyKeys(v, SEEN_FIELDS) then
+				return false, "book.seen." .. tostring(k)
+			end
+			if not int(v.first, 0, 1e11) or not int(v.n, 1, 1e9) or (v.r ~= nil and not num(v.r, 0, 1e6)) then
+				return false, "book.seen." .. tostring(k) .. " first/n/r"
+			end
+		end
+	end
+	local st = r.stats
+	if st ~= nil then
+		if type(st) ~= "table" then
+			return false, "stats"
+		end
+		local known = {}
+		for _, k in ipairs(Schema.STATS) do
+			known[k] = true
+			if not int(st[k], 0, 1e12) then
+				return false, "stats." .. k
+			end
+		end
+		if not onlyKeys(st, known) then
+			return false, "stats has a key that is not a counter"
 		end
 	end
 	return true

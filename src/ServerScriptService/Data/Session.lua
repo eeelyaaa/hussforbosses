@@ -20,7 +20,9 @@
 --   recordPurchase(player, purchaseId, grant(profile)) -> "granted" | "already" | "retry"   (Data/Purchases)
 --   isSaving(player) -> bool              onLeaving(fn(player))  runs before the final write
 --   claim(name) -> token                  for the owners of protected fields: "BoughtMark", "StarterPack",
---                                         "Training" (upgrades), "Pets" (petsShown)
+--                                         "Training" (upgrades), "Pets" (petsShown), and Schema.CLAIMS (v6: "Events",
+--                                         "Offers", "History"; Rewards gains specials)
+-- v6 (M7-R0): every mutate also runs Schema.track (powerBest up with power; a held special gets its specials entry).
 --   ops                                   pure helpers for grants and claimed mutates: ops.addCash(p, n, bought),
 --                                         ops.spendCash(p, n), ops.newUid(p, userId)
 -- Lifecycle: join loads (lock taken in the load's write; a foreign live lock or an error: retried LOAD_TRIES over
@@ -240,6 +242,10 @@ local function prepare(old: any, new: any, allow: any): (boolean, string?)
 	if type(new.boughtCash) == "number" and type(new.cash) == "number" and new.boughtCash > new.cash then
 		new.boughtCash = new.cash
 	end
+	-- v6 (M7-R0): after the protected-field check, the store's own two rules (Schema.track): powerBest follows power up (never
+	-- down), and a special that appears in bosses or crate gets its specials entry with the time. In memory only: the next
+	-- save writes it in its one UpdateAsync, like every other change.
+	Schema.track(new, os.time())
 	if not Schema.equal(old.bosses, new.bosses) or new.spots == nil then
 		new.spots = Schema.spotsFrom(new.bosses or {})
 	end

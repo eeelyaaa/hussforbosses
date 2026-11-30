@@ -19,6 +19,12 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --     require(game.ServerStorage.TmpChecksData.Saving)("d")   -- v3 keys: fresh, round trip (M6-D7-1: + the special on a
 --                                                              -- spot and in the crate, 5 rows), claims, rebirth reset,
 --                                                              -- load clamps, lock unchanged, record size
+--     require(game.ServerStorage.TmpChecksData.Saving)("e")   -- M7-R0 save v6 on the DataStore: fresh v6, specials/events/
+--                                                              -- offers/powerBest/book/stats round trip, the History batch
+--                                                              -- lands in the leave's one write, a server hop keeps the
+--                                                              -- Boss Hour win, a v5 Champ Roo owner migrates in the load,
+--                                                              -- one UpdateAsync per save (the pure and stand-in rows:
+--                                                              -- checks/SaveV6.lua, edit mode)
 --   Clean up in edit mode: game.ServerStorage.TmpChecksData:Destroy()
 --
 -- Every phase moves the test player to the CHECK store (Config.Data.STORE_BASE = "PlayersCheck", so the record
@@ -673,7 +679,8 @@ else
 				local onSpot, inCrate = nil, nil
 				for _, b in ipairs(rS and rS.bosses or {}) do if b.uid == uS1 then onSpot = b end end
 				for _, b in ipairs(rS and rS.crate or {}) do if b.uid == uS2 then inCrate = b end end
-				check(rS and rS.version == Schema.VERSION and Schema.VERSION == 5 and onSpot and onSpot.creatureId == SP and onSpot.level == 3 and onSpot.spot == 2 and onSpot.padCash == 12
+				-- M7-R0: version-relative (v6 since M7-R0; the special still round-trips exactly as at v5)
+				check(rS and rS.version == Schema.VERSION and Schema.VERSION >= 5 and onSpot and onSpot.creatureId == SP and onSpot.level == 3 and onSpot.spot == 2 and onSpot.padCash == 12
 					and onSpot.bought == nil and inCrate and inCrate.creatureId == SP and inCrate.level == 1 and inCrate.bought == nil,
 					"D7 the v5 record holds the special on spot 2 (level 3, pad 12) and in the crate (level 1), no bought marks", j({ v = rS and rS.version, s = onSpot, c = inCrate }))
 				T.join(P)
@@ -788,6 +795,100 @@ else
 			local bytes = #HttpService:JSONEncode(big)
 			local typical = #HttpService:JSONEncode(rL)
 			check(okBig and bytes < Config.Data.RECORD_WARN_BYTES and bytes < 4194304, ("worst case (17 bosses, 500 crate, 200 receipts, 40 flags): %d bytes; typical fresh: %d bytes"):format(bytes, typical), bytes)
+			T.leave(P, "check")
+			T.rawRemove(uid0)
+			T.join(P)
+			check(Session.state(P) == "live" and (Session.get(P) :: any).version == Schema.VERSION, "fresh current-version record after the test")
+		elseif phase == "e" then
+			-- M7-R0 (save v6, team/verification/m7-r0-save-v6.md): the v6 keys through the real DataStore (the CHECK store).
+			local History = require(SSS.Systems.History) :: any
+			local evTok, offTok, rwTok = Session.claim("Events"), Session.claim("Offers"), Session.claim("Rewards")
+			-- e1: a fresh profile is v6, with every v6 key at its default
+			T.leave(P, "check")
+			T.rawRemove(uid0)
+			T.join(P)
+			local p = Session.get(P) :: any
+			local _, rF = T.rawRead(uid0)
+			local okF, whyF = Schema.validate(rF)
+			check(Session.state(P) == "live" and Schema.VERSION == 6 and p.version == 6 and rF and rF.version == 6 and okF
+				and next(rF.specials) == nil and next(rF.events) == nil and next(rF.offers) == nil and next(rF.book.seen) == nil
+				and rF.stats.wins == 0 and rF.stats.giantWins == 0 and rF.powerBest == rF.power,
+				"e1 fresh profile: v6 in the store, specials/events/offers/book.seen empty, stats 0, powerBest = power", whyF or j({ v = rF and rF.version, pb = rF and rF.powerBest }))
+			-- e2: every v6 key set through its owner, then save, leave, rejoin
+			local fr = { creatureId = "z2_t3", ratio = 2.5, endsAt = 1, counters = 2 }
+			Session.set(P, "power", 4321)
+			Session.set(P, "power", 100)
+			local okW = Session.mutate(P, function(q)
+				q.specials.sp_giant = { got = os.time(), stars = 2 }
+				q.events.giant = { window = 37, wins = 3 }
+			end, evTok)
+			local okO = Session.mutate(P, function(q) q.offers.fightLost = 20422 end, offTok)
+			local okH = History.onFightEnd(P, fr, "win")
+			History.perfect(P)
+			History.perfect(P)
+			History.add(P, "carries", 1)
+			local inMem = (Session.get(P) :: any).stats.perfects
+			check(okW and okO and okH and inMem == 0, "e2 Events / Offers claims write, a win is recorded, the two perfects wait in memory (profile 0)", tostring(inMem))
+			local before = strip(Session.get(P))
+			local stL = T.leave(P, "check")
+			local _, rL = T.rawRead(uid0)
+			check(stL == "saved" and rL and rL.specials.sp_giant and rL.specials.sp_giant.stars == 2 and rL.events.giant.window == 37 and rL.events.giant.wins == 3
+				and rL.offers.fightLost == 20422 and rL.powerBest == 4321 and rL.power == 100,
+				"e2 the record holds specials, events, offers; powerBest 4321 after Power fell to 100", j({ s = rL and rL.specials, e = rL and rL.events, o = rL and rL.offers, pb = rL and rL.powerBest }))
+			local seen = rL and rL.book.seen.z2_t3
+			check(seen and seen.n == 1 and seen.r == 2.5 and seen.first > 0 and rL.stats.wins == 1 and rL.stats.underdogs == 1 and rL.stats.counters == 2,
+				"e2 the record holds book.seen.z2_t3 { first, n 1, r 2.5 } and stats wins 1, underdogs 1, counters 2", j({ b = rL and rL.book, s = rL and rL.stats }))
+			check(rL and rL.stats.perfects == 2 and rL.stats.carries == 1 and History.pending(P) == nil,
+				"e2 the batched perfects (2) and carries (1) landed in the leave's own write (History's onLeaving flush runs before it)", rL and j(rL.stats))
+			T.join(P)
+			local after = strip(Session.get(P))
+			before.stats.perfects, before.stats.carries = 2, 1 -- the flush moved them from memory into the profile at the leave
+			check(Session.state(P) == "live" and Schema.equal(after, before), "e2 rejoin gives the same profile (the v6 keys included)", j({ s = after.specials, e = after.events, b = after.book }))
+			-- e3: one win per Boss Hour survives a server hop: leave on this server, load as a NEW server (a fresh lock id)
+			local oldSid = T.serverId
+			T.leave(P, "check")
+			T.crash({})
+			T.join(P)
+			local _, rH = T.rawRead(uid0)
+			check(Session.state(P) == "live" and T.serverId ~= oldSid and (Session.get(P) :: any).events.giant.window == 37 and rH.lock and rH.lock.server == T.serverId,
+				"e3 server hop: the new server reads events.giant.window 37 (the hour already won) and holds the lock", j({ w = (Session.get(P) or {} :: any).events, lk = rH and rH.lock }))
+			-- e4: one UpdateAsync per save, none for a mutate or a History write
+			local S = T.session(P)
+			local calls = 0
+			local orig = S.store.update
+			S.store.update = function(self, key, fn)
+				calls += 1
+				return orig(self, key, fn)
+			end
+			for i = 1, 5 do Session.set(P, "power", 200 + i) end
+			History.onFightEnd(P, fr, "win")
+			History.perfect(P)
+			History.flush(P)
+			local nMut = calls
+			Session.save(P, "check")
+			local nSave = calls - nMut
+			check(nMut == 0 and nSave == 1, "e4 five Power changes, a win and a History flush: 0 writes; one save: exactly 1 UpdateAsync", ("mutates %d, save %d"):format(nMut, nSave))
+			local c0 = calls
+			local stE = T.leave(P, "check")
+			check(stE == "saved" and calls - c0 == 1, "e4 the leave (with its History flush): exactly 1 UpdateAsync", tostring(calls - c0))
+			S.store.update = orig
+			-- e5: a v5 record that owns Champ Roo (spot and crate) loads through the real v5 -> v6 step in the load's one write
+			local v5 = Schema.fresh()
+			v5.version = 5
+			for _, k in ipairs({ "specials", "events", "offers", "powerBest", "book", "stats" }) do v5[k] = nil end
+			v5.power, v5.rebirths = 50, 2
+			v5.bosses = { { uid = "e5-1", creatureId = "sp_champ", level = 3, spot = 2, padCash = 12, padStamp = 5 }, { uid = "e5-2", creatureId = "z2_t3", level = 4, spot = 1, padCash = 0, padStamp = 5 } }
+			v5.crate = { { uid = "e5-3", creatureId = "sp_champ", level = 1 } }
+			T.rawWrite(uid0, v5)
+			T.join(P)
+			p = Session.get(P) :: any
+			local _, r5 = T.rawRead(uid0)
+			local okV5, whyV5 = Schema.validate(r5)
+			local nRoo = 0
+			for _, list in ipairs({ r5.bosses, r5.crate }) do for _, b in ipairs(list) do if b.creatureId == "sp_champ" then nRoo += 1 end end end
+			check(Session.state(P) == "live" and r5.version == 6 and okV5 and r5.lock and r5.lock.server == T.serverId and nRoo == 2
+				and Schema.equal(r5.specials, { sp_champ = { got = true, stars = 0 } }) and r5.powerBest == 16e6,
+				"e5 a v5 Roo owner: written back as v6 in the load, ONE specials.sp_champ { got = true, stars = 0 }, both Roos where they were, powerBest = REQUIRED[2]", whyV5 or j({ s = r5.specials, pb = r5.powerBest, n = nRoo }))
 			T.leave(P, "check")
 			T.rawRemove(uid0)
 			T.join(P)

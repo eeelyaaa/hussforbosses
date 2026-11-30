@@ -58,6 +58,7 @@ local Funnel = require(script.Parent.Funnel)
 local AutoPunch = require(script.Parent.AutoPunch)
 local Boosts = require(script.Parent.Boosts) -- M3-FC-1: zone (focus track x pet_focus)
 local TestHooks = require(Shared.TestHooks) -- W5-FIX-A: HFB_PingOverride (nil outside Studio)
+local History = require(script.Parent.History) -- M7-R0: stats.perfects (batched, silent; Systems/History)
 
 -- Other players who see a burst (Punch.Burst: unreliable, 150 studs, not the owner).
 local BURST_SEEN_STUDS = 150
@@ -438,6 +439,7 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 		end
 		if handThree then
 			Funnel.mark(player, "FirstPerfectLanded")
+			History.perfect(player) -- M7-R0: counted in memory, folded into the profile by the next History flush
 		end
 	end
 	local offMs = (heldS - h.zone.centre) * 1000

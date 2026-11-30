@@ -334,6 +334,13 @@ function Ids.portraitKey(id: any): string?
 	return ("portraitZ%dT%d"):format(z :: number, t :: number)
 end
 
+-- M7-R0 (save v6, team/verification/m7-r0-save-v6.md; TEAM CALL M7-R0-2): every special id a SAVE may hold, declared ahead of its
+-- content so the save layer (Data/Schema) accepts it from release day: Champ Roo, the giant (M7 part one) and the red panda (M7 part
+-- two; the string is the roadmap's placeholder, renamable until part two ships because nothing can hold it before then). This list
+-- is the save layer's only: Ids.SPECIALS above stays the specials that exist in the game (rolls, skins, Income and Rebirth read
+-- that one), and M7 adds each id there when its creature ships. An id in neither list is refused by the save.
+Ids.SAVE_SPECIALS = { "sp_champ", "sp_giant", "sp_scrap" }
+
 -- Hit weight (m6-design.md s2): 1 (light) .. 4 (a Mythic or a Titan). Shared/Weights computes it; Config.Feel.HIT_WEIGHT.ROWS[w].
 Ids.HIT_WEIGHTS = { 1, 2, 3, 4 }
 -- Music areas (m6-sound-map.md s5, Config.Audio.AREA): the hub (zone 0) and the lane (any zone >= 1).

@@ -120,6 +120,9 @@ local HOOKS: { [string]: Hook } = {
 	Day7Show = { kind = "client", type = "string", doc = "'card' | 'claim': Ui/Rewards opens with the day-7 card as the special (Ids.SPECIAL: name, SPECIAL chip, portrait or the drawn-model fallback); 'claim' also plays the special's reveal on the card. Display only, no remote, nothing granted; read once and cleared (M6-UI-1 draws, M6-D7-1 supplies the card)" },
 	-- M6-SAVE-FIX (team/verification/m6-save-fix.md; Data/Store)
 	SlowSave = { kind = "config", type = "number", doc = "seconds (0..20): every DataStore write (UpdateAsync, the stand-in memory store too; loads are writes) waits this long before its first try, so a check can hold a leave's final write while a joiner arrives (audit A1). Use only on the stand-in store with AgentGuard armed; the test clears it" },
+	-- M6 release art (studio/photo/, team/verification/m6-photo-mode.md): the Studio-only photo helper
+	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry: the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
+	PhotoVariant = { kind = "config", type = "number", doc = "1 | 2 | 3: the photo helper's camera variant at the start of a shot (keys 1 / 2 / 3 switch it in play)" },
 }
 
 local TestHooks = {}

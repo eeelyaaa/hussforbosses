@@ -35,3 +35,40 @@ Notes (the orchestrator's reading, to confirm): "the koala weekly thing" is read
 no koala was named anywhere else. #14 is kept as a note for a future update, not built. #20 needs the manager's approval of a written brainstorm before any
 build. #21 is a look-only example built off to the side, not a feature yet. #18 (the plot editor and paid plot changes) is a future "customize your layout"
 update; #13's like boards come first.
+
+## The manager's second round of answers (2026-11-30, after the Boss Book draft, the roadmap, the season pass brainstorm, the glove ideas and the example bases)
+
+Verbatim:
+
+"boss book mockups look good! bosses should only be added into it when placed inside the base. "captured"
+
+for season pass. lets do what you recommend and try shape b. maybe we have a few paid options along the way. yes season final rewards never come back unless we have a sale in shop. yea season creature is fine.
+
+new creature idea: praying mantis.
+
+for layout - I like the expanded one. seems like we will have to expand the lobby, but ti should be fine. expanded base should be bought by large sum of cash. like very large requiring at least 1--2 rebirths. it's locked until rebirth 1. and then can be bought with cash. OR WITH ROBUX immediately in shop.
+
+glove skins all sound good to me! we can give them in passes too in free pass maybe the very first one should be a free glove. like the shape b let's have a free glove? idk. maybe make the join the group reward a free glove instead of the cash as well.
+
+1. yea move it
+2. yea - we can give both of those.
+3. book should grow as we add creatures.
+
+update any milestone plans based on this information.
+
+and tell me also, do I need to finish m7 m8 and m9 before release the project?"
+
+What these settle (the orchestrator's reading; the numbered answers are to the Boss Book draft's three questions):
+- Boss Book: approved as drafted. A creature enters the Book when it is first PLACED in the player's base ("captured"), not when it is beaten. SETTINGS moves to
+  the corner gear so BOOK takes a tile (1). Finishing a zone gives both the spin tickets and a permanent bonus that survives rebirth (2). The Book grows as
+  creatures are added: one Book, 46 with zone 7 (3).
+- Season pass (#20): APPROVED to build as "shape B" of `season-pass-brainstorm.md`, with a few paid options along the way; final rewards never return unless
+  there is a shop sale; a season creature is fine. The designer had recommended "not yet": the manager's yes wins; the designer's timing advice (it needs the
+  quests and cosmetics of M9 to fill it) decides WHERE it goes in the plan, not whether.
+- A new creature idea: a praying mantis. Note for the manager: zone 6 tier 5 is already a mantis (Void Mantis). Options: the new one is a different, non-space
+  mantis for zone 7 or a special; or this was a wish for the existing one. Ask once; default: a zone 7 or event creature distinct from Void Mantis.
+- Bigger base (#21): the manager picked the EXPANDED example (B, "More spots", terraced, 27 spots, 126 deep), not the two-floor one. It needs the hub ("lobby")
+  enlarged: accepted by the manager. Rule: locked until rebirth 1; then bought with a very large sum of cash (sized so it takes at least 1 to 2 rebirths to
+  afford); OR bought with Robux at once in the shop (a new paid item: needs a price from the manager and Roblox's policy checks).
+- Glove skins (#19): all the ideas are fine. Gloves can be pass rewards; the first free-track pass tier is a free glove; the join-the-group reward becomes a free
+  glove instead of cash ("maybe": default yes, reversible).

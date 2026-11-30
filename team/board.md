@@ -101,3 +101,4 @@ W3 Fri 4 Dec: looks, part one's gate (14 items), handoff, save, commit. Part two
 ### Deferred and dropped
 - DEFERRED (defaults, decision 24): cross-server Titan Hour and callouts.
 - Moved: M5 PERF-2 was done in M6 (PERF-H, PERF-F).
+- M6-BX example bases (builder, 2026-11-30): BUILT in the open place, edit rows 0 FAIL, UNVERIFIED on screen (camera lines in `verification/m6-base-examples.md`); not saved; remove with `studio/RemoveBaseExamples.lua` before publishing.

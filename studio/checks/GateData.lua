@@ -58,6 +58,8 @@ GATE_DATA = {
 		-- M3 (scripter-integ, 2026-11-28): the W2/W3 batched gate. Saving/d needs TmpChecksData (checks/Saving.lua installs it):
 		-- Saving rows here read TmpChecks.Saving, installed by Gate like the M2 phases.
 		{ est = 20, id = "Saving/d", module = "Saving", arg = "d", phaseArg = true },
+		-- M7-R0 (data-m7v6, 2026-11-30): save v6 on the DataStore check store (round trip, server hop, the leave flush, a v5 Roo owner)
+		{ est = 20, id = "Saving/e", module = "Saving", arg = "e", phaseArg = true },
 		{ est = 8, id = "Roam/a", module = "Roam", arg = { phase = "a" } },
 		{ est = 8, id = "Roam/b", module = "Roam", arg = { phase = "b" } },
 		{ est = 18, id = "Roam/c", module = "Roam", arg = { phase = "c" } },

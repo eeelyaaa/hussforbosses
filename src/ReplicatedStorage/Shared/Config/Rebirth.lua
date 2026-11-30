@@ -38,6 +38,9 @@ Rebirth.KEPT = {
 	-- once-flags and the tutorial must never come back; zonesSeen like zonesBeaten)
 	"daily", "boosts", "groupRewarded", "referredBy", "referralWelcomed", "referralDone", "invites",
 	"tutorialStep", "tutorialDone", "welcomePadCash", "zonesSeen",
+	-- v6 (M7-R0, roadmap section 4: every new field is kept): what the player owns of specials and events, the offer caps,
+	-- and the silent history (powerBest is the highest Power EVER, so a rebirth's reset of power never lowers it)
+	"specials", "events", "offers", "powerBest", "book", "stats",
 }
 
 return Rebirth

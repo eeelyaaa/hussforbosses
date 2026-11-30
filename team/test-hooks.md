@@ -166,3 +166,9 @@ it does nothing). All four are client hooks: display and sound only, no remote, 
 | Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
 |---|---|---|---|---|---|---|
 | StartAtReviewLine | `HFB_StartAtReviewLine` | config | boolean | Studio only: every spawn starts at the boss review line. The manager's switch: agents leave it as they found it (it is the one `HFB_` attribute that may stay set after a run) | M6 | `studio/review/Guard.lua` (the installed `HFB_ReviewLineGuard`) |
+
+## M6 release art photo helper (scripter, 2026-11-30; `verification/m6-photo-mode.md`; STUDIO ONLY, `studio/BuildPhotoMode.lua`)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| Photo | `HFB_Photo` | config | string | `base` \| `punch` \| `fight` \| `icon` \| `carry`: the photo helper sets that release-art shot up on the server (`HFB_SaveOff` must be true, or it refuses) and frames it on the client (HUD off, no character fade, rig camera). Set in edit mode before Play; changed or cleared in play it switches shots. Nothing in the game reads it | M6 | `HFB_PhotoModeServer`, `HFB_PhotoModeClient` (installed by `studio/BuildPhotoMode.lua`, removed by `RemovePhotoMode.lua`) |
+| PhotoVariant | `HFB_PhotoVariant` | config | number | `1` \| `2` \| `3`: the camera variant at the start of a shot (keys 1 / 2 / 3 switch it in play) | M6 | `HFB_PhotoModeClient` |

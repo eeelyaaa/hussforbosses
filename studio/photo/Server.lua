@@ -1,0 +1,314 @@
+if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- Script HFB_PhotoModeServer (ServerScriptService), built by studio/BuildPhotoMode.lua. STUDIO ONLY: on a live server it deletes the photo scripts
+-- and itself FIRST (the installer drops line 1, so nothing above the purge reads the workspace; the M6-SEC L1 rule of review/Guard.lua).
+-- Driven by ONE Workspace attribute set in edit mode before Play (or in play, from the server command bar): HFB_Photo = base | punch | fight | icon | carry.
+-- It sets the shot's state through the game's own test hooks, one state hook at a time, and prints "Photo: ..." lines. See team/verification/m6-photo-mode.md.
+local RunService = game:GetService("RunService")
+local function purge()
+	local sps = game:GetService("StarterPlayer").StarterPlayerScripts
+	for _, n in ipairs({ "HFB_PhotoMode", "HFB_PhotoModeClient", "HFB_PhotoProbe" }) do
+		local s = sps:FindFirstChild(n)
+		if s then s:Destroy() end
+	end
+	script:Destroy()
+end
+if not RunService:IsStudio() then purge() return end
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local TestHooks = require(RS:WaitForChild("Shared"):WaitForChild("TestHooks"))
+local Session = require(SSS:WaitForChild("Data"):WaitForChild("Session"))
+local Systems = SSS:WaitForChild("Systems")
+local Roam = require(Systems:WaitForChild("Roam"))
+local Fight = require(Systems:WaitForChild("Fight"))
+local Zones = require(Systems:WaitForChild("Zones"))
+local Carry = require(Systems:WaitForChild("Carry"))
+
+-- ---------------------------------------------------------------- the plain boy (HumanoidDescription; body colours only, the game's gloves stay)
+local SKIN = Color3.fromRGB(234, 184, 146)
+local SHIRT = Color3.fromRGB(46, 108, 196) -- a plain blue torso
+local ARMS = SKIN -- bare arms: the gloves are the red
+local PANTS = Color3.fromRGB(38, 40, 48) -- dark trousers
+local FACE_ID = 144075659 -- Roblox's default smile (a classic free face)
+-- A free Roblox-made hair is NOT referenced: no id was verifiable offline, so hair stays OFF. To try one, set HAIR_ID to an accessory asset id that the
+-- Creator Store lists as Roblox-made and free, look at it, and keep it only if it reads as plain.
+local HAIR_ID: number? = nil
+
+-- ---------------------------------------------------------------- the shots (team/requirements/release-art.md section 2)
+local BASE_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z2_t6", "z6_t6" } -- spots 1..7, small to big, Star Golem last (the manager: yes)
+local PUNCH_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4" }
+local POWER_MULT = 2 -- the player's Power against the fought boss (plan: double)
+local ICON_ROAMERS = { "z1_roam1", "z1_roam2", "z1_roam3" }
+
+local mine: { [string]: boolean } = {} -- config / client hooks this script set (cleared when the shot ends)
+local token = 0
+local shotNow: string? = nil
+
+local function say(s: string) print("Photo: " .. s) end
+
+local function cfg(name: string, v: any)
+	mine[name] = true
+	workspace:SetAttribute("HFB_" .. name, v)
+end
+
+-- one state hook: set, wait for the server to consume (clear) it, settle
+local function state(name: string, v: any): boolean
+	workspace:SetAttribute("HFB_" .. name, v)
+	local t = os.clock()
+	while workspace:GetAttribute("HFB_" .. name) ~= nil and os.clock() - t < 8 do
+		task.wait(0.05)
+	end
+	local ok = workspace:GetAttribute("HFB_" .. name) == nil
+	if not ok then
+		warn("Photo: state hook " .. name .. " was not consumed in 8 s")
+		workspace:SetAttribute("HFB_" .. name, nil)
+	end
+	task.wait(0.4)
+	return ok
+end
+
+local function clearMine()
+	for n in pairs(mine) do
+		workspace:SetAttribute("HFB_" .. n, nil)
+	end
+	table.clear(mine)
+end
+
+local function localPlayer(): Player?
+	local t = os.clock()
+	local p = Players:GetPlayers()[1]
+	while not p and os.clock() - t < 30 do
+		task.wait(0.2)
+		p = Players:GetPlayers()[1]
+	end
+	return p
+end
+
+local function plotOf(p: Player): Model?
+	local root = workspace:FindFirstChild("Plots")
+	if not root then return nil end
+	for _, m in ipairs(root:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == p.UserId then return m end
+	end
+	return nil
+end
+
+-- character, root and the player's plot (the plot is owned a moment after the join)
+local function waitReady(p: Player, secs: number): (Model?, BasePart?, Model?)
+	local t = os.clock()
+	while os.clock() - t < secs do
+		local c = p.Character
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		local plot = plotOf(p)
+		if c and hrp and hum and hum.Health > 0 and plot and c:IsDescendantOf(workspace) then
+			return c, hrp :: BasePart, plot
+		end
+		task.wait(0.2)
+	end
+	return nil, nil, nil
+end
+
+local function applyPlain(char: Model)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	local d = Instance.new("HumanoidDescription")
+	d.HeadColor, d.TorsoColor = SKIN, SHIRT
+	d.LeftArmColor, d.RightArmColor = ARMS, ARMS
+	d.LeftLegColor, d.RightLegColor = PANTS, PANTS
+	d.Face = FACE_ID
+	if HAIR_ID then d.HairAccessory = tostring(HAIR_ID) end
+	local ok, err = pcall(function() hum:ApplyDescription(d) end)
+	d:Destroy()
+	if not ok then warn("Photo: ApplyDescription failed: " .. tostring(err)) else say("plain avatar applied") end
+end
+
+local function rootHeight(char: Model, hrp: BasePart): number
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return (hum and hum.HipHeight or 2) + hrp.Size.Y / 2
+end
+
+local function plotFrame(plot: Model): any
+	return Carry.plotFrame(plot)
+end
+
+-- put the character at `pos` (feet height handled by the caller) facing `lookAt`; the client holds it there when `hold`
+local function place(p: Player, char: Model, pos: Vector3, lookAt: Vector3, hold: boolean)
+	local flat = Vector3.new(lookAt.X - pos.X, 0, lookAt.Z - pos.Z)
+	local cf = CFrame.lookAt(pos, pos + (if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis))
+	char:PivotTo(cf)
+	local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
+	pcall(Carry.resetAnchor, p)
+	p:SetAttribute("HFB_PhotoHold", if hold then cf else nil)
+end
+
+-- ---------------------------------------------------------------- per shot
+local function grants(list: { string })
+	for i, id in ipairs(list) do
+		state("GrantBoss", ("%s,to=%d"):format(id, i))
+	end
+end
+
+local function standNearRoamer(p: Player, char: Model, hrp: BasePart, id: string): boolean
+	local pos = Roam.positionAt(id, Zones.now())
+	if not pos then return false end
+	local half = Roam.extent(id).half
+	local at = pos + Vector3.new(0, rootHeight(char, hrp), -(half + 2.5)) -- on the hub side, inside the fight range
+	place(p, char, at, pos, false)
+	return true
+end
+
+local function waitRoamer(id: string, creature: string?, secs: number): boolean
+	local t = os.clock()
+	while os.clock() - t < secs do
+		local g = Roam.get(id)
+		if g and (not creature or g.creatureId == creature) then return true end
+		task.wait(0.2)
+	end
+	return false
+end
+
+local setup
+
+-- a fight shot keeps itself going: when the fight ends (a win leaves the boss on the player's head and blocks the next fight) it sets the shot up again
+local function watchFight(p: Player, shot: string, my: number)
+	task.spawn(function()
+		local fought = false
+		local idleSince = os.clock()
+		while token == my do
+			task.wait(0.5)
+			if Fight.get(p) then
+				fought = true
+				idleSince = os.clock()
+			elseif fought and os.clock() - idleSince > 2 then
+				say("the fight ended, setting " .. shot .. " up again")
+				task.spawn(setup, shot, my)
+				return
+			elseif not fought and os.clock() - idleSince > 40 then
+				say("no fight yet: stand at the boss and press the punch key (F or the mouse)")
+				idleSince = os.clock()
+			end
+		end
+	end)
+end
+
+function setup(shot: string, my: number)
+	local p = localPlayer()
+	if not p then warn("Photo: no player") return end
+	if workspace:GetAttribute("HFB_SaveOff") ~= true then
+		warn("Photo: REFUSED. Workspace HFB_SaveOff must be true before Play, so the manager's profile is never loaded. Stop play, set HFB_SaveOff = true, play again.")
+		return
+	end
+	p:SetAttribute("HFB_PhotoReady", nil)
+	p:SetAttribute("HFB_PhotoHold", nil)
+	local t0 = os.clock()
+	while (Session.state(p) == nil or Session.state(p) == "loading") and os.clock() - t0 < 30 do task.wait(0.2) end
+	local char, hrp, plot = waitReady(p, 40)
+	if not (char and hrp and plot) then warn("Photo: the character or the plot did not appear in 40 s") return end
+	task.wait(3) -- a few seconds after the plot exists (the game's own spawn placement)
+	if token ~= my then return end
+	say("setting up " .. shot)
+
+	cfg("FxQuality", 3)
+	state("Wipe", true)
+	char, hrp, plot = waitReady(p, 40)
+	if not (char and hrp and plot) or token ~= my then return end
+	task.wait(1)
+	applyPlain(char)
+	state("TutorialStep", 14)
+	state("SetPower", 5000)
+	local expect = 0
+	local frame = plotFrame(plot)
+
+	if shot == "base" then
+		grants(BASE_BOSSES)
+		expect = #BASE_BOSSES
+		cfg("ClockOffset", 3600) -- cash on the pads
+		local pos = frame.o + frame.ex * 25 + frame.ey * 12
+		local floor = plot.SpawnPoint.Position.Y + plot.SpawnPoint.Size.Y / 2
+		place(p, char, Vector3.new(pos.X, floor + rootHeight(char, hrp), pos.Z), Vector3.new(pos.X, 0, pos.Z) - frame.ey * 10, true) -- facing the yard
+	elseif shot == "punch" then
+		grants(PUNCH_BOSSES)
+		expect = #PUNCH_BOSSES
+		cfg("AutoRelease", "perfect")
+		local pad = plot.BagPad
+		local bag = plot.Bag:GetBoundingBox().Position
+		place(p, char, pad.Position + Vector3.new(0, pad.Size.Y / 2 + rootHeight(char, hrp), 0), bag, true)
+	elseif shot == "fight" then
+		cfg("AutoRelease", "perfect")
+		cfg("FightAttack", false)
+		state("SetZonesBeaten", "1,2")
+		state("SetPower", 1000000)
+		local id = "z3_titan"
+		state("EventStop", "all")
+		state("EventStart", "titan,zone=3,creature=z3_t3,now=1")
+		if not waitRoamer(id, "z3_t3", 15) then warn("Photo: the Titan did not appear (z3_titan)") return end
+		state("SetPower", math.max(1, math.floor(Roam.get(id).power * POWER_MULT)))
+		if not standNearRoamer(p, char, hrp, id) then warn("Photo: the Titan is gone") return end
+		p:SetAttribute("HFB_PhotoBoss", id)
+		watchFight(p, shot, my)
+	elseif shot == "icon" then
+		cfg("AutoRelease", "perfect")
+		cfg("FightAttack", false)
+		state("SetPower", 5000)
+		local id = ICON_ROAMERS[1]
+		state("ForceRoam", id .. "=z1_t1")
+		if not waitRoamer(id, "z1_t1", 15) then warn("Photo: the Chomp Frog roamer did not appear (" .. id .. ")") return end
+		if not standNearRoamer(p, char, hrp, id) then warn("Photo: the roamer is gone") return end
+		p:SetAttribute("HFB_PhotoBoss", id)
+		watchFight(p, shot, my)
+	elseif shot == "carry" then
+		cfg("LogForce", "clear")
+		state("GrantBoss", "z1_t4")
+		-- the Rolling Log (hazard 1) of zone 1: stand 14 studs hub-ward of its lane, facing the hub, the boss on the head
+		local log
+		for _, m in ipairs(game:GetService("CollectionService"):GetTagged("HFB_Hazard")) do
+			if m:GetAttribute("HazardId") == 1 and m:IsDescendantOf(workspace) then log = m break end
+		end
+		if not log then warn("Photo: no Rolling Log (HFB_Hazard, HazardId 1) in the place") return end
+		local home = (log :: Model):GetPivot().Position
+		local rh = rootHeight(char, hrp)
+		local pos = Vector3.new(home.X, home.Y - 1 + rh, home.Z - 14)
+		-- ground under that point
+		local rp = RaycastParams.new()
+		rp.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(pos + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), rp)
+		if hit then pos = Vector3.new(pos.X, hit.Position.Y + rh, pos.Z) end
+		place(p, char, pos, pos - Vector3.zAxis * 10, true)
+		p:SetAttribute("HFB_PhotoLog", home)
+	end
+	p:SetAttribute("HFB_PhotoExpect", expect)
+	p:SetAttribute("HFB_PhotoReady", shot)
+	say("server ready " .. shot)
+end
+
+local function onShot()
+	local v = TestHooks.get("Photo")
+	token += 1
+	local my = token
+	local p = Players:GetPlayers()[1]
+	if p then
+		p:SetAttribute("HFB_PhotoReady", nil)
+		p:SetAttribute("HFB_PhotoHold", nil)
+		p:SetAttribute("HFB_PhotoBoss", nil)
+	end
+	if typeof(v) ~= "string" then
+		if shotNow then say("off") end
+		shotNow = nil
+		clearMine()
+		return
+	end
+	if not table.find({ "base", "punch", "fight", "icon", "carry" }, v) then
+		warn("Photo: HFB_Photo '" .. v .. "' is not one of base, punch, fight, icon, carry")
+		shotNow = nil
+		return
+	end
+	shotNow = v
+	clearMine()
+	task.spawn(setup, v, my)
+end
+
+workspace:GetAttributeChangedSignal("HFB_Photo"):Connect(onShot)
+task.defer(onShot)

@@ -46,7 +46,22 @@ Data.LIMITS = {
 	rebirthsMax = 10, -- brief system 13
 	bossLevelMax = 20, -- brief system 8
 	spots = 17, -- brief system 7 (base 8 + rebirth spots + Extra Spots)
+	-- The zone count the SAVE accepts (zonesBeaten, zonesSeen, creature ids z<zone>_t<tier> in bosses, crate and book.seen).
+	-- M7-R0 (save v6): every save validator reads it at call time, so zone 7 is this one number (M7 part two), not a schema edit.
 	zones = 6,
+	-- v6 (M7-R0): bounds of the new keys (team/verification/m7-r0-save-v6.md)
+	specialStars = 4, -- specials[id].stars 0..4 (m7-spec 1.3 / 2.1: four stars at most)
+	eventKeys = 16, -- events: at most this many event ids
+	offerKeys = 16, -- offers: at most this many offer keys
+}
+
+-- v6 (M7-R0): the silent history writer (Systems/History). Counters that change at every punch are batched in memory and
+-- folded into the profile with one Session.mutate every FLUSH_S and on leave (before the final write); nothing here writes
+-- to the DataStore itself. UNDERDOG_RATIO: a win counts in stats.underdogs at boss Power / player Power >= this at fight start
+-- (m7-spec 6.4: 2.0; not the tutorial's fights, not the giant).
+Data.HISTORY = {
+	FLUSH_S = 15,
+	UNDERDOG_RATIO = 2,
 }
 
 return Data
