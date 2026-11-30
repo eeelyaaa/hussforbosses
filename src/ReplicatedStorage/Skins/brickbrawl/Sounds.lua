@@ -65,14 +65,17 @@ return {
 		titan_leaving = { ids = { 88323822515684 }, volume = 0.4, group = "Events", space = "2D" },
 		rush_end = { ids = { 106773007828511 }, volume = 0.4, group = "Events", space = "2D" },
 		announce = { ids = { 109369507011133 }, volume = 0.4, group = "Events", space = "2D" },
-		titan_step = { ids = { 72512124092588, 0, 0 }, volume = 0.5, group = "Gameplay", space = "3D" },
+		-- REL-AUDIO-1 (the manager, 2026-11-30: "i don't like the walking sound of the bosses. let's just remove it."): the boss walk
+		-- keys are retired: ids 0, nothing plays them (Controllers/Audio onMove "walk" returns) and nothing preloads them. The uploads
+		-- (titan_step 72512124092588, step_b1 90090231629007, step_b2 98158422461394) are marked unused in team/assets.md.
+		titan_step = { ids = { 0, 0, 0 }, volume = 0.5, group = "Gameplay", space = "3D" },
 		thud_bag2 = { ids = { 99278071812466, 0, 0 }, volume = 0.45, group = "Gameplay", space = "2D" },
 		thud_bag3 = { ids = { 0, 0, 0 }, volume = 0.45, group = "Gameplay", space = "2D" },
 		thud_bag4 = { ids = { 0, 0, 0 }, volume = 0.45, group = "Gameplay", space = "2D" },
 		thud_bag5 = { ids = { 0, 0, 0 }, volume = 0.45, group = "Gameplay", space = "2D" },
 		thud_bag6 = { ids = { 0, 0, 0 }, volume = 0.45, group = "Gameplay", space = "2D" },
-		step_b1 = { ids = { 90090231629007, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
-		step_b2 = { ids = { 98158422461394, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
+		step_b1 = { ids = { 0, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
+		step_b2 = { ids = { 0, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
 		step_b3 = { ids = { 0, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
 		step_b4 = { ids = { 0, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },
 		step_b5 = { ids = { 0, 0, 0 }, volume = 0.3, group = "Gameplay", space = "3D" },

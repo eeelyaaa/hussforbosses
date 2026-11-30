@@ -135,7 +135,7 @@ return {
 		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS" }, -- rewards: M5 (D 10, the BAG tile's slot)
 		robuxPrefix = "R$ ", -- Kit.Price (the Robux glyph stand-in, kit board 02)
 		-- M2-12 (scripter, TEAM CALL M2-12-3): the plain words of the base and bag interact prompts and the Sell button.
-		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE" },
+		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE", drop = "DROP" }, -- REL-CARRY-2: drop = the carried boss thrown away
 		boss = {
 			zone = "ZONE {n}  {name}",
 			level = "LEVEL {n}",
@@ -297,6 +297,12 @@ return {
 			sell = "SELL ${amount}",
 			swap = "SWAP",
 			cancel = "CANCEL",
+			-- REL-CARRY-2: the DROP card (Ui/DropConfirm): the carried boss is thrown away for nothing
+			dropTitle = "DROP THIS BOSS?",
+			dropText = "{boss}, level {n}, is thrown away.\nYou get no cash for it.\n\nYou can't get it back.",
+			dropBoughtLine = "\n\nThis boss was bought with Robux.\nDropping it is for good.",
+			dropTitanLine = "\n\nThis boss is a Titan.\nDropping it is for good.",
+			holdDrop = "HOLD TO DROP",
 		},
 		notices = {
 			notSaving = "Your progress is not being saved right now.",

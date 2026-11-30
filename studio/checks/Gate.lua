@@ -58,7 +58,9 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- M5 W5-FIX-A (scripter-w5fixa, 2026-11-29): the fight clock and the newcomer ramp
 	"FightClock",
 	-- M5 G5 (scripter-g5, 2026-11-29): the gate's own end-to-end items
-	"E2EG5" }
+	"E2EG5",
+	-- release fixes (scripter-relfix, 2026-11-30): the dropped-boss bug and the DROP button
+	"RelCarry" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)

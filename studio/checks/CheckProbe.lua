@@ -48,6 +48,8 @@ local FUZZ = {
 	{ "Pets", "Show", { { shown = "pet_power" }, { shown = { 1, 2, 3, 4 } }, { shown = { "pet_power", "pet_power" } }, { shown = { "nope" } }, { shown = { NAN } }, { shown = { "pet_power", "pet_cash", "pet_zoom", "pet_focus" } }, { list = {} } } },
 	{ "Fight", "Run", { { 1, 2 }, { x = NAN } } },
 	{ "Carry", "Grab", { { uid = 42 }, { uid = NAN }, { uid = true }, { uid = string.rep("u", 500) }, { id = "x" }, { uid = { "x" } } } },
+	-- REL-CARRY-2: Carry.Drop (rate 1/s from Shared/Net): only sure == true may drop; none of these is
+	{ "Carry", "Drop", { { sure = "true" }, { sure = 1 }, { sure = NAN }, { sure = false }, { sure = { true } }, { yes = true } } },
 	{ "Base", "Place", { { spotIndex = 0 }, { spotIndex = 11 }, { spotIndex = 1.5 }, { spotIndex = "1" }, { spotIndex = NAN }, { spotIndex = INF }, { spotIndex = 1e308 }, { spot = 1 }, { spotIndex = { 1 } } } },
 	{ "Profile", "TestReport", { { name = 5, json = "{}" }, { name = "fz", json = 5 }, { name = string.rep("n", 41), json = "{}" }, { name = "fz", json = string.rep("j", 1100) }, { name = "_dropped", json = "{}" }, { json = "{}" } } },
 }
@@ -64,7 +66,7 @@ local function fuzz()
 			for _, j in ipairs(junk) do table.insert(list, { v = j }) end
 			table.insert(list, 1, { v = nil })
 			for _, pl in ipairs(fr[3]) do table.insert(list, { v = pl }) end
-			local gap = if key == "Profile.TestReport" then 0.35 else 1.05 / (require(ReplicatedStorage.Shared.Config).Punch.RATE[key] or 1) -- TestReport shares its 10/s with the TestClient reports
+			local gap = if key == "Profile.TestReport" then 0.35 else 1.05 / (require(ReplicatedStorage.Shared.Config).Punch.RATE[key] or Net.rateFor(fr[1], fr[2]) or 1) -- REL-CARRY-2: an M2+ entry's own rate -- TestReport shares its 10/s with the TestClient reports
 			local n = 0
 			for _, item in ipairs(list) do
 				remote:FireServer(item.v)
@@ -83,7 +85,7 @@ end
 
 local function rate()
 	local sent = {}
-	for _, fr in ipairs({ { "Punch", "Report", { seq = "x" } }, { "Fight", "Start", { padId = 5 } }, { "Fight", "Run", {} }, { "Carry", "Grab", { uid = 42 } }, { "Base", "Place", { spotIndex = 0 } } }) do
+	for _, fr in ipairs({ { "Punch", "Report", { seq = "x" } }, { "Fight", "Start", { padId = 5 } }, { "Fight", "Run", {} }, { "Carry", "Grab", { uid = 42 } }, { "Base", "Place", { spotIndex = 0 } }, { "Carry", "Drop", { sure = false } } }) do
 		local remote = Net.get(fr[1], fr[2])
 		for _ = 1, 10 do remote:FireServer(fr[3]) end
 		sent[fr[1] .. "." .. fr[2]] = 10

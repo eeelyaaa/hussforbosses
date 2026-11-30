@@ -135,12 +135,13 @@ local function build(body: Frame, m)
 	else
 		line = N.ui.spin.note
 	end
-	local well = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+	local noteH = math.max(34, math.ceil(Kit.measure(line, TY.small, W - 12).Y) + 4) -- REL-UI-1: heavy outlined words on the studs, measured
+	local well = Kit.Bare(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, noteH), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local nt = Kit.Text(well, { name = "Text", text = line, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0) })
 	nt.TextWrapped = true
 	nt.ZIndex = 4
-	y += 34 + gap
+	y += noteH + gap
 
 	-- 4. tickets, SPIN, the three ticket products: all greyed unless the odds above were listed
 	local sc = ctl()

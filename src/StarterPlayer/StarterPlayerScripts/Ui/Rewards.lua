@@ -488,7 +488,7 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 				return
 			end
 			-- the reward icon rises 34 px out of the chest and its amount counts up above it
-			local rise = (if card.kind == "special" then Kit.Portrait else Kit.Icon)(tile, if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" or card.kind == "special" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
+			local rise = (if card.kind == "special" or card.kind == "boss" then Kit.Portrait else Kit.Icon)(tile, -- REL-UI-2: a boss rises as its real model too if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" or card.kind == "special" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
 			rise.ZIndex = 9
 			Kit.tween(rise, { Position = UDim2.new(0.5, -18, 0, 22 - 34) }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			Kit.popScale(rise, 1.25, 0.1, 0.1)
@@ -695,7 +695,7 @@ end
 local function buildCard(parent, name: string, x: number, y: number, iconKey: string, head: string)
 	local card = Kit.Panel(parent, { name = name, size = UDim2.fromOffset(L.CARD_W, L.CARD_H), position = UDim2.fromOffset(x, y) })
 	card.ZIndex = 3
-	local emblem = Kit.Well(card, { name = "EmblemWell", size = UDim2.fromOffset(56, 56), position = UDim2.fromOffset(8, 8) })
+	local emblem = Kit.Well(card, { name = "EmblemWell", picture = true, size = UDim2.fromOffset(56, 56), position = UDim2.fromOffset(8, 8) })
 	emblem.ZIndex = 4
 	local ic = Kit.Icon(emblem, iconKey, { name = "Emblem", size = 48, position = UDim2.fromOffset(2, 2) })
 	ic.ZIndex = 6

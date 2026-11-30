@@ -10,8 +10,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   S4 no text under 14 px on screen (Kit.audit) and no touch target under 44 px on touch viewports
 --   S5 contrast: plain ink text over a quiet-studded white well, worst pixel (fill darkened by the tile's alpha) >= 4.5:1;
 --      outlined text keeps its ink outline (UIStroke present, enabled)
---   S6 (M5 W5, the manager's P4) no stud tile under any glyph: every label on a studded surface has its TextClear patch over its glyph rectangle
---      (Kit.studUnderText), the studs staying on the frames, margins and button bodies
+--   S6 REL-UI-1 (the manager, 2026-11-30, reversing M5 W5's patch: "let's remove the background color from text boxes. let it be transparent"):
+--      every label on a studded surface stands straight on the studs (no TextClear patch, no fill) and reads: ink outline with words 4.5:1
+--      against it, or 4.5:1 on the stud-darkened ground (Kit.studUnderText)
 -- Prints one INFO line per viewport with the measured minimum alpha, tile px and contrast. Leaves nothing behind.
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -126,7 +127,7 @@ local function auditTree(tag: string, tree: Instance, touch: boolean)
 	for _, n in ipairs(a.layoutSkipped or {}) do
 		table.insert(bare, n .. " (list layout)")
 	end
-	check(#bare == 0, tag .. ": S6 no stud tile under any text glyph (" .. (a.underPatched or 0) .. " of " .. (a.underChecked or 0) .. " cleared)", bare[1] and (bare[1] .. " (" .. #bare .. " bare)"))
+	check(#bare == 0, tag .. ": S6 REL-UI-1 every glyph stands straight on the studs and reads (" .. (a.underPatched or 0) .. " of " .. (a.underChecked or 0) .. ")", bare[1] and (bare[1] .. " (" .. #bare .. " failing)"))
 	for i = 1, math.min(#bare, 6) do
 		print("UiLook:   bare " .. bare[i])
 	end

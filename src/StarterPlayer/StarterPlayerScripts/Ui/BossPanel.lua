@@ -174,7 +174,7 @@ local function build(body: Frame)
 	-- earns now -> after: Kit.nowNext in cash green (A-2 3.6); the swap animates after a buy
 	local maxed = info.level >= maxL
 	local afterIncome = incomeAt(baseIncome(info), info.level + 1)
-	local well = Kit.Plate(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Bare(right, { name = "Earns", fill = C.white, size = UDim2.new(1, 0, 0, 72), position = UDim2.fromOffset(0, 52), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local head = Kit.Text(well, { name = "Head", text = N.ui.boss.earnsNow, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 4), sizeU = UDim2.new(0.5, -14, 0, 20) })
 	head.ZIndex = 4
@@ -436,7 +436,7 @@ function BossPanel.onProfile(p)
 end
 
 function BossPanel.build()
-	modal = Hud.modal("Boss", { title = "", width = 640 })
+	modal = Hud.modal("Boss", { title = "", width = 640, cash = true }) -- REL-UI-4: an upgrade is bought here too: the cash plate left of the X
 	info = nil
 end
 

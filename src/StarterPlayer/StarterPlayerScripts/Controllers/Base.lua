@@ -54,6 +54,7 @@ local plotBox = {} -- plotId -> { cf, size } (the plot's bounding box, for "insi
 local bagBase = {} -- Body part -> { size, cf }
 local crateLabel = nil
 local sellTile = nil
+local dropTile = nil -- REL-CARRY-2: the DROP tile (Sell row), shown while carrying anywhere
 local ui = {} -- lazily required Ui modules: BossPanel, BagPanel, Confirm, Hud
 local placed = {} -- "plot:i" -> { model, uid }
 local pads = {} -- "plot:i" -> { part, gui, label, slabs = {parts}, cash, model = MeshPart?, modelSize = "S"|"M"|"B"? }
@@ -694,6 +695,28 @@ local function sellOpen()
 end
 Base.sell = sellOpen
 
+-- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss ... to get rid of it"): the DROP tile, G and gamepad Y
+-- open the hold-to-drop card (Ui/DropConfirm); only its completed hold sends Carry.Drop { sure = true }. Carrying anywhere, no fight
+-- plate, no other confirm open. The server checks everything again (Base.tryDrop).
+local function dropOpen()
+	local info = carryInfo()
+	local DropConfirm, Confirm, Hud = uiModule("DropConfirm"), uiModule("Confirm"), uiModule("Hud")
+	if not (info and info.state == "carrying" and info.creatureId and DropConfirm) then
+		return false
+	end
+	if DropConfirm.isOpen() or (Confirm and Confirm.isOpen()) or (Hud and Hud.fightShowing and Hud.fightShowing()) then
+		return false
+	end
+	DropConfirm.open({
+		creatureId = info.creatureId,
+		level = info.level or 1,
+		bought = info.bought or false,
+		titan = info.variant == "titan",
+	})
+	return true
+end
+Base.drop = dropOpen
+
 local function spotData(plotId, i: number)
 	local plot = plots[plotId]
 	return plot and plot.spots[i] or nil
@@ -853,6 +876,10 @@ local function reconcile()
 	if sellTile then
 		sellTile.setVisible(carrying and insideOwnPlot())
 	end
+	-- REL-CARRY-2: DROP shows while carrying, inside the base (beside SELL) and outside it (in SELL's place)
+	if dropTile and dropTile.wanted ~= carrying then
+		dropTile.setVisible(carrying)
+	end
 end
 
 -- ------------------------------------------------------------------ the bag's look by tier (plot attribute BagTier)
@@ -976,6 +1003,7 @@ function Base.snapshot()
 		end
 	end
 	out.sell = sellTile ~= nil and sellTile.holder.Visible
+	out.drop = dropTile ~= nil and dropTile.holder.Visible -- REL-CARRY-2
 	out.crate = #crateItems
 	return out
 end
@@ -1028,10 +1056,15 @@ function Base.init(deps)
 			if sellTile then
 				sellTile.setVisible(false)
 			end
+			dropTile = Hud.tile("drop", N.ui.baseActions.drop, 7, dropOpen) -- REL-CARRY-2
+			if dropTile then
+				dropTile.setVisible(false)
+			end
 		end
 	end)
 	if type(Input.on) == "function" then
 		Input.on("sell", sellOpen)
+		Input.on("drop", dropOpen) -- REL-CARRY-2: G / gamepad Y
 	else
 		UserInputService.InputBegan:Connect(function(input, processed)
 			if not processed and input.KeyCode == Enum.KeyCode.DPadDown then

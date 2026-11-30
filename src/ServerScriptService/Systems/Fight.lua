@@ -803,7 +803,7 @@ end
 -- of this file is not. A roamer id ('z1_anchor', 'z3_roam2', 'z4_titan') takes this path; a pad id the M2 path below
 -- (RETIRING with the pads).
 -- Order (contract, with M1's dead/knocked kept in place): roamerId parses and is live -> 'bad'; no root/profile ->
--- 'dead'; carrying -> 'carrying'; a fight running -> 'running'; knocked down -> 'knocked'; beaten by this player (the
+-- 'dead'; carrying (on the head; a dropped boss does not count, REL-CARRY-1) -> 'carrying'; a fight running -> 'running'; knocked down -> 'knocked'; beaten by this player (the
 -- anchor for ROAM.ANCHOR_BACK_S, a roll once) -> 'beaten'; the root's flat distance to the roamer's SERVER position at
 -- receipt (nearest over the last ROAM.LAG_S) > ground half-extent + FIGHT_RANGE_PAD + SLACK, or more than 10 studs
 -- above or below it -> 'ring'; the player's own loss/run cooldown on that roamer (Zones.isOpen) -> 'closed'.
@@ -820,7 +820,9 @@ function Fight.canStartRoamer(player: Player, id: string): string?
 	if not r or not p then
 		return "dead"
 	end
-	if p.carry ~= nil then
+	-- REL-CARRY-1: only a boss ON THE HEAD blocks a fight. A dropped one (p.carry.state "dropped") used to refuse here for the
+	-- whole grab window while the client showed FIGHT; now the start goes ahead and Systems/Carry clears the drop (Fight.onStart).
+	if p.carry ~= nil and p.carry.state ~= "dropped" then
 		return "carrying"
 	end
 	if fights[player] then

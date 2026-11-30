@@ -37,6 +37,7 @@ Quality passes: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's playtest. Pa
 | M6-PERF | Hub, zone and Ambient budgets; radius 384 | DONE except hub centre view 81-88k vs 70k, skyline 22,730 vs 9,000 | n/a | n/a | n/a | manager (phone: two-device list) | `m6-perf-h.md`, `m6-perf-f.md` |
 | M6-ZS | Zone card redesign (the manager 2026-11-30, N13 again): top strip every entry, odds panel bottom right on first visit only | DONE, UNVERIFIED on screen | Function: ScreensZoneCard 872/0, ScreensM6 309/0, TextFit 741/0, ContractM6 42/0; Friction done (read-only, no tap); Feel/Look not run | n/a | orchestrator: on-screen list in the evidence | gui-designer (opus) | `verification/m6-zone-strip.md`, `requirements/m6-zone-strip/` |
 | M6-TXT | Text-only lines transparent (the manager 2026-11-30) + Rewards card button gap | DONE, UNVERIFIED on screen | Function: TextFit T7 1121/0, ScreensRewards R11/R12 250/0, Event, Tutorial, W5 rows fail before and pass after; Friction/Feel/Look not run | n/a | orchestrator: on-screen list in the evidence | gui-designer | `verification/m6-text-transparent.md` |
+| REL-UI | The manager's seven release UI fixes: transparent text boxes, real-model creature pictures, card outlines inside scrollers, cash in the Upgrades / boss header, X gap, Shop scrolls to the end, level pips in order (REL-UI-1..7) | CHECK: source done, every check NOT RUN (Studio closed); ReleaseUi.lua U1-U7 written; scans 0 problems (nosteal 1 hit in BuildPlots, not this task) | not run | n/a | orchestrator: on-screen list in the evidence | gui-designer (gui-relfix) | `verification/release-ui-fixes.md` |
 | M6-HUD | Two-column HUD, smaller zone card, quiet HUD tiles (N4, N13, N16) | DONE (phones keep 3 + 3) | FR-M6 not run | n/a | orchestrator looked at 874 x 402; 640 x 300 not; A-2 list never written | manager | `m6-ui1-screens.md`, `m6-ui-fix1.md`, `requirements/m6-hud.md` |
 | M6-BUGS | N1, N3, N5, N6, N8, N12 | DONE (real-play measured; N8 cut-off not reproduced) | not run | sell feel in FE-1/AU-1 | not looked at | manager | `m6-playtest-bugs.md` |
 | M6-FEEL | Hit weight, bag reaction and chain (N10, N15) | DONE (checks 0 FAIL) | n/a | FE-M6 not run; nobody has felt it | n/a | manager | `m6-fe1-feel.md` |
@@ -118,3 +119,12 @@ Update 1 = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (slot: spec `re
 
 ### BLOCKED: manager (new)
 - The release order (`release-readiness.md`, section 3); the price table (`manager-todo.md`, "Prices"); the new creature idea once shown; the ads plan.
+
+## Release fixes (the manager's ten, 2026-11-30): the carry, drop and walk-sound part (scripter-relfix, opus)
+Evidence `verification/release-carry-fixes.md`. Studio was closed for the whole task: the code is written and the repo scans pass; **every Studio row is NOT RUN**.
+| Id | Task | Status | Passes | Evidence |
+|---|---|---|---|---|
+| REL-CARRY-1 | "beat a boss, drop it from the obstacles, then fight a different boss, it doesn't let you get it": a dropped boss no longer blocks a fight; the fight start clears it; the win goes on the head | CHECK (code done; RelCarry/a, /b NOT RUN) | Function owed | `release-carry-fixes.md` |
+| REL-CARRY-2 | DROP button: tile beside SELL (in its place outside the base), G, gamepad Y, hold-to-drop card, `Carry.Drop` remote, BossDropped event; D-pad down now really fires Sell | CHECK (RelCarry/c, Refusals/b, ScreensM6 M2d NOT RUN); Friction, Feel (no drop sound or effect yet), Look not run | Function owed | `release-carry-fixes.md` |
+| REL-AUDIO-1 | "remove the walking sound of the bosses": walk steps and the Titan step silent, ids out of the skin, out of tier A, assets marked unused | CHECK (AudioM4, AudioM6 NOT RUN) | Function owed | `release-carry-fixes.md` |
+- UNVERIFIED on screen (orchestrator, computer use): the DROP tile and card at 874x402 and 640x300, the card on a bought boss, G and Y; list in the evidence file.

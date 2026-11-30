@@ -61,6 +61,12 @@ local function hasText(tree, str)
 end
 local function nonEmptyPic(pic)
 	if not pic then return false end
+	-- REL-UI-2 (the manager: "i captured a bumble brute and there was no picture"; only real models): the picture is a ViewportFrame of the
+	-- creature's real model now; it counts as non-empty only with its camera and a model holding parts
+	if pic:IsA("ViewportFrame") then
+		local m = pic:FindFirstChildWhichIsA("Model")
+		return pic:GetAttribute("ModelView") == true and pic.CurrentCamera ~= nil and m ~= nil and m:FindFirstChildWhichIsA("BasePart", true) ~= nil
+	end
 	if pic:IsA("ImageLabel") then return pic.Image ~= "" and pic.Image ~= "rbxassetid://0" end
 	return pic:GetAttribute("Silhouette") == true and pic:FindFirstChild("Head") ~= nil and pic:FindFirstChild("Body") ~= nil
 end
@@ -140,7 +146,7 @@ local ok, err = pcall(function()
 			end
 		end
 		-- M2 the Sell slot: left of the right column, touching no slot, no Huss tap area and, as far as the room allows, not the ring's holder
-		Hud.tile("sell", N.ui.tiles.sell or "SELL", 9, function() end)
+		local sellT = Hud.tile("sell", N.ui.tiles.sell or "SELL", 9, function() end) -- REL-CARRY-2: kept to hide it below
 		task.wait()
 		local sellHolder = root:FindFirstChild("Tile_sell", true)
 		if sellHolder and R then
@@ -151,6 +157,27 @@ local ok, err = pcall(function()
 			if tap then check(not overlap(sr, tap), tag .. ": M2 the Sell slot is clear of the Huss tap area", fmt(sr) .. " vs " .. fmt(tap)) end
 			if hb then check(not overlap(sr, rect(root, hb)), tag .. ": M2 the Sell slot is clear of the ring's holder", fmt(sr) .. " vs " .. fmt(rect(root, hb))) end
 			check(sr.y1 - sr.y0 >= 44 / Kit.scale(), tag .. ": M2 the Sell slot is at least 44 px tall", fmt(sr))
+		end
+		-- REL-CARRY-2: the DROP slot. Inside the base it sits LEFT of SELL in the same row; outside (SELL hidden) it takes SELL's place.
+		-- Like SELL it touches no slot, no Huss tap area, not the ring's holder, and is at least 44 px tall.
+		Hud.tile("drop", N.ui.baseActions.drop or "DROP", 7, function() end)
+		task.wait()
+		local dropHolder = root:FindFirstChild("Tile_drop", true)
+		check(dropHolder ~= nil and dropHolder.Parent == S, tag .. ": M2d the Drop slot is in the Sell row", dropHolder and dropHolder.Parent and dropHolder.Parent.Name)
+		if dropHolder and sellHolder and R then
+			local dr, sr, rr = rect(root, dropHolder), rect(root, sellHolder), rect(root, R)
+			check(dr.x1 <= sr.x0 + 0.5 and math.abs(dr.y0 - sr.y0) < 1, tag .. ": M2d with SELL showing, DROP sits beside it on its left", fmt(dr) .. " vs " .. fmt(sr))
+			for nm, tr in pairs(tileRects("Tile_drop")) do check(not overlap(dr, tr), tag .. (": M2d the Drop slot touches no slot (%s)"):format(nm), fmt(dr) .. " vs " .. fmt(tr)) end
+			if tap then check(not overlap(dr, tap), tag .. ": M2d the Drop slot is clear of the Huss tap area", fmt(dr) .. " vs " .. fmt(tap)) end
+			if hb then check(not overlap(dr, rect(root, hb)), tag .. ": M2d the Drop slot is clear of the ring's holder", fmt(dr) .. " vs " .. fmt(rect(root, hb))) end
+			check(dr.y1 - dr.y0 >= 44 / Kit.scale(), tag .. ": M2d the Drop slot is at least 44 px tall", fmt(dr))
+			check(dr.x0 >= 0 and dr.y0 >= 0, tag .. ": M2d the Drop slot is on the screen", fmt(dr))
+			-- outside the base: SELL hidden, DROP alone in SELL's place
+			if sellT then sellT.setVisible(false) end
+			task.wait()
+			local dr2 = rect(root, dropHolder)
+			check(math.abs(dr2.x1 - sr.x1) < 1 and math.abs(dr2.y0 - sr.y0) < 1, tag .. ": M2d with SELL hidden, DROP takes SELL's place", fmt(dr2) .. " vs " .. fmt(sr))
+			if sellT then sellT.setVisible(true) end
 		end
 		-- M3 the NOT SAVING chip
 		local chip = root:FindFirstChild("SaveChip")

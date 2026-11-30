@@ -241,6 +241,12 @@ end
 local PICW = SC.PIC -- the picture well, 128; the pet's portrait 120 on its shelf
 local DESC_WELL_MIN = 40 -- the description well's height; M5 G0: grows to the measured description (TextFit at 640 x 300)
 local X0 = 6 -- room at the scroll's left and right edges for a tilted card's corners
+-- REL-UI-3 (the manager, 2026-11-30: "the border elements ... are cut off on the cards. specifically left side"): the cards' outline is 3 SCREEN px,
+-- so at a small phone's scale it is more than 6 design px and the scroll clipped it. The margin is the kit's edge (Kit.edgePad: the outline in
+-- design px + 2) plus the tilt's corner room, never less than the old 6.
+local function x0(): number
+	return math.max(X0, Kit.edgePad() + 4)
+end
 
 -- M5 G0 (M5-P45 TextFit fail): the DescWell's height for the widest description of every pet at this card width,
 -- measured with Kit.measure at the text floor (the Desc label is the well minus 10 x 4), so no description is cut.
@@ -341,7 +347,7 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 		end
 	end
 
-	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, wellH), position = UDim2.fromOffset(cx, 4 + NAME_H + 4), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Bare(f, { name = "DescWell", fill = C.white, size = UDim2.fromOffset(cw, wellH), position = UDim2.fromOffset(cx, 4 + NAME_H + 4), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 4
 	local d = Kit.Text(well, { name = "Desc", text = S.desc[petId] or "", size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(5, 2), sizeU = UDim2.new(1, -10, 1, -4) })
 	d.TextWrapped = true
@@ -436,11 +442,11 @@ local function layout(scroll: ScrollingFrame, W: number)
 		local col = (i - 1) % cols
 		local row = (i - 1) // cols
 		rows = math.max(rows, row + 1)
-		local cardF, face = card(scroll, petId, X0 + col * (cw + gap), SC.PIC_OVER + row * (ch + gap), cw, ch, wellH, i + row)
+		local cardF, face = card(scroll, petId, x0() + col * (cw + gap), SC.PIC_OVER + row * (ch + gap), cw, ch, wellH, i + row)
 		table.insert(cards, cardF)
 		first = first or face
 	end
-	return SC.PIC_OVER + rows * (ch + gap) - gap + 6, first, cards
+	return SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad() + U.gap), first, cards -- REL-UI-6: the last row's outline and a gap stay inside the canvas
 end
 
 local function build(body: Frame, m)
@@ -454,7 +460,7 @@ local function build(body: Frame, m)
 	local hintH = math.ceil(Kit.measure(Hud.fill(S.hint, { max = maxFollow() }), TY.small, hintW, true).Y) + 4
 	local stripH = math.max(STRIP_H, thH(), hintH)
 	-- the strip: how many follow (a pip for each, then the sentence), and the one rule
-	local strip = Kit.Plate(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, stripH), quiet = true, outline = U.wellOutlinePx })
+	local strip = Kit.Bare(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, stripH), quiet = true, outline = U.wellOutlinePx })
 	strip.ZIndex = 3
 	local countText = Hud.fill(S.following, { n = #shown, max = maxFollow() })
 	local countW = math.ceil(Kit.measure(countText, TY.name, 400).X) + 8
@@ -495,10 +501,11 @@ local function build(body: Frame, m)
 	scroll.Position = UDim2.fromOffset(0, stripH + 6)
 	scroll.ZIndex = 3
 	scroll.Parent = body
-	local total, first, cards = layout(scroll, inner - 12 - 2 * X0)
+	local total, first, cards = layout(scroll, inner - 12 - 2 * x0())
 	local _, dh = designSize()
 	local ins = Kit.safeInsets()
 	local avail = dh - 2 * math.max(ins.top, ins.bottom) - headerH() - 2 * U.panelPad - stripH - 6 - 12
+	avail = math.min(avail, Hud.modalRoom() - stripH - 6) -- REL-UI-6: never taller than the modal's own room (a taller list nests in the modal's scroll and the drag cannot reach its end)
 	local viewH = math.max(math.min(total, avail), 120)
 	scroll.Size = UDim2.fromOffset(inner, viewH)
 	scroll.CanvasSize = UDim2.fromOffset(0, total)

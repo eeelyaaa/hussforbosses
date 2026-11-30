@@ -410,8 +410,48 @@ function Kit.Text(parent: Instance?, p): TextLabel
 	end
 	l.Parent = parent
 	if parent then
-		Kit.clearUnder(l) -- M5 W5 (art review M2): no stud tile under a glyph (a no-op unless the label sits on a studded surface)
+		if p.plain and Kit.onBare(l) then
+			Kit.unplain(l, p.color) -- REL-UI-1: plain ink words in a box that lost its fill stand on the studs: white (or their colour) with the ink outline
+		end
+		Kit.clearUnder(l) -- REL-UI-1: a no-op now (no patch behind any glyph)
 	end
+	return l
+end
+
+-- REL-UI-1: true when the label's nearest drawn ground is a bare box (Kit.Bare: no fill), i.e. its words will stand on the studded surface
+-- behind it. A filled frame on the way (a button face, a chip, a picture slot) means the words keep that ground.
+function Kit.onBare(label: Instance): boolean
+	local cur = label.Parent
+	while cur and cur:IsA("GuiObject") do
+		if cur:GetAttribute("TextBare") == true then
+			return true
+		end
+		if cur.BackgroundTransparency < 0.9 or cur:FindFirstChild("Studs") then
+			return false
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
+-- REL-UI-1: turn a plain label (ink, no outline, maybe the body face) into the kit's outlined words: the heavy face (TextFit T3: no body
+-- face on studs), white for ink or any dark colour (a colour that carries meaning, such as cash green, keeps it), the ink outline.
+function Kit.unplain(l: TextLabel, color: Color3?)
+	local col = color or C.ink
+	if Kit.contrast(col, C.ink) < 4.5 then
+		col = C.white
+	end
+	l.TextColor3 = col
+	l.FontFace = Kit.fontHeavy
+	if not l:FindFirstChild("Outline") then
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Outline"
+		stroke.Color = C.ink
+		stroke.Thickness = U.textOutlinePx
+		stroke.LineJoinMode = Enum.LineJoinMode.Round
+		stroke.Parent = l
+	end
+	l:SetAttribute("Unplained", true)
 	return l
 end
 
@@ -709,7 +749,17 @@ local function inLayout(label: Instance): boolean
 	return p ~= nil and p:FindFirstChildWhichIsA("UIGridStyleLayout") ~= nil
 end
 
+-- REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"; it reverses the M6-TXT
+-- "keep patch"): no colour behind text hides the studs any more. Kit.clearUnder makes nothing: every label stands straight on the studded
+-- surface with the kit's ink outline (or, ink words on a light button face, the contrast S5 measures with the tile's darkening).
+-- Kit.studUnderText now asserts that (no patch, no self fill, outline or contrast). The old body is kept below, unreachable, so the
+-- rule can be put back by deleting the CLEAR_OFF line.
+local CLEAR_OFF = true
+Kit.CLEAR_OFF = CLEAR_OFF
 function Kit.clearUnder(label: Instance): Frame?
+	if CLEAR_OFF then
+		return nil
+	end
 	if not label or not label:IsA("TextLabel") or label:GetAttribute("NoClear") == true then
 		return nil
 	end
@@ -1330,8 +1380,89 @@ function Kit.hasImage(key: string?): boolean
 	return id ~= nil and id ~= 0
 end
 
+-- REL-UI-2 (the manager, 2026-11-30: "i captured a bumble brute and there was no picture"; the rule: only real models). Only seven portrait
+-- images were ever uploaded (Icons.portraitZ<n>T<n> for the six zone bosses and the Bag Brute); every other creature, batch A-C and Champ Roo
+-- included, drew the grey silhouette. A creature's picture is now a ViewportFrame holding a clone of its REAL model (the same template the
+-- world draws: Controllers/BossVisuals.portraitModel), facing the camera three-quarters on. The image, then the silhouette, are only the
+-- fallbacks for a model that is not on this client. The creature is p.creatureId, else read back from the portrait key.
+function Kit.creatureOfPortrait(key: string?): string?
+	if type(key) ~= "string" then
+		return nil
+	end
+	for id, k in pairs(Ids.PORTRAIT_SPECIAL or {}) do
+		if k == key then
+			return id
+		end
+	end
+	local z, t = string.match(key, "^portraitZ(%d+)T(%d+)$")
+	if z then
+		return ("z%s_t%s"):format(z, t)
+	end
+	return nil
+end
+
+local PORTRAIT_YAW, PORTRAIT_RISE, PORTRAIT_FOV, PORTRAIT_FILL = 25, 0.22, 30, 0.86 -- degrees off the face, camera rise, field of view, share of the slot
+function Kit.ModelView(parent: Instance?, creatureId: string?, p): ViewportFrame?
+	p = p or {}
+	if type(creatureId) ~= "string" then
+		return nil
+	end
+	local Controllers = script.Parent.Parent:FindFirstChild("Controllers")
+	local mod = Controllers and Controllers:FindFirstChild("BossVisuals")
+	if not mod then
+		return nil
+	end
+	local okB, BV = pcall(require, mod)
+	if not okB or type(BV) ~= "table" or type(BV.portraitModel) ~= "function" then
+		return nil
+	end
+	local okM, m = pcall(BV.portraitModel, creatureId)
+	if not okM or typeof(m) ~= "Instance" or not m:IsA("Model") then
+		return nil
+	end
+	local px = p.size or U.glyphPx
+	local vf = Instance.new("ViewportFrame")
+	vf.Name = p.name or "Pic"
+	vf.BackgroundTransparency = 1
+	vf.BorderSizePixel = 0
+	vf.Size = UDim2.fromOffset(px, px)
+	vf.Position = p.position or UDim2.new()
+	vf.AnchorPoint = p.anchor or Vector2.zero
+	vf.Ambient = C.white:Lerp(C.ink, 0.25)
+	vf.LightColor = C.white
+	vf.LightDirection = Vector3.new(-0.6, -1, -0.8)
+	vf:SetAttribute("ModelView", true)
+	vf:SetAttribute("CreatureId", creatureId)
+	m:PivotTo(CFrame.new())
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.LocalTransparencyModifier = 0
+		elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ParticleEmitter") or d:IsA("Sound") then
+			d:Destroy()
+		end
+	end
+	m.Parent = vf
+	local box, size = m:GetBoundingBox()
+	local a = math.rad(PORTRAIT_YAW)
+	local dir = Vector3.new(math.sin(a), PORTRAIT_RISE, -math.cos(a)).Unit -- the model faces its pivot's LookVector (-Z), as BossVisuals places it
+	local r = size.Magnitude / 2
+	local dist = r / math.sin(math.rad(PORTRAIT_FOV / 2)) * PORTRAIT_FILL
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = PORTRAIT_FOV
+	cam.CFrame = CFrame.lookAt(box.Position + dir * dist, box.Position)
+	cam.Parent = vf
+	vf.CurrentCamera = cam
+	vf.Parent = parent
+	return vf
+end
+
 function Kit.Portrait(parent: Instance?, key: string?, p): GuiObject
 	p = p or {}
+	local view = Kit.ModelView(parent, p.creatureId or Kit.creatureOfPortrait(key), p)
+	if view then
+		return view
+	end
 	if key and Kit.hasImage(key) then
 		return Kit.Icon(parent, key, p)
 	end
@@ -1754,8 +1885,11 @@ end
 -- White well: a lighter rectangle that holds a number, a line or a picture. W3 integration (orchestrator's call, the manager's
 -- "no flat surface"): wells carry the QUIET stud tile (lower contrast under text); p.studs = false still opts out (a proof).
 -- M5 P4: a well is a clean text well (Kit.textWell), never studded; p.studs is ignored.
+-- REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"): a well is a BARE box by
+-- default (Kit.Bare: same size and place, no fill), so every text line, row and number box stands on the studs. p.picture = true keeps the
+-- old filled well for a slot that holds a picture or an icon (a portrait, an emblem, the celebrate picture): not text.
 function Kit.Well(parent: Instance?, p): Frame
-	if p.bare then
+	if p.bare or not p.picture then
 		return Kit.Bare(parent, p)
 	end
 	p.fill = p.fill or C.white
@@ -1959,7 +2093,10 @@ function Kit.textSize(designSize: number): number
 	return floorSize(designSize)
 end
 function Kit.measure(text: string, designSize: number, width: number, body: boolean?): Vector2
-	local font = if body then Enum.Font.MontserratBold else Enum.Font.MontserratBlack
+	-- REL-UI-1: text that sat in a well in the body face now stands on the studs in the heavy face (Kit.unplain), so every measure is
+	-- the heavy face's: a box measured for body text would cut the wider heavy words. `body` is kept in the signature for the callers.
+	local _ = body
+	local font = Enum.Font.MontserratBlack
 	local slack = U.measureSlack or 0.06
 	local ok, v = pcall(function()
 		return TextService:GetTextSize(text, floorSize(designSize), font, Vector2.new(math.max(1, width * (1 - slack)), 100000))
@@ -2064,7 +2201,7 @@ function Kit.Card(parent: Instance?, p)
 	-- M6 UI-1: p.creatureId picks colour, word and portrait key by Ids.rarityOf / Ids.portraitKey (the special is teal and reads SPECIAL)
 	local fill = if p.creatureId then (Kit.rarityStyle(p.creatureId, tier)) else C.tier[tier]
 	local card = Kit.Plate(parent, { name = p.name or "Card", fill = fill, size = p.size or UDim2.fromOffset(w, h), position = p.position })
-	local well = Kit.Well(card, { name = "Portrait", fill = Kit.lighten(fill, 0.55), size = UDim2.new(1, -16, 0, U.cardPortraitH), position = UDim2.fromOffset(8, 8) })
+	local well = Kit.Well(card, { name = "Portrait", picture = true, fill = Kit.lighten(fill, 0.55), size = UDim2.new(1, -16, 0, U.cardPortraitH), position = UDim2.fromOffset(8, 8) })
 	local pic = Kit.Portrait(well, p.portrait or (p.creatureId and Ids.portraitKey(p.creatureId)), { name = "Pic", size = U.cardPortraitH - 12, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), fill = Kit.lighten(fill, 0.55) })
 	local nm = Kit.Text(card, { name = "Name", text = p.text or "", size = Tokens.type.small, position = UDim2.fromOffset(4, U.cardPortraitH + 14), sizeU = UDim2.new(1, -8, 0, 20) })
 	nm.TextTruncate = Enum.TextTruncate.AtEnd
@@ -2228,6 +2365,14 @@ function Kit.TabBar(parent: Instance?, p)
 end
 
 -- Vertical scrolling list: transparent ScrollingFrame, list layout, canvas follows the content. p: name, size, position, gap. Children go in the returned frame.
+-- REL-UI-3 (the manager, 2026-11-30: "the border elements ... are cut off on the cards. specifically left side of cards. actualy this happens on pc
+-- too"): a ScrollingFrame clips its content at its own edge, and a card's outline (a UIStroke, U.outlinePx SCREEN px, drawn outside the frame)
+-- or a button's lip below it then loses its outer pixels when the card starts at x = 0. Every scroller keeps this much room inside each edge,
+-- in design px at the live scale: the outline, plus 2.
+function Kit.edgePad(): number
+	return math.ceil(U.outlinePx / math.max(state.scale, 0.01)) + 2
+end
+
 function Kit.ScrollList(parent: Instance?, p)
 	local sf = Instance.new("ScrollingFrame")
 	sf.Name = p.name or "List"
@@ -2244,6 +2389,13 @@ function Kit.ScrollList(parent: Instance?, p)
 	l.Padding = UDim.new(0, p.gap or U.gap)
 	l.SortOrder = Enum.SortOrder.LayoutOrder
 	l.Parent = sf
+	-- REL-UI-3: the kit's edge on every side (AutomaticCanvasSize counts the padding, so the last row's outline and lip stay reachable)
+	local e = Kit.edgePad()
+	local pad = Instance.new("UIPadding")
+	pad.Name = "EdgePad"
+	pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop = UDim.new(0, e), UDim.new(0, e), UDim.new(0, e)
+	pad.PaddingBottom = UDim.new(0, e + U.lipPx)
+	pad.Parent = sf
 	sf.Parent = parent
 	return sf
 end
@@ -2766,7 +2918,7 @@ local function showCelebrate(h)
 	h.card = card
 	local picFill = p.fill or C.white
 	local reveal = p.reveal and not Kit.reduced() -- the "what is it" beat: a grey square shakes, then the picture slams in
-	local pic = Kit.Well(card, { name = "Picture", fill = if reveal then C.pipEmpty else picFill, size = UDim2.fromOffset(K.PIC, K.PIC), position = UDim2.fromOffset((K.W - K.PIC) / 2, -K.PIC_OVER) })
+	local pic = Kit.Well(card, { name = "Picture", picture = true, fill = if reveal then C.pipEmpty else picFill, size = UDim2.fromOffset(K.PIC, K.PIC), position = UDim2.fromOffset((K.W - K.PIC) / 2, -K.PIC_OVER) })
 	pic.ZIndex = 3
 	local picKey = p.icon or p.portrait
 	if picKey then
@@ -3085,6 +3237,47 @@ function Kit.studUnderText(root: Instance)
 			cur = cur.Parent
 		end
 		return false
+	end
+	if CLEAR_OFF then
+		-- REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"): the rule is turned
+		-- round. Every drawn label whose ground is a studded surface must stand STRAIGHT on it: no TextClear patch beside it, no fill of its
+		-- own, no filled frame between it and the studs (clearSurface stops at the first filled frame, so a label it reaches has none), and
+		-- it must read: the kit's ink outline (enabled, ink, >= 1 px) with words >= 4.5:1 against that ink, or, words without an outline
+		-- (ink words on a light button face), >= 4.5:1 against the face darkened by its stud tile (UiLook S5's worst pixel).
+		-- Keys kept for the callers: bare = the labels that break it ("covered" or "unreadable"), patched = the labels that pass.
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("TextLabel") and d.Text ~= "" and drawn(d) then
+				local surf, studs = clearSurface(d)
+				if surf and studs and studs.Visible then
+					out.checked += 1
+					local why = nil
+					local sib = d.Parent and d.Parent:FindFirstChild("TextClear")
+					if sib and sib:IsA("GuiObject") and sib.Visible and sib.BackgroundTransparency < 0.9 then
+						why = "a TextClear patch behind it"
+					elseif d.BackgroundTransparency < 0.9 then
+						why = "its own fill"
+					else
+						local ol = d:FindFirstChild("Outline")
+						if ol and ol:IsA("UIStroke") and ol.Enabled and ol.Thickness >= 1 and Kit.contrastless(ol.Color, C.ink) then
+							if Kit.contrast(d.TextColor3, C.ink) < 4.5 then
+								why = ("words %.1f:1 against the ink outline"):format(Kit.contrast(d.TextColor3, C.ink))
+							end
+						else
+							local worst = surf.BackgroundColor3:Lerp(C.ink, Kit.studAlpha(studs))
+							if Kit.contrast(d.TextColor3, worst) < 4.5 then
+								why = ("no outline and %.1f:1 on the studded ground"):format(Kit.contrast(d.TextColor3, worst))
+							end
+						end
+					end
+					if why then
+						table.insert(out.bare, d:GetFullName() .. " (" .. why .. ")")
+					else
+						out.patched += 1
+					end
+				end
+			end
+		end
+		return out
 	end
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") and d.Text ~= "" and d:GetAttribute("NoClear") ~= true and drawn(d) then

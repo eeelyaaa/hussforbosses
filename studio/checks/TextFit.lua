@@ -64,10 +64,40 @@ local stats = { screens = 0, labels = 0, wells = 0, bare = 0, bareLabels = 0 }
 -- offer's title, the celebrate card's number) must be bare boxes; a bare box has no fill, no outline, no tile and no inset; the words in it have
 -- the kit's ink outline and a colour with at least 4.5:1 against that outline; and no filled frame sits between a word and the studs.
 local MUST_BE_BARE = { ConfirmText = true, CardText = true, AmountWell = true, NextWell = true, MessageWell = true, NameWell = true, TitleWell = true, BigWell = true }
+-- REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"): every box that held text on a
+-- white (or other plain) fill is bare now, per screen: the boss panel's "Earns now / After" box, the offline amount, the pet descriptions and the
+-- follow strip, the shop card descriptions and the bought-cash box, the spin and starter notes, the settings rows, the bag rows and hero, the
+-- rebirth columns and not-ready line, every Upgrades row and its two notes.
+local MUST_BE_BARE_IN = {
+	Boss = { "^Earns$" }, Offline = { "^Earned$" }, Pets = { "^DescWell$", "^Strip$" }, Shop = { "^DescWell$", "^BoughtCash$" },
+	Spin = { "^Note$" }, StarterOffer = { "^Note$" }, Settings = { "^Row_" }, Bag = { "^Row$", "^BagHero$" },
+	Rebirth = { "^Column%d$", "^NotReady$" }, Upgrades = { "^Row_", "^WellHint$", "^WellReset$" },
+}
+local function modalOf(tree)
+	local cur = tree
+	while cur do
+		local m = string.match(cur.Name, "^Modal_(.+)$")
+		if m then
+			return m
+		end
+		cur = cur.Parent
+	end
+	return nil
+end
 local function bareAudit(tree)
 	local out = { notBare = {}, boxed = {}, noOutline = {}, lowContrast = {}, filledBetween = {}, bare = 0, labels = 0 }
+	local pats = MUST_BE_BARE_IN[modalOf(tree) or ""] or {}
 	for _, d in ipairs(tree:GetDescendants()) do
-		if d:IsA("GuiObject") and MUST_BE_BARE[d.Name] and d:GetAttribute("TextBare") ~= true then
+		local must = d:IsA("GuiObject") and MUST_BE_BARE[d.Name]
+		if d:IsA("GuiObject") and not must then
+			for _, pat in ipairs(pats) do
+				if string.find(d.Name, pat) then
+					must = true
+					break
+				end
+			end
+		end
+		if must and d:GetAttribute("TextBare") ~= true then
 			table.insert(out.notBare, d:GetFullName())
 		end
 		if d:GetAttribute("TextBare") == true then
@@ -76,7 +106,8 @@ local function bareAudit(tree)
 				table.insert(out.boxed, d:GetFullName())
 			end
 			for _, l in ipairs(d:GetDescendants()) do
-				if l:IsA("TextLabel") and l.Text ~= "" then
+				-- REL-UI-1: a bare row also holds buttons, chips and bars; only the words whose ground is the bare box itself are its words
+				if l:IsA("TextLabel") and l.Text ~= "" and Kit.onBare(l) then
 					out.labels += 1
 					local ol = l:FindFirstChild("Outline")
 					if not (ol and ol:IsA("UIStroke") and ol.Enabled and ol.Thickness > 0) then
@@ -119,11 +150,13 @@ local function auditTree(tag, tree, panel)
 	stats.wells += s.wells
 	check(#s.studdedWells == 0, tag .. ": T3 no text well carries a stud tile", s.studdedWells[1])
 	check(#s.stacked == 0, tag .. ": T4 one grid per surface (no stacked copies)", s.stacked[1])
-	-- T6 (M5 W5, the manager's P4): no stud tile under any glyph, titles, names, numbers and button words included (Kit.studUnderText)
+	-- T6 REL-UI-1 (the manager, 2026-11-30, reversing M5 W5's patch: "let's remove the background color from text boxes. let it be transparent"):
+	-- every glyph on a studded surface stands straight on the studs (no TextClear patch, no fill of its own, no filled frame between) and reads
+	-- (the ink outline with words 4.5:1 against it, or 4.5:1 against the stud-darkened ground). Kit.studUnderText asserts it.
 	local bareS = {}
 	for _, n in ipairs(s.underText or {}) do table.insert(bareS, n) end
 	for _, n in ipairs(s.layoutSkipped or {}) do table.insert(bareS, n .. " (list layout)") end
-	check(#bareS == 0, tag .. ": T6 no stud tile under any text glyph (" .. (s.underPatched or 0) .. " of " .. (s.underChecked or 0) .. " cleared)", bareS[1] and (bareS[1] .. " (" .. #bareS .. " bare)"))
+	check(#bareS == 0, tag .. ": T6 every glyph stands straight on the studs and reads (" .. (s.underPatched or 0) .. " of " .. (s.underChecked or 0) .. ")", bareS[1] and (bareS[1] .. " (" .. #bareS .. " failing)"))
 	check(#s.flat == 0, tag .. ": T4 no flat surface (" .. s.studded .. " studded, " .. s.wells .. " text wells)", s.flat[1])
 	if panel then
 		local root = Hud.root()

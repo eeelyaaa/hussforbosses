@@ -31,7 +31,7 @@ Audio.STEP_SLOW_TIER = 4 -- tier 4+ bosses step at x0.92
 Audio.STEP_SLOW = 0.92
 
 -- ---------------------------------------------------------------------------------------------- the rules the map gives
-Audio.STEP_RANGE = 70 -- a roaming step is heard within this of the camera, studs
+Audio.STEP_RANGE = 70 -- RETIRED (REL-AUDIO-1: bosses make no walk sound; nothing reads the STEP_* rows any more)
 Audio.TITAN_STEP_RANGE = 110
 Audio.STEP_PER_BOSS_S = 0.25
 Audio.OTHERS_GAIN = 0.45 -- a hit or attack of a fight that is not the player's: x this (the map's 0.20 / 0.45)
@@ -92,7 +92,7 @@ Audio.TIER_A = {
 	"perfect_sting", "hit_small", "hit_medium", "hit_large", "heart_lost", "fight_start", "fight_lost", "boss_defeat", "pop_lift", "hazard_hit",
 	"upgrade_buy", "cash_collect", "cash_tick", "cash_big", "ui_press", "ui_open", "ui_close", "ui_refuse", "pet_equip",
 	"brick_thump", "carry_step", "titan_arrive", "rush_start", "announce",
-	"voice_z1", "windup_b1", "impact_b1", "step_b1", "bed_hub", "music",
+	"voice_z1", "windup_b1", "impact_b1", "bed_hub", "music", -- REL-AUDIO-1: step_b1 left tier A (boss walk sounds removed)
 }
 
 -- A key with no wired id falls back as the upload list says (same family only). value = { key, speed multiplier }.

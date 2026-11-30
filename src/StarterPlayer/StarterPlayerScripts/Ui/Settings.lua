@@ -75,7 +75,7 @@ local function schedule()
 end
 
 local function slider(body: Frame, y: number, h: number, key: string, iconKey: string, label: string)
-	local r = Kit.Plate(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+	local r = Kit.Bare(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	r.ZIndex = 3
 	local icon = Kit.Icon(r, iconKey, { size = 36, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.plateBlue })
 	icon.ZIndex = 4
@@ -184,7 +184,7 @@ Settings._applyFeel = applyFeel
 
 -- A toggle row: quiet-studded white well, the label, an ON / OFF stud button on the right (green ON, white OFF with ink text).
 local function toggleRow(body: Frame, y: number, h: number, key: string, label: string)
-	local r = Kit.Plate(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+	local r = Kit.Bare(body, { name = "Row_" .. key, fill = C.white, size = UDim2.new(1, 0, 0, h), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	r.ZIndex = 3
 	local t = Kit.Text(r, { name = "Label", text = label, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(14, 0), sizeU = UDim2.new(1, -150, 1, 0) })
 	t.ZIndex = 4

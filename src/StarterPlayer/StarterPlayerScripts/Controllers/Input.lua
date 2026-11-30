@@ -15,13 +15,13 @@
 --                           InputEnded, wherever the finger went (pattern touch-holds-end-on-the-touch-and-claim-it)
 --   Input.BINDINGS          the table above as data; Input.route(keyCode, inputType) -> action? for the check
 -- Every handler gets (source: string, t: number, rawId: string?) where t = os.clock() at the input, taken before anything else.
--- Only the M1 rows are bound here; the rest come with their systems.
+-- Only the M1 rows are bound here, plus sell and drop (REL-CARRY-2); the rest come with their systems.
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TestHooks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TestHooks"))
 
-export type Action = "punch" | "interact" | "run"
+export type Action = "punch" | "interact" | "run" | "sell" | "drop"
 export type Kind = "keyboard" | "gamepad" | "touch"
 
 local Input = {}
@@ -44,9 +44,23 @@ Input.BINDINGS = {
 		gamepad = { Enum.KeyCode.ButtonB },
 		touch = { "RunButton" },
 	},
+	-- REL-CARRY-2: docs/controls.md "Sell the carried boss" says D-pad down; nothing fired "sell" for it (Controllers/Base only read
+	-- D-pad down when Input.on was missing), so it is bound here. Keyboard: the Sell tile (click), as the doc says.
+	sell = {
+		keyboard = {},
+		gamepad = { Enum.KeyCode.DPadDown },
+		touch = { "Tile_sell" },
+	},
+	-- REL-CARRY-2 (the manager, 2026-11-30): DROP the carried boss. G and gamepad Y were free (docs/controls.md); the action only
+	-- opens the hold-to-drop card (Ui/DropConfirm), which the server still checks.
+	drop = {
+		keyboard = { Enum.KeyCode.G },
+		gamepad = { Enum.KeyCode.ButtonY },
+		touch = { "Tile_drop" },
+	},
 }
 
-local listeners: { [string]: { (string, number, string?) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {}, punchUp = {} }
+local listeners: { [string]: { (string, number, string?) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {}, punchUp = {}, sell = {}, drop = {} }
 
 local function add(list: { any }, fn: any): () -> ()
 	table.insert(list, fn)

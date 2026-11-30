@@ -418,6 +418,35 @@ local function makeModel(creatureId: string, maxHeight: number?, extra: number?,
 	return m
 end
 
+-- REL-UI-2 (the manager, 2026-11-30: "i captured a bumble brute and there was no picture"): a clone of the creature's REAL model for a
+-- picture (Kit.Portrait / Kit.ModelView puts it in a ViewportFrame). The same template the world draws (a stand-in id draws its base's
+-- model, as in the world); taken from the tagged Persistent world boss on first use, so it works before init() and in edit-mode checks.
+-- Not parented, not in HFB_ClientFx, nothing animates it. nil when this client has no model for the id.
+function V.portraitModel(creatureId: string): Model?
+	if type(creatureId) ~= "string" then
+		return nil
+	end
+	local row = Skin.creature(creatureId)
+	local baseId = if row then row.baseId else creatureId
+	local t = templates[baseId]
+	if not t then
+		local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
+		for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
+			if m:IsA("Model") and m:GetAttribute("CreatureId") == baseId and not (fx and m:IsDescendantOf(fx)) then
+				capture(m)
+				break
+			end
+		end
+		t = templates[baseId] or templateFor(creatureId)
+	end
+	if not t then
+		return nil
+	end
+	local m = t:Clone()
+	m:SetAttribute("CreatureId", creatureId)
+	return m
+end
+
 function V.make(creatureId: string, maxHeight: number?): Model?
 	return makeModel(creatureId, maxHeight, nil)
 end

@@ -40,7 +40,7 @@ local function build(body: Frame)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	local bigH = Kit.textSize(Config.UiFun.TYPE.hero) + 8
 	local wellH = math.max(110, 58 + bigH + 8)
-	local well = Kit.Plate(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, wellH), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Bare(body, { name = "Earned", fill = C.white, size = UDim2.new(1, 0, 0, wellH), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 3
 	local icon = Kit.Icon(well, "cash", { size = 64, position = UDim2.new(0, 14, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.cashGreen })
 	icon.ZIndex = 4

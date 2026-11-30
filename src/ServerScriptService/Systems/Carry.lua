@@ -17,8 +17,14 @@
 --
 -- States (server's, per player): none -> carrying -> dropped (fight only; Hazards calls Carry.drop) -> carrying
 -- (Carry.Grab, or walking into it, inside GRAB_S) or none (grace over) ; carrying -> placed (Base calls Carry.take).
--- The session's runtime key `carry` = { uid, creatureId, origin, spot } while carrying or dropped (Fight refuses
--- 'carrying'; Income stops a carried spot boss's pad).
+-- The session's runtime key `carry` = { uid, creatureId, origin, spot, state } while carrying or dropped (Fight refuses
+-- 'carrying' only while state is "carrying"; Income stops a carried spot boss's pad).
+-- TEAM CALL REL-CARRY-1 (the manager, 2026-11-30: "if you beat a boss, drop it from the obstacles on the map, then fight a
+-- different boss, it doesn't let you get it"): a dropped boss no longer blocks a fight. Starting a fight while your dropped
+-- boss lies on the ground clears it (Carry.lose "fight": it is gone, as when its timer runs out), so the win's boss goes on
+-- the head. One carried-or-dropped boss per player, always; nothing is duplicated (the old uid is never placed) and nothing
+-- is granted without a win. A grab is refused while a fight runs.
+-- REL-CARRY-2: Carry.discard (Base.tryDrop, the DROP button) ends a carry with nothing paid for the boss.
 --
 -- Speed (M3-FC-1): walking = Boosts walk, carrying = Boosts.carrySpeed (walk x carryShare; pet_zoom is the Fast Carry
 -- pass), never yields, put
@@ -26,7 +32,7 @@
 -- speed x dt x STEP_MULT + STEP_PAD is a teleport; more than speed x WINDOW_MULT + WINDOW_PAD over any WINDOW_S
 -- window is over-speed. Either pulls the carrier back to its last good position (TEAM CALL M2-11-4).
 --
--- c2s: Carry.Grab { uid }. s2c: Carry.State (owner).
+-- c2s: Carry.Grab { uid }; Carry.Drop { sure } (handled by Systems/Base, REL-CARRY-2). s2c: Carry.State (owner).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -227,7 +233,8 @@ local function set(player: Player, state: string, c: CarryT?, why: string?)
 	if state == "carrying" or state == "dropped" then
 		local cc = c :: CarryT
 		carries[player] = cc
-		Session.set(player, "carry", { uid = cc.uid, creatureId = cc.creatureId, origin = cc.origin, spot = cc.spot })
+		-- REL-CARRY-1: the state rides along so Fight can tell a dropped boss (no block) from a carried one
+		Session.set(player, "carry", { uid = cc.uid, creatureId = cc.creatureId, origin = cc.origin, spot = cc.spot, state = cc.state })
 	else
 		carries[player] = nil
 		if Session.get(player) then
@@ -332,6 +339,18 @@ function Carry.lose(player: Player, why: string)
 	end
 end
 
+-- REL-CARRY-2: Systems/Base (Base.tryDrop) threw the carried boss away; the profile write (crate or spot boss removed) is
+-- Base's, done before this. Ends the carry with no put-back and nothing paid. Returns the carry or nil.
+function Carry.discard(player: Player): CarryT?
+	local c = carries[player]
+	if not c or c.state ~= "carrying" then
+		return nil
+	end
+	logEvent({ kind = "discarded", userId = player.UserId, origin = c.origin, uid = c.uid })
+	set(player, "none", c, "discard")
+	return c
+end
+
 -- Systems/Base: the carried boss leaves the head for a spot, or is sold. Returns the carry or nil.
 function Carry.take(player: Player): CarryT?
 	local c = carries[player]
@@ -357,6 +376,11 @@ function Carry.tryGrab(player: Player, uid: any): string?
 	if c.uid ~= uid then
 		refused("uid")
 		return "uid"
+	end
+	if Fight.get(player) ~= nil then
+		-- REL-CARRY-1: never mid-fight (a fight start clears the drop; this guards the gap)
+		refused("fight")
+		return "fight"
 	end
 	if Zones.now() > (c.graceEnds :: number) then
 		refused("late")
@@ -484,6 +508,15 @@ function Carry.start()
 	Fight.onEnd(function(player, f, state)
 		if state == "win" and player.Parent == Players then
 			Carry.begin(player, f.creatureId, { variant = (f :: any).variant }) -- M4-F10-1: a Titan win carries 'titan'
+		end
+	end)
+	-- REL-CARRY-1: a fight that starts while the player's boss lies dropped clears it (before, Fight refused the start
+	-- 'carrying' for the whole grab window and Carry.begin would have refused the win 'busy'). Fight calls this through
+	-- task.spawn inside the start; it does not yield, so it runs before any Heartbeat could walk the player into the drop.
+	Fight.onStart(function(player, _f)
+		local c = carries[player]
+		if c and c.state == "dropped" then
+			Carry.lose(player, "fight")
 		end
 	end)
 

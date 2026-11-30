@@ -142,7 +142,7 @@ else
 					check(stText ~= nil and stText.Text == S.benefit[id] and S.benefit[id] ~= "" and math.abs(sticker.Rotation) <= 8, tag .. ": " .. id .. " benefit in plain words, on a tilted sticker", stText and stText.Text)
 					check(c.Portrait.Position.Y.Offset == -Config.UiScreens.PETS.PIC_OVER and c.Portrait.Size.X.Offset == Config.UiScreens.PETS.PIC and c.Portrait:FindFirstChild("Shelf") ~= nil, tag .. ": " .. id .. " the picture is 128, 10 px over the card's top, on a shelf")
 					check(c:FindFirstChild("Portrait") ~= nil and c.Portrait:GetAttribute("TextWell") == true, tag .. ": " .. id .. " has its portrait slot, a clean well (M5 P4)")
-					check(c:FindFirstChild("DescWell") ~= nil and c.DescWell:FindFirstChild("Studs") == nil and c.DescWell:GetAttribute("TextWell") == true, tag .. ": " .. id .. " one-line well is a clean text well (M5 P4)")
+					check(c:FindFirstChild("DescWell") ~= nil and c.DescWell:FindFirstChild("Studs") == nil and c.DescWell:GetAttribute("TextBare") == true and c.DescWell.BackgroundTransparency == 1, tag .. ": " .. id .. " one-line description is a bare box (REL-UI-1: no fill)")
 					if Skin.Icons[id] == 0 then
 						check(c.Portrait:FindFirstChild("PortraitName") ~= nil, tag .. ": " .. id .. " (icon id 0) draws the well with its name")
 					end
@@ -172,7 +172,7 @@ else
 				end
 			end
 			check(cards == 7, tag .. ": 7 cards", tostring(cards))
-			check(frame:FindFirstChild("Strip", true) ~= nil and frame:FindFirstChild("Strip", true):GetAttribute("TextWell") == true, tag .. ": the follow strip is a clean text well (M5 P4)")
+			check(frame:FindFirstChild("Strip", true) ~= nil and frame:FindFirstChild("Strip", true):GetAttribute("TextBare") == true, tag .. ": the follow strip is a bare box (REL-UI-1: no fill)")
 			check(frame:FindFirstChild("Count", true).Text == Hud.fill(S.following, { n = 1, max = Config.Pets.FOLLOW_MAX }), tag .. ": the strip counts the followers")
 			Pets.close()
 			check(frameOf() == nil, tag .. ": closes")

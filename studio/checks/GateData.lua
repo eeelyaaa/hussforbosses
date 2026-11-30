@@ -147,6 +147,10 @@ GATE_DATA = {
 		{ est = 10, id = "Analytics/b", module = "Analytics", arg = { phase = "b" } },
 		{ est = 120, fresh = true, id = "E2EG3/all", module = "E2EG3", arg = {} }, -- G3 step 3: the loop after the tutorial with the fun layer + analytics
 		{ est = 150, fresh = true, id = "E2EG5/all", module = "E2EG5", arg = {} }, -- M5 G5 step 3: heart, newcomer frog fight on the clock, tap-only time loss, hazards 1-3 carry, first rush, FightEnd results
+		-- release fixes (scripter-relfix, 2026-11-30; verification/release-carry-fixes.md): REL-CARRY-1 rows R1-R7, REL-CARRY-2 rows D1-D9
+		{ est = 35, fresh = true, id = "RelCarry/a", module = "RelCarry", arg = { phase = "a" } },
+		{ est = 40, fresh = true, id = "RelCarry/b", module = "RelCarry", arg = { phase = "b" } },
+		{ est = 35, fresh = true, id = "RelCarry/c", module = "RelCarry", arg = { phase = "c" } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

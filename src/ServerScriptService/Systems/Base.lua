@@ -546,6 +546,58 @@ function Base.trySell(player: Player): string?
 	return result(player, "sell", nil, nil, value)
 end
 
+-- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss that you fought /hussed and are carrying back.
+-- to get rid of it."): the DROP button / G / gamepad Y, after the hold-to-drop confirm (Ui/DropConfirm). The carried boss is
+-- thrown away for nothing, anywhere (outside the base too). Rules: a live profile; sure == true (the confirm's hold sends it);
+-- carrying (not dropped); no fight running. A fight boss is simply gone; a crate boss leaves the crate and a picked-up spot boss
+-- leaves `bosses` in ONE mutate (TEAM CALL REL-CARRY-3: that spot's pad cash is paid out, as any pad collect; no sale value).
+-- Only the caller's own carry is read or changed. Reasons (Base.stats.refused): confirm, notCarrying, fight, state.
+local FightSys = require(script.Parent.Fight) -- (Carry already requires Fight; Fight requires neither Carry nor Base)
+Base.drops = 0
+function Base.tryDrop(player: Player, sure: any): string?
+	local p = Session.get(player)
+	if not p then
+		return result(player, "drop", "state")
+	end
+	if sure ~= true then
+		return result(player, "drop", "confirm")
+	end
+	local c = Carry.get(player)
+	if not c or c.state ~= "carrying" then
+		return result(player, "drop", "notCarrying")
+	end
+	if FightSys.get(player) ~= nil then
+		return result(player, "drop", "fight")
+	end
+	local cc = table.clone(c)
+	local collected = {}
+	if cc.origin == "crate" or cc.origin == "spot" then
+		local now = Zones.now()
+		local mult = Income.mult(player, p)
+		if not Session.mutate(player, function(q)
+			Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
+			if cc.origin == "crate" then
+				local _, k = byUid(q.crate, cc.uid)
+				assert(k, "crate boss missing")
+				table.remove(q.crate, k)
+			else
+				local qb, k = byUid(q.bosses, cc.uid)
+				assert(qb and k, "picked-up boss missing")
+				takePad(q, qb, now, mult, collected)
+				table.remove(q.bosses, k)
+			end
+		end) then
+			return result(player, "drop", "state")
+		end
+	end
+	Carry.discard(player)
+	sendCollected(player, collected)
+	Base.drops += 1
+	local zone, tier = Ids.parseCreature(cc.creatureId)
+	Analytics.custom(player, "BossDropped", tier or 0, { origin = cc.origin, zone = tostring(zone or 0) }) -- REL-CARRY-2
+	return result(player, "drop", nil)
+end
+
 -- M6 N12: a placed boss whose sale needs the strong confirm (requirements/m6-design.md section 4): bought, a Titan, the day-7
 -- special (Ids.SPECIAL, once it exists), level >= Config.Base.SELL_PRECIOUS_LEVEL, the top earner among the placed bosses (ties
 -- count), or the last boss on the base. Pure (the client's panel asks the same question from Base.State).
@@ -732,6 +784,9 @@ function Base.start()
 	end)
 	Net.onServerEvent("Base", "TakeCrate", function(player, payload)
 		Base.tryTakeCrate(player, payload.uid)
+	end)
+	Net.onServerEvent("Carry", "Drop", function(player, payload)
+		Base.tryDrop(player, payload.sure) -- REL-CARRY-2
 	end)
 
 	-- Any change to a player's bosses, crate, rebirths (spot count) or carry re-sends their plot.

@@ -247,6 +247,7 @@ local function phaseB()
 	local fb0 = Fight.stats.refused.bad or 0
 	local cb0 = Carry.stats.refused.bad or 0
 	local bb0 = Base.stats.refused.bad or 0
+	local bc0, carry0 = Base.stats.refused.confirm or 0, L.carryState(ctx) -- REL-CARRY-2
 	local keys0 = {}
 	for k in pairs(L.TestHooks.reports) do keys0[k] = true end
 	local errs0 = #ctx.errs
@@ -267,6 +268,7 @@ local function phaseB()
 	L.check(ctx, "malformed Punch.Report payloads reach no punch (the retiring remote ignores every payload, M3-03)", Punch.stats.reportDropped > rd0, Punch.stats.reportDropped - rd0)
 	L.check(ctx, "malformed Fight.Start padIds refused 'bad'", (Fight.stats.refused.bad or 0) > fb0, (Fight.stats.refused.bad or 0) - fb0)
 	L.check(ctx, "malformed Carry.Grab uids refused 'bad'", (Carry.stats.refused.bad or 0) > cb0, (Carry.stats.refused.bad or 0) - cb0)
+	L.check(ctx, "REL-CARRY-2: malformed Carry.Drop payloads refused 'confirm' (or not a table), the carry unchanged", (Base.stats.refused.confirm or 0) > bc0 and L.carryState(ctx) == carry0, ((Base.stats.refused.confirm or 0) - bc0) .. " " .. L.carryState(ctx))
 	L.check(ctx, "malformed Base.Place spotIndexes refused 'bad'", (Base.stats.refused.bad or 0) > bb0, (Base.stats.refused.bad or 0) - bb0)
 	local newKeys = {}
 	for k in pairs(L.TestHooks.reports) do if not keys0[k] and k ~= "probe" and k ~= "ring" and k ~= "beats" and k ~= "carry" and k ~= "base" and k ~= "log" and k ~= "input" and k ~= "ignored" and k ~= "refused" and k ~= "audio" then table.insert(newKeys, k) end end
@@ -288,6 +290,11 @@ local function phaseB()
 		local lim = Config.Punch.RATE[key]
 		local got = (L.TestHooks.reports._dropped[key] or 0) - (drop0[key] or 0)
 		L.check(ctx, ("rate limit %s: 10 in one frame -> %d dropped (limit %d/s)"):format(key, 10 - lim, lim), got == 10 - lim, got)
+	end
+	do -- REL-CARRY-2: Carry.Drop's own limit (Shared/Net rate 1); the burst sends { sure = false }, so even the passed one changes nothing
+		local lim = L.Net.rateFor("Carry", "Drop")
+		local got = (L.TestHooks.reports._dropped["Carry.Drop"] or 0) - (drop0["Carry.Drop"] or 0)
+		L.check(ctx, ("rate limit Carry.Drop: 10 in one frame -> %d dropped (limit %d/s)"):format(10 - lim, lim), got == 10 - lim, got)
 	end
 	L.check(ctx, "rate bursts: no state changed", L.snap(ctx) == before, L.snap(ctx))
 	clearCarry()

@@ -75,7 +75,7 @@ Analytics.ECONOMY = {
 -- name dropped to reach 26.)
 Analytics.PAD_COLLECT_EVERY_S = 60
 
--- 9.4 Custom events (LogCustomEvent; 9 names of 100). fields: up to 3, in CustomField01..03 order; values are strings
+-- 9.4 Custom events (LogCustomEvent; 10 names of 100; REL-CARRY-2 added BossDropped). fields: up to 3, in CustomField01..03 order; values are strings
 -- from fixed lists (8,000 combinations, then "Other").
 Analytics.CUSTOM = {
 	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run|time (W5-FIX-A); counterRate none|some|all
@@ -87,6 +87,7 @@ Analytics.CUSTOM = {
 	ReturnedNextDay = { value = "days", fields = { "rebirthBucket" } }, -- 1, 2, 3+ (capped 7)
 	SessionEnd = { value = "minutes", fields = { "phase", "highestZone", "rebirthBucket" } }, -- phase: a tutorial step id or "loop"
 	ReferralCredited = { value = "1", fields = { "where" } }, -- sameServer | inbox
+	BossDropped = { value = "tier", fields = { "origin", "zone" } }, -- REL-CARRY-2: the DROP button threw a carried boss away; origin fight|crate|spot
 }
 Analytics.FIELD_KEYS = { "CustomField01", "CustomField02", "CustomField03" } -- Enum.AnalyticsCustomFieldKeys names
 

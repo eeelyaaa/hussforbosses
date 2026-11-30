@@ -201,11 +201,12 @@ local function runOne(v)
 	end
 	-- M5 P4: a quiet plate is a clean text well (no studs under text) with its 1 px inner edge; a well is too; one grid per surface
 	check(p.quiet:FindFirstChild("Studs") == nil and p.quiet:GetAttribute("TextWell") == true and p.quiet:FindFirstChild("Inset") ~= nil, tag .. "quiet plate is a clean text well with an inner edge")
-	check(p.well:FindFirstChild("Studs") == nil and p.well:GetAttribute("TextWell") == true, tag .. "well is a clean text well")
+	-- REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"): a well is a bare box now
+	check(p.well:FindFirstChild("Studs") == nil and p.well:GetAttribute("TextBare") == true and p.well.BackgroundTransparency == 1 and p.well:FindFirstChildWhichIsA("UIStroke") == nil, tag .. "well is a bare box (no fill, outline or tile: REL-UI-1)")
 	check(p.panel:FindFirstChild("Studs2") == nil, tag .. "one stud grid per surface (no stacked copy)")
 
 	-- components from the skin table (no literals): fills equal the tokens
-	check(p.panel.BackgroundColor3 == C.panelGrey and p.well.BackgroundColor3 == C.white and p.tag.BackgroundColor3 == C.shopGold, tag .. "panel, well, tag read their token colours")
+	check(p.panel.BackgroundColor3 == C.panelGrey and p.tag.BackgroundColor3 == C.shopGold, tag .. "panel and tag read their token colours (the well has none: REL-UI-1)")
 	for t = 1, 6 do
 		check(p.chips[t].BackgroundColor3 == C.tier[t], tag .. "chip tier " .. t .. " is the tier colour")
 		check(math.abs(p.chips[t].AbsoluteSize.Y - U.tierChipH * s) < 1, tag .. "chip tier " .. t .. " is 22 design px tall", ("%.1f"):format(p.chips[t].AbsoluteSize.Y))
@@ -290,7 +291,7 @@ local function runOne(v)
 		check(p.rarity[t].BackgroundColor3 == C.tier[t] and p.rarity[t]:FindFirstChildWhichIsA("TextLabel").Text == string.upper(N.tiers[t]), tag .. "rarity tag " .. t .. " colour and word")
 	end
 	check(math.abs(p.header.AbsoluteSize.Y - U.header * s) < 1.5, tag .. "header is 44 design px tall")
-	check(p.listRow.Size.Y.Offset == U.rowH and p.listRow.BackgroundColor3 == C.white, tag .. "list row is a white well, rowH tall")
+	check(p.listRow.Size.Y.Offset == U.rowH and p.listRow:GetAttribute("TextBare") == true and p.listRow.BackgroundTransparency == 1, tag .. "list row is a bare box (REL-UI-1), rowH tall")
 	check(math.abs(p.bar.frame.AbsoluteSize.Y - U.progressH * s) < 1.5 and p.bar.bar.BackgroundColor3 == C.plateBlue, tag .. "progress bar: 16 design px, plate blue fill")
 	check(p.badge.BackgroundColor3 == C.hussRed and p.badge.AbsoluteSize.X >= U.badgeMinPx * s - 1, tag .. "badge: Huss red, at least 20 design px")
 	check(p.slot.holder.AbsoluteSize.X >= U.iconBtnCellW * s - 1 and p.slot.button.root.AbsoluteSize.X >= U.iconBtnPx * s - 1, tag .. "icon slot: cell and face sizes from the tokens")

@@ -484,7 +484,7 @@ end
 -- the list's inner width in design px (the modal's width less its padding and the scroll bar's gap)
 local function listW(): number
 	local w = (modal and modal.params.width) or 600
-	return w - 2 * U.panelPad - 12
+	return w - 2 * U.panelPad - 12 - 2 * Kit.edgePad() -- REL-UI-3: less the scroll list's edge on both sides
 end
 
 local function buildRow(list: Instance, track: string, index: number, accentName: string)
@@ -614,11 +614,10 @@ local function build(body: Frame, m)
 	local list = Kit.ScrollList(body, { name = "List", gap = ROW_GAP })
 	list.ZIndex = 3
 	list.ScrollBarThickness = 8
-	local pad = Instance.new("UIPadding")
-	pad.PaddingRight = UDim.new(0, 12) -- the scroll bar never sits over a price button
-	pad.Parent = list
+	local pad = list:FindFirstChild("EdgePad") -- REL-UI-3: Kit.ScrollList's edge padding (the outline's room); the right side also keeps the bar's 12
+	pad.PaddingRight = UDim.new(0, 12 + Kit.edgePad()) -- the scroll bar never sits over a price button
 	local _, hintH = note(list, "WellHint", N.ui.upgrades.hint, 0)
-	local total = hintH + ROW_GAP
+	local total = hintH + ROW_GAP + 2 * Kit.edgePad() + U.lipPx -- REL-UI-3: the list's edge padding (top, bottom + lip) is part of its height
 	local firstFace = nil
 	local n = 0
 	local staggered = {}
@@ -855,7 +854,7 @@ function Upgrades._texts(track: string, l: number): (string, string, string)
 end
 
 function Upgrades.build()
-	modal = Hud.modal("Upgrades", { title = N.ui.upgrades.title, width = SCR.WIDTH })
+	modal = Hud.modal("Upgrades", { title = N.ui.upgrades.title, width = SCR.WIDTH, cash = true }) -- REL-UI-4: the cash plate left of the X
 	modal.onClose(function()
 		if S.hero then
 			S.hero.release() -- the modal's pulse goes with it (the Huss button's ring takes over)

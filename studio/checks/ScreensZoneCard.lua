@@ -22,7 +22,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   S8 never over a fight: nothing shows
 --   S9 one zone at a time: a second zone replaces both pieces (one strip, one panel)
 --   S10 the walk: in (strip), out (nothing sent), in again inside the debounce (ignored), in later (strip)
---   S11 every zone with RARE RUSH and TITAN: no string cut, surfaces studded, no stud under a glyph, no text under the floor (strip and panel)
+--   S11 every zone with RARE RUSH and TITAN: no string cut, surfaces studded, every glyph straight on the studs and readable (REL-UI-1: no patch),
+--       no text under the floor (strip and panel)
 --   S12 garbage payloads raise nothing
 --   S13 (once, real time, holds shortened at runtime) the strip leaves after its hold, the panel a little later, then nothing is left
 local StarterGui = game:GetService("StarterGui")
@@ -316,7 +317,7 @@ local ok, err = pcall(function()
 						check(#cut.cut == 0, tag .. ": S11" .. what .. " " .. f.Name .. " no string cut", cut.cut[1] and (cut.cut[1].name .. " '" .. tostring(cut.cut[1].text) .. "'"))
 						local st = Kit.studAudit(f, true)
 						check(#st.flat == 0, tag .. ": S11" .. what .. " " .. f.Name .. " surfaces studded", st.flat[1])
-						check(#(st.underText or {}) + #(st.layoutSkipped or {}) == 0, tag .. ": S11" .. what .. " " .. f.Name .. " no stud under a glyph", (st.underText or {})[1] or (st.layoutSkipped or {})[1])
+						check(#(st.underText or {}) + #(st.layoutSkipped or {}) == 0, tag .. ": S11" .. what .. " " .. f.Name .. " every glyph straight on the studs and readable (REL-UI-1)", (st.underText or {})[1] or (st.layoutSkipped or {})[1])
 						local au = Kit.audit(f)
 						check(#au.smallText == 0, tag .. ": S11" .. what .. " " .. f.Name .. " no text under the floor", au.smallText[1] and au.smallText[1].name)
 					end

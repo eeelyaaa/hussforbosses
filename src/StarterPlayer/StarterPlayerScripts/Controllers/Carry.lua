@@ -398,7 +398,7 @@ end
 
 -- What Base's Sell and Swap need (and the check reads): the server's last Carry.State.
 function Carry.info()
-	return { state = S.name, uid = S.uid, creatureId = S.creatureId, level = S.level, bought = S.bought, origin = S.origin, speed = S.speed }
+	return { state = S.name, uid = S.uid, creatureId = S.creatureId, level = S.level, bought = S.bought, origin = S.origin, speed = S.speed, variant = S.variant } -- REL-CARRY-2: variant for the DROP card
 end
 
 function Carry.snapshot()

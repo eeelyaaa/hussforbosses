@@ -54,13 +54,13 @@ local SIDE_PAD = 16 -- design px from the left edge (plus the top bar's own left
 local HUSS_FROM_BOTTOM = 142
 local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = U.jumpPx, U.jumpMarginPx, U.jumpGapPx -- the kit draws the jump button 80 px across, 22 px from the right edge
 
-Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", event = "event" }
-local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash" } -- pets: the dedicated outlined Pets icon (Icons.pets, M5 look review M3; the pale pet_cash portrait read weakly on the white tile)
+Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", drop = "drop", event = "event" }
+local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash", drop = "hazard" } -- pets: the dedicated outlined Pets icon (Icons.pets, M5 look review M3; the pale pet_cash portrait read weakly on the white tile)
 -- M3 look review F1 (art-director, 2026-11-28): the kit's slots are WHITE stud buttons; the icon carries the colour. Pink is a rarity
 -- tier colour and orange means warning or can't-undo (both on the style guide's Never list for buttons), plate blue is for headers and
 -- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
 -- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
-local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen" }
+local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen", drop = "white" }
 local function slotColour(name: string?): Color3
 	if name == "tierMythic" then
 		return C.tier[6]
@@ -84,7 +84,7 @@ local conn, insetConn, sizeConn = nil, nil, nil
 local layer, tilesRow = nil, nil
 -- M6 UI-0 (N4, the manager: "two columns, one on the left, one on the right, up and down instead of rows"): the slots form TWO vertical
 -- columns. `Tiles` (left edge, under the counters) and `TilesR` (right edge, above the jump button); `TilesS` is the Sell slot, a one-cell
--- column just left of TilesR (it shows only while carrying). Tutorial targets are found by name (Tile_<slot>, searched recursively).
+-- column just left of TilesR (it shows only while carrying; REL-CARRY-2: DROP shares it, a one-cell-tall row: SELL then DROP to its left). Tutorial targets are found by name (Tile_<slot>, searched recursively).
 local tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
 local saveChip, saveConn, notSaving, saveGen = nil, nil, false, 0 -- M6 UI-1 (save-fix A2): the "NOT SAVING" chip under the counters, shown while Profile.Changed says saving = false
 -- M6 UI-1 (contract s3, ContractM6 C10): one source. These are Config.UiScreens.HUD_COLUMNS, no longer Hud's own locals.
@@ -225,7 +225,19 @@ function placeNow()
 		-- trimmed where that is what keeps it off the Huss holder (640 x 300: 3 px).
 		local sx1 = rx - (if nRight > 0 then colW else 0) - SELL_GAP
 		tilesRowS.Position = UDim2.fromOffset(sx1, ry)
-		local touches = tiles.sell ~= nil and sx1 > hussL and (sx1 - natCell) < hussR and ry + cellH > hussTop - 1
+		-- REL-CARRY-2: the row holds SELL and DROP side by side (one cell tall: each wraps to a new cell toward the centre, so
+		-- DROP sits left of SELL, or in SELL's place when SELL is hidden outside the base); the trim test spans the whole row
+		if gridS.FillDirectionMaxCells ~= 1 then
+			gridS.FillDirectionMaxCells = 1
+		end
+		local nS = 0
+		for name, t in pairs(tiles) do
+			if SIDE[name] == "S" and t.wanted and t.holder.Parent == tilesRowS then
+				nS += 1
+			end
+		end
+		local rowW = math.max(1, nS) * natCell + math.max(0, nS - 1) * COL_PAD
+		local touches = nS > 0 and sx1 > hussL and (sx1 - rowW) < hussR and ry + cellH > hussTop - 1
 		-- the grid forces its cell size on a child, so the trim is the Sell column's cell height
 		local sh = if touches then cellH - 8 else cellH
 		if gridS.CellSize.Y.Offset ~= sh then
@@ -284,6 +296,11 @@ function Hud.modalRoom(): number
 	return math.max(160, h - ins.top - ins.bottom - 2 * (U.modalMarginPx or 8)) - math.max(U.header, Kit.minDesign(U.touchMin) + 8) - 2 * U.panelPad
 end
 
+-- REL-UI-5: the close button's gap to the header's edges (design px) and the button outline in design px (UIStroke is screen px)
+function Hud.closeGap(): (number, number)
+	return (U.closeGapPx or U.gap / 2), U.outlinePx / math.max(Kit.scale(), 0.01)
+end
+
 function Hud.modal(name: string, p)
 	local m = { name = name, params = p, callbacks = {}, builder = nil, opened = false, queued = false }
 	local function header(): number
@@ -316,7 +333,26 @@ function Hud.modal(name: string, p)
 		end
 		local hh = header()
 		m.header.Size = UDim2.new(1, 0, 0, hh)
-		m.xbtn.root.Size = UDim2.fromOffset(hh - 8, hh - 8)
+		-- REL-UI-5 (the manager, 2026-11-30: "the x buttons on mobile to close UI's are not have a gap on the bottom cleanly"): the X was
+		-- hh - 8 tall and centred, so its lip (U.lipPx below the face) and outline ran 1 px past the header's bottom edge. The face is now
+		-- sized so the face's outline, the face, the lip and the lip's outline sit inside the header with the kit's small gap (half U.gap)
+		-- above and below, and the same gap to the right edge. Outlines are screen px, so they count / scale in design px.
+		local g, o = Hud.closeGap()
+		local xs = math.max(16, math.floor(hh - 2 * g - 2 * o - U.lipPx))
+		m.xbtn.root.Size = UDim2.fromOffset(xs, xs)
+		m.xbtn.root.AnchorPoint = Vector2.new(1, 0)
+		m.xbtn.root.Position = UDim2.new(1, -math.ceil(g + o), 0, math.ceil(g + o))
+		-- REL-UI-4 (the manager: "the upgrade should show cash at the top next to the header. maybe near the x"): the cash plate sits left of
+		-- the X, centred on the header, as tall as the header allows with the same gap; the title stops short of it
+		local reserve = xs + math.ceil(g + o) + 8
+		if m.cashPlate then
+			local ch = math.max(20, math.min(Counters.height(), math.floor(hh - 2 * g - 2 * o)))
+			Counters.sizeHeaderCash(m.cashPlate, ch)
+			m.cashPlate.AnchorPoint = Vector2.new(1, 0.5)
+			m.cashPlate.Position = UDim2.new(1, -reserve - 4, 0.5, 0)
+			reserve += 4 + Counters.headerCashWidth(ch) + 8
+		end
+		m.title.Size = UDim2.new(1, -(14 + reserve), 1, 0)
 		local avail, shift = room()
 		local contentH = m.contentH or 100
 		local viewH = math.min(contentH, avail - hh - 2 * U.panelPad)
@@ -337,7 +373,7 @@ function Hud.modal(name: string, p)
 				m.bodyScroll = sf
 				m.body.Parent = sf
 			end
-			local edge = 4 -- room for the outlines and lips at the body's edges, which a scrolling frame clips
+			local edge = math.max(4, Kit.edgePad()) -- room for the outlines and lips at the body's edges, which a scrolling frame clips (REL-UI-3: the outline is screen px, so more design px on a phone)
 			sf.Position = UDim2.fromOffset(U.panelPad - edge, hh + U.panelPad - edge)
 			sf.Size = UDim2.fromOffset(w - 2 * U.panelPad + 2 * edge + 10, viewH + 2 * edge)
 			sf.CanvasSize = UDim2.fromOffset(0, contentH + 2 * edge + U.lipPx)
@@ -405,6 +441,7 @@ function Hud.modal(name: string, p)
 			x.root.Visible = false
 		end
 		m.xbtn = x
+		m.cashPlate = if p.cash then Counters.headerCash(head) else nil -- REL-UI-4: p.cash = the player's cash, live, left of the X
 		local body = Instance.new("Frame")
 		body.Name = "Body"
 		body.BackgroundTransparency = 1
@@ -688,12 +725,17 @@ function Hud.linkPad()
 		f.NextSelectionRight = nil
 		f.NextSelectionLeft = if #colS > 0 and i == 1 then colS[1].button.face else face(colL, i)
 	end
-	for _, t in ipairs(colS) do
+	-- REL-CARRY-2: the Sell row is SELL then DROP to its left (LayoutOrder order, right to left on screen)
+	sort(colS)
+	for i, t in ipairs(colS) do
 		local f = t.button.face
-		f.NextSelectionRight = face(colR, 1)
-		f.NextSelectionLeft = face(colL, 1)
+		f.NextSelectionRight = if i > 1 then colS[i - 1].button.face else face(colR, 1)
+		f.NextSelectionLeft = if colS[i + 1] then colS[i + 1].button.face else face(colL, 1)
 		f.NextSelectionDown = colR[2] and colR[2].button.face or nil
 		f.NextSelectionUp = nil
+	end
+	if #colS > 0 and colL[1] then
+		colL[1].button.face.NextSelectionRight = colS[#colS].button.face -- the nearest cell of the row
 	end
 	local list = {}
 	for _, t in ipairs(colL) do

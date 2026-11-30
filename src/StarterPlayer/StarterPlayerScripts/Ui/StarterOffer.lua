@@ -79,12 +79,13 @@ local function build(body: Frame, m)
 	ev.ZIndex = 4
 	local y = colH + gap
 
-	local note = Kit.Plate(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
+	local noteH = math.max(34, math.ceil(Kit.measure(N.ui.starter.note, TY.small, W - 12).Y) + 4) -- REL-UI-1: measured heavy words on the studs
+	local note = Kit.Bare(body, { name = "Note", fill = C.white, size = UDim2.new(1, 0, 0, noteH), position = UDim2.fromOffset(0, y), quiet = true, outline = U.wellOutlinePx })
 	note.ZIndex = 3
 	local nt = Kit.Text(note, { name = "Text", text = N.ui.starter.note, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0) })
 	nt.TextWrapped = true
 	nt.ZIndex = 4
-	y += 34 + gap
+	y += noteH + gap
 
 	local buy
 	if Shop.owned(KEY) then

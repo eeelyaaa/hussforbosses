@@ -110,7 +110,7 @@ local function phaseA()
 	for _, e in pairs(A.ECONOMY) do cur[e.currency] = true end
 	local types = {}
 	for _, e in pairs(A.ECONOMY) do types[e.type] = true end
-	C("a14 limits of the docs: 2 currencies (<= 5), 5 transaction types (<= 20), SKUs < 100, 9 custom names (<= 100), 7 funnels + onboarding (<= 10), steps <= 100", count(cur) <= 5 and count(types) <= 20 and nE < 100 and count(A.CUSTOM) <= 100 and count(A.FUNNELS) + 1 <= 10)
+	C("a14 limits of the docs: 2 currencies (<= 5), 5 transaction types (<= 20), SKUs < 100, 10 custom names (<= 100), 7 funnels + onboarding (<= 10), steps <= 100", count(cur) <= 5 and count(types) <= 20 and nE < 100 and count(A.CUSTOM) <= 100 and count(A.FUNNELS) + 1 <= 10)
 
 	-- a15 every custom event: name, value, fields in CustomField01.. order
 	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
@@ -119,6 +119,7 @@ local function phaseA()
 		HazardHit = { 1, { zone = 2, carryingTier = 3 } }, EventJoined = { 1, { kind = "titan", zone = 2 } }, TutorialSkipped = { 6, nil },
 		DailyClaimed = { 4, { weeksBucket = "2-4" } }, ReturnedNextDay = { 2, { rebirthBucket = "1" } },
 		SessionEnd = { 14, { phase = "loop", highestZone = 2, rebirthBucket = "0" } }, ReferralCredited = { 1, { where = "inbox" } },
+		BossDropped = { 4, { origin = "fight", zone = 2 } }, -- REL-CARRY-2
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -135,9 +136,9 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: all 9 names sent with value and fields in their own order", okC and #ofKind("custom") == 9 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: all 10 names sent with value and fields in their own order (REL-CARRY-2: BossDropped)", okC and #ofKind("custom") == 10 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
-	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 9)
+	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 10)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 10)

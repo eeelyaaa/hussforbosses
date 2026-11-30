@@ -1950,3 +1950,36 @@ some as events, some as quiet releases. The manager publishes; the main session 
 * the x buttons on mobile to close UI's are not have a gap on the bottom cleanly.
 * can't scroll down to the bottom of the shop on mobile. lucky boss spins don't show up nice.
 * when upgrading a boss... the little green indicators showing that the upgrade was purchased seem to start like halfway through? leaving a lot of grey. it's a bug should go in order."
+
+### Release fixes: carry, drop and the boss walk sound (scripter-relfix, opus, 2026-11-30)
+Evidence `verification/release-carry-fixes.md`. Studio was closed: traced from the code, not reproduced in play; every Studio row NOT RUN.
+TEAM CALL REL-CARRY-1 (the manager: "if you beat a boss, drop it from the obstacles on the map, then fight a different boss, it doesn't let you get it"). Cause: a hazard drop keeps the session's `carry` key set while the boss lies on the ground (Systems/Carry `set` writes it for "dropped" too), and `Fight.canStartRoamer` refused every start with `p.carry ~= nil` -> 'carrying' for the whole 8 s grab window, while the client (Controllers/Fight `carrying()` reads only "carrying") showed FIGHT and drops the refusal silently; `Carry.begin` also refused any new carry 'busy' while a dropped record existed. Rule chosen: **a dropped boss never blocks a fight; starting a fight clears your dropped boss (gone, as when its timer ends), and the win's boss goes on your head.** One carried-or-dropped boss per player at all times; the old uid is never placed or granted; nothing without a win; a grab is refused while a fight runs. The other option (keep the old drop through the fight) was not picked: fights outlast the 8 s window anyway, and it would need two carry records per player. Session `carry` now carries `state`.
+TEAM CALL REL-CARRY-2 (the manager: "need a drop button when holding a boss ... to get rid of it"). New remote `Carry.Drop { sure }` (rate 1/s, Shared/Net), handled by `Base.tryDrop`: live profile, `sure == true` (only the hold-to-drop card sends it), carrying (not dropped), no fight. Fight boss: gone. Crate boss: removed from the crate; picked-up spot boss: removed from bosses in one mutate. Nothing paid for the boss. Analytics custom event `BossDropped` (value tier; origin, zone): custom events 9 -> 10, Analytics a15/a16 and ContractM5 D12 re-pinned to 10 with a BossDropped sample row (not loosened). Inputs: HUD tile DROP in the Sell row (left of SELL inside the base, in SELL's place outside; `HUD_COLUMNS.SIDE.drop = "S"`, the row is one cell tall), G, gamepad Y (both free; `docs/controls.md`). Confirm: `Ui/DropConfirm` (new file), the precious-sale card's layout with HOLD TO DROP (Config.Base.SELL_HOLD_S), bought boss and Titan lines "Dropping it is for good"; the text box is bare (no fill).
+TEAM CALL REL-CARRY-3: dropping a picked-up spot boss pays out the cash already on its pad (as any pad collect: that cash was earned), never a sale value. A drop is allowed in the tutorial (its carry-gone path sends the player back to the boss, as after a lost carry).
+TEAM CALL REL-CARRY-4: docs/controls.md promised D-pad down for Sell but nothing fired it (Controllers/Base read D-pad down only when `Input.on` was missing, and it never is); bound `sell` (D-pad down) and `drop` (G, Y) in `Input.BINDINGS`.
+TEAM CALL REL-CARRY-5: the DROP tile uses the skin's `hazard` icon on a white slot (no drop icon exists; nothing uploaded); the art-director may swap it at the Look pass.
+TEAM CALL REL-AUDIO-1 (the manager: "i don't like the walking sound of the bosses. let's just remove it."): Audio.onMove "walk" plays nothing for any boss, roamers and Titans alike (titan_step included: a Titan walking is a boss walking). step_b1..7 and titan_step keep their key names with ids 0 (so both skins and Config rows keep their shape and the M4 mechanics rows that use them as sample keys still run on fake ids); step_b1 left TIER_A (30 -> 29, AudioM4 re-pinned); the uploads 90090231629007, 98158422461394, 72512124092588 are marked unused in `assets.md`. Idle and fight sounds untouched; BossFx footfall dust (a look) stays.
+
+### TEAM CALLs REL-UI-1..7: the manager's seven UI fixes for release (gui-designer gui-relfix, 2026-11-30; `verification/release-ui-fixes.md`)
+Source work done; Studio was closed, so no check has run (every row NOT RUN, items UNVERIFIED). Applied: playbook gui-designer "Scale, aspect-ratio
+constraints, and a phone check" (stroke px on a phone), "A text floor, outline rules"; `vault/patterns/ui-engine-gotchas-measured-in-studio.md`
+(ViewportFrames out of CanvasGroups: none of the new views sits in one).
+- **REL-UI-1** Text boxes are transparent (reverses M6-TXT's "keep patch" and M5 W5's patch, by the manager's new rule): `Kit.Well` is bare unless
+  `picture = true`; `Kit.clearUnder` makes nothing (`Kit.CLEAR_OFF`); a plain ink label in a bare box becomes white heavy with the ink outline
+  (`Kit.unplain`; a colour that reads against ink keeps it); `Kit.measure` measures the heavy face. Text-only plates made bare in BossPanel, Offline,
+  Pets, Settings, Shop, Spin, StarterOffer. Kept: buttons, chips, tags, badges, bars, section strips (accent), tier columns, picture slots. Left with
+  their fill (asked of nobody; one word turns them bare): the confirm's "Pic" slot, the event notice plate and the tutorial plate / goal chip (they
+  float over the world). `Kit.studUnderText` now asserts the opposite rule (straight on the studs, readable), so TextFit T6, UiLook S6, ZoneCard S11,
+  Event E9, Fight F8 / F11, Rewards R8 and W5 W3 / W6 assert it; T7's bare list widened; UiKit, ScreensPets well rows rewritten. A rule change, not a loosening.
+- **REL-UI-2** Creature pictures are the real model: `Kit.Portrait` -> `Kit.ModelView` (a ViewportFrame of `BossVisuals.portraitModel(id)`, the
+  world's template, three-quarter view); image and silhouette only as fallbacks. Cause: 7 portrait images existed, 31 creatures drew the silhouette.
+  Cost of changing: one function; a ViewportFrame per shown picture (a few at a time).
+- **REL-UI-3** Every scroller keeps `Kit.edgePad()` (the 3 screen px outline in design px + 2) inside its edges: Shop UIPadding, `Kit.ScrollList`
+  EdgePad (Upgrades), Pets margin, the modal BodyScroll.
+- **REL-UI-4** `Hud.modal{ cash = true }`: a live copy of the HUD cash plate (`Counters.headerCash`) left of the X; on for Upgrades and the boss panel.
+- **REL-UI-5** The X is sized and anchored by `Hud.closeGap()` (half `U.gap` and the outline): face, lip and outlines end one small gap above the
+  header's bottom. Desktop X is smaller than before (44 header); the touch target stays 44 (Hit area).
+- **REL-UI-6** The Shop view is `Hud.modalRoom()` and its canvas holds content + edges + lip + gap (cause: a view taller than the modal's room nested
+  the shop in the modal's scroll; the drag could not reach the spin cards). Pets capped to the room too.
+- **REL-UI-7** Boss panel level cells are placed by index (cause: a UIListLayout with no SortOrder ordered "Cell10" before "Cell2").
+- Hud.lua edits are in `Hud.modal` only (layout, build, `Hud.closeGap`); nothing in the sell / drop / carry part.

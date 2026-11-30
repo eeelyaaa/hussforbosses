@@ -82,8 +82,8 @@ check(rowsOk, "every key has its Config.Audio row, a group, ids, 3D rolloff, and
 local extra = {}
 for k in pairs(CFG.KEYS) do if a.Sounds.m4[k] == nil then table.insert(extra, k) end end
 check(#extra == 0, "Config.Audio.KEYS has no key the skin lacks", table.concat(extra, ","))
-local TIER_A = { "perfect_sting", "hit_small", "hit_medium", "hit_large", "heart_lost", "fight_start", "fight_lost", "boss_defeat", "pop_lift", "hazard_hit", "upgrade_buy", "cash_collect", "cash_tick", "cash_big", "ui_press", "ui_open", "ui_close", "ui_refuse", "pet_equip", "brick_thump", "carry_step", "titan_arrive", "rush_start", "announce", "voice_z1", "windup_b1", "impact_b1", "step_b1", "bed_hub", "music" }
-check(#CFG.TIER_A == 30 and same((function() local t = {} for _, k in ipairs(CFG.TIER_A) do t[k] = 1 end return t end)(), (function() local t = {} for _, k in ipairs(TIER_A) do t[k] = 1 end return t end)()), "Config.Audio.TIER_A is the upload list's tier A (30 keys)")
+local TIER_A = { "perfect_sting", "hit_small", "hit_medium", "hit_large", "heart_lost", "fight_start", "fight_lost", "boss_defeat", "pop_lift", "hazard_hit", "upgrade_buy", "cash_collect", "cash_tick", "cash_big", "ui_press", "ui_open", "ui_close", "ui_refuse", "pet_equip", "brick_thump", "carry_step", "titan_arrive", "rush_start", "announce", "voice_z1", "windup_b1", "impact_b1", "bed_hub", "music" } -- REL-AUDIO-1: step_b1 left tier A (no boss walk sound)
+check(#CFG.TIER_A == 29 and same((function() local t = {} for _, k in ipairs(CFG.TIER_A) do t[k] = 1 end return t end)(), (function() local t = {} for _, k in ipairs(TIER_A) do t[k] = 1 end return t end)()), "Config.Audio.TIER_A is the upload list's tier A (29 keys: step_b1 retired, REL-AUDIO-1)")
 local groupsOk = true
 for _, g in ipairs(CFG.GROUPS) do if not (g == "UI" or g == "Gameplay" or g == "Pets" or g == "Events" or g == "Ambience" or g == "Music") then groupsOk = false end end
 check(groupsOk and #CFG.GROUPS == 6, "six mix groups: UI, Gameplay, Pets, Events, Ambience, Music")
@@ -204,8 +204,9 @@ ev("Kit toggle", function() H.kit("toggle") end, { ui_toggle = 1 })
 ev("Kit open", function() H.kit("open") end, { ui_open = 1 })
 ev("Kit close", function() H.kit("close") end, { ui_close = 1 })
 ev("Kit hover twice (one per 0.06 s)", function() H.kit("hover") H.kit("hover") end, { ui_hover = 1 })
-ev("BossMoves walk step (z1_t1)", function() Audio.onMove(near, "walk", "step") Audio.onMove(near, "walk", "step") end, { ["step_b" .. bodyType1] = 1 })
-ev("BossMoves walk step of a Titan 90 studs away", function() Audio.onMove(titan, "walk", "step") end, { titan_step = 1 }, nil, { id0 = { titan_step = 1, ["step_b" .. Skin.creature("z2_t5").bodyType] = 1 } })
+-- REL-AUDIO-1 (the manager, 2026-11-30: "i don't like the walking sound of the bosses. let's just remove it."): a walking boss is silent
+ev("BossMoves walk step (z1_t1): no sound (REL-AUDIO-1)", function() Audio.onMove(near, "walk", "step") Audio.onMove(near, "walk", "step") end, {})
+ev("BossMoves walk step of a Titan 90 studs away: no sound (REL-AUDIO-1)", function() Audio.onMove(titan, "walk", "step") end, {})
 ev("BossMoves walk step 500 studs away (culled)", function() Audio.onMove(far, "walk", "step") end, {})
 ev("BossMoves attack windup", function() Audio.onMove(near, "attack", "windup") Audio.onMove(near, "attack", "start") end, { ["windup_b" .. bodyType1] = 1 })
 local impactExpect = { ["impact_b" .. bodyType1] = 1 }

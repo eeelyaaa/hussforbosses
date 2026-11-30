@@ -131,6 +131,72 @@ local function plate(parent: Instance, name: string, fill: Color3, iconKey: stri
 	return Kit.Counter(parent, { name = name, fill = fill, iconKey = iconKey, standIn = standIn, minWidth = MIN_PLATE_W, text = "0", size = FUN.TYPE.counter, height = CNT.H, iconPx = CNT.ICON, overlap = CNT.OVERLAP })
 end
 
+-- REL-UI-4 (the manager, 2026-11-30: "the upgrade should show cash at the top next to the header. maybe near the x"): a copy of the HUD cash
+-- plate (same Kit.Counter, cash green, the cash icon, "$" + Counters.short) for a modal header (Hud.modal p.cash). It follows the cash live:
+-- every Counters.setCash sets it too (and bumps it on a rise). Sized by the header (sizeHeaderCash): the plate, its icon and its number
+-- scale down together so plate and icon stay inside the header with the close button's gap.
+local headerCash = setmetatable({}, { __mode = "k" }) -- value label -> true
+local function headerFmt(n: number): string
+	return CASH_PREFIX .. Counters.short(n)
+end
+function Counters.headerCash(parent: Instance)
+	local f, v = Kit.Counter(parent, { name = "HeaderCash", fill = C.cashGreen, iconKey = "cash", standIn = C.white, minWidth = MIN_PLATE_W, text = headerFmt(S and S.cash or 0), size = FUN.TYPE.counter, height = CNT.H, iconPx = CNT.H, overlap = CNT.OVERLAP })
+	f.ZIndex = 5
+	for _, d in ipairs(f:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = math.max(d.ZIndex, 6)
+		end
+	end
+	headerCash[v] = true
+	f:SetAttribute("HeaderCash", true)
+	return f
+end
+-- the plate's height h (design px): the icon is as tall as the plate (it must not pass the header's edge), the number fits in it
+function Counters.sizeHeaderCash(f: Frame, h: number)
+	local min = f:FindFirstChildWhichIsA("UISizeConstraint")
+	if min then
+		min.MinSize = Vector2.new(MIN_PLATE_W, h)
+	end
+	f.Size = UDim2.fromOffset(MIN_PLATE_W, h)
+	local v = f:FindFirstChild("Value")
+	local icon = f:FindFirstChild("Icon")
+	local ip = h
+	if icon then
+		icon.Size = UDim2.fromOffset(ip, ip)
+		icon.Position = UDim2.fromOffset(-CNT.OVERLAP, 0)
+	end
+	if v then
+		v.Position = UDim2.fromOffset(ip - CNT.OVERLAP + 6, 0)
+		v.Size = UDim2.fromOffset(0, h)
+	end
+end
+-- the room the plate takes at height h with the longest number a header shows (the short form never passes "999.9K" width much)
+function Counters.headerCashWidth(h: number): number
+	local text = CASH_PREFIX .. "999.9" .. (Skin.Names.ui.suffix[1] or "K")
+	return math.max(MIN_PLATE_W, h - CNT.OVERLAP + 6 + math.ceil(Kit.measure(text, FUN.TYPE.counter, 100000).X) + 12) + CNT.OVERLAP -- the icon hangs OVERLAP past the left edge
+end
+function Counters.headerCashLabels()
+	local out = {}
+	for l in pairs(headerCash) do
+		if l.Parent then
+			table.insert(out, l)
+		end
+	end
+	return out
+end
+local function setHeaderCash(n: number, rose: boolean)
+	for l in pairs(headerCash) do
+		if l.Parent then
+			l.Text = headerFmt(n)
+			if rose and l.Parent:IsA("GuiObject") then
+				Kit.bump(l.Parent)
+			end
+		else
+			headerCash[l] = nil
+		end
+	end
+end
+
 function Counters.build(parent: Instance, position: UDim2?)
 	Counters.destroy()
 	S = { root = parent }
@@ -240,7 +306,9 @@ function Counters.setCash(n: number)
 	if not S then
 		return
 	end
+	local prev = S.cash
 	change("cash", n)
+	setHeaderCash(n, n > (prev or 0)) -- REL-UI-4: the header copies follow
 end
 
 -- keep a pop's start point (design px) out from under Roblox's top bar: its half height (15) plus 10 screen px below TopbarInset

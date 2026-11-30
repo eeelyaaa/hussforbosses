@@ -148,7 +148,7 @@ local function card(parent: Instance, key: string, x: number, y: number, w: numb
 	local t = Kit.Text(f, { name = "Title", text = string.upper(title), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(SC.ICON + 16, 6), sizeU = UDim2.new(1, -(SC.ICON + 24), 0, 44) })
 	t.TextWrapped = true
 	t.ZIndex = 4
-	local well = Kit.Plate(f, { name = "DescWell", fill = C.white, size = UDim2.new(1, -16, 0, DESC_H), position = UDim2.fromOffset(8, SC.ICON - SC.ICON_OVER + 4), quiet = true, outline = U.wellOutlinePx })
+	local well = Kit.Bare(f, { name = "DescWell", fill = C.white, size = UDim2.new(1, -16, 0, DESC_H), position = UDim2.fromOffset(8, SC.ICON - SC.ICON_OVER + 4), quiet = true, outline = U.wellOutlinePx })
 	well.ZIndex = 4
 	local text = N.ui.shop.desc[key]
 	local d = Kit.Text(well, { name = "Desc", text = text, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6, 4), sizeU = UDim2.new(1, -12, 1, -8) })
@@ -241,7 +241,7 @@ local function cardButton(key: string, b, f)
 end
 
 local function boughtCashWell(parent: Instance, x: number, y: number, w: number, h: number)
-	local f = Kit.Plate(parent, { name = "BoughtCash", fill = C.white, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y), quiet = true })
+	local f = Kit.Bare(parent, { name = "BoughtCash", fill = C.white, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y), quiet = true })
 	f.ZIndex = 3
 	local icon = Kit.Icon(f, "cash", { size = 44, position = UDim2.fromOffset(10, 8), standIn = C.cashGreen })
 	icon.ZIndex = 4
@@ -373,13 +373,26 @@ local function build(body: Frame, m)
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	scroll.ZIndex = 3
 	scroll.Parent = body
-	local total, first, items = layout(scroll, w - 2 * U.panelPad - 12)
-	local _, dh = designSize()
-	local avail = dh - headerH() - 2 * U.panelPad - 24
-	local viewH = math.max(math.min(total, avail), 80)
+	-- REL-UI-3 (the manager: "the border elements ... are cut off on the cards. specifically left side of cards. actualy this happens on pc too"):
+	-- the cards started at x = 0 and their outline (screen px, outside the frame) was clipped by the scroll. The content now sits inside the
+	-- kit's edge (Kit.edgePad) on the left and right; the width the cards share is narrowed by it.
+	local e = Kit.edgePad()
+	local pad = Instance.new("UIPadding")
+	pad.Name = "EdgePad"
+	pad.PaddingLeft, pad.PaddingTop = UDim.new(0, e), UDim.new(0, e)
+	pad.Parent = scroll
+	local total, first, items = layout(scroll, w - 2 * U.panelPad - 12 - 2 * e)
+	-- REL-UI-6 (the manager: "can't scroll down to the bottom of the shop on mobile. lucky boss spins don't show up nice."): the view was sized
+	-- from the screen height less the header only, so on a phone it was taller than the modal's room (which also takes Roblox's top bar, the
+	-- safe area and the margins): the modal then put this scroll inside its own BodyScroll, and a touch drag moved the inner scroll, which
+	-- could never bring the outer one's lower part (the Lucky Boss Spin cards) into view. Now: the view is the modal's own room (Hud.modalRoom,
+	-- as Upgrades does), and the canvas is the content plus the top edge, the bottom edge, the lip and a gap, so the last card shows whole.
+	local canvasH = e + total + e + U.lipPx + U.gap
+	local avail = Hud.modalRoom()
+	local viewH = math.max(math.min(canvasH, avail), 80)
 	scroll.Size = UDim2.new(1, 0, 0, viewH)
-	scroll.CanvasSize = UDim2.fromOffset(0, total)
-	scroll.CanvasPosition = Vector2.new(0, math.min(scrollY, math.max(total - viewH, 0)))
+	scroll.CanvasSize = UDim2.fromOffset(0, canvasH)
+	scroll.CanvasPosition = Vector2.new(0, math.min(scrollY, math.max(canvasH - viewH, 0)))
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
 	end)

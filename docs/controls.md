@@ -13,7 +13,8 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Punch (Huss): bag, fight. M3: tap = one huss; press and hold fills the bar, let go to huss (perfect zone = three) | Left mouse button or F (press, hold, release) | Right trigger (press, hold, release) | Huss button (touch down, hold, lift) |
 | Interact: place, pick up from crate, grab a dropped boss, open boss panel, open bag panel | E | X | The prompt button on the object |
 | Run from a fight | Backspace, or click Run | B | Run button |
-| Sell the carried boss (inside your base) | Click Sell | D-pad down | Sell button |
+| Sell the carried boss (inside your base) | Click Sell | D-pad down (bound in `Controllers/Input` since REL-CARRY-2; it was documented but nothing fired it) | Sell button |
+| Drop the carried boss: thrown away for nothing, anywhere (REL-CARRY-2, the manager 2026-11-30). Opens the DROP card; hold HOLD TO DROP to confirm | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
 | Open or close the shop | B, or click Shop | D-pad up | Shop button |
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
@@ -39,9 +40,19 @@ keys themselves.
 | Run from a fight | `Fight.Run` |
 | Place / pick up / swap / sell / take from the crate | `Base.Place` / `Base.PickUp` / `Base.Swap` / `Base.Sell` / `Base.TakeCrate` |
 | Grab a dropped boss | `Carry.Grab` |
+| Drop the carried boss (after the hold on the DROP card) | `Carry.Drop { sure = true }` (rate 1 a second; answered by `Base.Result { action = "drop" }`) |
 | Upgrade a boss (boss panel) | `Boss.Upgrade` |
 | Buy Strength / Speed, Auto Punch toggles (bag panel) | `Bag.BuyStrength` / `Bag.BuySpeed` / `Bag.AutoToggle` / `Bag.PerfectToggle` |
 | Open the shop / buy / spin | `Shop.Open` / `Shop.Buy` / `Shop.Spin` |
 | Rebirth (second confirm) | `Rebirth.Request { confirmed = true }` |
 | Collect "While you were away" | `Offline.Collect` |
 | Settings sliders | `Profile.Settings` |
+
+## Free keys and buttons (checked 2026-11-30, REL-CARRY-2)
+In use: keyboard W A S D, Space, F, E, B, N, M, G, Backspace, Enter (menus), left mouse; gamepad A, B, X, Y, right trigger, the D-pad
+(up shop, right rebirth, left settings, down sell). Roblox's own: Esc, Tab, `/`, I and O (zoom), Shift (shift lock). A new binding picks
+from what is left (keyboard Q, R, T, Z, C, V, H; gamepad L1, R1, L2) and is added here and to `Input.BINDINGS` in the same change.
+
+## A dropped boss and a new fight (REL-CARRY-1, the manager 2026-11-30)
+A boss knocked off your head by a hazard lies on the ground for 8 s (grab it back, or walk into it). Starting a fight with another boss
+while it lies there is allowed: the dropped boss is gone at the fight's start, and the boss you beat goes on your head.

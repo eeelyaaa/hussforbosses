@@ -1367,44 +1367,10 @@ function Audio.onMove(model: any, moveName: string, phase: string)
 		return
 	end
 	if moveName == "walk" then
-		if phase ~= "step" then
-			return
-		end
-		local now = clock()
-		if now - (lastBossStep[model] or -1e9) < CFG.STEP_PER_BOSS_S then
-			return
-		end
-		local zone, tier, bt, titan = bossFacts(model)
-		local pos = bossPoint(model)
-		if not pos then
-			return
-		end
-		local lp = listenerPos()
-		local range = if titan then CFG.TITAN_STEP_RANGE else CFG.STEP_RANGE
-		if lp and (pos - lp).Magnitude > range then
-			return
-		end
-		if lastBossStep[model] == nil then
-			lastBossStepN += 1
-			if lastBossStepN > 48 then -- sweep bosses that are gone
-				for m in pairs(lastBossStep) do
-					if not m.Parent then
-						lastBossStep[m] = nil
-						lastBossStepN -= 1
-					end
-				end
-			end
-		end
-		lastBossStep[model] = now
-		local speed = if tier >= CFG.STEP_SLOW_TIER then CFG.STEP_SLOW else 1
-		if titan then
-			-- heavier than a boss step; until titan_step is uploaded the body type's own step plays (Titans are never silent walkers)
-			if not Audio.play("titan_step", { pos = pos, speed = speed }) and not isWired("titan_step") then
-				Audio.play("step_b" .. bt, { pos = pos, speed = speed * 0.9 })
-			end
-		else
-			Audio.play("step_b" .. bt, { pos = pos, speed = speed })
-		end
+		-- REL-AUDIO-1 (the manager, 2026-11-30: "i don't like the walking sound of the bosses. let's just remove it."): a walking
+		-- boss (roamer or Titan) makes no sound. step_b1..7 and titan_step are retired (ids 0 in the skins, out of TIER_A), so nothing
+		-- plays and nothing preloads; BossFx's footfall dust is a look, not a sound, and stays.
+		return
 	elseif moveName == "attack" or moveName == "lastHeart" then
 		if phase == "windup" then
 			attackCue(model, "windup", moveName, phase)

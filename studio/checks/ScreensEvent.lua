@@ -94,7 +94,7 @@ local function auditTree(tag, tree, touch)
 	local a = Kit.studAudit(tree, true)
 	check(a.checked > 0 and #a.flat == 0, tag .. ": E9 every surface carries the stud tile (" .. a.studded .. " of " .. a.checked .. ")", a.flat[1])
 	check(#a.weak == 0, tag .. ": E9 every tile is visible (alpha, size, cover)", a.weak[1])
-	check(#(a.underText or {}) + #(a.layoutSkipped or {}) == 0, tag .. ": E9 no stud tile under any text glyph (" .. (a.underPatched or 0) .. " of " .. (a.underChecked or 0) .. " cleared)", (a.underText or {})[1] or (a.layoutSkipped or {})[1])
+	check(#(a.underText or {}) + #(a.layoutSkipped or {}) == 0, tag .. ": E9 REL-UI-1 every glyph straight on the studs and readable (" .. (a.underPatched or 0) .. " of " .. (a.underChecked or 0) .. " cleared)", (a.underText or {})[1] or (a.layoutSkipped or {})[1])
 	local au = Kit.audit(tree)
 	check(#au.smallText == 0, tag .. ": E9 no text under 14 px on screen (" .. au.texts .. " looked at)", au.smallText[1] and (au.smallText[1].name .. (" %.1f px"):format(au.smallText[1].px)))
 	if touch then

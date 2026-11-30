@@ -258,7 +258,7 @@ Imported through Studio by the manager's account: **owned by the user 28683760, 
 | sfx voice_z1_1 | audio | 127872389155410 |
 | sfx windup_b1_1 | audio | 79892769391297 |
 | sfx impact_b1_1 | audio | 133554568354816 |
-| sfx step_b1_1 | audio | 90090231629007 |
+| sfx step_b1_1 **UNUSED since 2026-11-30 (REL-AUDIO-1: the manager removed boss walk sounds; not in any skin)** | audio | 90090231629007 |
 | sfx bed_hub_1 | audio | 84512244113727 |
 
 ## M5 image ids resolved (main session, 2026-11-28, InsertService in Studio) and wired in `Skins/brickbrawl/Icons.lua`
@@ -342,7 +342,7 @@ bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845,
 | sfx rush_end_1 (m4) | audio | 106773007828511 |
 | sfx titan_soon_1 (m4) | audio | 130271242218797 |
 | sfx titan_leaving_1 (m4) | audio | 88323822515684 |
-| sfx titan_step_1 (m4) | audio | 72512124092588 |
+| sfx titan_step_1 (m4) **UNUSED since 2026-11-30 (REL-AUDIO-1: the manager removed boss walk sounds; not in any skin)** | audio | 72512124092588 |
 | sfx pet_chirp_1 (m4) | audio | 135246277662015 |
 | sfx coin_run_1 (m4) | audio | 72735259752098 |
 | sfx crate_knock_1 (m4) | audio | 91424893577015 |
@@ -362,7 +362,7 @@ bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845,
 | sfx voice_z6_1 (m4) | audio | 135267603971269 |
 | sfx windup_b2_1 (m4) | audio | 133332164867494 |
 | sfx impact_b2_1 (m4) | audio | 133327231075141 |
-| sfx step_b2_1 (m4) | audio | 98158422461394 |
+| sfx step_b2_1 (m4) **UNUSED since 2026-11-30 (REL-AUDIO-1: the manager removed boss walk sounds; not in any skin)** | audio | 98158422461394 |
 | sfx thud_bag2_1 (m4) | audio | 99278071812466 |
 | sfx heartbeat_2 (m4) | audio | 82155616477136 |
 | sfx hit_weight1_1 (m6) | audio | 108043831409515 |

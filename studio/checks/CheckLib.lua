@@ -26,7 +26,7 @@ L.Session = require(SSS.Data.Session)
 L.Shop = require(SSS.Systems.Shop)
 L.Ids = require(ReplicatedStorage.Shared.Ids)
 
-local C2S = { { "Punch", "Report" }, { "Fight", "Start" }, { "Fight", "Run" }, { "Carry", "Grab" }, { "Base", "Place" }, { "Profile", "TestReport" } }
+local C2S = { { "Punch", "Report" }, { "Fight", "Start" }, { "Fight", "Run" }, { "Carry", "Grab" }, { "Base", "Place" }, { "Profile", "TestReport" }, { "Carry", "Drop" } } -- REL-CARRY-2: Carry.Drop
 L.C2S = C2S
 
 function L.s(x)

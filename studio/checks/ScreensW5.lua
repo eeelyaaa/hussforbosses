@@ -4,9 +4,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- At 874x402, 640x300 and 1280x720 (and 1920x1080) it builds the HUD and checks
 --   W1  Names: both skins carry the same new keys; the brickbrawl words are the audit's ("Tap or let go NOW!", "Tap while it's red!", the tag "Tap or let go!")
 --   W2  the Pets tile shows Icons.pets (not pet_cash) at Tokens.ui.iconBtnIconPx 40 (77% of the 52 px face); the icon sits inside its face
---   W3  Kit.clearUnder: a button word, a counter number and a header title each get a TextClear patch over the glyph (rect, colour, ZIndex between the
---       tile and the text), the studs stay on the face (the tile's alpha is unchanged: the S2 threshold), a label in a text well gets none, a hover or
---       a disabled button keeps the patch in its colour, a label in a list layout auto-sizing in X wears the fill, and Kit.studAudit finds no bare glyph
+--   W3  REL-UI-1 (replaces M5 W5's patch rows): a button word, a counter number and a header title have NO TextClear patch and no fill, the studs
+--       stay on the face (the S2 threshold), a Kit.Well is bare and its plain word is white heavy with the ink outline, a list-layout label wears no
+--       fill, a disabled button's word has no patch, and Kit.studAudit finds every glyph straight on the studs and readable
 --   W4  the next-goal toast (Controllers/Tutorial.showNextGoal): the Power and the boss come from Config and the skin, never literals
 --   W5  the corner icon never hangs over Roblox's top bar (Rebirth opened; at 640x300 the hang shrinks to the room there is)
 --   W7  the Upgrades "!" (friction F7): opening the screen clears it; it stays out while the same things are affordable; a NEW track or level lights it
@@ -156,42 +156,28 @@ local ok, err = pcall(function()
 		autoL.AutomaticSize = Enum.AutomaticSize.X
 		task.wait(0.2)
 		frames(2)
+		-- W3 REL-UI-1 (the manager, 2026-11-30: "let's remove the background color from text boxes. let it be transparent"; this replaces
+		-- M5 W5's patch rows with the opposite rule): no TextClear patch beside any word, the words stand straight on the studs, the studs stay
+		-- seen, a word in a (now bare) well is outlined white heavy, a word in a list layout wears no fill, and the audit finds nothing covered.
 		local glyphs = { { "button word", btn.label, btn.face }, { "header title", head:FindFirstChild("Title"), head }, { "counter number", value, counter } }
 		for _, g in ipairs(glyphs) do
 			local label, surf = g[2], g[3]
-			local patch = Kit.clearOf(label)
-			check(patch ~= nil and patch.Parent == label.Parent, tag .. ": W3 the " .. g[1] .. " has a TextClear patch beside it")
-			if patch then
-				local gr = Kit.glyphRect(label)
-				local pa, ps = patch.AbsolutePosition, patch.AbsoluteSize
-				check(patch.Visible and gr.x0 >= pa.X - 1.5 and gr.y0 >= pa.Y - 1.5 and gr.x1 <= pa.X + ps.X + 1.5 and gr.y1 <= pa.Y + ps.Y + 1.5, tag .. ": W3 the " .. g[1] .. " patch covers the glyph", ("glyph %.0f,%.0f-%.0f,%.0f patch %.0f,%.0f %.0fx%.0f"):format(gr.x0, gr.y0, gr.x1, gr.y1, pa.X, pa.Y, ps.X, ps.Y))
-				-- only the glyph plus the outline and 2 px: never the whole face (the studs stay on the body)
-				local gw = (gr.x1 - gr.x0)
-				check(ps.X <= gw + 2 * (2 + 3) * Kit.scale() + 3 and ps.X < surf.AbsoluteSize.X * 0.95, tag .. ": W3 the " .. g[1] .. " patch is the glyph's own rectangle (" .. ("%.0f of %.0f px"):format(ps.X, surf.AbsoluteSize.X) .. ")")
-				check(same(patch.BackgroundColor3, surf.BackgroundColor3), tag .. ": W3 the " .. g[1] .. " patch is the surface's own fill")
-				local studs = surf:FindFirstChild("Studs")
-				check(studs ~= nil and patch.ZIndex > studs.ZIndex and patch.ZIndex < label.ZIndex, tag .. ": W3 the " .. g[1] .. " patch sits between the tile and the text", studs and (studs.ZIndex .. " < " .. patch.ZIndex .. " < " .. label.ZIndex))
-				check(studs ~= nil and Kit.studAlpha(studs) >= Kit.STUD_MIN_ALPHA, tag .. ": W3 the studs stay on the " .. g[1] .. "'s surface (alpha >= the threshold)", studs and ("%.2f"):format(Kit.studAlpha(studs)))
-			end
+			check(Kit.clearOf(label) == nil and label.Parent:FindFirstChild("TextClear") == nil, tag .. ": W3 the " .. g[1] .. " has no patch behind it")
+			check(label.BackgroundTransparency >= 0.9, tag .. ": W3 the " .. g[1] .. " has no fill of its own")
+			local studs = surf:FindFirstChild("Studs")
+			check(studs ~= nil and Kit.studAlpha(studs) >= Kit.STUD_MIN_ALPHA, tag .. ": W3 the studs stay on the " .. g[1] .. "'s surface (alpha >= the threshold)", studs and ("%.2f"):format(Kit.studAlpha(studs)))
 		end
-		check(Kit.clearOf(wellText) == nil, tag .. ": W3 a label in a text well gets no patch (it is clean already)")
-		check(autoL:GetAttribute("SelfClear") == true and autoL.BackgroundTransparency < 0.1 and same(autoL.BackgroundColor3, card.BackgroundColor3), tag .. ": W3 an auto-sizing label in a list layout wears the fill on its own background")
-		-- a hover and a disabled button: the patch follows the face's colour
+		local wo = wellText:FindFirstChild("Outline")
+		check(well:GetAttribute("TextBare") == true and well.BackgroundTransparency == 1, tag .. ": W3 a Kit.Well is a bare box (no fill)")
+		check(Kit.clearOf(wellText) == nil and wo ~= nil and wo.Enabled and same(wellText.TextColor3, C.white) and wellText.FontFace == Kit.fontHeavy, tag .. ": W3 a plain ink word in a well stands on the studs white, heavy, ink-outlined")
+		check(autoL:GetAttribute("SelfClear") ~= true and autoL.BackgroundTransparency >= 0.9, tag .. ": W3 a label in a list layout wears no fill")
 		btn.setEnabled(false)
 		frames(2)
-		local p1 = Kit.clearOf(btn.label)
-		check(p1 ~= nil and same(p1.BackgroundColor3, btn.face.BackgroundColor3), tag .. ": W3 a disabled button's patch follows its grey")
+		check(btn.label.Parent:FindFirstChild("TextClear") == nil, tag .. ": W3 a disabled button's word has no patch")
 		btn.setEnabled(true)
 		frames(2)
-		check(p1 ~= nil and same(p1.BackgroundColor3, btn.face.BackgroundColor3), tag .. ": W3 an enabled button's patch follows its fill")
-		-- the text changes: the patch follows the new width
-		local w0 = p1 and p1.AbsoluteSize.X or 0
-		btn.setText("HUSS AGAIN!") -- M5 G5: fits the 160 px button (the old line ran 203 px past it, so no patch could cover it)
-		task.wait(0.15)
-		check(p1 ~= nil and p1.AbsoluteSize.X > w0 + 4, tag .. ": W3 the patch grows with the text", ("%.0f -> %.0f"):format(w0, p1 and p1.AbsoluteSize.X or -1))
-		-- the audit: all of the above are clear
 		local a = Kit.studAudit(holder, true)
-		check(#a.underText == 0 and #a.layoutSkipped == 0 and a.underChecked >= 4, tag .. ": W3 Kit.studAudit: no bare glyph (" .. a.underPatched .. " of " .. a.underChecked .. " cleared)", a.underText[1] or a.layoutSkipped[1])
+		check(#a.underText == 0 and #a.layoutSkipped == 0 and a.underChecked >= 4, tag .. ": W3 Kit.studAudit: every glyph straight on the studs and readable (" .. a.underPatched .. " of " .. a.underChecked .. ")", a.underText[1] or a.layoutSkipped[1])
 		holder:Destroy()
 
 		-- W4 the next-goal toast ----------------------------------------------------------------------------------------------------
@@ -259,7 +245,7 @@ local ok, err = pcall(function()
 			local own = f:FindFirstChild("Title", true)
 			check(own == nil or own.Visible == false or own == t, "W6 the header's own white title is hidden")
 			local a = Kit.studAudit(f, true)
-			check(#a.underText + #a.layoutSkipped == 0, "W6 no stud tile under any glyph on the offer", a.underText[1] or a.layoutSkipped[1])
+			check(#a.underText + #a.layoutSkipped == 0, "W6 REL-UI-1 every glyph on the offer straight on the studs and readable", a.underText[1] or a.layoutSkipped[1])
 			check(f:FindFirstChild("Buy", true) ~= nil or f:FindFirstChild("OwnedTag", true) ~= nil, "W6 the offer has its BUY button, or the OWNED tag (never a grey OWNED button)")
 		else
 			skipped += 1
