@@ -66,7 +66,25 @@ return {
 			icicle = "x2", bird = "kit.shared.birdDark", fish = "x2", ledge = "x2", mound = "z.capB", snow = "x1", tuft = "leaf2",
 			igloo = "leaf", door = "mass", sledA = "mass", sledB = "x1", sledC = "x1", drift = "leaf", pond = "x2", hole = "x1", arch = "x1",
 			crateA = "trim", crateB = "mass", barrel = "x1", lampPost = "mass", fence = "trim", rail = "mass", gateArm = "mass", gateTop = "leaf",
+			path = "trim",
 		},
+		-- M6-B-Z5 (3.4 and 3.8, zone 5 Lava Bricks): colour ROLES of zone 5's redecoration (role names of fill.zones[5], kit.shared keys, "z.<name>" zone tokens). Daytime: nothing here is the near-black `trim`
+		-- except small accents (basalt column B, the brazier stem); trees and rocks use the lighter basalt tones, glow is Neon (`pop`, `x1`, `lamp`).
+		zone5 = {
+			swag = { "cloth", "x2" }, pane = "pop", flame = "pop", flame2 = "x2", deadL = "trim", deadS = "leaf2", rock = "trim", rockHi = "leaf", tuft = "leaf2", tuft2 = "x2",
+			vineA = "pop", vineB = "trim", topTree = "trim", topRock = "leaf2", bird = "kit.shared.birdDark", firefly = "x1", ledge = "wallC", mound = "z.capA",
+			rib = "x2", skull = "x2", fall = "pop", channel = "pop", colA = "trim", colB = "mass", seam = "pop", crateA = "trim", crateB = "cloth", barrel = "mass",
+			foot = "trim", stem = "mass", bowl = "trim", brazierFlame = "x1", fence = "trim", rail = "cloth", gateArm = "trim", gateTop = "trim", path = "x2",
+			plume = "leaf2", smoke = "leaf2", ember = "pop",
+		},
+		-- M6-B-Z6 (3.4 and 3.6, zone 6 Space Baseplate): colour ROLES of zone 6's redecoration. Neon: `pop` (yellow), `lamp` / `x2` (cyan).
+		zone6 = {
+			swag = { "cloth", "x1" }, pane = "x2", crystalL = "leaf", crystalS = "leaf2", tip = "pop", rock = "trim", flower = "pop", flower2 = "leaf2", tuft = "leaf2",
+			vineA = "x2", vineB = "mass", topTree = "leaf", topRock = "trim", ledge = "wallC", mound = "z.capA", crater = "trim", craterFloor = "mass", floatRock = "trim",
+			dome = "x1", door = "x2", post = "trim", dish = "x1", dishBall = "x2", star = "pop", moonlet = "trim", crateA = "trim", crateB = "mass", barrel = "x1",
+			lampPost = "mass", fence = "trim", rail = "mass", gateArm = "trim", gateTop = "trim", path = "x2", spark = "pop",
+		},
+
 		-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 		-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 		kit = {

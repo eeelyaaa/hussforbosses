@@ -15,7 +15,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   <p>_emit      an emitter is Enabled only while the camera is within its Range (sampled each frame)
 --   red           Reduced motion (FeelOptions hook): the pieces stop within 1.5 s, stats().on is false, no light or emitter is on; the
 --                 hook is put back to reduced=off at the end
--- Reports Profile.TestReport "amb_hub", "amb_z1", "amb_z2" (M6-B-Z2), "amb_z3", "amb_z4" (M6-B-Z3 / Z4), "amb_red" { rows = { { id, ok, detail } ... } } (< 1 KB each) and prints a line.
+-- Reports Profile.TestReport "amb_hub", "amb_z1", "amb_z2" (M6-B-Z2), "amb_z3", "amb_z4" (M6-B-Z3 / Z4), "amb_z5", "amb_z6" (M6-B-Z5 / Z6; AmbProbe = "z5" or "z6" runs one zone alone for 8 s), "amb_red" { rows = { { id, ok, detail } ... } } (< 1 KB each) and prints a line.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
@@ -120,12 +120,12 @@ local function sampleWindow(secs, near, mid)
 		peak = peak, frames = framesN, nLights = #lights, nEmit = #emitters }
 end
 
-local function runPlace(name, pos, look)
+local function runPlace(name, pos, look, secs)
 	place(pos, look)
 	task.wait(3)
 	local near, mid = pick(40, 20)
 	local s0 = Ambient.stats()
-	local w = sampleWindow(20, near, mid)
+	local w = sampleWindow(secs or 20, near, mid)
 	local s = Ambient.stats()
 	row(name .. "_tracked", s.movers > 0 and s.rejected == 0, ("movers %d near %d mid %d far %d out %d refused %d"):format(s.movers, s.near, s.mid, s.far, s.out, s.rejected))
 	local moved, total, bad = 0, 0, 0
@@ -159,6 +159,9 @@ local function run()
 	-- M6-B-Z3 / Z4: the same window in zones 3 and 4, reported as amb_z3 / amb_z4 (a no-op row set fails by design when the zone is not built)
 	runPlace("z3", Vector3.new(206, 0.5, G(3) + 40), Vector3.new(206, 10, G(3) + 200))
 	runPlace("z4", Vector3.new(206, 0.5, G(4) + 40), Vector3.new(206, 10, G(4) + 200))
+	-- M6-B-Z5 / Z6: zones 5 and 6 (amb_z5 / amb_z6)
+	runPlace("z5", Vector3.new(206, 0.5, G(5) + 40), Vector3.new(206, 10, G(5) + 200))
+	runPlace("z6", Vector3.new(206, 0.5, G(6) + 40), Vector3.new(206, 10, G(6) + 200))
 	-- Reduced motion, at zone 1 (or the hub when zone 1 had no pieces)
 	local use = #z1Near > 0 and z1Near or hubNear
 	workspace:SetAttribute("HFB_FeelOptions", "reduced=on")
@@ -180,7 +183,55 @@ local function run()
 end
 
 workspace:GetAttributeChangedSignal("AmbProbe"):Connect(function()
-	if workspace:GetAttribute("AmbProbe") == "run" then
+	local mode = workspace:GetAttribute("AmbProbe")
+	if mode == "sky" then -- M6-B-SKY: the skyline's two moving models (flock, balloon) exist on the client (Persistent) and move once the camera is within Config.Ambient.FAR_STUDS
+		workspace:SetAttribute("AmbProbe", nil)
+		table.clear(rows)
+		local ok, err = pcall(function()
+			task.wait(1)
+			place(Vector3.new(330, 0.5, 20), Vector3.new(330, 118, -20)) -- the character stays at the hub's side; the camera is what the controller reads
+			cam.CFrame = CFrame.lookAt(Vector3.new(330, 112, 40), Vector3.new(330, 120, -60))
+			task.wait(4)
+			local sky = workspace:FindFirstChild("Skyline")
+			local fl, bl = sky and sky:FindFirstChild("Flock", true), sky and sky:FindFirstChild("Balloon", true)
+			row("sky_there", fl ~= nil and bl ~= nil and sky.ModelStreamingMode == Enum.ModelStreamingMode.Persistent, ("flock %s balloon %s"):format(tostring(fl ~= nil), tostring(bl ~= nil)))
+			if fl and bl then
+				-- the controller buckets a piece by its Home (a Path) or its own position (a Bob): the flock is read with the camera near its Home, the balloon near itself
+				local function mover(m, camPos, look)
+					cam.CFrame = CFrame.lookAt(camPos, look)
+					task.wait(2)
+					local p0 = m:GetPivot().Position
+					task.wait(6)
+					return (m:GetPivot().Position - p0).Magnitude
+				end
+				local fd = mover(fl, Vector3.new(206, 112, 60), Vector3.new(326, 110, 120))
+				local bd = mover(bl, Vector3.new(330, 112, 40), Vector3.new(330, 120, -60))
+				local s = Ambient.stats()
+				row("sky_moves", fd > 1 and bd > 0.2, ("flock %.1f studs (camera 60 from Home), balloon %.2f studs in 6 s"):format(fd, bd))
+				local bad = 0
+				for _, m in ipairs({ fl, bl }) do for _, p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") and (p.CanCollide or not p.Anchored) then bad += 1 end end end
+				row("sky_clean", bad == 0 and s.rejected == 0, ("bad %d refused %d"):format(bad, s.rejected))
+			end
+			report("amb_sky")
+			local r = root()
+			if r then r.Anchored = false end
+			cam.CameraType = Enum.CameraType.Custom
+		end)
+		if not ok then row("error", false, err) report("amb_err") end
+	elseif mode == "z5" or mode == "z6" then -- one zone only, an 8 s window (M6-B-Z5 / Z6)
+		workspace:SetAttribute("AmbProbe", nil)
+		table.clear(rows)
+		local ok, err = pcall(function()
+			task.wait(1)
+			local G = Config.Zones.gateZ
+			local n = tonumber(mode:sub(2))
+			runPlace(mode, Vector3.new(206, 0.5, G(n) + 40), Vector3.new(206, 10, G(n) + 200), 8)
+			local r = root()
+			if r then r.Anchored = false end
+			cam.CameraType = Enum.CameraType.Custom
+		end)
+		if not ok then row("error", false, err) report("amb_err") end
+	elseif mode == "run" then
 		workspace:SetAttribute("AmbProbe", nil)
 		table.clear(rows)
 		local ok, err = pcall(run)

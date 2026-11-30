@@ -85,6 +85,23 @@ return {
 		icicle = "x1", bird = "kit.shared.bird", fish = "x1", ledge = "wallC", mound = "z.capA", snow = "x2", tuft = "leaf",
 		igloo = "leaf2", door = "trim", sledA = "trim", sledB = "pop", sledC = "x2", drift = "leaf2", pond = "x1", hole = "x2", arch = "x2",
 		crateA = "mass", crateB = "trim", barrel = "x2", lampPost = "trim", fence = "mass", rail = "trim", gateArm = "trim", gateTop = "leaf2",
+		path = "mass", -- the worn trail: icy slate (#6F7FA3) on the pale snow floor (it was the shared sand-brown dirtPath)
+	},
+	-- M6-B-Z5 (3.4 and 3.8, zone 5 Lava Bricks): colour ROLES of zone 5's redecoration (role names of fill.zones[5], kit.shared keys, "z.<name>" zone tokens). Daytime: nothing here is the near-black `trim`
+	-- except small accents (basalt column B, the brazier stem); trees and rocks use the lighter basalt tones, glow is Neon (`pop`, `x1`, `lamp`).
+	zone5 = {
+		swag = { "cloth", "x2" }, pane = "pop", flame = "pop", flame2 = "x2", deadL = "mass", deadS = "leaf2", rock = "mass", rockHi = "leaf", tuft = "leaf2", tuft2 = "x2",
+		vineA = "pop", vineB = "mass", topTree = "mass", topRock = "leaf2", bird = "kit.shared.birdDark", firefly = "x1", ledge = "wallC", mound = "z.capA",
+		rib = "x2", skull = "x2", fall = "pop", channel = "pop", colA = "mass", colB = "trim", seam = "pop", crateA = "mass", crateB = "cloth", barrel = "trim",
+		foot = "mass", stem = "trim", bowl = "mass", brazierFlame = "x1", fence = "mass", rail = "cloth", gateArm = "mass", gateTop = "mass", path = "leaf2",
+		plume = "leaf2", smoke = "leaf2", ember = "pop",
+	},
+	-- M6-B-Z6 (3.4 and 3.6, zone 6 Space Baseplate): colour ROLES of zone 6's redecoration. Neon: `pop` (yellow), `lamp` / `x2` (cyan).
+	zone6 = {
+		swag = { "cloth", "x1" }, pane = "x2", crystalL = "leaf", crystalS = "leaf2", tip = "pop", rock = "mass", flower = "pop", flower2 = "leaf2", tuft = "leaf2",
+		vineA = "x2", vineB = "trim", topTree = "leaf", topRock = "mass", ledge = "wallC", mound = "z.capA", crater = "mass", craterFloor = "trim", floatRock = "mass",
+		dome = "x1", door = "x2", post = "mass", dish = "x1", dishBall = "x2", star = "pop", moonlet = "mass", crateA = "mass", crateB = "trim", barrel = "x1",
+		lampPost = "trim", fence = "mass", rail = "trim", gateArm = "mass", gateTop = "mass", path = "leaf2", spark = "pop",
 	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 	-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.

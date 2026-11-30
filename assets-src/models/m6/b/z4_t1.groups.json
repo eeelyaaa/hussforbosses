@@ -1,0 +1,167 @@
+{
+ "id": "z4_t1",
+ "name": "Waddle Penguin",
+ "cube": 0.2,
+ "cubes": 3236,
+ "bbox_cubes": [
+  -13,
+  -11,
+  0,
+  13,
+  9,
+  20
+ ],
+ "tris": 5196,
+ "tris_main": 5196,
+ "tris_neon": 0,
+ "target": 5000,
+ "hard_cap": 6600,
+ "meshes": [
+  [
+   "Body",
+   2572,
+   1
+  ],
+  [
+   "Head",
+   1640,
+   1
+  ],
+  [
+   "Sig",
+   80,
+   1
+  ],
+  [
+   "FistL",
+   452,
+   1
+  ],
+  [
+   "FistR",
+   452,
+   1
+  ]
+ ],
+ "neon_meshes": [],
+ "size_studs_roblox_xyz": [
+  5.2,
+  4.0,
+  4.0
+ ],
+ "tier_height_studs": 4,
+ "neon_share_of_surface_cubes": 0.0,
+ "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "pivot_cubes_blender": [
+    0,
+    2,
+    12
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.4,
+    2.4
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    2.4,
+    0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.6,
+    0.1
+   ]
+  },
+  "Sig": {
+   "pivot_cubes_blender": [
+    0,
+    -1,
+    18
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.2,
+    3.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    3.6,
+    -0.2
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.9,
+    -0.05
+   ]
+  },
+  "FistL": {
+   "pivot_cubes_blender": [
+    8,
+    -1,
+    13
+   ],
+   "pivot_studs_blender": [
+    1.6,
+    -0.2,
+    2.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -1.6,
+    2.6,
+    -0.2
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.4,
+    0.65,
+    -0.05
+   ]
+  },
+  "FistR": {
+   "pivot_cubes_blender": [
+    -8,
+    -1,
+    13
+   ],
+   "pivot_studs_blender": [
+    -1.6,
+    -0.2,
+    2.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    1.6,
+    2.6,
+    -0.2
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.4,
+    0.65,
+    -0.05
+   ]
+  }
+ }
+}

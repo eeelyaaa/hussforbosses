@@ -17,6 +17,7 @@ local function parts(root) local c = 0 for _, d in ipairs(root:GetDescendants())
 local function measure(n)
 	local G = Config.Zones.gateZ
 	local pos = Vector3.new(206, 0.5, G(n) + 100)
+	if n == 0 then pos = Vector3.new(206, 0.5, 232) end -- M6-B-SKY: 0 = the hub gate view (206, 14, 232) looking at (206, 8, 125), the PERF-H spot
 	local ch = lp.Character or lp.CharacterAdded:Wait()
 	local r = ch:WaitForChild("HumanoidRootPart", 20)
 	if r then r.Anchored = true r.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0)) end
@@ -24,6 +25,7 @@ local function measure(n)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = 70
 	cam.CFrame = CFrame.lookAt(pos + Vector3.new(0, 8, 0), pos + Vector3.new(0, 10, 160))
+	if n == 0 then cam.CFrame = CFrame.lookAt(Vector3.new(206, 14, 232), Vector3.new(206, 8, 125)) end
 	task.wait(15)
 	local by = {}
 	local total = 0

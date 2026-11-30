@@ -1,0 +1,226 @@
+{
+ "id": "z4_t5",
+ "name": "Glacier Mammoth",
+ "cube": 0.3,
+ "cubes": 8992,
+ "bbox_cubes": [
+  -18,
+  -21,
+  0,
+  18,
+  7,
+  36
+ ],
+ "tris": 11132,
+ "tris_main": 10476,
+ "tris_neon": 656,
+ "target": 11000,
+ "hard_cap": 18000,
+ "meshes": [
+  [
+   "Body",
+   4040,
+   1
+  ],
+  [
+   "LegL",
+   856,
+   1
+  ],
+  [
+   "LegR",
+   856,
+   1
+  ],
+  [
+   "Head",
+   2452,
+   1
+  ],
+  [
+   "Sig",
+   256,
+   2
+  ],
+  [
+   "FistL",
+   1008,
+   1
+  ],
+  [
+   "FistR",
+   1008,
+   1
+  ]
+ ],
+ "neon_meshes": [
+  [
+   "Sig_Neon",
+   656
+  ]
+ ],
+ "size_studs_roblox_xyz": [
+  10.8,
+  10.8,
+  8.4
+ ],
+ "tier_height_studs": 10.9,
+ "neon_share_of_surface_cubes": 0.0431,
+ "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "LegL": {
+   "pivot_cubes_blender": [
+    5,
+    0,
+    11
+   ],
+   "pivot_studs_blender": [
+    1.5,
+    0.0,
+    3.3
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -1.5,
+    3.3,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.138,
+    0.303,
+    0.0
+   ]
+  },
+  "LegR": {
+   "pivot_cubes_blender": [
+    -5,
+    0,
+    11
+   ],
+   "pivot_studs_blender": [
+    -1.5,
+    0.0,
+    3.3
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    1.5,
+    3.3,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.138,
+    0.303,
+    0.0
+   ]
+  },
+  "Head": {
+   "pivot_cubes_blender": [
+    0,
+    -2,
+    27
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.6,
+    8.1
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    8.1,
+    -0.6
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.743,
+    -0.055
+   ]
+  },
+  "Sig": {
+   "pivot_cubes_blender": [
+    0,
+    -10,
+    24
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -3.0,
+    7.2
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    7.2,
+    -3.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.661,
+    -0.275
+   ]
+  },
+  "FistL": {
+   "pivot_cubes_blender": [
+    11,
+    0,
+    26
+   ],
+   "pivot_studs_blender": [
+    3.3,
+    0.0,
+    7.8
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -3.3,
+    7.8,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.303,
+    0.716,
+    0.0
+   ]
+  },
+  "FistR": {
+   "pivot_cubes_blender": [
+    -11,
+    0,
+    26
+   ],
+   "pivot_studs_blender": [
+    -3.3,
+    0.0,
+    7.8
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    3.3,
+    7.8,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.303,
+    0.716,
+    0.0
+   ]
+  }
+ }
+}

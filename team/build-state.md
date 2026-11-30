@@ -148,3 +148,10 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - Anchor hazard chain dressing not built (BuildHazards).
 - CR-A2 done (requirements/m6-creatures-b.md; squid + kraken need the tentacled floater move set). CR-M2 (modeler sonnet) running.
 - Next: B-Z5/B-Z6 + B-SKY (builder sonnet, builder-m6z56); import batch B when CR-M2 reports; CR-S2; batch C; G2; PERF-F; M6 gate.
+
+## 2026-11-30 02:21, whole map redecorated (hub, plots, zones 1-6, skyline), saved 02:20:30
+- Z5 WorldZ5 19/0, Z6 WorldZ6 20/0, Sky WorldSky 14/0 (84 parts, 22,730 tris vs spec 9,000: over, to PERF-F). Hub gate loaded parts 5,750.
+- Looked at (edit, entry views): Z5 charcoal walls, lava falls, dead trees, ribs, chimney smoke; Z6 rocket, craters, dish, crystals; skyline hills, mountain, balloon. Accepted. Nothing walked in play; ambient motion seen only by probes.
+- For G2: WorldHub fails "plots 1,016 > 960" after BuildBags (bags counted: 952 + 64); anchor hazard chain dressing; ZoneWalk and Roam play checks not rerun since the redecoration; flock and balloon move only within 120 studs.
+- CR-M2: 7 of 10 accepted from the sheet; squid, kraken, fox back to modeler on opus (CR-M2b). Import all ten after.
+- Next: CR-A3 batch C looks (opus) now; import batch B; CR-S2; CR-M3; CR-S3; G2 (opus); PERF-F (opus); M6 gate + reviews.

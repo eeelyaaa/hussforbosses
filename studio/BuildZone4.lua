@@ -455,7 +455,7 @@ do
 	end
 	local Tr = sub(Gc, "Trail") -- the side without the bay (left, v < 0)
 	for i, r in ipairs({ { 40, 70 }, { 76, 110 }, { 118, 150 }, { 158, 192 } }) do
-		F.plate(Tr, "Trail" .. i, CX - 26, CX - 22, g + r[1], g + r[2], "kit.shared.dirtPath", ZN)
+		F.plate(Tr, "Trail" .. i, CX - 26, CX - 22, g + r[1], g + r[2], Dz.path, ZN)
 	end
 end
 
