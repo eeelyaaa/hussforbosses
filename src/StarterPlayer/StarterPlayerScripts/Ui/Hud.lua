@@ -515,9 +515,17 @@ function Hud.closeTop()
 	return false
 end
 
--- A white well with wrapped, scrolling ink text. p: size, position, text, textSize, name
+-- Wrapped, scrolling text. M6 TXT (the manager, 2026-11-30: "if something is just text it should be transparent"; TEAM CALL M6-TXT-1): by
+-- default NO box: the words are white with the kit's ink outline (the heavy face) straight on the panel, in a transparent holder of the
+-- same size (Kit.Bare). p.well = true keeps the old white well with plain ink body text, for a caller that needs the fill.
+-- p: size, position, text, textSize, name, well. Measure the text for its height with Kit.measure(text, size, width, p.well == true).
 function Hud.textBox(parent: Instance, p)
-	local well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, textWell = true, outline = U.wellOutlinePx }) -- M5 P4: a clean text well (no studs under text)
+	local well
+	if p.well then
+		well = Kit.Plate(parent, { name = p.name or "TextBox", fill = C.white, size = p.size, position = p.position, textWell = true, outline = U.wellOutlinePx }) -- M5 P4: a clean text well (no studs under text)
+	else
+		well = Kit.Bare(parent, { name = p.name or "TextBox", size = p.size, position = p.position })
+	end
 	well.ZIndex = 3
 	local sf = Instance.new("ScrollingFrame")
 	sf.Name = "Scroll"
@@ -531,7 +539,12 @@ function Hud.textBox(parent: Instance, p)
 	sf.ScrollingDirection = Enum.ScrollingDirection.Y
 	sf.ZIndex = 3
 	sf.Parent = well
-	local label = Kit.Text(sf, { name = "Text", text = p.text or "", size = p.textSize or TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, -8, 0, 0) })
+	local label
+	if p.well then
+		label = Kit.Text(sf, { name = "Text", text = p.text or "", size = p.textSize or TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, -8, 0, 0) })
+	else
+		label = Kit.Text(sf, { name = "Text", text = p.text or "", size = p.textSize or TY.small, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, -8, 0, 0) })
+	end
 	label.TextYAlignment = Enum.TextYAlignment.Top
 	label.TextWrapped = true
 	label.AutomaticSize = Enum.AutomaticSize.Y

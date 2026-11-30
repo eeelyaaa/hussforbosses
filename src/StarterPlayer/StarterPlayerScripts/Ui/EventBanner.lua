@@ -653,7 +653,7 @@ function EventBanner.openCard(kind: string?)
 	m.params.titleText = if kind == "titan" then words().cardTitan else words().cardRush
 	m.open(function(body)
 		-- M5 P4: as tall as its measured text (no hidden inner scroll); the modal scrolls on a short screen
-		local h = math.max(120, Kit.measure(cardText(kind), Skin.Tokens.type.small, 380 - 2 * Skin.Tokens.ui.panelPad - 18, true).Y + 14)
+		local h = math.max(120, Kit.measure(cardText(kind), Skin.Tokens.type.small, 380 - 2 * Skin.Tokens.ui.panelPad - 18, false).Y + 14)
 		local box = Hud.textBox(body, { name = "CardText", size = UDim2.new(1, 0, 0, h), text = cardText(kind) })
 		card.label = box.label
 		return h

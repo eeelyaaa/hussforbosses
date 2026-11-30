@@ -832,9 +832,9 @@ function Tutorial.build(parentGui: Instance?, override)
 	cf.Parent = root
 	local panel = Kit.Panel(cf, { name = "Panel", size = UDim2.fromOffset(T.CONFIRM_W, T.CONFIRM_H), position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
 	panel.ZIndex = ZI.CONFIRM + 1
-	local well = Kit.Well(panel, { name = "Well", fill = C.white, size = UDim2.new(1, -24, 0, 64), position = UDim2.fromOffset(12, 12) })
+	local well = Kit.Well(panel, { name = "Well", bare = true, size = UDim2.new(1, -24, 0, 64), position = UDim2.fromOffset(12, 12) })
 	well.ZIndex = ZI.CONFIRM + 2
-	local q = Kit.Text(well, { name = "Question", text = N.ui.tutorial.skipConfirm, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(8, 0), sizeU = UDim2.new(1, -16, 1, 0) })
+	local q = Kit.Text(well, { name = "Question", text = N.ui.tutorial.skipConfirm, size = TY.small, position = UDim2.fromOffset(8, 0), sizeU = UDim2.new(1, -16, 1, 0) })
 	q.ZIndex = ZI.CONFIRM + 3
 	q.TextWrapped = true
 	local keep = Kit.Button(panel, { name = "Keep", text = string.upper(N.ui.tutorial.skipNo), fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(150, 44), position = UDim2.new(0, 12, 1, -56) })

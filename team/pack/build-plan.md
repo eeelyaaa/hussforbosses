@@ -583,6 +583,12 @@ Quality passes: pass 5, **the manager's playtest**, is the handoff itself.
 **The manager sees.** The game, the handoff file, the game page kit and group icon, and one checklist to run on two
 devices after they publish privately.
 
+### M7: First update, "The Giant + Boss Hours" (added by the manager, 2026-11-30)
+
+Not part of the pack approved on 2026-11-25. The manager added it on 2026-11-30: "add it as a milestone I can run in another chat with build command."
+It ships Saturday 2026-12-05. The whole plan, waves, gate and the provisional answers are in `team/requirements/m7-plan.md`; that file is the spec for M7.
+Run: `/build huss-for-bosses until M7`. The approval's limits are unchanged (no publishing, no Robux, no pushing; the Roblox Event card needs the manager's yes).
+
 ## Asset list
 Everything to be made, with its source and method. Uploading anything on this list **to the group** is covered if
 the manager ticks that box in `approval.md`; anything not on it needs a yes. Only things in the brief's content

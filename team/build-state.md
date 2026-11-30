@@ -3,8 +3,8 @@
 The orchestrator rewrites this file before and after every wave. A new session reads it first and trusts files and
 `git status` over anything written here about work "in flight".
 
-Updated: 2026-11-29 (producer, M6 planned)
-Milestone: **M6 PLANNED.** Plan `requirements/m6-plan.md`, gate `requirements/m6-gate.md`, board `board.md` M6.
+Updated: 2026-11-30 09:25 (orchestrator)
+Milestone: **M6 built, with the manager for playtest and release. M7 PLANNED** (`requirements/m7-plan.md`, the first update, ships Sat 2026-12-05). Read the dated blocks at the end of this file first: they are newer than the tables.
 Spec: `decisions.md`, "The manager's feedback after the M5 playtest (2026-11-29)" (map note, N1-N16, blockers, "use the
 defaults", "the general layout of the map is good, just the decorations ... super blocky. no life").
 
@@ -13,7 +13,8 @@ defaults", "the general layout of the map is good, just the decorations ... supe
 |---|---|---|---|
 | M0-M4 | done | `verification/m0-setup.md` ... `m4-gate-run.md` | 96bbb68 .. 8eaeaa3 |
 | M5 | done, played by the manager | `verification/m5-gate-run.md` (28/2/2), `review-m5.md` | 6b0e748, 1d70f36 |
-| M6 | planned; W0 + in-flight tasks running | `requirements/m6-gate.md` K1-K29, S1-S18 | - |
+| M6 | built; G1, G2, PERF-F, security review done; formal gate G3 and the four quality reviews NOT run; handoff `handoff-m6.md` | `verification/m6-*.md`, `audits/m6-security.md` | 9e634bc .. 9adff57 and later |
+| M7 | planned: "The Giant + Boss Hours", ships Sat 2026-12-05 | `requirements/m7-plan.md` (waves, gate 1-10) | - |
 
 ## M6 in one breath
 Layout stays; decoration redone from mockups the manager picks (the ONE stop, R1). Meanwhile: free Creator Store music
@@ -207,3 +208,13 @@ scripter opus (pets: hedgehog, panda, hamster), game-designer fable (next-update
 Animals update history -> vault/observations), art-director opus (release-art.md: shot list and Higgsfield plan; I capture and generate).
 Open question to the manager: lock zones by power or keep open with gate goals (my lean: open, with goals).
 Before publishing: RemoveReviewLine.lua, clear HFB_StartAtReviewLine, the two-device checklist.
+
+## 2026-11-30 09:25, M7 added by the manager; state for a new chat
+The manager: "add it as a milestone I can run in another chat with build command." M7 = the first update (`requirements/m7-plan.md`). Build line: `/build huss-for-bosses until M7`.
+Still open in M6 when this was written (finish these first, or carry them into M7 W0):
+- In flight: gui-designer (sonnet) making text-only wells transparent (`verification/m6-text-transparent.md` when done). Cash pile is built (M6-CASH), unlooked, NOT yet saved to Roblox or committed.
+- Unlooked on screen: zone strip and odds panel (play, phone sizes), pets panel totals, cash piles, Champ Roo panel at its cap, hills in zones 1 and 3-6.
+- The manager has not answered: Kit.clearUnder patch under labels (keep or remove), zones open or locked (default open), the four release-art questions (`requirements/release-art.md` section 7).
+- Release art not started: `requirements/release-art.md` (shot list, 10.0 of 10.24 Higgsfield credits). Page text ready: `requirements/release-page-text.md`.
+- Before the manager publishes: `RemoveReviewLine.lua`, clear `HFB_StartAtReviewLine` (now true for the manager), `two-device-checklist.md`.
+Next action: collect the text agent, look at strip / pets / cash on screen, save to Roblox, commit; then release art; then M7 W0.

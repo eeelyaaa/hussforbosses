@@ -155,3 +155,45 @@ From `assets-src/models/m6/kit_e/`:
 - Looked (edit, desktop): hub back hills from above (studded terraces, tree seated on the flat top), zone 2 from the lane at player height (studded hill with the
   cactus above the wall). NOT looked at: other zones, mounds and dunes up close, play mode, phone, in-view triangles. Cash piles: imported only, not in the game yet.
 - Saved to Roblox 08:58:38 (this save also carries the pets fix M6-PET-1/2 and the zone strip M6-ZS, both unlooked on screen).
+
+## Cash pile in the game (scripter-m6cash, 2026-11-30)
+Built as the record says. `Skins/brickbrawl/Models.lua` `M.cashPile = { S = 108300744517076, M = 95367516286614, B = 121316088414700, textureId = 107484821578647 }`,
+stub zeros. `Controllers/Base.lua`: one MeshPart per pad (`InsertService:CreateMeshPartAsync`, three templates made once, loads started in `Base.init`, cloned per pad),
+white Color, SmoothPlastic, the atlas as TextureID, anchored, no collide / query / touch / shadow, in `HFB_ClientFx`; S for 1-2 stacks, M for 3-4, B for 5-6;
+`pad.CFrame * (0, pad top + height / 2, 0)`, turned 90 deg on pads with X > Z (back row). Replaced only when the size changes. The old green slabs are the fallback while
+an id is 0 (stub) or the load fails or has not finished. The pad part, the collect rule (server, 4 studs) and the `$N` label (same WorldLabel, offset 3.5) are untouched:
+the label's bottom is 2.90 over the pad's centre, the B pile's top 2.42, so no change was needed. No server change, no new sound key.
+Pops (`Config.Base.PILE`, values taken from `Feel.GLOVE.POP.two` / `UiFun.COUNT.POP` 1.12 and the 0.08-0.09 s settles, rounded to 0.1 s): a new size starts at 1.12 x its size and settles
+(scaled about its bottom edge, so it stays on the pad); a collect (or the owner leaving: Base.State empties the spot) pops the pile up to 1.12 x while it fades out, then destroys it.
+`Base.snapshot().pads[key]` gained a 4th entry (the size shown); `[3]` still counts slabs. Seams for checks: `Base.pileSize`, `pileStates`, `testPad`, `testStack`, `testPile`, `testFree`.
+Config: `Config.Base.PILE = { S_MAX = 2, M_MAX = 4, POP_SCALE = 1.12, POP_T = 0.1 }`.
+
+### Rows, before and after (`studio/checks/CashPile.lua`, edit mode, new)
+Before (the place still had the old code): 2 FAIL (Base has no pile logic or seams; no `Config.Base.PILE`), the rest not reachable. After: **102 PASS, 0 FAIL**:
+- skins: brickbrawl ids and atlas, stub zeros, same Models keys; the three meshes load (`ready`, 0.2-0.4 s).
+- S / M / B at 1-2 / 3-4 / 5-6 stacks (`Base.pileSize` and on both a 3 x 8 side pad and an 8 x 3 back-row pad, every count 1..6): bottom on the pad top (0.000), inside the footprint
+  (B 2.86 x 7.74 on 3 x 8 and 8 x 3), long side along the pad's long side, centred on the pad (0.00, 0.00).
+- flags (anchored, no collide / query / touch / shadow), white Color, TextureID the m6b atlas, SmoothPlastic, parented to the fx folder.
+- the `$N` label is above the B pile (bottom 2.90 vs top 2.42), still on the pad.
+- 60 mixed updates leave exactly one MeshPart per pad and no slabs; 5 then 6 keeps the same instance.
+- pops: a new size starts at 1.120 x and settles; a collect releases the pad's model at once, pops it out, and 0.35 s later nothing is left; after the pad is released nothing is left.
+- fallback: ids 0 give 1..6 green slabs and no model; a failing mesh id (`1`) ends `failed` with 6 slabs; the skin's own row again shows the model and no slabs.
+- nothing of the check left in the fx folder.
+Reruns, all after the change: ContractM6 42/0, CheckSkin 13/0 (HFB_ForceSkin disarmed), play (stand-in profile, `HFB_SaveOff`, guard on): Base/a 39/0, Base/b 15/0, Offline/a 20/0, Offline/b 9/0.
+Scans: check_skin 0 hits, check_assets 564 ids / 564 recorded / **0 missing**, check_guard 0, check_labels 0, check_streaming 0, check_nosteal 0.
+Not rerun: the other `Plots8` / `Feel*` checks (they do not touch the pad stack; no change to what they read).
+
+### One play run on the real client (stand-in profile; probe `studio/checks/CashPileProbe.client.lua`, installed by hand and removed)
+`z1_t1` on spot 1 (side pad) and spot 13 (back row), `HFB_ClockOffset` 1000 / 3000 / 6500 at 3 s steps, then the avatar onto pad 1. The client drew: S (pads at $1,003-$1,006,
+size 2.8 x 0.7 x 4.9), M at $3,006 (2.8 x 1.3 x 5.8), B at $6,509 (2.9 x 1.9 x 7.7), bottom 0.00 over each pad's top, centred, one MeshPart per pad, no slabs; on the collect (+$6,513) pad 1's pile
+was gone within 0.5 s and pad 13's stayed. Server console: no errors, no `[HFB]` warnings from this change.
+
+### On-screen list for the orchestrator (UNVERIFIED until someone has looked; a subagent has no computer use)
+1. Edit mode is enough to look: in a play session on the stand-in profile (`HFB_SaveOff = true` before play; remove `HFB_StartAtReviewLine` first and put it back to true after), in the
+   command bar of the server side: `workspace:SetAttribute("HFB_GrantBoss","z1_t1,to=1")` and again `"z1_t1,to=13"` (a back-row pad), then fill: `workspace:SetAttribute("HFB_ClockOffset", 1000)` (S),
+   `3000` (M), `6500` (B). Clear `HFB_ClockOffset`, `HFB_GrantBoss` afterwards. The pile stands on the pad one second later (the label refreshes 4 times a second).
+2. Camera line at one plot (Plot1; the plot is 50 x 92 from the fence): stand at the gate looking along the plot, camera about 18 studs back and 12 up (the default phone camera): look at pad 1 (the side row, x about 10)
+   and pad 13 (the back row, y 78): S low and flat, M a thicker stack, B the tall pile with the loose bill and coins.
+3. Look for: the pile lying along the pad (back row turned), standing on the pad (no gap, no sinking), the `$N` label clear above the B pile (0.5 stud), bills and coins readable as cash at 15-30 studs,
+   the pop when the size changes (S to M to B), and the pile popping and fading when you walk onto the pad. Z-fighting on the pad top under the flat bills (the pile's bottom is at the pad's top).
+4. Not looked at by the scripter: any of it on screen, a phone, the look in Roblox lighting. Mesh pivots read as the bounding box centre (the numbers above say so), so no offset is expected.

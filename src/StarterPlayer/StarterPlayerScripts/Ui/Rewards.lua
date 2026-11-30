@@ -222,6 +222,13 @@ local function wellText(parent, str: string, size: number, p)
 	return text(parent, str, size, p)
 end
 
+-- M6 TXT (TEAM CALL M6-TXT-1): a text-only line has no well: white, the kit's ink outline, straight on what is behind it
+local function bareText(parent, str: string, size: number, p)
+	p = p or {}
+	p.color, p.plain, p.body = C.white, nil, nil
+	return text(parent, str, size, p)
+end
+
 local function sticker(parent, str: string, fillColour: Color3, deg: number)
 	local tag, lab = Kit.Tag(parent, { name = "Sticker", text = str, fill = fillColour, size = TY.small, textColor = C.white })
 	Kit.outlineLabel(lab)
@@ -344,13 +351,13 @@ local function buildStrip(body, W: number, d)
 			icon = Kit.Icon(tile, iconFor(card), { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
 		end
 		icon.ZIndex = 6
-		local well = Kit.Well(tile, { name = "AmountWell", size = UDim2.new(1, -12, 0, 22), position = UDim2.new(0, 6, 1, -28) })
+		local well = Kit.Well(tile, { name = "AmountWell", bare = true, size = UDim2.new(1, -12, 0, 22), position = UDim2.new(0, 6, 1, -28) })
 		well.ZIndex = 5
 		local amtStr = amountText(card)
 		if card.kind ~= "boost" and card.kind ~= "boss" and card.kind ~= "special" and typeof(card.cash) == "number" and Kit.measure(amtStr, TY.small, 400).X > ws[i] - 18 then
 			amtStr = compactCash(card.cash)
 		end
-		local amt = wellText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, -4, 1, 0), position = UDim2.fromOffset(2, 0) })
+		local amt = bareText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, -4, 1, 0), position = UDim2.fromOffset(2, 0) })
 		tiles[i] = { tile = tile, icon = icon, amount = amt, status = status, w = ws[i] }
 	end
 	return strip, tiles
@@ -545,7 +552,7 @@ local function buildClaimRow(body, W: number, y: number, d)
 		refs.claim = b
 		return th
 	end
-	local well = Kit.Well(body, { name = "NextWell", size = UDim2.fromOffset(300, th - 8), position = UDim2.fromOffset(math.floor((W - 300) / 2), y + 4) })
+	local well = Kit.Well(body, { name = "NextWell", bare = true, size = UDim2.fromOffset(300, th - 8), position = UDim2.fromOffset(math.floor((W - 300) / 2), y + 4) })
 	well.ZIndex = 4
 	local function line(): string
 		if d.nextAt then
@@ -553,7 +560,7 @@ local function buildClaimRow(body, W: number, y: number, d)
 		end
 		return ""
 	end
-	local lab = wellText(well, line(), TY.small, { name = "NextIn", sizeU = UDim2.new(1, -8, 1, 0), position = UDim2.fromOffset(4, 0) })
+	local lab = bareText(well, line(), TY.small, { name = "NextIn", sizeU = UDim2.new(1, -8, 1, 0), position = UDim2.fromOffset(4, 0) })
 	refs.nextIn = lab
 	-- once a minute, never per second; a rebuild bumps S.clock and ends this loop
 	local mine = S.clock
@@ -708,13 +715,13 @@ end
 
 local function messageWell(card, str: string, x: number, w: number)
 	-- M5 G2: as tall as its wrapped text at the text floor (640x300 wraps the count line onto a third line); the card grows with it
-	local h = math.max(42, math.ceil(Kit.measure(str, TY.small, w - 12, true).Y) + 4)
+	local h = math.max(42, math.ceil(Kit.measure(str, TY.small, w - 12, false).Y) + 4)
 	if 62 + h + 8 > card.Size.Y.Offset then
 		card.Size = UDim2.fromOffset(card.Size.X.Offset, 62 + h + 8)
 	end
-	local well = Kit.Well(card, { name = "MessageWell", size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, 62) })
+	local well = Kit.Well(card, { name = "MessageWell", bare = true, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, 62) })
 	well.ZIndex = 4
-	local lab = wellText(well, str, TY.small, { name = "Message", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0), wrap = true })
+	local lab = bareText(well, str, TY.small, { name = "Message", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6, 0), sizeU = UDim2.new(1, -12, 1, 0), wrap = true })
 	return well, lab
 end
 

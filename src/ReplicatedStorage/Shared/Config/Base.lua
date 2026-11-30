@@ -21,6 +21,12 @@ Base.SELL_PRECIOUS_LEVEL = 5 -- precious: bought, Titan, the special (Ids.SPECIA
 Base.PLOT_W = 50
 Base.PLOT_D = 92
 
+-- M6-CASH (m6-kit-e.md "Cash pile in the game"): the cash pile model on a pad. The client shows CashPile_S for 1..S_MAX stacks of
+-- the old slabs, CashPile_M up to M_MAX, CashPile_B above (the pad's fill is 1..6 stacks). A new size, and a collect, pop: the model
+-- starts (or, on a collect, ends) at SCALE x its size and settles over T seconds. Same numbers as the existing pops: SCALE =
+-- Feel.GLOVE.POP.two and UiFun.COUNT.POP (1.12), T = Feel.GLOVE.POP_S (0.09) and the number pop's settle (0.08), rounded up to 0.1.
+Base.PILE = { S_MAX = 2, M_MAX = 4, POP_SCALE = 1.12, POP_T = 0.1 }
+
 -- Plot fill order (base-layout.md: nearest the gate first, then alternating sides). Systems/Plots.pick reads it.
 Base.PLOT_FILL_ORDER = { 1, 8, 4, 5, 2, 7, 3, 6 }
 

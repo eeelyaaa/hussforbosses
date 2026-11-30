@@ -122,7 +122,7 @@ local function openConfirm()
 	confirm.open(function(body)
 		local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 		-- M5 P4: the box is as tall as its measured text (no hidden inner scroll); the modal body scrolls on a short screen
-		local boxH = Kit.measure(t.confirm, TY.small, 600 - 2 * U.panelPad - 28, true).Y + 14
+		local boxH = Kit.measure(t.confirm, TY.small, 600 - 2 * U.panelPad - 28, false).Y + 14
 		local box = Hud.textBox(body, { name = "ConfirmText", size = UDim2.new(1, 0, 0, boxH), text = t.confirm, textSize = TY.small })
 		local by = boxH + 12
 		local cancel = Kit.Button(body, { name = "Cancel", text = N.ui.rebirth.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, by) })

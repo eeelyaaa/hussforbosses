@@ -252,9 +252,10 @@ local ok, err = pcall(function()
 		local f = Hud.layer() and Hud.layer():FindFirstChild("Modal_StarterOffer")
 		if opened and f then
 			local well = f:FindFirstChild("TitleWell", true)
-			check(well ~= nil and well:GetAttribute("TextWell") == true and well.BackgroundColor3 == C.white, "W6 the Starter title sits in a white text well")
+			-- M6 TXT (the manager 2026-11-30: "if something is just text it should be transparent"): the title is outlined white text straight on the header, no well
+			check(well ~= nil and well:GetAttribute("TextBare") == true and well.BackgroundTransparency == 1 and well:GetAttribute("TextWell") ~= true and well:FindFirstChildWhichIsA("UIStroke") == nil, "W6 the Starter title has no box behind it (a bare holder)")
 			local t = well and well:FindFirstChild("Title")
-			check(t ~= nil and t.Text == string.upper(N.ui.starter.title) and t.TextColor3 == C.ink and math.abs(t.TextSize - Skin.Tokens.type.name) < 1, "W6 the title is caps, ink, type.name", t and t.Text)
+			check(t ~= nil and t.Text == string.upper(N.ui.starter.title) and t.TextColor3 == C.white and t:FindFirstChild("Outline") ~= nil and math.abs(t.TextSize - Skin.Tokens.type.name) < 1, "W6 the title is caps, white with the ink outline, type.name", t and t.Text)
 			local own = f:FindFirstChild("Title", true)
 			check(own == nil or own.Visible == false or own == t, "W6 the header's own white title is hidden")
 			local a = Kit.studAudit(f, true)

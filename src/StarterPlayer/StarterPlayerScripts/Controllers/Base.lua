@@ -7,7 +7,9 @@
 --   * Placed boss: a clone standing on its spot facing its cash pad, playing "halfIdle"; one that appears after the first
 --     Base.State of its plot lands: a short drop, then the thump (BossMoves hitGood, a 0.1 s squash of the Body).
 --   * Cash on a pad: min(padCash + income x floor(now - stamp), income x capSeconds) (a picked-up boss's pad stays at padCash),
---     shown as a "$N" label and a stack of slabs over the CashPad (the label refreshes 4 times a second; no per-boss loop).
+--     shown as a "$N" label and a pile over the CashPad (the label refreshes 4 times a second; no per-boss loop). M6-CASH: the pile is
+--     the skin's cash model, one MeshPart per pad (Models.cashPile S for 1-2 stacks, M for 3-4, B for 5-6); the old green slabs are the
+--     fallback while a mesh id is 0 or the mesh is not loaded (the stub skin, a failed load).
 --     Base.Collected pops "+$N" into the counter.
 -- M2-12: all 17 spots. Base.State { unlocked[1..17], rebirthSpots, extraSpots, spots[i] = false | { uid, creatureId, level, income,
 --     stamp, padCash, capSeconds, bought, carried, nextCost } }. A spot that is not unlocked is a ghost (rebirth spots 11 to 15,
@@ -21,6 +23,8 @@
 --     per-tier models are M3).
 -- API: Base.init(deps{views, BossMoves, Carry}), Base.snapshot().
 local RunService = game:GetService("RunService")
+local InsertService = game:GetService("InsertService")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
@@ -52,7 +56,7 @@ local crateLabel = nil
 local sellTile = nil
 local ui = {} -- lazily required Ui modules: BossPanel, BagPanel, Confirm, Hud
 local placed = {} -- "plot:i" -> { model, uid }
-local pads = {} -- "plot:i" -> { gui, label, slabs = {parts}, cash }
+local pads = {} -- "plot:i" -> { part, gui, label, slabs = {parts}, cash, model = MeshPart?, modelSize = "S"|"M"|"B"? }
 local glow = {} -- spot part -> Highlight
 local placeShown = false
 local pendingUntil = 0
@@ -243,16 +247,7 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 end
 
 -- ------------------------------------------------------------------ cash on pads
-local function padFor(plotId, i: number)
-	local key = plotId .. ":" .. i
-	local d = pads[key]
-	if d and d.part.Parent then
-		return d
-	end
-	local part = partOf(plotId, "CashPad_", i)
-	if not part then
-		return nil
-	end
+local function makePad(part: BasePart)
 	local gui = WorldLabel.new({
 		name = "CashLabel",
 		adornee = part,
@@ -274,12 +269,114 @@ local function padFor(plotId, i: number)
 	stroke.Thickness = 2
 	stroke.Color = C.ink
 	stroke.Parent = label
-	d = { part = part, gui = gui, label = label, slabs = {}, cash = 0 }
+	return { part = part, gui = gui, label = label, slabs = {}, cash = 0 }
+end
+
+local function padFor(plotId, i: number)
+	local key = plotId .. ":" .. i
+	local d = pads[key]
+	if d and d.part.Parent then
+		return d
+	end
+	local part = partOf(plotId, "CashPad_", i)
+	if not part then
+		return nil
+	end
+	d = makePad(part)
 	pads[key] = d
 	return d
 end
 
-local function setStack(d, count: number)
+-- ------------------------------------------------------------------ the cash pile model (M6-CASH)
+-- Models.cashPile = { S, M, B, textureId } in the skin (0 = not imported: the slabs stay). One template per size, made once through
+-- InsertService (as the guide arrow is: no template in the place), cloned per pad. state: idle (no id yet, looked at again on each
+-- refresh), loading, ready, failed (the slabs stay for good).
+local PILE = Config.Base.PILE
+local pile = { S = { state = "idle" }, M = { state = "idle" }, B = { state = "idle" } }
+local pileRowOverride = nil -- a check's own row (Base.testPile), never set in play
+
+local function pileSize(count: number): string?
+	if count <= 0 then
+		return nil
+	end
+	return if count <= PILE.S_MAX then "S" elseif count <= PILE.M_MAX then "M" else "B"
+end
+
+local function pileTemplate(size: string): BasePart?
+	local t = pile[size]
+	if t.state == "ready" then
+		return t.part
+	elseif t.state ~= "idle" then
+		return nil
+	end
+	local okRow, row = pcall(function()
+		return pileRowOverride or Skin.Models.cashPile
+	end)
+	local id = okRow and type(row) == "table" and row[size]
+	if type(id) ~= "number" or id <= 0 then
+		return nil
+	end
+	t.state = "loading"
+	task.spawn(function()
+		local ok, part = pcall(function()
+			return InsertService:CreateMeshPartAsync(Skin.assetUrl(id) :: string, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Automatic)
+		end)
+		if not ok or typeof(part) ~= "Instance" then
+			t.state = "failed"
+			warn(("[HFB] Base: cash pile %s did not load; the slabs stay"):format(size))
+			return
+		end
+		if type(row.textureId) == "number" and row.textureId > 0 then
+			part.TextureID = Skin.assetUrl(row.textureId) :: string
+		end
+		part.Name = "CashPile"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Color = C.white -- the atlas carries the colours
+		part.Material = Enum.Material.SmoothPlastic
+		part.Reflectance = 0
+		t.part = part
+		t.state = "ready"
+	end)
+	return nil
+end
+
+-- Where a pile of this height stands: bottom on the pad's top, centred, its long axis (Z) along the pad's long side.
+local function pileCFrame(pad: BasePart, height: number): CFrame
+	local cf = pad.CFrame * CFrame.new(0, pad.Size.Y / 2 + height / 2, 0)
+	if pad.Size.X > pad.Size.Z then
+		cf *= CFrame.Angles(0, math.rad(90), 0)
+	end
+	return cf
+end
+
+-- A pop: the pile at `from` x its size settles to `to` x (scaled about its bottom edge, so it stays on the pad).
+local function pileTween(d, m: BasePart, base: Vector3, from: number, to: number, fade: boolean?)
+	m.Size = base * from
+	m.CFrame = pileCFrame(d.part, base.Y * from)
+	local goal: any = { Size = base * to, CFrame = pileCFrame(d.part, base.Y * to) }
+	if fade then
+		goal.Transparency = 1
+	end
+	TweenService:Create(m, TweenInfo.new(PILE.POP_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+end
+
+local function dropModel(d, animate: boolean)
+	local m = d.model
+	d.model, d.modelSize = nil, nil
+	if not m then
+		return
+	end
+	if animate and m.Parent then
+		pileTween(d, m, m.Size, 1, PILE.POP_SCALE, true) -- collected: it pops up and fades out
+		task.delay(PILE.POP_T + 0.05, function()
+			m:Destroy()
+		end)
+	else
+		m:Destroy()
+	end
+end
+
+local function setSlabs(d, count: number)
 	for n = 1, STACK_MAX do
 		local s = d.slabs[n]
 		if n <= count then
@@ -298,6 +395,25 @@ local function setStack(d, count: number)
 			s:Destroy()
 			d.slabs[n] = nil
 		end
+	end
+end
+
+-- count = the pad's stacks 0..STACK_MAX. The model replaces the slabs while its mesh is there; a new size pops in, a collect (0) pops out.
+local function setStack(d, count: number)
+	local size = pileSize(count)
+	local tpl = if size then pileTemplate(size) else nil
+	if size and tpl then
+		if d.modelSize ~= size or not (d.model and d.model.Parent) then
+			dropModel(d, false)
+			local m = tpl:Clone()
+			d.model, d.modelSize = m, size
+			m.Parent = BossVisuals.fx()
+			pileTween(d, m, tpl.Size, PILE.POP_SCALE, 1)
+		end
+		setSlabs(d, 0)
+	else
+		dropModel(d, size == nil)
+		setSlabs(d, count)
 	end
 end
 
@@ -351,6 +467,9 @@ local function applySpotLook(plotId, i: number)
 	if d then
 		for _, s_ in pairs(d.slabs) do
 			s_.LocalTransparencyModifier = if mode == 0 then 0 else 1
+		end
+		if d.model then
+			d.model.LocalTransparencyModifier = if mode == 0 then 0 else 1
 		end
 	end
 end
@@ -809,6 +928,30 @@ local function update(dt: number)
 	end
 end
 
+-- For studio/checks/CashPile.lua (M6-CASH): the pile logic on any pad part, apart from the plots' own pads (no Base.State needed).
+Base.pileSize = pileSize
+function Base.pileStates()
+	return { S = pile.S.state, M = pile.M.state, B = pile.B.state }
+end
+-- row = a stand-in Models.cashPile (ids 0 = the stub, a bad id = a failed load), nil = the skin's own; every template starts over.
+function Base.testPile(row)
+	pileRowOverride = row
+	for _, k in ipairs({ "S", "M", "B" }) do
+		pile[k] = { state = "idle" }
+	end
+end
+function Base.testPad(part: BasePart)
+	return makePad(part)
+end
+function Base.testStack(d, count: number)
+	setStack(d, count)
+end
+function Base.testFree(d)
+	setStack(d, 0)
+	dropModel(d, false)
+	d.gui:Destroy()
+end
+
 function Base.snapshot()
 	local out = { place = placeShown, placed = 0, uids = {}, pads = {}, glowOn = 0 }
 	for key, v in pairs(placed) do
@@ -818,7 +961,7 @@ function Base.snapshot()
 	end
 	for key, d in pairs(pads) do
 		if d.cash > 0 then
-			out.pads[key] = { d.cash, d.label.Text, #d.slabs }
+			out.pads[key] = { d.cash, d.label.Text, #d.slabs, d.modelSize }
 		end
 	end
 	for _, h in pairs(glow) do
@@ -854,6 +997,9 @@ end
 function Base.init(deps)
 	views = deps.views or {}
 	moves, carryCtl = deps.BossMoves, deps.Carry
+	for _, size in ipairs({ "S", "M", "B" }) do
+		pileTemplate(size) -- start the three loads now, so the first pile is already the model
+	end
 	for _, spot in ipairs(CollectionService:GetTagged("HFB_Spot")) do
 		trackSpot(spot)
 	end

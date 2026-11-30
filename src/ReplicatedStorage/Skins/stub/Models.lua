@@ -146,4 +146,7 @@ end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }
 
+-- M6-CASH: the stub's stand-in, ids 0 (Controllers/Base keeps the green slabs), same key as brickbrawl
+M.cashPile = { S = 0, M = 0, B = 0, textureId = 0 }
+
 return M

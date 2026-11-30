@@ -27,8 +27,8 @@ local shownThisSession = false
 StarterOffer.slams = 0 -- the two cards' slams played (the check reads it)
 local slamNext = false
 
--- M5 look review M5: the card's title is Montserrat Black caps, type.name, ink, in a white text well on the header (as the Shop's featured
--- banner), never white outlined text straight on the header's studs. The modal's own title label stays (hidden) so nothing that reads it breaks.
+-- M6 TXT (the manager, 2026-11-30: "if something is just text it should be transparent"; was M5 look review M5, a white text well): the
+-- card's title is Montserrat Black caps, type.name, outlined white straight on the header (the header's own title, as Kit.Header draws it). The modal's own title label stays (hidden) so nothing that reads it breaks.
 local function titleWell(m)
 	if not (m and m.header and m.title) then
 		return
@@ -39,9 +39,10 @@ local function titleWell(m)
 	end
 	local word = string.upper(N.ui.starter.title)
 	local w = math.ceil(Kit.measure(word, TY.name, 400).X / (1 - (U.measureSlack or 0.06))) + 24
-	local well = Kit.Well(m.header, { name = "TitleWell", fill = C.white, size = UDim2.fromOffset(w, 28), position = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+	local well = Kit.Well(m.header, { name = "TitleWell", bare = true, size = UDim2.fromOffset(w, 28), position = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5) })
 	well.ZIndex = m.header.ZIndex + 1
-	local t = Kit.Text(well, { name = "Title", text = word, size = TY.name, color = C.ink, plain = true })
+	local t = Kit.Text(well, { name = "Title", text = word, size = TY.name })
+	Kit.strongStroke(t)
 	t.ZIndex = well.ZIndex + 1
 	m.title.Visible = false
 end

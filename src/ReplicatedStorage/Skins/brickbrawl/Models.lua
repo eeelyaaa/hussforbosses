@@ -252,4 +252,8 @@ end
 -- arrow_voxel; M6: re-imported under the group, the ids below)
 M.arrow = { meshId = 98812445471240, textureId = 122945619682059 } -- M6 re-import under the GROUP (verification/m6-model-import.md arrow_voxel)
 
+-- M6-CASH (the manager 2026-11-30, "a little cash model ... for the pile of cash"): the three cash pile meshes (kit_e, imported under the GROUP,
+-- verification/m6-kit-e.md; team/assets.md) and the atlas they wear (the existing m6b atlas). Controllers/Base shows S for 1-2 stacks, M for 3-4, B for 5-6.
+M.cashPile = { S = 108300744517076, M = 95367516286614, B = 121316088414700, textureId = 107484821578647 }
+
 return M

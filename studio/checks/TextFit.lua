@@ -58,8 +58,56 @@ local function check(ok, what, detail)
 	end
 end
 
-local stats = { screens = 0, labels = 0, wells = 0 }
+local stats = { screens = 0, labels = 0, wells = 0, bare = 0, bareLabels = 0 }
+-- T7 (M6 TXT, the manager 2026-11-30: "if something is just text it should be transparent"): the lines that are only text sit straight on the
+-- surface behind them. These named boxes (Hud.textBox's, a day tile's amount, the next-reward and message lines, the shop banner's name, the
+-- offer's title, the celebrate card's number) must be bare boxes; a bare box has no fill, no outline, no tile and no inset; the words in it have
+-- the kit's ink outline and a colour with at least 4.5:1 against that outline; and no filled frame sits between a word and the studs.
+local MUST_BE_BARE = { ConfirmText = true, CardText = true, AmountWell = true, NextWell = true, MessageWell = true, NameWell = true, TitleWell = true, BigWell = true }
+local function bareAudit(tree)
+	local out = { notBare = {}, boxed = {}, noOutline = {}, lowContrast = {}, filledBetween = {}, bare = 0, labels = 0 }
+	for _, d in ipairs(tree:GetDescendants()) do
+		if d:IsA("GuiObject") and MUST_BE_BARE[d.Name] and d:GetAttribute("TextBare") ~= true then
+			table.insert(out.notBare, d:GetFullName())
+		end
+		if d:GetAttribute("TextBare") == true then
+			out.bare += 1
+			if d.BackgroundTransparency < 1 or d:FindFirstChildWhichIsA("UIStroke") or d:FindFirstChild("Studs") or Kit.isTextWell(d) or d:FindFirstChild("Inset") then
+				table.insert(out.boxed, d:GetFullName())
+			end
+			for _, l in ipairs(d:GetDescendants()) do
+				if l:IsA("TextLabel") and l.Text ~= "" then
+					out.labels += 1
+					local ol = l:FindFirstChild("Outline")
+					if not (ol and ol:IsA("UIStroke") and ol.Enabled and ol.Thickness > 0) then
+						table.insert(out.noOutline, l:GetFullName())
+					elseif Kit.contrast(l.TextColor3, ol.Color) < 4.5 then
+						table.insert(out.lowContrast, ("%s %.2f"):format(l:GetFullName(), Kit.contrast(l.TextColor3, ol.Color)))
+					end
+					local cur = l.Parent
+					while cur and cur ~= tree.Parent and cur:IsA("GuiObject") and not cur:FindFirstChild("Studs") do
+						if cur.BackgroundTransparency < 1 and not (cur == l) then
+							table.insert(out.filledBetween, l:GetFullName() .. " under " .. cur.Name)
+							break
+						end
+						cur = cur.Parent
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 local function auditTree(tag, tree, panel)
+	local b7 = bareAudit(tree)
+	stats.bare += b7.bare
+	stats.bareLabels += b7.labels
+	check(#b7.notBare == 0, tag .. ": T7 text-only lines are bare boxes (no well)", b7.notBare[1])
+	check(#b7.boxed == 0, tag .. ": T7 a bare box has no fill, outline, tile or inset (" .. b7.bare .. " bare)", b7.boxed[1])
+	check(#b7.noOutline == 0, tag .. ": T7 words on a bare box carry the ink outline (" .. b7.labels .. " words)", b7.noOutline[1])
+	check(#b7.lowContrast == 0, tag .. ": T7 words on a bare box are 4.5:1 or better against their outline", b7.lowContrast[1])
+	check(#b7.filledBetween == 0, tag .. ": T7 no filled frame between a bare word and the studs", b7.filledBetween[1])
 	local t = Kit.textAudit(tree)
 	stats.labels += t.checked
 	local c1 = t.cut[1]
@@ -386,5 +434,5 @@ for _, g in ipairs(StarterGui:GetChildren()) do
 		g:Destroy()
 	end
 end
-print(("TextFit: %d passed, %d failed; %d screens, %d labels measured, %d text wells"):format(passed, failed, stats.screens, stats.labels, stats.wells))
+print(("TextFit: %d passed, %d failed; %d screens, %d labels measured, %d text wells, %d bare text boxes (%d words)"):format(passed, failed, stats.screens, stats.labels, stats.wells, stats.bare, stats.bareLabels))
 print(failed == 0 and "TextFit: PASS" or "TextFit: FAIL")

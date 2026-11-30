@@ -273,7 +273,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 	local first = nil
 	local items = {} -- what arrives one after another when the screen opens
 	-- A-2 3.4 the featured banner: the Starter Pack while it is neither owned nor given, else the best-value cash pack (the Large).
-	-- A gold studded plate, its icon tilted and hanging over the top, the name in a white well, the gold price button, a blue ribbon. No timer,
+	-- A gold studded plate, its icon tilted and hanging over the top, the name in outlined white straight on the gold (M6 TXT: no well), the gold price button, a blue ribbon. No timer,
 	-- no "% off", no struck-out price, no pulse.
 	local featuredKey = if Shop.owned("pass_starter_pack") then "product_cash_large" else "pass_starter_pack"
 	do
@@ -285,9 +285,9 @@ local function layout(scroll: ScrollingFrame, W: number)
 		Kit.tilt(bi, SC.RIBBON_DEG)
 		local nx = SC.BANNER_ICON + 22
 		local nameH = Kit.textSize(TY.title) + 12
-		local nameWell = Kit.Well(ban, { name = "NameWell", size = UDim2.new(1, -(nx + SC.PRICE_W + 28), 0, nameH), position = UDim2.fromOffset(nx, (bh - nameH) / 2 - 2) })
+		local nameWell = Kit.Well(ban, { name = "NameWell", bare = true, size = UDim2.new(1, -(nx + SC.PRICE_W + 28), 0, nameH), position = UDim2.fromOffset(nx, (bh - nameH) / 2 - 2) })
 		nameWell.ZIndex = 4
-		local nt = Kit.Text(nameWell, { name = "Name", text = string.upper(N.products[featuredKey]), size = TY.title, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
+		local nt = Kit.Text(nameWell, { name = "Name", text = string.upper(N.products[featuredKey]), size = TY.title, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
 		nt.TextWrapped = true
 		nt.ZIndex = 5
 		local pb = Kit.Button(ban, { name = "Buy", text = "", fill = C.shopGold, ink = true, textSize = TY.button, size = UDim2.fromOffset(SC.PRICE_W, math.max(SC.PRICE_H, thH())), position = UDim2.new(1, -(SC.PRICE_W + 12), 0.5, -math.max(SC.PRICE_H, thH()) / 2 - 2) })

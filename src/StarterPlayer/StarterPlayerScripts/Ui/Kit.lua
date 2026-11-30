@@ -1755,11 +1755,37 @@ end
 -- "no flat surface"): wells carry the QUIET stud tile (lower contrast under text); p.studs = false still opts out (a proof).
 -- M5 P4: a well is a clean text well (Kit.textWell), never studded; p.studs is ignored.
 function Kit.Well(parent: Instance?, p): Frame
+	if p.bare then
+		return Kit.Bare(parent, p)
+	end
 	p.fill = p.fill or C.white
 	p.name = p.name or "Well"
 	p.outline = p.outline or U.wellOutlinePx
 	p.textWell = true
 	return Kit.Plate(parent, p)
+end
+
+-- M6 TXT (the manager, 2026-11-30: "if something is just text it should be transparent"; TEAM CALL M6-TXT-1): the box a text-only line sits
+-- in, with no fill, no outline, no stud tile and no inset: the words stand straight on the surface behind them, in white with the kit's ink
+-- outline (Kit.Text's default, the heavy face), so they read on every panel colour. The same box size and position the well had, so no layout
+-- moves. Marked TextBare = true (the audits read it as "text only on purpose": a bare box is never a flat surface, and Hud.textBox's scroll
+-- inside one is still checked for hidden text). Only for a line that is JUST text: a box that holds an icon, a button or a colour with a
+-- meaning keeps its fill (Kit.Well / Kit.Chip / Kit.Tag). Kit.Well(parent, { bare = true, ... }) returns this.
+function Kit.Bare(parent: Instance?, p): Frame
+	local f = Instance.new("Frame")
+	f.Name = p.name or "Bare"
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Size = p.size or UDim2.fromOffset(100, 32)
+	f.Position = p.position or UDim2.new()
+	f.AnchorPoint = p.anchor or Vector2.zero
+	f:SetAttribute("TextBare", true)
+	f.Parent = parent
+	return f
+end
+
+function Kit.isTextBare(d: Instance): boolean
+	return d:GetAttribute("TextBare") == true
 end
 
 -- Tier chip: a quiet-studded chip in the tier's colour with its word, as wide as its text plus the padding. p: name, text (already from the skin),
@@ -2768,14 +2794,15 @@ local function showCelebrate(h)
 	local subH = (p.sub and (Kit.textSize(Tokens.type.small) + 6)) or 0
 	local wellH = bigH + subH + 4
 	local wellY = K.PIC - K.PIC_OVER + 8 + Kit.textSize(Tokens.type.title) + 6 + 6
-	local bigColor = p.bigColor or C.ink
-	local filled = Kit.contrast(bigColor, C.white) < 4.5 -- the colour fails on white: the well takes the colour and the number goes white
-	local well = Kit.Well(card, { name = "BigWell", fill = if filled then bigColor else C.white, size = UDim2.fromOffset(K.WELL_W, wellH), position = UDim2.fromOffset((K.W - K.WELL_W) / 2, wellY) })
+	-- M6 TXT (TEAM CALL M6-TXT-1): the number and its line are just text, so there is no well behind them: the number keeps its own colour
+	-- (the meaning it carries) with the kit's ink outline, which reads on any card colour; the line under it is white with the same outline
+	local bigColor = p.bigColor or C.white
+	local well = Kit.Well(card, { name = "BigWell", bare = true, size = UDim2.fromOffset(K.WELL_W, wellH), position = UDim2.fromOffset((K.W - K.WELL_W) / 2, wellY) })
 	well.ZIndex = 3
-	local big = Kit.Text(well, { name = "Big", text = "", size = FUN.TYPE.hero, color = if filled then C.white else bigColor, sizeU = UDim2.new(1, 0, 0, bigH) })
+	local big = Kit.Text(well, { name = "Big", text = "", size = FUN.TYPE.hero, color = bigColor, sizeU = UDim2.new(1, 0, 0, bigH) })
 	big.ZIndex = 4
 	if p.sub then
-		local sub = Kit.Text(well, { name = "Sub", text = p.sub, size = Tokens.type.small, body = true, color = if filled then C.white else C.ink, plain = not filled, position = UDim2.fromOffset(0, bigH), sizeU = UDim2.new(1, 0, 0, subH) })
+		local sub = Kit.Text(well, { name = "Sub", text = p.sub, size = Tokens.type.small, color = C.white, position = UDim2.fromOffset(0, bigH), sizeU = UDim2.new(1, 0, 0, subH) })
 		sub.ZIndex = 4
 	end
 	card.Size = UDim2.fromOffset(K.W, math.max(K.H, wellY + wellH + 14))
@@ -3229,7 +3256,7 @@ function Kit.textAudit(root: Instance)
 					cur = cur.Parent
 				end
 			end
-		elseif d:IsA("ScrollingFrame") and d.Name == "Scroll" and d.Parent and Kit.isTextWell(d.Parent) and shown(d) then
+		elseif d:IsA("ScrollingFrame") and d.Name == "Scroll" and d.Parent and (Kit.isTextWell(d.Parent) or Kit.isTextBare(d.Parent)) and shown(d) then
 			local view = d.AbsoluteWindowSize.Y
 			local canvas = d.AbsoluteCanvasSize.Y
 			if canvas > view + 2 then
