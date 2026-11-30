@@ -236,7 +236,8 @@ function placeNow()
 				nS += 1
 			end
 		end
-		local rowW = math.max(1, nS) * natCell + math.max(0, nS - 1) * COL_PAD
+		local cellSW = gridS.CellSize.X.Offset
+		local rowW = math.max(1, nS) * cellSW + math.max(0, nS - 1) * COL_PAD
 		local touches = nS > 0 and sx1 > hussL and (sx1 - rowW) < hussR and ry + cellH > hussTop - 1
 		-- the grid forces its cell size on a child, so the trim is the Sell column's cell height
 		local sh = if touches then cellH - 8 else cellH
@@ -619,7 +620,8 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	local side = SIDE[name] or "L"
 	local home = if side == "R" then tilesRowR elseif side == "S" then tilesRowS else tilesRow
 	local ib = Kit.IconButton(home, { name = "Tile_" .. name, icon = opts.icon or SLOT_ICON[name] or name, fill = slotColour(fillName), text = text, quiet = HUDC.QUIET ~= false })
-	ib.holder.LayoutOrder = if side == "R" then RIGHT_ORDER[name] or 9 else math.floor(order * 10 + 0.5)
+	-- REL-CARRY-2: the Sell row always reads SELL (right, next to the right column) then DROP to its left, whatever order is passed
+	ib.holder.LayoutOrder = if side == "R" then RIGHT_ORDER[name] or 9 elseif side == "S" then (if name == "sell" then 1 elseif name == "drop" then 2 else 9) else math.floor(order * 10 + 0.5)
 	ib.label:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		task.defer(Hud.sizeTiles)
 	end)
@@ -676,20 +678,27 @@ function Hud.sizeTiles()
 	local px = facePx()
 	local s = Kit.scale()
 	local cell = U.iconBtnCellW
-	for _, t in pairs(tiles) do
+	-- REL-CARRY-2: the Sell row (SELL, DROP side by side) takes cells only as wide as ITS labels and the face (+8), so the pair stays
+	-- clear of the zone strip on a small phone (640 x 300: two 104-wide cells reached into it)
+	local cellS = px + 8
+	for name, t in pairs(tiles) do
 		local bx = t.label and t.label.TextBounds.X or 0
 		if bx > 0 then
 			cell = math.max(cell, math.ceil(bx / s) + 4)
+			if SIDE[name] == "S" then
+				cellS = math.max(cellS, math.ceil(bx / s) + 4)
+			end
 		end
 	end
+	cellS = math.min(cellS, cell)
 	if not (tilesGrid and gridR and gridS) then
 		return
 	end
 	for _, g in ipairs({ tilesGrid, gridR, gridS }) do
-		g.CellSize = UDim2.fromOffset(cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
+		g.CellSize = UDim2.fromOffset(if g == gridS then cellS else cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
 	end
-	for _, t in pairs(tiles) do
-		t.setSize(px, cell)
+	for name, t in pairs(tiles) do
+		t.setSize(px, if SIDE[name] == "S" then cellS else cell)
 	end
 	Hud.linkPad()
 	place()

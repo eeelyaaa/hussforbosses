@@ -75,7 +75,7 @@ Analytics.ECONOMY = {
 -- name dropped to reach 26.)
 Analytics.PAD_COLLECT_EVERY_S = 60
 
--- 9.4 Custom events (LogCustomEvent; 10 names of 100; REL-CARRY-2 added BossDropped). fields: up to 3, in CustomField01..03 order; values are strings
+-- 9.4 Custom events (LogCustomEvent; 15 names of 100; REL-CARRY-2 added BossDropped, REL-AN-2 the last five). fields: up to 3, in CustomField01..03 order; values are strings
 -- from fixed lists (8,000 combinations, then "Other").
 Analytics.CUSTOM = {
 	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run|time (W5-FIX-A); counterRate none|some|all
@@ -88,7 +88,21 @@ Analytics.CUSTOM = {
 	SessionEnd = { value = "minutes", fields = { "phase", "highestZone", "rebirthBucket" } }, -- phase: a tutorial step id or "loop"
 	ReferralCredited = { value = "1", fields = { "where" } }, -- sameServer | inbox
 	BossDropped = { value = "tier", fields = { "origin", "zone" } }, -- REL-CARRY-2: the DROP button threw a carried boss away; origin fight|crate|spot
+	-- REL-AN (scripter-funnel, 2026-11-30, before the ad test): five more names (15 of 100). Server values only.
+	FirstTime = { value = "minutes", fields = { "what" } }, -- a first-ever action that is not an onboarding step (FIRST_TIME); enrolled players, once ever (Funnel's saved flag); value = minutes into that session
+	ShopPrompt = { value = "1", fields = { "item", "kind", "source" } }, -- a Robux prompt really opened (Shop.prompt); item = the shop key, kind pass|product, source tile|offer|pointOfNeed
+	ShopPurchase = { value = "1", fields = { "item", "kind" } }, -- a purchase confirmed (a product's receipt granted; a pass confirmed by Roblox, once per pass per server visit)
+	SessionStart = { value = "days", fields = { "visit", "gap", "rebirthBucket" } }, -- each join; visit first|return; days (= gap) since the last leave: 0 | 1 | 2-6 | 7+
+	ServerIssue = { value = "1", fields = { "kind", "where" } }, -- once per player per server visit per (kind, where): saveFailed | stopsSaving | tempProfile | remoteRate | remoteShape
 }
+-- REL-AN: the first-ever marks that go to the FirstTime event (Funnel.mark; never onboarding steps, so the straight-line funnel is not
+-- filled out of order). The first three are the brief's older marks (Ids.FUNNEL) that reached no dashboard before.
+Analytics.FIRST_TIME = {
+	"StarterPackShown", "FirstPerfectLanded", "FirstStrengthBought", "FirstFightLost", "EnteredZone2", "EnteredZone3", "EnteredZone4",
+	"EnteredZone5", "EnteredZone6", "FirstRebirth", "FirstSpin", "FirstPurchase",
+}
+Analytics.ISSUE_KINDS = { "saveFailed", "stopsSaving", "tempProfile", "remoteRate", "remoteShape" }
+Analytics.GAP_BUCKETS = { { 0, "0" }, { 1, "1" }, { 2, "2-6" }, { 7, "7+" } } -- SessionStart gap (days since the last leave)
 Analytics.FIELD_KEYS = { "CustomField01", "CustomField02", "CustomField03" } -- Enum.AnalyticsCustomFieldKeys names
 
 -- Rate (D 9.4): 120 + 20 x CCU calls a minute; a busy player about 16 a minute. The stub counts calls per minute.

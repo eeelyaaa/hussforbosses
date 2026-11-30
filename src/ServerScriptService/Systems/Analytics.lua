@@ -40,7 +40,7 @@ local Analytics = {}
 Analytics.STUB = false
 Analytics.log = {} :: { any }
 Analytics.sent = {} :: { any }
-Analytics.counts = { minute = 0, calls = 0, dropped = 0, duplicates = 0, rateLimited = 0, sent = 0, errors = 0 }
+Analytics.counts = { minute = 0, calls = 0, dropped = 0, duplicates = 0, rateLimited = 0, sent = 0, errors = 0, orphans = 0 }
 Analytics.testLive = nil :: boolean?
 Analytics.testSaveOff = nil :: boolean?
 Analytics.clock = os.clock :: () -> number -- a check may replace it to move time
@@ -115,6 +115,7 @@ type PState = {
 	once: { [string]: boolean },
 	onceN: number,
 	eligibleFor: number,
+	shopSource: string?,
 }
 local states: { [Player]: PState } = {}
 
@@ -457,6 +458,37 @@ function Analytics.flush(player: Player)
 	end
 end
 
+-- REL-AN-1: was this step of that funnel session already logged on this server visit (the de-dupe key of Analytics.funnel)?
+local function stepSeen(player: Player, funnelName: string, sid: string?, stepName: string): boolean
+	local f = A.FUNNELS[funnelName]
+	local n = f and table.find(f.steps, stepName)
+	if not sid or not n then
+		return false
+	end
+	return stateOf(player).seen[("%s|%s|%d"):format(funnelName, sid, n)] == true
+end
+
+-- REL-AN-1: a later step with no step 1 behind it is not logged (the docs: a later step marks every earlier one complete, so an orphan
+-- step would fill the funnel). Counted for checks.
+local function orphan(funnelName: string, stepName: string)
+	Analytics.counts.orphans = (Analytics.counts.orphans or 0) + 1
+	if isStudio then
+		print(("%s orphan %s.%s not logged (no step 1 in this session)"):format(A.PRINT_PREFIX, funnelName, stepName))
+	end
+end
+
+-- REL-AN-2: a first-ever mark that is not an onboarding step (Config.Analytics.FIRST_TIME) through Funnel's saved once-flag; Funnel sends
+-- the FirstTime event (enrolled players only). Funnel requires this module, so it is fetched when used.
+function Analytics.firstTime(player: Player, name: string)
+	if not playerOk(player) or table.find(A.FIRST_TIME, name) == nil then
+		return
+	end
+	pcall(function()
+		local F = require(script.Parent:FindFirstChild("Funnel") :: any) :: any
+		F.mark(player, name)
+	end)
+end
+
 function Analytics.shop(player: Player, stepName: string, source: string?)
 	if not playerOk(player) then
 		return
@@ -464,17 +496,30 @@ function Analytics.shop(player: Player, stepName: string, source: string?)
 	if table.find(A.SHOP_SOURCES, source :: any) == nil then
 		source = "tile"
 	end
+	local s = stateOf(player)
 	if stepName == "Opened" then
+		s.shopSource = source
 		Analytics.funnel(player, "Shop", Analytics.begin(player, "Shop"), "Opened", { source = source })
 		return
 	end
 	if Analytics.session(player, "Shop") == nil then
+		s.shopSource = source
 		Analytics.funnel(player, "Shop", Analytics.begin(player, "Shop"), "Opened", { source = source })
 	end
 	Analytics.funnel(player, "Shop", nil, stepName)
 	if stepName == "Purchased" then
 		Analytics.endSession(player, "Shop")
 	end
+end
+
+-- REL-AN-2: a Robux prompt really opened (Shop.prompt, after the call succeeded): the Shop funnel's PromptShown and the ShopPrompt
+-- event naming the item (funnel steps carry no item; filters apply to step 1 only).
+function Analytics.shopPrompt(player: Player, key: string, kind: string)
+	if not playerOk(player) then
+		return
+	end
+	Analytics.shop(player, "PromptShown")
+	Analytics.custom(player, "ShopPrompt", 1, { item = key, kind = kind, source = stateOf(player).shopSource or "tile" })
 end
 
 function Analytics.trip(player: Player, stepName: string)
@@ -485,15 +530,31 @@ function Analytics.trip(player: Player, stepName: string)
 		Analytics.funnel(player, "Trip", Analytics.begin(player, "Trip"), "LeftBase")
 		return
 	end
-	Analytics.funnel(player, "Trip", nil, stepName)
+	-- REL-AN-1: only inside a trip that started at the base (a zone entered from the spawn, a crate boss placed at home: not a trip)
+	local sid = Analytics.session(player, "Trip")
+	if sid == nil then
+		return orphan("Trip", stepName)
+	end
+	if stepName == "BossPlaced" and not stepSeen(player, "Trip", sid, "FightWon") then
+		return orphan("Trip", stepName) -- a boss moved or placed from the crate during a trip that won nothing
+	end
+	Analytics.funnel(player, "Trip", sid, stepName)
 	if stepName == "BossPlaced" then
 		Analytics.endSession(player, "Trip")
 	end
 end
 
--- An upgrade bought (a track, or a boss level): the sink event and the Upgrade funnel's step 2.
+-- An upgrade bought (a track, or a boss level): the sink event and, for a track bought with the Upgrades screen open on this
+-- visit, the Upgrade funnel's step 2. REL-AN-1: a boss level (the boss panel, not the Upgrades screen) is not an Upgrade-funnel step,
+-- and a Bought with no Opened behind it is not logged.
 function Analytics.upgradeBought(player: Player, sku: string, cost: number, fields: any?)
 	Analytics.economyNow(player, sku, cost, fields)
+	if sku == "boss_upgrade" or not playerOk(player) then
+		return
+	end
+	if Analytics.session(player, "Upgrade") == nil then
+		return orphan("Upgrade", "Bought")
+	end
 	Analytics.funnel(player, "Upgrade", nil, "Bought")
 end
 
@@ -513,19 +574,53 @@ function Analytics.rebirthStep(player: Player, stepName: string, rebirths: numbe
 		local p = profileOf(player)
 		r = if p then p.rebirths else 0
 	end
-	Analytics.funnel(player, "Rebirth", ("%d-r%d"):format(player.UserId, r :: number), stepName)
+	local sid = ("%d-r%d"):format(player.UserId, r :: number)
+	-- REL-AN-1: the screen opened before the player can rebirth is not step 2 (it would mark Eligible complete); a rebirth is eligible by
+	-- the server's own rule, so Rebirthed logs Eligible first when this visit has not (a player eligible since an earlier visit)
+	if stepName == "Opened" and not stepSeen(player, "Rebirth", sid, "Eligible") then
+		return orphan("Rebirth", "Opened")
+	end
+	if stepName == "Rebirthed" and not stepSeen(player, "Rebirth", sid, "Eligible") then
+		Analytics.funnel(player, "Rebirth", sid, "Eligible")
+	end
+	Analytics.funnel(player, "Rebirth", sid, stepName)
+	if stepName == "Rebirthed" then
+		Analytics.firstTime(player, "FirstRebirth") -- REL-AN-2
+	end
 end
 
 -- A Shop product or pass confirmed. amount = what the product gave (cash or tickets) for its IAP economy event.
+-- REL-AN-1: a pass is confirmed once per server visit (a repeated purchase hint confirms it again: not a second purchase).
+-- REL-AN-2: the ShopPurchase event names the item; FirstPurchase marks the first ever.
 function Analytics.purchased(player: Player, key: string, amount: number?)
-	if not playerOk(player) then
+	if not playerOk(player) or typeof(key) ~= "string" then
+		return
+	end
+	local isPass = A.PRODUCT_SKU[key] == nil
+	if isPass and not Analytics.once(player, "purchased|" .. key) then
+		Analytics.counts.duplicates += 1
 		return
 	end
 	Analytics.shop(player, "Purchased", if key == "pass_starter_pack" then "offer" else nil)
+	Analytics.custom(player, "ShopPurchase", 1, { item = key, kind = if isPass then "pass" else "product" })
 	local sku = A.PRODUCT_SKU[key]
 	if sku and typeof(amount) == "number" and amount > 0 then
 		Analytics.economyNow(player, sku, amount)
 	end
+	Analytics.firstTime(player, "FirstPurchase")
+end
+
+-- REL-AN-2: a server problem worth seeing on the dashboard (ServerIssue), once per player per server visit per (kind, where). Session
+-- (save failed, stopped saving, temp profile) and Net (a c2s remote dropped by its rate limit or for a non-table payload) call it.
+function Analytics.issue(player: any, kind: string, where: string?)
+	if not playerOk(player) or table.find(A.ISSUE_KINDS, kind) == nil then
+		return
+	end
+	local w = if typeof(where) == "string" and where ~= "" then where else "none"
+	if not Analytics.once(player, "issue|" .. kind .. "|" .. w) then
+		return
+	end
+	Analytics.custom(player, "ServerIssue", 1, { kind = kind, where = w })
 end
 
 -- ------------------------------------------------------------------------------------------------ start: listeners
@@ -581,6 +676,9 @@ local function onFightEnd(player: Player, f: any, state: string)
 	local attacks = if f.attack then (f.attack.seq or 0) else 0
 	local rate = if counters <= 0 then "none" elseif attacks > 0 and counters >= attacks then "all" else "some"
 	Analytics.custom(player, "FightEnd", math.floor(seconds), { result = result, band = f.band, counterRate = rate })
+	if state ~= "win" and state ~= "run" then
+		Analytics.firstTime(player, "FirstFightLost") -- REL-AN-2 (a loss or the fight clock; a run is not a loss)
+	end
 	if state == "win" then
 		Analytics.trip(player, "FightWon")
 		local zoneFought, kind = Ids.parseRoamer(f.padId)
@@ -602,19 +700,36 @@ local function sessionEnd(player: Player)
 	Analytics.custom(player, "SessionEnd", minutes, { phase = phase, highestZone = highestZone(p), rebirthBucket = Analytics.bucket(p.rebirths or 0) })
 end
 
+local function gapBucket(days: number): string
+	local word = A.GAP_BUCKETS[1][2]
+	for _, row in ipairs(A.GAP_BUCKETS) do
+		if days >= row[1] then
+			word = row[2]
+		end
+	end
+	return word
+end
+
+local checkEligible: (Player) -> ()
+
 local function onJoin(player: Player)
 	local s = stateOf(player)
 	s.joinedAt = Analytics.clock()
 	local p = profileOf(player)
-	if p and typeof(p.leftAt) == "number" and p.leftAt > 0 then
-		local days = math.floor((os.time() - p.leftAt) / 86400)
-		if days >= 1 then
-			Analytics.custom(player, "ReturnedNextDay", math.min(days, 7), { rebirthBucket = Analytics.bucket(p.rebirths or 0) })
-		end
+	local returning = p ~= nil and typeof(p.leftAt) == "number" and p.leftAt > 0
+	local days = if returning then math.max(0, math.floor((os.time() - p.leftAt) / 86400)) else 0
+	if returning and days >= 1 then
+		Analytics.custom(player, "ReturnedNextDay", math.min(days, 7), { rebirthBucket = Analytics.bucket(p.rebirths or 0) })
 	end
+	-- REL-AN-2: every join (one per Session.onJoin; capped at 30 days in the value)
+	if p then
+		Analytics.custom(player, "SessionStart", math.min(days, 30), { visit = if returning then "return" else "first", gap = gapBucket(days), rebirthBucket = Analytics.bucket(p.rebirths or 0) })
+	end
+	-- REL-AN-1: a player already able to rebirth logs the Rebirth funnel's step 1 on this visit (else the screen's Opened is an orphan)
+	pcall(checkEligible, player)
 end
 
-local function checkEligible(player: Player)
+function checkEligible(player: Player)
 	local Rebirth = lazy("Rebirth")
 	local p = profileOf(player)
 	if not Rebirth or not p or type(Rebirth.required) ~= "function" then
@@ -684,6 +799,10 @@ function Analytics.start()
 	end
 	-- Profile.ScreenOpened (the patch for Net.lua and the two screens): the Upgrade and Rebirth funnels' step 1
 	local Net = require(Shared.Net) :: any
+	-- REL-AN-2: a c2s remote dropped by Net (its rate limit, or a payload that is not a table) -> ServerIssue, once per remote per visit
+	Net.onDropped = function(player: Player, key: string, why: string)
+		Analytics.issue(player, if why == "rate" then "remoteRate" else "remoteShape", key)
+	end
 	pcall(function()
 		Net.onServerEvent("Profile", "ScreenOpened", function(player: Player, payload: any)
 			if not Net.isOneOf(payload.screen, A.SCREENS) then

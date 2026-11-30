@@ -556,6 +556,16 @@ function Net.rateFor(family: string, name: string): number?
 	return Config.Punch.RATE[family .. "." .. name]
 end
 
+-- REL-AN-2: server only, set by Systems/Analytics.start: told of every c2s drop below (why 'rate' | 'shape'); it reports each
+-- (player, remote, why) once per server visit. Never lets an error reach the remote's connection.
+Net.onDropped = nil :: ((Player, string, string) -> ())?
+local function dropped(player: Player, key: string, why: string)
+	local fn = Net.onDropped
+	if fn then
+		pcall(fn, player, key, why)
+	end
+end
+
 -- Server: hook a c2s remote. Rate-limited by Net.rateFor (required for every c2s remote); a payload that is not
 -- a table is dropped. handler(player, payload) does every other check.
 function Net.onServerEvent(family: string, name: string, handler: (Player, any) -> ()): RBXScriptConnection
@@ -567,9 +577,11 @@ function Net.onServerEvent(family: string, name: string, handler: (Player, any) 
 	return Net.get(family, name).OnServerEvent:Connect(function(player: Player, payload: any)
 		local perSec = Net.rateFor(family, name) :: number
 		if not Net.rateOk(player, key, perSec) then
+			dropped(player, key, "rate")
 			return
 		end
 		if typeof(payload) ~= "table" then
+			dropped(player, key, "shape")
 			return
 		end
 		handler(player, payload)
