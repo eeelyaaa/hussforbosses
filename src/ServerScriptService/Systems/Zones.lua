@@ -398,6 +398,9 @@ function Zones.checkEntered(player: Player, prev: Vector3, cur: Vector3): any?
 		table.remove(log, 1)
 	end
 	Analytics.trip(player, "EnteredZone") -- AN-1
+	if typeof(zone) == "number" and zone >= 2 then
+		Analytics.firstTime(player, "EnteredZone" .. zone) -- REL-AN-2 (FirstTime, once ever; zone 1 is the onboarding step EnteredZone1)
+	end
 	if player.Parent == Players then
 		Net.fire("Zones", "Entered", player, payload)
 	end

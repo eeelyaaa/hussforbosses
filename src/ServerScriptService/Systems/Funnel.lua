@@ -21,6 +21,9 @@
 --     marks the earlier ones complete). Roblox logs from published servers only; the stub prints in Studio.
 --   * Funnel.onJoined(fn(player, fresh)): after the join path marked (or found) Joined; fresh = the profile had no Joined
 --     flag at load (a brand-new player). Systems/Tutorial decides start / resume / done from it.
+-- REL-AN-2 (2026-11-30): names in Config.Analytics.FIRST_TIME are marks too (same saved once-flag); for an enrolled player the
+-- first one sends the custom event FirstTime { what = name } (StarterPackShown, FirstPerfectLanded, FirstStrengthBought, which
+-- before only printed, and the new first fight lost, zones 2..6 entered, first rebirth, spin and purchase).
 -- Joined: Funnel marks it itself on Session.onJoin (the first load of a profile without the flag), and in Studio after the
 -- Wipe hook (a wiped profile is a fresh one: the flags table comes back empty).
 local Players = game:GetService("Players")
@@ -49,7 +52,7 @@ local function onboardingStep(name: string): number?
 end
 
 local function known(name: string): boolean
-	return table.find(Ids.FUNNEL, name) ~= nil or onboardingStep(name) ~= nil
+	return table.find(Ids.FUNNEL, name) ~= nil or onboardingStep(name) ~= nil or table.find(Config.Analytics.FIRST_TIME, name) ~= nil
 end
 
 local function setFlag(player: Player, names: { string })
@@ -102,6 +105,9 @@ local function announce(player: Player, name: string)
 	local n = onboardingStep(name)
 	if n and Funnel.enrolled(player) then
 		Analytics.onboarding(player, n)
+	elseif table.find(Config.Analytics.FIRST_TIME, name) and Funnel.enrolled(player) then
+		-- REL-AN-2: a first-ever action outside the straight-line funnel (Config.Analytics.FIRST_TIME); value = minutes into this visit
+		Analytics.custom(player, "FirstTime", math.floor(t / 60), { what = name })
 	end
 end
 

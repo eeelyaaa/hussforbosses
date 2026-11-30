@@ -141,7 +141,7 @@ local function phaseA()
 	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 10)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
-	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 10)
+	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 11) -- REL-CARRY-2: 10 names before it now (BossDropped), + this one
 	table.clear(sent)
 	Analytics.custom(p, "HazardHit", 1, { zone = "a b!c", carryingTier = ("x"):rep(100) })
 	local f = sent[1] and sent[1].args[3]

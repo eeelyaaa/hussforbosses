@@ -77,6 +77,8 @@ for k, v in code.items():
                 problems.append(f"{base}: Analytics.{h} step {st} not in funnel {f}")
     for m in re.finditer(r'Analytics\.upgradeBought\(', v):
         fsites["Upgrade"]["Bought"].append(base)
+    for m in re.finditer(r'Analytics\.shopPrompt\(', v):  # REL-AN-2: Shop.PromptShown + the ShopPrompt event
+        fsites["Shop"]["PromptShown"].append(base + "(shopPrompt)")
 # Systems/Analytics itself: the helpers' own steps
 a_src = files["ServerScriptService/Systems/Analytics.lua"]
 if 'Analytics.funnel(player, "Upgrade", Analytics.begin(player, "Upgrade"), "Opened")' in a_src:
@@ -144,6 +146,25 @@ for n in custom:
 for n in cs:
     if n not in custom:
         problems.append(f"custom call site uses {n}: not in the table")
+
+# REL-AN-2: the custom events sent by Systems/Analytics' own helpers, and every FirstTime name has a mark site
+for helper, name in (("Analytics.shopPrompt(", "ShopPrompt"), ("Analytics.purchased(", "ShopPurchase"), (").issue(", "ServerIssue")):
+    if f'Analytics.custom(player, "{name}"' in a_src and any(helper in v for v in code.values()):
+        cs.setdefault(name, []).append("Analytics.lua(" + helper[10:-1] + ")")
+    else:
+        problems.append(f"custom {name}: helper {helper} not called from a system")
+first_time = re.findall(r'"(\w+)"', block("Analytics.FIRST_TIME = {", "}" + chr(10)))
+print("== FirstTime marks ==")
+for n in first_time:
+    s_ = [k.split("/")[-1] for k, v in files.items() if re.search(r'(?:Funnel|F)\.mark\(\s*\w+\s*,\s*"' + n + r'"|Analytics\.firstTime\(\s*\w+\s*,\s*"' + n + '"', v)]
+    m = re.match(r"EnteredZone(\d)$", n)
+    if m and re.search(r'Analytics\.firstTime\(\s*\w+\s*,\s*"EnteredZone"\s*\.\.\s*zone\s*\)', files["ServerScriptService/Systems/Zones.lua"]):
+        s_.append("Zones.lua(EnteredZone..zone)")
+    print(f"  {n:22s} {len(s_)} site(s) {sorted(set(s_))}")
+    if not s_:
+        problems.append(f"FirstTime {n}: no mark site")
+if 'Analytics.custom(player, "FirstTime"' not in files["ServerScriptService/Systems/Funnel.lua"]:
+    problems.append("custom FirstTime: Funnel.announce does not send it")
 
 print("== AnalyticsService only in Systems/Analytics ==")
 for k, v in files.items():

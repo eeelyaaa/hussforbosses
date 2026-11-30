@@ -253,7 +253,7 @@ function Shop.prompt(player: any, key: string, ctx: any?): boolean
 		warn("[HFB] Shop.prompt: prompt call failed: " .. tostring(err))
 		return false
 	end
-	Analytics.shop(player, "PromptShown") -- AN-1
+	Analytics.shopPrompt(player, key, kind) -- AN-1 Shop.PromptShown; REL-AN-2 + the ShopPrompt event (item, kind, source)
 	Shop.sendState(player)
 	return true
 end

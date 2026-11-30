@@ -363,3 +363,7 @@ off instead).
   the art-director's Look check, the audio-specialist's no-lyrics check. All `UNVERIFIED` until someone has looked on screen.
 - The two patterns above still say "Engagement goal" and "up to 10 thumbnails": a note for the curator
   (`/curate`), not changed here.
+
+## The manager's budget answer (2026-11-30)
+Verbatim: "10 to engagement 6 on ads. whatever engagement means. on reddit everyone says engagement. maybe they mean qualify for kids select. so that one."
+So: **$16 a day**. Campaign A, goal Qualify for Kids and Select: $10 a day. Campaign B, goal Plays: $6 a day (the plan above says $5: read $6; four days is about $64 in all). Q1, Q2 and Q3 are answered by this; where the plan says $15 a day, read $16.

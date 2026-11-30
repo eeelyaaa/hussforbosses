@@ -477,12 +477,25 @@ local function release(S: Sess)
 	end
 end
 
+-- REL-AN-2: a save problem to Systems/Analytics (ServerIssue, once per player per visit per kind). Fetched when used (Analytics reads
+-- this module); never errors, never yields.
+local function issue(player: any, kind: string, where: string?)
+	pcall(function()
+		local m = script.Parent.Parent:FindFirstChild("Systems")
+		local a = m and m:FindFirstChild("Analytics")
+		if a then
+			(require(a) :: any).issue(player, kind, where)
+		end
+	end)
+end
+
 local function lostLock(S: Sess, why: string)
 	if S.saving then
 		S.saving = false
 		S.state = "lost"
 		S.why = why
 		warn(("[HFB] Session: %d stops saving (%s)"):format(S.userId, why))
+		issue(S.player, "stopsSaving", why)
 		notice(S.player, "notSaving")
 		sendChanged(S.player, { saving = false })
 	end
@@ -574,6 +587,7 @@ local function save(player: any, opts: { [string]: any }): (boolean, string)
 		local okW, errW = S.store:update(S.key, transform)
 		if not okW then
 			warn(("[HFB] Session.save %d (%s) failed: %s"):format(userId, tostring(opts.reason), tostring(errW)))
+			issue(S.player, "saveFailed", tostring(opts.reason))
 			result = { false, "error" }
 			return
 		end
@@ -793,6 +807,7 @@ local function join(player: any, standIn: boolean)
 		S.state, S.saving, S.why = "temp", false, status
 		if status ~= "off" then
 			warn(("[HFB] Session: %d gets a temp profile (%s); nothing is saved"):format(userId, status))
+			issue(player, "tempProfile", status)
 			notice(player, "notSaving")
 			if status == "locked" or status == "error" then
 				retryInBackground(S)

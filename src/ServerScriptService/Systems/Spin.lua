@@ -105,6 +105,7 @@ function Spin.trySpin(player: any, zone: any): string?
 		return reply(player, { ok = false, reason = "state", zone = zone })
 	end
 	Analytics.economyNow(player, "spin_use", 1) -- AN-1
+	Analytics.firstTime(player, "FirstSpin") -- REL-AN-2
 	task.spawn(Session.save, player, "spin") -- S11: the ticket and the boss are saved together at once
 	if typeof(player) == "Instance" and player.Parent == Players then
 		Net.fire("Profile", "Notice", player, { kind = "crateDelivered" })
