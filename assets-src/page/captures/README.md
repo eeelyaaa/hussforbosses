@@ -25,3 +25,5 @@ comes from the Titan fight instead. The mouse cursor is in the raw captures (rem
 Higgsfield, `gpt_image_2_6`, image-to-image, medium: fight 2k 1.75, punch 2k 1.75, base 2k 1.75, icon 1k from the improved fight 1.00 = 6.25 credits.
 Balance 10.24 -> 3.99. Results in `../generated/`, sized exports in `../export/` (thumbnails 1920 x 1080 PNG, icon 512 and 1024, no text yet).
 Known flaws: a blurred pet under the avatar in the fight thumbnail; the frog on the punch thumbnail is simplified; the base thumbnail's avatar is cut at the bottom.
+
+2026-11-30 14:30: Seedream 5.0 Lite edits through the connector cost 1 credit each (the website shows them unlimited): the fight picture (blurred pet removed) and the base picture (the boy standing whole in the middle). Balance 3.99 -> 1.99. Layout rebuilt with both.

@@ -580,6 +580,25 @@ local ok, err = pcall(function()
 			closeGapRow(tag, "StarterOffer")
 		end
 		StarterOffer.close()
+		-- the scripter's DROP confirm (REL-CARRY, bare text through Hud.textBox): U1, U5 and the text rules (no cut, straight on the studs)
+		local okD, DropConfirm = pcall(require, Ui:FindFirstChild("DropConfirm"))
+		if okD and type(DropConfirm) == "table" and DropConfirm.open then
+			DropConfirm.open({ creatureId = "z1_t4", level = 3, bought = "pack" })
+			frames(3)
+			local df = modalFrame("DropConfirm")
+			check(df ~= nil, tag .. ": DropConfirm opens")
+			if df then
+				u1(tag, df, "DropConfirm")
+				closeGapRow(tag, "DropConfirm")
+				local ta = Kit.textAudit(df)
+				check(#ta.cut == 0, tag .. ": DropConfirm no string cut (" .. ta.checked .. ")", ta.cut[1] and ta.cut[1].name)
+				local sa = Kit.studAudit(df, true)
+				check(#(sa.underText or {}) == 0, tag .. ": DropConfirm every glyph straight on the studs and readable", (sa.underText or {})[1])
+				local tb = df:FindFirstChild("DropText", true)
+				check(tb ~= nil and tb:GetAttribute("TextBare") == true, tag .. ": DropConfirm text is a bare box")
+			end
+			DropConfirm.close()
+		end
 		Hud.destroy()
 	end
 end)

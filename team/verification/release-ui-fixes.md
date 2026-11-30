@@ -3,10 +3,8 @@
 The manager, 2026-11-30, "few things for release" (verbatim in `decisions.md`, "ten fixes for release"). This record covers the seven UI items;
 the DROP button and the carry bug are the scripter's. Decisions: `TEAM CALL REL-UI-1..7` in `decisions.md`.
 
-**Status: source work done; NOTHING RUN IN STUDIO.** Studio was closed on the manager's machine for the whole task (MCP calls timed out; the
-orchestrator said not to wait or retry). The studio lock was taken once and released at once. Every check row below is written and ready,
-and every one is `NOT RUN`: no "before" or "after" numbers exist yet. The repo scans ran (below). Until the checks and the on-screen list run,
-every item is `UNVERIFIED`.
+**Status (second session, Studio open, lock `gui-relfix`): every check in the list RAN; results in "Check results" at the end.** The first
+session wrote the code with Studio closed. Scripted rows pass; the on-screen list is still `UNVERIFIED` (computer use is the orchestrator's).
 
 ## Per item
 
@@ -154,3 +152,57 @@ check_analytics 0 problems; check_nosteal **1 hit** in `studio/BuildPlots.lua:19
 7. A reward reveal (Champ Roo on day 7, a boss reward): the model shows in the picture.
 
 Nothing saved, no commit, no upload, no play run. Workspace attributes not touched (Studio closed).
+
+
+## Check results (2026-11-30, second session; edit mode, after a sync each time; lock `gui-relfix`)
+### Fixes made while running
+- **Rewards.lua syntax break (mine, first session):** a comment put mid-call swallowed the rest of the line (`Ui/Rewards.lua:491`, "Expected ')'");
+  it was in commit 6f28464. Fixed (the orchestrator's commit b439f9b carries the fix). Every Ui module now requires cleanly (0 bad).
+- **Coloured numbers on the studs (REL-UI-1 follow-up):** NEXT in the group accent and the bag's x-number in Huss red read under 4.5:1 on their ink
+  outline once their white well was gone. `Kit.readableOnInk` lightens such a colour toward white just enough (same hue); `Kit.Text` applies it to
+  any coloured word whose ground is a bare box, `Kit.unplain` to a coloured plain word. UiFun's accent row now expects `Kit.readableOnInk(accent)`.
+- **Disabled button words (REL-UI-1):** the pale disabled text on a studded grey face read 3.9:1 with no patch (Spin's locked zone buttons, TextFit
+  T6). A disabled button's label now gets the ink outline (shown only while disabled).
+- **X touch target (REL-UI-5):** the first fix shrank the X face below 44 px on touch (ScreensA/B/C "touch target Close" 31.6..34.4 px, 82 + 24 + 42
+  rows). Now `Hud.headerH()`: on touch the header grows so a full 44 px face, its lip, outlines and the gap fit; with a mouse the header is as before
+  and the face shrinks (Hit area still 44). Every screen's own header-height helper (Pets, Shop, Spin, Upgrades) and `Hud.modalRoom` read it.
+- **Title width:** the title box is sized from wherever the screen put it (Rebirth / Rewards corner icons move it): ScreensA "label inside panel Title".
+- **Pets top edge (REL-UI-3):** the hanging portrait's outline ran 2 px above the canvas: the cards start `Kit.edgePad()` lower.
+- **Spin columns:** sized within `Hud.modalRoom()`.
+- **Check fixes (not loosening):** ReleaseUi U6 judges only the LAST row whole when scrolled to the end, and the Shop's spin card is `Card_spin_card`;
+  U4 reads the cash plate again after a cash change (the screen can rebuild); ScreensC finds the Spin body wherever it is (it scrolls at 640 x 300 now).
+- **DROP confirm** (the scripter's, bare text) added to ReleaseUi: U1, U5, no string cut, glyphs straight on the studs, DropText bare.
+
+### Results (final code)
+| Check | Before (first run this session) | After |
+|---|---|---|
+| ReleaseUi (new; U1-U7 at 5 viewports + DropConfirm) | 365 / 25 FAIL (U1 coloured NEXT / bag number, U3 Pets top, U6 check bugs) | **430 PASS / 0 FAIL** |
+| TextFit | 1117 / 4 FAIL (T6 Spin disabled zone buttons) | 1119 / **2 FAIL**: toast rows at 1920 x 1080 only, flaky (2 to 4 different toasts per run; label and plate bottoms equal, 77.3 = 77.3, when measured alone after 2 frames and 0.5 s; toasts are untouched by this task). Not loosened; left for a look |
+| UiLook | | 376 / 0 |
+| UiKit | | 505 / 0 |
+| ScreensW5 | | 126 / 0 |
+| ScreensZoneCard | | 872 / 0 |
+| ScreensM6 | | 356 / **9 FAIL**: all DROP layout rows of the scripter's REL-CARRY (M2d "DROP sits left of SELL" / "takes SELL's place" at 4 viewports, M9 "zone strip clears TilesS" at 640 x 300: the two-cell Sell row now reaches the strip). The portrait rows (38 creatures, model views) pass. Not mine to fix (Hud sell/carry part) |
+| ScreensRewards | | 250 / 0 |
+| ScreensPets | | 434 / 0 |
+| ScreensEvent | | 392 / 0 |
+| ScreensFight | | 506 / 0 |
+| ScreensTutorial | | see below |
+| UiFun | 113 / 1 (accent row) | 114 / 0 (1 known UNVERIFIED: the Upgrades open pop) |
+| ContractM6 | | 42 / 0 |
+| ScreensA | 3060 / 82 (X face, title) | 2935 / 0 (fewer rows: Bag and Rebirth scroll at 640 x 300 and labels in a scroll are not counted) |
+| ScreensB | 966 / 24 (X face) | 990 / 0 |
+| ScreensC | 5133 / 42 (X face), then 1355 / 1 (Spin body in the scroll) | 5175 / 0 |
+| ScreensUp (after a sync, its own run) | | 3088 / **5 FAIL**: "HUD slot shows the affordable badge" at 5 viewports: the order-dependent row recorded this morning (`m6-text-transparent.md`: fails after other checks in the same session, passes in a fresh one). A fresh session was not possible here |
+"Before" for U2, U4, U5, U7 on the old code was not measured (the place cannot run two versions of src side by side without disturbing the scripter's
+tree); the first-session record gives the cause of each from the code.
+
+### What the taller touch header costs (say so to the manager)
+At 640 x 300 the header is about 13 design px taller, so Bag, Settings and Spin now scroll inside their panel there (as Rebirth already did). One
+scroller each, with its bar; TextFit T5 (panel on screen) passes. 874 x 402 and larger are unchanged apart from the header.
+
+### Reads worse without the background (plainly)
+- Long wrapped white outlined lines on grey studs: shop and pet descriptions, Upgrades effect lines and notes, Rebirth columns, bag rows.
+- Upgrades rows and Rebirth columns are no longer grouped by a white block; rows read as icon block + text + button only.
+- NEXT numbers and the bag's Huss-red number are lighter than the token colour (lightened to read on the ink outline).
+- Disabled buttons' words now carry an ink outline.
