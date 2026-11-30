@@ -451,7 +451,8 @@ local ok, err = pcall(function()
 				for _, t in ipairs(g.tracks) do
 					local r = rows[t]
 					if r then
-						if r.block.BackgroundColor3 ~= C[g.accent] or r.nn.nextLabel.TextColor3 ~= C[g.accent] then bad = bad or t end
+						-- REL-UI-1: NEXT stands on the grey studs now (no white well): the accent, lightened only as far as 4.5:1 on its ink outline (Kit.readableOnInk; same hue)
+						if r.block.BackgroundColor3 ~= C[g.accent] or r.nn.nextLabel.TextColor3 ~= Kit.readableOnInk(C[g.accent]) then bad = bad or t end
 						local face = r.price.face
 						if face.BackgroundColor3 == C[g.accent] and g.accent ~= "cashGreen" then badBtn = badBtn or t end
 					end

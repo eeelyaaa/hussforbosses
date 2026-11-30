@@ -126,7 +126,7 @@ local function designSize(): (number, number)
 end
 
 local function headerH(): number
-	return math.max(U.header, Kit.minDesign(U.touchMin) + 8)
+	return Hud.headerH() -- REL-UI-5: the modal header's own height (taller on touch)
 end
 
 local DESC_H = 66

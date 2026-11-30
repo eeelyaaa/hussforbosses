@@ -235,7 +235,7 @@ local function designSize(): (number, number)
 end
 
 local function headerH(): number
-	return math.max(U.header, Kit.minDesign(U.touchMin) + 8)
+	return Hud.headerH() -- REL-UI-5: the modal header's own height (taller on touch)
 end
 
 local PICW = SC.PIC -- the picture well, 128; the pet's portrait 120 on its shelf

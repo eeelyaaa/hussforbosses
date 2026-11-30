@@ -61,7 +61,7 @@ local function build(body: Frame, m)
 	local th = thH()
 	local root = Hud.root()
 	local dh = root and root.Size.Y.Offset or U.designH
-	local hh = math.max(U.header, Kit.minDesign(U.touchMin) + 8)
+	local hh = Hud.headerH() -- REL-UI-5
 	-- the outcome columns take what the screen has left (110 to 150)
 	local fixed = th + gap + gap + 34 + gap + th + 6
 	local colH = math.clamp(dh - hh - 2 * U.panelPad - 24 - fixed, 110, 150)

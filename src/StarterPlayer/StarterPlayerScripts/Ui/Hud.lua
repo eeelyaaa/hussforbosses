@@ -293,7 +293,18 @@ function Hud.modalRoom(): number
 	local s = Kit.scale()
 	local h = if root and root.AbsoluteSize.Y > 0 then root.AbsoluteSize.Y / s else U.designH
 	local ins = Kit.safeInsets()
-	return math.max(160, h - ins.top - ins.bottom - 2 * (U.modalMarginPx or 8)) - math.max(U.header, Kit.minDesign(U.touchMin) + 8) - 2 * U.panelPad
+	return math.max(160, h - ins.top - ins.bottom - 2 * (U.modalMarginPx or 8)) - Hud.headerH() - 2 * U.panelPad
+end
+
+-- REL-UI-5: a modal header's height (design px). On touch the X's face must stay a full touch target (Kit.minDesign(U.touchMin)) AND keep the
+-- small gap to the header's edges with its lip, so the header grows by the gap, outlines and lip there; with a mouse it stays as it was.
+function Hud.headerH(): number
+	local base = math.max(U.header, Kit.minDesign(U.touchMin) + 8)
+	if Kit.isMouse() then
+		return base
+	end
+	local g, o = Hud.closeGap()
+	return math.max(base, math.ceil(Kit.minDesign(U.touchMin) + 2 * g + 2 * o + U.lipPx))
 end
 
 -- REL-UI-5: the close button's gap to the header's edges (design px) and the button outline in design px (UIStroke is screen px)
@@ -304,7 +315,7 @@ end
 function Hud.modal(name: string, p)
 	local m = { name = name, params = p, callbacks = {}, builder = nil, opened = false, queued = false }
 	local function header(): number
-		return math.max(U.header, Kit.minDesign(U.touchMin) + 8)
+		return Hud.headerH()
 	end
 
 	local function destroyUi()
@@ -352,7 +363,7 @@ function Hud.modal(name: string, p)
 			m.cashPlate.Position = UDim2.new(1, -reserve - 4, 0.5, 0)
 			reserve += 4 + Counters.headerCashWidth(ch) + 8
 		end
-		m.title.Size = UDim2.new(1, -(14 + reserve), 1, 0)
+		m.title.Size = UDim2.new(1, -(m.title.Position.X.Offset + reserve), 1, 0) -- from wherever the screen put the title (a corner icon moves it)
 		local avail, shift = room()
 		local contentH = m.contentH or 100
 		local viewH = math.min(contentH, avail - hh - 2 * U.panelPad)
