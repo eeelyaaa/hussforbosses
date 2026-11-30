@@ -31,6 +31,7 @@ GATE_DATA = {
 		{ est = 3, id = "Upgrades/a", module = "Upgrades", arg = { phase = "a" } },
 		{ est = 7, id = "Offline/a", module = "Offline", arg = { phase = "a" } },
 		{ est = 7, id = "Offline/b", module = "Offline", arg = { phase = "b" } },
+		{ est = 25, id = "Offline/c", module = "Offline", arg = { phase = "c" } }, -- M6-PET-1: the join waits for the pass answers (Vault Hamster, Penny Pig)
 		{ est = 4, id = "Rebirth/a", module = "Rebirth", arg = { phase = "a" } },
 		{ id = "Rebirth/b", module = "Rebirth", arg = { phase = "b" } },
 		{ est = 3, id = "Rebirth/c", module = "Rebirth", arg = { phase = "c" } },
@@ -64,6 +65,7 @@ GATE_DATA = {
 		{ est = 20, id = "Pets/b", module = "Pets", arg = { phase = "b" } },
 		{ est = 20, id = "Pets/c", module = "Pets", arg = { phase = "c" } },
 		{ est = 35, id = "Pets/d", module = "Pets", arg = { phase = "d" } }, -- M4-GATE-1: a fresh profile and Roblox's real pass answers
+		{ est = 15, id = "Pets/e", module = "Pets", arg = { phase = "e" } }, -- M6-PET: Heart Hedgehog, Zen Panda, Vault Hamster at the readers
 		{ est = 15, id = "Huss/a", module = "Huss", arg = { phase = "a" } },
 		{ est = 20, fresh = true, id = "Huss/b", module = "Huss", arg = { phase = "b" } },
 		{ est = 25, fresh = true, id = "Huss/c", module = "Huss", arg = { phase = "c" } },
@@ -298,7 +300,7 @@ GATE_DATA = {
 		{ id = "H11", text = "Invite: invitee gift once, no self-referral, inviter credit on FirstBossPlaced, caps, inbox, referralDone", needs = { "Rewards/c" }, unverified = "a real invite from a phone, the credit in another server (published)" },
 		{ id = "H12", text = "Rewards screen: strip, claim, group and invite cards in every state, auto-open once a day after the guard, Rewards tile", needs = { "edit:ScreensRewards", "Rewards/e" } },
 		{ id = "H13", text = "Alerts '!': the rule table, Upgrades clears on open and re-arms, no Starter Pack Shop badge, Settings never, none in the tutorial", needs = { "edit:ScreensW5", "edit:TextFit", "edit:HudViews" } },
-		{ id = "H14", text = "Zone pop-up: inward only, 20 s debounce, first card with live odds and repeat banner, queued before the event banner, zonesSeen saved; dropped during the tutorial", needs = { "edit:ScreensZoneCard", "Zones/e", "play:TutorialLive/walk" } },
+		{ id = "H14", text = "Zone entry (M6-ZS): inward only, 20 s debounce, a small top strip every entry (shorter on repeats), the odds panel bottom right on the first visit only (zonesSeen saved), no button or dim, queued before the event banner; dropped during the tutorial with the odds owed to the next entry", needs = { "edit:ScreensZoneCard", "Zones/e", "play:TutorialLive/walk" } },
 		{ id = "H15", text = "Tutorial server: 14 steps in and out of order, skip forfeits, rejoin resumes, Auto Punch off, holds, reward once, old saves never; T12 needs the Upgrades screen (SF3); walkToBag, counterLost, no clock", needs = { "Tutorial/a", "Tutorial/b", "Tutorial/c", "Tutorial/d", "Tutorial/e", "Tutorial/f", "Tutorial/g", "Tutorial/h", "Tutorial/i", "Tutorial/j" } },
 		{ id = "H16", text = "Tutorial client: darken + hole at four sizes, the hole follows a 3D target, one line, input never blocked, Skip; REAL play session: every step drawn and nothing else open", needs = { "edit:ScreensTutorial", "play:TutorialLive/walk", "play:TutorialLive/skip" } },
 		{ id = "H17", text = "End to end M5: a fresh profile runs T1-T14, a counter, a capture, a placement, the daily claim, no error; the manager's profile untouched", needs = { "E2EM5/all", "E2EG3/all", "play:TutorialLive/walk", "E2EG5/all" } },

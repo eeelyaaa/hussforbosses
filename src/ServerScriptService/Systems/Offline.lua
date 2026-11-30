@@ -30,6 +30,7 @@ local TestHooks = require(Shared.TestHooks)
 local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
 local Income = require(script.Parent.Income)
+local Passes = require(script.Parent.Passes) -- M6-PET-1: the join's summary waits for the pass answers (Passes.answered)
 
 local Offline = {}
 
@@ -63,12 +64,14 @@ local function send(player: Player, s: Pending)
 end
 
 -- Works out what the pads earned while away. Pure read; returns the summary or nil (nothing to show).
-function Offline.compute(player: Player): (Pending?, number)
-	local p = Session.get(player)
+-- M6-PET-1: from / at = the join's copy of the profile and the join's clock (begin takes them before it waits for the pass
+-- answers, so a settle that runs meanwhile, Boosts.joinResume's, cannot empty the stretch); nil = the live profile, now.
+function Offline.compute(player: Player, from: any?, at: number?): (Pending?, number)
+	local p = from or Session.get(player)
 	if not p or type(p.leftAt) ~= "number" or p.leftAt <= 0 then
 		return nil, 0
 	end
-	local now = Zones.now()
+	local now = at or Zones.now()
 	local away = math.floor(now - p.leftAt)
 	if away < Config.Offline.MIN_AWAY_S then
 		return nil, away
@@ -97,12 +100,37 @@ function Offline.pending(player: Player): any
 end
 
 -- Computes and (if there is something) holds the summary, then sends it at each SEND_AT_S while not collected.
-local function begin(player: Player)
+local function begin(player: Player, atJoin: boolean?)
 	gens[player] = (gens[player] or 0) + 1
 	local gen = gens[player]
-	local s, away = Offline.compute(player)
-	push(Offline.stats.summaries, { userId = player.UserId, away = away, shown = s ~= nil, total = s and s.total or 0, at = os.clock() })
-	TestHooks.reports.offline = { userId = player.UserId, away = away, shown = s ~= nil, summary = s and payload(s) or nil }
+	local started = os.clock()
+	-- M6-PET-1: a join waits for every pass's first answer (Vault Hamster's pad cap, Penny Pig's income) before it computes,
+	-- on a copy of the pads and the clock as they were at the join (the income gate's join settle runs in the meantime)
+	local snap, at = nil, nil
+	if atJoin == true and not Passes.answered(player) then
+		local live = Session.get(player)
+		if live then
+			snap = table.clone(live)
+			local bosses = {}
+			for i, b in ipairs(live.bosses) do
+				bosses[i] = table.clone(b)
+			end
+			snap.bosses = bosses
+			at = Zones.now()
+		end
+	end
+	if snap ~= nil then
+		while not Passes.answered(player) and os.clock() - started < Config.Offline.PASS_WAIT_S do
+			task.wait(0.05)
+			if gens[player] ~= gen or player.Parent ~= Players or not Session.get(player) then
+				return
+			end
+		end
+	end
+	local waited = os.clock() - started
+	local s, away = Offline.compute(player, snap, at)
+	push(Offline.stats.summaries, { userId = player.UserId, away = away, shown = s ~= nil, total = s and s.total or 0, at = os.clock(), waited = waited, answered = Passes.answered(player) })
+	TestHooks.reports.offline = { userId = player.UserId, away = away, shown = s ~= nil, summary = s and payload(s) or nil, waited = waited, answered = Passes.answered(player), capSeconds = Income.capSeconds(player) }
 	if not s then
 		pendings[player] = nil
 		return
@@ -116,10 +144,8 @@ local function begin(player: Player)
 		end
 		return n
 	end)()))
-	local t0 = 0
 	for _, t in ipairs(Config.Offline.SEND_AT_S) do
-		task.wait(math.max(0, t - t0))
-		t0 = t
+		task.wait(math.max(0, started + t - os.clock())) -- from the join (the pass wait counts toward the first send)
 		local cur = pendings[player]
 		if cur ~= s or gens[player] ~= gen then
 			return
@@ -188,7 +214,7 @@ function Offline.start()
 		Offline.collect(player)
 	end)
 	Session.onJoin(function(player)
-		begin(player)
+		begin(player, true)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		pendings[player] = nil

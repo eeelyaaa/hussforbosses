@@ -151,7 +151,46 @@ local function mult(v: number): string
 	return if v < 10 then string.format("%.2f", v) elseif v < 100 then string.format("%.1f", v) else Counters.short(v)
 end
 
--- The track's own effect at a level, as the text shows it. All numbers from Config (never typed here).
+-- M6-PET-2 (the manager, 2026-11-30: "I don't think heart hedgehog works, and zen panda doesn't look to work either"): the
+-- rows showed the track alone ("3 hearts in a fight -> 4") while an owned pet's bonus was always on, so the panel contradicted
+-- the fight's 5 hearts. Now a track whose Boosts key a pet also gives (Config.Pets.BENEFITS) shows the total the server uses,
+-- (base + track + pet add) x pet mult, clamped like Config.Boosts.KEYS, and its label names the pet. Ownership is the Pets
+-- screen's (Ui/Pets.owned: Pets.State, else the shop's pass answers). Display only: the server judges with Systems/Boosts.
+local petOwnedFn: ((string) -> boolean)? = nil -- test seam (Upgrades._setPetOwnedFn)
+local function petOwned(petId: string): boolean
+	if petOwnedFn then
+		return petOwnedFn(petId) == true
+	end
+	local ok, PetsUi = pcall(require, script.Parent.Pets)
+	if not ok or type(PetsUi) ~= "table" or type(PetsUi.owned) ~= "function" then
+		return false
+	end
+	local good, r = pcall(PetsUi.owned, petId)
+	return good and r == true
+end
+
+-- The pet that gives this track's Boosts key (nil for strength, speed and a key no pet gives).
+local function petFor(track: string): string?
+	local spec = Config.Training.TRACKS[track]
+	local key = spec and spec.boostKey
+	if not key or spec.m2 then
+		return nil
+	end
+	for _, petId in ipairs(Config.Pets.ORDER) do
+		local b = Config.Pets.BENEFITS[petId]
+		if b and b[key] then
+			return petId
+		end
+	end
+	return nil
+end
+
+local function ownedPetFor(track: string): string?
+	local petId = petFor(track)
+	return if petId and petOwned(petId) then petId else nil
+end
+
+-- The track's own effect at a level, as the text shows it (with an owned pet's part, M6-PET-2). All numbers from Config.
 local function effectAt(track: string, l: number): string
 	if track == "strength" then
 		return mult(Config.Bag.STRENGTH_VALUE(l))
@@ -162,6 +201,20 @@ local function effectAt(track: string, l: number): string
 	local spec = Config.Training.TRACKS[track]
 	local key = Config.Boosts.KEYS[spec.boostKey]
 	local v = key.base(Config) + Config.Training.boostAdd(track, l)
+	local pet = ownedPetFor(track)
+	if pet then
+		local part = Config.Pets.BENEFITS[pet][spec.boostKey]
+		v = (v + (part.add or 0)) * (part.mult or 1)
+		if key.min then
+			v = math.max(key.min, v)
+		end
+		if key.max then
+			v = math.min(key.max, v)
+		end
+		if key.int then
+			v = math.floor(v + 0.5)
+		end
+	end
 	if track == "carry" then
 		return tostring(math.floor(v * 100 + 0.5))
 	elseif track == "focus" then
@@ -243,16 +296,37 @@ end
 
 -- The NOW -> NEXT texts of a track at a level: { label (the words under the numbers), now, next }. Names.ui.upgrades.nn[track] = { label, now, next }
 -- (the G3 patch); without it the whole effect line is the label and the numbers stand alone.
+-- M6-PET-2: the label with the pet's name when an owned pet's part is in the numbers (pet = force a pet id, for measuring).
+local function withPet(label: string, petId: string?): string
+	local words = N.ui.upgrades
+	if petId and words.withPet and N.pets and N.pets[petId] then
+		return Hud.fill(words.withPet, { label = label, pet = N.pets[petId] })
+	end
+	return label
+end
+
 local function nnTexts(track: string, l: number)
 	local words = N.ui.upgrades
 	local capped = l >= cap(track)
 	local spec = words.nn and words.nn[track]
 	local a = effectAt(track, l)
 	local b = if capped then "" else effectAt(track, l + 1)
+	local pet = ownedPetFor(track)
 	if spec then
-		return Hud.fill(spec.label, { a = a, b = b }), Hud.fill(spec.now, { a = a, b = b }), if capped then "" else Hud.fill(spec.next, { a = a, b = b })
+		return withPet(Hud.fill(spec.label, { a = a, b = b }), pet), Hud.fill(spec.now, { a = a, b = b }), if capped then "" else Hud.fill(spec.next, { a = a, b = b })
 	end
-	return effectLine(track, l), a, b
+	return withPet(effectLine(track, l), pet), a, b
+end
+
+-- The longest label a row can get (the pet's name included when a pet gives the track's key), so the row is tall enough
+-- if the pet's answer arrives while the panel is open.
+local function longestLabel(track: string, l: number): string
+	local label = nnTexts(track, l)
+	local petId = petFor(track)
+	if petId and not ownedPetFor(track) then
+		label = withPet(label, petId)
+	end
+	return label
 end
 
 local function levelWord(l: number): string
@@ -430,7 +504,7 @@ local function buildRow(list: Instance, track: string, index: number, accentName
 	local titleH = math.max(22, titleDims.Y)
 	local titleUsed = math.min(titleBox, math.ceil(Kit.measure(title, TY.name, 100000).X) + 6)
 	local nnH = Kit.textSize(FUN.TYPE.big) + 8
-	local subH = Kit.measure(label0 .. "00", TY.small, textW, true).Y
+	local subH = Kit.measure(longestLabel(track, l0) .. "00", TY.small, textW, true).Y -- M6-PET-2: room for the pet's name
 	local usePips = (cap(track) - 1) <= SCR.PIP_MAX
 	local barH = if usePips then 12 else math.max(SCR.BAR_H, Kit.textSize(TY.small) + 2)
 	local h = math.max(SCR.ROW_H, 6 + titleH + nnH + subH + 4 + barH + 8, math.max(SCR.BUY_H, th) + 16)
@@ -771,6 +845,15 @@ end
 
 -- ---------------------------------------------------------------- start
 
+-- M6-PET-2 test seam: fn(petId) -> owned, replacing Ui/Pets.owned for the panel's numbers (nil restores it). The texts a
+-- row shows: Upgrades._texts(track, level) -> label, now, next.
+function Upgrades._setPetOwnedFn(fn: ((string) -> boolean)?)
+	petOwnedFn = fn
+end
+function Upgrades._texts(track: string, l: number): (string, string, string)
+	return nnTexts(track, l)
+end
+
 function Upgrades.build()
 	modal = Hud.modal("Upgrades", { title = N.ui.upgrades.title, width = SCR.WIDTH })
 	modal.onClose(function()
@@ -800,6 +883,9 @@ function Upgrades.start(_ctx)
 		{ "Bag", "State", Upgrades.onBagState },
 		{ "Bag", "Result", Upgrades.onBagResult },
 		{ "Profile", "Changed", Upgrades.onProfile },
+		-- M6-PET-2: an owned pet changes the numbers (after Ui/Pets has read the same event: deferred)
+		{ "Pets", "State", function() task.defer(updateAll) end },
+		{ "Shop", "State", function() task.defer(updateAll) end },
 	}) do
 		task.spawn(function()
 			local ok, r = pcall(Net.get, e[1], e[2])

@@ -1738,3 +1738,60 @@ its cap keeps its level and cannot be upgraded until the cap passes it. Reverse:
   cleared" row counts a `false` attribute as left armed (seen once on the first run). Set back to `true` at the end.
 Reverse the whole cap: remove `SPECIAL_LEVEL_CAP`, `SPECIAL_LEVEL_CAP_NONE` and `specialLevelCap` from `Config.Upgrades` and the three blocks
 that read it (`Systems/Upgrades`, `Systems/Base`, `Ui/BossPanel`); the Names keys can stay. Evidence: `verification/m6-champ-roo-cap.md`.
+
+### The manager, 2026-11-30, third message (verbatim; two screenshots: the green brick cash pile on a plot, the zone 4 card)
+"hills should have stud texture
+
+Let's make a little cash model or something for the pile of cash
+
+again for the zones UI. we should redesign it! make it smaller thing on the top or something. maybe percentages appear in bottom right of screen fro anyone interested in that. only on first visit.
+
+what do you think... should zones be locked if you don't have enough power? or just keep it where fights are hard
+
+I don't think heart hedgehog works, and zen panda doesn't look to work either. I didn't check the vault hamster but you should check it.
+
+otherwise the game is looking great! I love all the creatures so far. maybe we should think of something to add for next update?"
+
+### The manager, 2026-11-30, fourth message (verbatim; a screenshot of another game's page: an Events card, "Sat, Dec 5, 6:00 AM", a "???" teaser image, "SNOW GLOBE & NEW ZONE", "SIGN UP TO NOT MISS OUT", Notify Me)
+"we should do something cool like this as a first update for this saturday let's say. and I'll release the game today/tomorrow. after we get all the thumbnails/artwork and ads done.
+
+I like how throw food for animals does stuff. we should look at what updates they added and do something similar. for next udpates."
+- 2026-11-30 TEAM CALL M6-KE-1 (modeler-3d, the manager's "hills should have stud texture"): the kit_e hills carry the world's stud maps through a **SurfaceAppearance on the template** (the three group-owned `Tokens.stud` images the `Stud` MaterialVariant already uses: baked colour 134322499090979, flipped normal 95643445290942, roughness 106124900748892; AlphaMode TintMask, SurfaceAppearance.Color = the hill colour). Nothing new uploaded. Why this route: a SurfaceAppearance maps by the mesh UVs, so the stud size is set in the mesh where it can be measured; the MaterialVariant's tiling on a MeshPart and a Texture child's projection onto a mesh are both unmeasured here (the Studio MCP has no screenshot and computer use is the main session's). `studio/ProbeHillStuds.lua` builds all three side by side for the main session to look at before the builds are re-run; if TintMask does not tint, the variant (B) or the projected Textures (C) are the fallbacks. Evidence `verification/m6-kit-e.md`.
+- 2026-11-30 TEAM CALL M6-KE-2 (modeler-3d): the geometry studs of M6-HS-2 are removed (the texture carries the studs): Hill_Step 298 -> 138 tris, Mound_Step 106 -> 56. Stud pitch is baked into the UVs per box family, because a MeshPart is stretched per axis: **Hill_Step** (band 1, zone mountains) pitch x,z 1.5 / y 1.0 nominal = about 1.5-2.3 studs in the place; **Hill_Step_W** (new, same geometry, for band 2 / the lane's end at 90 x 50 x 60) pitch 1.5 / 2.5 = 3.75 x 3.5 x 3.0 studs; **Mound_Step** 1:1. Not 1:1 on the hills: at 110 studs a 1-stud grid renders as noise at phone resolution (rendered, `hill_stud_pitch_test.png`); a coarse 7-stud grid on band 2 read as windows at 120 studs, so band 2 keeps ~3.5. The horizontal pitch divides the 3-stud design cell, so every ledge edge falls on a stud boundary. The dunes should be stood the long way (`cmesh(..., 14, 2.5, depth, 90, ...)`) so their studs are not squeezed 0.4 x 2.3.
+- 2026-11-30 TEAM CALL M6-KE-3 (modeler-3d, the manager's "a little cash model ... for the pile of cash"): three sizes **CashPile_S / _M / _B** (128 / 180 / 340 tris) replace the client's 1..6 green slabs (`Controllers/Base.lua` setStack: count 1-2 S, 3-4 M, 5-6 B). Banded bill stacks (pale-green top with a dark printed mark either side of a white paper band, bundles striped green / dark green on the sides), one stack turned 9 deg on B, a loose bill and gold coins; stacks keep their places from size to size so the pile grows by adding. Coloured by UVs into cells of the **existing** group-owned m6b atlas (image 107484821578647): nothing new to upload. Footprint within the 3 x 8 pad (2.86 x 7.74 at B). Applied: playbook modeler-3d 'Build models with scripts and run Blender headless'.
+
+## M6-ZS: the zone card becomes a top strip + a first-visit odds panel (gui-designer gui-m6zone, opus, 2026-11-30; `verification/m6-zone-strip.md`)
+The manager (2026-11-30, second ask after N13): "again for the zones UI. we should redesign it! make it smaller thing on the top or something. maybe percentages appear in bottom right of screen fro anyone interested in that. only on first visit." Mockup: `requirements/m6-zone-strip/zone-strip.figcraft` (+ PNGs beside it). Built in `Ui/ZoneCard.lua` from the kit's values; patterns applied: playbook gui-designer "A HUD that shows what matters now", "Odds list beside a paid random item" (the odds stay on screen, now only where asked), quality-bar Friction (no tap, nothing over the thumbs).
+- TEAM CALL M6-ZS-1 (what the strip holds): a plate-blue studded strip in the top-centre slot, one or two text rows: zone icon (sticker off the left edge), zone name, the hazard as an alarm-orange tag (hazard icon + its name, no "Watch out"), "Bosses from X Power" and the ink "You: Y" tag in the difficulty colour. NEW ZONE! (white tag) and the RARE RUSH / TITAN icons ride on its top edge. No button, no dim, nothing Active (taps go through). Motion: the kit's toast slide (`Config.UiFun.TOAST`, 0.15 s Back Out in, 0.12 s Quad In out), the chips stagger in.
+- TEAM CALL M6-ZS-2 (repeat visits): the strip shows on EVERY entry (it is how a player knows where they are) but shorter after the first: one line (name, Power line, You tag; a second row only where one line does not fit), no hazard, no NEW ZONE!, held `CARD_REPEAT_S` (2 s) instead of `CARD_FIRST_S` (4 s).
+- TEAM CALL M6-ZS-3 (first visit only, where the flag lives): the odds panel shows only on a zone's first visit. The flag already existed: the server's saved per-zone list `zonesSeen` (Schema default `{}`, migrated, written only by `Systems/Zones.checkEntered` under the "Zones" claim, kept across rebirths). The server decides `first` and sends `odds` / `homeShare` only then, so the rule survives rejoining with no new field, no new remote and no client flag.
+- TEAM CALL M6-ZS-4 (the tutorial): as in M5 (W5-FIX-A P1, friction F5) nothing new shows while the tutorial holds, but a first entry dropped for it now OWES its odds to that zone: the zone's next entry in the session shows the panel with the strip. The owed list is per session (client); a player who leaves before re-entering that zone loses it (the server already wrote zonesSeen). A server-side alternative (do not write zonesSeen until tutorialDone) was not built: it changes a scripter-owned system for a small case.
+- TEAM CALL M6-ZS-5 (where the odds panel goes): the first free spot nearest the bottom right, searched at show time against every keep-out (counters, both slot columns, the Sell column, the save chip, the Huss button holder, the hold bar, the jump and thumbstick zones, the strip, the tutorial plate, the fight plate): under the Huss button and left of the jump button; else just above the Huss button; else under the strip. Layouts, most readable first: tier word + percent in 3 columns with the visitors line beside (then below), 2 columns, then tier-colour chips with the percent only (the small phone when no word layout fits). Toasts (bottom centre, short) may draw over it. Held `Config.Zones.M5.ODDS_HOLD_S` = 6 s (new key), 2 s after the strip; never a tap.
+- TEAM CALL M6-ZS-6: the old centred card is gone (no ZoneCard frame, tap layer, ribbon panel or chips grid); nothing else opened it (no HUD button, no gate prompt: only `Zones.Entered` and the `HFB_ZoneCardShow` hook, which now show the two new pieces). The module keeps its name and API (`show`, `busy`, `dismiss`, `snapshot`, `reset`, `start`), so Main.client, EventBanner and ContractM5 are unchanged. `CARD_TAP_AFTER_S` is unused.
+
+## M6-PET: the pets after the manager's "heart hedgehog / zen panda don't work" (scripter-m6pets, opus, 2026-11-30; `verification/m6-pets.md`)
+Spec: `requirements/m3-feedback-design.md` section 5 (F9) and section 2. Measured: the Studio account owns all 7 pet passes for real, and
+the server applied +2 hearts, x1.25 perfect zone and 21600 s pad cap all along (Pets/a, new Pets/d d3 and Pets/e). What failed was what
+the player sees, and Vault Hamster / Penny Pig at the join.
+- `TEAM CALL` M6-PET-1 **"While you were away" waits for the pass answers.** `Systems/Offline` computed the summary in its join fn while
+  Roblox's pass answers were still on the way (answer 0.39 s, stand-in profile live 0.35 s), so an owner's summary used the 2 h base cap
+  (Vault Hamster) and 1x income (Penny Pig). Now: `Passes.answered(player)`; Offline copies the profile and clock at the join, waits for
+  the answers up to `Config.Offline.PASS_WAIT_S` = 6 s, computes on the copy (so Boosts' join settle meanwhile cannot empty it), and sends
+  at 2 / 6 / 15 s from the join as before; `Boosts` joinResume waits for the same answers so a live timed income boost never settles pads
+  at the base cap. Rows Offline/c 4/4 -> 8/0. Reverse: drop the wait loops in `Offline.begin` and the Boosts onJoin defer,
+  `Passes.answered`, `PASS_WAIT_S`.
+- `TEAM CALL` M6-PET-2 **The Upgrades panel counts the owned pet and names it.** It showed the track alone ("3 hearts in a fight -> 4",
+  "+0% -> +3%", "2 h -> 3 h") while the pet was on, so the screen contradicted the pets the manager owns. A track whose Boosts key a pet
+  gives now shows (base + track + pet add) x pet mult, clamped as `Config.Boosts.KEYS`, and "<label>, with <pet>"
+  (`Names.ui.upgrades.withPet`). Display only; the server's Boosts decides. Applies to the six tracks with a pet (walk, carry, focus,
+  hearts, mult, cash, vault keys). ScreensUp 2301/1 -> 3065/0. Reverse: `petOwned` / `ownedPetFor` / `withPet` in `Ui/Upgrades`, the two
+  State listeners, the skin key.
+- Not built (D 5.5): the point-of-need offers (`Config.Pets.OFFER`); a marked "pet" heart on the fight plate. Left to the orchestrator.
+- Applied: playbook "Gate every test hook" (all rows on the stand-in store, `HFB_PassOwned` and the `Passes.setAskFn` seam, no real
+  purchase), lesson M2-10 (the Studio account owns every pass).
+
+### TEAM CALL M6-ORC-STUD (orchestrator, 2026-11-30; the manager: "hills should have stud texture")
+The hills carry the world's stud maps through a SurfaceAppearance on UV'd meshes (kit_e; probe option A, looked at on screen beside B and C). Band 2's hills use a
+second mesh, Hill_Step_W, whose UVs give a 3.5-stud pitch on the 90 x 50 x 60 box, so the skyline has 11 distinct mesh ids against the team's own limit of 10
+(M6-BS-2). The limit is raised to 11: the manager asked for the texture, the skyline's modelled triangles fell from 22,730 to 15,872, and draw calls in the game
+were 101 of 150 at PERF-F. Reverse: build band 2 from Hill_Step (coarser, stretched studs) and put the row back to 10.

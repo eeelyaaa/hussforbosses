@@ -615,5 +615,15 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 ## M6 kit_d (stud-style hills, 2026-11-30; group-owned, checked by GetProductInfo)
 | Id | What | Used by |
 |---|---|---|
-| 82023321772806 | Hill_Step | Skins/brickbrawl/Dressing.lua:51 |
-| 97645888841773 | Mound_Step | Skins/brickbrawl/Dressing.lua:51 |
+| 82023321772806 | Hill_Step (kit_d, replaced by kit_e; unused) | - |
+| 97645888841773 | Mound_Step (kit_d, replaced by kit_e; unused) | - |
+
+## M6 kit_e (stud-textured hills with UVs, cash piles, 2026-11-30; group-owned, checked by GetProductInfo)
+| Id | What | Used by |
+|---|---|---|
+| 80747186811478 | Hill_Step | Skins/brickbrawl/Dressing.lua:51 |
+| 93449025465359 | Hill_Step_W | Skins/brickbrawl/Dressing.lua:51 |
+| 110676821688203 | Mound_Step | Skins/brickbrawl/Dressing.lua:51 |
+| 108300744517076 | CashPile_S | Skins/brickbrawl/Models.lua (cashPile) |
+| 95367516286614 | CashPile_M | Skins/brickbrawl/Models.lua (cashPile) |
+| 121316088414700 | CashPile_B | Skins/brickbrawl/Models.lua (cashPile) |

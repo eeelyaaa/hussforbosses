@@ -15,4 +15,9 @@ Offline.MIN_AWAY_S = 60
 -- otherwise sent once and can be missed; there is no "client ready" remote).
 Offline.SEND_AT_S = { 2, 6, 15 }
 
+-- M6-PET-1: at a join the summary is worked out only once every game pass has answered (Systems/Passes.answered), so an
+-- owned Vault Hamster (+4 h pad cap) and Penny Pig (2x income) count; at most this many seconds, then it goes on with what
+-- is known. The wait counts toward SEND_AT_S (the first send is still 2 s after the join when the answers come in time).
+Offline.PASS_WAIT_S = 6
+
 return Offline

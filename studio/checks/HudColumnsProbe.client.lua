@@ -103,12 +103,15 @@ local function report(force)
 		end
 	end
 	local line = { vp = ("%dx%d"):format(root.AbsoluteSize.X, root.AbsoluteSize.Y), sc = math.floor(s * 100) / 100, L = L, R = R, S = S, tiles = tiles, hit = pairsHit, small = small }
-	local zc = root:FindFirstChild("ZoneCard", true)
-	if zc and zc:IsA("GuiObject") and visibleChain(zc) then
-		local r = rectOf(root, zc)
-		if r then
-			line.card = ("%d,%d,%d,%d"):format(r.x0, r.y0, r.x1, r.y1)
-			line.cardHit = (Lr and hit(r, Lr)) or (Rr and hit(r, Rr)) or false
+	-- M6-ZS: the zone card is now the top strip (ZoneStrip) and the first-visit odds panel (ZoneOdds); the old "ZoneCard" frame is gone
+	for key, nm in pairs({ card = "ZoneStrip", odds = "ZoneOdds" }) do
+		local zc = root:FindFirstChild(nm, true)
+		if zc and zc:IsA("GuiObject") and visibleChain(zc) then
+			local r = rectOf(root, zc)
+			if r then
+				line[key] = ("%d,%d,%d,%d"):format(r.x0, r.y0, r.x1, r.y1)
+				line[key .. "Hit"] = (Lr and hit(r, Lr)) or (Rr and hit(r, Rr)) or false
+			end
 		end
 	end
 	local js = HttpService:JSONEncode(line)

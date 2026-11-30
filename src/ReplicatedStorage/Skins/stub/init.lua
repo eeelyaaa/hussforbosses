@@ -88,7 +88,7 @@ return {
 		-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 		-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 		kit = {
-			meshes = { Blob_A = 0, Blob_B = 0, Cone_Tier = 0, Frond_Fan = 0, Trunk_Curve = 0, Tuft = 0, Flower_Heads = 0, Cactus = 0, Dead_Tree = 0, Vine_Hang = 0, Rock_A = 0, Rock_B = 0, Crystal = 0, Hill_Mound = 0, Hill_Step = 0, Mound_Step = 0, Mountain_Flat = 0, Arch = 0, Bunting_Run = 0, Rope_Swag = 0, Cloth_Banner = 0, Awning_Round = 0, Tyre = 0, Boat = 0, Skull_Panel = 0, Critter_Bird = 0, Critter_Butterfly = 0, Critter_Crab = 0, Critter_Fish = 0 },
+			meshes = { Blob_A = 0, Blob_B = 0, Cone_Tier = 0, Frond_Fan = 0, Trunk_Curve = 0, Tuft = 0, Flower_Heads = 0, Cactus = 0, Dead_Tree = 0, Vine_Hang = 0, Rock_A = 0, Rock_B = 0, Crystal = 0, Hill_Mound = 0, Hill_Step = 0, Hill_Step_W = 0, Mound_Step = 0, Mountain_Flat = 0, Arch = 0, Bunting_Run = 0, Rope_Swag = 0, Cloth_Banner = 0, Awning_Round = 0, Tyre = 0, Boat = 0, Skull_Panel = 0, Critter_Bird = 0, Critter_Butterfly = 0, Critter_Crab = 0, Critter_Fish = 0 },
 			tex = { ripple = 0 },
 			shared = { dirtPath = hex("#9A9A9A"), lily = hex("#8C8C8C"), rope = hex("#B0B0B0"), tyre = hex("#2A2A2A"), bird = hex("#EEEEEE"), birdDark = hex("#444444"), band2 = hex("#B8B8B8"), band3 = hex("#D0D0D0"), band3b = hex("#C4C4C4"), cloud = hex("#FFFFFF") },
 		},

@@ -157,6 +157,7 @@ return {
 		upgrades = {
 			title = "UPGRADES",
 			hint = "Everything you buy with cash is here: your bag, your training and your base.", -- M5 P5: the one place to spend cash
+			withPet = "{label}, with {pet}", -- M6-PET-2: a row whose numbers include an owned pet's bonus says which pet
 			sections = { punch = "PUNCH", move = "MOVE", fight = "FIGHT", cash = "CASH" }, -- M5 UF-2 (applied at G3): the four groups
 			-- M5 UF-2 (applied at G3): the words under the numbers, then the NOW and NEXT strings; {a} = now, {b} = next
 			nn = {

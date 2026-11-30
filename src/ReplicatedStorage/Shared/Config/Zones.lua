@@ -228,6 +228,9 @@ Zones.M5 = {
 	CARD_FIRST_S = 4.0, -- the first-time card (tap closes it after CARD_TAP_AFTER_S)
 	CARD_TAP_AFTER_S = 0.8,
 	CARD_REPEAT_S = 2.0, -- the repeat banner
+	-- M6-ZS (the manager, 2026-11-30): CARD_FIRST_S / CARD_REPEAT_S now hold the top strip (first visit / repeat); the odds panel (first
+	-- visit only, bottom right) stays a little longer for whoever wants to read it. Nothing is tapped any more (CARD_TAP_AFTER_S is unused).
+	ODDS_HOLD_S = 6.0,
 }
 
 -- The flip (M5-Z-2, W1). In place, so held references (BossVisuals' FALLBACK, Feel, ZoneLighting, Roam) see it.

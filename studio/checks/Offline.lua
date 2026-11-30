@@ -180,6 +180,78 @@ elseif ctx.phase == "b" then
 		near(prof().cash, cash0 + paid) and rj2 and rj2.shown == false, ("cash %s, shown %s"):format(s(prof() and prof().cash), tostring(rj2 and rj2.shown)))
 	workspace:SetAttribute("HFB_Leave", nil)
 	workspace:SetAttribute("HFB_Rejoin", nil)
+elseif ctx.phase == "c" then
+	-- M6-PET-1 (the manager, 2026-11-30: "check the vault hamster"): a REAL join's order. The pass answers come from Roblox
+	-- after the join (measured 0.39 s) and a profile can be live first (0.35 s). The summary must count Vault Hamster's
+	-- +4 h pad cap and Penny Pig's 2x. Each round: pads emptied, Leave (saves leftAt), ClockOffset + away, the pass cache
+	-- emptied (Passes.refetch) with answers that take 1 s (Passes.setAskFn), Rejoin.
+	local Passes = require(SSS.Systems.Passes)
+	local origWait = Config.Offline.PASS_WAIT_S
+	local ok, err = pcall(function()
+		grant("z1_t1,to=1")
+		local r = rate(1) -- every pass off (hook): the 1x rate, base cap
+		local off = 0
+		local function join(ownedKeys, awayS)
+			local ids = {}
+			for _, k in ipairs(ownedKeys) do ids[Passes.id(k)] = true end
+			ctx.expect = "check"
+			Session.mutate(p, function(q) for _, b in ipairs(q.bosses) do b.padCash = 0; b.padStamp = Zones.now() end end)
+			ctx.expect = nil
+			Session.save(p, "check")
+			workspace:SetAttribute("HFB_Leave", nil)
+			workspace:SetAttribute("HFB_Rejoin", nil)
+			task.wait(0.05)
+			TestHooks.reports.leave = nil
+			L.hook(ctx, "Leave", true)
+			L.waitFor(function() local x = TestHooks.reports.leave; return x and x.userId == p.UserId and x end, 15)
+			off += awayS
+			L.hook(ctx, "ClockOffset", off)
+			workspace:SetAttribute("HFB_PassOwned", nil) -- Roblox's answer (the seam below), not the hook
+			Passes.setAskFn(function(_pl, id)
+				task.wait(1.0)
+				return true, ids[id] == true
+			end)
+			Passes.refetch(p) -- a join's state: no answer yet, each comes 1 s later
+			task.wait(0.1)
+			TestHooks.reports.offline = nil
+			L.hook(ctx, "Rejoin", true)
+			local rj = L.waitFor(function() local x = TestHooks.reports.offline; return x and x.userId == p.UserId and x end, 20)
+			return rj
+		end
+		local function total(rj) return rj and rj.summary and rj.summary.total or 0 end
+		-- c0: the old order (no wait for the answers) reproduced: Vault Hamster owned, 3 h away, summary capped at 2 h
+		Config.Offline.PASS_WAIT_S = 0
+		local a = join({ "pass_pet_vault" }, 10800)
+		L.check(ctx, "PET c0 the race (PASS_WAIT_S 0 = before M6-PET-1): Vault Hamster owned, 3 h away, the summary stops at 2 h (the base cap)",
+			a and a.shown and near(total(a), math.floor(r * Config.Base.PAD_CAP_S), r + 1), ("total %s, 2 h %s, 3 h %s"):format(s(total(a)), s(r * 7200), s(r * 10800)))
+		if Offline.pending(p) then Offline.collect(p) end
+		Config.Offline.PASS_WAIT_S = origWait
+		-- c1: the fix: the join waits for the answers; Vault Hamster owned -> 3 h counted (cap 2 h + 4 h)
+		local b = join({ "pass_pet_vault" }, 10800)
+		L.check(ctx, "PET c1 Vault Hamster owned, answers 1 s after the join: the summary counts the full 3 h (cap 6 h)",
+			b and b.shown and near(total(b), math.floor(r * 10800), r + 1) and b.capSeconds == Config.Base.PAD_CAP_S + Config.Pets.BENEFITS.pet_vault.padCap.add,
+			("total %s want %s, cap %s, waited %s s"):format(s(total(b)), s(r * 10800), s(b and b.capSeconds), s(b and b.waited)))
+		L.check(ctx, "PET c1 it waited for the answers (about 1 s, under PASS_WAIT_S) and every pass had answered", b and b.answered == true and (b.waited or 0) >= 0.5 and (b.waited or 99) < (origWait or 0), s(b and b.waited))
+		local cash0 = prof().cash
+		local paid = Offline.collect(p)
+		L.check(ctx, "PET c1 Collect pays the 3 h shown, once", paid == total(b) and near(prof().cash, cash0 + total(b)) and Offline.collect(p) == nil, paid)
+		-- c2: a player without the pet: 2 h, nothing granted
+		local c = join({}, 10800)
+		L.check(ctx, "PET c2 no Vault Hamster: 3 h away pays the base 2 h (nothing granted to a non-owner)", c and c.shown and near(total(c), math.floor(r * 7200), r + 1) and c.capSeconds == Config.Base.PAD_CAP_S, ("%s, cap %s"):format(s(total(c)), s(c and c.capSeconds)))
+		if Offline.pending(p) then Offline.collect(p) end
+		-- c3: Penny Pig (2x income) is counted too (1 h away, under every cap)
+		local d = join({ "pass_2x_cash" }, 3600)
+		L.check(ctx, "PET c3 Penny Pig owned, answers after the join: 1 h away counts at 2x", d and d.shown and near(total(d), math.floor(2 * r * 3600), 2 * r + 1), ("%s want %s"):format(s(total(d)), s(2 * r * 3600)))
+		if Offline.pending(p) then Offline.collect(p) end
+	end)
+	if not ok then L.check(ctx, "PET c ran to the end", false, tostring(err)) end
+	Config.Offline.PASS_WAIT_S = origWait
+	Passes.setAskFn(nil)
+	workspace:SetAttribute("HFB_Leave", nil)
+	workspace:SetAttribute("HFB_Rejoin", nil)
+	workspace:SetAttribute("HFB_ClockOffset", nil)
+	Passes.refetch(p) -- Roblox's own answers again
+	task.wait(0.6)
 end
 
 clearCarry()

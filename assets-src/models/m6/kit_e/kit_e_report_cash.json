@@ -1,0 +1,137 @@
+[
+ {
+  "piece": "CashPile_S",
+  "tris": 128,
+  "size": [
+   2.75,
+   0.65,
+   4.862
+  ],
+  "box": [
+   2.75,
+   0.65,
+   4.862
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 16,
+  "loose_edges": 0,
+  "components": 12,
+  "closed_components": 0,
+  "boundary_edges": 64,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 0,
+  "vol": 3.12,
+  "size_studs": [
+   2.75,
+   0.65,
+   4.862
+  ],
+  "atlas": "m6b-atlas.png (image 107484821578647)",
+  "cells": {
+   "#8CD07A": 16,
+   "#4CAE56": 15,
+   "#2F7A55": 43,
+   "#F2F5F8": 0,
+   "#E8E2D0": 67,
+   "#F2C230": 19,
+   "#D9A520": 20
+  }
+ },
+ {
+  "piece": "CashPile_M",
+  "tris": 180,
+  "size": [
+   2.838,
+   1.25,
+   5.758
+  ],
+  "box": [
+   2.838,
+   1.25,
+   5.758
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 24,
+  "loose_edges": 0,
+  "components": 21,
+  "closed_components": 1,
+  "boundary_edges": 112,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 0,
+  "vol": 9.14,
+  "size_studs": [
+   2.838,
+   1.25,
+   5.758
+  ],
+  "atlas": "m6b-atlas.png (image 107484821578647)",
+  "cells": {
+   "#8CD07A": 16,
+   "#4CAE56": 15,
+   "#2F7A55": 43,
+   "#F2F5F8": 0,
+   "#E8E2D0": 67,
+   "#F2C230": 19,
+   "#D9A520": 20
+  }
+ },
+ {
+  "piece": "CashPile_B",
+  "tris": 340,
+  "size": [
+   2.861,
+   1.92,
+   7.74
+  ],
+  "box": [
+   2.861,
+   1.92,
+   7.74
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 32,
+  "loose_edges": 0,
+  "components": 36,
+  "closed_components": 1,
+  "boundary_edges": 216,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 2,
+  "vol": 17.39,
+  "size_studs": [
+   2.861,
+   1.92,
+   7.74
+  ],
+  "atlas": "m6b-atlas.png (image 107484821578647)",
+  "cells": {
+   "#8CD07A": 16,
+   "#4CAE56": 15,
+   "#2F7A55": 43,
+   "#F2F5F8": 0,
+   "#E8E2D0": 67,
+   "#F2C230": 19,
+   "#D9A520": 20
+  }
+ }
+]

@@ -3,6 +3,21 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## Release page text (live-ops, 2026-11-30): yours to paste and submit
+All text is in `requirements/release-page-text.md` (nothing was pasted or submitted by the team). Field names are from the docs
+digests and may have moved: read the form, and tell the main session if a step is wrong.
+1. **Description.** Creator Dashboard > Creations > Huss for Bosses > Configurations > Places > the start place > Description
+   (the digest names only Icon and Thumbnails on that page, so the field's place is `UNVERIFIED`). Replace the old text with the block in
+   section 2 (931 characters). Do not add the "new update every Saturday" line until you decide the slot (section 2 has the variant).
+2. **Content rating (questionnaire).** The experience's Publish settings > Content rating. Answer as in section 4, then submit
+   (it publishes the label at once). Changed from the pack: **paid item trading is No** (no stealing, no trading); paid random
+   items stay Yes (the spin; odds 40/28/17/10/4/1). Look first at the two on-screen doubts: heavy hits and the zone 3 skull panel.
+3. **Group description.** roblox.com/communities/432262304 > Configure Community > Description: paste section 3.
+4. **Saturday Event card.** Creator Dashboard > the experience > Engagement > Events & Updates > Create Event or Update. Needs
+   the game public first. Title, subtitle, description and picture as in section 5 (picture: `release-art.md` D8). Choose the
+   start time; the update must be live before it. **Tell the team what Saturday adds** first: the title depends on it.
+5. After the game is live and Saturday's update ships, swap in the "live" description from section 5.
+
 ## M6 (2026-11-30): what waits on you now (handoff: `handoff-m6.md`)
 The mockup pick (R1) is answered: all A, a couple of B extras (done). M6 is built; the final gate and the quality reviews were not run (see the handoff). In order of how much each unblocks:
 1. **Playtest M6** with the 15-minute script in `handoff-m6.md` section 2 (phone emulator 874 x 402, `HFB_SaveOff` + `HFB_TutorialReset` first, clear them after). Pass 5 of the quality bar is yours: fun, pacing, every sound, the motion of each creature.

@@ -1,0 +1,206 @@
+[
+ {
+  "piece": "Hill_Step",
+  "tris": 138,
+  "size": [
+   36.0,
+   36.0,
+   30.0
+  ],
+  "box": [
+   36,
+   36,
+   30
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 1,
+  "closed_components": 0,
+  "boundary_edges": 12,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 0,
+  "vol": 14345.1,
+  "uses": "band 1 hub hills, zone 1-6 mountains",
+  "pitch_nominal_studs_xyz": [
+   1.5,
+   1.0,
+   1.5
+  ],
+  "uv": {
+   "uv_layers": 1,
+   "u": [
+    0.0,
+    6.0
+   ],
+   "v": [
+    0.0,
+    9.0
+   ],
+   "uv_per_area_by_blender_axis": {
+    "2": [
+     0.02778
+    ],
+    "0": [
+     0.04167
+    ],
+    "1": [
+     0.04167
+    ]
+   }
+  },
+  "top_rect_design": [
+   4,
+   8,
+   3,
+   7
+  ],
+  "grid": [
+   12,
+   10
+  ]
+ },
+ {
+  "piece": "Hill_Step_W",
+  "tris": 138,
+  "size": [
+   36.0,
+   36.0,
+   30.0
+  ],
+  "box": [
+   36,
+   36,
+   30
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 1,
+  "closed_components": 0,
+  "boundary_edges": 12,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 0,
+  "vol": 14345.1,
+  "uses": "band 2 Mid hills and the lane's-end hills (90 x 50 x 60)",
+  "pitch_nominal_studs_xyz": [
+   1.5,
+   2.5,
+   1.5
+  ],
+  "uv": {
+   "uv_layers": 1,
+   "u": [
+    0.0,
+    6.0
+   ],
+   "v": [
+    0.0,
+    5.0
+   ],
+   "uv_per_area_by_blender_axis": {
+    "2": [
+     0.02778
+    ],
+    "0": [
+     0.01667
+    ],
+    "1": [
+     0.01667
+    ]
+   }
+  },
+  "top_rect_design": [
+   4,
+   8,
+   3,
+   7
+  ],
+  "grid": [
+   12,
+   10
+  ]
+ },
+ {
+  "piece": "Mound_Step",
+  "tris": 56,
+  "size": [
+   12.0,
+   3.5,
+   6.0
+  ],
+  "box": [
+   12,
+   3.5,
+   6
+  ],
+  "centre": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 1,
+  "closed_components": 0,
+  "boundary_edges": 8,
+  "edges_gt2": 0,
+  "degenerate": 0,
+  "dup_faces": 0,
+  "inconsistent_edges": 0,
+  "faces_inside_other_parts": 0,
+  "vol": 107.77,
+  "uses": "wall-top mounds 12 x 3.5 x 6, zone 2 dunes",
+  "pitch_nominal_studs_xyz": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "uv": {
+   "uv_layers": 1,
+   "u": [
+    0.0,
+    3.0
+   ],
+   "v": [
+    0.0,
+    1.5
+   ],
+   "uv_per_area_by_blender_axis": {
+    "1": [
+     0.0625
+    ],
+    "0": [
+     0.0625
+    ],
+    "2": [
+     0.0625
+    ]
+   }
+  },
+  "top_rect_design": [
+   2,
+   5,
+   1,
+   3
+  ],
+  "grid": [
+   8,
+   4
+  ]
+ }
+]

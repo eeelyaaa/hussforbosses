@@ -1,17 +1,25 @@
 --!nonstrict
--- Ui/ZoneCard: the zone entry pop-up (G5; m5-design.md section 7, m5-fun-ui.md 3.8). Shows Zones.Entered, which the server sends on
--- the INWARD crossing of a gate only (not carrying, not fighting, 20 s debounce): this module never looks at the player's position, so
--- there is no card on the way out. A second line of defence: the same zone twice inside Config.Zones.ENTERED_DEBOUNCE_S is ignored here too.
---   first time in the zone (e.first): the card, Config.Zones.CARD_FIRST_S (4 s): NEW ZONE! ribbon, "ZONE n", the zone name, a white well with
---     "Bosses from X Power" + "You: Y" (an ink tag in the difficulty colour of that zone's Common for the player's Power) + the hazard, six
---     tier chips with the live odds ("RARE 12%"), the visitors share, RARE RUSH / TITAN tags.
---   repeat (not e.first): a compact banner, CARD_REPEAT_S (2 s): zone badge, name, "Bosses from X Power", the You tag.
--- It lives in Hud.eventSlot() (top centre, never over the Huss button, the hold bar or the fight overlay: it does not show while a fight plate
--- is up). One at a time (a new zone replaces the one showing); Ui/EventBanner waits while ZoneCard.busy().
+-- Ui/ZoneCard: what a player sees on entering a zone (M6-ZS, the manager 2026-11-30: "make it smaller thing on the top ... percentages appear in
+-- bottom right of screen for anyone interested ... only on first visit"; mockup team/requirements/m6-zone-strip/zone-strip.figcraft). Two
+-- information pieces, NO button, no dim, nothing to tap (Active stays false everywhere: taps and the camera go through):
+--   ZoneStrip  top centre (in Hud.eventSlot()), a plate-blue studded strip one or two rows tall: the zone icon, the zone name, the hazard (alarm
+--              orange tag: hazard icon + its name), "Bosses from X Power" and "You: Y" (outlined text, no box) in the difficulty colour of that zone's Common
+--              for the player's Power. Every entry shows it: the first visit (e.first) has the hazard and NEW ZONE! (text) and holds
+--              Config.Zones.M5.CARD_FIRST_S; a repeat is ONE line (name, Power line, You tag; a second row only where one line does not fit)
+--              and holds CARD_REPEAT_S. It sits under the tutorial's speech plate when that shows, and clears the counters and both slot columns.
+--   ZoneOdds   the six tier chips with this zone's odds and the visitors share, on the first visit of each zone ONLY (the server's saved
+--              zonesSeen decides e.first and sends the odds only then). It looks for the free spot nearest the bottom right: under the Huss
+--              button and left of the jump button, else just above the Huss button, else under the strip; it keeps clear of the counters, the
+--              slot columns, the Huss button, the hold bar, the jump and thumbstick zones, the strip and the tutorial plate. Layouts, most
+--              readable first: tier word + percent in 3 columns (visitors beside, then below), 2 columns, then colour chips with the percent
+--              only (the small phone, where no word layout fits). It holds Config.Zones.M5.ODDS_HOLD_S (longer than the strip).
+-- A first entry met while the tutorial holds (Hud.tutorialHolds) is dropped as in M5 (W5-FIX-A P1, friction F5), but its odds are OWED for that
+-- zone for the session: the next entry into it shows the panel. Never over a fight plate. One zone at a time (a new zone replaces both pieces).
+-- Same-zone entries inside ENTERED_DEBOUNCE_S are ignored (the server debounces too). A big event banner in the slot goes first (up to 6 s).
 --   ZoneCard.start(ctx)  ZoneCard.show(entered)  ZoneCard.busy()  ZoneCard.dismiss(now?)  ZoneCard.snapshot()
---   Test seams: ZoneCard._clock (function -> seconds), ZoneCard._reduced (boolean), ZoneCard.reset().
+--   Test seams: ZoneCard._clock (function -> seconds), ZoneCard._reduced (boolean), ZoneCard._tutorialPlate (function -> rect?), ZoneCard.reset().
 -- Display only: nothing is sent, nothing is believed from the client. Strings: Names.ui.zoneCard, Names.zones, Names.hazards, Names.tiers.
--- Sounds through Kit.emitSound: "zone_card" (in), "close" (the repeat banner out).
+-- Sound through Kit.emitSound: "zone_card" (in). Motion: Config.UiFun.TOAST (the kit's toast slide, 0.15 s in / 0.12 s out).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
@@ -23,23 +31,22 @@ local Net = require(Shared:WaitForChild("Net"))
 local Config = require(Shared:WaitForChild("Config"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
+local MOVE = Config.UiFun.TOAST
 
 local ZoneCard = { AUTO_START = false }
 
--- design px (874 x 402 frame). Layout of the card, not tuning: the times are Config.Zones.CARD_*.
+-- design px (874 x 402 frame): layout, not tuning (the times are Config.Zones.M5.CARD_* / ODDS_HOLD_S)
 local L = {
-	FIRST_W = 350, REPEAT_W = 290, REPEAT_H = 42, -- M6 UI-0 (N13, "a bit smaller"): was 440 x ~185-230 and 340 x 46; the card is about 72% of its old area
-	OFF_Y = -190, -- off-screen rest above the slot (the spec's -170, plus the tallest card's overhang)
-	IN_FIRST_T = 0.22, IN_REPEAT_T = 0.15, OUT_T = 0.15,
-	ICON_FIRST = 76, ICON_REPEAT = 32, SLAM_AT = 0.10,
-	CHIP_W = 106, CHIP_GAP = 3, CHIP_COLS = 3, CHIP_STAGGER = 0.04,
-	ROW_H = 22, TAG_H = 22, TOP = 20, WELL_Y = 48,
+	PAD_X = 8, PAD_Y = 5, ICON = 40, ICON_OUT = 10, TEXT_X = 36, GAP = 8, ROW_GAP = 3, TAG_H = 22, EDGE = 8,
+	ODDS_PAD = 5, CHIP_GAP = 3, ODDS_EDGE = 6, ODDS_STEP = 4,
+	Z_STRIP = 60, Z_ODDS = 55,
 }
 
-local cur = nil -- { kind, zone, frame, token, shownAt, holdS, tapAfter, dx }
+local cur = nil -- { e, kind, zone, frame, odds, shownAt, holdS, oddsHoldS, leaving, ... }
 local lastAt = {} -- zone -> clock of the last accepted entry
+local owedOdds = {} -- zone -> { odds, homeShare }: a first entry dropped for the tutorial; shown at that zone's next entry this session
 local token = 0
-local stats = { shown = 0, first = 0, repeats = 0, ignored = 0 }
+local stats = { shown = 0, first = 0, repeats = 0, ignored = 0, odds = 0 }
 
 local function clock(): number
 	return if ZoneCard._clock then ZoneCard._clock() else os.clock()
@@ -53,7 +60,6 @@ local function reduced(): boolean
 end
 
 local function cfg(key: string, default: number): number
-	-- M5 G2: the card's numbers live in Config.Zones.M5 (C-1's block), not at the top level
 	local v = Config.Zones and ((Config.Zones.M5 and Config.Zones.M5[key]) or Config.Zones[key])
 	return if type(v) == "number" then v else default
 end
@@ -74,7 +80,7 @@ local function myPower(): number
 	return (parts and parts.power) or 0
 end
 
--- the difficulty colour of this zone's Common for the player's Power (text colours only; they sit on an ink tag)
+-- the difficulty colour of this zone's Common for the player's Power (text colour on the ink tag)
 local function bandColour(power: number): Color3
 	local ratio = power / math.max(myPower(), 1)
 	local ok, band = pcall(function()
@@ -82,61 +88,6 @@ local function bandColour(power: number): Color3
 	end)
 	return (ok and C.band[band]) or C.white
 end
-
--- ---------------------------------------------------------------- placement (the same rule as the event banner)
-
-local function rootInfo()
-	local root = Hud.root()
-	if not root or root.AbsoluteSize.X <= 0 then
-		return nil
-	end
-	return root, Kit.scale()
-end
-
--- dx (design px from the centre) so a card of width w clears the counters (and the slot stack when tall) on the left and the screen edge
-local function placeDx(w: number, tall: boolean): number
-	local root, s = rootInfo()
-	if not root then
-		return 0
-	end
-	local rootW = root.AbsoluteSize.X / s
-	local left = 0
-	local function reach(inst)
-		if inst and inst:IsA("GuiObject") and inst.Visible and inst.AbsoluteSize.X > 0 then
-			left = math.max(left, (inst.AbsolutePosition.X - root.AbsolutePosition.X + inst.AbsoluteSize.X) / s)
-		end
-	end
-	reach(Counters.instance())
-	if tall and not Hud.fightShowing() then
-		reach(root:FindFirstChild("Tiles"))
-	end
-	local lo, hi = left + 8, rootW - 8
-	if tall and not Hud.fightShowing() then
-		-- M6 UI-0: the right column of slots (and the Sell slot beside it) is a keep-out on the right as well
-		for _, nm in ipairs({ "TilesR", "TilesS" }) do
-			local r = root:FindFirstChild(nm)
-			if r and r:IsA("GuiObject") and r.Visible and r.AbsoluteSize.X > 0 then
-				hi = math.min(hi, (r.AbsolutePosition.X - root.AbsolutePosition.X) / s - 8)
-			end
-		end
-	end
-	local c = rootW / 2
-	local x0 = c - w / 2
-	if x0 < lo then
-		x0 = lo
-	end
-	if x0 + w > hi then
-		x0 = hi - w
-	end
-	return x0 + w / 2 - c
-end
-
--- ---------------------------------------------------------------- what the card must never cover (FX-2, 2026-11-29)
--- G2 Z7: on phones the first-time card (440 x 205-230 design px) reaches the Huss button and the hold bar, and there is no room beside
--- them. TEAM CALL TUT-FIX/FX-2: while either shows, the first-time card yields: the compact banner (name + Power) now, and the full card
--- is OWED and shown as soon as both are gone (within OWE_S); a full card already up when the button appears steps aside the same way.
-
-local OWE_S = 12 -- seconds an owed first-time card waits for the Huss button / hold bar to go (layout timing, not tuning)
 
 local function lazyUi(name: string)
 	local ok, m = pcall(function()
@@ -146,17 +97,20 @@ local function lazyUi(name: string)
 end
 
 local function shownChain(o: Instance?): boolean
-	local cur: Instance? = o
-	while cur and not cur:IsA("LayerCollector") do
-		if cur:IsA("GuiObject") and not cur.Visible then
+	local c: Instance? = o
+	while c and not c:IsA("LayerCollector") do
+		if c:IsA("GuiObject") and not c.Visible then
 			return false
 		end
-		cur = cur.Parent
+		c = c.Parent
 	end
-	return cur ~= nil and (cur :: any).Enabled ~= false
+	return c ~= nil and (c :: any).Enabled ~= false
 end
 
-local function rectIn(root: GuiObject, o: GuiObject, s: number)
+-- ---------------------------------------------------------------- rectangles (design px in the HUD root)
+
+local function rectIn(root: GuiObject, o: GuiObject)
+	local s = Kit.scale()
 	local p, a = o.AbsolutePosition - root.AbsolutePosition, o.AbsoluteSize
 	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
 end
@@ -165,42 +119,56 @@ local function overlaps(a, b): boolean
 	return a.x0 < b.x1 - 0.5 and b.x0 < a.x1 - 0.5 and a.y0 < b.y1 - 0.5 and b.y0 < a.y1 - 0.5
 end
 
--- the Huss button and the hold bar while they show (design px in the HUD root)
-local function blockers(): { any }
-	local root = Hud.root()
-	local out = {}
-	if not root or root.AbsoluteSize.X <= 0 then
-		return out
+local function shownRect(root, o)
+	if typeof(o) == "Instance" and o:IsA("GuiObject") and o.AbsoluteSize.X > 0 and shownChain(o) then
+		return rectIn(root, o)
 	end
-	local s = Kit.scale()
-	local HB = lazyUi("HussButton")
-	local bar = lazyUi("HussBar")
-	local list = { HB and HB.instance and HB.instance() or nil }
-	local parts = bar and bar.parts and bar.parts()
-	table.insert(list, parts and parts.root or nil)
-	for _, o in ipairs(list) do
-		if typeof(o) == "Instance" and o:IsA("GuiObject") and o.AbsoluteSize.X > 0 and shownChain(o) then
-			table.insert(out, rectIn(root, o, s))
+	return nil
+end
+
+-- the tutorial's speech plate while it shows (design px; the tutorial's root uses the same scale rule as the HUD)
+local function tutorialPlate()
+	if ZoneCard._tutorialPlate then
+		return ZoneCard._tutorialPlate()
+	end
+	local T = lazyUi("Tutorial")
+	if not T or type(T.snapshot) ~= "function" then
+		return nil
+	end
+	local ok, snap = pcall(T.snapshot)
+	return if ok and typeof(snap) == "table" and typeof(snap.plate) == "table" then snap.plate else nil
+end
+
+-- everything on screen the two pieces must never cover: { name = rect }
+local function keepOuts(root): { [string]: any }
+	local out = {}
+	local function add(name, o)
+		local r = shownRect(root, o)
+		if r then
+			out[name] = r
 		end
+	end
+	add("counters", Counters.instance())
+	for _, nm in ipairs({ "Tiles", "TilesR", "TilesS", "SaveChip" }) do
+		add(nm, root:FindFirstChild(nm))
+	end
+	local HB = lazyUi("HussButton")
+	add("huss", HB and HB.instance and HB.instance() or nil)
+	local bar = lazyUi("HussBar")
+	local parts = bar and bar.parts and bar.parts()
+	add("holdBar", parts and parts.root or nil)
+	local fp = Hud.fight.parts and Hud.fight.parts()
+	add("fight", fp and fp.plate or nil)
+	local s = Kit.scale()
+	local ko = Kit.keepOut(Vector2.new(root.AbsoluteSize.X / s, root.AbsoluteSize.Y / s))
+	out.jump, out.thumb = ko.jump, ko.thumb
+	local tp = tutorialPlate()
+	if tp then
+		out.tutorial = tp
 	end
 	return out
 end
-
-local function coversBlocker(frame: GuiObject): boolean
-	local root = Hud.root()
-	if not root then
-		return false
-	end
-	local r = rectIn(root, frame, Kit.scale())
-	for _, b in ipairs(blockers()) do
-		if overlaps(r, b) then
-			return true
-		end
-	end
-	return false
-end
-
-local owed = nil -- { e, at }: a first-time card that yielded to the Huss button / hold bar
+ZoneCard.keepOuts = keepOuts -- the check reads the same list
 
 -- ---------------------------------------------------------------- pieces
 
@@ -217,43 +185,305 @@ local function label(parent, text: string, size: number, p)
 		position = p.position,
 		sizeU = p.sizeU,
 	})
-	l.ZIndex = p.z or 4
+	l.ZIndex = p.z or 64
 	return l
 end
 
--- a small plate with an optional icon and a word (RARE RUSH, TITAN, the ink "You" tag). Returns plate, width.
+-- a small plate with an optional icon and a word (the hazard, the You tag, RARE RUSH / TITAN). Returns plate, width.
 local function mkTag(parent, p)
-	local textW = if p.text and p.text ~= "" then Kit.measure(p.text, p.size or TY.small, 400, p.body).X + 4 else 0
-	local iconW = if p.icon then L.TAG_H + 2 else 0
-	local w = math.ceil(textW + iconW + 14)
-	local plate = Kit.Plate(parent, { name = p.name or "Tag", fill = p.fill, size = UDim2.fromOffset(w, p.h or L.TAG_H), textWell = true, outline = U.wellOutlinePx })
-	plate.ZIndex = 5
+	local size = p.size or TY.small
+	local textW = if p.text and p.text ~= "" then Kit.measure(p.text, size, 1000, p.body).X + 4 else 0
+	local h = math.max(p.h or L.TAG_H, if textW > 0 then Kit.measure(p.text, size, 1000, p.body).Y else 0)
+	local iconPx = h - 4
+	local iconW = if p.icon then iconPx + 2 else 0
+	local w = math.ceil(textW + iconW + (if textW > 0 then 14 else 8))
+	local plate = Kit.Plate(parent, { name = p.name or "Tag", fill = p.fill, size = UDim2.fromOffset(w, h), textWell = true, outline = U.wellOutlinePx })
+	plate.ZIndex = p.z or 63
 	local x = 7
 	if p.icon then
-		local ic = Kit.Icon(plate, p.icon, { name = "Icon", size = (p.h or L.TAG_H) - 4, position = UDim2.fromOffset(4, 2) })
-		ic.ZIndex = 6
-		x = 4 + (p.h or L.TAG_H) - 4 + 2
+		local ic = Kit.Icon(plate, p.icon, { name = "Icon", size = iconPx, position = UDim2.fromOffset(4, 2) })
+		ic.ZIndex = plate.ZIndex + 1
+		x = 4 + iconPx + 2
 	end
 	if textW > 0 then
-		local t = Kit.Text(plate, { name = "Text", text = p.text, size = p.size or TY.small, color = p.color or C.white, plain = p.plain, body = p.body, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(x, 0), sizeU = UDim2.new(1, -x - 4, 1, 0) })
-		t.ZIndex = 6
-		if not p.plain then
-			Kit.outlineLabel(t)
+		local t = Kit.Text(plate, { name = "Text", text = p.text, size = size, color = p.color or C.white, plain = p.plain, body = p.body, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(x, 0), sizeU = UDim2.new(1, -x - 3, 1, 0) })
+		t.ZIndex = plate.ZIndex + 1
+	end
+	return plate, w, h
+end
+
+local function noInput(frame: Instance)
+	-- information only: nothing in it takes a tap (a stray Active frame would eat touches on a phone)
+	for _, d in ipairs(frame:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.Active = false
 		end
 	end
-	return plate, w
+	if frame:IsA("GuiObject") then
+		frame.Active = false
+	end
 end
 
-local function youTag(parent, entered)
-	local txt = fill(N.ui.zoneCard.you, { power = Counters.short(myPower()) })
-	-- the tag is ink; its text is the difficulty colour of the zone's Common for the player (ink outline would vanish on ink)
-	local plate, w = mkTag(parent, { name = "YouTag", fill = C.ink, text = txt, color = bandColour(entered.power or 0), plain = true })
-	return plate, w
+-- ---------------------------------------------------------------- the strip
+
+-- items flow into rows no wider than maxInner; `brk` forces a new row before an item. Returns rows of items, the widest row's width.
+local function flow(items, maxInner: number)
+	local rows, row, rw, widest = {}, {}, 0, 0
+	for _, it in ipairs(items) do
+		local need = if #row == 0 then it.w else rw + L.GAP + it.w
+		if #row > 0 and (it.brk or need > maxInner) then
+			table.insert(rows, { items = row, w = rw })
+			widest = math.max(widest, rw)
+			row, rw = {}, 0
+			need = it.w
+		end
+		table.insert(row, it)
+		rw = need
+	end
+	if #row > 0 then
+		table.insert(rows, { items = row, w = rw })
+		widest = math.max(widest, rw)
+	end
+	return rows, widest
 end
 
-local function destroyCard()
-	if cur and cur.frame then
-		cur.frame:Destroy()
+local function buildStrip(slot, e, first: boolean, maxW: number)
+	local T = N.ui.zoneCard
+	local zone = e.zone
+	local strip = Kit.Plate(slot, { name = "ZoneStrip", fill = C.plateBlue, size = UDim2.fromOffset(200, 40), anchor = Vector2.new(0.5, 0) })
+	strip.ZIndex = L.Z_STRIP
+	strip:SetAttribute("Kind", if first then "first" else "repeat")
+	local maxInner = math.max(120, maxW - L.TEXT_X - L.PAD_X)
+	local items = {}
+	-- the zone name (the strip's title)
+	local zoneName = N.zones[zone] or ""
+	local nameSz = Kit.measure(zoneName, TY.name, 1000)
+	table.insert(items, { kind = "name", w = math.min(maxInner, math.ceil(nameSz.X) + 4), h = nameSz.Y })
+	if first and N.hazards[zone] then
+		local tag, w, h = mkTag(nil, { name = "HazardTag", fill = C.alarmOrange, icon = "hazard", text = N.hazards[zone], color = C.white })
+		table.insert(items, { kind = "obj", obj = tag, w = w, h = h })
+	end
+	local fromText = fill(T.from, { power = Counters.short(e.power or 0) })
+	local fromSz = Kit.measure(fromText, TY.small, 1000)
+	table.insert(items, { kind = "from", text = fromText, w = math.min(maxInner, math.ceil(fromSz.X) + 4), h = fromSz.Y, brk = first })
+	-- M6-ZS-7 (the manager 2026-11-30, "if something is just text it should be transparent"): "You: Y" is outlined text in the difficulty
+	-- colour straight on the studded strip (it was an ink tag)
+	local youText = fill(T.you, { power = Counters.short(myPower()) })
+	local youSz = Kit.measure(youText, TY.small, 1000)
+	table.insert(items, { kind = "you", text = youText, w = math.ceil(youSz.X) + 4, h = youSz.Y })
+	local rows, widest = flow(items, maxInner)
+	local y = L.PAD_Y
+	for _, r in ipairs(rows) do
+		local rh = 0
+		for _, it in ipairs(r.items) do
+			rh = math.max(rh, it.h)
+		end
+		local x = L.TEXT_X
+		for _, it in ipairs(r.items) do
+			local yy = y + math.floor((rh - it.h) / 2)
+			if it.kind == "name" then
+				local nm = label(strip, zoneName, TY.name, { name = "ZoneName", position = UDim2.fromOffset(x, yy), sizeU = UDim2.fromOffset(it.w, it.h) })
+				nm.TextTruncate = Enum.TextTruncate.AtEnd
+				Kit.strongStroke(nm)
+			elseif it.kind == "you" then
+				label(strip, it.text, TY.small, { name = "YouTag", color = bandColour(e.power or 0), position = UDim2.fromOffset(x, yy), sizeU = UDim2.fromOffset(it.w, it.h) })
+			elseif it.kind == "from" then
+				local fl = label(strip, it.text, TY.small, { name = "From", position = UDim2.fromOffset(x, yy), sizeU = UDim2.fromOffset(it.w, it.h) })
+				fl.TextTruncate = Enum.TextTruncate.AtEnd
+			else
+				it.obj.Position = UDim2.fromOffset(x, yy)
+				it.obj.Parent = strip
+				Kit.clearSweep(it.obj)
+			end
+			x += it.w + L.GAP
+		end
+		y += rh + L.ROW_GAP
+	end
+	local W = L.TEXT_X + widest + L.PAD_X
+	local H = y - L.ROW_GAP + L.PAD_Y
+	strip.Size = UDim2.fromOffset(W, H)
+	-- the zone icon, hanging off the left edge (a sticker: never the strip's only way to tell the zone)
+	local icon = Kit.cornerIcon(strip, "zone" .. zone, { size = L.ICON, position = UDim2.fromOffset(-L.ICON_OUT, math.floor((H - L.ICON) / 2)), deg = -6, zindex = 66 })
+	icon.Name = "ZoneIcon"
+	-- the news tags on the top edge, right: NEW ZONE! (first visit), RARE RUSH / TITAN (icon only)
+	local tx = W - 4
+	if first then
+		-- M6-ZS-7: just text, no tag behind it (outlined white, riding the top edge)
+		local nz = Kit.measure(T.newZone, TY.small, 1000)
+		local rib = label(strip, T.newZone, TY.small, { name = "NewZone", align = Enum.TextXAlignment.Right, position = UDim2.fromOffset(tx, 10), sizeU = UDim2.fromOffset(math.ceil(nz.X) + 4, nz.Y), z = 68 })
+		rib.AnchorPoint = Vector2.new(1, 1)
+		Kit.tilt(rib, -4)
+		tx -= nz.X + 12
+	end
+	for _, n in ipairs({ { on = e.rush, icon = "rareRush" }, { on = e.titan, icon = "titan" } }) do
+		if n.on then
+			local tag, w = mkTag(strip, { name = "News_" .. n.icon, fill = C.plateBlue, icon = n.icon, text = "", z = 67 })
+			tag.AnchorPoint = Vector2.new(1, 1)
+			tag.Position = UDim2.fromOffset(tx, 8)
+			tx -= w + 4
+		end
+	end
+	noInput(strip)
+	return strip, W, H
+end
+
+-- the free span for a piece at rows y0..y1: everything on screen that shares those rows pushes the span in from its side
+local function freeSpan(root, ko, y0: number, y1: number)
+	local s = Kit.scale()
+	local rootW = root.AbsoluteSize.X / s
+	local safe = Kit.safeInsets()
+	local lo, hi = safe.left + L.EDGE, rootW - safe.right - L.EDGE
+	local mid = rootW / 2
+	for name, r in pairs(ko) do
+		if name ~= "jump" and name ~= "thumb" and name ~= "tutorial" and r.y0 < y1 and r.y1 > y0 then
+			if (r.x0 + r.x1) / 2 < mid then
+				lo = math.max(lo, r.x1 + L.EDGE)
+			else
+				hi = math.min(hi, r.x0 - L.EDGE)
+			end
+		end
+	end
+	return lo, hi, rootW
+end
+
+-- ---------------------------------------------------------------- the odds panel
+
+local LAYOUTS = {
+	{ id = "words3beside", words = true, cols = 3, visitors = "beside" },
+	{ id = "words3below", words = true, cols = 3, visitors = "below" },
+	{ id = "words2below", words = true, cols = 2, visitors = "below" },
+	{ id = "pct3beside", words = false, cols = 3, visitors = "beside" },
+	{ id = "pct6beside", words = false, cols = 6, visitors = "beside" },
+	{ id = "pct3below", words = false, cols = 3, visitors = "below" },
+}
+
+local function buildOdds(parent, odds, homeShare, lay)
+	local T = N.ui.zoneCard
+	local panel = Kit.Panel(parent, { name = "ZoneOdds", size = UDim2.fromOffset(100, 60) })
+	panel.ZIndex = L.Z_ODDS
+	panel:SetAttribute("Layout", lay.id)
+	local texts, chipW, chipH = {}, 0, U.tierChipH
+	for i = 1, 6 do
+		local pct = odds[i]
+		if type(pct) == "number" then
+			texts[i] = if lay.words then string.format("%s %s%%", string.upper(N.tiers[i] or ""), pctText(pct)) else string.format("%s%%", pctText(pct))
+			local m = Kit.measure(texts[i], TY.small, 1000)
+			chipW = math.max(chipW, math.ceil(m.X) + 2 * U.chipPadX + 6)
+			chipH = math.max(chipH, math.ceil(m.Y))
+		end
+	end
+	local cols = lay.cols
+	local nRows = math.ceil(6 / cols)
+	local gridW = cols * chipW + (cols - 1) * L.CHIP_GAP
+	local gridH = nRows * chipH + (nRows - 1) * L.CHIP_GAP
+	local P = L.ODDS_PAD
+	local gx, gy = P, P
+	local W, H = P + gridW + P, P + gridH + P
+	local vText = if type(homeShare) == "number" then fill(T.visitors, { n = pctText(math.max(0, 100 - homeShare)) }) else nil
+	if vText then
+		local one = Kit.measure(vText, TY.small, 1000)
+		if lay.visitors == "beside" then
+			-- M6-ZS-7: the line is just text, straight on the studded panel (outlined white), wrapped beside the grid (2-3 lines)
+			local vw = math.ceil(one.X * 0.55) + 14
+			local m = Kit.measure(vText, TY.small, vw - 6)
+			local vh = math.max(gridH, m.Y + 4)
+			local vl = label(panel, vText, TY.small, { name = "Visitors", position = UDim2.fromOffset(P + 2, P), sizeU = UDim2.fromOffset(vw - 4, vh), z = L.Z_ODDS + 2 })
+			vl.TextWrapped = true
+			gx = P + vw + 6
+			gy = P + math.floor((vh - gridH) / 2)
+			W, H = gx + gridW + P, P + vh + P
+		else
+			local vw = math.max(gridW, math.ceil(one.X) + 12)
+			local vh = one.Y
+			if vw > gridW then
+				-- wrap into the grid's width rather than widen the panel
+				vw = gridW
+				vh = Kit.measure(vText, TY.small, vw - 6).Y + 2
+			end
+			local vl = label(panel, vText, TY.small, { name = "Visitors", align = Enum.TextXAlignment.Center, position = UDim2.fromOffset(P, P + gridH + L.CHIP_GAP + 2), sizeU = UDim2.fromOffset(vw, vh), z = L.Z_ODDS + 2 })
+			vl.TextWrapped = true
+			H = P + gridH + L.CHIP_GAP + 2 + vh + P
+		end
+	end
+	local chips = {}
+	for i = 1, 6 do
+		if texts[i] then
+			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+			local chip, cl = Kit.Chip(panel, { name = "Odds" .. i, tier = i, text = texts[i], size = TY.small, textColor = C.white, height = chipH })
+			chip.AutomaticSize = Enum.AutomaticSize.None
+			chip.Size = UDim2.fromOffset(chipW, chipH)
+			chip.Position = UDim2.fromOffset(gx + col * (chipW + L.CHIP_GAP), gy + row * (chipH + L.CHIP_GAP))
+			chip.ZIndex = L.Z_ODDS + 1
+			cl.AutomaticSize = Enum.AutomaticSize.None
+			cl.Size = UDim2.fromScale(1, 1)
+			cl.TextXAlignment = Enum.TextXAlignment.Center
+			cl.ZIndex = L.Z_ODDS + 2
+			Kit.outlineLabel(cl)
+			table.insert(chips, chip)
+		end
+	end
+	panel.Size = UDim2.fromOffset(W, H)
+	noInput(panel)
+	return panel, W, H, chips
+end
+
+-- the first free place, nearest the bottom right: returns x0, y0, spot name, or nil
+local function findSpot(root, ko, W: number, H: number)
+	local s = Kit.scale()
+	local rootW, rootH = root.AbsoluteSize.X / s, root.AbsoluteSize.Y / s
+	local safe = Kit.safeInsets()
+	local left, right = safe.left + L.ODDS_EDGE, rootW - safe.right - L.ODDS_EDGE
+	local top, bottom = safe.top, rootH - safe.bottom - L.ODDS_EDGE
+	local function fits(r)
+		if r.x0 < left - 0.5 or r.x1 > right + 0.5 or r.y0 < top - 0.5 or r.y1 > bottom + 0.5 then
+			return false
+		end
+		for _, k in pairs(ko) do
+			if overlaps(r, k) then
+				return false
+			end
+		end
+		return true
+	end
+	local function slide(y0)
+		local x1 = right
+		while x1 - W >= left - 0.5 do
+			local r = { x0 = x1 - W, y0 = y0, x1 = x1, y1 = y0 + H }
+			if fits(r) then
+				return r
+			end
+			x1 -= L.ODDS_STEP
+		end
+		return nil
+	end
+	local rows = { { "bottomRight", bottom - H } }
+	if ko.huss or ko.holdBar then
+		-- just above the Huss button and the hold bar beside it
+		local top = math.min(ko.huss and ko.huss.y0 or math.huge, ko.holdBar and ko.holdBar.y0 or math.huge)
+		table.insert(rows, { "aboveHuss", top - L.ODDS_EDGE - H })
+	end
+	if ko.strip then
+		table.insert(rows, { "underStrip", ko.strip.y1 + L.ODDS_EDGE })
+	end
+	for _, row in ipairs(rows) do
+		local r = slide(row[2])
+		if r then
+			return r, row[1]
+		end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- show / leave
+
+local function destroyCur()
+	if cur then
+		if cur.frame then
+			cur.frame:Destroy()
+		end
+		if cur.odds then
+			cur.odds:Destroy()
+		end
 	end
 	cur = nil
 end
@@ -262,221 +492,50 @@ function ZoneCard.busy(): boolean
 	return cur ~= nil
 end
 
--- leaves: up and out (0.15 s Quad In); a tap after CARD_TAP_AFTER_S does the same. now = at once.
-function ZoneCard.dismiss(now: boolean?)
-	local c = cur
-	if not c or c.leaving then
+local function leave(c, which: string, now: boolean?)
+	local f = if which == "odds" then c.odds else c.frame
+	if not f or c["gone_" .. which] then
 		return
 	end
-	c.leaving = true
+	c["gone_" .. which] = true
 	local function gone()
-		if cur == c then
-			destroyCard()
+		f:Destroy()
+		if which == "odds" then
+			c.odds = nil
+		else
+			c.frame = nil
+		end
+		if cur == c and c.frame == nil and c.odds == nil then
+			cur = nil
 		end
 	end
-	if c.kind == "repeat" then
-		Kit.emitSound("close", c.frame)
-	end
-	if now or reduced() or not c.frame.Parent then
+	if now or reduced() or not f.Parent then
 		gone()
 		return
 	end
-	Kit.tween(c.frame, { Position = UDim2.new(0.5, c.dx, 0, L.OFF_Y) }, L.OUT_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	task.delay(L.OUT_T + 0.02, gone)
+	local p = f.Position
+	local to = if which == "odds" then p + UDim2.fromOffset(0, MOVE.IN_PX) else UDim2.new(p.X.Scale, p.X.Offset, 0, -(f.AbsoluteSize.Y / Kit.scale()) - 24)
+	Kit.tween(f, { Position = to }, MOVE.OUT_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(MOVE.OUT_T + 0.02, gone)
 end
 
-local function arm(c, holdS: number)
-	token += 1
-	local mine = token
-	c.token = mine
-	task.delay(holdS, function()
-		if cur == c and c.token == mine then
-			ZoneCard.dismiss()
-		end
-	end)
+-- both pieces leave (the strip up, the panel down); now = at once
+function ZoneCard.dismiss(now: boolean?)
+	local c = cur
+	if not c then
+		return
+	end
+	c.leaving = true
+	leave(c, "strip", now)
+	leave(c, "odds", now)
+	if now then
+		cur = nil
+	end
 end
-
-local function addTap(c)
-	local tap = Instance.new("TextButton")
-	tap.Name = "Tap"
-	tap.Text = ""
-	tap.BackgroundTransparency = 1
-	tap.AutoButtonColor = false
-	tap.Size = UDim2.fromScale(1, 1)
-	tap.ZIndex = 30
-	tap.Parent = c.frame
-	tap.Activated:Connect(function()
-		if cur == c and clock() - c.shownAt >= c.tapAfter then
-			ZoneCard.dismiss()
-		end
-	end)
-end
-
--- ---------------------------------------------------------------- the first-time card
-
-local function buildFirst(slot, e)
-	local T = N.ui.zoneCard
-	local W = L.FIRST_W
-	local panel = Kit.Panel(slot, { name = "ZoneCard", size = UDim2.fromOffset(W, 120), position = UDim2.new(0.5, 0, 0, L.OFF_Y), anchor = Vector2.new(0.5, 0) })
-	panel.ZIndex = 60
-	panel:SetAttribute("Kind", "first")
-	local zone = e.zone
-	-- the badge, overlapping the left and top edges by 12 px, tilted -6
-	local badge = Kit.cornerIcon(panel, "zone" .. zone, { size = L.ICON_FIRST, position = UDim2.fromOffset(-12, -12), deg = -6, zindex = 8 })
-	-- the ribbon, top right, 8 px outside; RARE RUSH / TITAN tags to its left
-	local rib, ribLabel = Kit.Tag(panel, { name = "Ribbon", text = T.newZone, fill = C.plateBlue, size = TY.small })
-	rib.AnchorPoint = Vector2.new(1, 0)
-	rib.Position = UDim2.new(1, 8, 0, -8)
-	rib.ZIndex = 9
-	Kit.outlineLabel(ribLabel)
-	Kit.tilt(rib, -6)
-	local ribW = Kit.measure(T.newZone, TY.small, 300).X + 2 * U.chipPadX + 8
-	local news = {}
-	if e.rush then
-		table.insert(news, { icon = "rareRush", text = T.rush })
-	end
-	if e.titan then
-		table.insert(news, { icon = "titan", text = T.titan })
-	end
-	local tx = W - ribW - 6
-	for _, n in ipairs(news) do
-		local tag, w = mkTag(panel, { name = "News_" .. n.icon, fill = C.plateBlue, icon = n.icon, text = if #news == 1 then n.text else "", color = C.white })
-		tag.AnchorPoint = Vector2.new(1, 0)
-		tag.Position = UDim2.fromOffset(tx, 2)
-		tag.ZIndex = 8
-		tx -= w + 4
-	end
-	local x0 = L.ICON_FIRST - 4
-	local zl = label(panel, fill(T.zone, { n = zone }), TY.small, { name = "ZoneNo", position = UDim2.fromOffset(x0, 0), sizeU = UDim2.fromOffset(110, 20) }) -- M5 G2: 20 tall (the 640x300 text floor grows 14 px text to ~19)
-	Kit.outlineLabel(zl)
-	local zoneName = N.zones[zone] or ""
-	local nameSize = 22
-	if Kit.measure(zoneName, nameSize, 400).X > W - x0 - 20 then
-		nameSize = 18
-	end
-	local nm = label(panel, zoneName, nameSize, { name = "ZoneName", position = UDim2.fromOffset(x0, L.TOP), sizeU = UDim2.fromOffset(W - x0 - 12, 32) })
-	Kit.strongStroke(nm)
-	-- the well: "Bosses from X Power", the You tag, the hazard: flowed into rows of the well's inner width
-	local wellW = W - x0 - 12
-	local inner = wellW - 16
-	local items = {}
-	local fromText = fill(T.from, { power = Counters.short(e.power or 0) })
-	table.insert(items, { kind = "text", text = fromText, w = Kit.measure(fromText, TY.small, 400, true).X + 4 })
-	local you, youW = youTag(nil, e)
-	table.insert(items, { kind = "tag", obj = you, w = youW })
-	local hz = N.hazards[zone]
-	local hzText = hz and fill(T.watchOut, { hazard = hz }) or nil
-	if hzText then
-		table.insert(items, { kind = "hazard", text = hzText, w = 24 + Kit.measure(hzText, TY.small, 400, true).X + 4 })
-	end
-	local rows, rx, ry = 1, 0, 0
-	for _, it in ipairs(items) do
-		if rx > 0 and rx + it.w > inner then
-			rows += 1
-			rx, ry = 0, ry + L.ROW_H
-		end
-		it.x, it.y = rx, ry
-		rx += it.w + 8
-	end
-	local wellH = rows * L.ROW_H + 8
-	local well = Kit.Well(panel, { name = "InfoWell", size = UDim2.fromOffset(wellW, wellH), position = UDim2.fromOffset(x0, L.WELL_Y) })
-	well.ZIndex = 3
-	for _, it in ipairs(items) do
-		local px, py = 8 + it.x, 4 + it.y
-		if it.kind == "text" then
-			label(well, it.text, TY.small, { name = "From", color = C.ink, plain = true, body = true, position = UDim2.fromOffset(px, py), sizeU = UDim2.fromOffset(it.w, L.ROW_H) })
-		elseif it.kind == "tag" then
-			it.obj.Parent = well
-			it.obj.Position = UDim2.fromOffset(px, py + 1)
-		else
-			local ic = Kit.Icon(well, "hazard", { name = "HazardIcon", size = 20, position = UDim2.fromOffset(px, py + 2) })
-			ic.ZIndex = 5
-			label(well, it.text, TY.small, { name = "Hazard", color = C.ink, plain = true, body = true, position = UDim2.fromOffset(px + 24, py), sizeU = UDim2.fromOffset(it.w - 24, L.ROW_H) })
-		end
-	end
-	local y = L.WELL_Y + wellH + 6
-	-- the six odds chips (two rows of three) and the visitors line
-	local chips = {}
-	if typeof(e.odds) == "table" and #e.odds >= 1 then
-		-- M5 G2: chips as wide as their widest word at the text floor (640x300 grows 14 px text to 20 design px: "UNCOMMON 28%"
-		-- was cut at 132); three columns while they fit in the card, else two (one more row)
-		local texts, chipW = {}, L.CHIP_W
-		for i = 1, 6 do
-			local pct = e.odds[i]
-			if type(pct) == "number" then
-				texts[i] = string.format("%s %s%%", string.upper(N.tiers[i] or ""), pctText(pct))
-				chipW = math.max(chipW, math.ceil(Kit.measure(texts[i], TY.small, 400).X) + 2 * U.chipPadX + 6)
-			end
-		end
-		local cols = L.CHIP_COLS
-		while cols > 1 and cols * chipW + (cols - 1) * L.CHIP_GAP > W - 16 do
-			cols -= 1
-		end
-		local nRows = math.ceil(6 / cols)
-		local cx0 = math.floor((W - (cols * chipW + (cols - 1) * L.CHIP_GAP)) / 2)
-		for i = 1, 6 do
-			local pct = e.odds[i]
-			if type(pct) == "number" then
-				local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-				local chip, cl = Kit.Chip(panel, { name = "Odds" .. i, tier = i, text = texts[i], size = TY.small, textColor = C.white })
-				chip.AutomaticSize = Enum.AutomaticSize.None
-				chip.Size = UDim2.fromOffset(chipW, U.tierChipH)
-				cl.AutomaticSize = Enum.AutomaticSize.None
-				cl.Size = UDim2.fromScale(1, 1)
-				cl.TextXAlignment = Enum.TextXAlignment.Center
-				Kit.outlineLabel(cl)
-				chip.Position = UDim2.fromOffset(cx0 + col * (chipW + L.CHIP_GAP), y + row * (U.tierChipH + L.CHIP_GAP))
-				chip.ZIndex = 5
-				table.insert(chips, chip)
-			end
-		end
-		y += nRows * U.tierChipH + (nRows - 1) * L.CHIP_GAP + 6
-		if type(e.homeShare) == "number" then
-			-- M6-G1 (ScreensZoneCard Z6 at 640 x 300): on the smaller card the chips go two columns and the visitors line ran past a
-			-- well only two chips wide; the well takes the line's own width (+ padding), at most the card's inner width, centred
-			local vText = fill(T.visitors, { n = pctText(math.max(0, 100 - e.homeShare)) })
-			local span = cols * chipW + (cols - 1) * L.CHIP_GAP
-			local vwW = math.min(W - 16, math.max(span, math.ceil(Kit.measure(vText, TY.small, 1000).X) + 16))
-			local vw = Kit.Well(panel, { name = "VisitorsWell", size = UDim2.fromOffset(vwW, 22), position = UDim2.fromOffset(math.floor((W - vwW) / 2), y) })
-			vw.ZIndex = 3
-			label(vw, vText, TY.small, { name = "Visitors", color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Center, position = UDim2.fromOffset(4, 0), sizeU = UDim2.new(1, -8, 1, 0) })
-			y += 22 + 4
-		end
-	end
-	local H = math.max(y + 6, L.WELL_Y + wellH + 10)
-	panel.Size = UDim2.fromOffset(W, H)
-	return panel, badge, chips, { holdS = cfg("CARD_FIRST_S", 4), inT = L.IN_FIRST_T }
-end
-
--- ---------------------------------------------------------------- the repeat banner
-
-local function buildRepeat(slot, e)
-	local T = N.ui.zoneCard
-	local zone = e.zone
-	local W = L.REPEAT_W
-	local plate = Kit.Plate(slot, { name = "ZoneCard", fill = C.plateBlue, size = UDim2.fromOffset(W, L.REPEAT_H), position = UDim2.new(0.5, 0, 0, L.OFF_Y), anchor = Vector2.new(0.5, 0) })
-	plate.ZIndex = 60
-	plate:SetAttribute("Kind", "repeat")
-	local badge = Kit.Icon(plate, "zone" .. zone, { name = "Badge", size = L.ICON_REPEAT, position = UDim2.fromOffset(-8, 5) })
-	badge.ZIndex = 8
-	local you, youW = youTag(plate, e)
-	you.AnchorPoint = Vector2.new(1, 0)
-	you.Position = UDim2.new(1, -8, 0, 4)
-	local x0 = 30
-	local nm = label(plate, N.zones[zone] or "", 16, { name = "ZoneName", position = UDim2.fromOffset(x0, 2), sizeU = UDim2.fromOffset(W - x0 - youW - 16, 22) })
-	nm.TextTruncate = Enum.TextTruncate.AtEnd
-	local from = label(plate, fill(T.from, { power = Counters.short(e.power or 0) }), TY.small, { name = "From", position = UDim2.fromOffset(x0, 24), sizeU = UDim2.fromOffset(W - x0 - 8, 18), body = true })
-	from.TextTruncate = Enum.TextTruncate.AtEnd
-	return plate, badge, {}, { holdS = cfg("CARD_REPEAT_S", 2), inT = L.IN_REPEAT_T }
-end
-
--- ---------------------------------------------------------------- show
 
 local function eventStageUp(): boolean
-	local ok, EB = pcall(function()
-		return require(script.Parent.EventBanner)
-	end)
-	if not ok or not EB or type(EB.snapshot) ~= "function" then
+	local EB = lazyUi("EventBanner")
+	if not EB or type(EB.snapshot) ~= "function" then
 		return false
 	end
 	local ok2, snap = pcall(EB.snapshot)
@@ -489,9 +548,11 @@ function ZoneCard.show(e)
 		stats.ignored += 1
 		return false
 	end
-	-- M5 G2 (Z9): a non-number power or a non-table odds is dropped, never drawn (the server always sends numbers)
 	if e.power ~= nil and type(e.power) ~= "number" then
 		e.power = nil
+	end
+	if e.homeShare ~= nil and type(e.homeShare) ~= "number" then
+		e.homeShare = nil
 	end
 	if e.odds ~= nil and type(e.odds) ~= "table" then
 		e.odds = nil
@@ -503,7 +564,8 @@ function ZoneCard.show(e)
 		end
 	end
 	local slot = Hud.eventSlot()
-	if not slot or not slot.Parent then
+	local root = Hud.root()
+	if not slot or not slot.Parent or not root or root.AbsoluteSize.X <= 0 then
 		stats.ignored += 1
 		return false
 	end
@@ -511,13 +573,14 @@ function ZoneCard.show(e)
 		stats.ignored += 1 -- never over the fight plate
 		return false
 	end
-	if not e._afterTutorial and Hud.tutorialHolds() then
-		-- TUT-FIX-2: never over the tutorial (its plate shares the top slot). W5-FIX-A P1 (friction #4 / F5): dropped, not replayed
-		-- at home: the server wrote zonesSeen at the crossing; the odds reach the player at the next crossing as the repeat banner
+	if Hud.tutorialHolds() then
+		-- TUT-FIX-2 / W5-FIX-A P1 (friction F5): nothing new over the tutorial. The odds of a first entry are owed to this zone's next entry.
+		if e.first == true and type(e.odds) == "table" then
+			owedOdds[e.zone] = { odds = table.clone(e.odds), homeShare = e.homeShare }
+		end
 		stats.droppedForTutorial = (stats.droppedForTutorial or 0) + 1
 		return false
 	end
-	-- a big event banner showing in the slot goes first (m5-design 7: one at a time); wait up to 6 s for it, then show
 	if not e._waited and eventStageUp() then
 		task.spawn(function()
 			for _ = 1, 24 do
@@ -533,134 +596,191 @@ function ZoneCard.show(e)
 	end
 	local now = clock()
 	local last = lastAt[e.zone]
-	if not e._owed and last and now - last < cfg("ENTERED_DEBOUNCE_S", 20) then
+	if last and now - last < cfg("ENTERED_DEBOUNCE_S", 20) then
 		stats.ignored += 1
 		return false
 	end
 	lastAt[e.zone] = now
-	if cur then
-		destroyCard() -- one at a time: the new zone replaces the old
-	end
-	if owed and owed.e ~= e and owed.e.zone ~= e.zone then
-		owed = nil -- a newer zone: the old owed card is stale
-	end
+	destroyCur() -- one zone at a time
 	local first = e.first == true
-	local compact = false
-	local frame, badge, chips, info
-	local dx
-	if first then
-		frame, badge, chips, info = buildFirst(slot, e)
-		dx = placeDx(L.FIRST_W, true)
-		frame.Position = UDim2.new(0.5, dx, 0, 0) -- measured at rest
-		if coversBlocker(frame) then
-			-- FX-2: the Huss button or the hold bar is up: the compact banner now, the full card owed
-			frame:Destroy()
-			compact = true
-			owed = { e = e, at = now }
-			stats.owed = (stats.owed or 0) + 1
-		elseif e._owed then
-			owed = nil
-		end
+	-- the odds: the first visit's (sent by the server only then), or owed from a first visit the tutorial held back
+	local odds, homeShare = nil, nil
+	if first and type(e.odds) == "table" then
+		odds, homeShare = e.odds, e.homeShare
+	elseif owedOdds[e.zone] then
+		odds, homeShare = owedOdds[e.zone].odds, owedOdds[e.zone].homeShare
 	end
-	if not first or compact then
-		frame, badge, chips, info = buildRepeat(slot, e)
-		if compact then
-			frame:SetAttribute("Kind", "firstCompact")
-		end
-		dx = placeDx(L.REPEAT_W, false)
+	owedOdds[e.zone] = nil
+	-- the strip: under the tutorial plate if it shows, inside the free span between the counters and the right column
+	local s = Kit.scale()
+	local slotY = (slot.AbsolutePosition.Y - root.AbsolutePosition.Y) / s
+	local ko = keepOuts(root)
+	local y0 = slotY
+	if ko.tutorial and ko.tutorial.y1 > slotY then
+		y0 = ko.tutorial.y1 + 6
 	end
-	cur = { e = e, kind = if compact then "firstCompact" elseif first then "first" else "repeat", zone = e.zone, frame = frame, shownAt = now, holdS = info.holdS, tapAfter = cfg("CARD_TAP_AFTER_S", 0.8), dx = dx, leaving = false, chips = #chips }
+	local guessH = if first then 64 else 40
+	local lo, hi, rootW = freeSpan(root, ko, y0, y0 + guessH)
+	local strip, W, H = buildStrip(slot, e, first, hi - lo)
+	lo, hi = freeSpan(root, ko, y0, y0 + H)
+	local x0 = math.clamp(rootW / 2 - W / 2, lo, math.max(lo, hi - W))
+	local dx = x0 + W / 2 - rootW / 2
+	local rest = UDim2.new(0.5, dx, 0, y0 - slotY)
+	strip.Position = rest
+	local c = { e = e, kind = if first then "first" else "repeat", zone = e.zone, frame = strip, shownAt = now, realAt = os.clock(), leaving = false, chips = 0, rest = rest }
+	c.holdS = if first then cfg("CARD_FIRST_S", 4) else cfg("CARD_REPEAT_S", 2)
+	cur = c
 	stats.shown += 1
-	if first and not compact then
+	if first then
 		stats.first += 1
-	elseif not first then
+	else
 		stats.repeats += 1
 	end
-	first = first and not compact
-	local rest = UDim2.new(0.5, dx, 0, 0)
-	Kit.emitSound("zone_card", frame)
-	if reduced() then
-		frame.Position = rest
-	else
-		frame.Position = UDim2.new(0.5, dx, 0, L.OFF_Y)
-		local style = if first then Enum.EasingStyle.Back else Enum.EasingStyle.Quad
-		Kit.tween(frame, { Position = rest }, info.inT, style, Enum.EasingDirection.Out)
-		local c = cur
-		if first then
-			task.delay(info.inT, function()
-				if cur == c and frame.Parent then
-					Kit.shake(frame, 4, 1)
-				end
-			end)
-			task.delay(L.SLAM_AT, function()
-				if cur == c and badge.Parent then
-					Kit.slam(badge)
-				end
-			end)
-			if #chips > 0 then
-				Kit.stagger(chips, L.CHIP_STAGGER, nil, 0.25)
+	-- the odds panel, nearest the bottom right
+	local oddsIn = nil
+	if odds then
+		ko.strip = rectIn(root, strip)
+		ko.tutorial = nil -- the plate only matters at the top; it is kept in the list for the strip
+		local tp = tutorialPlate()
+		if tp then
+			ko.tutorial = tp
+		end
+		for _, lay in ipairs(LAYOUTS) do
+			local panel, pw, ph, chips = buildOdds(root, odds, homeShare, lay)
+			local r, spot = findSpot(root, ko, pw, ph)
+			if r then
+				panel.Position = UDim2.fromOffset(r.x0, r.y0)
+				panel:SetAttribute("Spot", spot)
+				c.odds, c.oddsLayout, c.oddsSpot, c.chips = panel, lay.id, spot, #chips
+				c.oddsHoldS = cfg("ODDS_HOLD_S", 6)
+				oddsIn = { panel = panel, rest = panel.Position, chips = chips }
+				stats.odds += 1
+				break
 			end
+			panel:Destroy()
+		end
+		if not c.odds then
+			c.oddsSkipped = true
+			stats.oddsSkipped = (stats.oddsSkipped or 0) + 1
 		end
 	end
-	addTap(cur)
-	arm(cur, info.holdS)
+	Kit.emitSound("zone_card", strip)
+	if not reduced() then
+		strip.Position = UDim2.new(0.5, dx, 0, -(H + 24) - slotY)
+		Kit.tween(strip, { Position = rest }, MOVE.IN_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if oddsIn then
+			oddsIn.panel.Position = oddsIn.rest + UDim2.fromOffset(0, MOVE.IN_PX)
+			Kit.tween(oddsIn.panel, { Position = oddsIn.rest }, MOVE.IN_T, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			Kit.stagger(oddsIn.chips, nil, nil, MOVE.IN_T)
+		end
+	end
+	token += 1
+	local mine = token
+	c.token = mine
+	task.delay(c.holdS, function()
+		if cur == c and c.token == mine then
+			leave(c, "strip")
+		end
+	end)
+	if c.odds then
+		task.delay(c.oddsHoldS, function()
+			if cur == c and c.token == mine then
+				leave(c, "odds")
+			end
+		end)
+	end
 	return true
 end
 
--- FX-2: a full card steps aside when the Huss button / hold bar comes up under it; an owed card shows once they are gone (each frame
--- from start(); the check calls it by hand)
+-- each 0.2 s: a strip that the tutorial plate came down over steps below it; a fight plate sends both pieces away
 function ZoneCard._poll()
-	if cur and cur.kind == "first" and not cur.leaving and cur.frame.Parent and coversBlocker(cur.frame) then
-		local e = cur.e
-		ZoneCard.dismiss(true)
-		if e then
-			owed = { e = e, at = clock() }
-			stats.owed = (stats.owed or 0) + 1
-		end
+	local c = cur
+	if not c then
 		return
 	end
-	if owed then
-		if clock() - owed.at > OWE_S or Hud.fightShowing() then
-			owed = nil
-			return
+	if Hud.fightShowing() then
+		ZoneCard.dismiss(true)
+		return
+	end
+	local root = Hud.root()
+	-- the Huss button (or its hold bar) came up under the odds panel: move it to the next free spot, or let it go now
+	if c.odds and c.odds.Parent and root and not c.gone_odds and (reduced() or os.clock() - (c.realAt or 0) > MOVE.IN_T + 0.1) then
+		local ko = keepOuts(root)
+		if c.frame and c.frame.Parent then
+			ko.strip = rectIn(root, c.frame)
 		end
-		if (cur == nil or cur.kind == "firstCompact") and #blockers() == 0 then
-			local e2 = table.clone(owed.e)
-			e2._owed, e2._waited = true, true
-			ZoneCard.show(e2)
+		local r = rectIn(root, c.odds)
+		local hit = false
+		for _, k in pairs(ko) do
+			if overlaps(r, k) then
+				hit = true
+				break
+			end
+		end
+		if hit then
+			local nr, spot = findSpot(root, ko, r.x1 - r.x0, r.y1 - r.y0)
+			if nr then
+				c.odds.Position = UDim2.fromOffset(nr.x0, nr.y0)
+				c.odds:SetAttribute("Spot", spot)
+				c.oddsSpot = spot
+			else
+				leave(c, "odds", true)
+			end
+		end
+	end
+	if c.frame and c.frame.Parent and root and not c.gone_strip then
+		local tp = tutorialPlate()
+		if tp and overlaps(rectIn(root, c.frame), tp) then
+			local slot = c.frame.Parent :: GuiObject
+			local slotY = (slot.AbsolutePosition.Y - root.AbsolutePosition.Y) / Kit.scale()
+			c.rest = UDim2.new(0.5, c.rest.X.Offset, 0, tp.y1 + 6 - slotY)
+			c.frame.Position = c.rest
 		end
 	end
 end
 
 function ZoneCard.snapshot()
+	local c = cur
 	return {
-		owed = owed ~= nil,
-		owedTotal = stats.owed or 0,
-		busy = cur ~= nil,
-		kind = cur and cur.kind,
-		zone = cur and cur.zone,
-		holdS = cur and cur.holdS,
-		chips = cur and cur.chips,
-		frame = cur and cur.frame,
+		owed = next(owedOdds) ~= nil,
+		owedZones = (function()
+			local z = {}
+			for k in pairs(owedOdds) do
+				table.insert(z, k)
+			end
+			table.sort(z)
+			return z
+		end)(),
+		busy = c ~= nil,
+		kind = c and c.kind,
+		zone = c and c.zone,
+		holdS = c and c.holdS,
+		oddsHoldS = c and c.oddsHoldS,
+		chips = c and c.chips,
+		frame = c and c.frame,
+		odds = c and c.odds,
+		oddsLayout = c and c.oddsLayout,
+		oddsSpot = c and c.oddsSpot,
+		oddsSkipped = c and c.oddsSkipped == true,
 		shown = stats.shown,
 		dropped = stats.droppedForTutorial or 0,
 		ignored = stats.ignored or 0,
 		first = stats.first,
 		repeats = stats.repeats,
-		ignored = stats.ignored,
+		oddsShown = stats.odds,
 	}
 end
 
--- test seam: forget the debounce memory and any card showing
+-- test seam: forget the debounce memory, the owed odds and anything showing
 function ZoneCard.reset()
 	token += 1
-	destroyCard()
+	destroyCur()
 	lastAt = {}
-	owed = nil
-	stats = { shown = 0, first = 0, repeats = 0, ignored = 0 }
+	owedOdds = {}
+	stats = { shown = 0, first = 0, repeats = 0, ignored = 0, odds = 0 }
 end
 
--- HFB_ZoneCardShow "<zone>[:first|repeat][:rush][:titan]": the card from Config as if Zones.Entered came (display only)
+-- HFB_ZoneCardShow "<zone>[:first|repeat][:rush][:titan]": the pieces from Config as if Zones.Entered came (display only)
 local function fromHook(v)
 	if type(v) ~= "string" or v == "" then
 		return
@@ -680,12 +800,14 @@ local function fromHook(v)
 			e.titan = true
 		end
 	end
-	local odds = Config.Zones.ROLL_ODDS and Config.Zones.ROLL_ODDS[zone]
-	if odds then
-		e.odds = table.clone(odds)
+	if e.first then
+		local odds = Config.Zones.ROLL_ODDS and Config.Zones.ROLL_ODDS[zone]
+		if odds then
+			e.odds = table.clone(odds)
+		end
+		local mix = Config.Zones.ZONE_MIX and Config.Zones.ZONE_MIX[zone]
+		e.homeShare = mix and mix[zone] or nil
 	end
-	local mix = Config.Zones.ZONE_MIX and Config.Zones.ZONE_MIX[zone]
-	e.homeShare = mix and mix[zone] or nil
 	lastAt[zone] = nil -- a hook always shows
 	ZoneCard.show(e)
 end

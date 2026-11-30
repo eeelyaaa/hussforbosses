@@ -55,7 +55,7 @@ for _, d in ipairs(Sky:GetDescendants()) do if d:IsA("MeshPart") then local k = 
 local plist, ndist = {}, 0
 for k, v in pairs(pieces) do table.insert(plist, k .. " " .. v); ndist += 1 end
 table.sort(plist)
-check(("kit: %d meshes, %d distinct ids (<= 10), triangles %d as modelled (<= 25,000): %s"):format(kit, ndist, tris, table.concat(plist, ", ")), ndist <= 10 and tris <= 25000 and kit >= 60)
+check(("kit: %d meshes, %d distinct ids (<= 11, M6-ORC-STUD), triangles %d as modelled (<= 25,000): %s"):format(kit, ndist, tris, table.concat(plist, ", ")), ndist <= 11 and tris <= 25000 and kit >= 60)
 
 -- the two Atomic Models and their tags
 local flock, balloon = Sky.Life:FindFirstChild("Flock"), Sky.Life:FindFirstChild("Balloon")

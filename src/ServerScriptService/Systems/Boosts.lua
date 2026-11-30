@@ -465,6 +465,16 @@ function Boosts.start()
 		(Session :: any).onJoin(function(player: Player)
 			incomeGate[player] = nil -- shut until the deferred step below (Offline computes in its own join fn first)
 			task.defer(function()
+				-- M6-PET-1: the join settle waits for the pass answers (bounded by Config.Offline.PASS_WAIT_S), so a live timed
+				-- income boost never settles the pads at the base pad cap before Vault Hamster's answer is in
+				local P = passes()
+				if P and type(P.answered) == "function" and not P.answered(player) then
+					local t0 = os.clock()
+					while player.Parent == Players and Session.get(player) ~= nil and not P.answered(player)
+						and os.clock() - t0 < Config.Offline.PASS_WAIT_S do
+						task.wait(0.05)
+					end
+				end
 				Boosts.joinResume(player)
 				Boosts.sendTimed(player)
 			end)

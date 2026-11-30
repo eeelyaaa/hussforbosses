@@ -204,6 +204,24 @@ function Passes.unknown(player: any, key: string): boolean
 	return f ~= nil and f[key] == true
 end
 
+-- M6-PET-1: true once every pass of Passes.KEYS has this session's first answer (owned or not), a failed ask (unknown), or a
+-- PassOwned hook value. Systems/Offline waits for it at a join, so the "While you were away" summary is not worked out at the
+-- base pad cap and 1x income before Vault Hamster's and Penny Pig's answers land (measured 2026-11-30: the pass answer took
+-- 0.39 s and a stand-in profile went live in 0.35 s). Never yields.
+function Passes.answered(player: any): boolean
+	local c = cache[player]
+	if c == nil then
+		return false
+	end
+	local f = failed[player]
+	for _, k in ipairs(Passes.KEYS) do
+		if c[k] == nil and not (f ~= nil and f[k] == true) and hookOwned(k) == nil then
+			return false
+		end
+	end
+	return true
+end
+
 local function askAndStore(player: any, key: string)
 	local v = ask(player, key)
 	if cache[player] == nil or player.Parent ~= Players then

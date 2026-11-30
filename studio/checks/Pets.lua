@@ -143,7 +143,7 @@ local ok, err = pcall(function()
 		-- pet_vault: +4 h pad cap
 		one("pet_vault")
 		C("a5 pet_vault: Boosts padCap 7200 -> 21600", near(Boosts.get(p, "padCap"), base("padCap") + 14400), Boosts.get(p, "padCap"))
-		L.note(ctx, "padCap reader: Income/Offline/Base still read Config.Base.PAD_CAP_S (contract section 4, not wired; owner flagged): the pad's real cap is UNVERIFIED")
+		-- (M6-PET: the old note "padCap reader not wired" is out of date: Income.capSeconds reads Boosts padCap; phase e row e2 measures it)
 
 		-- SF2 (M3-06, TEAM CALL M3-06-SF2): a pass that changes income or padCap settles every pad at the OLD values first
 		do
@@ -450,6 +450,60 @@ local ok, err = pcall(function()
 		C("d2 Config.Pets.RESEND_S: the State is sent again after the join (" .. #Config.Pets.RESEND_S .. " resends)", n1 > n0 and n1 >= 1 + #Config.Pets.RESEND_S - 1, n0 .. " -> " .. n1)
 		local lastSt = lastSent("State", e)
 		C("d2 the last State still shows the same 3 and owns as many (a resend changes nothing)", lastSt ~= nil and same(lastSt.shown, { "pet_power", "pet_cash", "pet_zoom" }) and got ~= nil and #lastSt.owned == #got.owned, lastSt and list(lastSt.owned))
+		-- M6-PET (the manager, 2026-11-30): the Studio account owns the four new pet passes for real, so the manager's own play
+		-- has Heart Hedgehog, Zen Panda and Vault Hamster on the server: read with Roblox's answers, none followed
+		local real = Passes.owns(p, "pass_pet_guard") and Passes.owns(p, "pass_pet_focus") and Passes.owns(p, "pass_pet_vault")
+		C("d3 Roblox's real answers: Heart Hedgehog, Zen Panda, Vault Hamster owned and on (hearts 5, zone 1.25, padCap 21600) though not following",
+			real and Boosts.get(p, "hearts") == 5 and near(Boosts.get(p, "zone"), 1.25) and Boosts.get(p, "padCap") == base("padCap") + 14400
+				and not table.find(Pets.shown(p), "pet_guard") and not table.find(Pets.shown(p), "pet_focus") and not table.find(Pets.shown(p), "pet_vault"),
+			("owned %s; hearts %s zone %s padCap %s"):format(tostring(real), s(Boosts.get(p, "hearts")), s(Boosts.get(p, "zone")), s(Boosts.get(p, "padCap"))))
+	end
+
+	if ctx.phase == "e" then
+		-- M6-PET (the manager, 2026-11-30: "I don't think heart hedgehog works, and zen panda doesn't look to work either ...
+		-- check the vault hamster"): the three pets' effects at the server's readers, off / on / the number, not stacked by
+		-- following or unfollowing, never for a non-owner, and after a Leave + Rejoin.
+		local THREE = { pet_guard = true, pet_focus = true, pet_vault = true }
+		local function readers()
+			return { hearts = Boosts.get(p, "hearts"), w3 = Punch.zoneFor(p, nil).w3, cap = Income.capSeconds(p), zone = Boosts.get(p, "zone") }
+		end
+		own({})
+		local r0 = readers()
+		C("e1 none owned: hearts 3, zone 1, pad cap 7200 s (Income.capSeconds)", r0.hearts == 3 and near(r0.zone, 1) and r0.cap == base("padCap"), ("%s %s %s"):format(s(r0.hearts), s(r0.zone), s(r0.cap)))
+		local why = Pets.show(p, { shown = { "pet_guard", "pet_focus", "pet_vault" } })
+		local r0b = readers()
+		C("e1 following them without owning: notOwned, nothing granted", why == "notOwned" and r0b.hearts == 3 and near(r0b.w3, r0.w3) and r0b.cap == r0.cap, tostring(why))
+		own(THREE)
+		local r1 = readers()
+		C("e2 Heart Hedgehog: hearts 3 + 2 = 5 (Boosts, read by Fight.begin)", r1.hearts == 5, r1.hearts)
+		C("e2 Zen Panda: the bag's perfect half-width x1.25 (Punch.zoneFor)", near(r1.w3, r0.w3 * 1.25, 1e-9), ("%s -> %s"):format(s(r0.w3), s(r1.w3)))
+		C("e2 Vault Hamster: pad cap 7200 + 14400 = 21600 s (Income.capSeconds, read by the pads and Offline)", r1.cap == base("padCap") + 14400, r1.cap)
+		local ok3 = true
+		for i = 1, 20 do
+			local want = if i % 2 == 1 then { "pet_guard", "pet_focus", "pet_vault" } else {}
+			if Pets.show(p, { shown = want }) ~= nil then ok3 = false end
+			local ri = readers()
+			if ri.hearts ~= 5 or not near(ri.w3, r1.w3) or ri.cap ~= r1.cap then ok3 = false end
+		end
+		local br = Boosts.breakdown(p, "hearts")
+		C("e3 20 follow / unfollow changes: every value stays 5 / x1.25 / 21600 (benefits are owned, not followed: nothing stacks or drops)",
+			ok3 and br.pets ~= nil and near(br.pets.add or 0, 2), br.pets and ("pets add %s"):format(s(br.pets.add)))
+		own({ pet_guard = true })
+		local r2 = readers()
+		C("e4 only Heart Hedgehog: hearts 5, zone and cap back to base (each pet only its own key)", r2.hearts == 5 and near(r2.w3, r0.w3) and r2.cap == r0.cap)
+		own(THREE)
+		L.hook(ctx, "Leave", true)
+		L.waitFor(function() return Session.get(p) == nil end, 10)
+		L.hook(ctx, "Rejoin", true)
+		L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
+		task.wait(0.4)
+		local r3 = readers()
+		C("e5 after Leave + Rejoin: hearts 5, x1.25, 21600 again", r3.hearts == 5 and near(r3.w3, r1.w3) and r3.cap == r1.cap, ("%s %s %s"):format(s(r3.hearts), s(r3.w3), s(r3.cap)))
+		C("e5 Boost_ attributes the client draws from (FightOverlay hearts come from Fight.State): hearts 5, zone 1.25, padCap 21600",
+			p:GetAttribute("Boost_hearts") == 5 and near(p:GetAttribute("Boost_zone") or 0, 1.25) and p:GetAttribute("Boost_padCap") == 21600)
+		own({})
+		local r4 = readers()
+		C("e6 all three off again: back to 3 / base / 7200", r4.hearts == 3 and near(r4.w3, r0.w3) and r4.cap == r0.cap)
 	end
 end)
 if not ok then C("the check ran to the end", false, tostring(err)) end

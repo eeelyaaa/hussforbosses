@@ -12,7 +12,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   M7 the Boss panel for the special: SPECIAL chip, a picture slot that is non-empty
 --   M8 the Rewards day-7 card forced by HFB_Day7Show: the special's name, the SPECIAL chip, a non-empty portrait, the "in N days" line from day 1,
 --      "tomorrow" on day 6, no line on day 7 itself
---   M9 the event banner and the zone card clear both columns
+--   M9 (M6-ZS) the zone strip and the first-visit odds panel clear both columns, the Sell column and the Huss button
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -219,6 +219,30 @@ local ok, err = pcall(function()
 			check(layer ~= nil and layer:FindFirstChild("DaysLeft", true) ~= nil, tag .. ": M8 the 'in N days' line shows from day 1")
 			check(workspace:GetAttribute(TestHooks.PREFIX .. "Day7Show") == nil, tag .. ": M8 the hook is read once and cleared")
 			require(Ui.Hud).closeTop()
+		end
+		-- M9 (M6-ZS, 2026-11-30): the zone strip and the first-visit odds panel clear both columns, the Sell column and the Huss button
+		do
+			local ZoneCard = require(Ui.ZoneCard)
+			ZoneCard.reset()
+			ZoneCard._reduced = true
+			ZoneCard.show({ zone = 4, first = true, power = Config.Zones.POWER.z4_t1, odds = table.clone(Config.Zones.ROLL_ODDS[4]), homeShare = Config.Zones.ZONE_MIX[4][4] })
+			local zs = ZoneCard.snapshot()
+			check(zs.frame ~= nil and zs.frame.Name == "ZoneStrip", tag .. ": M9 the zone strip shows", zs.frame and zs.frame.Name)
+			check(zs.odds ~= nil, tag .. ": M9 the odds panel shows on a first visit")
+			for _, piece in ipairs({ { "zone strip", zs.frame }, { "odds panel", zs.odds } }) do
+				if piece[2] then
+					local pr = rect(root, piece[2])
+					for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
+						local col = root:FindFirstChild(nm)
+						if col and visible(col) and col.AbsoluteSize.X > 0 then
+							check(not overlap(pr, rect(root, col)), tag .. (": M9 the %s clears %s"):format(piece[1], nm), fmt(pr) .. " vs " .. fmt(rect(root, col)))
+						end
+					end
+					if hb then check(not overlap(pr, rect(root, hb)), tag .. (": M9 the %s clears the Huss button"):format(piece[1]), fmt(pr) .. " vs " .. fmt(rect(root, hb))) end
+				end
+			end
+			ZoneCard.reset()
+			ZoneCard._reduced = nil
 		end
 		Hud.destroy()
 	end

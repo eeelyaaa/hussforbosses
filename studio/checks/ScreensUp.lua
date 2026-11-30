@@ -398,7 +398,67 @@ else
 			end
 			Hud.destroy()
 		end
+		-- M6-PET-2 (the manager, 2026-11-30: Heart Hedgehog, Zen Panda "don't work"): a track whose Boosts key an owned pet also gives
+		-- shows the total the server uses, (base + track + pet add) x pet mult, clamped like Config.Boosts.KEYS, and names the pet;
+		-- with no pet owned the row is the track alone and no pet is named. Ownership through Upgrades._setPetOwnedFn.
+		local function petOf(track)
+			local key = Config.Training.TRACKS[track].boostKey
+			for _, id in ipairs(Config.Pets.ORDER) do
+				if Config.Pets.BENEFITS[id][key] then return id end
+			end
+			return nil
+		end
+		local function totalAt(track, l, pet)
+			local spec = Config.Training.TRACKS[track]
+			local key = Config.Boosts.KEYS[spec.boostKey]
+			local v = trackAt(track, l)
+			if pet then
+				local part = Config.Pets.BENEFITS[pet][spec.boostKey]
+				v = (v + (part.add or 0)) * (part.mult or 1)
+				if key.max then v = math.min(key.max, v) end
+				if key.int then v = math.floor(v + 0.5) end
+			end
+			if track == "carry" then return tostring(math.floor(v * 100 + 0.5)) end
+			if track == "focus" then return tostring(math.floor((v - 1) * 100 + 0.5)) end
+			if track == "vault" then return tidy(v / 3600) end
+			return tidy(v)
+		end
+		for _, vi in ipairs({ 1, 2 }) do
+			local v = VPS[vi]
+			for _, owned in ipairs({ false, true }) do
+				local tag = v.name .. (owned and " pets owned" or " no pets")
+				local root = setup(v)
+				Upgrades._setPetOwnedFn(function() return owned end)
+				feed(1240, levelsAll(1), 2, 1)
+				Hud.open("upgrades")
+				task.wait()
+				local f = modalFrame()
+				if f then
+					audit(tag .. " upgrades", root, f, not v.mouse)
+					local rows = Upgrades.parts().rows
+					for _, t in ipairs(NEWTRACKS) do
+						local pet = petOf(t)
+						local r = rows[t]
+						if pet and r then
+							local usePet = if owned then pet else nil
+							local a, b = totalAt(t, 1, usePet), totalAt(t, 2, usePet)
+							check(string.find(r.nn.nowLabel.Text, a, 1, true) ~= nil and string.find(r.nn.nextLabel.Text, b, 1, true) ~= nil,
+								tag .. ": PET2 " .. t .. " NOW -> NEXT " .. a .. " -> " .. b, r.nn.nowLabel.Text .. " | " .. r.nn.nextLabel.Text)
+							local named = string.find(r.effect.Text, N.pets[pet], 1, true) ~= nil
+							check(named == owned, tag .. ": PET2 " .. t .. (owned and " label names " or " label does not name ") .. N.pets[pet], r.effect.Text)
+							local rr, er = rect(root, r.row), rect(root, r.effect)
+							check(er.y1 <= rr.y1 + 0.5, tag .. ": PET2 " .. t .. " label inside its row", fmt(er) .. " in " .. fmt(rr))
+						end
+					end
+				else
+					check(false, tag .. ": PET2 panel open")
+				end
+				Upgrades._setPetOwnedFn(nil)
+				Hud.destroy()
+			end
+		end
 	end)
+	pcall(function() Upgrades._setPetOwnedFn(nil) end)
 	if not ok then
 		failed += 1
 		print("ScreensUp: ERROR " .. tostring(err))

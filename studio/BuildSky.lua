@@ -111,7 +111,7 @@ local function main()
 	local n2 = 0
 	local function hill2(parent, X, Z, yaw)
 		n2 += 1
-		F.mesh(parent, "Mid" .. n2, "Hill_Step", X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, {})
+		F.mesh(parent, "Mid" .. n2, "Hill_Step_W", X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, {})
 	end
 	for _, x in ipairs({ 20, 150, 290, 400 }) do hill2(B2, x, -110, 0) end
 	for _, z in ipairs({ 60, 180 }) do hill2(B2, -120, z, 90) end
@@ -201,7 +201,7 @@ local function main()
 	check(("kit meshes %d (the spec lists 70 or fewer) (%s); triangles %d <= 25,000 (spec 4.2 says 9,000, which 18 Hill_Mound alone exceed: TEAM CALL M6-BS-2)"):format(ks.inst, table.concat(byPiece, ", "), ks.tris), ks.inst <= 100 and ks.tris <= 25000, ("tags: %s"):format(table.concat(tags, ", ")))
 	local nmesh = 0
 	for _ in pairs(ks.byPiece) do nmesh += 1 end
-	check(("distinct mesh ids %d <= 10 (spec says 9; the spec's own list names ten: TEAM CALL M6-BS-2)"):format(nmesh), nmesh <= 10)
+	check(("distinct mesh ids %d <= 11 (spec says 9; its own list names ten: M6-BS-2; the eleventh is Hill_Step_W, the band 2 hill with its own stud pitch: M6-ORC-STUD)"):format(nmesh), nmesh <= 11)
 	check(("Big Bag offset %d (Z %d..%d, plinth; the lane's end wall inner face is at Z %g)"):format(zOff, z0, z0 + 40, ZC.M5.LANE_END_Z - 2), true)
 	local a = StudLook.audit(Sky, { skip = function(d) return d.Material == Enum.Material.Neon or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true or (d:IsA("Part") and d.Shape ~= Enum.PartType.Block) end })
 	check(("stud look audit over the skyline (%d parts, %d studded, %d bad; kit meshes and round Parts by design)"):format(a.parts, a.studded, #a.bad), #a.bad == 0)

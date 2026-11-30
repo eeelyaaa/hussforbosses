@@ -199,3 +199,11 @@ Running: Champ Roo level cap (scripter opus, M6-ORC-ROO); stud-style background 
 Hills: Hill_Step / Mound_Step replace Hill_Mound everywhere (see m6-hill-step.md). Champ Roo cap (M6-ORC-ROO, m6-champ-roo-cap.md): checks pass, panel not looked at on screen.
 Workspace keeps HFB_StartAtReviewLine = true. Rebuild order now: BuildHub, BuildPlots, BuildSky, BuildZone1-6, BuildHazards, SetStreamingModes, BuildBags, SeatOnHills.
 Next action: the manager's playtest (handoff-m6.md). Open looks: Champ Roo panel at the cap; hills in zones 1, 3-6; triangles in view not re-measured.
+
+## 2026-11-30 08:45, the manager's third and fourth messages: seven agents running
+Release: the manager publishes today or tomorrow, after the page art and ads. First update: Saturday 2026-12-05, announced with a Roblox Event teaser.
+Running: modeler opus (stud-textured hills + cash pile, kit_e; then my import and a builder to apply), gui-designer opus (zone strip + odds panel, first visit),
+scripter opus (pets: hedgehog, panda, hamster), game-designer fable (next-update-options.md, first update for Saturday), video-ingestor sonnet (Throw Food for
+Animals update history -> vault/observations), art-director opus (release-art.md: shot list and Higgsfield plan; I capture and generate).
+Open question to the manager: lock zones by power or keep open with gate goals (my lean: open, with goals).
+Before publishing: RemoveReviewLine.lua, clear HFB_StartAtReviewLine, the two-device checklist.

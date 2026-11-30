@@ -157,6 +157,23 @@ local ok, err = pcall(function()
 		task.wait(0.25) -- M5 G5: the TextClear patches place a frame (and a 0.1 s settle) after a text change
 		-- the HUD itself (counters, slots, labels)
 		auditTree(tag .. " HUD", root, nil)
+		-- M6-ZS: the zone strip and the first-visit odds panel (Ui/ZoneCard), the longest hazard (zone 4) and the last zone, with both news tags
+		do
+			local ZoneCard = require(Ui.ZoneCard)
+			ZoneCard._reduced = true
+			for _, zone in ipairs({ 4, 6 }) do
+				ZoneCard.reset()
+				ZoneCard.show({ zone = zone, first = true, power = Config.Zones.POWER[("z%d_t1"):format(zone)], odds = table.clone(Config.Zones.ROLL_ODDS[zone]), homeShare = Config.Zones.ZONE_MIX[zone][zone], rush = true, titan = true })
+				task.wait(0.25)
+				local zs = ZoneCard.snapshot()
+				check(zs.frame ~= nil and zs.frame.Name == "ZoneStrip", tag .. (": zone %d strip shows"):format(zone))
+				if zs.frame then auditTree(tag .. (" zone %d strip"):format(zone), zs.frame, nil) end
+				check(zs.odds ~= nil, tag .. (": zone %d odds panel shows"):format(zone))
+				if zs.odds then auditTree(tag .. (" zone %d odds"):format(zone), zs.odds, zs.odds) end
+			end
+			ZoneCard.reset()
+			ZoneCard._reduced = nil
+		end
 		-- boss
 		BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 1.5, spot = 1 })
 		screen(tag, "Boss")

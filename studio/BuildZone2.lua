@@ -314,7 +314,7 @@ do
 	for i, e in ipairs({ { "R", 88 }, { "L", 86 }, { "L", 121 } }) do
 		local c = ctx(e[1], e[2], 0, false)
 		local depth = (e[2] == 121) and 3 or 5 -- the one in front of the arch's wall stays behind the arch (d 0..3)
-		cmesh(c, Ex, "Dune" .. i, "Mound_Step", 0, depth / 2, 0, depth, 2.5, 14, 0, Dz.dune, { dz = 0 })
+		cmesh(c, Ex, "Dune" .. i, "Mound_Step", 0, depth / 2, 0, 14, 2.5, depth, 90, Dz.dune, { dz = 0 }) -- M6-KE: stood the long way (same footprint) so the studs are not squeezed
 	end
 end
 
