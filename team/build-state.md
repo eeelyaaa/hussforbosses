@@ -14,7 +14,10 @@ defaults", "the general layout of the map is good, just the decorations ... supe
 | M0-M4 | done | `verification/m0-setup.md` ... `m4-gate-run.md` | 96bbb68 .. 8eaeaa3 |
 | M5 | done, played by the manager | `verification/m5-gate-run.md` (28/2/2), `review-m5.md` | 6b0e748, 1d70f36 |
 | M6 | built; G1, G2, PERF-F, security review done; formal gate G3 and the four quality reviews NOT run; handoff `handoff-m6.md` | `verification/m6-*.md`, `audits/m6-security.md` | 9e634bc .. 9adff57 and later |
-| M7 | planned: "The Giant + Boss Hours", ships Sat 2026-12-05 | `requirements/m7-plan.md` (waves, gate 1-10) | - |
+| M7 part one | planned: "The Giant + Boss Hours" (ongoing event), R0 save v6 first; ships Sat 2026-12-05 14:00 UTC | `requirements/m7-plan.md` (waves, part one gate 1-14) | - |
+| M7 part two | planned: "The wall cracks" (Zone 7, ten creatures, the red panda); target Wed 2026-12-09, latest Sat 12-12; starts after part one's gate | `requirements/m7-plan.md` (part two gate 1-9) | - |
+| M8 | planned, not specced to build: "The Boss Book"; Sat 2026-12-19 (bag upgrades and fusion 12-26) | `requirements/m8-plan.md` | - |
+| M9 | planned, not specced to build: "Champions"; Sat 2027-01-09 and 01-16 | `requirements/m9-plan.md` | - |
 
 ## M6 in one breath
 Layout stays; decoration redone from mockups the manager picks (the ONE stop, R1). Meanwhile: free Creator Store music
@@ -238,3 +241,11 @@ Hills: c1f17e6. Art: capture method proven, one source captured (`assets-src/pag
 No Higgsfield credits spent (10.24). Seen in that play session: the cash piles on the pads (bills and coins, sitting on the pads), LV plates, plain avatar.
 An installer window (msiexec) and a FigCraft update prompt appeared on the manager's screen during the session; not touched.
 Next action: a Studio-only photo helper for the punch / fight / icon shots, then captures, then generation (estimate each cost first).
+
+## 2026-11-30, the roadmap is planned (producer)
+M7 (two parts), M8 and M9 are planned from the manager's picks: `requirements/m7-plan.md`, `m8-plan.md`, `m9-plan.md`; roadmap in `requirements/roadmap/`. The build plan points to them.
+Next action: **R0, save version 6** (data-engineer opus, tech-lead opus; `roadmap/roadmap.md` section 4), then M7 W0 (Tue 1 Dec). Board: `board.md`, "M7".
+Build lines: `/build huss-for-bosses until M7` runs both parts; add "stop after part one" to stop at the gate between them so the manager can publish first.
+Still running when this was written: the Boss Book draft (gui-designer, `requirements/boss-book/`) and the example bases (builder, `Workspace.BaseExamples`, remove before publishing). Neither is looked at by the manager yet.
+Waiting on the manager: the "Roadmap questions" and the "before M7 part two / M8" items in `manager-todo.md`. Higgsfield: 10.24 credits, all planned for release art.
+- M6-BX: two example bases built off the hub (`Workspace.BaseExamples`, unlooked, not saved): remove BaseExamples before publishing (`studio/RemoveBaseExamples.lua`).

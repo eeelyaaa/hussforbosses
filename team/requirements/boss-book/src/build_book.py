@@ -111,7 +111,7 @@ def tile(r, name, x, y, kind, icon, word, badge=None, book=False):
     if book: book_icon(r, x + 12, y + 6, 32)
     T(r, word, x - 32, y + 50, 14, w=120, align="center", name="TextLabel/" + word)
     if badge:
-        bd = row(r, "Badge (Kit.Badge, Huss red, tilted 12 deg, pops in)", x - 14, y - 8, None, 22, pad=[0, 5, 0, 5], fill=COL["red"],
+        bd = row(r, "Badge (Kit.Badge, Huss red, tilted 12 deg, pops in)", x - 24, y - 12, None, 22, pad=[0, 5, 0, 5], fill=COL["red"],
                  stroke=INK, strokeWeight=2, strokeAlign="outside", cornerRadius=4, sizingH="hug", rotation=-12)
         T(bd, badge, size=14)
     return b
@@ -525,7 +525,7 @@ def notes_frame(x, y):
     k.set_scale(1.0)
     FLOOR["on"] = False
     W = 1280
-    f = node("frame", None, "06 Notes", x, y, W, 1180, fill="#E9ECF3", clip=True)
+    f = node("frame", None, "06 Notes", x, y, W, 800, fill="#E9ECF3", clip=True)
     node("text", f, "Title", 32, 24, None, None, text="BOSS BOOK  DRAFT NOTES (gui-designer, 2026-11-30)", fontFamily=FONT,
          fontStyle="Black", fontSize=30, fill=INK)
     col1 = (
@@ -563,13 +563,14 @@ def notes_frame(x, y):
         "studded edge, a red bookmark ribbon hanging out of the bottom, and a white cube silhouette of a boss's head stamped on the "
         "cover (a plain blocky head with two ears, no particular creature). Flat palette colours with one shadow tone, thick ink "
         "outline, white rim about 40 px at 1024, clear ground, no gloss, glow or gradient, no letters.\n"
-        "Must read at 64 px (shop-card / panel header size): the blue book shape and the red ribbon carry it. At 32 px on the "
-        "HUD tile (and 150 px on the overview's book-complete well) the cover silhouette is a bonus, not the only cue. "
-        "Judge it pasted on a phone screenshot over the Ice Blocks ground, beside the Shop and Rebirth tiles.\n\n"
+        "At 150 px (the book-complete well, the panel header art) the stamped head reads; at 64 px (and drawn 32 px on the HUD "
+        "tile) the blue book shape and the red ribbon must carry it alone. Judge it pasted on a phone screenshot over the "
+        "Ice Blocks ground, beside the Shop and Rebirth tiles.\n\n"
         "CHECKED\n"
         "- 640 x 300 real px: every text 14 px or more; longest names (Glacier Mammoth, Waddle Penguin, Space Baseplate) "
         "wrap to two lines inside 116 px cells; touch targets 44 px.\n"
         "- Nothing sits under Roblox's top bar, the thumbstick or the jump button; the Book opens over a 45% dim.\n"
+        "- Found at 640 x 300: the floored 14 px labels UPGRADES and REWARDS reach the screen edge (as in the live HUD); check in the emulator.\n"
         "UNVERIFIED: nothing is built. The top-right gear under Roblox's newer top bar on real phones; desktop player list.\n"
     )
     node("text", f, "Col1", 32, 80, 590, None, text=col1, fontFamily=FONT, fontStyle="Bold", fontSize=15, fill=INK, textAutoResize="height")

@@ -1867,3 +1867,33 @@ The manager (2026-11-30): "it's using the wrong stud type for the hills." Replac
   parts 84 -> 110 from the tier counts, kit meshes >= 60 -> >= 42 (the 18 hills left the kit), and the stud audit now also requires 0 cut studs.
   Hill_Step, Hill_Step_W, Mound_Step left Dressing kit.meshes, the stub and KIT_TRIS (unused); assets.md rows marked unused; SetupHillStuds /
   ProbeHillStuds retired. Hill_Mound untouched. Applied: playbook builder "Keep part counts in check", quality-bar Look (one stud), memory "check z-fighting".
+
+## TEAM CALLs M6-BX: two look-only example bases (builder `builder-m6examples`, opus, 2026-11-30; `verification/m6-base-examples.md`)
+The manager: "build an example of what one would look like two stories tall, and another example with extra spots. and put some bosses on them so it looks full. build it off to the side". Nothing implemented in any system; `studio/BuildBaseExamples.lua` / `RemoveBaseExamples.lua`.
+- **M6-BX-1 Where:** off the hub's front-left corner, floor X -170..-20, Z 254..430 (zone 1's lighting band, Z 236..436, so it looks like the meadow), away from the lane (X 78..334), the band 2 hills (end about Z 225) and the hub (X >= -6). Reached by a hold-prompt GoPad in the hub's front-left floor strip at (44, 0, 227) and a ReturnPad at (-79, 0, 418); no gate on that side. Guard script deletes it on a live server (purge first, M6-SEC L1 rule).
+- **M6-BX-2 Both start from a copy of the real plot** (Plot3 cloned and stripped of every tag, attribute and script), so the ground floor is exactly today's base (fence, bag, crate, name board, 17 spots, dressing).
+- **M6-BX-3 Example A "Two floors":** an upper deck over the back half (local y 45..93, top Y 11) on brick pillars in the gaps between spot rows, one 6-wide stair of eleven 1-stud steps up the middle of the aisle, the plot fence's own railing round the deck, 11 deck spots in the plot's own pattern: 28 spots. Headroom: placed bosses are drawn no taller than `Config.Carry.MAX_HEIGHT` (6), so every tier fits under the deck (tallest clone top Y 7.79, underside Y 10); no small-tier-only rule needed.
+- **M6-BX-4 Example B "More spots": terraced back rows** (picked over a wider plot or a third column: every boss stays visible from the entrance and the 50-wide footprint is kept). The plot is 34 studs deeper (126); two rows of 5 step up to Y 3 and Y 6 behind today's back row, every riser 1 stud across the whole width: 27 spots. Cost to note: a 126-deep plot does not fit the hub's 92-deep slots; implementing it means a hub re-layout.
+- **M6-BX-5 Filling:** 45 clones of the 38 real creature models, small at the front, big at the back and up top, about one spot in six left empty; scaled as Controllers/Base scales a placed boss (6 max); two wide ones shrunk further to fit their 8 x 8 spot (z5_t2, z6_t3, to 8.5 wide). 23 cash pile meshes (S/M/B in turn). Static: anchored, nothing collides, nothing animates.
+
+## Patterns the designer applied in the roadmap and the M7 spec (2026-11-30)
+The designer's proposals inside the manager's picks, not the manager's words: the manager picked the features; these are the vault patterns the designer leaned on to make them buildable. Evidence levels as the vault states them; none has own-game evidence yet. Sources: `requirements/roadmap/roadmap.md` section 6 and `requirements/roadmap/m7-spec.md` section 9. Each can be struck; the picks stand without them.
+| Pattern file | Evidence | Where applied |
+|---|---|---|
+| `visible-live-ops-event-cadence.md` | docs (cadence) | The Saturday slot, the calendar, the two-part event |
+| `end-the-first-session-wanting-more.md` | docs | Zone goals, the cracked wall, next week's silhouette, the Book |
+| `core-loop-with-a-progression-engine.md` | docs | Stars, perks, fusion, bag upgrades |
+| `add-depth-behind-gates-protect-the-first-session.md` | multi-source | Zone 7 at the far end; Stars and perks behind rebirth |
+| `better-with-friends-first-version.md` | docs | The Huss Meter, likes |
+| `interact-with-other-players-progress.md` | multi-source | Likes before anything that takes |
+| `quests-and-dailies-as-a-steady-drip.md` | docs | M9 quests |
+| `offer-at-the-point-of-need.md` | docs | Pet prompts |
+| `sources-sinks-and-expected-value.md` | docs | Every reward number |
+| `honest-offer-wording-true-dates-no-permanent-sale.md` | docs | The event's end, the prompts |
+| `earn-the-return-without-manufactured-loss.md` | multi-source (a caution) | No streak loss, no pay-to-undo |
+| `season-pass-starting-shape.md` | docs | `season-pass-brainstorm.md` |
+| `update-safely-test-group-and-first-48-hours.md`, `soft-launch-then-grow-ads-never-rescue.md` | multi-source | Launch-week faults outrank content |
+| `design-a-moment-worth-filming.md`, `feedback-on-every-action.md` | docs | Rumble Rex, Underdog, bonus chips |
+| `paid-random-items-show-odds-before-purchase.md` | docs | The spin untouched, no random paid reward in the roadmap |
+Unverified, no evidence in the vault: a rotating day-7 special, a collecting helper (the red panda runner), the Stampede carry, the meter's target curve, hourly-for-ten-minutes as the event beat, Star variants, fusion.
+TEAM CALL (producer, 2026-11-30): M7 is planned as two parts in one event with R0 (save version 6) first, as the roadmap lays out; the manager's words ("make the koala weekly thing and new zone a part of the first update") are kept by making Zone 7 and the red panda part two of the same event. Cost of changing: the plan, not code.

@@ -75,6 +75,29 @@ Quality passes: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's playtest. Pa
 - Before publishing: run `studio/RemoveReviewLine.lua`, clear `HFB_` attributes, save; publishing, the two-device sitting, Referral Rewards banner.
 - No `UNVERIFIED` row is cleared by an agent until someone has looked: every "not looked at" line in `handoff-m6.md` section 4 stays UNVERIFIED.
 
+## M7: "The Giant + Boss Hours", two parts (planned 2026-11-30; plan `requirements/m7-plan.md`)
+Part one ships Sat 2026-12-05 14:00 UTC; part two (Zone 7, the red panda) target Wed 2026-12-09, latest Sat 12-12. M8 and M9: `requirements/m8-plan.md`, `m9-plan.md` (not on this board until run).
+Quality passes per feature: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's playtest. Spec for every row: `requirements/roadmap/m7-spec.md`. Hot files have one owner per wave.
+
+### W0, ready to hand out now (R0 first; the rest in one message beside it where files do not overlap)
+| Id | Task | Role | Model | Files | Done when |
+|---|---|---|---|---|---|
+| R0-1 | Save version 6: `specials`, `events`, `offers`, the new ids, silent `powerBest`, `book.seen`, `stats` writers (roadmap section 4) | data-engineer | opus | `Data/Schema.lua`, `Data/*`, `Config.Rebirth.KEPT`, `Shared/Ids.lua`, a check in `studio/checks/` | A v5 record and a v5 record holding Champ Roo load as v6; keys in `Schema.PROTECTED` and `CLAIMS`; before/after check rows pass; evidence `verification/m7-r0-save-v6.md` |
+| R0-2 | The contract: new Config keys (Events, Meter, Calendar, Offers), confirm no new remote, name the red panda's id, id parser case for second creatures | tech-lead | opus | `requirements/m7-contract.md`, `Shared/Config/*` stubs (after R0-1 lands the ids) | Contract written; every later brief quotes it |
+| W0-GD | Final numbers and edge cases; a paper re-run of Titan Hours, the meter and the giant's income | game-designer | opus | `requirements/m7-numbers.md` | Every number in the spec is confirmed or corrected; edge-case list matches spec 1.5 |
+| W0-ART | The giant: three looks and a name; the teaser brief; Zone 7 theme boards (three) for the manager | art-director | opus | `requirements/m7-giant-look.md`, `requirements/m7-zone7-themes.md` | Three looks, one marked as the working pick; theme boards ready for the manager |
+| W0-MOD | The giant's model and import (group route) | modeler-3d | opus | `assets-src/models/m7/`, `verification/m7-model-import.md` | Mesh groups as the style guide's table; ids in `assets.md`; triangle count reported |
+| W0-ORC | The teaser picture (lab shot, Higgsfield; state the cost first); the Event card text to `manager-todo.md` | orchestrator | - | `assets-src/page/`, `manager-todo.md` | Picture and text ready; credits reported (BLOCKED: manager for the top-up) |
+| P2-ART | Part two: creature sheets for the ten and the red panda (theme default Dino Studs), no shared files with part one | art-director | opus | `requirements/m7-zone7-creatures.md` | Eleven briefs; the manager's pick logged |
+
+### Next waves (not handed out yet)
+W1 Wed 2 Dec: server clock, roamer, fight, rewards, Titan Hours (scripter A, opus); meter, calendar windows, `SPECIAL_LEVEL_CAP` (scripter B, opus); giant moves (animator-vfx, opus); chip and list (gui-designer, sonnet).
+W2 Thu 3 Dec: Underdog, zone goals, rotation and NEXT WEEK card, pet prompts, bonus chips (gui-designer sonnet, scripter opus); cracked wall and meter tube (builder sonnet); sound (audio sonnet); security, performance (opus).
+W3 Fri 4 Dec: looks, part one's gate (14 items), handoff, save, commit. Part two waves P2-W1 to P2-W3 only after that gate.
+
+### BLOCKED: manager (M7)
+- Zone 7 theme and the red panda's name (default used); the Boss Book draft and example bases to look at; the Event cards' yes; a Higgsfield top-up; publishing and "migrate to latest". Exact steps: `manager-todo.md`, "Roadmap questions".
+
 ### Deferred and dropped
 - DEFERRED (defaults, decision 24): cross-server Titan Hour and callouts.
 - Moved: M5 PERF-2 was done in M6 (PERF-H, PERF-F).

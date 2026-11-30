@@ -3,6 +3,26 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## Roadmap questions (producer, 2026-11-30): nothing waits on them, the build uses each default
+The plans are `requirements/m7-plan.md`, `m8-plan.md`, `m9-plan.md`. Reply with the number and your answer only where you want something other than the default.
+1. **Zone 7's theme.** Three options (`roadmap/m7-spec.md` 3.1): A Dino Studs (a lost valley behind the wall), B Candy Tiles, C Neon Grid. Default: **A**.
+2. **The red panda's name.** Rascal Ringtail, Scrappy Red or Maple Mitts ("Panda" is avoided: the pet Zen Panda exists). Default: **Rascal Ringtail**.
+3. **The red panda's job.** The designer's proposal: **the runner** (earns like a Rare, fetches your fullest cash pad every 45 s while you are online). Other option: **the trainer** (an extra huss on every tenth Perfect in a row) if you would sooner keep collecting fully manual. You asked only for a red panda. Default: **runner**.
+4. **The pet tile on a loss.** A small tile in the loss toast offering Heart Hedgehog (with the free upgrade listed first, rarely, only when two more hearts would plausibly have won). It is the one place that could feel like pressure. Default: **keep it, with the caps**. Say "strike the loss tile" to keep only the "your pads were full" tile.
+5. **The Stampede in Zone 7.** Carrying a boss out of zone 7 with a pack of raptors at x1.25 speed until the first hazard hits (the walk home is about 80 s otherwise). It gives, for zone 7 only, a part of what Rocket Duck sells. Default: **build it** (it is the first thing cut if part two runs short). Say "no Stampede" to drop it.
+6. **Champ Roo's level cap with Zone 7.** Zone 7 opens levels 19 and 20 for every special (`{ 3, 6, 9, 12, 15, 18, 20 }`), shipped in part one so no cap ever goes down. Default: **yes**. Say "keep the cap" to leave zone 7 out of it.
+
+Smaller defaults the build uses (change any): the giant's look is the art-director's first of three (you pick later); Titan Hours at 01:00, 11:00 and 19:00 UTC; no koala (the red panda is the weekly special); the two extra prompts (Brawl Badger, Rocket Duck) are not built; the Lucky Spin does not gain zone 7; the first event item in M9 is earned, not sold; the boss rush has one board.
+
+### Before M7 part two and M8 can start (yours)
+- [ ] Pick the Zone 7 theme and the red panda's name (questions 1 and 2). Part two's models start on the default if you have not answered by Tuesday.
+- [ ] **Look at the Boss Book draft:** `requirements/boss-book/` (open `README.md`, then the PNGs or `boss-book.figcraft`; three questions in `06-notes.png`). Approve or say what to change. M8's Book and the Book icon wait on this.
+- [ ] **Look at the example bases (#21):** `Workspace.BaseExamples` in the open place (a two-storey plot and a plot with extra spots, bosses on them), `verification/m6-base-examples.md`. Say what you think; a second floor or extra spots is not a feature until you do. Remove before publishing.
+- [ ] **The Roblox Event cards need your yes (or you create them):** part one's card (text and image in `requirements/release-page-text.md` section 5; needs the game public first; created before Saturday 14:00 UTC) and part two's short card ("THE WALL CRACKS: ZONE 7"), created in the launch hour of part one.
+- [ ] **A Higgsfield top-up.** All 10.24 credits are planned for release art (`requirements/release-art.md`). The Book icon and the M7 teaser image need more; each cost is stated before it is spent.
+- [ ] After each publish: "migrate to latest update" in Creator Hub, so old servers do not show a temporary profile to a player with a newer save.
+- [ ] The season pass (#20): `requirements/roadmap/season-pass-brainstorm.md`. The designer recommends "not yet". Say yes, no or later; nothing is built until you approve.
+
 ## Release page text (live-ops, 2026-11-30): yours to paste and submit
 All text is in `requirements/release-page-text.md` (nothing was pasted or submitted by the team). Field names are from the docs
 digests and may have moved: read the form, and tell the main session if a step is wrong.
@@ -31,6 +51,7 @@ The mockup pick (R1) is answered: all A, a couple of B extras (done). M6 is buil
    - Rocket Duck price: the live pass is 149, the recommendation was 199. Say "199" and the main session changes it on the dashboard (a price change, so yours to confirm), or leave 149.
    - Listening page for the music and hit candidates: `assets-src/audio/m6/candidates/index.html`.
 3. **Before any publish:** run `studio/RemoveReviewLine.lua` (the review place is Studio only), clear every `HFB_` attribute from Workspace, save the place. Decision 25 "removed in M6" is superseded by your review-place request (TEAM CALL M6-G1-1): the line stays for your playtest and goes before publishing.
+   Also remove BaseExamples before publishing: run `studio/RemoveBaseExamples.lua` (the two example bases, M6-BX; Studio only, `verification/m6-base-examples.md`).
 4. **Publishing and the two-device sitting** (`two-device-checklist.md`): yours; publishing, Robux, sign-ins and pushing are never done by the team.
 5. **After the game has been live a day:** the Referral Rewards banner in Creator Hub (text in `requirements/m5-design.md` 5.3).
 6. **Optional:** group join setting "Anyone can join"; switching the group reward on Live; manager's call on managed pricing for the four new passes (shown Disabled on the dashboard).

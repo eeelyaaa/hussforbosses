@@ -583,11 +583,21 @@ Quality passes: pass 5, **the manager's playtest**, is the handoff itself.
 **The manager sees.** The game, the handoff file, the game page kit and group icon, and one checklist to run on two
 devices after they publish privately.
 
-### M7: First update, "The Giant + Boss Hours" (added by the manager, 2026-11-30)
+### M7, M8 and M9: the updates after release (added by the manager, 2026-11-30)
 
-Not part of the pack approved on 2026-11-25. The manager added it on 2026-11-30: "add it as a milestone I can run in another chat with build command."
-It ships Saturday 2026-12-05. The whole plan, waves, gate and the provisional answers are in `team/requirements/m7-plan.md`; that file is the spec for M7.
-Run: `/build huss-for-bosses until M7`. The approval's limits are unchanged (no publishing, no Robux, no pushing; the Roblox Event card needs the manager's yes).
+Not part of the pack approved on 2026-11-25. The manager added them on 2026-11-30: "add it as a milestone I can run in another chat with build command",
+and picked from a list of 21 ideas (`team/requirements/roadmap/manager-picks-2026-11-30.md`). The roadmap is `team/requirements/roadmap/roadmap.md`.
+The approval's limits are unchanged (no publishing, no Robux, no pushing; Event cards, new passes and products, and any price need the manager's yes).
+
+| Milestone | Ships | Run | Plan (the spec for the milestone) |
+|---|---|---|---|
+| M7 part one, "The Giant + Boss Hours" (an ongoing event) | Sat 2026-12-05 14:00 UTC | `/build huss-for-bosses until M7` (runs both parts) | `team/requirements/m7-plan.md` |
+| M7 part two, "The wall cracks" (Zone 7, the red panda) | target Wed 2026-12-09, latest Sat 12-12 | the same line | `team/requirements/m7-plan.md` |
+| M8, "The Boss Book" | Sat 2026-12-19 (bag upgrades and fusion 12-26 if not ready) | `/build huss-for-bosses until M8` | `team/requirements/m8-plan.md` |
+| M9, "Champions" | Sat 2027-01-09 and 01-16 | `/build huss-for-bosses until M9` | `team/requirements/m9-plan.md` |
+
+M8 and M9 are not specced to build level; their plans name the specs to write first. The season pass, the example bases' feature, the plot editor and tag-team
+fights are not in any milestone (see the plans).
 
 ## Asset list
 Everything to be made, with its source and method. Uploading anything on this list **to the group** is covered if
