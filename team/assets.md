@@ -552,8 +552,8 @@ Source: verification/m6-model-import.md (File > Import, Studio Default preset, c
 |---|---|---|
 | 126617313518570 | Arch | Skins/brickbrawl/Dressing.lua:51 |
 | 97224601004782 | Awning_Round | Skins/brickbrawl/Dressing.lua:51 |
-| 96401236782703 | Blob_A | Skins/brickbrawl/Dressing.lua:51 |
-| 111863162342912 | Blob_B | Skins/brickbrawl/Dressing.lua:51 |
+| 72552491405627 | Blob_A (kit_c) | Skins/brickbrawl/Dressing.lua:51 |
+| 124564380826308 | Blob_B (kit_c) | Skins/brickbrawl/Dressing.lua:51 |
 | 125849990105466 | Boat | Skins/brickbrawl/Dressing.lua:51 |
 | 105787922613595 | Bunting_Run | Skins/brickbrawl/Dressing.lua:51 |
 | 112207959939258 | Cactus | Skins/brickbrawl/Dressing.lua:51 |
@@ -565,7 +565,7 @@ Source: verification/m6-model-import.md (File > Import, Studio Default preset, c
 | 136777533804568 | Critter_Fish | Skins/brickbrawl/Dressing.lua:51 |
 | 132591961414711 | Crystal | Skins/brickbrawl/Dressing.lua:51 |
 | 81127119331992 | Dead_Tree | Skins/brickbrawl/Dressing.lua:51 |
-| 82096890895154 | Flower_Heads | Skins/brickbrawl/Dressing.lua:51 |
+| 108045512172656 | Flower_Heads (kit_c) | Skins/brickbrawl/Dressing.lua:51 |
 | 122261159315288 | Frond_Fan | Skins/brickbrawl/Dressing.lua:51 |
 | 126657890740470 | Hill_Mound | Skins/brickbrawl/Dressing.lua:51 |
 | 70528671683494 | Mountain_Flat | Skins/brickbrawl/Dressing.lua:51 |

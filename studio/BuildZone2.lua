@@ -274,8 +274,8 @@ local function SB(c, P0, tag)
 	local cx, cz = c.X(3), c.Z(7) + dz
 	F.awning(P0, tag .. "_Awning", cx, 7, cz, 12, 3, 5, 90, Dz.awning[1], Dz.awning[2], ZN)
 	cround(c, P0, tag .. "_PotA", "Cylinder", 4, 3, 1, 2.5, 2, Dz.potA, { collide = true, dz = dz })
-	cround(c, P0, tag .. "_PotB", "Ball", 6.5, 3.2, 1, 2, 2, Dz.potB, { collide = true, dz = dz })
-	cround(c, P0, tag .. "_PotC", "Cylinder", 9, 3.4, 1, 1.6, 1.4, Dz.potC, { collide = true, dz = dz })
+	cround(c, P0, tag .. "_PotB", "Ball", 6.5, 2.9, 1, 2, 2, Dz.potB, { collide = true, dz = dz })
+	cround(c, P0, tag .. "_PotC", "Cylinder", 9, 3.2, 1, 1.6, 1.4, Dz.potC, { collide = true, dz = dz })
 	local rx0, rx1 = c.X(4.5), c.X(8.5)
 	local rz0, rz1 = c.Z(3) + dz, c.Z(11) + dz
 	F.plate(P0, tag .. "_Rug", math.min(rx0, rx1), math.max(rx0, rx1), math.min(rz0, rz1), math.max(rz0, rz1), Dz.rug, ZN)
