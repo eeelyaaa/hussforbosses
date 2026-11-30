@@ -280,7 +280,7 @@ for _, def in ipairs(PLOTS) do
 		Swing.Parent = Plot
 		-- P-4 striped awning on the gallows beam (base on the beam top, Y 17), long axis along the beam
 		local ax, az = to(46, 8)
-		F.awning(Plot, "GallowsAwning", ax, 17, az, 8, 2, 6, yawEy, "bagRed", "kerbWhite", 1)
+		F.awning(Plot, "GallowsAwning", ax, 16, az, 8, 2, 6, yawEy, "bagRed", "kerbWhite", 1) -- M6-ORC-ROOF: base 16, not the beam top 17: the cloth's underside is 0.5 to 1.5 above its base, so at 17 it hung over the beam
 		-- P-5 the plot's one hanging lantern: a bracket on the gallows post and a Neon ball with its light (built off)
 		L(Plot, "LanternBracket", 47, 11.5, 1, 1, 12, 1, C.plateBlue)
 		local lx, lz = to(48.2, 12)

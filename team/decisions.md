@@ -1687,3 +1687,27 @@ and in a sandbox with no marker and `IsStudio() = false` it already purged every
 `inboxPending` / `pollBusy` and grants nothing. Gone after the take: the credit is restored to the inbox first, so it is paid at their next join
 (the audit's one-liner would have lost it). `_test` exposes `inboxPending`, `pollBusy` and `gone` (server-only module; a check swaps `gone`).
 L3 and L4: no change, as recorded in the audit.
+
+### The manager, 2026-11-30, second message (verbatim)
+"few things. we should remodel the hills in backgreounds to be stud style I think. it doesn't work well with the assets on top of them. so we should redesign those specifics.
+
+as for champ roo - think about it yourself. I want this game to have a good core loop that is replayable, and events that keep people wanting to play and keep going. if that makes sense. so that they can have something to look to
+
+also, the roofs on these are not attached. can you use computer use to fix it, and then double check your work with computer use again.
+
+tell me how to look at all the models in a line when I press play set the attributes for me in the workspace so I can do that please."
+
+### TEAM CALL M6-ORC-ROOF (orchestrator, 2026-11-30)
+Hub stall posts end inside the awning cloth (front pair Y 10.5, back pair 9.2; the lean-to's measured underside is 10.43 / 9.11); the plots' gallows awning
+base is Y 16 so the cloth rests on the beam. Applied in the place and in BuildHub / BuildPlots. Looked at in edit: stall 1 from two sides, plot 1.
+
+### TEAM CALL M6-ORC-REV2 (orchestrator, 2026-11-30)
+New hook `HFB_StartAtReviewLine` (config, Studio only): every spawn starts at the review line. Set to true in the place for the manager. It is the one
+`HFB_` attribute agents leave as they found it.
+
+### TEAM CALL M6-ORC-ROO (orchestrator, 2026-11-30; the manager: "think about it yourself", goal: a replayable core loop and events to look forward to)
+Q-M6-SEC1 answered: option (c), Champ Roo's level is capped by the highest zone the player has ever beaten: 3 / 6 / 10 / 13 / 16 / 20 for zones 1..6
+(none beaten = 3). Why: uncapped, a day-7 player maxes it for about $116k and owns a boss that out-earns every zone boss they will ever carry home, which
+empties the core loop; priced at zone 6 always, the weekly reward is useless to a new player. Capped, the reward is useful on day 7 and every zone beaten
+opens more levels on it: something to look to. Price rule unchanged (M6-SEC-1). zonesBeaten survives rebirth, so the cap does too. A Champ Roo already over
+its cap keeps its level and cannot be upgraded until the cap passes it. Reverse: remove the cap table.

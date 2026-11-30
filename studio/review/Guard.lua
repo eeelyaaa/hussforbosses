@@ -33,3 +33,20 @@ local function hook(pad, target)
 end
 hook(root.GoPad, root.LineSpawn)
 hook(root.ReturnPad, root.HomeSpawn)
+-- M6-ORC-REV2 (the manager, 2026-11-30: "tell me how to look at all the models in a line when I press play set the attributes for me"):
+-- while Workspace.HFB_StartAtReviewLine is true, every spawn in Studio starts at the line instead of the hub. The return pad still goes home.
+local Players = game:GetService("Players")
+local TestHooks = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TestHooks"))
+local function atSpawn(plr, char)
+	if TestHooks.get("StartAtReviewLine") ~= true then return end
+	local hrp = char:WaitForChild("HumanoidRootPart", 10)
+	if not hrp then return end
+	task.wait(1.5) -- after the game's own spawn placement (the plot spawn)
+	if plr.Character == char then char:PivotTo(root.LineSpawn.CFrame + Vector3.new(0, 4, 0)) end
+end
+local function watch(plr)
+	plr.CharacterAdded:Connect(function(char) atSpawn(plr, char) end)
+	if plr.Character then task.spawn(atSpawn, plr, plr.Character) end
+end
+Players.PlayerAdded:Connect(watch)
+for _, plr in ipairs(Players:GetPlayers()) do watch(plr) end

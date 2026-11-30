@@ -161,3 +161,8 @@ it does nothing). All four are client hooks: display and sound only, no remote, 
 | Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
 |---|---|---|---|---|---|---|
 | SlowSave | `HFB_SlowSave` | config | number | Seconds (0..20): every write (UpdateAsync on both backends, the stand-in memory store too; a load is a write) waits this long before its first try, so a check holds a leave's final write while a joiner arrives (audit A1). Only on the stand-in store with `HFB_AgentGuard` armed; the test clears it | M6 | `Data/Store` (M6-SAVE-FIX) |
+
+## M6 review line (orchestrator, 2026-11-30; the manager's ask)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| StartAtReviewLine | `HFB_StartAtReviewLine` | config | boolean | Studio only: every spawn starts at the boss review line. The manager's switch: agents leave it as they found it (it is the one `HFB_` attribute that may stay set after a run) | M6 | `studio/review/Guard.lua` (the installed `HFB_ReviewLineGuard`) |

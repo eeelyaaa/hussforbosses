@@ -394,8 +394,10 @@ do
 	local St = sub("Stalls")
 	local function stall(i, x, z, A)
 		local function sb(name, sx0, sx1, y0, y1, sz0, sz1, col, fl) B(St, ("S%d_%s"):format(i, name), x + sx0, x + sx1, y0, y1, z + sz0, z + sz1, col, fl) end
-		sb("PostA", 0, 1, 0, 8, 0, 1, "fencePost", SOLID); sb("PostB", 11, 12, 0, 8, 0, 1, "fencePost", SOLID)
-		sb("PostC", 0, 1, 0, 8, 7, 8, "fencePost", SOLID); sb("PostD", 11, 12, 0, 8, 7, 8, "fencePost", SOLID)
+		-- M6-ORC-ROOF (the manager, 2026-11-30: "the roofs on these are not attached"): Awning_Round is a lean-to; its underside is at Y 10.43 over the front posts
+		-- and 9.11 over the back ones (measured), so posts that stopped at its base Y 8 left the roof in the air. The posts now end just inside the cloth.
+		sb("PostA", 0, 1, 0, 10.5, 0, 1, "fencePost", SOLID); sb("PostB", 11, 12, 0, 10.5, 0, 1, "fencePost", SOLID)
+		sb("PostC", 0, 1, 0, 9.2, 7, 8, "fencePost", SOLID); sb("PostD", 11, 12, 0, 9.2, 7, 8, "fencePost", SOLID)
 		sb("Counter", 1, 11, 3, 4, 0, 2, "fenceRail", PROP)
 		sb("Front", 1, 11, 0, 3, 0, 1, A, PROP)
 		F.awning(St, ("S%d_Awning"):format(i), x + 6, 8, z + 4, 12, 3, 9, 0, A, "kerbWhite", 1)
