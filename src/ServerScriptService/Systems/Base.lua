@@ -13,8 +13,9 @@
 --
 -- c2s: Base.Place { spotIndex }, PickUp { spotIndex }, Swap { spotIndex }, Sell {}, TakeCrate { uid }.
 -- s2c: Base.State (all players) { plotId, ownerUserId, spotsCap, crateCount, rebirthSpots, extraSpots, unlocked,
---        spots } where spots and unlocked are DENSE arrays 1..17 (TEAM CALL M1-11g); an empty spot is `false`, a
---        filled one { uid, creatureId, level, income, stamp, padCash, capSeconds, bought, carried, nextCost };
+--        spots, carrySell? } where spots and unlocked are DENSE arrays 1..17 (TEAM CALL M1-11g); an empty spot is `false`, a
+--        filled one { uid, creatureId, level, income, stamp, padCash, capSeconds, bought, carried, nextCost, sell }
+--        (M6-SEC: nextCost prices the special at Income.upgradeZone; sell and carrySell = Base.sellValue, no timed boosts);
 --      Base.Crate (owner) { items }; Base.Result (caller); Profile.Notice spotsFull / spotsFullOffer.
 -- Hook GrantBoss (state, Studio): '<creatureId>[,to=head|crate|<spot>][,level=n][,uid=..][,bought=..,buyer=..]'.
 local Players = game:GetService("Players")
@@ -168,6 +169,7 @@ function Base.payload(plot: Model): any
 	local spots = table.create(Config.Base.MAX_SPOTS, false) :: { any }
 	local unlocked = table.create(Config.Base.MAX_SPOTS, false) :: { boolean }
 	local cap, crateCount, rebirthSpots, extra = 0, 0, 0, false
+	local carrySell: number? = nil
 	if owner and p then
 		unlocked, cap = Base.unlocked(owner, p)
 		crateCount = #p.crate
@@ -175,9 +177,14 @@ function Base.payload(plot: Model): any
 		extra = Bag.owns(owner, Config.Base.EXTRA_PASS)
 		local mult = Income.mult(owner, p)
 		local carriedUid = p.carry and p.carry.origin == "spot" and p.carry.uid
+		local priceZone = Income.upgradeZone(p) -- M6-SEC H1: the special's upgrade price zone, max(B, highest zone beaten)
+		local c = Carry.get(owner)
+		if c and c.state == "carrying" and type(c.creatureId) == "string" then
+			carrySell = Base.sellValue(owner, p, c.creatureId, c.level or 1, c.variant) -- M6-SEC M1: what a carried sale pays now
+		end
 		for _, b in ipairs(p.bosses) do
 			if b.spot >= 1 and b.spot <= Config.Base.MAX_SPOTS then
-				local base = Income.baseFor(p, b) or 0 -- M6-D7-1: the special's live base (B = the best placed zone)
+				local base = Income.baseOf(b.creatureId, priceZone) or 0 -- M6-SEC H1 (was Income.baseFor, the special at B)
 				spots[b.spot] = {
 					uid = b.uid,
 					creatureId = b.creatureId,
@@ -190,6 +197,7 @@ function Base.payload(plot: Model): any
 					variant = b.variant, -- M4-F10-1 ('titan')
 					carried = b.uid == carriedUid,
 					nextCost = Config.Upgrades.COST(base, b.level),
+					sell = Base.sellValue(owner, p, b.creatureId, b.level, b.variant), -- M6-SEC M1: the panel's SELL shows this
 				}
 			end
 		end
@@ -203,6 +211,7 @@ function Base.payload(plot: Model): any
 		extraSpots = extra,
 		unlocked = unlocked,
 		spots = spots,
+		carrySell = carrySell, -- M6-SEC M1: the owner's carried boss's sale value now (nil when not carrying)
 	}
 end
 
@@ -321,10 +330,12 @@ local function sendCollected(player: Player, collected: { any })
 	end
 end
 
--- Sale value of a boss: 20 x its income per second now (level, rebirth, 2x Cash, M4-F10-1: a Titan's x5), never 0
--- for a carried one. M6-D7-1: the special's income at the owner's B now (Income.bestZone; specials never count in B).
+-- Sale value of a boss: 20 x its income per second now (level, rebirth, the 2x Cash pass and the other passes, M4-F10-1: a
+-- Titan's x5), never 0 for a carried one. M6-D7-1: the special's income at the owner's B now (Income.bestZone; specials never
+-- count in B). M6-SEC M1 (TEAM CALL M6-SEC-2): the timed boosts (daily / group / invite 2x Cash) do NOT count:
+-- Income.multNoTimed, as m6-design.md says ("rebirth and passes"); Base.State's `sell` / `carrySell` carry this same value.
 function Base.sellValue(player: Player, p: any, creatureId: string, level: number, variant: string?): number
-	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant, Income.bestZone(p)) * Income.mult(player, p)
+	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant, Income.bestZone(p)) * Income.multNoTimed(player, p)
 end
 
 -- ------------------------------------------------------------------------------------------------ requests
@@ -716,7 +727,8 @@ function Base.start()
 
 	-- Any change to a player's bosses, crate, rebirths (spot count) or carry re-sends their plot.
 	Session.onChanged(function(player, key, _value)
-		if key == "bosses" or key == "spots" or key == "rebirths" or key == "carry" or key == "crate" then
+		-- M6-SEC H1: zonesBeaten moves the special's upgrade price (Base.State nextCost)
+		if key == "bosses" or key == "spots" or key == "rebirths" or key == "carry" or key == "crate" or key == "zonesBeaten" then
 			markDirty(Session.plot(player))
 		end
 		if key == "crate" then

@@ -26,8 +26,9 @@ local Upgrades = {}
 
 Upgrades.stats = { refused = {} :: { [string]: number }, done = {} :: { any } }
 
--- Cost to take a boss from `level` to level + 1 (nil at the cap). bestZone (M6-D7-1): the owner's B, read for the special
--- only (its base is the Epic of B now: GD-1 s1.2 "the base read now"); 1 when not given; every other id ignores it.
+-- Cost to take a boss from `level` to level + 1 (nil at the cap). bestZone (M6-D7-1): the zone the special is priced at, read
+-- for the special only (its base is the Epic of that zone); 1 when not given; every other id ignores it. Callers pass
+-- Income.upgradeZone(p) (M6-SEC H1: max(B, highest zone beaten)), not the bare B.
 function Upgrades.cost(creatureId: string, level: number, bestZone: number?): number?
 	local base = Income.baseOf(creatureId, bestZone)
 	if typeof(base) ~= "number" then
@@ -81,7 +82,7 @@ function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	if Vector3.new(d.X, 0, d.Z).Magnitude > Config.Base.PLACE_RANGE or math.abs(d.Y) > Config.Base.PLACE_HEIGHT then
 		return answer(player, uid, "range", boss.level)
 	end
-	local bz = Income.bestZone(p) -- M6-D7-1
+	local bz = Income.upgradeZone(p) -- M6-D7-1; M6-SEC H1: the special is priced at max(B, highest zone beaten), never a lowered B
 	local cost = Upgrades.cost(boss.creatureId, boss.level, bz)
 	if not cost then
 		return answer(player, uid, "cap", boss.level)

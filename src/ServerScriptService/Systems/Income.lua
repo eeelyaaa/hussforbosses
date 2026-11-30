@@ -75,6 +75,12 @@ function Income.bestZone(p: any): number
 	return math.clamp(math.floor(z), 1, 6)
 end
 
+-- M6-SEC H1 (TEAM CALL M6-SEC-1): the zone a special's UPGRADE is priced at for this owner: Config.Upgrades.specialPriceZone of
+-- B and the saved zonesBeaten (so picking up or selling the top boss never makes it cheaper). Income still uses B. Pure.
+function Income.upgradeZone(p: any): number
+	return Config.Upgrades.specialPriceZone(Income.bestZone(p), if type(p) == "table" then p.zonesBeaten else nil)
+end
+
 -- M6-D7-1: a creature's base income a second (level 1, no multipliers), or nil for an unknown id. The special's is the Epic
 -- (DAY7.INCOME_TIER) of zone bestZone (1 when not given) x DAY7.INCOME_MULT; every other id ignores bestZone.
 function Income.baseOf(creatureId: string, bestZone: number?): number?

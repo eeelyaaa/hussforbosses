@@ -17,4 +17,21 @@ function Upgrades.COST(base: number, level: number): number?
 	return math.floor(Upgrades.COST_MULT * base * Upgrades.COST_GROWTH ^ (level - 1) + 0.5)
 end
 
+-- M6-SEC H1 (team/audits/m6-security.md, TEAM CALL M6-SEC-1): the zone the day-7 special's UPGRADE is priced at:
+-- max(bestZone, the highest zone in zonesBeaten), 1..6. B alone (Income.bestZone) can be lowered on purpose by picking up or
+-- selling the top boss; zonesBeaten never goes down (Config.Rebirth.KEPT). Its INCOME still follows B. The one rule for the
+-- server's charge (Systems/Upgrades), the server's shown cost (Base.State nextCost) and the client's fallback (Ui/BossPanel).
+-- Pure; bad entries in zonesBeaten are ignored.
+function Upgrades.specialPriceZone(bestZone: number?, zonesBeaten: { any }?): number
+	local z = math.floor(tonumber(bestZone) or 1)
+	if type(zonesBeaten) == "table" then
+		for _, v in ipairs(zonesBeaten) do
+			if typeof(v) == "number" and v == v and v >= 1 and v <= 6 and v > z then
+				z = math.floor(v)
+			end
+		end
+	end
+	return math.clamp(z, 1, 6)
+end
+
 return Upgrades

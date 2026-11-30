@@ -184,3 +184,9 @@ Next action: W3: security review of M6's new server paths (opus), handoff packag
 BuildZone<n> rerun: SeatOnHills, then SetStreamingModes, BuildBags as before.
 Security review (audits/m6-security.md): H1 special upgrade price uses a B the player can lower; M1 sale doubles under timed boost; L1, L2. Handoff package written
 (handoff-m6.md, two-device-checklist.md). Next action: scripter (opus) fixes H1, M1, L1, L2 with checks; then save, commit, tell the manager.
+
+## 2026-11-30 07:25, security fixes accepted, saved 07:24:02. M6 waits on the manager's playtest
+H1 (special upgrade price = max(B, highest zone beaten)), M1 (sale ignores timed boosts), L2 fixed with before/after rows; L1 hardened. Regression 0 FAIL.
+UNVERIFIED on screen: Champ Roo panel price with the top boss picked up; SELL values during a 2x boost. Question Q-M6-SEC1 in manager-todo.
+Not run as planned: G3 (formal M6 gate), the four quality reviews, A-2, AU-2, AF-8..12 (see handoff-m6.md).
+Next action: the manager's playtest with `team/handoff-m6.md`; then `/retro huss-for-bosses`. Before publishing: RemoveReviewLine.lua, the two-device checklist.

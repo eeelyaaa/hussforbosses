@@ -190,3 +190,25 @@ M6 client diff for `FireServer`, `send(` and `InvokeServer`. Studio side: `studi
    profile).
 6. **P-M6-6, full server.** Fill a server to its plot count. One player leaves and another joins at once: the joiner
    gets the freed plot within `PLOT_WAIT_S`, and the leaver's data is intact on their next join.
+
+## Fixed (scripter-m6sec, opus, 2026-11-30)
+Code in the game repo, not committed. Each fix has rows in the existing check for its system, run against the OLD code first (FAIL) and the new code
+after (PASS), in a Studio play session on the stand-in profile (`HFB_SaveOff`, AgentGuard armed; the manager's profile never loaded). Decisions:
+`decisions.md` TEAM CALL M6-SEC-1..4.
+
+| Finding | Fix | Rows (where) | Before | After |
+|---|---|---|---|---|
+| H1 | Special upgrade priced at `Config.Upgrades.specialPriceZone(B, zonesBeaten)` = max(B, highest beaten): `Upgrades.tryUpgrade`, `Base.State nextCost` (via `Income.upgradeZone`), `Ui/BossPanel` keeps the server's `nextCost` (special fallback uses the same function). Base re-sends on `zonesBeaten`. Income unchanged | `checks/Rewards` f: h1a (the rule), h1b (z6 boss carried off, B 3, zone 6 beaten: State shows $12M), h1c (`tryUpgrade` charges $12,000,000); `checks/ScreensA`: the panel shows State's $12M (x5 viewports) | h1a FAIL; h1b shown 20,400; h1c **paid 20,400**; ScreensA showed $66 | Rewards/f **28/0**; ScreensA **2212/0** |
+| M1 | `Base.sellValue` uses `Income.multNoTimed`; `Base.State` adds `spots[i].sell` and `carrySell`; panel SELL, carried-sale card and swap card show them | `checks/Base` a: carried sale during income2x pays $40 + carrySell 40; spot sell = 40 while income shows 4/s; `checks/ScreensA`: SELL shows State's $30 while income is $3/s (x5) | **paid $80**, carrySell nil, sell nil; ScreensA showed SELL $60 | Base/a **39/0**; ScreensA as above |
+| L1 | Installed guard already purged first (measured: sandbox, no marker, not Studio: ReviewLine, both scripts, itself destroyed). The installer now refuses a file whose line 1 is not the guard line; 2 rows run the installed Source in that sandbox | `BuildReviewLine.lua` (edit) | place copy: pass (the finding was not in the place); the file installed whole: error "PLACE-GUARD" before the purge | BuildReviewLine re-run: **0 failed**, both L1 rows PASS |
+| L2 | `pollInbox` checks `Rewards._test.gone` after every yield; clears `inboxPending` / `pollBusy`; restores a taken credit | `checks/Rewards` c: L2a (gone after the peek), L2b (gone after the take): nothing granted, no entry, 2 credits still pending | both FAIL: granted 1, +$1,000, pending 1 | Rewards/c **32/0** |
+| L3, L4 | No change, as recorded | | | |
+
+Regression after the fixes (same session rules): Base/b 15/0, Upgrades/a 18/0, Offline/a 20/0, Offline/b 9/0, Rebirth/a 19/0, b 7/0, c 8/0, Rewards
+a 36/0, b 16/0, d 18/0, e 12/0, Events/a 19/0 (the Titan sale row). Edit: sync + compile 208/208, ContractM6 42/0, ContractM5 56/0, SaveFix 32/0 (with
+`HFB_SaveOff` cleared; 25/8 with it set, a check-setup effect), ScreensUp 2301/0, ScreensM6 269/0, CheckSync 7/0; repo scans 7/7 clean (guard 241/0).
+End state: Gate `cleanup`, Workspace attributes `HussForBosses` only, TmpChecks removed; the review line rebuilt in place (as before). Place not saved.
+
+**Not run:** `M6BugsServer` (needs the TutorialLive client half), Curves, E2EM5, the rest of the play list. **UNVERIFIED on screen (main session):**
+(1) Champ Roo's panel with the top boss picked up shows the zone-6 price; (2) during a daily day-5 2x Cash, a boss panel's SELL, the carried SELL card and
+the swap card show the 1x value while the income line shows the doubled rate. **Open:** the early-upgrade route (`manager-todo.md` Q-M6-SEC1).

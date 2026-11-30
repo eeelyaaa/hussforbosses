@@ -220,6 +220,15 @@ else
 				BossPanel.onResult({ uid = "4242-1", ok = true, level = 4, nextCost = 66 }); task.wait()
 				local t2 = allText(Hud.layer():FindFirstChild("Modal_Boss"))
 				check(t2:find("LEVEL 4") and t2:find("UPGRADE  %$66"), tag .. ": Boss.Result level 4 and next cost 66 shown")
+				-- M6-SEC H1: the price shown is Base.State's nextCost (the server's; the special's at max(B, zones beaten)), never re-derived from income
+				BossPanel.onBaseState({ plotId = 1, ownerUserId = 4242, spots = { { uid = "4242-1", creatureId = "z1_t1", level = 4, income = 1.75, nextCost = 12e6, sell = 35 } } }); task.wait()
+				local t2h = allText(Hud.layer():FindFirstChild("Modal_Boss") or Hud.layer())
+				check(BossPanel.isOpen() and t2h:find("UPGRADE  %$12M") ~= nil, tag .. ": M6-SEC H1 Base.State's nextCost ($12M) is the price shown", (t2h:gsub("\n", "|")))
+				-- M6-SEC M1: SELL shows the server's sale value (Base.State `sell`: rebirth and passes, no timed 2x), not 20 x the boosted income
+				BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 3, spot = 1, sell = 30 }); task.wait()
+				local mb = Hud.layer():FindFirstChild("Modal_Boss")
+				local sfm = mb and mb:FindFirstChild("Sell", true)
+				check(sfm ~= nil and allText(sfm):find("SELL %$30") ~= nil, tag .. ": M6-SEC M1 SELL shows Base.State's sell ($30) while the income shows a timed 2x ($3/s)", sfm and allText(sfm))
 				BossPanel.onBaseState({ plotId = 1, ownerUserId = 4242, spots = {} }); task.wait()
 				check(not BossPanel.isOpen(), tag .. ": panel closes when its boss leaves the spot")
 				-- M6 N12 (the manager: "is there no way to sell a boss?"): SELL $X on the placed boss's panel; the game designer's confirm rule

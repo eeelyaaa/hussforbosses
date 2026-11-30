@@ -150,6 +150,28 @@ if ctx.phase == "a" then
 	clearCarry()
 	L.check(ctx, "sell with nothing carried refused 'notCarrying'", Base.trySell(p) == "notCarrying")
 
+	-- M6-SEC M1 (team/audits/m6-security.md): a sale pays 20 x income at rebirth and passes only (Income.multNoTimed), never the
+	-- timed 2x Cash of the daily / group / invite rewards; Base.State's `sell` (each spot) and `carrySell` show that same value
+	local Boosts = require(SSS.Systems.Boosts)
+	Boosts.addTimed(p, "income2x", 120)
+	L.waitFor(function() return near(Income.mult(p), 2 * Income.multNoTimed(p)) end, 2)
+	local mT, mN = Income.mult(p), Income.multNoTimed(p)
+	grant("z1_t2,to=9")
+	carryFight("z1_t2")
+	standAt(spot(5))
+	local payT = Base.payload(plot)
+	cash0 = prof().cash
+	local swT = Base.trySell(p)
+	L.check(ctx, "M6-SEC M1 a carried sale during a timed 2x Cash pays $40 (20 x $2/s), not $80; Base.State carrySell 40", near(mT, 2 * mN) and swT == nil and near(prof().cash - cash0, 40) and lastResult().amount == 40 and payT.carrySell == 40,
+		("mult %s / noTimed %s, cash +%s, carrySell %s"):format(s(mT), s(mN), s(prof().cash - cash0), s(payT.carrySell)))
+	L.check(ctx, "M6-SEC M1 during the boost Base.State's spot sell (spot 9, z1_t2) = Base.sellValue = 40; income shows the boost (4/s)", near(mT, 2 * mN) and payT.spots[9] and payT.spots[9].sell == 40 and Base.sellValue(p, prof(), "z1_t2", 1) == 40 and payT.spots[9].income == 4,
+		payT.spots[9] and ("sell %s income %s"):format(s(payT.spots[9].sell), s(payT.spots[9].income)) or "no boss on 9")
+	Session.mutate(p, function(q) q.boosts = {} end, Session.claim("Boosts"))
+	Boosts.refresh(p, true)
+	L.waitFor(function() return near(Income.mult(p), Income.multNoTimed(p)) end, 2)
+	Session.mutate(p, function(q) for k, b in ipairs(q.bosses) do if b.spot == 9 then table.remove(q.bosses, k) break end end end)
+	task.wait(0.1)
+
 	-- swap
 	local old2 = at(2).uid
 	local c4 = carryFight("z1_t3")

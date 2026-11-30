@@ -1,8 +1,12 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- Script HFB_ReviewLineGuard (ServerScriptService), built by studio/BuildReviewLine.lua.
 -- Live server: removes the review line and its scripts (it must never exist there). Studio: the teleport pads (hold prompts).
+-- M6-SEC L1 (TEAM CALL M6-SEC-3): the live purge must not depend on the place marker. Line 1 above is the studio/ guard line
+-- (tools/check_guard.py requires it in every studio/ file); BuildReviewLine's installer DROPS it and refuses to install if the
+-- first line is anything else, so the installed script starts here and the purge below is its first action on a live server.
+-- Nothing above `if not RunService:IsStudio()` may read the workspace or error. BuildReviewLine runs this source in a sandbox
+-- (no marker, not Studio) and checks it purges.
 local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 local function purge()
 	local r = workspace:FindFirstChild("ReviewLine")
 	if r then r:Destroy() end

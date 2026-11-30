@@ -52,6 +52,16 @@ local function nextCostOf(i): number?
 	if i.nextCost then
 		return i.nextCost
 	end
+	-- M6-SEC H1: the special is priced at Config.Upgrades.specialPriceZone(the plot's BestZone, the saved zonesBeaten), the server's
+	-- one rule; never from its income (which follows B alone)
+	if Ids.isSpecial(i.creatureId) then
+		local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
+		local okS, ShopCtl = pcall(require, script.Parent.Parent.Controllers.Shop)
+		local bz = if okB and type(BaseCtl) == "table" and BaseCtl.bestZoneOf then BaseCtl.bestZoneOf(BaseCtl.ownPlotId()) else 1
+		local beaten = if okS and type(ShopCtl) == "table" and ShopCtl.zonesBeaten then ShopCtl.zonesBeaten() else {}
+		local base = okB and type(BaseCtl) == "table" and BaseCtl.baseIncomeAt and BaseCtl.baseIncomeAt(i.creatureId, Config.Upgrades.specialPriceZone(bz, beaten))
+		return if typeof(base) == "number" then Config.Upgrades.COST(base, i.level) else nil
+	end
 	return math.floor(cfg("COST_MULT", 30) * baseIncome(i) * cfg("COST_GROWTH", 1.3) ^ (i.level - 1) + 0.5)
 end
 
@@ -196,7 +206,8 @@ local function build(body: Frame)
 	end)
 	if not tutorialOn then
 		local okC, Confirm = pcall(require, script.Parent.Confirm)
-		local amount = if okC then Confirm.estimate(info.income) else info.income * 20
+		-- M6-SEC M1: the server's sale value (Base.State `sell`: rebirth and passes, never the timed 2x Cash); the estimate only without it
+		local amount = if typeof(info.sell) == "number" then info.sell elseif okC then Confirm.estimate(info.income) else info.income * 20
 		local sellText = Hud.fill(N.ui.boss.sell or N.ui.confirm.sell, { amount = Counters.short(amount) })
 		local sx = 170 + 12
 		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + 12) })
@@ -343,6 +354,9 @@ function BossPanel.onResult(p)
 	info.income = incomeAt(baseIncome({ income = info.income, level = old }), info.level)
 	fxUpgrade = { prevIncome = prevIncome } -- the next build plays the buy moment once
 	info.nextCost = p.nextCost
+	if typeof(info.sell) == "number" then -- M6-SEC M1: the sale grows with the level until Base.State's own value arrives
+		info.sell = info.sell * incomeAt(1, info.level) / incomeAt(1, old)
+	end
 	if modal and modal.isOpen() then
 		modal.refresh()
 	end
@@ -355,7 +369,10 @@ function BossPanel.onBaseState(p)
 	for idx, s in pairs(p.spots) do
 		if type(s) == "table" and s.uid == info.uid then
 			info.level, info.income, info.spot = s.level, s.income, idx
-			info.nextCost = nil
+			-- M6-SEC H1 / M1: the server's price and sale value (it was dropped here and re-derived from the income, which
+			-- carries the timed 2x Cash and, for the special, B alone)
+			info.nextCost = if typeof(s.nextCost) == "number" then s.nextCost else nil
+			info.sell = if typeof(s.sell) == "number" then s.sell else nil
 			if modal and modal.isOpen() then
 				modal.refresh()
 			end

@@ -380,6 +380,27 @@ if phase == "c" then
 	L.check(ctx, "next UTC day: credited again, today = 1, total 6", n == 1 and prof().invites.today == 1 and prof().invites.total == 6 and prof().invites.day == D + 1)
 	L.check(ctx, "a credited invitee never counts again (seen)", Referrals.push(p.UserId, 8000000001, os.time()) == "dup")
 	L.check(ctx, "analytics: invite_inviter + ReferralCredited", analyticsHas("economy", "invite_inviter", j0) and analyticsHas("custom", "ReferralCredited", j0))
+	-- M6-SEC L2 (team/audits/m6-security.md): the inviter leaves while pollInbox waits on the inbox (Referrals.peek / take yield). The
+	-- poll must keep no entry for them (inboxPending, pollBusy: strong keys their leave cleanup already cleared) and lose no credit. The
+	-- leave is the seam T.gone (the real test is player.Parent ~= Players); a = gone after the peek, b = gone after the take.
+	for _, at in ipairs({ "a", "b" }) do
+		Referrals.clear(p.UserId)
+		Referrals.push(p.UserId, 8300000001, 1)
+		Referrals.push(p.UserId, 8300000002, 1)
+		setRw(function(x) x.invites.lastAt = os.time() - 61; x.invites.today = 0 end)
+		local realGone, calls = T.gone, 0
+		if realGone ~= nil then
+			T.gone = function() calls += 1; return at == "a" or calls >= 2 end
+		end
+		local cashL = prof().cash
+		local nL = Rewards.pollInbox(p, "inbox")
+		T.gone = realGone
+		local _, recL = Referrals.read(p.UserId)
+		local leftPending = if T.inboxPending == nil then "unexposed" else tostring(T.inboxPending[p])
+		L.check(ctx, "M6-SEC L2" .. at .. " the inviter left during the inbox " .. (at == "a" and "peek" or "take") .. ": nothing granted, no inboxPending / pollBusy entry kept, both credits still pending",
+			realGone ~= nil and nL == 0 and prof().cash == cashL and T.inboxPending ~= nil and T.inboxPending[p] == nil and T.pollBusy[p] == nil and #recL.pending == 2,
+			("seam=%s granted=%s cash +%s inboxPending=%s pending=%d"):format(tostring(realGone ~= nil), s(nL), s(prof().cash - cashL), tostring(leftPending), #recL.pending))
+	end
 	-- restore and full
 	Referrals.clear(p.UserId)
 	Referrals.push(p.UserId, 8100000001, 1)
@@ -596,6 +617,39 @@ if phase == "f" then
 	local rep = got and L.reportsSince(ctx, ri, "day7")[1].data or nil
 	L.check(ctx, "d7 f12 REAL PLAY: the client sees BestZone 6 on its plot and prices the special at $400K/s base (Controllers/Base), $8 at B 1, z2_t3 its row",
 		rep ~= nil and rep.bz == 6 and rep.base == INC.z6_t4 and rep.base1 == 8 and rep.plain == INC.z2_t3, rep and L.s(rep) or "no 'day7' report: install Day7Probe.client.lua as StarterPlayerScripts.HFB_Day7Probe")
+
+	-- M6-SEC H1 (team/audits/m6-security.md): the special's upgrade is priced at max(B, the highest zone in zonesBeaten) (one shared
+	-- function, Config.Upgrades.specialPriceZone), so picking up or selling the top boss can't make its levels cheaper. Its INCOME
+	-- still follows B. Here: the special on spot 1, z6_t1 on spot 2, z3_t2 on spot 3; zone 6 beaten; the z6 boss carried off (B 3).
+	local UP = Config.Upgrades
+	L.check(ctx, "d7 h1a the shared price-zone rule Config.Upgrades.specialPriceZone(B, zonesBeaten) = max(B, highest beaten), 1..6",
+		type(UP.specialPriceZone) == "function" and UP.specialPriceZone(1, { 2, 5 }) == 5 and UP.specialPriceZone(6, {}) == 6 and UP.specialPriceZone(3, { 1, 6 }) == 6
+		and UP.specialPriceZone(nil, nil) == 1 and UP.specialPriceZone(2, { 9, "x" }) == 2)
+	local zb0 = table.clone(prof().zonesBeaten or {})
+	Session.addZoneBeaten(p, 6)
+	task.wait(0.1)
+	local z6h = nil
+	for _, b in ipairs(prof().bosses) do if b.creatureId == "z6_t1" then z6h = b end end
+	local beganH = z6h ~= nil and Carry.begin(p, z6h.creatureId, { origin = "spot", uid = z6h.uid, level = z6h.level, spot = z6h.spot }) ~= nil
+	task.wait(0.2)
+	local spH = sp()
+	local wantH = spH and Config.Upgrades.COST(INC.z6_t4, spH.level)
+	local lowH = spH and Config.Upgrades.COST(INC.z3_t4, spH.level)
+	local payH = spH and Base.payload(plot).spots[spH.spot]
+	L.check(ctx, "d7 h1b zone-6 boss carried off (B 3), zone 6 beaten: Base.State's next cost for the special is the zone-6 price, not B 3's",
+		beganH and Income.bestZone(prof()) == 3 and payH ~= nil and payH.nextCost == wantH and near(Income.rate(prof(), spH, m), INC.z3_t4 * m, 1e-6),
+		("began=%s B=%s shown=%s want=%s (B-3 price %s)"):format(tostring(beganH), s(Income.bestZone(prof())), s(payH and payH.nextCost), s(wantH), s(lowH)))
+	setRw(function(x) Session.ops.addCash(x, 2 * (wantH or 0), false) end)
+	L.tp(ctx, L.onPart(ctx, Base.spotPart(plot, spH.spot)))
+	task.wait(0.15)
+	local lvH, cH = sp().level, prof().cash
+	local ru = Upgrades.tryUpgrade(p, sp().uid)
+	local paidH = cH - prof().cash
+	L.check(ctx, "d7 h1c tryUpgrade(special) with the zone-6 boss picked up: charges the zone-6 price, not the B 3 one",
+		ru == nil and sp().level == lvH + 1 and near(paidH, wantH, 0.5), ("reason=%s paid=%s want=%s (B-3 price %s)"):format(tostring(ru), s(paidH), s(wantH), s(lowH)))
+	clearCarry()
+	Session.setZonesBeatenForTest(p, zb0)
+	task.wait(0.2)
 
 	-- f13: the claim, in ONE write (the special into the crate, the cash and the track in the same mutate), once a cycle
 	clearCarry()

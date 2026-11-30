@@ -186,6 +186,9 @@ local function mkScript(cls, name, file, parent)
 	-- attribute had replicated and killed the launcher (found at M2-32, plates stuck on "starting..."). They gate on IsStudio instead.
 	local text = HttpService:GetAsync(BASE .. file, true)
 	local nl = text:find("\n", 1, true)
+	-- M6-SEC L1: only ever drop the place-guard line; a file that starts with anything else is not installed
+	assert(nl and text:sub(1, nl - 1):gsub("\r$", "") == 'if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end',
+		"BuildReviewLine: " .. file .. " does not start with the place-guard line; refusing to install it")
 	s.Source = text:sub(nl + 1)
 	s.Parent = parent
 	return s
@@ -206,6 +209,27 @@ local route = 0 -- no walking route: the track X 188..224, the footpaths, the pl
 for _, p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(GOX, 3, GOZ), Vector3.new(14, 6, 14))) do if p.Name:match("^Path") or p.Name == "Track" or p.Name == "Driveway" then route += 1 end end
 check("go pad is on no footpath, track or driveway", route == 0, route .. " found")
 check("go pad has a hold prompt (>= 1 s), no Touched hook in the guard", root.GoPad:FindFirstChildOfClass("ProximityPrompt") ~= nil and root.GoPad.Prompt.HoldDuration >= 1 and root.ReturnPad:FindFirstChildOfClass("ProximityPrompt") ~= nil)
+-- M6-SEC L1 (team/audits/m6-security.md): on a live server the guard purges the line FIRST, whatever the place marker says. The
+-- installed Source runs in a sandbox: no HussForBosses marker, RunService:IsStudio() false. It must destroy ReviewLine, both client
+-- scripts and itself, and not error. (`Workspace.HussForBosses` is never read by the installed copy: mkScript drops the guard line.)
+local function liveRun(src)
+	local fn, cerr = loadstring(src)
+	if not fn then return false, {}, "compile: " .. tostring(cerr) end
+	local destroyed = {}
+	local function obj(n) return { Name = n, Destroy = function() table.insert(destroyed, n) end } end
+	local ws = { GetAttribute = function() return nil end, FindFirstChild = function(_, n) return if n == "ReviewLine" then obj(n) else nil end, WaitForChild = function() return nil end }
+	local sps = { FindFirstChild = function(_, n) return obj(n) end }
+	local fakeGame = { GetService = function(_, n) return if n == "RunService" then { IsStudio = function() return false end } else {} end, StarterPlayer = { StarterPlayerScripts = sps } }
+	setfenv(fn, setmetatable({ workspace = ws, game = fakeGame, script = obj("script") }, { __index = getfenv(1) }))
+	local ok, err = pcall(fn)
+	return ok, destroyed, err
+end
+local okL, gone, errL = liveRun(gs.Source)
+local want = { ReviewLine = true, HFB_ReviewLine = true, HFB_ReviewLineDriver = true, script = true }
+local n = 0
+for _, g in ipairs(gone) do if want[g] then n += 1 end end
+check("M6-SEC L1 the installed guard on a live server with NO place marker: purges ReviewLine, both client scripts and itself, no error", okL and n == 4, ("ok=%s destroyed=%s err=%s"):format(tostring(okL), table.concat(gone, ","), tostring(errL)))
+check("M6-SEC L1 the installed guard never reads the place marker (no HussForBosses in its Source)", not gs.Source:find("HussForBosses", 1, true))
 for _, s in ipairs(slots) do
 	local cf, sz = s.m:GetBoundingBox()
 	check(s.name .. " feet on floor", math.abs((cf.Y - sz.Y / 2) - FLOOR_TOP) < 0.1, ("%.3f"):format(cf.Y - sz.Y / 2 - FLOOR_TOP))

@@ -1662,3 +1662,28 @@ edit mode by `WorldLabel.new` is resized by the edit camera's step and can be sa
 `studio/SeatOnHills.lua`: every tree, cactus, palm, pine, dead tree and crystal that stands on a Hill_Mound is lowered until its whole base is 0.6 studs
 inside the hill's real surface (read by ray cast on a precise-collision clone of the hill). 18 props, lowered 5.7 to 8.1 studs. Run it after BuildSky and after
 any BuildZone<n> (the builds still place on the nominal top). Reverse: rerun the build without the pass.
+
+### TEAM CALL M6-SEC-1 (scripter-m6sec, opus, 2026-11-30): H1, the special's upgrade price
+Champ Roo's upgrade is priced at `Config.Upgrades.specialPriceZone(B, zonesBeaten)` = max(B, the highest zone in the saved `zonesBeaten`), 1..6. One
+function, read by `Systems/Upgrades.tryUpgrade` (through `Income.upgradeZone`), by `Base.State`'s `nextCost`, and by `Ui/BossPanel`'s fallback.
+`Ui/BossPanel` now keeps `Base.State`'s `nextCost` (it dropped it and re-derived the cost from the income). Its income still follows B; no number and no
+other id changed. `Base` re-sends the plot on a `zonesBeaten` change. The early-upgrade route is NOT decided here: `manager-todo.md` Q-M6-SEC1.
+Applied: `roblox-security` (shown = charged, one rule), the audit's suggested fix.
+
+### TEAM CALL M6-SEC-2 (scripter-m6sec, opus, 2026-11-30): M1, sale value without timed boosts
+`Base.sellValue` uses `Income.multNoTimed` (rebirth and passes, as `m6-design.md` says); placed, carried and swap sales all go through it. `Base.State`
+carries the value (`spots[i].sell`, `carrySell`), and the panel's SELL, the carried-sale card and the swap card show it (the old estimate stays only as
+a fallback before the first State). Pad income still uses `Income.mult` (the boost still doubles earnings).
+
+### TEAM CALL M6-SEC-3 (scripter-m6sec, opus, 2026-11-30): L1, the review-line guard
+Measured before changing anything: the place's installed `HFB_ReviewLineGuard` never had the marker line (`BuildReviewLine`'s installer drops line 1),
+and in a sandbox with no marker and `IsStudio() = false` it already purged everything. The audit read the file, where line 1 is the studio/ guard line
+`check_guard.py` requires. So the guard line stays in the file; the installer now refuses to install a file whose first line is not exactly that line,
+`Guard.lua` says why, and `BuildReviewLine` runs the installed source in that sandbox every time (2 new rows). Removing the line before publishing
+(`RemoveReviewLine.lua`) stays the release step. BuildReviewLine re-run; `SeatOnHills` not needed (different area).
+
+### TEAM CALL M6-SEC-4 (scripter-m6sec, opus, 2026-11-30): L2, the inbox poll after a leave
+`Rewards.pollInbox` checks `Rewards._test.gone(player)` (player.Parent ~= Players) after each yield (peek, take, restore). Gone: it clears
+`inboxPending` / `pollBusy` and grants nothing. Gone after the take: the credit is restored to the inbox first, so it is paid at their next join
+(the audit's one-liner would have lost it). `_test` exposes `inboxPending`, `pollBusy` and `gone` (server-only module; a check swaps `gone`).
+L3 and L4: no change, as recorded in the audit.

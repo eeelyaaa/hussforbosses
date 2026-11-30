@@ -375,6 +375,7 @@ local function onState(p)
 	plot.extra = p.extraSpots == true
 	plot.rebirthSpots = if typeof(p.rebirthSpots) == "number" then p.rebirthSpots else 0
 	plot.crateCount = if typeof(p.crateCount) == "number" then p.crateCount else 0
+	plot.carrySell = if typeof(p.carrySell) == "number" then p.carrySell else nil -- M6-SEC M1: the server's carried-sale value
 	for i = 1, Config.Base.MAX_SPOTS do
 		local data = p.spots[i] or false
 		local key = plotId .. ":" .. i
@@ -561,10 +562,13 @@ local function sellOpen()
 	end
 	local base = baseIncome(info.creatureId, ownPlotId()) or 0 -- M6-D7-1: the special at the plot's BestZone
 	local level = info.level or 1
+	-- M6-SEC M1: the server's value (Base.State carrySell: rebirth and passes, no timed 2x Cash); the estimate only until it arrives
+	local own = plots[ownPlotId()]
+	local amount = if own and typeof(own.carrySell) == "number" then own.carrySell else Confirm.estimate(base * Config.Income.LEVEL_MULT(level) * incomeFactor())
 	Confirm.sell({
 		creatureId = info.creatureId,
 		level = level,
-		amount = Confirm.estimate(base * Config.Income.LEVEL_MULT(level) * incomeFactor()),
+		amount = amount,
 		bought = info.bought or false,
 	})
 	return true
@@ -594,14 +598,14 @@ local function openBossPanel(plotId, i: number)
 			end
 			precious = others == 0 or top
 		end
-		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost, bought = d.bought, variant = d.variant, precious = precious })
+		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost, sell = d.sell, bought = d.bought, variant = d.variant, precious = precious })
 	end
 end
 
 local function openSwap(plotId, i: number)
 	local d, Confirm = spotData(plotId, i), uiModule("Confirm")
 	if d and Confirm and not Confirm.isOpen() then
-		Confirm.swap({ creatureId = d.creatureId, level = d.level, amount = Confirm.estimate(d.income), bought = d.bought or false, spotIndex = i })
+		Confirm.swap({ creatureId = d.creatureId, level = d.level, amount = if typeof(d.sell) == "number" then d.sell else Confirm.estimate(d.income), bought = d.bought or false, spotIndex = i }) -- M6-SEC M1
 	end
 end
 

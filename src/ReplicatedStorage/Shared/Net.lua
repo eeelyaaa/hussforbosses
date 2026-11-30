@@ -183,7 +183,9 @@ Net.FAMILIES = {
 		-- s2c to every player, on join and on change of that plot. Cash on a pad = min(padCash + income * (now - stamp),
 		-- income * capSeconds). bought = the mark's source or false (the BOUGHT tag). ownerUserId 0 = plot free.
 		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of each spots[n] entry); absent on every other boss.
-		State = ev("s2c", "{ plotId: number, ownerUserId: number, spotsCap: number, crateCount: number, spots: { [number]: { uid: string, creatureId: string, level: number, income: number, stamp: number, padCash: number, capSeconds: number, bought: 'spin'|'pack'|false }? } }"),
+		-- M6-SEC (H1, M1): each spot also has nextCost (the server's upgrade price; the special's at max(B, highest zone beaten)) and
+		-- sell (the sale value: rebirth and passes, never the timed 2x Cash); carrySell? = the owner's carried boss's sale value.
+		State = ev("s2c", "{ plotId: number, ownerUserId: number, spotsCap: number, crateCount: number, spots: { [number]: { uid: string, creatureId: string, level: number, income: number, stamp: number, padCash: number, capSeconds: number, bought: 'spin'|'pack'|false, nextCost: number?, sell: number? }? }, carrySell: number? }"),
 		-- c2s. Carrying, the plot and spot are the player's, the spot is empty and unlocked, within Config.Base.PLACE_RANGE.
 		Place = ev("c2s", "{ spotIndex: number }"),
 		-- s2c to owner. The server collects when the owner's character is within Config.Base.COLLECT_RANGE of the cash pad.

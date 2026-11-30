@@ -814,6 +814,18 @@ local function schedulePoll(player: Player, after: number)
 	end)
 end
 
+-- M6-SEC L2 (TEAM CALL M6-SEC-4): after each yield of a poll, a player who left meanwhile (their PlayerRemoving cleanup has run)
+-- gets no entry written back: the poll drops what it holds (inboxPending, pollBusy are strong keys) and grants nothing. The leave
+-- test is Rewards._test.gone (player.Parent ~= Players; checks/Rewards c swaps it to simulate a leave mid-yield).
+local function pollGone(player: Player): boolean
+	if Rewards._test.gone(player) then
+		inboxPending[player] = nil
+		pollBusy[player] = nil
+		return true
+	end
+	return false
+end
+
 -- Takes at most one credit from the player's inbox and grants it (cap and gap applied). Returns credits granted (0/1).
 function Rewards.pollInbox(player: Player, where: string?): number
 	local p = Session.get(player)
@@ -836,6 +848,9 @@ function Rewards.pollInbox(player: Player, where: string?): number
 	local uid = (player :: any).UserId
 	pollBusy[player] = true
 	local okPeek, count = Referrals.peek(uid) -- yields
+	if pollGone(player) then
+		return 0 -- M6-SEC L2: left during the peek; nothing was taken
+	end
 	if okPeek and inboxPending[player] ~= count then
 		inboxPending[player] = count -- M6 N6: shown on the Invite card
 		queueState(player)
@@ -847,10 +862,15 @@ function Rewards.pollInbox(player: Player, where: string?): number
 	local okTake, taken, remaining = Referrals.take(uid, 1) -- yields
 	if not okTake or #taken == 0 then
 		pollBusy[player] = nil
+		pollGone(player) -- M6-SEC L2: drops inboxPending too if they left
+		return 0
+	end
+	local e = taken[1]
+	if pollGone(player) then
+		Referrals.restore(uid, e) -- M6-SEC L2: left during the take: the credit goes back for their next join (yields)
 		return 0
 	end
 	inboxPending[player] = remaining
-	local e = taken[1]
 	local cash = Rewards.cashFor(Rewards.incomePerSecond(player), I.INVITER_MINUTES, I.INVITER_MIN)
 	local refused = false
 	local ok = Session.get(player) ~= nil and Session.mutate(player, function(x: any)
@@ -870,6 +890,9 @@ function Rewards.pollInbox(player: Player, where: string?): number
 	end, claimToken())
 	if refused or not ok then
 		Referrals.restore(uid, e) -- not granted: the credit goes back (yields)
+		if pollGone(player) then
+			return 0 -- M6-SEC L2
+		end
 		inboxPending[player] = (inboxPending[player] or 0) + 1
 		pollBusy[player] = nil
 		return 0
@@ -928,6 +951,12 @@ Rewards._test = {
 	reportsSeen = reportsSeen, -- M5 G2: the check clears the real client's own cardShown first
 	reportCount = reportCount,
 	inviteSession = inviteSession,
+	-- M6-SEC L2: the poll's per-player state, and its leave test (a check swaps it; restored by the check)
+	inboxPending = inboxPending,
+	pollBusy = pollBusy,
+	gone = function(player: Player): boolean
+		return player.Parent ~= Players
+	end,
 }
 
 -- ---------------------------------------------------------------- start
