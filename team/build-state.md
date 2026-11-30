@@ -194,3 +194,8 @@ Next action: the manager's playtest with `team/handoff-m6.md`; then `/retro huss
 ## 2026-11-30 08:03, roofs attached, start-at-review-line switch, saved 08:01:41
 Workspace keeps `HFB_StartAtReviewLine = true` for the manager (do not clear it). Note: the World* checks leave `HFB_World*Log` attributes; clear them after a run.
 Running: Champ Roo level cap (scripter opus, M6-ORC-ROO); stud-style background hills (modeler opus), then my import + rebuild + look.
+
+## 2026-11-30 08:20, stud-style hills in, Champ Roo cap in, saved 08:18:03
+Hills: Hill_Step / Mound_Step replace Hill_Mound everywhere (see m6-hill-step.md). Champ Roo cap (M6-ORC-ROO, m6-champ-roo-cap.md): checks pass, panel not looked at on screen.
+Workspace keeps HFB_StartAtReviewLine = true. Rebuild order now: BuildHub, BuildPlots, BuildSky, BuildZone1-6, BuildHazards, SetStreamingModes, BuildBags, SeatOnHills.
+Next action: the manager's playtest (handoff-m6.md). Open looks: Champ Roo panel at the cap; hills in zones 1, 3-6; triangles in view not re-measured.

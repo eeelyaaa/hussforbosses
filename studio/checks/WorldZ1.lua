@@ -81,7 +81,7 @@ do
 	for k, v in pairs(okRec and rec or {}) do if byPiece[k] ~= v then table.insert(diff, ("%s %s/%s"):format(k, tostring(byPiece[k]), tostring(v))) end end
 	local blobs = (byPiece.Blob_A or 0) + (byPiece.Blob_B or 0)
 	local ok = #diff == 0 and blobs >= 25 and (byPiece.Flower_Heads or 0) >= 20 and (byPiece.Vine_Hang or 0) >= 10 and (byPiece.Bunting_Run or 0) == 14 and (byPiece.Tuft or 0) >= 15
-		and (byPiece.Hill_Mound or 0) >= 6 and (byPiece.Rock_B or 0) >= 3 and (byPiece.Rock_A or 0) >= 4 and byPiece.Critter_Bird == 4 and byPiece.Critter_Butterfly == 2 and byPiece.Critter_Fish == 1
+		and ((byPiece.Hill_Step or 0) + (byPiece.Mound_Step or 0)) >= 6 and (byPiece.Rock_B or 0) >= 3 and (byPiece.Rock_A or 0) >= 4 and byPiece.Critter_Bird == 4 and byPiece.Critter_Butterfly == 2 and byPiece.Critter_Fish == 1
 	local parts = {}
 	for k, v in pairs(byPiece) do table.insert(parts, k .. " " .. v) end
 	table.sort(parts)

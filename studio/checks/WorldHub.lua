@@ -104,10 +104,10 @@ do
 	local blobs = (hubP.Blob_A or 0) + (hubP.Blob_B or 0)
 	local wantBlobs = 12 + 16 + 6 + nTops // 2 + 2 -- trees, bushes, moss, cap trees, crowns
 	local ok = hubP.Rock_B == 6 and hubP.Rock_A == 11 and hubP.Tyre == 3 and hubP.Awning_Round == 8 and hubP.Bunting_Run == 38 and hubP.Tuft == 3 and hubP.Flower_Heads == 44
-		and hubP.Critter_Bird == 4 and hubP.Critter_Butterfly == 4 and hubP.Critter_Fish == 1 and hubP.Vine_Hang == nVines and hubP.Hill_Mound == nMounds and blobs == wantBlobs
+		and hubP.Critter_Bird == 4 and hubP.Critter_Butterfly == 4 and hubP.Critter_Fish == 1 and hubP.Vine_Hang == nVines and hubP.Mound_Step == nMounds and blobs == wantBlobs
 	check(("kit pieces placed per recipe: Rock_B %s/6, Rock_A %s/11, Tyre %s/3, Awning_Round %s/8, Bunting_Run %s/38, Tuft %s/3, Flower_Heads %s/44, birds %s/4, butterflies %s/4, fish %s/1, Vine_Hang %s/%d, Hill_Mound %s/%d, Blob_A+B %d/%d"):format(
 		tostring(hubP.Rock_B), tostring(hubP.Rock_A), tostring(hubP.Tyre), tostring(hubP.Awning_Round), tostring(hubP.Bunting_Run), tostring(hubP.Tuft), tostring(hubP.Flower_Heads),
-		tostring(hubP.Critter_Bird), tostring(hubP.Critter_Butterfly), tostring(hubP.Critter_Fish), tostring(hubP.Vine_Hang), nVines, tostring(hubP.Hill_Mound), nMounds, blobs, wantBlobs), ok)
+		tostring(hubP.Critter_Bird), tostring(hubP.Critter_Butterfly), tostring(hubP.Critter_Fish), tostring(hubP.Vine_Hang), nVines, tostring(hubP.Mound_Step), nMounds, blobs, wantBlobs), ok)
 	local pl = pieces(Plots)
 	local plk = (pl.Blob_A or 0) == 8 and (pl.Blob_B or 0) == 8 and pl.Tyre == 8 and pl.Awning_Round == 16 and pl.Flower_Heads == 8 and pl.Bunting_Run == 16 and pl.Critter_Bird == 8
 	local pfl = pieces(Fill:FindFirstChild("Planters") or Fill)

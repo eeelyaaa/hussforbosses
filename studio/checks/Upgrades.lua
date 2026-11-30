@@ -109,6 +109,90 @@ standAt(spot(3))
 Base.tryPlace(p, 3)
 L.check(ctx, "the level travels with the boss: picked up from 2, placed on 3, still level 1 with the same uid; upgradable there", at(3) and at(3).uid == uid2 and at(3).level == 1 and Upgrades.tryUpgrade(p, uid2) == nil and at(3).level == 2)
 
+-- TEAM CALL M6-ORC-ROO (Q-M6-SEC1 answered (c)): the day-7 special's level is capped by the highest zone EVER beaten (saved
+-- zonesBeaten): 3 / 6 / 10 / 13 / 16 / 20 for zones 1..6, none beaten = 3. The check keeps its own copy of the table, so it
+-- fails (not errors) on code without the cap. At the cap: refused 'specialCap', nothing changed; Base.State carries levelCap,
+-- capped, capZone. Over the cap: the level and income are kept, no upgrade until the cap passes it. Rebirth keeps zonesBeaten.
+do
+	local CAPS, NONE = { 3, 6, 10, 13, 16, 20 }, 3
+	local SP = Ids.SPECIAL
+	local Rebirth = require(SSS.Systems.Rebirth)
+	local UP = Config.Upgrades
+	local hasFn = type(UP.specialLevelCap) == "function"
+	local function lc(list) if not hasFn then return nil, nil end return UP.specialLevelCap(list) end
+	local pure = {}
+	for _, c in ipairs({ { nil, 3, 2 }, { {}, 3, 2 }, { { 1 }, 3, 2 }, { { 1, 2 }, 6, 3 }, { { 3 }, 10, 4 }, { { 1, 2, 3, 4 }, 13, 5 }, { { 5 }, 16, 6 }, { { 2, 6 }, 20, nil }, { { 9, "x", 0 }, 3, 2 } }) do
+		local a, z = lc(c[1])
+		if a ~= c[2] or z ~= c[3] then table.insert(pure, ("%s -> %s,%s want %s,%s"):format(L.s(c[1]), s(a), s(z), s(c[2]), s(c[3]))) end
+	end
+	L.check(ctx, "roo1 Config.Upgrades.specialLevelCap(zonesBeaten): 3/6/10/13/16/20 by the highest zone beaten, none = 3, and the zone that opens more (nil at 20)",
+		hasFn and #pure == 0, hasFn and table.concat(pure, "; ") or "no Config.Upgrades.specialLevelCap")
+	clearCarry()
+	L.hook(ctx, "GrantBoss", SP .. ",to=4")
+	task.wait(0.3)
+	local spb = at(4)
+	standAt(spot(4))
+	local function setLevel(n) Session.mutate(p, function(q) for _, b in ipairs(q.bosses) do if b.uid == spb.uid then b.level = n end end end); task.wait(0.05) end
+	local function setBeaten(list) Session.setZonesBeatenForTest(p, list); task.wait(0.15) end
+	local edges = {}
+	for h = 0, 6 do
+		local list = {}
+		for z = 1, h do table.insert(list, z) end
+		local cap = if h == 0 then NONE else CAPS[h]
+		local nextZ = if h <= 1 then 2 elseif h < 6 then h + 1 else nil
+		setBeaten(list)
+		setLevel(cap - 1)
+		setCash(1e13)
+		local below = Upgrades.tryUpgrade(p, spb.uid)
+		local lvB = at(4) and at(4).level
+		local c0 = prof().cash
+		local atCap = Upgrades.tryUpgrade(p, spb.uid)
+		local pay = Base.payload(plot).spots[4]
+		local wantR = if cap >= 20 then "cap" else "specialCap"
+		local ok = below == nil and lvB == cap and atCap == wantR and at(4).level == cap and prof().cash == c0
+			and pay and pay.levelCap == cap and pay.capped == (cap < 20) and pay.capZone == nextZ
+		if not ok then
+			table.insert(edges, ("h%d: L%d->%s(%s) then %s; cash d%s; state cap=%s capped=%s zone=%s"):format(h, cap - 1, s(lvB), tostring(below), tostring(atCap), s(c0 - prof().cash), s(pay and pay.levelCap), tostring(pay and pay.capped), s(pay and pay.capZone)))
+		end
+	end
+	L.check(ctx, "roo2 each cap edge (no zone, zones 1..6): cap-1 -> cap accepted; at the cap refused 'specialCap' (20: 'cap'), level and cash unchanged; Base.State levelCap / capped / capZone",
+		#edges == 0, table.concat(edges, " | "))
+	-- over the cap: level 15 with zones 1..2 beaten (cap 6) keeps its level and income, can't upgrade; zone 5 beaten (cap 16) opens one more
+	setBeaten({ 1, 2 })
+	setLevel(15)
+	local m = Income.mult(p, prof())
+	local rate15 = Income.rate(prof(), at(4), m)
+	local want15 = Income.perSecond(SP, 15, nil, Income.bestZone(prof())) * m
+	setCash(1e13)
+	local c1 = prof().cash
+	local rOver = Upgrades.tryUpgrade(p, spb.uid)
+	local payO = Base.payload(plot).spots[4]
+	L.check(ctx, "roo3 a special over its cap (L15, zones 1..2 = cap 6): keeps L15 and its L15 income; refused 'specialCap', nothing spent; State capped, capZone 3",
+		rOver == "specialCap" and at(4).level == 15 and prof().cash == c1 and near(rate15, want15, 1e-6) and payO and payO.level == 15 and payO.capped == true and payO.capZone == 3 and near(payO.income, rate15, 1e-6),
+		("r=%s L=%s rate=%s want=%s capped=%s zone=%s"):format(tostring(rOver), s(at(4).level), s(rate15), s(want15), tostring(payO and payO.capped), s(payO and payO.capZone)))
+	setBeaten({ 1, 2, 5 })
+	local rPass = Upgrades.tryUpgrade(p, spb.uid)
+	local rStop = Upgrades.tryUpgrade(p, spb.uid)
+	L.check(ctx, "roo4 zone 5 beaten (cap 16): the L15 special upgrades once to 16, then 'specialCap' again",
+		rPass == nil and rStop == "specialCap" and at(4).level == 16, ("%s %s L%s"):format(tostring(rPass), tostring(rStop), s(at(4).level)))
+	-- a plain boss carries no cap fields and is never refused 'specialCap'
+	local payP = Base.payload(plot).spots[3]
+	L.check(ctx, "roo5 a plain boss: no levelCap / capped / capZone in Base.State", payP and payP.levelCap == nil and payP.capped == nil and payP.capZone == nil)
+	-- rebirth keeps zonesBeaten, so the cap: Rebirth.op on a stand-in table (never the live profile)
+	local uidN = p.UserId
+	local function unl() local t = table.create(Config.Base.MAX_SPOTS, false); for i = 1, Config.Base.SPOTS_AT_START do t[i] = true end; return t end
+	local t = { power = 1e6, cash = 50, boughtCash = 0, strengthLevel = 5, speedLevel = 5, rebirths = 0, zonesBeaten = { 1, 2, 3 },
+		bosses = { { uid = "r-1", creatureId = "z3_t2", level = 4, spot = 1, padCash = 0, padStamp = 1 }, { uid = "r-2", creatureId = SP, level = 12, spot = 2, padCash = 0, padStamp = 1 } }, crate = {} }
+	local okR = pcall(Rebirth.op, t, uidN, 500, unl)
+	local kept = nil
+	for _, b in ipairs(t.bosses) do if b.creatureId == SP then kept = b end end
+	local capAfter = lc(t.zonesBeaten)
+	L.check(ctx, "roo6 rebirth: zonesBeaten is KEPT (not RESET), the op leaves it {1,2,3}; the special keeps L12 over its cap 10",
+		okR and table.find(Config.Rebirth.KEPT, "zonesBeaten") ~= nil and table.find(Config.Rebirth.RESET, "zonesBeaten") == nil and table.concat(t.zonesBeaten, ",") == "1,2,3"
+			and kept ~= nil and kept.level == 12 and capAfter == 10, ("ok=%s zb=%s kept=%s cap=%s"):format(tostring(okR), table.concat(t.zonesBeaten, ","), s(kept and kept.level), s(capAfter)))
+	setBeaten({})
+end
+
 clearCarry()
 L.hook(ctx, "Wipe", true)
 task.wait(0.3)

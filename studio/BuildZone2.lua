@@ -314,7 +314,7 @@ do
 	for i, e in ipairs({ { "R", 88 }, { "L", 86 }, { "L", 121 } }) do
 		local c = ctx(e[1], e[2], 0, false)
 		local depth = (e[2] == 121) and 3 or 5 -- the one in front of the arch's wall stays behind the arch (d 0..3)
-		cmesh(c, Ex, "Dune" .. i, "Hill_Mound", 0, depth / 2, 0, depth, 2.5, 14, 0, Dz.dune, { dz = 0 })
+		cmesh(c, Ex, "Dune" .. i, "Mound_Step", 0, depth / 2, 0, depth, 2.5, 14, 0, Dz.dune, { dz = 0 })
 	end
 end
 
@@ -389,7 +389,7 @@ do
 							local zm = z + 16 + 2
 							if zm + 6 <= g + 190 and not (sd.hasBay and zm - g + 6 > 93 and zm - g - 6 < 137) then
 								nM += 1
-								F.mesh(Tp, ("Mound%d"):format(nM), "Hill_Mound", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
+								F.mesh(Tp, ("Mound%d"):format(nM), "Mound_Step", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
 							end
 						end
 					end
@@ -443,7 +443,7 @@ do
 				local bx0, bx1 = MX0, MX1
 				if sk == "R" then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 				local cx, cz = (bx0 + bx1) / 2, g + m[1] + m[2] / 2
-				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Mound", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
+				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Step", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
 				if mi == 2 then
 					F.mesh(Mo, ("Hill%d%s_Cactus"):format(mi, sk), "Cactus", cx, m[3] - 0.7, cz, 15, 27, 9, 90, Dz.cactus, ZN, {}) -- static (behind the wall; the tagged-mover cap)
 				end

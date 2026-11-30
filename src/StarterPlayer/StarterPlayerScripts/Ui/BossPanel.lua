@@ -1,6 +1,6 @@
 --!nonstrict
 -- Ui/BossPanel: the placed boss's panel (brief system 9; ui-kit/phone-boss-panel.png), plain function version (M2-13).
---   BossPanel.open(info)   info = { uid, creatureId, level, income (cash/s now), spot (spotIndex), nextCost? }
+--   BossPanel.open(info)   info = { uid, creatureId, level, income (cash/s now), spot (spotIndex), nextCost?, sell?, levelCap?, capped?, capZone? }
 --                          (whoever handles "Interact" at a placed boss calls it, M2-12; the data is one spot of Base.State)
 --   BossPanel.close()      BossPanel.isOpen()
 -- The server decides the price, the payment and the level: the buttons only send Boss.Upgrade { uid } and Base.PickUp { spotIndex }.
@@ -45,6 +45,18 @@ local function baseIncome(i): number
 	return i.income / (1 + cfg("INCOME_STEP", 0.25) * (i.level - 1))
 end
 
+-- the own plot's BestZone (display only; 1 when there is no own plot or no LocalPlayer, as in the edit-mode screen checks)
+local function ownBestZone(): number
+	local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
+	if not (okB and type(BaseCtl) == "table" and BaseCtl.bestZoneOf and BaseCtl.ownPlotId) then
+		return 1
+	end
+	local ok, bz = pcall(function()
+		return BaseCtl.bestZoneOf(BaseCtl.ownPlotId())
+	end)
+	return if ok and typeof(bz) == "number" then bz else 1
+end
+
 local function nextCostOf(i): number?
 	if i.level >= cfg("MAX_LEVEL", 20) then
 		return nil
@@ -57,12 +69,17 @@ local function nextCostOf(i): number?
 	if Ids.isSpecial(i.creatureId) then
 		local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
 		local okS, ShopCtl = pcall(require, script.Parent.Parent.Controllers.Shop)
-		local bz = if okB and type(BaseCtl) == "table" and BaseCtl.bestZoneOf then BaseCtl.bestZoneOf(BaseCtl.ownPlotId()) else 1
+		local bz = ownBestZone()
 		local beaten = if okS and type(ShopCtl) == "table" and ShopCtl.zonesBeaten then ShopCtl.zonesBeaten() else {}
 		local base = okB and type(BaseCtl) == "table" and BaseCtl.baseIncomeAt and BaseCtl.baseIncomeAt(i.creatureId, Config.Upgrades.specialPriceZone(bz, beaten))
 		return if typeof(base) == "number" then Config.Upgrades.COST(base, i.level) else nil
 	end
 	return math.floor(cfg("COST_MULT", 30) * baseIncome(i) * cfg("COST_GROWTH", 1.3) ^ (i.level - 1) + 0.5)
+end
+
+-- TEAM CALL M6-ORC-ROO: at the special's level cap (Base.State's levelCap, compared with the level the panel shows)
+local function isCapped(i): boolean
+	return typeof(i.levelCap) == "number" and i.level >= i.levelCap and i.level < cfg("MAX_LEVEL", 20)
 end
 
 local function perSecond(v: number): string
@@ -118,8 +135,7 @@ local function build(body: Frame)
 	local zoneText = string.upper(Hud.fill(N.ui.boss.zone, { n = zone or "", name = N.zones[zone or 1] or "" }))
 	if Ids.isSpecial(info.creatureId) then
 		-- M6-G1 (the grows reader, D7-1 / UI-1): the special has no zone of its own; its line says what it earns like (the own plot's BestZone)
-		local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
-		local bz = if okB and type(BaseCtl) == "table" and BaseCtl.bestZoneOf then BaseCtl.bestZoneOf(BaseCtl.ownPlotId()) else 1
+		local bz = ownBestZone()
 		local d7 = N.m6 and N.m6.day7
 		if d7 and d7.growsShort then
 			zoneText = string.upper(Hud.fill(d7.growsShort, { zone = bz }))
@@ -183,13 +199,34 @@ local function build(body: Frame)
 	-- upgrade
 	local cost = nextCostOf(info)
 	local text = if cost then (N.ui.boss.upgrade .. "  " .. N.ui.cashPrefix .. Counters.short(cost)) else N.ui.boss.maxLevel
+	-- TEAM CALL M6-ORC-ROO: the day-7 special's level cap (Base.State levelCap / capped / capZone, the server's; never worked out here).
+	-- At the cap the button keeps the kit's disabled look with no price, and the line under it says which zone opens more levels;
+	-- under the cap the line says "Level a / cap"; at the top level (20) it is any maxed boss (no line).
+	local capText = nil
+	if Ids.isSpecial(info.creatureId) and typeof(info.levelCap) == "number" and not maxed then
+		if isCapped(info) then
+			cost = nil
+			text = N.ui.boss.upgrade
+			local zn = typeof(info.capZone) == "number" and N.zones[info.capZone] or nil
+			capText = if zn and N.ui.boss.capLine then Hud.fill(N.ui.boss.capLine, { zone = zn }) else N.ui.reasons.specialCap
+		elseif N.ui.boss.capLevel then
+			capText = Hud.fill(N.ui.boss.capLevel, { a = info.level, b = info.levelCap })
+		end
+	end
+	local capH = if capText then 24 else 0
 	local up = Kit.Button(right, { name = "Upgrade", text = text, fill = C.cashGreen, textSize = TY.button, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, 134) })
 	up.root.ZIndex = 3
 	up.setEnabled(cost ~= nil and cash >= cost)
+	BossPanel._capLine = nil
+	if capText then
+		local cl = Kit.Text(right, { name = "CapLine", text = capText, size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(0, 134 + th + 2), sizeU = UDim2.new(1, 0, 0, 20) })
+		cl.ZIndex = 4
+		BossPanel._capLine = cl
+	end
 	up.onActivated(function()
 		send("Boss", "Upgrade", { uid = info.uid })
 	end)
-	local pick = Kit.Button(right, { name = "PickUp", text = N.ui.boss.pickUp, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(170, th), position = UDim2.fromOffset(0, 134 + th + 12) })
+	local pick = Kit.Button(right, { name = "PickUp", text = N.ui.boss.pickUp, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(170, th), position = UDim2.fromOffset(0, 134 + th + 12 + capH) })
 	pick.root.ZIndex = 3
 	pick.onActivated(function()
 		send("Base", "PickUp", { spotIndex = info.spot })
@@ -210,7 +247,7 @@ local function build(body: Frame)
 		local amount = if typeof(info.sell) == "number" then info.sell elseif okC then Confirm.estimate(info.income) else info.income * 20
 		local sellText = Hud.fill(N.ui.boss.sell or N.ui.confirm.sell, { amount = Counters.short(amount) })
 		local sx = 170 + 12
-		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + 12) })
+		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + 12 + capH) })
 		sell.root.ZIndex = 3
 		-- the game designer's confirm rule (requirements/m6-design.md section 4): an ordinary boss = two taps (SELL turns into
 		-- "SELL FOR $X?" for Config.Base.SELL_CONFIRM_S); a precious one (info.precious: bought, Titan, the special, level 5+, the
@@ -302,7 +339,7 @@ local function build(body: Frame)
 			end)
 		end)
 	end
-	return math.max(2 * th + 96, 134 + 2 * th + 12) + 4, up.face
+	return math.max(2 * th + 96, 134 + 2 * th + 12 + capH) + 4, up.face
 end
 
 local function open()
@@ -373,6 +410,9 @@ function BossPanel.onBaseState(p)
 			-- carries the timed 2x Cash and, for the special, B alone)
 			info.nextCost = if typeof(s.nextCost) == "number" then s.nextCost else nil
 			info.sell = if typeof(s.sell) == "number" then s.sell else nil
+			info.levelCap = if typeof(s.levelCap) == "number" then s.levelCap else nil -- M6-ORC-ROO: the special's cap, the server's
+			info.capped = s.capped == true
+			info.capZone = if typeof(s.capZone) == "number" then s.capZone else nil
 			if modal and modal.isOpen() then
 				modal.refresh()
 			end

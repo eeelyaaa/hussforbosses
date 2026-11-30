@@ -96,7 +96,7 @@ do
 	local okRec, rec = pcall(function() return HttpService:JSONDecode(R:GetAttribute("M6KitJson") or "{}") end)
 	local diff = {}
 	for k, v in pairs(okRec and rec or {}) do if byPiece[k] ~= v then table.insert(diff, ("%s %s/%s"):format(k, tostring(byPiece[k]), tostring(v))) end end
-	local ok = #diff == 0 and byPiece.Dead_Tree >= 12 and byPiece.Arch == 5 and (byPiece.Blob_B or 0) == 6 and byPiece.Vine_Hang >= 4 and byPiece.Bunting_Run == 14 and (byPiece.Hill_Mound or 0) >= 8
+	local ok = #diff == 0 and byPiece.Dead_Tree >= 12 and byPiece.Arch == 5 and (byPiece.Blob_B or 0) == 6 and byPiece.Vine_Hang >= 4 and byPiece.Bunting_Run == 14 and ((byPiece.Hill_Step or 0) + (byPiece.Mound_Step or 0)) >= 8
 		and (byPiece.Tuft or 0) >= 30 and (byPiece.Rock_A or 0) >= 8 and (byPiece.Rock_B or 0) >= 8 and byPiece.Critter_Bird == 2 and byPiece.Critter_Butterfly == 2
 		and byPiece.Cone_Tier == nil and byPiece.Crystal == nil and byPiece.Frond_Fan == nil and byPiece.Trunk_Curve == nil and byPiece.Awning_Round == nil and byPiece.Cactus == nil
 	local parts = {}

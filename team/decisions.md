@@ -1711,3 +1711,30 @@ Q-M6-SEC1 answered: option (c), Champ Roo's level is capped by the highest zone 
 empties the core loop; priced at zone 6 always, the weekly reward is useless to a new player. Capped, the reward is useful on day 7 and every zone beaten
 opens more levels on it: something to look to. Price rule unchanged (M6-SEC-1). zonesBeaten survives rebirth, so the cap does too. A Champ Roo already over
 its cap keeps its level and cannot be upgraded until the cap passes it. Reverse: remove the cap table.
+
+- 2026-11-30 TEAM CALL M6-HS-1 (modeler-3d, the manager's "remodel the hills in backgrounds to be stud style"): two new kit pieces from `tools/blender/kit_m6d.py`, Hill_Mound left in the kit untouched. **Hill_Step** (298 tris, box 36 x 36 x 30) for every tall hill (band 1, band 2, the lane's end, zone mountains): 5 rectilinear tiers on a 12 x 10 grid with 2-3-cell notches and offsets (some sides sheer for two tiers), flat top tier of 33% x 40% of the footprint over the centre at exactly the box top. **Mound_Step** (106 tris, box 12 x 3.5 x 6) for the wall-top mounds and zone 2 dunes, because 5 tiers in 2.5-3.5 studs of height would be sub-stud slivers. Flat (hard-edged) shading; same fit, pivot, axes, FBX settings and `Kit_White` material as kit_b/c. Evidence `verification/m6-hill-step.md`.
+- 2026-11-30 TEAM CALL M6-HS-2 (modeler-3d): the stud read is geometry: 16 square open-bottom studs (10 tris each) on the lower ledges, none on the top tier (props stand on a flat face; the box top stays the surface). Why not a texture: kit meshes have no UVs, F.mesh applies `StudLook {smooth = true}` to every kit mesh, legacy Studs surfaces never draw on MeshParts (`m3-10-stud-diagnosis.md`), and the `Stud` MaterialVariant on a no-UV mesh stretched 1x-3x per axis is unmeasured; square, because the style guide's stud is a square with sharp corners. Said plainly: at 150-300 studs the studs are a few pixels and the stud read is the stepped silhouette; from below they can read as crenellations (on-screen check listed). Departs, for the hills only, from the style guide line that lists hills with the smooth round kit pieces (`pack/style-guide.md`, "Things that grow, flow or hang") (the manager's words, 2026-11-30). Applied: playbook modeler-3d 'Build models with scripts and run Blender headless'.
+
+### TEAM CALL M6-ROO-1..7 (scripter-m6roo, opus, 2026-11-30): building M6-ORC-ROO, Champ Roo's level cap
+- **M6-ROO-1 (the rule's one home).** `Config.Upgrades.SPECIAL_LEVEL_CAP = {3, 6, 10, 13, 16, 20}`, `SPECIAL_LEVEL_CAP_NONE = 3`, and
+  `Config.Upgrades.specialLevelCap(zonesBeaten) -> cap, capZone`. capZone is the first zone above the highest beaten whose cap is higher
+  (nil at 20), so with nothing beaten it is zone 2, not zone 1 (zone 1 alone keeps the cap at 3). Read by `Systems/Upgrades`, `Base.State`
+  and nothing else; the panel shows what `Base.State` sends.
+- **M6-ROO-2 (the refusal).** `Upgrades.tryUpgrade` answers `'specialCap'` (new reason on the existing `Boss.Result`, no new remote) when the
+  special's level is at or above its cap and below 20; after the existing state, ownership and range refusals, before the price. At 20 it
+  answers `'cap'` like any boss. Nothing is spent or changed. Over the cap the level and income stay (no migration, no clamp).
+- **M6-ROO-3 (the state).** `Base.State`'s spot for a special adds `levelCap`, `capped` (level >= cap and < 20) and `capZone`; plain bosses carry
+  none of them. `Base` already re-sends on a `zonesBeaten` change (M6-SEC-1), so a first win in a new zone lifts the cap on screen at once.
+- **M6-ROO-4 (the panel layout).** At the cap the UPGRADE button keeps the kit's disabled look and drops its price; a small line under it reads
+  `Names.ui.boss.capLine` "Beat {zone} to unlock more levels" with the next zone's name. Under the cap the same line reads `capLevel`
+  "Level {a} / {b}". The line is 20 px in a 24 px row, so the special's panel is 24 design px taller when it shows (PICK UP / SELL move down);
+  at 20 there is no line (MAX LEVEL as any boss). Applied: `quality-bar.md` (a "can't do that yet" says why), the kit's disabled state.
+- **M6-ROO-5 (wording).** The brief's words are kept: "Beat <zone> to unlock more levels". A zone counts as beaten on the first boss beaten
+  in it (`Zones.markBeaten`), so it means "beat a boss in <zone>". The refusal toast has no zone in it: `Names.ui.reasons.specialCap`
+  "Beat a new zone to unlock more levels." Both skins carry the three keys (stub: the key names).
+- **M6-ROO-6 (edit-mode read).** `Ui/BossPanel` reads the own plot's BestZone through one pcall'd helper (1 when there is no LocalPlayer, as in
+  the edit-mode screen checks). Display only; the server's numbers are unchanged.
+- **M6-ROO-7 (checks).** During the play checks `HFB_StartAtReviewLine` was removed (nil), not set false: the checks' "every HFB_ attribute
+  cleared" row counts a `false` attribute as left armed (seen once on the first run). Set back to `true` at the end.
+Reverse the whole cap: remove `SPECIAL_LEVEL_CAP`, `SPECIAL_LEVEL_CAP_NONE` and `specialLevelCap` from `Config.Upgrades` and the three blocks
+that read it (`Systems/Upgrades`, `Systems/Base`, `Ui/BossPanel`); the Names keys can stay. Evidence: `verification/m6-champ-roo-cap.md`.

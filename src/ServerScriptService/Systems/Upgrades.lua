@@ -47,7 +47,7 @@ local function answer(player: Player, uid: string, reason: string?, level: numbe
 	return reason
 end
 
--- Returns nil on success or the refusal reason ('state'|'notYours'|'range'|'cap'|'cash').
+-- Returns nil on success or the refusal reason ('state'|'notYours'|'range'|'specialCap'|'cap'|'cash').
 function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	if not Net.isShortString(uid, 40) then
 		Upgrades.stats.refused.bad = (Upgrades.stats.refused.bad or 0) + 1
@@ -81,6 +81,14 @@ function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	local d = r.Position - part.Position
 	if Vector3.new(d.X, 0, d.Z).Magnitude > Config.Base.PLACE_RANGE or math.abs(d.Y) > Config.Base.PLACE_HEIGHT then
 		return answer(player, uid, "range", boss.level)
+	end
+	-- TEAM CALL M6-ORC-ROO: the special's level is capped by the highest zone ever beaten (Config.Upgrades.specialLevelCap);
+	-- at or above that cap (and below the top level, which answers 'cap' as for any boss) it answers 'specialCap', nothing changes
+	if Ids.isSpecial(boss.creatureId) and boss.level < Config.Upgrades.LEVEL_CAP then
+		local lcap = Config.Upgrades.specialLevelCap(p.zonesBeaten)
+		if boss.level >= lcap then
+			return answer(player, uid, "specialCap", boss.level)
+		end
 	end
 	local bz = Income.upgradeZone(p) -- M6-D7-1; M6-SEC H1: the special is priced at max(B, highest zone beaten), never a lowered B
 	local cost = Upgrades.cost(boss.creatureId, boss.level, bz)

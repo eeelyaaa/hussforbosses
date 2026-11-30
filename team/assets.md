@@ -611,3 +611,9 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 | Mesh x6 + 3 | `z6_t3_atlas.fbx`, `z6_t3_neon.fbx` Comet Hound | Body 90373738305154, FistL 82848635730400, FistR 79473566143390, Head 122411776177789, TailA 84369527089149, TailB 123278424470198; Body_Neon 118995305252377, TailA_Neon 130522502068881, TailB_Neon 75563066164577 | `creatures.z6_t3.groups`, `.neon` |
 | Mesh x5 + 1 | `z6_t4_atlas.fbx`, `z6_t4_neon.fbx` Nebula Ray | Body 107295347089218, FistL 77531104099266, FistR 79389359748527, Head 71351416741660, Upper 102671441682063; Upper_Neon 96956470572582 | `creatures.z6_t4.groups`, `.neon` |
 | Mesh x7 + 2 | `z6_t5_atlas.fbx`, `z6_t5_neon.fbx` Void Mantis | Body 103136247501881, FistL 106233632191834, FistR 78037307601170, Head 114179974934949, LegL 106695423247951, LegR 84507923080879, Sig 91151113761354; Body_Neon 111975625689850, Head_Neon 117984139129743 | `creatures.z6_t5.groups`, `.neon` |
+
+## M6 kit_d (stud-style hills, 2026-11-30; group-owned, checked by GetProductInfo)
+| Id | What | Used by |
+|---|---|---|
+| 82023321772806 | Hill_Step | Skins/brickbrawl/Dressing.lua:51 |
+| 97645888841773 | Mound_Step | Skins/brickbrawl/Dressing.lua:51 |

@@ -53,7 +53,8 @@ Quality passes: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's playtest. Pa
 | PERF-H, PERF-F | Performance | DONE with two failing budgets (above) |
 | M6-AUD | `/audit` (closes M5 H31) | DONE (1 P0, 9 P1, 12 P2); P0 and A2-A4 fixed; A5 by PERF; A6 partly; A7-A10, B1-B11 not recorded as done | `audits/m6-audit.md` |
 | M6-SEC | Security review of M6 server paths | DONE (0 C, 1 H, 1 M, 4 L) | `audits/m6-security.md` |
-| M6-SEC-FIX | H1, M1, L1, L2 fixed with before/after rows (scripter-m6sec, 2026-11-30); L3, L4 left as recorded. Open: the early-upgrade question (manager-todo Q-M6-SEC1); the panel and carried-sale numbers on screen UNVERIFIED | DONE | `audits/m6-security.md` "Fixed" |
+| M6-SEC-FIX | H1, M1, L1, L2 fixed with before/after rows (scripter-m6sec, 2026-11-30); L3, L4 left as recorded. The early-upgrade question is answered (Q-M6-SEC1: (c), built as M6-ROO below); the panel and carried-sale numbers on screen UNVERIFIED | DONE | `audits/m6-security.md` "Fixed" |
+| M6-ROO | Champ Roo's level capped by the highest zone ever beaten (TEAM CALL M6-ORC-ROO, M6-ROO-1..7; scripter-m6roo, 2026-11-30): server refusal `specialCap`, Base.State levelCap / capped / capZone, the panel's cap line. Rows before/after: Upgrades/a 18/6 -> 24/0, ScreensA 3002/35 -> 3082/0. Panel on screen UNVERIFIED (orchestrator list in the record) | DONE | `verification/m6-champ-roo-cap.md` |
 | M6-FR-M6 | Friction, device half | TODO | `audits/m6-fr-devices.md` |
 | M6-FL-M6 | Friction, flow half | TODO | `audits/m6-friction.md` |
 | M6-FE-M6 | Feel review and listen list | TODO | `verification/m6-fe-review.md` |

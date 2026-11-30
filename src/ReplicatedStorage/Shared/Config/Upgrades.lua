@@ -34,4 +34,34 @@ function Upgrades.specialPriceZone(bestZone: number?, zonesBeaten: { any }?): nu
 	return math.clamp(z, 1, 6)
 end
 
+-- TEAM CALL M6-ORC-ROO (Q-M6-SEC1 answered (c)): the day-7 special's level is capped by the highest zone the player has EVER
+-- beaten (the saved zonesBeaten, which survives rebirth): SPECIAL_LEVEL_CAP[zone]; no zone beaten = SPECIAL_LEVEL_CAP_NONE.
+-- A special already above its cap keeps its level and income; it only can't be upgraded until the cap passes it.
+-- Reverse: remove these two values and specialLevelCap (Systems/Upgrades, Base.State and Ui/BossPanel then see no cap).
+Upgrades.SPECIAL_LEVEL_CAP = { 3, 6, 10, 13, 16, 20 }
+Upgrades.SPECIAL_LEVEL_CAP_NONE = 3
+
+-- The special's level cap for a saved zonesBeaten list, and the zone whose first win opens more levels (nil when nothing
+-- beyond can raise it). The one rule for the server's refusal (Systems/Upgrades), the state it sends (Base.State levelCap /
+-- capped / capZone) and the panel. Pure; bad entries are ignored like specialPriceZone.
+function Upgrades.specialLevelCap(zonesBeaten: { any }?): (number, number?)
+	local caps = Upgrades.SPECIAL_LEVEL_CAP
+	local high = 0
+	if type(zonesBeaten) == "table" then
+		for _, v in ipairs(zonesBeaten) do
+			if typeof(v) == "number" and v == v and v >= 1 and v <= #caps and v > high then
+				high = math.floor(v)
+			end
+		end
+	end
+	local cap = if high >= 1 then caps[high] else Upgrades.SPECIAL_LEVEL_CAP_NONE
+	cap = math.min(cap, Upgrades.LEVEL_CAP)
+	for z = high + 1, #caps do
+		if math.min(caps[z], Upgrades.LEVEL_CAP) > cap then
+			return cap, z
+		end
+	end
+	return cap, nil
+end
+
 return Upgrades

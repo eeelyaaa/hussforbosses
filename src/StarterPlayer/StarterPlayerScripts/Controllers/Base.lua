@@ -598,7 +598,8 @@ local function openBossPanel(plotId, i: number)
 			end
 			precious = others == 0 or top
 		end
-		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost, sell = d.sell, bought = d.bought, variant = d.variant, precious = precious })
+		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost, sell = d.sell, bought = d.bought, variant = d.variant, precious = precious,
+			levelCap = d.levelCap, capped = d.capped, capZone = d.capZone }) -- M6-ORC-ROO: the special's level cap, from Base.State
 	end
 end
 

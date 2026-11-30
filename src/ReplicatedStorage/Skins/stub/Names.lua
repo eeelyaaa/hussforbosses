@@ -65,6 +65,8 @@ return {
 			maxLevel = "maxLevel",
 			sell = "sell",
 			sellAsk = "sellAsk",
+			capLine = "capLine",
+			capLevel = "capLevel",
 		},
 		fun = byKey({ "lv", "newBoss", "multFmt", "rebirthRibbon", "youGot", "rebirthSub", "gotIt", "thanks", "rebirthPower", "rebirthSpot", "rebirthCash", "rebirthNeed", "bannerStart", "bannerCash", "perHuss", "bagBar" }), -- M5 UF-2 (applied at G3)
 		upgrades = {
@@ -236,6 +238,7 @@ return {
 			unknown = "unknown",
 			cash = "cash",
 			cap = "cap",
+			specialCap = "specialCap",
 			range = "range",
 			notYours = "notYours",
 			place = "place",

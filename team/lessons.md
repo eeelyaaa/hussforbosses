@@ -443,3 +443,6 @@ instruction that got in the way. Suggestions for the whole team go to ro-team `v
 - 2026-11-30 scripter-m6sec: `HFB_SaveOff = true` left set in EDIT mode makes `checks/SaveFix` fail 8 rows (its stand-ins load "temp"). Set SaveOff just before play calls and clear it before edit checks that use the stand-in store.
 - 2026-11-30 scripter-m6sec: a code review of a `studio/` runtime script reads the file, but the place holds what the installer made of it (BuildReviewLine drops line 1). Check the installed Source before fixing; L1's "marker before purge" was not in the place.
 - 2026-11-30 scripter-m6sec: the Studio MCP's run_code fails ("invalid value (boolean) ... concat") when print gets a boolean argument; format to one string first.
+
+- 2026-11-30 scripter-m6roo: a manager switch set to `false` (HFB_StartAtReviewLine) still trips every check's "every HFB_ attribute cleared" row; remove it (nil) for the play checks and set it back to true after.
+- 2026-11-30 scripter-m6roo: the edit-mode screen checks have no LocalPlayer; a panel that reads the own plot (Controllers/Base.ownPlotId) must pcall it or the special's panel cannot be checked there.

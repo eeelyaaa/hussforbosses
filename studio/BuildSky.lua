@@ -65,7 +65,7 @@ local function main()
 	local nh = 0
 	local function hill(cx, cz, h, alongZ)
 		nh += 1
-		F.mesh(B1, "Hill" .. nh, "Hill_Mound", cx, -1, cz, alongZ and 28 or 36, h + 1, alongZ and 36 or 28, 0, (nh % 2 == 1) and "z.capA" or "z.capB", 1, {})
+		F.mesh(B1, "Hill" .. nh, "Hill_Step", cx, -1, cz, alongZ and 28 or 36, h + 1, alongZ and 36 or 28, 0, (nh % 2 == 1) and "z.capA" or "z.capB", 1, {})
 	end
 	local nt = 0
 	local function tree(cx, cz, y0)
@@ -111,7 +111,7 @@ local function main()
 	local n2 = 0
 	local function hill2(parent, X, Z, yaw)
 		n2 += 1
-		F.mesh(parent, "Mid" .. n2, "Hill_Mound", X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, {})
+		F.mesh(parent, "Mid" .. n2, "Hill_Step", X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, {})
 	end
 	for _, x in ipairs({ 20, 150, 290, 400 }) do hill2(B2, x, -110, 0) end
 	for _, z in ipairs({ 60, 180 }) do hill2(B2, -120, z, 90) end

@@ -677,7 +677,7 @@ do
 				if a >= c0 + 1 and a + 4 <= c1 - 1 and nMound < 10 then
 					nMound += 1
 					local cxw, czw = (axis == "x") and (a + 2) or f, (axis == "x") and f or (a + 2)
-					F.mesh(Mo, "Mound" .. nMound, "Hill_Mound", cxw, 36.5, czw, 12, 3.5, 6, (axis == "x") and 0 or 90, "z.capA", 1, {})
+					F.mesh(Mo, "Mound" .. nMound, "Mound_Step", cxw, 36.5, czw, 12, 3.5, 6, (axis == "x") and 0 or 90, "z.capA", 1, {})
 				end
 			end
 		end

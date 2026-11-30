@@ -15,7 +15,8 @@
 -- s2c: Base.State (all players) { plotId, ownerUserId, spotsCap, crateCount, rebirthSpots, extraSpots, unlocked,
 --        spots, carrySell? } where spots and unlocked are DENSE arrays 1..17 (TEAM CALL M1-11g); an empty spot is `false`, a
 --        filled one { uid, creatureId, level, income, stamp, padCash, capSeconds, bought, carried, nextCost, sell }
---        (M6-SEC: nextCost prices the special at Income.upgradeZone; sell and carrySell = Base.sellValue, no timed boosts);
+--        (M6-SEC: nextCost prices the special at Income.upgradeZone; sell and carrySell = Base.sellValue, no timed boosts;
+--        M6-ORC-ROO: the special's spot adds levelCap, capped, capZone from Config.Upgrades.specialLevelCap(zonesBeaten));
 --      Base.Crate (owner) { items }; Base.Result (caller); Profile.Notice spotsFull / spotsFullOffer.
 -- Hook GrantBoss (state, Studio): '<creatureId>[,to=head|crate|<spot>][,level=n][,uid=..][,bought=..,buyer=..]'.
 local Players = game:GetService("Players")
@@ -199,6 +200,14 @@ function Base.payload(plot: Model): any
 					nextCost = Config.Upgrades.COST(base, b.level),
 					sell = Base.sellValue(owner, p, b.creatureId, b.level, b.variant), -- M6-SEC M1: the panel's SELL shows this
 				}
+				if Ids.isSpecial(b.creatureId) then
+					-- TEAM CALL M6-ORC-ROO: the special's level cap by the highest zone ever beaten, sent so the panel never works it out
+					local lcap, capZone = Config.Upgrades.specialLevelCap(p.zonesBeaten)
+					local spotT = spots[b.spot] :: any
+					spotT.levelCap = lcap
+					spotT.capped = b.level >= lcap and b.level < Config.Upgrades.LEVEL_CAP
+					spotT.capZone = capZone
+				end
 			end
 		end
 	end

@@ -554,7 +554,7 @@ FK.NEON_CAP = 40
 -- ---------------------------------------------------------------------------------------------------- the kit
 -- triangles of one piece as modelled (KIT-1b report, verification/m6-kit1b-meshes.md): the budgets are read against these, not the spec's caps
 FK.KIT_TRIS = { Blob_A = 294, Blob_B = 294, Cone_Tier = 540, Frond_Fan = 608, Trunk_Curve = 392, Tuft = 128, Flower_Heads = 290, Cactus = 519, Dead_Tree = 519,
-	Vine_Hang = 522, Rock_A = 130, Rock_B = 190, Crystal = 90, Hill_Mound = 519, Mountain_Flat = 574, Arch = 256, Bunting_Run = 218, Rope_Swag = 400,
+	Vine_Hang = 522, Rock_A = 130, Rock_B = 190, Crystal = 90, Hill_Mound = 519, Hill_Step = 298, Mound_Step = 106, Mountain_Flat = 574, Arch = 256, Bunting_Run = 218, Rope_Swag = 400,
 	Cloth_Banner = 108, Awning_Round = 840, Tyre = 224, Boat = 240, Skull_Panel = 136, Critter_Bird = 186, Critter_Butterfly = 134, Critter_Crab = 356, Critter_Fish = 148 }
 function FK.new(o)
 	local K, P, C, fill, StudLook, CS = o.K, o.P, o.C, o.fill, o.StudLook, o.CollectionService

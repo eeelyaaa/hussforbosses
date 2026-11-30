@@ -389,7 +389,7 @@ do
 							local zm = z + 16 + 2
 							if zm + 6 <= g + 190 and not (sd.hasBay and zm - g + 6 > 93 and zm - g - 6 < 137) then
 								nM += 1
-								F.mesh(Tp, ("Mound%d"):format(nM), "Hill_Mound", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
+								F.mesh(Tp, ("Mound%d"):format(nM), "Mound_Step", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
 							end
 						end
 					end
@@ -451,7 +451,7 @@ do
 				local bx0, bx1 = MX0, MX1
 				if sk == "R" then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 				local cx, cz = (bx0 + bx1) / 2, g + m[1] + m[2] / 2
-				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Mound", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
+				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Step", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
 				if mi == 2 then
 					F.mesh(Mo, ("Hill%d%s_Trunk"):format(mi, sk), "Trunk_Curve", cx, m[3] - 0.7, cz, 6, 24, 10.5, 0, Dz.palm, ZN, {})
 					F.mesh(Mo, ("Hill%d%s_Frond"):format(mi, sk), "Frond_Fan", cx, m[3] + 22.9, cz + 2.625, 30, 9, 30, 0, Dz.frond, ZN, { double = true }) -- static (behind the wall; the tagged-mover cap)

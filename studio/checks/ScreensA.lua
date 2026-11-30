@@ -278,6 +278,58 @@ else
 				NetM.get = realGet
 				Confirm.close()
 				BossPanel.close()
+				-- TEAM CALL M6-ORC-ROO: the day-7 special's level cap, from Base.State (levelCap / capped / capZone). At the cap: the
+				-- button in the kit's disabled look with no price, a line "Beat <zone> to unlock more levels"; under it: "Level a / cap";
+				-- at 20: MAX LEVEL like any boss. Every state goes through the layout audit (fits, inside, 13 px, touch targets).
+				local SPID = "sp_champ"
+				local function capLineOf(m) local o = m and m:FindFirstChild("CapLine", true) return o and o.Text or nil end
+				local function upText(m) local b = m and m:FindFirstChild("Upgrade", true) local fc = b and b:FindFirstChild("Face") local lb = fc and fc:FindFirstChild("Label", true) return lb and lb.Text or "" end
+				local function clearOf(m, a, b)
+					local oa, ob = m and m:FindFirstChild(a, true), m and m:FindFirstChild(b, true)
+					if not (oa and ob) then return false end
+					if ob:FindFirstChild("Face") then ob = ob.Face end
+					if oa:FindFirstChild("Face") then oa = oa.Face end
+					return not overlap(rect(root, oa), rect(root, ob))
+				end
+				local capWant = N.ui.boss.capLine and (N.ui.boss.capLine:gsub("{zone}", N.zones[3])) or "?"
+				Counters.setCash(1e9); BossPanel.onProfile({ cash = 1e9 })
+				BossPanel.open({ uid = "4242-9", creatureId = SPID, level = 6, income = 120, spot = 4, nextCost = 5000, sell = 2400, levelCap = 6, capped = true, capZone = 3 }); task.wait()
+				local mc = Hud.layer():FindFirstChild("Modal_Boss")
+				check(mc ~= nil and BossPanel.isOpen(), tag .. ": ROO the special's panel opens (level 6 at cap 6)")
+				if mc then
+					audit(tag .. " boss ROO at cap", root, mc, touch)
+					check(disabled(mc, "Upgrade") and upText(mc) == N.ui.boss.upgrade, tag .. ": ROO at the cap: UPGRADE in the disabled look with no price (cash $1B)", upText(mc))
+					check(capLineOf(mc) == capWant, tag .. ": ROO at the cap the line reads '" .. capWant .. "'", tostring(capLineOf(mc)))
+					check(clearOf(mc, "CapLine", "Upgrade") and clearOf(mc, "CapLine", "PickUp") and clearOf(mc, "CapLine", "Sell"), tag .. ": ROO the cap line clears UPGRADE, PICK UP and SELL")
+				end
+				BossPanel.open({ uid = "4242-9", creatureId = SPID, level = 4, income = 100, spot = 4, nextCost = 5000, sell = 2000, levelCap = 6, capped = false, capZone = 3 }); task.wait()
+				mc = Hud.layer():FindFirstChild("Modal_Boss")
+				if mc then
+					audit(tag .. " boss ROO under cap", root, mc, touch)
+					local wantL = N.ui.boss.capLevel and (N.ui.boss.capLevel:gsub("{a}", "4"):gsub("{b}", "6")) or "?"
+					check(not disabled(mc, "Upgrade") and upText(mc):find("%$5,000") ~= nil and capLineOf(mc) == wantL, tag .. ": ROO under the cap: UPGRADE $5,000 enabled and '" .. wantL .. "'", upText(mc) .. " / " .. tostring(capLineOf(mc)))
+				else
+					check(false, tag .. ": ROO under-cap panel opens")
+				end
+				-- the buy that reaches the cap (Boss.Result level 6) turns the panel to the capped state at once
+				BossPanel.onResult({ uid = "4242-9", ok = true, level = 6, nextCost = 7000 }); task.wait()
+				mc = Hud.layer():FindFirstChild("Modal_Boss")
+				check(mc ~= nil and disabled(mc, "Upgrade") and capLineOf(mc) == capWant, tag .. ": ROO Boss.Result to level 6 (cap 6): disabled, the cap line", mc and tostring(capLineOf(mc)))
+				-- Base.State raises the cap (zone 3 beaten: cap 10): the button comes back with its price, the line says 6 / 10
+				BossPanel.onBaseState({ plotId = 1, ownerUserId = 4242, spots = { [4] = { uid = "4242-9", creatureId = SPID, level = 6, income = 120, nextCost = 7000, sell = 2400, levelCap = 10, capped = false, capZone = 4 } } }); task.wait()
+				mc = Hud.layer():FindFirstChild("Modal_Boss")
+				local want610 = N.ui.boss.capLevel and (N.ui.boss.capLevel:gsub("{a}", "6"):gsub("{b}", "10")) or "?"
+				check(mc ~= nil and not disabled(mc, "Upgrade") and upText(mc):find("%$7,000") ~= nil and capLineOf(mc) == want610, tag .. ": ROO Base.State cap 10: UPGRADE $7,000 enabled, '" .. want610 .. "'", mc and (upText(mc) .. " / " .. tostring(capLineOf(mc))))
+				-- level 20 at cap 20: any maxed boss
+				BossPanel.open({ uid = "4242-9", creatureId = SPID, level = 20, income = 575, spot = 4, sell = 9000, levelCap = 20, capped = false }); task.wait()
+				mc = Hud.layer():FindFirstChild("Modal_Boss")
+				check(mc ~= nil and disabled(mc, "Upgrade") and upText(mc) == N.ui.boss.maxLevel and capLineOf(mc) == nil, tag .. ": ROO level 20: MAX LEVEL, no cap line", mc and (upText(mc) .. " / " .. tostring(capLineOf(mc))))
+				-- the longest zone name fits at this viewport (Space Baseplate)
+				BossPanel.open({ uid = "4242-9", creatureId = SPID, level = 16, income = 500, spot = 4, nextCost = 5000, sell = 2000, levelCap = 16, capped = true, capZone = 6 }); task.wait()
+				mc = Hud.layer():FindFirstChild("Modal_Boss")
+				if mc then audit(tag .. " boss ROO at cap 16", root, mc, touch) end
+				check(mc ~= nil and capLineOf(mc) == (N.ui.boss.capLine and (N.ui.boss.capLine:gsub("{zone}", N.zones[6])) or "?"), tag .. ": ROO cap 16 names " .. N.zones[6], mc and tostring(capLineOf(mc)))
+				BossPanel.close()
 			end
 			-- bag panel
 			Counters.setCash(1240)

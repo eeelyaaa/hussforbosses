@@ -111,7 +111,7 @@ do
 	local diff = {}
 	for k, v in pairs(okRec and rec or {}) do if byPiece[k] ~= v then table.insert(diff, ("%s %s/%s"):format(k, tostring(byPiece[k]), tostring(v))) end end
 	local ok = #diff == 0 and (byPiece.Frond_Fan or 0) >= 10 and (byPiece.Trunk_Curve or 0) >= 10 and byPiece.Boat == 1 and byPiece.Skull_Panel == 1 and byPiece.Critter_Crab == 2 and (byPiece.Tyre or 0) >= 2
-		and (byPiece.Hill_Mound or 0) >= 8 and (byPiece.Cloth_Banner or 0) >= 14 and byPiece.Bunting_Run == 14 and (byPiece.Flower_Heads or 0) >= 10 and (byPiece.Tuft or 0) >= 15
+		and ((byPiece.Hill_Step or 0) + (byPiece.Mound_Step or 0)) >= 8 and (byPiece.Cloth_Banner or 0) >= 14 and byPiece.Bunting_Run == 14 and (byPiece.Flower_Heads or 0) >= 10 and (byPiece.Tuft or 0) >= 15
 		and (byPiece.Rock_B or 0) >= 3 and (byPiece.Rock_A or 0) >= 3 and byPiece.Critter_Bird == 4 and byPiece.Critter_Butterfly == nil and byPiece.Cone_Tier == nil and byPiece.Vine_Hang == nil and byPiece.Rope_Swag == 3
 	local parts = {}
 	for k, v in pairs(byPiece) do table.insert(parts, k .. " " .. v) end

@@ -92,7 +92,7 @@ do
 	local diff = {}
 	for k, v in pairs(okRec and rec or {}) do if byPiece[k] ~= v then table.insert(diff, ("%s %s/%s"):format(k, tostring(byPiece[k]), tostring(v))) end end
 	local ok = #diff == 0 and (byPiece.Cone_Tier or 0) >= 12 and (byPiece.Crystal or 0) >= 14 and byPiece.Arch == 1 and (byPiece.Vine_Hang or 0) >= 4 and byPiece.Bunting_Run == 14 and (byPiece.Blob_A or 0) >= 8
-		and (byPiece.Hill_Mound or 0) >= 8 and (byPiece.Tuft or 0) >= 15 and (byPiece.Rock_A or 0) >= 4 and byPiece.Rock_B == 3 and byPiece.Critter_Bird == 5 and byPiece.Critter_Fish == 1
+		and ((byPiece.Hill_Step or 0) + (byPiece.Mound_Step or 0)) >= 8 and (byPiece.Tuft or 0) >= 15 and (byPiece.Rock_A or 0) >= 4 and byPiece.Rock_B == 3 and byPiece.Critter_Bird == 5 and byPiece.Critter_Fish == 1
 		and byPiece.Frond_Fan == nil and byPiece.Trunk_Curve == nil and byPiece.Awning_Round == nil and byPiece.Cactus == nil
 	local parts = {}
 	for k, v in pairs(byPiece) do table.insert(parts, k .. " " .. v) end

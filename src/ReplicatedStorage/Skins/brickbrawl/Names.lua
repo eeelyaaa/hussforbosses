@@ -146,6 +146,8 @@ return {
 			maxLevel = "MAX LEVEL",
 			sell = "SELL ${amount}", -- M6 N12: sell the placed boss from its panel
 			sellAsk = "SELL FOR ${amount}?", -- M6 N12: the ordinary boss's second tap (requirements/m6-design.md section 4)
+			capLine = "Beat {zone} to unlock more levels", -- M6-ORC-ROO: the day-7 special at its level cap ({zone} = the zone that opens more)
+			capLevel = "Level {a} / {b}", -- M6-ORC-ROO: the day-7 special under its cap ({a} = level, {b} = the cap)
 		},
 		-- M5 UF-2 (applied at G3): the fun pass's words (Ui/ScreenFun.word)
 		fun = { lv = "LV {n}", newBoss = "NEW!", multFmt = "x{n}", rebirthRibbon = "REBIRTH {n}!", youGot = "YOU GOT", rebirthSub = "Power on every huss",
@@ -378,6 +380,7 @@ return {
 			unknown = "That isn't for sale yet.",
 			cash = "Not enough cash.",
 			cap = "Already at the top level.",
+			specialCap = "Beat a new zone to unlock more levels.", -- M6-ORC-ROO: Boss.Upgrade on the day-7 special at its level cap
 			range = "Move closer.",
 			notYours = "That isn't yours.",
 			place = "Stand on your bag pad.",

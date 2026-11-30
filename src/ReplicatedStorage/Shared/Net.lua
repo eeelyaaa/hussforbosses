@@ -185,7 +185,9 @@ Net.FAMILIES = {
 		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of each spots[n] entry); absent on every other boss.
 		-- M6-SEC (H1, M1): each spot also has nextCost (the server's upgrade price; the special's at max(B, highest zone beaten)) and
 		-- sell (the sale value: rebirth and passes, never the timed 2x Cash); carrySell? = the owner's carried boss's sale value.
-		State = ev("s2c", "{ plotId: number, ownerUserId: number, spotsCap: number, crateCount: number, spots: { [number]: { uid: string, creatureId: string, level: number, income: number, stamp: number, padCash: number, capSeconds: number, bought: 'spin'|'pack'|false, nextCost: number?, sell: number? }? }, carrySell: number? }"),
+		-- TEAM CALL M6-ORC-ROO: the day-7 special's spot also has levelCap (Config.Upgrades.specialLevelCap of the saved zonesBeaten),
+		-- capped (level >= levelCap below the top level: Boss.Upgrade answers 'specialCap') and capZone (the zone whose first win opens more).
+		State = ev("s2c", "{ plotId: number, ownerUserId: number, spotsCap: number, crateCount: number, spots: { [number]: { uid: string, creatureId: string, level: number, income: number, stamp: number, padCash: number, capSeconds: number, bought: 'spin'|'pack'|false, nextCost: number?, sell: number?, levelCap: number?, capped: boolean?, capZone: number? }? }, carrySell: number? }"),
 		-- c2s. Carrying, the plot and spot are the player's, the spot is empty and unlocked, within Config.Base.PLACE_RANGE.
 		Place = ev("c2s", "{ spotIndex: number }"),
 		-- s2c to owner. The server collects when the owner's character is within Config.Base.COLLECT_RANGE of the cash pad.
@@ -211,7 +213,8 @@ Net.FAMILIES = {
 	Boss = {
 		-- c2s. The caller owns uid on one of its spots, within PLACE_RANGE of it, level < 20, cash >= server cost; one mutate.
 		Upgrade = c2s("{ uid: string }", 5, "M2-11"),
-		-- s2c to owner. reason: 'cash'|'cap'|'range'|'notYours'.
+		-- s2c to owner. reason: 'cash'|'cap'|'range'|'notYours'|'specialCap' (TEAM CALL M6-ORC-ROO: the day-7 special at the level cap its
+		-- highest beaten zone allows, Config.Upgrades.specialLevelCap; Base.State's levelCap / capped / capZone say which zone opens more).
 		Result = s2c("{ uid: string, ok: boolean, reason: string?, level: number?, nextCost: number? }", "M2-11"),
 	},
 	Carry = {
