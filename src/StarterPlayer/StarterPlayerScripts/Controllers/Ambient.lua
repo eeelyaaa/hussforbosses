@@ -547,6 +547,11 @@ local ADDERS = {
 
 local function onAdded(tag)
 	return function(inst)
+		-- M6-G2: a check's seam (checks/Ambient.lua): with Ambient._scope set, only pieces inside it are tracked, so the check's stand-ins are judged
+		-- alone in a place whose world is now tagged (416 pieces). nil in the game.
+		if Ambient._scope and not inst:IsDescendantOf(Ambient._scope) then
+			return
+		end
 		local byTag = recs[tag]
 		if byTag[inst] then
 			return

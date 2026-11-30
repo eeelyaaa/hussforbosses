@@ -19,8 +19,9 @@ local B = Config.Perf.PLACED
 local C = Skin.Tokens.colors
 local DETAIL = { Head = true, FistL = true, FistR = true, Sig = true }
 -- M6-CR-S1: a `<Group>_Neon` piece welded to a detail group (the bear's eyes, the stag's flowers) is detail with it (never left floating when its group is hidden)
+-- M6-G2: numbered pieces too (`WingL_Neon2`, the owl's bands; `Body_Neon1`, the newt's fuse): `_Neon%d*` (Body is core, so the newt's body row stays core)
 local function isDetail(name: string): boolean
-	return DETAIL[name] == true or DETAIL[string.match(name, "^(%w+)_Neon$") or ""] == true
+	return DETAIL[name] == true or DETAIL[string.match(name, "^(%w+)_Neon%d*$") or ""] == true
 end
 
 local PlacedLod = {}

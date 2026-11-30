@@ -60,8 +60,14 @@ try("A", function()
 		if seen[id] or not Ids.isRollable(id) or (z ~= 1 and z ~= 2) or z == t then okA = false end
 		seen[id] = true
 	end
-	C("A6 Ids.BATCH_A: 10 distinct rollable ids of zones 1 and 2, none of the built six (z1_t1, z2_t2); GROUPS_M6 LegL, LegR, WingL, WingR; Ids.GROUPS still the five",
-		okA and table.concat(Ids.GROUPS_M6, ",") == "LegL,LegR,WingL,WingR" and table.concat(Ids.GROUPS, ",") == "Body,Head,FistL,FistR,Sig")
+	-- M6-G2: batch B's spec (m6-creatures-b.md s0.9, s12) adds Legs, FistL2, FistR2; every GROUPS_M6 name is also in Moves.GROUPS
+	local Moves = require(game:GetService("ReplicatedStorage").Shared.Moves)
+	local inMoves = {}
+	for _, g in ipairs(Moves.GROUPS) do inMoves[g] = true end
+	local allIn = true
+	for _, g in ipairs(Ids.GROUPS_M6) do if not inMoves[g] then allIn = false end end
+	C("A6 Ids.BATCH_A: 10 distinct rollable ids of zones 1 and 2, none of the built six (z1_t1, z2_t2); GROUPS_M6 LegL, LegR, WingL, WingR, Legs, FistL2, FistR2 (all in Moves.GROUPS); Ids.GROUPS still the five",
+		okA and allIn and table.concat(Ids.GROUPS_M6, ",") == "LegL,LegR,WingL,WingR,Legs,FistL2,FistR2" and table.concat(Ids.GROUPS, ",") == "Body,Head,FistL,FistR,Sig")
 end)
 
 -- B. never rolled

@@ -20,6 +20,13 @@ Geo.creatures = {
 	z3_t3 = { -- Bit Shark, H 6.8 (tier 3)
 		Upper = { 0, 0.2912, 0 }, Head = { 0, 0.5824, -0.0647 }, FistL = { -0.1941, 0.55, -0.0647 },
 		FistR = { 0.1941, 0.55, -0.0647 }, lie = 0.61, back = 0.582,
+		-- M6-G2 (MO-FIX-1's open row): each group's mesh box from its pivot (fractions of H), measured on the imported template Zones.Z3.Pads.Fixed.Boss_z3_t3
+		-- 2026-11-30. With it Moves makes the whole set pad-safe (Lib.padSafe), as the M6 creatures: the guard's sway put a Body corner 0.230 studs (0.034 H) under
+		-- the pad every loop; idle -0.154, hitBig -0.184, attack / lastHeart -0.136, defeat -0.597 studs before.
+		boxes = {
+			Body = { -0.324, 0.324, 0, 0.421, -0.259, 0.582 }, Upper = { -0.226, 0.226, 0.032, 0.841, -0.259, 0.453 }, Head = { -0.259, 0.259, -0.129, 0.388, -0.485, 0.291 },
+			FistL = { -0.356, 0.065, -0.291, 0.032, -0.291, 0.097 }, FistR = { -0.065, 0.356, -0.291, 0.032, -0.291, 0.097 },
+		},
 	},
 	z4_t4 = { -- Frost Byte, H 8.3 (tier 4)
 		Head = { 0, 0.6578, -0.0313 }, FistL = { -0.3133, 0.5952, 0 }, FistR = { 0.3133, 0.5952, 0 }, lie = 0.175, back = 0.188,

@@ -51,7 +51,23 @@ end
 local Scenery, Gate = Hub:FindFirstChild("Scenery"), Hub:FindFirstChild("Gate")
 local nHub, nPlots, nFill = partsOf(Hub), partsOf(Plots), partsOf(Fill)
 -- the bags are not counted in the plots budget (they are swapped in at run time); the plots here are the template
-check(("parts: hub %d <= 2,450 (the fill is %d of them; planters included); plots %d <= 960 (M6 budget 4.2; was 2,590 and 1,272)"):format(nHub, nFill, nPlots), nHub <= 2450 and nPlots <= 960)
+-- M6-G2: the spec's 960 is "bags not counted, as today" (m6-map-build-spec.md 4.2 and the 1,272 -> 944 sum above it, m5-world-fill.md 1,272 "bags not counted"):
+-- the Bag.Look models BuildBags puts on every plot (BuiltBy = "BuildBags", the same clones Systems/BagSwap swaps in play) are counted apart, not in the 960
+local nBags = 0
+for _, d in ipairs(Plots:GetDescendants()) do
+	if d:IsA("BasePart") then
+		local a = d:FindFirstAncestorWhichIsA("Model")
+		while a and a ~= Plots do
+			if a:GetAttribute("BuiltBy") == "BuildBags" then
+				nBags += 1
+				break
+			end
+			a = a.Parent
+		end
+	end
+end
+local nPlotsNoBags = nPlots - nBags
+check(("parts: hub %d <= 2,450 (the fill is %d of them; planters included); plots %d <= 960 without the bag looks (M6 budget 4.2, bags not counted; %d bag parts apart, %d in all; was 2,590 and 1,272)"):format(nHub, nFill, nPlotsNoBags, nBags, nPlots), nHub <= 2450 and nPlotsNoBags <= 960)
 
 -- ---- every group of the hub dressing with its count (3.1) ----
 local function count(name) local f = Fill:FindFirstChild(name) return f and partsOf(f) or -1 end

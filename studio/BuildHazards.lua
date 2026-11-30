@@ -243,8 +243,9 @@ for n = 2, 6 do
 			kid(m, body, "Crown", V3(0, -2.125, 0), V3(4, 0.75, 1.5), DH.anchor.body)
 			kid(m, body, "ArmL", V3(-1.625, -1, 0), V3(0.75, 1.5, 1.5), DH.anchor.body)
 			kid(m, body, "ArmR", V3(1.625, -1, 0), V3(0.75, 1.5, 1.5), DH.anchor.body)
-			kid(m, body, "FlukeL", V3(-1.625, 0.125, 0), V3(0.75, 0.75, 2), DH.anchor.fluke)
-			kid(m, body, "FlukeR", V3(1.625, 0.125, 0), V3(0.75, 0.75, 2), DH.anchor.fluke)
+			-- M6-G2 (m6-map-build-spec.md 3.7 "Hazard L2"): the flukes 1.5 times wider (0.75 -> 1.125), the outer edge kept at the hit box's x +-2
+			kid(m, body, "FlukeL", V3(-1.4375, 0.125, 0), V3(1.125, 0.75, 2), DH.anchor.fluke)
+			kid(m, body, "FlukeR", V3(1.4375, 0.125, 0), V3(1.125, 0.75, 2), DH.anchor.fluke)
 		elseif n == 4 then
 			-- Sliding Ice Block: stacked layers inside the 10 x 6 x 10 hit box: base, collar, mid, snow cap and four snow lumps
 			kid(m, body, "IceBase", V3(0, -1.5, 0), V3(10, 3, 10), DH.ice.body).Transparency = 0.2
@@ -280,7 +281,16 @@ for n = 2, 6 do
 			local top = home.Position + Vector3.new(0, A.pivot_height, 0)
 			local bottom = cf.Position + Vector3.new(0, v.hy, 0)
 			local len = (top - bottom).Magnitude
-			part(m, "Chain", CFrame.lookAt((top + bottom) / 2, bottom), Vector3.new(0.6, 0.6, len), DH.anchor.chain)
+			local chain = part(m, "Chain", CFrame.lookAt((top + bottom) / 2, bottom), Vector3.new(0.6, 0.6, len), DH.anchor.chain)
+			-- M6-G2 (m6-map-build-spec.md 3.7 "Hazard L2", look review L2: the one solid ink bar cut the view in two): Chain stays the posed proxy, invisible;
+			-- welded 1 x 1 x 1 cubes along it, n = ceil(L / 1.5) evenly spaced (<= 1.5 apart), every third laneGrey. They ride the Chain as the head's parts ride Body
+			-- (Controllers/Hazards poses Chain, and hides every part of the model with the body).
+			chain.Transparency = 1
+			local nLinks = math.ceil(len / 1.5)
+			local gap = len / nLinks
+			for k = 1, nLinks do
+				kid(m, chain, "ChainLink_" .. k, V3(0, 0, -len / 2 + gap * (k - 0.5)), Vector3.one, if k % 3 == 0 then C.laneGrey else DH.anchor.chain)
+			end
 			-- the plank gantry over the lane: two posts in the wall slots and a beam whose underside is the chain's pivot
 			slab(t, "GantryPostL", 192, zc - 1, 194, zc + 1, LANE_TOP + 0.2, top.Y, DH.anchor.gantry)
 			slab(t, "GantryPostR", 218, zc - 1, 220, zc + 1, LANE_TOP + 0.2, top.Y, DH.anchor.gantry)

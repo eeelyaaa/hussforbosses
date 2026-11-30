@@ -52,6 +52,40 @@ local POP_S = ROAM.POP_S or 0.6
 local POP_RISE = ROAM.POP_RISE or 1.2 -- studs it starts above its spot
 local WALK_BUDGET = 12 -- animated walkers, nearest first (M3-F5-3 brief); BossMoves has its own per-quality cap on top
 local MAX_CREATES_PER_FRAME = 1 -- M3-41: one clone a frame (each create measured up to 1.7 ms on desktop, the frame's worst spike)
+-- M6-G2 (CR-S3's note): a creature's first move build (the corner rule on every move, on its guard) is 115-290 ms in Studio in ONE call. A roamer within
+-- WARM_DIST of the camera that is not drawn yet queues its creature id; one worker warms the queue in order, one move a frame (Moves.warm), so the model's
+-- first loop, and a fight's first wind-up, find the moves built. One worker: never two creatures' builds in one frame.
+local WARM_DIST = CREATE_DIST + 150
+local Moves = require(Shared:WaitForChild("Moves"))
+local warmQueued: { [string]: boolean } = {}
+local warmList: { string } = {}
+local warmBusy = false
+local function warmCreature(cid: string?)
+	if type(cid) ~= "string" or warmQueued[cid] then
+		return
+	end
+	warmQueued[cid] = true
+	table.insert(warmList, cid)
+	if warmBusy then
+		return
+	end
+	warmBusy = true
+	task.spawn(function()
+		while #warmList > 0 do
+			local id = table.remove(warmList, 1)
+			local row = Skin.creature(id)
+			local bt = row and row.bodyType
+			if type(bt) == "number" then
+				local ok, err = pcall(Moves.warm, bt, id)
+				if not ok then
+					warn("BossVisuals: Moves.warm " .. id .. ": " .. tostring(err))
+				end
+			end
+			task.wait()
+		end
+		warmBusy = false
+	end)
+end
 local LEAVE_S = ROAM.LEAVE_S or 0.5
 local TAG_W, TAG_H = 10, 4.4 -- studs (art director's look review F2, 2026-11-28)
 local TAG_NEAR, TAG_MAXD, TAG_POWER_ONLY_FROM = 30, 90, 45 -- near clamp start; draw distance; past this only the Power row
@@ -1061,6 +1095,9 @@ initRoam = function()
 			end
 			if not rec.boss then
 				local d = if camPos then (camPos - pos).Magnitude else 0
+				if d < WARM_DIST and not rec.dying then
+					warmCreature(rec.c) -- M6-G2: build its moves in the background before it is drawn (once per id)
+				end
 				if d < CREATE_DIST and not rec.dying and creates < MAX_CREATES_PER_FRAME and (not camPos or V.visibleFrom(camPos, pos)) then
 					creates += 1
 					local arrive = (rec.arrive == true and (now - leg.t) < 3) or rec.popIn == true

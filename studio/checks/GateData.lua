@@ -163,6 +163,11 @@ GATE_DATA = {
 		{ id = "edit:ScreensC", file = "checks/ScreensC.lua" },
 		-- M3-50: the M3 edit-mode checks (Gate mode 'edit' with HFB_GateOnly = "<id>,<id>" runs a few at a time)
 		{ id = "edit:BuildHub", file = "BuildHub.lua" },
+		-- M6-G2: BuildHub alone removes the plots' entrance planters (they live in Hub.Fill.Planters and BuildPlots makes them): WorldHub then failed 2 rows.
+		-- The builder's order (m6-b-hub.md): BuildHub, BuildPlots, then SetStreamingModes (Plots Atomic again: BuildBags checks it), then BuildBags (the Looks)
+		{ id = "edit:BuildPlots", file = "BuildPlots.lua" },
+		{ id = "edit:SetStreamingModes", file = "SetStreamingModes.lua" },
+		{ id = "edit:BuildBags", file = "BuildBags.lua" },
 		{ id = "edit:World", file = "checks/World.lua" },
 		{ id = "edit:Plots8", file = "checks/Plots8.lua" },
 		{ id = "edit:HazardWay", file = "checks/HazardWay.lua" },

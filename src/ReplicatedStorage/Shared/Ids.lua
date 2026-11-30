@@ -342,7 +342,8 @@ Ids.MUSIC_AREAS = { "hub", "lane" }
 -- Creature batch A (m6-creatures-a.md s0.5, s0.8; TEAM CALLs M6-CA1-3/4): the moving groups the 30 add beyond Ids.GROUPS (the six's
 -- five; CheckSkin's stub boss keeps exactly those). LegL/LegR: bipeds and chargers (hips; a charger's front legs are FistL/FistR);
 -- WingL/WingR: the flyer (Bumble Brute). Shared/Moves.GROUPS already lists LegL/LegR; MO-1 adds the wings there. Structure, not skin.
-Ids.GROUPS_M6 = { "LegL", "LegR", "WingL", "WingR" }
+-- M6-G2 (m6-creatures-b.md s0.9 / s12): Legs (the floater's tentacle skirt), FistL2 / FistR2 (Tidal Kraken's lower arms), as Moves.GROUPS.
+Ids.GROUPS_M6 = { "LegL", "LegR", "WingL", "WingR", "Legs", "FistL2", "FistR2" }
 -- Batch A ids (zones 1 and 2 minus the two built bosses), in m6-creatures-a.md s0.10's build order; CR-S1 turns each Models row real.
 Ids.BATCH_A = { "z1_t6", "z1_t4", "z2_t3", "z1_t2", "z2_t1", "z1_t3", "z1_t5", "z2_t4", "z2_t5", "z2_t6" }
 

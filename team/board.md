@@ -87,7 +87,7 @@ Quality passes: Function in W1/W2; Friction FR-M6 + FL-M6, Feel FE-1 + FE-M6, Lo
 | M6-AU-2 | Point sounds for the new life | audio-specialist | sonnet | gate | A-3, G1 | TODO | `verification/m6-au2-points.md` |
 | M6-CR-A2/M2 | Creature batch B (zones 3-4): looks, models | art-director / modeler-3d | opus / sonnet | none | CR-A1 accepted at G1 | A2 DONE (`requirements/m6-creatures-b.md`; squid + kraken need the new floater type 7); M2 TODO | `verification/m6-cr-m2-models.md` |
 | M6-CR-S2 L | Batch B in the game | animator-vfx | opus | own | CR-M2, import | DONE (code + Studio checks; on-screen look UNVERIFIED; 2 FightBackFx tolerance rows open, see evidence) | `verification/m6-cr-s2-batch-b.md` |
-| G2 L | Wave 2 gate (world rebuild from empty, 300 s walk at render) | integration scripter | opus | own | all W2 | TODO | `verification/m6-g2-gate.md` |
+| G2 L | Wave 2 gate (world rebuild from empty, 300 s walk at render) | integration scripter | opus | own | all W2 | DONE 2026-11-30 (not saved, not committed): 7 patches + anchor chain built (M6-G2-1..8); every edit check 0 FAIL after 2 fixes (Gate edit order, Ambient check isolation); play list 123 calls + stub list: every FAIL passed alone in a fresh session (CoreLoop/a authority row order-dependent, open); ZoneWalk walk 6/6 + jump 19/19; MovesM3 calls 1-3 179/179/13; tutorial overlay hidden in the review place PASS in real play. Open: join hitch from 38 hidden pad templates + the review line's driver (M6-G2-11 -> PERF-F; remove the review line before publishing); 300 s walk at render and the ON-SCREEN list UNVERIFIED | `verification/m6-g2-gate.md` |
 
 ### Wave 3: last creatures, final perf, quality passes, the M6 gate
 | Id | Task | Owner | Model | Studio | Depends on | Status | Evidence |

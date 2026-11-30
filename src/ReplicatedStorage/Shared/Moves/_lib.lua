@@ -745,17 +745,24 @@ end
 -- way. The guard itself (and every other loop) is made safe on its own.
 Lib.FIGHT_OVERLAYS = { hitGood = true, hitPerfect = true, hitBig = true, staggered = true, attack = true, lastHeart = true, enrageRoar = true,
 	windup = true, strike = true, strikeLast = true, unwind = true }
-function Lib.padSafeSet(set, geo, skip, under)
+-- M6-G2: `step` (optional) is called after each move is made safe (Moves.warm passes a one-frame wait, so a creature's first build is spread over frames).
+function Lib.padSafeSet(set, geo, skip, under, step)
 	local done = {}
 	if under and under.keys then -- the guard first, on its own: the overlays are then made safe on the guard as it will play
 		Lib.padSafe(under, geo, 0)
 		done[under] = true
+		if step then
+			step()
+		end
 	end
-	for name, mv in pairs(set) do
+	for name, mv in pairs(set) do -- (the set is not changed while a step yields, so pairs is safe across the waits)
 		if type(mv) == "table" and mv.keys and not (skip and skip[name]) and mv ~= under then
 			if done[mv] == nil or (under and Lib.FIGHT_OVERLAYS[name] and done[mv] ~= "under") then
 				Lib.padSafe(mv, geo, 0, (under and Lib.FIGHT_OVERLAYS[name] and not mv.suppressBase) and under or nil)
 				done[mv] = (under and Lib.FIGHT_OVERLAYS[name]) and "under" or true
+				if step then
+					step()
+				end
 			end
 		end
 	end

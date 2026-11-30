@@ -32,6 +32,11 @@ local TAG = { Sway = "HFB_AmbSway", Bob = "HFB_AmbBob", Spin = "HFB_AmbSpin", Pa
 local root = Instance.new("Folder")
 root.Name = "HFB_AmbCheck"
 root.Parent = workspace
+-- M6-G2: the world is tagged now (the M6 builds: 416 pieces); the check judges only its own stand-ins (Ambient._scope) and counts what it leaves against the
+-- tagged pieces that were there before it ran
+Ambient._scope = root
+local worldTagged = 0
+for _, tg in pairs(TAG) do worldTagged += #CS:GetTagged(tg) end
 
 local T = 100
 local function begin(camPos)
@@ -442,8 +447,9 @@ if not ok then
 	check(false, "the check ran to the end", tostring(err))
 end
 pcall(Ambient._reset)
+Ambient._scope = nil
 root:Destroy()
-local left = 0
+local left = -worldTagged
 for _, tag in pairs(TAG) do left += #CS:GetTagged(tag) end
 check(left == 0 and workspace:FindFirstChild("HFB_AmbCheck") == nil, "nothing of the check is left in Workspace or tagged", left)
 print(("Ambient: %d passed, %d failed"):format(passed, failed))

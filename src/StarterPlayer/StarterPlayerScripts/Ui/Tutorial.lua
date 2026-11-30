@@ -995,6 +995,23 @@ function Tutorial.dimHidden(): boolean
 	return S ~= nil and S.dimHidden == true
 end
 
+-- M6-G2: away (the player is in the review place, Controllers/Tutorial decides): the whole overlay is off (the ScreenGui disabled); back on as it was on return.
+-- The tutorial's state is untouched, so the step resumes where it was.
+function Tutorial.setAway(on: boolean)
+	if not S or not S.gui then
+		return
+	end
+	on = on == true
+	if S.away ~= on then
+		S.away = on
+		S.gui.Enabled = not on
+		S.sig = ""
+	end
+end
+function Tutorial.away(): boolean
+	return S ~= nil and S.away == true
+end
+
 function Tutorial.hide()
 	if not S then
 		return

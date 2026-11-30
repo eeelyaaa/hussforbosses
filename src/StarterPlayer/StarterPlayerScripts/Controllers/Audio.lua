@@ -1354,7 +1354,8 @@ local function attackCue(model: Model, kind: string, moveName: string, phase: st
 	if kind == "impact" and phase == "impact" then
 		local cid = model:GetAttribute("CreatureId")
 		local okM, Moves = pcall(require, Shared:WaitForChild("Moves"))
-		local sig = if okM and type(cid) == "string" then Moves.sig(cid) else nil
+		-- M6-G2: with the body type (Moves.sig caches its pad-safe copy); without it a boxed creature's signature was made pad-safe again on EVERY impact
+		local sig = if okM and type(cid) == "string" then Moves.sig(cid, bt) else nil
 		if sig and sig[moveName] then
 			Audio.play("element_z" .. zone, { speed = speed, pos = pos, own = own }) -- a signature move: the zone's element layer
 		end

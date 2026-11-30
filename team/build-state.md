@@ -166,3 +166,9 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 CR-S3 accepted (MovesM6 438/0, FightBackFx 0 failures, 0 stand-ins; mammoth row was a check fault, fixed). Orchestrator looked at all 38 in play (stills): see
 `team/verification/m6-cr-s3-batch-c.md`. Motion and effects of batch B and C still unjudged on screen: the manager's review.
 Next action: G2 (scripter, opus) and PERF-F (performance-optimizer, opus) one after the other (both need Studio), then the M6 gate.
+
+## 2026-11-30 06:12, G2 accepted, saved 06:10:36
+G2 (scripter opus): all edit checks 0 FAIL, play regression all pass (order-dependent rows passed alone), ZoneWalk 6/6. See `team/verification/m6-g2-gate.md`.
+Open for PERF-F: join hitch (Fight.idleAll animates 38 hidden templates; review line's 38 copies), placed/carried bosses not warmed, hub triangles in view,
+zone loaded parts, skyline 22,730 tris, Ambient deadline, BossMoves:HB. CoreLoop/a authority row is order-dependent.
+Next action: PERF-F (performance-optimizer, opus), then M6 gate reviews and the handoff package.

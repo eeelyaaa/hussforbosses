@@ -1592,3 +1592,36 @@ for nothing generic, so CR-S2 (moves incl. the new floater set) and CR-M3 (batch
   and failed only when first; the mantis's first 0.6 s wind-up ended 0.085 s late).
 - **CRS3-9 Batch C studio/data/<id>.groups.lua hold the pivots only** (as CRS2-9), written from the groups.json; `tools/sync_group_data.py` not run.
 - Applied: `vault/playbooks/animator-vfx.md` (stepped, short, cheap effects; the feedback list), `quality-bar.md` (Feel pass; no clipping), CRS2-1..10.
+
+## M6 G2: the wave 2 integration gate (scripter `scripter-m6g2`, opus, 2026-11-30)
+- **M6-G2-1 Moves.warm really spreads the first build now.** Measured in edit mode: a creature's first `Moves.resolve` built the set's pad-safe copy, the signature's
+  and every derived move in ONE call (165-259 ms for z3_t6, z5_t6, z6_t2, z4_t5), and the old `warm` paid all of it on its first step. `Lib.padSafeSet`, `Moves.safeSet`,
+  `Moves.get` and `Moves.sig` take an optional `step` (Moves.warm passes a one-frame wait); a plain call that lands while a warm yields builds its own and wins. Warm's
+  chunks: 47-51 a creature, worst 17-41 ms, total 132-254 ms. The caller is `Controllers/BossVisuals`: a roamer within CREATE_DIST + 150 of the camera that is not drawn
+  yet queues its creature id; ONE worker warms the queue in order (never two creatures in one frame).
+- **M6-G2-2 `Controllers/Audio` passes the body type to `Moves.sig`** at every boss impact. Without it a boxed creature's signature with no guard of its own was made
+  pad-safe again, uncached, on every impact (the same 20-100 ms build, per hit).
+- **M6-G2-3 The floater's wind-up cue already exists:** `Config.Audio.WINDUP.byBodyType[7] = "windup_flap"` (wired, id in the skin); the 3D `windup_b7` falls back to
+  `windup_b1` at a lower pitch (Audio `resolve`). CR-S2's "no cue for type 7" was read from Controllers/Audio, where the mapping is not. No change, no new key.
+- **M6-G2-4 Bit Shark (z3_t3) gets measured `boxes`** (from its imported template), so Moves makes its whole set pad-safe as the M6 creatures: the guard sway put a
+  Body corner 0.230 studs under the pad every loop (MO-FIX-1's open row); idle -0.154, hitBig -0.184, attack -0.136, defeat -0.597 studs before.
+- **M6-G2-5 WorldHub's plots row counts what the budget meant.** The spec's 960 is "bags not counted, as today" (m6-map-build-spec.md 4.2 and the 1,272 -> 944 sum;
+  m5-world-fill.md). The row now counts the BuildBags `Look` models apart (64 parts) and checks the other 952 against 960. Not a looser number: the same budget, the
+  same parts it was written for.
+- **M6-G2-6 The tutorial overlay is off while the player stands over the review place** (`Workspace.ReviewLine`'s bounding box + 20 studs, read once; it is
+  Persistent): `Ui/Tutorial.setAway` disables the ScreenGui and restores it on return; the tutorial's state is untouched.
+- **M6-G2-7 The anchor's chain dressing (L2, spec 3.7) is built** in `BuildHazards.lua`: the Chain proxy invisible, n = ceil(L / 1.5) welded 1-stud cubes along it
+  (every third laneGrey), flukes 1.5 x wider with the outer edge kept at the hit box's x +-2. Hit shape, names, tags unchanged.
+- **M6-G2-8 `Ids.GROUPS_M6` gains Legs, FistL2, FistR2** (m6-creatures-b.md s0.9 / s12); ContractM6 A6 now expects the spec's list and that every name is in
+  `Moves.GROUPS`. `PlacedLod` isDetail matches numbered Neon pieces (`^(%w+)_Neon%d*$`). Note: wings are not detail groups, so the owl's bands follow its wings
+  (core) either way; the match matters for a numbered piece on Head / fists / Sig.
+- **M6-G2-9 `checks/Ambient.lua` judges only its own stand-ins** (`Ambient._scope`, a nil-in-game seam in `Controllers/Ambient`'s onAdded) and counts what it
+  leaves against the tagged pieces that were there before it ran. It was written on an untagged place; with the 416 tagged world pieces of the M6 builds it failed 9
+  rows (buckets read 1 / 5 / 7 / 353 instead of 1 / 1 / 1 / 1). Same rows, same limits: 58/0.
+- **M6-G2-10 The gate's edit list rebuilds in the builder's order:** `GateData.EDIT` runs BuildPlots, SetStreamingModes and BuildBags after BuildHub. BuildHub alone
+  deletes the plots' entrance planters (they live in `Hub.Fill.Planters`, made by BuildPlots), so WorldHub failed two rows after every gate prepare.
+- **M6-G2-11 Not changed, handed to PERF-F (finding):** `Controllers/Fight` `idleAll` loops the idle on every pad boss, which since M3-F5-3 are the 38 hidden zone
+  templates (`Zones.Z<n>.Pads.Fixed.Boss_*`, never drawn: BossVisuals.hidePads). So every client builds all 38 creatures' moves at join (worst frame 139-150 ms in
+  Studio, fresh profile, review line off) and keeps animating 38 invisible models (PERF-H's biggest client cost, BossMoves:HB 0.45-0.72 ms). The review line's
+  client driver does the same for its 38 clones while it is in the place. Fixing it touches the M2 pad path the M2/M3 checks drive, so it waits for PERF-F with a
+  re-run of MovesM2Real, FrogMoves, FightBack and FightBackFx.

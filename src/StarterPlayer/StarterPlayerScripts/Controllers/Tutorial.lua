@@ -34,6 +34,33 @@ local Counters: any = nil
 local ctxRef: any = nil
 
 local POLL_S = 0.1
+
+-- M6-G2 (orchestrator's looks, G1 and CR-S3: on a fresh profile the tutorial's banner and dim rectangle covered the review view): true while this player's
+-- root is over the review place (Workspace.ReviewLine, the manager's Studio review line, studio/BuildReviewLine.lua; Persistent, so its box is read once).
+-- A place without it is never "in review".
+local reviewBox: { lo: Vector3, hi: Vector3 }? = nil
+local function inReviewPlace(): boolean
+	local rl = workspace:FindFirstChild("ReviewLine") -- stream-ok: polled every POLL_S, and the line is Persistent
+	if not rl then
+		reviewBox = nil
+		return false
+	end
+	-- the line's Floor part only: the model also holds the GoPad and HomeSpawn in the hub, so its whole box would cover the hub (measured: hidden at spawn)
+	local floor = rl:FindFirstChild("Floor")
+	if not reviewBox and floor and floor:IsA("BasePart") then
+		local half = floor.Size / 2 + Vector3.new(20, 40, 20) -- margin: walking off the edge of the floor, jumping
+		reviewBox = { lo = floor.Position - half, hi = floor.Position + half }
+	end
+	local box = reviewBox
+	local char = Players.LocalPlayer and Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (box and root) then
+		return false
+	end
+	local p = (root :: BasePart).Position
+	return p.X >= box.lo.X and p.X <= box.hi.X and p.Y >= box.lo.Y and p.Y <= box.hi.Y and p.Z >= box.lo.Z and p.Z <= box.hi.Z
+end
+Tutorial.inReviewPlace = inReviewPlace -- for checks
 local shownStep = 0 -- the step the Ui shows now
 local stage = 1 -- the stage inside a 'a>b' step
 local stageAt = 0
@@ -900,6 +927,10 @@ function Tutorial.start(ctx)
 		acc2 += dt
 		if acc2 >= POLL_S then
 			acc2 = 0
+			-- M6-G2: the overlay (dim, banner, plate, arrow) is hidden while the player stands in the review place, shown again on return
+			if Ui and Ui.setAway then
+				Ui.setAway(inReviewPlace())
+			end
 			refresh(false)
 			if #queue > 0 and not flushing and not Tutorial.holdsAuto() then
 				flush() -- TUT-FIX-2: the held screens, once the tutorial is done / skipped (or the State never came)

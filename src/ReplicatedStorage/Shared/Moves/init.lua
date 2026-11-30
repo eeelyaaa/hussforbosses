@@ -50,7 +50,9 @@ local built = {} -- sets made from a pivot layout, one per creature (or per body
 
 -- The body type's set. Squat's is a plain table; the others are built from the creature's pivot layout (_geo.lua), the
 -- body type's reference boss when the creature has none.
-function Moves.get(bodyType: number, creatureId: string?)
+-- M6-G2: `step` (optional, Moves.warm only) yields between moves while the pad-safe copy is made; a plain call that lands meanwhile builds its own at once and
+-- wins (the warm's copy is then dropped), so a caller never waits and never sees half a set.
+function Moves.get(bodyType: number, creatureId: string?, step: (() -> ())?)
 	local name = BODY_TYPE_MODULES[bodyType]
 	local row = creatureId and Geo.creatures[creatureId]
 	if bodyType == 1 and row and row.LegL then
@@ -71,7 +73,10 @@ function Moves.get(bodyType: number, creatureId: string?)
 		set = mod.build(geo)
 		-- M6-CR-S2: a creature whose row has `boxes` gets its own pad-safe copy of the set (the corner rule on every key, Lib.padSafe)
 		if key == creatureId and geo and geo.boxes then
-			set = Moves.safeSet(set, geo)
+			set = Moves.safeSet(set, geo, nil, step)
+		end
+		if built[key] then
+			return built[key] -- built by a plain call while this one yielded
 		end
 		built[key] = set
 	end
@@ -81,7 +86,7 @@ end
 -- M6-CR-S2: a creature's own copy of a set (or a signature table) with every move pad-safe. Functions and non-move fields are carried over.
 local SAFE_SKIP = { carryRock = true }
 -- M6-CR-S3: `under` (optional) = the guard the fight overlays play on; default the set's own guard (its copy): Lib.padSafeSet makes them safe on top of it.
-function Moves.safeSet(set, geo, under)
+function Moves.safeSet(set, geo, under, step)
 	local out, copies = {}, {}
 	for name, mv in pairs(set) do
 		if type(mv) == "table" and mv.keys then
@@ -95,7 +100,7 @@ function Moves.safeSet(set, geo, under)
 			out[name] = mv
 		end
 	end
-	return Lib.padSafeSet(out, geo, SAFE_SKIP, out.guard or under)
+	return Lib.padSafeSet(out, geo, SAFE_SKIP, out.guard or under, step)
 end
 
 -- The group that lands the blow of an attack move (the move's `strike` field; default FistR). BossFx finds the Part by name.
@@ -105,7 +110,7 @@ function Moves.strikeOf(bodyType: number, creatureId: string?, name: string): st
 end
 
 local safeSigs = {}
-function Moves.sig(creatureId: string, bodyType: number?)
+function Moves.sig(creatureId: string, bodyType: number?, step: (() -> ())?)
 	local folder = script:FindFirstChild("sig")
 	local m = folder and creatureId and folder:FindFirstChild(creatureId)
 	local s = m and require(m) or nil
@@ -119,8 +124,11 @@ function Moves.sig(creatureId: string, bodyType: number?)
 			if not s.guard and not bodyType then
 				return Moves.safeSet(s, geo)
 			end
-			local setGuard = (not s.guard) and Moves.get(bodyType, creatureId)
-			safe = Moves.safeSet(s, geo, setGuard and setGuard.guard or nil)
+			local setGuard = (not s.guard) and Moves.get(bodyType, creatureId, step)
+			safe = Moves.safeSet(s, geo, setGuard and setGuard.guard or nil, step)
+			if safeSigs[s] then
+				return safeSigs[s] -- made by a plain call while this one yielded (M6-G2)
+			end
 			safeSigs[s] = safe
 		end
 		return safe
@@ -305,15 +313,39 @@ end
 -- M6-CR-S3: build a creature's moves ahead of need, ONE MOVE PER FRAME (task.wait between): the first build of a creature with measured boxes runs the corner rule
 -- on every move, on its guard (115-290 ms in Studio for batch B and C), which as one call is a hitch on a phone. A client can call this when a creature id first
 -- appears (a roam leg, a placed boss) so the fight and the walk find the moves built. Yields; call it in task.spawn.
+-- M6-G2: the first resolve built EVERYTHING in one call (the set's pad-safe copy, the signature's, every derived move), so warm's first step was the whole hitch.
+-- Now: the set one move a frame, the signature one move a frame, then each derived and per-creature overlay one a frame. `prebuilt` is set before the derived loop
+-- so a resolve in it builds only its own move. Safe to call again (a second call returns at once); a plain resolve meanwhile still works (it builds what it needs).
+local warming = {}
 function Moves.warm(bodyType: number, creatureId: string)
-	for _, n in ipairs(Moves.NAMES) do
-		Moves.resolve(bodyType, creatureId, n)
+	if type(creatureId) ~= "string" or type(bodyType) ~= "number" then
+		return
+	end
+	local pk = tostring(bodyType) .. ":" .. creatureId
+	if prebuilt[pk] or warming[pk] then
+		return
+	end
+	warming[pk] = true
+	local function step()
 		task.wait()
 	end
+	Moves.get(bodyType, creatureId, step)
+	task.wait()
+	Moves.sig(creatureId, bodyType, step)
+	task.wait()
+	prebuilt[pk] = true
 	for _, n in ipairs(Moves.DERIVED) do
 		Moves.resolve(bodyType, creatureId, n)
 		task.wait()
 	end
+	for _, n in ipairs(Moves.NAMES) do
+		Moves.resolve(bodyType, creatureId, n)
+		task.wait()
+	end
+	warming[pk] = nil
+end
+function Moves.isWarm(bodyType: number, creatureId: string): boolean -- for checks
+	return prebuilt[tostring(bodyType) .. ":" .. creatureId] == true and not warming[tostring(bodyType) .. ":" .. creatureId]
 end
 
 -- Quad eases out, QuadIn eases in (a landing), Sine eases in and out, Back overshoots, Linear is for sampled curves.
