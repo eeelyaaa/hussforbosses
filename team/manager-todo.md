@@ -68,6 +68,18 @@ The manager: "I'm thinking 16/day budget. maybe $10 on engagement $5 on plays. r
 - **What the funnels give (names from `Config/Analytics.lua`):** onboarding steps `Joined`, `OnBagPad`, `FirstHuss`, `FirstGoodRelease`, `ReachedFirstBossPower`, `EnteredZone1`, `FirstFightStarted`, `FirstCounter`, `FirstBossBeaten`, `CarriedHome`, `FirstBossPlaced`, `FirstCashCollected`, `FirstBossUpgraded`, `OpenedUpgrades`, `TutorialComplete`, `FirstDailyClaimed`, `FirstTrackUpgradeBought`, `Zone2BossPlaced`, `Zone3BossPlaced`. Recurring funnels: Trip (`LeftBase`, `EnteredZone`, `FightStarted`, `FightWon`, `PastHazard`, `BossPlaced`), Shop (`Opened`, `ItemViewed`, `PromptShown`, `Purchased`, split by source tile, offer or pointOfNeed), Upgrade, Rewards, Group, Invite, Rebirth. Custom events: `FightEnd`, `BossCaptured`, `HazardHit`, `EventJoined` (titan, rush), `TutorialSkipped`, `DailyClaimed`, `ReturnedNextDay`, `SessionEnd`, `ReferralCredited`. They show in Creator Hub analytics; Roblox's dashboard benchmarks need about 100 daily users (`vault/playbooks/producer.md`), so with a small budget lean on watching what players do. The M7 event funnels (Boss Hour joins, wins) are not in this list yet: they are added with M7.
 - **After 3 to 4 days:** `/retro` with the numbers (one guess per change).
 
+### After publishing, before ads: check the analytics arrive (scripter-funnel, 2026-11-30; `verification/release-analytics.md`)
+Studio never sends analytics, so only the published game can show them.
+1. Publish, then play 10 minutes on a fresh account (the tutorial to the claim, open the Shop, tap a cash pack and cancel, leave).
+2. Next day (the docs: charts take up to 24 h): Creator Hub > Creations > Huss for Bosses > Analytics. **Funnels**: the onboarding
+   tab shows your test player from Joined onward; the 7 other funnels are tabs. **Explore**: SessionStart, FightEnd, ShopPrompt,
+   FirstTime, SessionEnd. **Economy**: Cash sources and sinks. Two-device checklist row 38b has the full list.
+3. If nothing shows after 24 h, tell the main session before the ads start: the ad test would be blind.
+4. Reading the onboarding funnel: TutorialComplete also counts players who skipped the tutorial and went on (Roblox marks earlier
+   steps complete); subtract the custom event TutorialSkipped. Which pass or product sold: ShopPurchase (field item).
+   Five custom events are new today: FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue (any saveFailed or tempProfile row
+   is a bug; tell the team).
+
 ### Ad campaign 1: BLOCKED: manager (live-ops, 2026-11-30; the plan is `requirements/ad-campaign-1.md`)
 Two things the docs changed: **there is no "Engagement" goal** any more (Plays, Earnings (Limited), Qualify for Kids and Select), and **a new game is playable only by age-checked players 16+** until 100 highly engaged plays open it to Kids and Select (ages 5 to 15). Plan: Campaign A "Qualify for Kids and Select" $10 a day; Campaign B "Plays" $5 a day with the 16-image test; Wed 2 Dec 00:00 (ad account time) to Sat 5 Dec 12:00 UTC.
 1. **Answer Q1 to Q5** (section 7 of the plan; each has a default): which goals your form lists and whether Kids and Select is set up; $15 or $16; keep the $10/$5 split; countries; launch-data split (P1).
@@ -78,7 +90,7 @@ Two things the docs changed: **there is no "Engagement" goal** any more (Plays, 
 6. **Optional:** run the six website Higgsfield passes on the new captures (prompt and shot lines in section 3 of the plan), free on the website.
 7. **Create the campaigns:** group Ad Manager permission, ad credits (cannot be undone), the two campaigns as section 2 of the plan, the images by id, the video box ticked once the video is approved. Submit by Tue 1 Dec evening.
 8. **Every day at the same time, 10 minutes:** fill the daily table (section 4). Pause both campaigns only on the kill-switch list (section 6); switch weak images off instead of pausing.
-(`BossDropped` is also a custom event, missing from the list above.)
+(`BossDropped` is also a custom event, missing from the list above; so are the five added 2026-11-30: `FirstTime`, `ShopPrompt`, `ShopPurchase`, `SessionStart`, `ServerIssue`.)
 
 ## Release page text (live-ops, 2026-11-30): yours to paste and submit
 All text is in `requirements/release-page-text.md` (nothing was pasted or submitted by the team). Field names are from the docs

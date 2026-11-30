@@ -3,9 +3,9 @@
 Scripter-relfix (opus). The manager's three fixes from "ten fixes for release" (`decisions.md`, verbatim there). TEAM CALLs
 REL-CARRY-1 to 5 and REL-AUDIO-1 in `decisions.md`.
 
-**Studio was closed for this whole task** (no RobloxStudioBeta process; the orchestrator said not to wait). The studio lock was taken
-once at the start and released at once; no MCP call was made; the place, its Workspace attributes and the manager's profile were not
-touched. So: the bug is traced from the code, not reproduced in play, and **every Studio row below is NOT RUN**. The repo scans ran.
+**First pass (Studio closed):** traced from the code, nothing run. **Second pass (2026-11-30, Studio open, lock `scripter-relfix`):**
+every row below RUN in play on the stand-in (`HFB_SaveOff` + `HFB_AgentGuard`, GateRun's StandIn; the manager's profile never loaded),
+brickbrawl skin. Results in "Run results" at the end. The place was not saved; it ends with Workspace attribute `HussForBosses` only.
 
 ## 1. The bug: "beat a boss, drop it from the obstacles, then fight a different boss, it doesn't let you get it"
 
@@ -64,32 +64,32 @@ both skins (key names kept so the skins and `Config.Audio.KEYS` keep their shape
 The three uploads are marked unused in `team/assets.md`. Idle, wind-up, impact, defeat and fight sounds are untouched; the footfall dust
 (BossFx, a look) stays.
 
-## Rows (before = the code at 9f3dc93, by reading; after = NOT RUN until Studio is open)
+## Rows (before = the code at 9f3dc93, by reading; after = run in play 2026-11-30)
 `studio/checks/RelCarry.lua` (new, play mode, stand-in profile; Gate module + GateData calls RelCarry/a, /b, /c).
 | Row | What | Before (traced) | After |
 |---|---|---|---|
-| R1a | dropped boss on the ground, `Fight.canStart` at another boss | FAIL: 'carrying' | NOT RUN |
-| R1b | the fight starts in the grab window; the drop is cleared at the start | FAIL: no start | NOT RUN |
-| R1c | the win puts the new boss on the head (new uid) | FAIL: no fight; `Carry.begin` would say 'busy' | NOT RUN |
-| R1 | (new contract) session `carry.state == "dropped"` | FAIL: no state field | NOT RUN |
-| R2a-c | drop, the timer runs out, win again; the old uid nowhere | PASS (worked after 8 s) | NOT RUN |
-| R3a-c | drop, leave + rejoin: no carry, nothing saved, a fight may start | PASS by reading (carry is never saved) | NOT RUN |
-| R4a | two drops of the same boss: one record, same uid, fresh window | PASS by reading | NOT RUN |
-| R4b-c | after two drops, a different boss's win reaches the head; the twice-dropped uid nowhere | FAIL inside the window | NOT RUN |
-| R5 | grab the first boss after winning the second: refused, carry unchanged | n/a before (could not win) | NOT RUN |
-| R6 | the new boss places once, the old uid never (no duplicate) | n/a before | NOT RUN |
-| R7 | drop, fight, lose on the clock: no carry, bosses and crate unchanged, nothing granted | FAIL before: no fight started | NOT RUN |
-| D1-D3 | tryDrop refused: not carrying, no `sure`, a dropped boss | (new) | NOT RUN |
-| D4 | outside the base a fight boss drops: gone, cash and bosses unchanged, one BossDropped | (new) | NOT RUN |
-| D5 | a fight may start right after a drop | (new) | NOT RUN |
-| D6 | in a fight: refused, the fight runs on | (new) | NOT RUN |
-| D7 | a crate boss drops: gone from the crate, cash unchanged | (new) | NOT RUN |
-| D8 | a picked-up spot boss drops: bosses -1, cash only by its pad cash, never the sale value | (new) | NOT RUN |
-| D9 | Carry.Drop rate 1 | (new) | NOT RUN |
-| Refusals/b | fuzz `Carry.Drop` (6 bad payloads -> 'confirm', carry unchanged); rate burst 10 -> 9 dropped | (new rows) | NOT RUN |
-| ScreensM6 M2d | DROP in the Sell row, left of SELL; alone in SELL's place; touches no slot, not the Huss tap area, not the ring holder; >= 44 px; on screen; at 874x402, 640x300, 1024x768, 1280x720 | (new rows) | NOT RUN |
-| AudioM4 | walk step of z1_t1 and of a Titan: no sound; TIER_A 29 | FAIL before (step played) | NOT RUN |
-| Analytics a15/a16, ContractM5 D12 | 10 custom events (BossDropped sample row added) | re-pinned | NOT RUN |
+| R1a | dropped boss on the ground, `Fight.canStart` at another boss | FAIL: 'carrying' | PASS (nil) |
+| R1b | the fight starts in the grab window; the drop is cleared at the start | FAIL: no start | PASS |
+| R1c | the win puts the new boss on the head (new uid) | FAIL: no fight; `Carry.begin` would say 'busy' | PASS |
+| R1 | (new contract) session `carry.state == "dropped"` | FAIL: no state field | PASS |
+| R2a-c | drop, the timer runs out, win again; the old uid nowhere | PASS (worked after 8 s) | PASS |
+| R3a-c | drop, leave + rejoin: no carry, nothing saved, a fight may start | PASS by reading (carry is never saved) | PASS |
+| R4a | two drops of the same boss: one record, same uid, fresh window | PASS by reading | PASS |
+| R4b-c | after two drops, a different boss's win reaches the head; the twice-dropped uid nowhere | FAIL inside the window | PASS |
+| R5 | grab the first boss after winning the second: refused, carry unchanged | n/a before (could not win) | PASS |
+| R6 | the new boss places once, the old uid never (no duplicate) | n/a before | PASS |
+| R7 | drop, fight, lose on the clock: no carry, bosses and crate unchanged, nothing granted | FAIL before: no fight started | PASS |
+| D1-D3 | tryDrop refused: not carrying, no `sure`, a dropped boss | (new) | PASS |
+| D4 | outside the base a fight boss drops: gone, cash and bosses unchanged, one BossDropped | (new) | PASS |
+| D5 | a fight may start right after a drop | (new) | PASS |
+| D6 | in a fight: refused, the fight runs on | (new) | PASS |
+| D7 | a crate boss drops: gone from the crate, cash unchanged | (new) | PASS |
+| D8 | a picked-up spot boss drops: bosses -1, cash only by its pad cash, never the sale value | (new) | PASS |
+| D9 | Carry.Drop rate 1 | (new) | PASS |
+| Refusals/b | fuzz `Carry.Drop` (6 bad payloads -> 'confirm', carry unchanged); rate burst 10 -> 9 dropped | (new rows) | PASS |
+| ScreensM6 M2d | DROP in the Sell row, left of SELL; alone in SELL's place; touches no slot, not the Huss tap area, not the ring holder; >= 44 px; on screen; at 874x402, 640x300, 1024x768, 1280x720 | (new rows) | PASS |
+| AudioM4 | walk step of z1_t1 and of a Titan: no sound; TIER_A 29 | FAIL before (step played) | PASS |
+| Analytics a15/a16, ContractM5 D12 | 10 custom events (BossDropped sample row added) | re-pinned | PASS |
 
 ### Repo scans (RUN, 2026-11-30)
 | Scan | Result |
@@ -125,3 +125,35 @@ are the evidence instead.
 5. Hazard drop, then FIGHT at another boss at once: the fight starts, the dropped boss and its timer plate vanish, the win's boss hops on the head.
 6. Walk among roaming bosses (and a Titan if one is up) for 10 s: no footsteps; their idle and fight sounds still play.
 7. Feel pass owed (animator-vfx, audio-specialist): the drop has no sound or effect yet (Feel plays nothing for `Base.Result` action 'drop').
+
+## Run results (2026-11-30, Studio open)
+The bug rule in play: R1a with a z2_t3 lying dropped (session carry.state "dropped"), `Fight.canStart` at the zone 1 anchor answered nil;
+the fight started inside the grab window, the dropped boss was cleared at the start, the win put z1_t1 (a new uid) on the head, the old uid
+existed nowhere, and the new boss placed once.
+
+| Check | Result |
+|---|---|
+| RelCarry/a (R1, R4, R5, R6) | PASS 16/0 |
+| RelCarry/b (R2, R3, R7) | PASS 10/0 |
+| RelCarry/c (D1-D9) | PASS 16/0 |
+| CoreLoop/a, /b | PASS 20/0, 36/0 |
+| Hazards/a, /b, /c (the carry, drop, grab rows) | PASS 28/0, 26/0, 9/0 |
+| Base/a, /b | PASS 39/0, 15/0 |
+| Roam/a | PASS 30/0 (a first run right at session start read 13 of 19 roamers live: the roll stagger; re-run after 40 s: 19 live) |
+| Roam/b, /c | PASS 12/0, 34/0 |
+| Refusals/a | PASS 19/0 in its own session (one FAIL "authority: spots changed" when it shared a session after Roam/a) |
+| Refusals/b (Carry.Drop fuzz: 9 refused 'confirm', carry unchanged; burst 10 -> 9 dropped) | PASS 34/0 |
+| Analytics/a | PASS 31/0 after one re-pin I had missed (a17: 10 -> 11 with BossDropped); Analytics/b PASS 13/0. (Another agent has since added five more events, REL-AN-2, and re-pinned a15-a17 again.) |
+| FightBack/a | PASS 16/0 |
+| FightBack/b, /c, /c2, /d, /e | every row PASS except one in each: "authority: phase x ... spots changed with no place or collect" (FightBack/c's two grace-edge rows failed once and passed on the re-run). **Not from this task**: traced in play to `Session.mutate` from `Income.settleAt` via `Boosts.refresh` (a pass-cache flip when CheckLib's `passesOff` sets PassOwned, and `Boosts.joinResume` after GateRun's stand-in rejoin), which writes `spots` after the check's ledger starts. Neither Boosts, Income, Passes nor CheckLib's ledger was changed here; carry writes only the `carry` key. Left for the data-engineer / check owner. |
+| ScreensM6 | first run (by the gui-designer and me) FAIL 9: DROP sat right of SELL (the check passes SELL order 9) and the two 104-wide cells reached the zone strip at 640x300. Fixed in `Ui/Hud.lua`: the Sell row's order is fixed (SELL right, DROP left) and its cells are only as wide as its own labels and the face (+8): 874x402 SELL (716-768) DROP (662-714); 640x300 SELL (573-642) DROP (502-571), clear of the zone strip (ends at 475). Re-run PASS 365/0 |
+| HudViews | PASS 287/0 |
+| AudioM4, AudioM6 | PASS 62/0, 59/0 |
+| ContractM5, ContractM6 | PASS 56/0, 42/0 |
+| HazardWay | PASS 32/0 |
+| CheckSkin | first run FAIL 1 (the stub skin lacked the six DROP names); stub `Names.lua` given them; re-run PASS 13/0 |
+| SaveFix | PASS 32/0 with `HFB_SaveOff` unset (with it set, the stand-ins become temp profiles and A1.1-A1.9 fail: run it without SaveOff, as its header says) |
+| Silent walk (REL-AUDIO-1), 12 s beside the zone 1 anchor, brickbrawl | 145 walk steps emitted by BossMoves; 0 step plays, 0 requests, 0 step Sounds existing or playing (temporary client probe, removed after) |
+
+End state: Gate cleanup run (TmpChecks and probes removed), the walk probe removed, Workspace attributes `HussForBosses` only, place not saved.
+On-screen items 1-7 above are still UNVERIFIED (computer use, the orchestrator).

@@ -1988,3 +1988,25 @@ constraints, and a phone check" (stroke px on a phone), "A text floor, outline r
   their panel (about 13 design px less room). Mouse: header unchanged, the face shrinks (Hit area 44).
 - **REL-UI-1b** Coloured numbers that lost their white well (NEXT accent, the bag's Huss red) are lightened toward white just enough for 4.5:1 on their
   ink outline (`Kit.readableOnInk`); disabled button words get the ink outline. UiFun's accent row expects the readable accent.
+TEAM CALL REL-CARRY-6 (second pass, Studio open, 2026-11-30): ScreensM6 found the DROP+SELL pair reaching the zone strip at 640x300 and the order following the order argument. The Sell row now has a fixed order (SELL right, DROP left) and its own narrower cells (the face + 8, or its own labels), so it clears the zone strip at every viewport; the stub skin got the DROP names. Analytics a17 re-pinned (10 -> 11, a miss of the first pass). The FightBack "authority: spots" row failing in b-e is pre-existing and not from the carry work (a Boosts/Income settle on a pass flip or join resume lands inside the check's ledger); left to the data-engineer or the check owner.
+
+### TEAM CALLs REL-AN-1..4: analytics before the ad test (scripter-funnel, opus, 2026-11-30; `verification/release-analytics.md`)
+Applied: `vault/playbooks/scripter.md` "Log funnel steps from the server" (incl. "don't log later steps of a funnel whose step 1 isn't logged");
+`vault/roblox-docs/analytics-funnels-and-events.md` (a later step completes the earlier ones; 100 names; 3 fields; up to 24 h).
+- **REL-AN-1** (fixes, no rename): no orphan funnel steps. Trip steps only inside a trip opened by LeftBase, and BossPlaced only after FightWon
+  in that trip (a crate, spin or moved boss is not a trip); Upgrade.Bought only after the Upgrades screen's Opened on this visit, and boss-panel
+  levels are no Upgrade step (still the boss_upgrade sink); Rebirth.Opened only after Eligible, Eligible also checked on join, Rebirthed logs
+  Eligible first if this visit had not; a pass confirmed twice counts once per server visit. Orphans are counted (`Analytics.counts.orphans`)
+  and printed in Studio. E2EG3 N11's Upgrade and Trip rows follow the new rule (Bought = 1 only when Opened was logged; Trip steps only with a
+  LeftBase); the Trip row no longer demands 2 FightStarted/FightWon because the teleporting run may not open a trip: its old counts came from
+  orphan sessions. The exact Trip sequence is now pinned in Analytics c1/c2 instead.
+- **REL-AN-2** (added): five custom events (10 -> 15 of 100): FirstTime { what } for first-ever actions outside the straight line (FIRST_TIME:
+  StarterPackShown, FirstPerfectLanded, FirstStrengthBought, which only printed before, plus FirstFightLost, EnteredZone2..6, FirstRebirth,
+  FirstSpin, FirstPurchase; Funnel's saved flag, enrolled players only); ShopPrompt { item, kind, source }; ShopPurchase { item, kind };
+  SessionStart { visit, gap, rebirthBucket }; ServerIssue { kind, where } from Session (saveFailed, stopsSaving, tempProfile) and Net
+  (remoteRate, remoteShape via `Net.onDropped`), once per player per visit per pair. Zone 2 entry and rebirth were not made onboarding steps:
+  they have no fixed place in the line and would mark earlier steps complete.
+- **REL-AN-3** (not changed, documented): a skipped tutorial never logs the tutorial-only steps; later steps mark them complete, so
+  TutorialComplete includes skippers who went on. Read with TutorialSkipped. Days since the FIRST join would need a save field; not added on
+  release day (the dashboard's retention page covers D1/D7).
+- **REL-AN-4** Re-pinned counts (not loosened): Analytics a15-a17 and ContractM5 D12 10 -> 15 custom names with samples for every new one.

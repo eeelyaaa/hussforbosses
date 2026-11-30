@@ -121,10 +121,18 @@ Update 1 = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (slot: spec `re
 - The release order (`release-readiness.md`, section 3); the price table (`manager-todo.md`, "Prices"); the new creature idea once shown; the ads plan.
 
 ## Release fixes (the manager's ten, 2026-11-30): the carry, drop and walk-sound part (scripter-relfix, opus)
-Evidence `verification/release-carry-fixes.md`. Studio was closed for the whole task: the code is written and the repo scans pass; **every Studio row is NOT RUN**.
+Evidence `verification/release-carry-fixes.md`. Run in Studio 2026-11-30 (second pass): RelCarry a/b/c 42/0, carry/fight/hazard/base/roam lists, ScreensM6 365/0, HudViews 287/0, AudioM4/M6, ContractM5/M6, CheckSkin, SaveFix all PASS; FightBack b-e each fail only the pre-existing "authority: spots" row (Boosts settle, not carry).
 | Id | Task | Status | Passes | Evidence |
 |---|---|---|---|---|
-| REL-CARRY-1 | "beat a boss, drop it from the obstacles, then fight a different boss, it doesn't let you get it": a dropped boss no longer blocks a fight; the fight start clears it; the win goes on the head | CHECK (code done; RelCarry/a, /b NOT RUN) | Function owed | `release-carry-fixes.md` |
-| REL-CARRY-2 | DROP button: tile beside SELL (in its place outside the base), G, gamepad Y, hold-to-drop card, `Carry.Drop` remote, BossDropped event; D-pad down now really fires Sell | CHECK (RelCarry/c, Refusals/b, ScreensM6 M2d NOT RUN); Friction, Feel (no drop sound or effect yet), Look not run | Function owed | `release-carry-fixes.md` |
-| REL-AUDIO-1 | "remove the walking sound of the bosses": walk steps and the Titan step silent, ids out of the skin, out of tier A, assets marked unused | CHECK (AudioM4, AudioM6 NOT RUN) | Function owed | `release-carry-fixes.md` |
+| REL-CARRY-1 | "beat a boss, drop it from the obstacles, then fight a different boss, it doesn't let you get it": a dropped boss no longer blocks a fight; the fight start clears it; the win goes on the head | DONE (RelCarry/a 16/0, /b 10/0; carry rows in CoreLoop, Hazards, Base, Roam pass) | Function done | `release-carry-fixes.md` |
+| REL-CARRY-2 | DROP button: tile beside SELL (in its place outside the base), G, gamepad Y, hold-to-drop card, `Carry.Drop` remote, BossDropped event; D-pad down now really fires Sell | DONE Function (RelCarry/c 16/0, Refusals/b 34/0, ScreensM6 365/0 after the Sell-row fix); Friction, Feel (no drop sound or effect yet), Look not run | Function done | `release-carry-fixes.md` |
+| REL-AUDIO-1 | "remove the walking sound of the bosses": walk steps and the Titan step silent, ids out of the skin, out of tier A, assets marked unused | DONE (AudioM4 62/0, AudioM6 59/0; 12 s live: 145 steps, 0 sounds) | Function done | `release-carry-fixes.md` |
 - UNVERIFIED on screen (orchestrator, computer use): the DROP tile and card at 874x402 and 640x300, the card on a bought boss, G and Y; list in the evidence file.
+
+## Release: analytics before the ads (scripter-funnel, opus, 2026-11-30)
+Evidence `verification/release-analytics.md`; TEAM CALL REL-AN-1..4. `tools/check_analytics.py` 0 problems.
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| REL-AN-1 | Orphan funnel steps (Trip, Upgrade, Rebirth) and a pass counted twice | FIXED in source; Studio rows: see evidence section 5 | `release-analytics.md` |
+| REL-AN-2 | FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue | ADDED in source; Studio rows: see evidence section 5 | `release-analytics.md` |
+| REL-AN-P | Events reach the Creator Hub (published only) | BLOCKED: manager (after publishing, before ads: `manager-todo.md`, two-device row 38b) | |
