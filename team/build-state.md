@@ -232,3 +232,9 @@ game-designer fable (roadmap.md, m7-spec.md, season-pass-brainstorm.md, glove-sk
 Then: producer rewrites m7-plan.md from the roadmap (M7 now also carries the red panda weekly special and Zone 7); data-engineer adds the new saved fields in one
 schema step, ideally before release. Release art starts when the hills are in and looked at (plain boy avatar, Star Golem yes).
 Higgsfield: 10.24 credits, all planned for release art; the Book icon and the M7 teaser need more: tell the manager.
+
+## 2026-11-30 10:00, hills from Parts in and saved (09:54); release art started
+Hills: c1f17e6. Art: capture method proven, one source captured (`assets-src/page/captures/`, README there). Not captured: icon, punch, Titan fight, teaser.
+No Higgsfield credits spent (10.24). Seen in that play session: the cash piles on the pads (bills and coins, sitting on the pads), LV plates, plain avatar.
+An installer window (msiexec) and a FigCraft update prompt appeared on the manager's screen during the session; not touched.
+Next action: a Studio-only photo helper for the punch / fight / icon shots, then captures, then generation (estimate each cost first).

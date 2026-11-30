@@ -109,9 +109,9 @@ def tile(r, name, x, y, kind, icon, word, badge=None, book=False):
     """A HUD slot tile: the kit button at the M6 quiet 44 px face, the word under it in outlined caps."""
     b = button(r, "Tile_" + name, x, y, 56, 49, kind, [] if book else [("i", icon, 32)], lip=5)
     if book: book_icon(r, x + 12, y + 6, 32)
-    T(r, word, x - 12, y + 50, 14, w=80, align="center", name="TextLabel/" + word)
+    T(r, word, x - 32, y + 50, 14, w=120, align="center", name="TextLabel/" + word)
     if badge:
-        bd = row(r, "Badge (Kit.Badge, Huss red, tilted 12 deg, pops in)", x + 34, y - 9, None, 22, pad=[0, 5, 0, 5], fill=COL["red"],
+        bd = row(r, "Badge (Kit.Badge, Huss red, tilted 12 deg, pops in)", x - 14, y - 8, None, 22, pad=[0, 5, 0, 5], fill=COL["red"],
                  stroke=INK, strokeWeight=2, strokeAlign="outside", cornerRadius=4, sizingH="hug", rotation=-12)
         T(bd, badge, size=14)
     return b
@@ -134,14 +134,14 @@ def hud(r, c, book_badge="NEW", quiet=False):
     lx, ly = 16, 148
     left = [("shop", "gold", "a/shop", "SHOP"), ("upgrades", "white", "a/upgrade", "UPGRADES"), ("pets", "white", "a/pets", "PETS")]
     for i, (n, kd, ic, wd) in enumerate(left):
-        if small and i == 2: tile(r, n, lx + 80, ly, kd, ic, wd)
+        if small and i == 2: tile(r, n, lx + 92, ly, kd, ic, wd)
         else: tile(r, n, lx, ly + i * pitch, kd, ic, wd)
     # right column: BOOK (new), REWARDS, REBIRTH
     rx = W - 16 - 56
     ry = 64 if c.kind != "desktop" else (H - 3 * pitch) / 2
     right = [("book", "white", None, "BOOK"), ("rewards", "white", "a/rewards", "REWARDS"), ("rebirth", "white", "a/rebirth", "REBIRTH")]
     for i, (n, kd, ic, wd) in enumerate(right):
-        bx, by = (rx - 80, ry) if (small and i == 2) else (rx, ry + i * pitch)
+        bx, by = (rx - 92, ry) if (small and i == 2) else (rx, ry + i * pitch)
         tile(r, n, bx, by, kd, ic, wd, badge=book_badge if n == "book" else None, book=(n == "book"))
     # Settings: a small gear plate in the top-right corner (frees its column slot for the Book)
     button(r, "Tile_settings (small gear plate, top-right corner; was the right column's 3rd)", W - 16 - 44, 8, 44, 44, "white",
@@ -152,7 +152,11 @@ def hud(r, c, book_badge="NEW", quiet=False):
 
 
 def dim(r, c):
-    R(r, "Dim (ink 45%, the only see-through thing)", 0, 0, c.W, c.H, "#10182073", r=0)
+    """The dim, then the Book's own scale: real px at 640 x 300 (touch fit 1.0), the design canvas elsewhere."""
+    k.set_scale(1.0)
+    R(r, "Dim (ink 45%, the only see-through thing)", 0, 0, c.pw, c.ph, "#10182073", r=0)
+    if c.kind == "desktop": k.set_scale(c.S)
+    FLOOR["on"] = False
 
 
 # ------------------------------------------------------------------------------------------ book pieces
@@ -162,19 +166,18 @@ def pic(parent, x, y, w, h, name, found=True, label=True):
     if found:
         R(f, "Block (neutral placeholder)", 0, 0, w, h, "#E4E8EE", r=3, sw=2)
         if label:
-            if h >= 50:
+            if h >= 100:
                 T(f, name, 0, h / 2 - 22, 14, INK, w=w, align="center", ol=False, weight="Bold", name="ANNOTATION/name")
-                ann(f, "capture of the real model", 2, h / 2 + 2 if w > 110 else h / 2 + 18, w - 4)
+                ann(f, "capture of the real model", 4, h / 2 + 2, w - 8)
+            elif h >= 50:
+                T(f, name, 2, 3, 14, INK, w=w - 4, align="center", ol=False, weight="Bold", name="ANNOTATION/name")
+                ann(f, "capture of the real model", 4, h - 24, w - 8, size=9)
             else:
-                ann(f, "capture of the real model", 2, h / 2 - 12, w - 4)
+                ann(f, "capture of the real model", 2, h / 2 - 12, w - 4, size=9)
     else:
         R(f, "Block (silhouette placeholder, ink)", 0, 0, w, h, SIL, r=3, sw=2)
         if label: ann(f, "silhouette of the real model", 2, h / 2 - 12, w - 4, color="#8A919C")
     return f
-
-
-def chip_w(parent, word_i, pad=6):
-    return chip(parent, word_i, pad=pad)
 
 
 def tag_w(parent, word, icon=None):
@@ -195,7 +198,7 @@ def card(parent, x, y, w, h, zone, tier, state, beaten=0, under=None, compact=Fa
         R(f, "Fill (tier colour, smooth)", 0, 0, w, h, TIERS[tier - 1][1], sw=3, shadow=4)
     else:
         R(f, "Slot (panel grey + stud tile, darker: not found yet)", 0, 0, w, h, "#9AA2AE", sw=3, studded=True)
-    ph = h - (92 if not compact else 64)
+    ph = h - (96 if not compact else 64)
     pic(f, 6, 6, w - 12, ph, nm, found, label=True)
     info = row(f, "Info", 0, 6 + ph, w, h - 6 - ph - 4, gap=4, vertical=True, main="center")
     T(info, nm if found else "???", size=14 if found else 16, w=w - 8, align="center", name="TextLabel/Name")
@@ -236,7 +239,6 @@ def tab(parent, x, y, w, h, zone, sel=False, count=None, locked=False, all_=Fals
     return b
 
 
-k.COL["blue"] = COL["blue"]
 
 
 def book_panel(r, c, title_extra=None, tab_sel="z4", compact=False):
@@ -244,7 +246,7 @@ def book_panel(r, c, title_extra=None, tab_sel="z4", compact=False):
     W, H = c.W, c.H
     if c.kind == "phone":   px_, py_, pw, ph = 60, 56, 754, 338
     if c.kind == "small":   px_, py_, pw, ph = 116, 8, 516, 284      # real px: clear of Roblox's top bar on the left
-    if c.kind == "desktop": px_, py_, pw, ph = (W - 900) / 2, 64, 900, 560
+    if c.kind == "desktop": px_, py_, pw, ph = (W - 900) / 2, 78, 900, 500
     f = F(r, "BookPanel", px_, py_, pw, ph)
     R(f, "Body (panel grey + stud tile)", 0, 0, pw, ph, COL["panel"], sw=3, studded=True, shadow=5)
     R(f, "HeaderBar (plate blue + stud tile)", 0, 0, pw, 44, COL["blue"], r=[4, 4, 0, 0], studded=True)
@@ -258,7 +260,7 @@ def book_panel(r, c, title_extra=None, tab_sel="z4", compact=False):
 def tabs_row(f, c, pw, sel, y=55, counts=True, icon_only=False, claim=None):
     x = 10
     if c.kind == "small":
-        w, gap = 46, 4
+        w, gap = 44, 3
         tab(f, x, y, 50, 44, 0, sel == "all", all_=True); x += 54
         for z in range(1, 7):
             tab(f, x, y, w, 44, z, sel == "z%d" % z, icon_only=True, count="6/6" if FOUND[z] == 6 else None); x += w + gap
@@ -282,32 +284,32 @@ def zone_page(r, c):
     hud(r, c, book_badge=None, quiet=True); dim(r, c)
     f, pw, ph = book_panel(r, c, "BOSS BOOK  23 / 36" if c.kind != "small" else "ICE BLOCKS  4 / 6")
     if c.kind == "small":
+        # the zone reward rides in the header (text on the studs + a white tag), CLAIM beside the tabs
+        zr = row(f, "ZoneReward (header: text on the studs + tag)", 330, 11, 136, 22, gap=6, main="min")
+        T(zr, "ALL 6:", size=14)
+        tag_w(zr, "x3", "a/ticket")
         tabs_row(f, c, pw, "z4")
-        claim_btn(f, pw - 10 - 118, 55, 118, "+$5K", h=44, size=16)
-        # cards: a sideways-scrolling row (3.7 visible: the cut-off card says 'scroll')
-        cw, chh, gy = 116, 166, 108
-        sc = F(f, "Cells (ScrollingFrame, sideways)", 10, gy, pw - 20, chh + 12, clip=True)
+        claim_btn(f, pw - 10 - 112, 55, 112, "+$5K", h=44, size=16)
+        # cells: a sideways-scrolling row (3.7 visible: the cut-off cell says 'scroll')
+        cw, chh, gy = 116, 160, 104
+        sc = F(f, "Cells (ScrollingFrame, sideways)", 4, gy, pw - 8, chh + 14, clip=True)
         for t in range(1, 7):
             st, b, u = Z4[t - 1]
-            card(sc, t * (cw + 8) - cw - 2, 10, cw, chh, 4, t, st, b, u)
-        # zone reward: text straight on the studs, then the reward tag
-        zr = row(f, "ZoneReward (text on the studs + tag)", 10, gy + chh + 14, pw - 20, 22, gap=6, main="start")
-        T(zr, "ALL 6:", size=14)
-        tag_w(zr, "x3 SPIN TICKETS", "a/ticket")
+            card(sc, 6 + (t - 1) * (cw + 8), 10, cw, chh, 4, t, st, b, u)
         return
     tabs_row(f, c, pw, "z4")
     big = c.kind == "desktop"
     cw = 116 if not big else 136
-    chh = 161 if not big else 300
+    chh = 161 if not big else 330
     gy = 107
     for t in range(1, 7):
         st, b, u = Z4[t - 1]
         card(f, 10 + (t - 1) * (cw + 7.6 if not big else cw + 10.4), gy, cw, chh, 4, t, st, b, u)
     # bottom strip: zone progress on the studs | zone-complete reward well | claim (hero)
     sy = gy + chh + 10
-    zi = row(f, "ZoneProgress (text on the studs)", 10, sy, 260, 48, gap=8, main="start")
+    zi = row(f, "ZoneProgress (text on the studs)", 10, sy, 260, 48, gap=8, main="min")
     I(zi, "a/zone4", 40)
-    col = row(zi, "Col", None, None, 200, 44, gap=3, vertical=True, cross="start")
+    col = row(zi, "Col", None, None, 200, 44, gap=3, vertical=True, cross="min")
     T(col, "ICE BLOCKS  4 / 6", size=16)
     bar(col, "Bar (plate blue)", None, None, 180, 12, 4 / 6.0, COL["blue"])
     wx = 280 if not big else 300
@@ -321,64 +323,71 @@ def zone_page(r, c):
 
 def entry_page(r, c):
     hud(r, c, book_badge=None, quiet=True); dim(r, c)
-    f, pw, ph = book_panel(r, c, "BOSS BOOK  23 / 36" if c.kind != "small" else "BOSS BOOK")
     small, big = c.kind == "small", c.kind == "desktop"
+    f, pw, ph = book_panel(r, c, "BOSS BOOK  23 / 36" if not small else "BOSS BOOK")
     y0 = 55
     button(f, "Back (white: to the zone page)", 10, y0, 96, 44, "white", [("t", "< BACK", 16)], lip=4)
-    if not small:
-        T(f, "ZONE 4  ICE BLOCKS", 118, y0 + 12, 16, name="TextLabel/Where (on the studs)")
-    # big card
-    cw = 230 if not small else 150
-    chh = (ph - y0 - 44 - 18) if not small else 166
+    cw = 230 if big else (190 if not small else 150)
     cy = y0 + 52
+    chh = (ph - cy - 10) if not small else 166
+    if small:
+        T(f, "Glacier Mammoth", 116, y0 + 11, 18, name="TextLabel/Name")
+    else:
+        T(f, "ZONE 4  ICE BLOCKS", 118, y0 + 12, 16, name="TextLabel/Where (on the studs)")
+    # the big card: tier colour, the picture, the chip and the tier
     cd = F(f, "BigCard/Glacier Mammoth", 10, cy, cw, chh)
     R(cd, "Fill (Legendary, smooth)", 0, 0, cw, chh, TIERS[4][1], sw=3, shadow=4)
     pic(cd, 8, 8, cw - 16, chh - 46, "Glacier Mammoth", True)
-    cr = row(cd, "ChipRow", 0, chh - 34, cw, 22, gap=6)
+    cr = row(cd, "ChipRow", 0, chh - 33, cw, 22, gap=6)
     chip(cr, 4)
-    T(cr, "TIER 5", size=14)
-    # right side
+    if not small: T(cr, "TIER 5", size=14)
     ix = 10 + cw + 12
     iw = pw - ix - 10
-    T(f, "Glacier Mammoth", ix, cy - 2 if not small else y0 + 9, 22 if not small else 18, name="TextLabel/Name (screen title size)") if not small else \
-        T(f, "Glacier Mammoth", 116, y0 + 11, 18, name="TextLabel/Name")
+    if not small:
+        T(f, "Glacier Mammoth", ix, cy - 2, 22, name="TextLabel/Name (screen title size)")
     sy = cy + (32 if not small else 0)
-    # stats as text straight on the studs (no box: the manager's rule for text-only lines)
-    st = row(f, "Stats (text on the studs)", ix, sy, iw, 22, gap=12, main="start")
+    # stats: text straight on the studs (no box: the manager's rule for text-only lines)
+    st = row(f, "Stats (text on the studs)", ix, sy, iw, 22, gap=12, main="min")
     a = row(st, "Beaten", None, None, None, 22, gap=3, sizingH="hug"); I(a, "a/beaten", 22); T(a, "BEATEN x1", size=14)
     b = row(st, "Underdog", None, None, None, 22, gap=3, sizingH="hug"); I(b, "a/power", 22); T(b, "UNDERDOG 62%", size=14)
     if not small:
-        c_ = row(st, "First", None, None, None, 22, gap=3, sizingH="hug"); T(c_, "FIRST 30 NOV 2026", size=14)
+        T(st, "FIRST 30 NOV 2026", size=14)
     # the facts well
     wy = sy + 30
-    wh = 92 if not small else 70
+    wh = 72 if not big else 96
+    if small: wh = 46
     wl = F(f, "Facts (white well)", ix, wy, iw, wh)
     R(wl, "Well", 0, 0, iw, wh, WHITE, sw=2)
-    lines = ("Earns $1.1K/s at level 1 (draft: from Config)\n"
+    lines = ("Earns $1.1K/s at level 1 (draft: from Config).\n"
              "Move: sweeps its glowing ice tusks across the player.\n"
              "Underdog: you beat it with 62% of its Power.") if not small else \
-            ("Earns $1.1K/s at level 1 (draft)\nMove: sweeps its glowing ice tusks.\nFirst beaten 30 Nov 2026")
-    body(wl, lines, 10, 8, iw - 20)
-    # variants row
-    vy = wy + wh + 8
-    T(f, "VARIANTS", ix, vy, 14, name="TextLabel/Variants (on the studs)")
+            ("Earns $1.1K/s at level 1 (draft).\nMove: sweeps its glowing ice tusks.")
+    body(wl, lines, 10, 7, iw - 20)
+    # variants: normal (found), Star (locked until one drops), skin slots (empty: no skin exists yet)
+    vy = wy + wh + (10 if not small else 5)
     vs = 54 if not small else 44
-    vx = ix + (92 if not small else 86)
-    v = F(f, "Variant/Normal (found)", vx, vy - 6, vs, vs)
+    T(f, "VARIANTS", ix, vy + vs / 2 - 9, 14, name="TextLabel/Variants (on the studs)")
+    vx = ix + 92
+    v = F(f, "Variant/Normal (found)", vx, vy, vs, vs)
     R(v, "Fill", 0, 0, vs, vs, TIERS[4][1], sw=2); pic(v, 4, 4, vs - 8, vs - 8, "Glacier Mammoth", True, label=False)
-    if not small: T(f, "NORMAL", vx - 10, vy + vs - 4, 14, w=vs + 20, align="center")
     v2x = vx + vs + 10
-    v2 = F(f, "Variant/Star (locked until it drops)", v2x, vy - 6, vs, vs)
-    R(v2, "Slot", 0, 0, vs, vs, "#9AA2AE", sw=2, studded=True); I(v2, "a/locked", vs - 18, 9, 9)
-    if not small: T(f, "STAR", v2x - 10, vy + vs - 4, 14, w=vs + 20, align="center")
-    for i in range(2 if not small else 1):
+    v2 = F(f, "Variant/Star (locked: Star bosses drop after the first rebirth)", v2x, vy, vs, vs)
+    R(v2, "Slot", 0, 0, vs, vs, "#9AA2AE", sw=2, studded=True); I(v2, "a/locked", vs - 20, 10, 10)
+    nskin = 2 if big else 1
+    for i in range(nskin):
         sx = v2x + (i + 1) * (vs + 10)
-        s3 = F(f, "Variant/Skin slot (empty: no skin exists yet)", sx, vy - 6, vs, vs)
+        s3 = F(f, "Variant/Skin slot (empty: no skin exists yet)", sx, vy, vs, vs)
         R(s3, "Slot", 0, 0, vs, vs, "#9AA2AE", sw=2, studded=True); T(s3, "?", 0, vs / 2 - 11, 18, w=vs, align="center")
-        if not small: T(f, "SKIN", sx - 10, vy + vs - 4, 14, w=vs + 20, align="center")
+    if not small:
+        lab = [("NORMAL", vx), ("STAR", v2x)] + [("SKIN", v2x + (i + 1) * (vs + 10)) for i in range(nskin)]
+        for wd, xx in lab:
+            T(f, wd, xx - 12, vy + vs + 2, 14, w=vs + 24, align="center")
     # page reward claim: the hero
-    bw = 210 if not small else iw
-    claim_btn(f, pw - 10 - bw, ph - 10 - 48, bw, "CLAIM PAGE +$2.5K" if not small else "CLAIM +$2.5K")
+    if small:
+        claim_btn(f, ix, ph - 6 - 44, iw, "CLAIM PAGE +$2.5K", h=44)
+    else:
+        bw = 230
+        claim_btn(f, pw - 10 - bw, ph - 10 - 48, bw, "CLAIM PAGE +$2.5K")
 
 
 def overview(r, c):
@@ -386,69 +395,73 @@ def overview(r, c):
     f, pw, ph = book_panel(r, c, "BOSS BOOK  23 / 36")
     small, big = c.kind == "small", c.kind == "desktop"
     tabs_row(f, c, pw, "all")
-    y0 = 107
-    rw = 214 if not small else 0
+    y0 = 104
+    K = 1.6 if big else 1.0
+    rw = 0 if small else (200 if not big else 260)
     gw = pw - 20 - (rw + 10 if rw else 0)
-    cols = 3 if not small else 3
-    zh = 66 if not big else 120
-    zw = (gw - (cols - 1) * 8) / cols
-    rows_h = 2 * zh + 8
+    cf = F(f, "Content (ScrollingFrame)" if small else "Content", 0, y0, pw - (rw + 10 if rw else 0), ph - y0 - 6, clip=small)
+    zh = 60 * K
+    zw = (gw - 16) / 3
     for i in range(6):
         z = i + 1
-        x = 10 + (i % cols) * (zw + 8); y = y0 + (i // cols) * (zh + 8)
         done = FOUND[z] == 6
-        zf = F(f, "ZoneTile/%s (a button: opens that zone's page)" % ZN[z - 1], x, y, zw, zh)
+        x = 10 + (i % 3) * (zw + 8); y = 4 + (i // 3) * (zh + 8)
+        zf = F(cf, "ZoneTile/%s (a button: opens that zone's page)" % ZN[z - 1], x, y, zw, zh)
         R(zf, "Fill (white well; zone done = cash green studs)", 0, 0, zw, zh, COL["green"] if done else WHITE, sw=2, studded=done)
-        I(zf, "a/zone%d" % z, 36 if not big else 52, 6, 6)
-        tx = 46 if not big else 64
-        T(zf, ZN[z - 1] if not small else "ZONE %d" % z, tx, 6, 14, WHITE if done else INK, ol=done,
-          name="TextLabel/Zone")
-        T(zf, "%d / 6" % FOUND[z], tx, 24, 14, WHITE if done else INK, ol=done, name="TextLabel/Count")
-        # six tier pips: tier colour when found, empty when not
-        ps = 12 if not big else 18
-        pr = F(zf, "TierPips (found = tier colour)", tx, zh - ps - 8, 6 * (ps + 3), ps)
+        T(zf, ZN[z - 1], 6, 4, 14 if not big else 18, WHITE if done else INK, ol=done, name="TextLabel/Zone")
+        isz = 30 * K
+        I(zf, "a/zone%d" % z, isz, 6, zh - isz - 4)
+        cx = 6 + isz + 6
+        cnt = row(zf, "CountRow", cx, 24 * K, zw - cx - 4, 18 * K, gap=6, main="min")
+        T(cnt, "%d / 6" % FOUND[z], size=14 if not big else 18, color=WHITE if done else INK, ol=done)
+        if done: I(cnt, "a/done", 18 * K, name="ImageLabel/Done (zone reward claimed)")
+        ps = 10 * K
+        pr = F(zf, "TierPips (found = tier colour)", cx, zh - ps - 6, 6 * (ps + 3), ps)
         fz = [1, 1, 0, 1, 1, 0] if z == 4 else ([1] * 6 if done else ([1, 0, 0, 0, 0, 0] if z == 5 else [0] * 6))
         for t in range(6):
             R(pr, "Pip %d" % (t + 1), t * (ps + 3), 0, ps, ps, TIERS[t][1] if fz[t] else COL["empty"], sw=2, r=2)
-        if done and not small:
-            I(zf, "a/done", 26, zw - 32, 6, name="ImageLabel/Done (claimed)")
-    # specials row
-    sy = y0 + rows_h + 8
-    T(f, "SPECIALS", 10, sy, 14, name="TextLabel/Specials (on the studs; not counted in the 36)")
-    sp = [("Champ Roo", "found", "SPECIAL"), ("Bag Brute", "found", "STARTER"), ("Weekly special", "soon", "EACH WEEK"),
-          ("The Giant", "soon", "EVENT")]
-    sh = ph - sy - 30
-    sw_ = (gw - 3 * 8) / 4 if not small else (gw - 3 * 8) / 4
-    for i, (nm, st, word) in enumerate(sp):
-        x = 10 + i * (sw_ + 8); y = sy + 20
-        s = F(f, "Special/%s (%s)" % (nm, st), x, y, sw_, sh)
-        if st == "found":
-            R(s, "Fill (panel blue-grey: special)", 0, 0, sw_, sh, "#6C7BD6" if nm == "Champ Roo" else "#C08A5A", sw=3, shadow=3)
-            pp = min(sh - 12, 50)
-            pic(s, 6, 6, pp, pp, nm, True, label=False)
-            T(s, nm, pp + 12, 6, 14, w=sw_ - pp - 16, name="TextLabel/Name")
-            tg = row(s, "Chip", pp + 12, sh - 30, None, 22, pad=[0, 5, 0, 5], fill=INK if word == "SPECIAL" else "#8A5A2B",
-                     stroke=INK, strokeWeight=2, strokeAlign="outside", cornerRadius=4, sizingH="hug")
+    # specials row (not counted in the 36)
+    sy = 4 + 2 * (zh + 8)
+    T(cf, "SPECIALS (NOT IN THE 36)", 10, sy, 14, name="TextLabel/Specials (on the studs)")
+    sp = [("Champ Roo", "found", "SPECIAL", INK), ("Bag Brute", "found", "STARTER", "#8A5A2B"), ("Weekly special", "soon", "WEEKLY", None),
+          ("The Giant", "soon", "EVENT", None)]
+    sh = 66 * K
+    sw_ = (gw - 24) / 4
+    for i, (nm, st, word, cc) in enumerate(sp):
+        x = 10 + i * (sw_ + 8); y = sy + 22
+        s = F(cf, "Special/%s (%s)" % (nm, st), x, y, sw_, sh)
+        found = st == "found"
+        if found: R(s, "Fill (white well: found)", 0, 0, sw_, sh, WHITE, sw=2, shadow=3)
+        else: R(s, "Slot (studs: not met yet)", 0, 0, sw_, sh, "#9AA2AE", sw=2, studded=True)
+        T(s, nm if found else "???", 6, 4, 14 if not big else 18, INK if found else WHITE, w=sw_ - 12, ol=not found, name="TextLabel/Name")
+        pp = sh - 30 * K
+        if found: pic(s, 6, sh - pp - 5, pp, pp, nm, True, label=False)
+        else:  # not out yet: no model exists, so no silhouette (show only what exists)
+            q = F(s, "Slot (no model yet: a question mark, not a silhouette)", 6, sh - pp - 5, pp, pp)
+            R(q, "Block", 0, 0, pp, pp, "#7D8694", sw=2, studded=True)
+            T(q, "?", 0, pp / 2 - 12, 20, w=pp, align="center")
+        if found:
+            tg = row(s, "Chip (rarity word)", 6 + pp + 6, sh - 22 - 8, None, 22, pad=[0, 4, 0, 4], fill=cc, stroke=INK, strokeWeight=2,
+                     strokeAlign="outside", cornerRadius=4, sizingH="hug")
             T(tg, word, size=14)
         else:
-            R(s, "Slot (studs: not out yet / not beaten)", 0, 0, sw_, sh, "#9AA2AE", sw=3, studded=True)
-            pp = min(sh - 12, 50)
-            pic(s, 6, 6, pp, pp, nm, False, label=False)
-            T(s, "???", pp + 12, 6, 16, name="TextLabel/???")
-            T(s, word, pp + 12, sh - 26, 14, name="TextLabel/Hint")
+            T(s, word, 6 + pp + 6, sh - 26, 14, name="TextLabel/Hint")
     if small:
+        # the book-complete well is the next row down (scrolls into view); its top edge shows
+        T(cf, "ALL 36 BOSSES  23 / 36", 10, sy + 22 + sh + 10, 14, name="TextLabel/BookComplete (scrolls into view)")
         return
     # book-complete reward column
     rx = pw - 10 - rw
-    rc = F(f, "BookComplete (white well)", rx, y0, rw, ph - y0 - 10)
     hh = ph - y0 - 10
-    R(rc, "Well", 0, 0, rw, hh, WHITE, sw=2)
+    rc = F(f, "BookComplete (white well)", rx, y0 + 4, rw, hh - 4)
+    R(rc, "Well", 0, 0, rw, hh - 4, WHITE, sw=2)
     T(rc, "ALL 36 BOSSES", 0, 10, 16, INK, w=rw, align="center", ol=False)
     bar(rc, "Bar (plate blue, 23 of 36)", 14, 36, rw - 28, 16, 23 / 36.0, COL["blue"], label="23 / 36")
-    rr = row(rc, "Reward", 0, 62, rw, 56, gap=6)
-    I(rr, "a/beaten", 48); I(rr, "a/ticket", 40)
-    body(rc, "Complete the book: the gold Book trophy and 10 spin tickets (draft).", 12, 122, rw - 24, align="center")
-    button(rc, "Claim (greyed with its reason until 36 / 36)", 12, hh - 58, rw - 24, 48, "green", [("t", "13 TO GO", 16)], state="disabled")
+    rr = row(rc, "Reward", 0, 62, rw, 60, gap=8)
+    book_icon(rr, None, None, 56)
+    I(rr, "a/ticket", 40)
+    body(rc, "Gold Book trophy + 10 spin tickets (draft).", 12, 128, rw - 24, align="center")
+    button(rc, "Claim (greyed with its reason until 36 / 36)", 12, hh - 4 - 58, rw - 24, 48, "green", [("t", "13 TO GO", 16)], state="disabled")
 
 
 def moment_new_entry(r, c):
@@ -465,16 +478,15 @@ def moment_new_entry(r, c):
     R(t, "Fill", 0, 0, 48, 48, TIERS[4][1], sw=2)
     pic(t, 3, 3, 42, 42, "Glacier Mammoth", True, label=False)
     T(f, "NEW IN THE BOOK!", 64, 6, 16, name="TextLabel/Line1 (on the studs)")
-    cr = row(f, "Line2", 64, 30, bw - 70, 22, gap=6, main="start")
+    cr = row(f, "Line2", 64, 30, bw - 70, 22, gap=6, main="min")
     T(cr, "Glacier Mammoth", size=14)
     chip(cr, 4, pad=4)
     st = row(r, "Stamp NEW ENTRY (Huss red, tilted, pops 1.3 -> 1 in 0.15 s)", bx + bw - 70, by - 14, None, 26, pad=[0, 6, 0, 6],
              fill=COL["red"], stroke=INK, strokeWeight=3, strokeAlign="outside", cornerRadius=4, sizingH="hug", rotation=-10)
     T(st, "NEW ENTRY", size=16)
     # flight path: a small copy of the book icon travels to the Book tile
-    rx = W - 16 - 56
-    book_icon(r, rx - 60, 70, 28, label=False)
-    T(r, "->", rx - 30, 72, 18, name="ANNOTATION/flies to the Book tile (0.35 s, Quad In)")
+    book_icon(r, bx + bw + 12, by + 16, 28, label=False)
+    ann(r, "flies to the Book tile", bx + bw + 44, by + 14, 70, color=INK, size=10, align="left")
 
 
 def moment_claim(r, c):
@@ -482,10 +494,12 @@ def moment_claim(r, c):
     dim; a zone-complete claim adds a ribbon across the panel and a cube burst in the zone colour."""
     hud(r, c, book_badge=None, quiet=True); dim(r, c)
     plate(r, "Counter/Cash (lifted over the dim while cash flies in)", 24, 104 if c.kind != "small" else 120, 132, "green", "p/icon-cash", "$6.3K")
-    f, pw, ph = book_panel(r, c, "BOSS BOOK  24 / 36")
+    f, pw, ph = book_panel(r, c, "BOSS BOOK  25 / 36")
+    FOUND[4] = 6
     tabs_row(f, c, pw, "z4")
+    FOUND[4] = 4
     cw, chh, gy = 116, 161, 107
-    states = [("found", 31, None), ("found", 18, None), ("unknown", 0, None), ("found", 9, "71%"), ("found", 1, "62%"), ("found", 1, None)]
+    states = [("found", 31, None), ("found", 18, None), ("found", 1, None), ("found", 9, "71%"), ("found", 1, "62%"), ("found", 1, None)]
     for t in range(1, 7):
         st, b, u = states[t - 1]
         card(f, 10 + (t - 1) * (cw + 7.6), gy, cw, chh, 4, t, st, b, u)
@@ -496,10 +510,10 @@ def moment_claim(r, c):
     I(s, "a/done", 22); T(s, "CLAIMED", size=14)
     # pop of the amount over the button + icons on their way
     sy = gy + chh + 10
-    claim_btn(f, pw - 10 - 186, sy, 186, "CLAIMED", state="pressed")
-    T(f, "+$5K", pw - 10 - 150, sy - 34, 22, COL["green"], name="TextLabel/AmountPop (pops to 1.2, rises, fades in 0.6 s)")
-    for i, (dx, dy) in enumerate([(-260, -60), (-380, -120), (-520, -170)]):
-        I(f, "a/cash", 28, pw - 120 + dx, sy + dy, name="ImageLabel/Cash flying to the cash counter")
+    claim_btn(f, pw - 10 - 186, sy, 186, "CLAIM +$5K", state="pressed")
+    T(f, "+$5K", pw - 10 - 186 - 96, sy + 10, 22, COL["green"], name="TextLabel/AmountPop (pops to 1.2, rises, fades in 0.6 s)")
+    for i, (dx, dy) in enumerate([(-330, 8), (-440, -2), (-550, 10)]):
+        I(f, "a/cash", 28, pw + dx, sy + dy, name="ImageLabel/Cash flying to the cash counter (0.35 s each, Quad In)")
     # zone complete ribbon (what a 6 / 6 claim adds)
     rb = F(f, "ZoneComplete ribbon (only on a zone's 6 / 6; with a cube burst in the zone colour)", pw / 2 - 210, 116, 420, 52)
     R(rb, "Ribbon (plate blue + stud tile)", 0, 0, 420, 52, COL["blue"], sw=3, studded=True, shadow=5)
