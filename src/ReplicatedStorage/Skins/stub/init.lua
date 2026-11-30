@@ -54,6 +54,19 @@ return {
 			awning = { "x1", "mass" }, potA = "mass", potB = "x1", potC = "x2", rug = "x2", dune = "z.floorB", mound = "z.capB", arch = "trim",
 			dust = "x1", gateRock = "trim", gateArm = "mass",
 		},
+		-- M6-B-Z3 / Z4: same keys as brickbrawl zone3 / zone4 (stub picks other roles so the skin check sees a different value)
+		zone3 = {
+			swag = { "x1", "mass" }, pane = "x2", shell = "x2", coral = "x1", palm = "trim", frond = "leaf2", frond2 = "leaf", bush = "leaf2", rock = "mass", banner = "mass",
+			bird = "kit.shared.birdDark", crab = "x1", ledge = "x2", pole = "trim", mound = "z.capB", spray = "x2",
+			deck = "trim", post = "mass", rope = "mass", foam = "x1", boat = "mass", ring = "x1", barrel = "trim", chest = "trim", lid = "mass", glint = "x2", coil = "mass",
+			crateA = "trim", crateB = "mass", lampPost = "mass", fence = "trim", rail = "mass", skull = "x2", sailA = "x2", sailB = "x1", sailC = "x2", flag = "mass", gateArm = "mass",
+		},
+		zone4 = {
+			swag = { "x1", "mass" }, pane = "x2", crystal = "x2", crystal2 = "x1", crystal3 = "x2", pine = "leaf2", pine2 = "leaf", bush = "leaf", rock = "trim", trunk = "mass",
+			icicle = "x2", bird = "kit.shared.birdDark", fish = "x2", ledge = "x2", mound = "z.capB", snow = "x1", tuft = "leaf2",
+			igloo = "leaf", door = "mass", sledA = "mass", sledB = "x1", sledC = "x1", drift = "leaf", pond = "x2", hole = "x1", arch = "x1",
+			crateA = "trim", crateB = "mass", barrel = "x1", lampPost = "mass", fence = "trim", rail = "mass", gateArm = "mass", gateTop = "leaf",
+		},
 		-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 		-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 		kit = {

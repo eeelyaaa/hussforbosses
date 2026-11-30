@@ -38,8 +38,8 @@ return {
 		zones = {
 			{ mass = hex("#8B5A36"), trim = hex("#DDA75E"), leaf = hex("#3FA23F"), leaf2 = hex("#8FD13B"), pop = hex("#FF7FB6"), cloth = hex("#FF7FB6"), lamp = hex("#FFC23D"), x1 = hex("#E3C567"), x2 = hex("#F2F4F7"), wallC = hex("#F0C987"), floorC = hex("#3E9426") },
 			{ mass = hex("#D9B36A"), trim = hex("#C8643C"), leaf = hex("#4FA36A"), leaf2 = hex("#7CC48E"), pop = hex("#2FC4B8"), cloth = hex("#2FC4B8"), lamp = hex("#FFB63D"), x1 = hex("#EDE3CF"), x2 = hex("#9C4A2B"), wallC = hex("#2FC4B8"), floorC = hex("#C29550") },
-			{ mass = hex("#8A5A3C"), trim = hex("#6B4430"), leaf = hex("#3E9A4A"), leaf2 = hex("#6CC06A"), pop = hex("#C8443A"), cloth = hex("#C8443A"), lamp = hex("#FFE9A8"), x1 = hex("#F3EFE2"), x2 = hex("#C9A36A"), wallC = hex("#F3E7B6"), floorC = hex("#CDB06C") },
-			{ mass = hex("#6F7FA3"), trim = hex("#56658A"), leaf = hex("#2F7F6E"), leaf2 = hex("#F1F6FB"), pop = hex("#B58CFF"), cloth = hex("#B58CFF"), lamp = hex("#BFE9FF"), x1 = hex("#9FD8F5"), x2 = hex("#5AA9E0"), wallC = hex("#B58CFF"), floorC = hex("#A9CBE6"), t = { x1 = 0.2, x2 = 0.2 } },
+			{ mass = hex("#8A5A3C"), trim = hex("#6B4430"), leaf = hex("#3E9A4A"), leaf2 = hex("#6CC06A"), pop = hex("#C8443A"), cloth = hex("#C8443A"), lamp = hex("#FFB63D"), x1 = hex("#F3EFE2"), x2 = hex("#C9A36A"), wallC = hex("#F3E7B6"), floorC = hex("#CDB06C") },
+			{ mass = hex("#6F7FA3"), trim = hex("#56658A"), leaf = hex("#2F7F6E"), leaf2 = hex("#F1F6FB"), pop = hex("#B58CFF"), cloth = hex("#B58CFF"), lamp = hex("#FFB63D"), x1 = hex("#9FD8F5"), x2 = hex("#5AA9E0"), wallC = hex("#B58CFF"), floorC = hex("#A9CBE6"), t = { x1 = 0.2, x2 = 0.2 } },
 			{ mass = hex("#5E5560"), trim = hex("#2B262F"), leaf = hex("#7F6E72"), leaf2 = hex("#8C7B80"), pop = hex("#FF8A1F"), cloth = hex("#A2402E"), lamp = hex("#FFC83D"), x1 = hex("#FFC83D"), x2 = hex("#D9CFC2"), wallC = hex("#A2402E"), floorC = hex("#6B5C61"), neon = { pop = true, x1 = true } },
 			{ mass = hex("#B9C0D4"), trim = hex("#3F509A"), leaf = hex("#7A63D6"), leaf2 = hex("#9B88E8"), pop = hex("#FFE36E"), cloth = hex("#4FE3E0"), lamp = hex("#4FE3E0"), x1 = hex("#F3F5FA"), x2 = hex("#4FE3E0"), wallC = hex("#7A63D6"), floorC = hex("#3A4AA6"), neon = { pop = true, x2 = true } },
 		},
@@ -70,6 +70,21 @@ return {
 		post = "mass", crateA = "mass", crateB = "trim", barrel = "x2", lampPost = "trim", fence = "mass", rail = "trim", rope = "trim",
 		awning = { "cloth", "kerbWhite" }, potA = "trim", potB = "x2", potC = "pop", rug = "pop", dune = "z.floorA", mound = "z.capA", arch = "mass",
 		dust = "floorC", gateRock = "mass", gateArm = "trim",
+	},
+	-- M6-B-Z3 (requirements/m6-map-build-spec.md 3.4 and 3.7, zone 3 Pirate Plates): colour ROLES of zone 3's redecoration (role names of fill.zones[3], kit.shared keys, "z.<name>" zone tokens
+	-- or Tokens colours). `lamp` of zone 3 is now #FFB63D (it was the pale #FFE9A8, which renders white as Neon), like zones 1 and 2.
+	zone3 = {
+		swag = { "cloth", "x2" }, pane = "lamp", shell = "x1", coral = "pop", palm = "mass", frond = "leaf", frond2 = "leaf2", bush = "leaf", rock = "padStone", banner = "cloth",
+		bird = "kit.shared.bird", crab = "pop", ledge = "wallC", pole = "mass", mound = "z.capA", spray = "x1",
+		deck = "mass", post = "trim", rope = "x2", foam = "kerbWhite", boat = "trim", ring = "pop", barrel = "mass", chest = "mass", lid = "trim", glint = "lamp", coil = "x2",
+		crateA = "mass", crateB = "trim", lampPost = "trim", fence = "mass", rail = "trim", skull = "x1", sailA = "x1", sailB = "pop", sailC = "x1", flag = "cloth", gateArm = "trim",
+	},
+	-- M6-B-Z4 (3.4 and 3.6, zone 4 Ice Blocks). `lamp` of zone 4 is now the warm #FFB63D (it was pale blue, which renders white as Neon): the lantern heads and window panes glow amber against the ice.
+	zone4 = {
+		swag = { "cloth", "x2" }, pane = "lamp", crystal = "x1", crystal2 = "x2", crystal3 = "pop", pine = "leaf", pine2 = "leaf2", bush = "leaf2", rock = "mass", trunk = "trim",
+		icicle = "x1", bird = "kit.shared.bird", fish = "x1", ledge = "wallC", mound = "z.capA", snow = "x2", tuft = "leaf",
+		igloo = "leaf2", door = "trim", sledA = "trim", sledB = "pop", sledC = "x2", drift = "leaf2", pond = "x1", hole = "x2", arch = "x2",
+		crateA = "mass", crateB = "trim", barrel = "x2", lampPost = "trim", fence = "mass", rail = "trim", gateArm = "trim", gateTop = "leaf2",
 	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 	-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.

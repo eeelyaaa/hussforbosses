@@ -83,7 +83,7 @@ Quality passes: Function in W1/W2; Friction FR-M6 + FL-M6, Feel FE-1 + FE-M6, Lo
 | M6-B-Z1 L | Zone 1 redecorated | builder | sonnet | own | B-HUB | BUILT AND CHECKED IN STUDIO (2026-11-30): BuildZone1 PASS, WorldZ1 20/0, World 39/0, WorldHub 25/0, HazardWay 32/0, amb_z1 5/5 (z1_moves 6/6); Region 653 -> 643 parts, kit 59,951 triangles; hub lantern value fixed; the look (orchestrator) is open | `verification/m6-b-z1.md` |
 | M6-B-SKY L | Skyline and wall tops | builder | sonnet | own | B-Z6 | TODO | `verification/m6-b-sky.md` |
 | M6-AU-2 | Point sounds for the new life | audio-specialist | sonnet | gate | A-3, G1 | TODO | `verification/m6-au2-points.md` |
-| M6-CR-A2/M2 | Creature batch B (zones 3-4): looks, models | art-director / modeler-3d | opus / sonnet | none | CR-A1 accepted at G1 | TODO | `verification/m6-cr-m2-models.md` |
+| M6-CR-A2/M2 | Creature batch B (zones 3-4): looks, models | art-director / modeler-3d | opus / sonnet | none | CR-A1 accepted at G1 | A2 DONE (`requirements/m6-creatures-b.md`; squid + kraken need the new floater type 7); M2 TODO | `verification/m6-cr-m2-models.md` |
 | M6-CR-S2 L | Batch B in the game | animator-vfx | sonnet | own | CR-M2, import | TODO | `verification/m6-cr-s2-batch-b.md` |
 | G2 L | Wave 2 gate (world rebuild from empty, 300 s walk at render) | integration scripter | opus | own | all W2 | TODO | `verification/m6-g2-gate.md` |
 

@@ -15,7 +15,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   <p>_emit      an emitter is Enabled only while the camera is within its Range (sampled each frame)
 --   red           Reduced motion (FeelOptions hook): the pieces stop within 1.5 s, stats().on is false, no light or emitter is on; the
 --                 hook is put back to reduced=off at the end
--- Reports Profile.TestReport "amb_hub", "amb_z1", "amb_z2" (M6-B-Z2), "amb_red" { rows = { { id, ok, detail } ... } } (< 1 KB each) and prints a line.
+-- Reports Profile.TestReport "amb_hub", "amb_z1", "amb_z2" (M6-B-Z2), "amb_z3", "amb_z4" (M6-B-Z3 / Z4), "amb_red" { rows = { { id, ok, detail } ... } } (< 1 KB each) and prints a line.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
@@ -156,6 +156,9 @@ local function run()
 	local z1Near = runPlace("z1", Vector3.new(206, 0.5, G(1) + 40), Vector3.new(206, 10, G(1) + 200))
 	-- M6-B-Z2: the same window in zone 2 (40 studs past its gate), reported as amb_z2 (a no-op row set fails by design when zone 2 is not built)
 	runPlace("z2", Vector3.new(206, 0.5, G(2) + 40), Vector3.new(206, 10, G(2) + 200))
+	-- M6-B-Z3 / Z4: the same window in zones 3 and 4, reported as amb_z3 / amb_z4 (a no-op row set fails by design when the zone is not built)
+	runPlace("z3", Vector3.new(206, 0.5, G(3) + 40), Vector3.new(206, 10, G(3) + 200))
+	runPlace("z4", Vector3.new(206, 0.5, G(4) + 40), Vector3.new(206, 10, G(4) + 200))
 	-- Reduced motion, at zone 1 (or the hub when zone 1 had no pieces)
 	local use = #z1Near > 0 and z1Near or hubNear
 	workspace:SetAttribute("HFB_FeelOptions", "reduced=on")

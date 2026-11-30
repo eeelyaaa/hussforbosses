@@ -140,3 +140,11 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 ## 2026-11-30 01:38, kit_c imported and swapped in, saved 01:37:03
 - Flower_Heads took three tries (sonnet x2 rejected, opus accepted at 290 tris). Hub kit tris 107,942 -> 59,794; zone 1 59,951 -> 37,585.
 - In-view triangles not re-measured (PERF-F). B-Z2 (builder-m6z2) running; this commit may include its half-written files.
+
+## 2026-11-30 02:01, zones 2, 3, 4 built, looked at (edit mode, entry view), saved 02:00:11
+- Z2 WorldZ2 18/0 (c0476f6). Z3 WorldZ3 20/0 (skull panel on the gate, lighthouse, ship mast), Z4 WorldZ4 19/0 (ice arch, pines, crystal). Accepted.
+- Note for Z4: the worn-path planks are sand brown on snow; give zone 4 its own path colour.
+- Loaded parts at zone 3 mid 7,122 (hub 2,006 + plots 1,016 still loaded after a teleport): streaming, not decoration -> PERF-F. Probe: checks/LoadedParts.client.lua.
+- Anchor hazard chain dressing not built (BuildHazards).
+- CR-A2 done (requirements/m6-creatures-b.md; squid + kraken need the tentacled floater move set). CR-M2 (modeler sonnet) running.
+- Next: B-Z5/B-Z6 + B-SKY (builder sonnet, builder-m6z56); import batch B when CR-M2 reports; CR-S2; batch C; G2; PERF-F; M6 gate.
