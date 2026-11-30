@@ -271,25 +271,57 @@ end
 
 -- ---------------------------------------------------------------- dim: the grid of cells around the holes
 
+-- M6 N1 (the manager's M5 playtest: "a weird line stretch across the screen from the fading"). Measured in the live walk: a UDim
+-- Offset is a WHOLE number of design px, so a fractional hole edge (a world target projected every frame) was rounded once in the
+-- cell's Position and again in its Size, and under the overlay's UIScale the cell above could end a design px (1 to 2 screen px)
+-- before the cell below started: an undimmed line across the whole screen at the hole's edge (edges up to 0.5 screen px off a whole
+-- pixel and seams on a quarter of the T1-T3 frames). Now every cell edge is a WHOLE SCREEN PIXEL, placed by Scale (a float, no
+-- rounding) against the root's own size: the cell above ends on the exact pixel the cell below starts on, at rest, while the hole
+-- moves and while the dim fades.
+local function snapPx(v: number): number
+	local s = Kit.scale()
+	return math.floor(v * s + 0.5) / s
+end
+
+-- design px -> a frame on whole screen pixels (Scale of the root, so nothing is rounded again)
+local function placeCell(f: Frame, x0: number, y0: number, x1: number, y1: number)
+	local s = Kit.scale()
+	local abs = S.root.AbsoluteSize
+	if abs.X <= 0 or abs.Y <= 0 then
+		f.Position = UDim2.fromOffset(x0, y0)
+		f.Size = UDim2.fromOffset(x1 - x0, y1 - y0)
+		return
+	end
+	local px0, py0 = math.floor(x0 * s + 0.5), math.floor(y0 * s + 0.5)
+	local px1, py1 = math.floor(x1 * s + 0.5), math.floor(y1 * s + 0.5)
+	f.Position = UDim2.fromScale(px0 / abs.X, py0 / abs.Y)
+	f.Size = UDim2.fromScale((px1 - px0) / abs.X, (py1 - py0) / abs.Y)
+end
+
 local function paintDim(holes, level: number, keepEdge: boolean)
 	local sz = rootSize()
-	local W, H = sz.X, sz.Y
+	local W, H = snapPx(sz.X), snapPx(sz.Y)
 	local R, steps = T.RING_PX, T.RING_STEPS
 	local xs, ys = { 0, W }, { 0, H }
+	local snapped = {}
+	for _, h in ipairs(holes) do
+		table.insert(snapped, { x0 = snapPx(h.x0), y0 = snapPx(h.y0), x1 = snapPx(h.x1), y1 = snapPx(h.y1) })
+	end
+	holes = snapped
 	for _, h in ipairs(holes) do
 		for k = 0, steps do
-			table.insert(xs, math.clamp(h.x0 - k * R, 0, W))
-			table.insert(xs, math.clamp(h.x1 + k * R, 0, W))
-			table.insert(ys, math.clamp(h.y0 - k * R, 0, H))
-			table.insert(ys, math.clamp(h.y1 + k * R, 0, H))
+			table.insert(xs, snapPx(math.clamp(h.x0 - k * R, 0, W)))
+			table.insert(xs, snapPx(math.clamp(h.x1 + k * R, 0, W)))
+			table.insert(ys, snapPx(math.clamp(h.y0 - k * R, 0, H)))
+			table.insert(ys, snapPx(math.clamp(h.y1 + k * R, 0, H)))
 		end
 	end
 	if keepEdge then
 		local e = T.EDGE_KEEP_PX
-		table.insert(xs, e)
-		table.insert(xs, W - e)
-		table.insert(ys, e)
-		table.insert(ys, H - e)
+		table.insert(xs, snapPx(e))
+		table.insert(xs, snapPx(W - e))
+		table.insert(ys, snapPx(e))
+		table.insert(ys, snapPx(H - e))
 	end
 	table.sort(xs)
 	table.sort(ys)
@@ -312,8 +344,7 @@ local function paintDim(holes, level: number, keepEdge: boolean)
 			S.dim[used] = f
 		end
 		f.Visible = true
-		f.Position = UDim2.fromOffset(x0, y0)
-		f.Size = UDim2.fromOffset(x1 - x0, y1 - y0)
+		placeCell(f, x0, y0, x1, y1)
 		f.BackgroundTransparency = 1 - opacity
 	end
 	local function opacityAt(px: number, py: number): number
@@ -371,8 +402,7 @@ local function paintVignette(level: number)
 	for i, d in ipairs(defs) do
 		local f = S.vig[i]
 		f.Visible = level > 0.0005
-		f.Position = UDim2.fromOffset(d[1], d[2])
-		f.Size = UDim2.fromOffset(d[3], d[4])
+		placeCell(f, d[1], d[2], d[1] + d[3], d[2] + d[4]) -- M6 N1: whole screen pixels, no seam where the bands meet
 		f.BackgroundTransparency = 1 - level
 	end
 end

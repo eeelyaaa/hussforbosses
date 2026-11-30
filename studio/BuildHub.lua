@@ -15,6 +15,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- Every colour is a token (Skins/brickbrawl/Tokens.lua); a key the place's synced Tokens lack falls back to an old token and is printed
 -- as "TOKENS MISSING" (sync the skin, then run again). Every part goes through StudLook. Z-fighting rule: the scan at the end must print
 -- "ZFIGHT (...): 0 pairs".
+-- M6-B-HUB (builder, 2026-11-29): the decorations redone to requirements/m6-map-build-spec.md 3.1 and 3.3 (direction A: studs stay on everything built;
+-- what grows, flows or hangs is a round kit mesh cloned from ServerStorage.KitScratch (a missing piece prints KIT MISSING and fails the build);
+-- the layout, the walls, the lane, the plots and the floor plan are untouched). Placement is deterministic (ids, mod rules): a rerun matches.
 local CollectionService = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -51,7 +54,9 @@ local K = WK.kit(StudLook, CollectionService)
 local mk, folder = K.mk, K.folder
 local Dfill = require(brick.Dressing).fill
 if not (Dfill and Dfill.zones and Dfill.zones[1]) then error("BuildHub: Dressing.fill missing in the place's synced Skins; run the DevSync sync first", 0) end
-local F = FK.new({ K = K, P = P, C = C, fill = Dfill, StudLook = StudLook, CollectionService = CollectionService })
+local Dkit, Dwater = require(brick.Dressing).kit, require(brick.Dressing).water
+if not (Dkit and Dkit.meshes and Dkit.shared and Dwater) then error("BuildHub: Dressing.kit / water missing in the place's synced Skins; run the DevSync sync first", 0) end
+local F = FK.new({ K = K, P = P, C = C, fill = Dfill, StudLook = StudLook, CollectionService = CollectionService, kit = Dkit })
 
 local lines = {}
 local function log(s) print(s); table.insert(lines, s) end
@@ -278,7 +283,7 @@ for i = 0, 8 do -- lintel Y 12..16 across the 36-wide opening in 4-wide segments
 end
 -- M5 G2 (scripter-g2): the scenery, the fallback spawn and the wall/terrace checks restored from 612b32e (the W1 sign-board
 -- removal had deleted them with it; BuildHub errored at the spawn check)
--- ============ Scenery: terrace trees and bushes, floor flowers and bushes, mirrored about X 206 ============
+-- ============ Scenery (M6 H-1, H-3, H-4): terrace trees, bushes and flowers, mirrored about X 206 ============
 local Scenery = folder(Hub, "Scenery")
 local cornerL = folder(Scenery, "BackCornerLeft")
 local cornerR = folder(Scenery, "BackCornerRight")
@@ -289,36 +294,47 @@ local function box(parent, mirror, name, x, z, w, d, y0, h, col)
 	return mk(parent, name, x, z, x + w, z + d, y0, h, col)
 end
 local TIER_TOP = { 8, 20, 30 }
-local TRUNK = { { 4, 0, 0 }, { 4, 0, 0 }, { 3, 1, 0 }, { 3, 1, 0 }, { 2, 2, 1 }, { 2, 2, 1 } }
-local function tree(parent, mirror, id, cx, cz, yb)
-	local tx, tz = cx - 2, cz - 2
-	for i, t in ipairs(TRUNK) do
-		box(parent, mirror, ("Tree%d_Trunk%d"):format(id, i), tx + t[2], tz + t[3], t[1], t[1], yb + i - 1, 1, C.dirt)
-	end
-	box(parent, mirror, ("Tree%d_Canopy1"):format(id), cx - 4, cz - 5, 10, 10, yb + 6, 1, C.zone1.foliage)
-	box(parent, mirror, ("Tree%d_Canopy2"):format(id), cx - 2, cz - 4, 8, 8, yb + 7, 1, C.zone1.ground2)
-	box(parent, mirror, ("Tree%d_Canopy3"):format(id), cx - 1, cz - 2, 6, 6, yb + 8, 1, C.zone1.foliage)
+local TIER_SIZE = { "M", "L", "M" } -- H-1: tier 1 M, tier 2 L, tier 3 M
+-- tree sizes (H-2): trunk height and the canopy piece
+local TREES = { S = { trunk = 4, piece = "Blob_A", sx = 8, sy = 6, sz = 8 }, M = { trunk = 6, piece = "Blob_B", sx = 12, sy = 8, sz = 10 }, L = { trunk = 9, piece = "Blob_A", sx = 14, sy = 10, sz = 14 } }
+-- one tree: a 3 x 3 studded trunk (collides) and a canopy mesh whose base is 1 below the trunk top; leaf on odd ids, leaf2 on even, yaw 37 x id, sways
+local function tree(parent, mirror, id, cx, cz, yb, size, shadow)
+	local T = TREES[size]
+	box(parent, mirror, ("Tree%d_Trunk"):format(id), cx - 1, cz - 1, 3, 3, yb, T.trunk, C.dirt)
+	local tcx = (mirror and (X1 - cx - 0.5) or (cx + 0.5)) -- the trunk's centre
+	local tcz = cz + 0.5
+	F.mesh(parent, ("Tree%d_Canopy"):format(id), T.piece, tcx, yb + T.trunk - 1, tcz, T.sx, T.sy, T.sz, 37 * id, (id % 2 == 1) and "leaf" or "leaf2", 1,
+		{ shadow = shadow, amb = F.sway(Vector3.new(tcx, yb + T.trunk, tcz), (id % 2 == 0) and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1), 1.5, 3.6) })
 end
-local function bush(parent, mirror, id, x, z, yb)
-	box(parent, mirror, ("Bush%d_Low"):format(id), x, z, 4, 4, yb, 1, C.zone1.foliage)
-	box(parent, mirror, ("Bush%d_High"):format(id), x, z + 1, 4, 2, yb + 1, 1, C.zone1.ground2)
+-- H-3 bushes: each old 4 x 4 bush footprint is one mesh at its centre; odd ids Blob_B leaf2, even ids Blob_A leaf
+local bushN = 0
+local function bush(parent, mirror, x, z, yb)
+	bushN += 1
+	local cx = mirror and (X1 - x - 2) or (x + 2)
+	if bushN % 2 == 1 then F.mesh(parent, "Bush" .. bushN, "Blob_B", cx, yb, z + 2, 5, 3, 4, 20 * bushN, "leaf2", 1, {})
+	else F.mesh(parent, "Bush" .. bushN, "Blob_A", cx, yb, z + 2, 4, 2.5, 4, 20 * bushN, "leaf", 1, {}) end
 end
-local function bushPair(parent, mirror, id, x, z, yb)
-	bush(parent, mirror, id * 2 - 1, x, z, yb)
-	bush(parent, mirror, id * 2, x + 5, z + 2, yb)
+local function bushPair(parent, mirror, x, z, yb)
+	bush(parent, mirror, x, z, yb)
+	bush(parent, mirror, x + 5, z + 2, yb)
 end
-local function flowers(parent, mirror, id, x, z)
-	for i, o in ipairs({ { 0, 0 }, { 2, 1 }, { 1, 3 } }) do
-		box(parent, mirror, ("Flower%d_%d"):format(id, i), x + o[1], z + o[2], 1, 1, 0, 1, (i == 2) and C.kerbWhite or C.zone1.accent)
-	end
+-- H-4 flowers: one Flower_Heads 4 x 1.5 x 3, colour cycling pop / x2 / x1 by id, yaw 45 x id
+local FLOWER_COLS = { "pop", "x2", "x1" }
+local function flowerAt(parent, cx, cz, id)
+	F.mesh(parent, "Flower" .. id, "Flower_Heads", cx, 0, cz, 4, 1.5, 3, 45 * id, FLOWER_COLS[id % 3 + 1], 1, {})
+end
+local flowerN = 0
+local function flowers(parent, mirror, x, z)
+	flowerN += 1
+	flowerAt(parent, mirror and (X1 - (x + 1.5)) or (x + 1.5), z + 2, flowerN)
 end
 for _, mirror in ipairs({ false, true }) do
 	local cp, fp = mirror and cornerR or cornerL, mirror and frontR or frontL
-	for i, t in ipairs(D.cornerTrees) do tree(cp, mirror, i, t[1], t[2], TIER_TOP[t[3]]) end
-	for i, t in ipairs(D.cornerBushes) do bushPair(cp, mirror, i, t[1], t[2], TIER_TOP[t[3]]) end
-	for i, t in ipairs(D.cornerFlowers) do flowers(cp, mirror, i, t[1], t[2]) end
-	for i, t in ipairs(D.frontBushes) do bushPair(fp, mirror, i, t[1], t[2], 0) end
-	for i, t in ipairs(D.frontFlowers) do flowers(fp, mirror, i, t[1], t[2]) end
+	for i, t in ipairs(D.cornerTrees) do tree(cp, mirror, i + (mirror and 10 or 0), t[1], t[2], TIER_TOP[t[3]], TIER_SIZE[t[3]], false) end
+	for _, t in ipairs(D.cornerBushes) do bushPair(cp, mirror, t[1], t[2], TIER_TOP[t[3]]) end
+	for _, t in ipairs(D.cornerFlowers) do flowers(cp, mirror, t[1], t[2]) end
+	for _, t in ipairs(D.frontBushes) do bushPair(fp, mirror, t[1], t[2], 0) end
+	for _, t in ipairs(D.frontFlowers) do flowers(fp, mirror, t[1], t[2]) end
 end
 
 -- ============ M5-A-1 world fill: the hub (requirements/m5-world-fill.md section 5). Scenery, no function ============
@@ -354,22 +370,26 @@ do
 	B(Gl, "Thumb", 264, 268, 9, 15, 167, 173, "plateBlue", SOLID)
 	B(Gl, "Knuckles", 270, 278, 12, 15, 163, 164, "plateBlue", SOLID)
 	B(Gl, "Shine", 276, 278, 17, 19, 164, 165, "kerbWhite", SOLID)
+	B(Gl, "CuffBand", 267.5, 280.5, 8.5, 10.5, 163.5, 176.5, "kerbWhite", SOLID) -- H-11 (L4): one more band round the cuff
 end
 
--- 5.2 the gantry over the track: two posts, a beam, nine swaying pennants, two lantern cubes
+-- 5.2 / H-12 the gantry over the track: two posts and a beam (kept), three two-colour buntings under the beam, two lantern balls with lights (built off)
 do
 	local G = sub("Gantry")
 	B(G, "PostL", 184, 186, 0, 16, 169, 171, "fencePost", SOLID)
 	B(G, "PostR", 226, 228, 0, 16, 169, 171, "fencePost", SOLID)
 	B(G, "Beam", 184, 228, 16, 18, 169, 171, "plateBlue", SOLID)
-	for i = 0, 8 do
-		B(G, "Pennant" .. i, 188 + 4 * i, 190 + 4 * i, 14, 16, 170, 171, ({ "pop", "kerbWhite", "plateBlue" })[i % 3 + 1], { sway = true })
+	for i, x0 in ipairs({ 188, 200, 212 }) do -- 12 long each, rope ends at Y 16, hanging to 13 (a carried boss tops out at 11.5)
+		F.bunting(G, "Bunting" .. i, x0 + 6, 16, 170.5, 12, false, (i == 2) and "kerbWhite" or "pop", (i == 2) and "pop" or "kerbWhite", 1)
 	end
-	B(G, "LampL", 184, 186, 18, 20, 169, 171, "lamp", { N = true, shadow = true, collide = true })
-	B(G, "LampR", 226, 228, 18, 20, 169, 171, "lamp", { N = true, shadow = true, collide = true })
+	for i, x in ipairs({ 185, 227 }) do
+		local ball = F.round(G, "Lantern" .. i, "Ball", x, 18, 170, 2.4, 2.4, 2.4, "lamp", 1, { N = true, shadow = true })
+		F.light(ball, "lamp", 1)
+	end
 end
 
--- 5.3 four stalls (decor): 12 x 8, backs toward the front wall; the two sides differ (A = awning and front colour)
+-- 5.3 / H-13 four stalls (decor): 12 x 8, backs toward the front wall; the two sides differ (A = awning and front colour). Kept: posts, counter, front.
+-- New: a striped round awning (two copies), a barrel, a crate and a melon.
 do
 	local St = sub("Stalls")
 	local function stall(i, x, z, A)
@@ -378,65 +398,146 @@ do
 		sb("PostC", 0, 1, 0, 8, 7, 8, "fencePost", SOLID); sb("PostD", 11, 12, 0, 8, 7, 8, "fencePost", SOLID)
 		sb("Counter", 1, 11, 3, 4, 0, 2, "fenceRail", PROP)
 		sb("Front", 1, 11, 0, 3, 0, 1, A, PROP)
-		sb("Back", 1, 11, 0, 6, 7, 8, "fencePost", PROP)
-		for k = 0, 5 do sb("Awn" .. k, 2 * k, 2 * k + 2, 8, 9, -1, 8, (k % 2 == 0) and A or "kerbWhite", PROP) end
-		sb("GoodsA", 2, 4, 4, 5, 0, 2, "fencePost", PROP)
-		sb("GoodsB", 6, 7, 4, 6, 0, 1, "leaf2", PROP)
-		sb("GoodsC", 9, 10, 4, 6, 0, 1, "lamp", { N = true, collide = true })
+		F.awning(St, ("S%d_Awning"):format(i), x + 6, 8, z + 4, 12, 3, 9, 0, A, "kerbWhite", 1)
+		F.round(St, ("S%d_Barrel"):format(i), "Cylinder", x - 2, 0, z + 3, 3, 2.4, 2.4, "fencePost", 1, { collide = true })
+		B(St, ("S%d_Crate"):format(i), x + 13, x + 15, 0, 2, z + 1, z + 3, "fenceRail", PROP)
+		F.round(St, ("S%d_Melon"):format(i), "Ball", x + 6, 4, z + 1, 1.4, 1.4, 1.4, "pop", 1, {})
 	end
 	stall(1, 104, 218, "plateBlue"); stall(2, 164, 218, "pop"); stall(3, 296, 218, "pop"); stall(4, 236, 218, "plateBlue")
 end
 
--- 5.4 benches (8) and 5.5 lamp posts along the track (8)
+-- 5.4 / H-14 benches (8) and 5.5 / H-15 lamp posts along the track (8)
 do
 	local Bn = sub("Benches")
 	local function bench(i, x, z, restPlus)
 		B(Bn, "Seat" .. i, x, x + 6, 1, 2, z, z + 2, "fenceRail", PROP)
 		local bz = restPlus and (z + 1) or z -- the back stands on the rear stud (facing -Z the rear is +Z)
 		B(Bn, "Back" .. i, x, x + 6, 2, 4, bz, bz + 1, "fenceRail", PROP)
-		B(Bn, "LegA" .. i, x, x + 1, 0, 1, z, z + 2, "fencePost", PROP)
-		B(Bn, "LegB" .. i, x + 5, x + 6, 0, 1, z, z + 2, "fencePost", PROP)
+		B(Bn, "Base" .. i, x + 1, x + 5, 0, 1, z + 1, z + 2, "fencePost", PROP) -- the two legs become one base under the seat
 	end
 	for i, b in ipairs({ { 158, 147, true }, { 118, 147, true }, { 158, 191, false }, { 118, 201, true }, { 248, 147, true }, { 288, 147, true }, { 248, 191, false }, { 288, 201, true } }) do bench(i, b[1], b[2], b[3]) end
 	local Lp = sub("Lamps")
 	for si, side in ipairs({ -1, 1 }) do
 		for zi, z in ipairs({ 126, 148, 192, 214 }) do
-			F.place(Lp, ("Lamp%d_%d"):format(si, zi), FK.S.S6.text, 1, function(r)
-				local X0, X1
-				if side < 0 then X0, X1 = 180 + r.d0, 180 + r.d1 else X0, X1 = 232 - r.d1, 232 - r.d0 end
-				return X0, X1, r.y0 - 1, r.y1 - 1, z + r.a0, z + r.a1
-			end, PROP)
+			local px = (side < 0) and 182 or 229 -- the M5 post stood at X 182..183 (left) and 229..230 (right)
+			local ax = (side < 0) and 183 or 227 -- the arm reaches 2 toward the track
+			local nm = ("Lamp%d_%d"):format(si, zi)
+			B(Lp, nm .. "_Post", px, px + 1, 0, 10, z, z + 1, "trim", PROP)
+			B(Lp, nm .. "_Arm", ax, ax + 2, 10, 11, z, z + 1, "trim", {})
+			local ball = F.round(Lp, nm .. "_Lamp", "Ball", (side < 0) and 184.5 or 227.5, 8.2, z + 0.5, 1.8, 1.8, 1.8, "lamp", 1, { N = true })
+			F.light(ball, "lamp", 1)
 		end
 	end
 end
 
--- 5.6 trees, rocks, bushes, the gym corner; 5.7 flowers and petal scatters
+-- 5.6 / H-2, H-4 .. H-10: lawn trees, rock clusters, the gym corner, kerb flower beds and lawn drifts, the pond, worn dirt paths
 do
 	local Lw = sub("Lawns")
-	for i, t in ipairs({ { 112, 132 }, { 166, 184 }, { 140, 210 }, { 300, 132 }, { 246, 156 }, { 272, 210 } }) do tree(Lw, false, 100 + i, t[1], t[2], 0) end
+	for i, t in ipairs({ { 112, 132, "L" }, { 166, 184, "M" }, { 140, 210, "S" }, { 300, 132, "M" }, { 246, 156, "L" }, { 272, 210, "S" } }) do tree(Lw, false, 100 + i, t[1], t[2], 0, t[3], true) end
+	-- H-7 rock clusters at the old rock min corners: a chunky rock (collides), a small rock, a moss clump
 	for i, r in ipairs({ { 104, 176 }, { 176, 132 }, { 122, 206 }, { 304, 150 }, { 232, 204 }, { 290, 180 } }) do
-		F.place(Lw, "Rock" .. i, FK.S.S2.text, 1, function(q) return r[1] + q.a0, r[1] + q.a1, q.y0 - 1, q.y1 - 1, r[2] + q.d0 - 2, r[2] + q.d1 - 2 end, PROP)
+		F.mesh(Lw, ("Rock%d_B"):format(i), "Rock_B", r[1] + 4, 0, r[2] + 3, 8, 5, 6, 25 * i, "padStone", 1, { collide = true })
+		F.mesh(Lw, ("Rock%d_A"):format(i), "Rock_A", r[1] + 8, 0, r[2] + 5, 4, 3, 4, 70 * i, "padStone", 1, {})
+		F.mesh(Lw, ("Rock%d_Moss"):format(i), "Blob_B", r[1] + 1, 0, r[2] + 7, 5, 3, 4, 30 * i, "leaf", 1, {})
 	end
-	for i, b in ipairs({ { 150, 128 }, { 104, 152 }, { 252, 128 }, { 300, 200 } }) do bushPair(Lw, false, 100 + i, b[1], b[2], 0) end
+	-- H-10 gym corner: three tyres, two stands (kept), a bar and two plates (cylinders)
 	local Gy = sub("GymCorner")
-	B(Gy, "TyreA", 152, 156, 0, 1, 162, 166, "shared.ink", PROP)
-	B(Gy, "TyreB", 152, 156, 1, 2, 162, 166, "padStone", PROP)
-	B(Gy, "TyreC", 152, 156, 2, 3, 162, 166, "shared.ink", PROP)
+	F.mesh(Gy, "TyreA", "Tyre", 154, 0, 164, 4, 1, 4, 0, "shared.ink", 1, {})
+	F.mesh(Gy, "TyreB", "Tyre", 154, 1, 164, 4, 1, 4, 15, "padStone", 1, {})
+	F.mesh(Gy, "TyreC", "Tyre", 154, 2, 164, 4, 1, 4, 30, "shared.ink", 1, {})
 	B(Gy, "StandA", 152, 153, 0, 3, 172, 173, "fencePost", PROP)
 	B(Gy, "StandB", 152, 153, 0, 3, 177, 178, "fencePost", PROP)
-	B(Gy, "Bar", 152, 153, 3, 4, 171, 179, "padStone", PROP) -- between the plates (the spec's 170..180 would share the plates' end planes)
-	B(Gy, "PlateA", 151, 154, 2, 5, 170, 171, "shared.ink", PROP)
-	B(Gy, "PlateB", 151, 154, 2, 5, 179, 180, "shared.ink", PROP)
+	F.round(Gy, "Bar", "Cylinder", 152.5, 3, 175, 8, 1, 1, "padStone", 1, { axis = "z" }) -- Z 171..179 between the plates
+	F.round(Gy, "PlateA", "Cylinder", 152.5, 2, 170.5, 1, 3, 3, "shared.ink", 1, { axis = "z" })
+	F.round(Gy, "PlateB", "Cylinder", 152.5, 2, 179.5, 1, 3, 3, "shared.ink", 1, { axis = "z" })
+	-- H-5 kerb flower beds (both kerbs, clear of the paths, lamp posts and gantry posts) and H-6 lawn drifts
 	local Fl = sub("Flowers")
-	for i, f in ipairs({ { 108, 128 }, { 182, 150 }, { 124, 160 }, { 170, 204 }, { 108, 214 }, { 302, 128 }, { 228, 160 }, { 296, 166 }, { 238, 190 }, { 300, 214 } }) do flowers(Fl, false, 100 + i, f[1], f[2]) end
-	local pet = Dfill.zones[1]
-	for i, p in ipairs({ { 120, 136 }, { 160, 154 }, { 110, 170 }, { 178, 176 }, { 124, 188 }, { 156, 204 }, { 122, 222 }, { 168, 212 } }) do
-		for side = 1, 2 do
-			local x, z = p[1], p[2]
-			if side == 2 then x, z = 410 - x, z - 2 end
-			B(Fl, ("PetalA%d_%d"):format(i, side), x, x + 2, 0, 0.2, z, z + 2, "pop")
-			B(Fl, ("PetalB%d_%d"):format(i, side), x + 1, x + 2, 0, 0.2, z + 2, z + 3, "x2")
+	local fid = 100
+	for _, x in ipairs({ 185, 227 }) do
+		for _, z in ipairs({ 131, 136, 153, 159, 164, 176, 181, 187, 205, 209, 220 }) do fid += 1; flowerAt(Fl, x, z, fid) end
+	end
+	for _, q in ipairs({ { 126, 186 }, { 130, 189 }, { 124, 190 }, { 132, 185 }, { 258, 150 }, { 262, 153 }, { 256, 154 }, { 264, 149 } }) do fid += 1; flowerAt(Fl, q[1], q[2], fid) end
+	-- H-9 worn dirt paths: flat 0.2 plates, smooth, no collision (the checker stays underneath)
+	local Dp = sub("DirtPaths")
+	for i, r in ipairs({ { 108, 114, 146, 160 }, { 110, 116, 160, 177 }, { 113, 119, 177, 194 }, { 298, 304, 146, 160 }, { 296, 302, 160, 177 }, { 300, 306, 177, 194 } }) do
+		F.plate(Dp, "Dirt" .. i, r[1], r[2], r[3], r[4], "kit.shared.dirtPath", 1)
+	end
+	-- H-8 the pond (left lawn): water disc, three lily pads, a rim of five rocks, three reeds, one fish
+	local Pd = sub("Pond")
+	do
+		local PX, PZ = 172, 160
+		local wd = F.disc(Pd, "Water", PX, PZ, 14, 0, 0.2, Dwater.color, 1, { T = Dwater.transparency })
+		F.tagIt(wd, "HFB_AmbFlow", { SpeedU = 0.4, SpeedV = 0.15 })
+		local rip = Dkit.tex and Dkit.tex.ripple or 0
+		if rip ~= 0 then -- the one texture (spec 2.4); 0 until it is uploaded: the water then only bobs
+			local ok, url = pcall(function() return require(RS.Shared.Skin).assetUrl(rip) end)
+			if ok and url then
+				local tx = Instance.new("Texture")
+				tx.Name = "Flow"; tx.Texture = url; tx.Face = Enum.NormalId.Top; tx.StudsPerTileU = 8; tx.StudsPerTileV = 8; tx.Transparency = 0.35; tx.Color3 = Color3.new(1, 1, 1)
+				tx.Parent = wd
+			end
 		end
+		for i, l in ipairs({ { 169, 158, 2 }, { 174, 163, 1.6 }, { 171, 164, 2.4 } }) do F.disc(Pd, "Lily" .. i, l[1], l[2], l[3], 0.2, 0.1, "kit.shared.lily", 1) end
+		for i, r in ipairs({ { 20, 2, 1.2, 2 }, { 95, 2.5, 1.6, 2.5 }, { 170, 3, 2, 3 }, { 250, 2.2, 1.4, 2.2 }, { 310, 2.8, 1.8, 2.8 } }) do
+			local a = math.rad(r[1])
+			F.mesh(Pd, "Rim" .. i, "Rock_A", PX + 7.2 * math.cos(a), 0, PZ + 7.2 * math.sin(a), r[2], r[3], r[4], 40 * i, "padStone", 1, {})
+		end
+		for i, deg in ipairs({ 60, 200, 285 }) do
+			local a = math.rad(deg)
+			local rx, rz = PX + 6.5 * math.cos(a), PZ + 6.5 * math.sin(a)
+			F.mesh(Pd, "Reed" .. i, "Tuft", rx, 0, rz, 2, 4, 2, 70 * i, "leaf", 1, { double = true, amb = F.sway(Vector3.new(rx, 4, rz), Vector3.new(1, 0, 0), 3, 2.4) })
+		end
+		-- the fish: the box is long on X, the controller faces -Z, so it is turned 90 degrees (m6-kit1b-meshes.md, "Known problems")
+		F.mesh(Pd, "Fish", "Critter_Fish", PX, 0.2, PZ, 1.4, 0.6, 0.4, 90, "x1", 1, { amb = F.path("jump", Vector3.new(PX, 0.5, PZ), nil, nil, 6) })
+	end
+	-- H-12-ish bunting between the lamp posts (H-16): four spans along Z, post top to post top, two 10-long buntings end to end each
+	local Bu = sub("Bunting")
+	for si, side in ipairs({ -1, 1 }) do
+		local X = (side < 0) and 182.5 or 229.5
+		local c1, c2 = (side < 0) and "pop" or "x1", (side < 0) and "plateBlue" or "kerbWhite"
+		for gi, z0 in ipairs({ 127, 193 }) do
+			for h = 0, 1 do F.bunting(Bu, ("Span%d_%d_%d"):format(si, gi, h), X, 10, z0 + 5 + 10 * h, 10, true, c1, c2, 1) end
+		end
+	end
+	-- H-22 critters: two birds hopping on the ring's corner posts, two circling, four butterflies
+	local Cr = sub("Critters")
+	local function critter(name, piece, x, y, z, sx, sy, sz, yaw, col, amb, extra)
+		local fl = extra or {}
+		fl.amb = amb
+		local c = F.mesh(Cr, name, piece, x, y, z, sx, sy, sz, yaw, col, 1, fl)
+		return c
+	end
+	for i, q in ipairs({ { 129, 11, 161 }, { 147, 11, 179 } }) do
+		local c = critter("BirdPost" .. i, "Critter_Bird", q[1], q[2], q[3], 1.2, 1, 1.6, 60 * i, "kit.shared.bird", F.path("hop", Vector3.new(q[1], q[2] + 0.2, q[3]), nil, nil, 4))
+	end
+	critter("BirdCircle1", "Critter_Bird", 246, 52, 150, 1.2, 1, 1.6, 0, "kit.shared.bird", F.path("circle", Vector3.new(206, 52, 150), 40, 8, nil))
+	critter("BirdCircle2", "Critter_Bird", 150, 48, 90, 1.2, 1, 1.6, 0, "kit.shared.bird", F.path("circle", Vector3.new(120, 48, 90), 30, 8, nil))
+	-- the two next to the track flutter in a 3-stud radius (the spec's 6 would drift 3 studs over the lane)
+	for i, q in ipairs({ { 128, 187, "pop", 6 }, { 260, 152, "x2", 6 }, { 185, 159, "pop", 3 }, { 227, 181, "x2", 3 } }) do
+		critter("Butterfly" .. i, "Critter_Butterfly", q[1], 2, q[2], 1.2, 0.2, 1, 45 * i, q[3], F.path("flutter", Vector3.new(q[1], 2.1, q[2]), q[4], 3, nil), { double = true })
+	end
+	-- H-23 petals in the air: two invisible holders, one emitter each, drifting down (off until the controller enables them near the camera)
+	local Ai = sub("Air")
+	local Eff = require(brick.Effects)
+	for i, h in ipairs({ { 140, 30, 170, "pop" }, { 272, 30, 170, "x2" } }) do
+		local hp = mk(Ai, "Petals" .. i, h[1] - 35, h[3] - 45, h[1] + 35, h[3] + 45, h[2] - 0.5, 1, Z1.wallA, { invisible = true, nocollide = true, noshadow = true })
+		hp:SetAttribute("HFB_Smooth", true)
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "Petals"
+		pe.Texture = (type(Eff.square) == "string") and Eff.square or ""
+		pe.Color = ColorSequence.new((F.colour(1, h[4])))
+		pe.Size = NumberSequence.new(0.25)
+		pe.LightEmission = 0
+		pe.Lifetime = NumberRange.new(6, 8)
+		pe.Rate = 5
+		pe.Speed = NumberRange.new(1, 2)
+		pe.SpreadAngle = Vector2.new(15, 15)
+		pe.Shape = Enum.ParticleEmitterShape.Box
+		pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		pe.EmissionDirection = Enum.NormalId.Bottom
+		pe.Enabled = false
+		pe.Parent = hp
+		F.tagIt(hp, "HFB_AmbEmit", { Range = 160 })
 	end
 end
 
@@ -457,15 +558,20 @@ do
 	for i, v in ipairs({ { 188, 192 }, { 196, 200 }, { 204, 208 }, { 212, 216 }, { 220, 224 } }) do
 		B(Gt, "Tooth_" .. i, v[1], v[2], 16, (i == 3) and 20 or 18, 234, 236, (i == 3) and "pop" or "wallC")
 	end
+	-- H-3 / 3.3 the gate: a round crown on each tower top between the merlons, a bracket and a lantern ball on each tower's hub-side face (no light), 6 new parts
 	for ti, t in ipairs(TOWERS) do
-		F.place(Gt, "Crown" .. ti, FK.CROWN[1], 1, function(r) return t[1] + r.a0, t[1] + r.a1, TOWER_H + r.y0, TOWER_H + r.y1, 231 + r.d0, 231 + r.d1 end, {})
+		F.mesh(Gt, "Crown" .. ti, "Blob_A", (t[1] + t[2]) / 2, 47.5, 235, 5, 4, 5, 37 * ti, "leaf", 1, {})
+		local bx = (ti == 1) and 184 or 227
+		B(Gt, "LanternBracket" .. ti, bx, bx + 1, 20, 21, 229, 231, "trim", {})
+		F.round(Gt, "Lantern" .. ti, "Ball", bx + 0.5, 18, 230, 2, 2, 2, "lamp", 1, { N = true })
 	end
 end
 
--- 4.1 / 4.3 / 2.5 hub walls: the third-tone belt (y 9..11), vines in every third empty drip slot, zone 1's trees on the cap (y + 8)
+-- 4.1 / H-18 .. H-21 hub walls: the third-tone belt (y 9..11), vines over the lip, wall-top trees, grass-lip mounds, pennant swags (M6)
 do
-	local Bd, Vn, Tp = sub("Band"), sub("Vines"), sub("Toppers")
-	local nBand, nVine, nTop = 0, 0, 0
+	local Bd, Vn, Tp, Mo, Sw = sub("Band"), sub("Vines"), sub("Toppers"), sub("Mounds"), sub("Swags")
+	local nBand, nTop, nMound, nSwag = 0, 0, 0, 0
+	local vineCand = {}
 	local function pilsOf(axis, f, sgn, a0, a1, double)
 		local out = {}
 		for _, p in ipairs(FK.pilasters(a0, a1)) do
@@ -514,33 +620,89 @@ do
 		end
 		for _, p in ipairs(pils) do if p > at then seg(at, p, atPil, true) end at = p + 4; atPil = true end
 		if a1 > at then seg(at, a1, atPil, false) end
-		-- vines: the drip slots [8k + 2, 8k + 6] with k = 3 mod 12 (wall coordinate 26 mod 96), y + 8, skipped where a solid covers them
-		for a = 26, 440, 96 do
-			if a >= a0 and a + 4 <= a1 then
-				local p0, p1 = f + sgn * 1, f + sgn * 2
-				if p0 > p1 then p0, p1 = p1, p0 end
-				local vb = (axis == "x") and { x0 = a, x1 = a + 4, z0 = p0, z1 = p1, y0 = 21, y1 = 34 } or { x0 = p0, x1 = p1, z0 = a, z1 = a + 4, y0 = 21, y1 = 34 }
-				local hit = false
-				for _, sl in ipairs(solids) do if WK.overlaps(vb, sl) then hit = true end end
-				if not hit then
-					nVine += 1
-					F.place(Vn, "Vine" .. nVine, FK.HANGER[1], 1, FK.wallMap(axis, f, sgn, a, 8), {})
+		-- H-18 vine candidates: the empty drip slots [8k + 2, 8k + 6] at wall coordinate 26 and 58 (mod 96), back and side walls only, skipped where a solid covers them
+		if wi <= 3 then
+			for _, base in ipairs({ 26, 58 }) do
+				for a = base, 440, 96 do
+					if a >= a0 and a + 4 <= a1 then
+						local p0, p1 = f + sgn * 1, f + sgn * 2.5
+						if p0 > p1 then p0, p1 = p1, p0 end
+						local vb = (axis == "x") and { x0 = a, x1 = a + 4, z0 = p0, z1 = p1, y0 = 22, y1 = 34 } or { x0 = p0, x1 = p1, z0 = a, z1 = a + 4, y0 = 22, y1 = 34 }
+						local hit = false
+						for _, sl in ipairs(solids) do if WK.overlaps(vb, sl) then hit = true end end
+						if not hit then table.insert(vineCand, { wi = wi, axis = axis, f = f, sgn = sgn, a = a }) end
+					end
 				end
 			end
 		end
-		-- toppers: zone 1's tree (TA) in the cap gaps [8k, 8k + 4] with 8k = 64 mod 96, y + 8, not over a tower
-		for a = 64, 440, 96 do
-			if a >= c0 + 1 and a + 4 <= c1 - 1 then
-				local over = false
-				for _, t in ipairs(TOWERS) do if axis == "x" and f == Z1_ and a < t[2] + 4 and a + 4 > t[1] - 4 then over = true end end
-				if not over then
-					nTop += 1
-					F.place(Tp, "Tree" .. nTop, FK.TOP[1].TA, 1, FK.wallMap(axis, f, sgn, a, 8), {})
+		-- H-19 wall-top trees: the cap gaps [8k, 8k + 4] with 8k = 64 (mod 96) on all four walls and 8k = 16 (mod 96) on the back wall, not over a tower or a terrace
+		for _, base in ipairs((wi == 1) and { 64, 16 } or { 64 }) do
+			for a = base, 440, 96 do
+				if a >= c0 + 1 and a + 4 <= c1 - 1 then
+					local over = false
+					for _, t in ipairs(TOWERS) do if axis == "x" and f == Z1_ and a < t[2] + 4 and a + 4 > t[1] - 4 then over = true end end
+					local cxw, czw = (axis == "x") and (a + 2) or f, (axis == "x") and f or (a + 2)
+					local tb = { x0 = cxw - 1, x1 = cxw + 1, z0 = czw - 1, z1 = czw + 1, y0 = 37, y1 = 41 }
+					for _, sl in ipairs(solids) do if WK.overlaps(tb, sl) then over = true end end
+					if not over then
+						nTop += 1
+						B(Tp, ("Tree%d_Trunk"):format(nTop), cxw - 1, cxw + 1, 37, 41, czw - 1, czw + 1, "dirt") -- N-1 trunk 2 x 2 x 4 (no collision: nobody can stand on the cap)
+						local big = nTop % 2 == 1
+						local amb = nil
+						if wi == 1 then amb = F.sway(Vector3.new(cxw, 41, czw), (nTop % 2 == 0) and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1), 1.5, 3.6) end
+						if big then
+							F.mesh(Tp, ("Tree%d_Canopy"):format(nTop), "Blob_A", cxw, 40, czw, 9, 7, 9, 50 * nTop, "leaf", 1, { amb = amb })
+						else
+							F.mesh(Tp, ("Tree%d_Canopy"):format(nTop), "Blob_B", cxw, 40, czw, 10, 6, 8, 50 * nTop, "leaf2", 1, { amb = amb })
+						end
+					end
+				end
+			end
+		end
+		-- H-20 grass-lip mounds: the cap gaps with 8k = 40 (mod 96), back and side walls (it swallows the merlons beside it on purpose)
+		if wi <= 3 then
+			for a = 40, 440, 96 do
+				if a >= c0 + 1 and a + 4 <= c1 - 1 and nMound < 10 then
+					nMound += 1
+					local cxw, czw = (axis == "x") and (a + 2) or f, (axis == "x") and f or (a + 2)
+					F.mesh(Mo, "Mound" .. nMound, "Hill_Mound", cxw, 36.5, czw, 12, 3.5, 6, (axis == "x") and 0 or 90, "z.capA", 1, {})
+				end
+			end
+		end
+		-- H-21 pennant swags (B extra), back wall only: bay m lies between nominal pilasters 22 + 48 (m - 1) and 22 + 48 m, centre X 48 m; two 12-long buntings end to end.
+		-- The spec's bays 1, 3, 5, 7: bay 1 lies behind terrace tier 2 (top Y 20; the swag hangs Y 16..19), so bay 2 stands in for it (TEAM CALL M6-BH-1).
+		if wi == 1 then
+			for _, s in ipairs({ { 2, "pop", "x1" }, { 3, "plateBlue", "kerbWhite" }, { 5, "pop", "x1" }, { 7, "plateBlue", "kerbWhite" } }) do
+				local cx = 48 * s[1]
+				local sb = { x0 = cx - 12, x1 = cx + 12, z0 = f + 1, z1 = f + 2, y0 = 16, y1 = 19 }
+				local hit = false
+				for _, sl in ipairs(solids) do if WK.overlaps(sb, sl) then hit = true end end
+				if hit then
+					log("BuildHub: H-21 swag bay " .. s[1] .. " dropped (a terrace or stack covers it)")
+				else
+					nSwag += 1
+					-- d 1.5 (the spec says 1.3): a flat card stays 0.3 off the proud block cells (their face is at d 1), rule 5.1
+					F.bunting(Sw, ("Swag%da"):format(nSwag), cx - 6, 19, f + 1.5, 12, false, s[2], s[3], 1)
+					F.bunting(Sw, ("Swag%db"):format(nSwag), cx + 6, 19, f + 1.5, 12, false, s[2], s[3], 1)
 				end
 			end
 		end
 	end
-	log(("BuildHub: fill walls: band %d segments, vines %d (x4 parts), cap trees %d (x3 parts)"):format(nBand, nVine, nTop))
+	-- H-18: at most 22 vines; over that, drop from the side walls starting nearest the front wall (largest Z)
+	while #vineCand > 22 do
+		local drop, best = nil, -1
+		for i, c in ipairs(vineCand) do if c.wi >= 2 and c.a > best then best, drop = c.a, i end end
+		if not drop then break end
+		table.remove(vineCand, drop)
+	end
+	for i, c in ipairs(vineCand) do
+		local vx, vz
+		if c.axis == "x" then vx, vz = c.a + 2, c.f + c.sgn * 1.75 else vx, vz = c.f + c.sgn * 1.75, c.a + 2 end
+		local amb = nil
+		if i % 2 == 0 then amb = F.sway(Vector3.new(vx, 34, vz), (c.axis == "x") and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1), 5, 2.4) end
+		F.mesh(Vn, "Vine" .. i, "Vine_Hang", vx, 34, vz, 4, 12, 1.5, (c.axis == "x") and 0 or 90, (i % 2 == 1) and "leaf" or "leaf2", 1, { hang = true, double = true, amb = amb })
+	end
+	log(("BuildHub: fill walls: band %d segments, vines %d, cap trees %d (x2 parts), mounds %d, swags %d (x4 parts)"):format(nBand, #vineCand, nTop, nMound, nSwag))
 end
 log(("BuildHub: world fill parts in Hub.Fill: %d"):format(K.count - fillCount0))
 
@@ -655,7 +817,7 @@ do
 		(hue >= 85 and hue <= 130 and sA >= 0.45) or #P.missing > 0, #P.missing > 0 and "tokens missing: fallback colours, re-check after the sync" or nil)
 end
 do
-	local a = StudLook.audit(Hub, { smoothNames = {}, skip = function(d) return d.Material == Enum.Material.Neon end }) -- (the fill's lantern cubes are Neon by design)
+		local a = StudLook.audit(Hub, { smoothNames = {}, skip = function(d) return d.Material == Enum.Material.Neon or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true end }) -- (Neon lanterns, kit meshes and smooth flat plates are smooth by design: style guide section 4)
 	check(("stud look audit: every visible hub part (%d parts, %d studded, %d smooth, %d bad)"):format(a.parts, a.studded, a.smooth, #a.bad), #a.bad == 0)
 	for i = 1, math.min(#a.bad, 5) do log("  bad: " .. a.bad[i]:GetFullName()) end
 	log(("BuildHub: fractional-size block parts (audit): %d"):format(#a.fractional))
@@ -667,7 +829,27 @@ do
 	end
 	log("BuildHub: parts by child: " .. table.concat(by, ", "))
 end
--- ZFIGHT is scanned by BuildPlots / BuildSlice at the end too (the whole Workspace); the hub alone is scanned here
+	-- M6 kit rows (the full set is studio/checks/WorldHub.lua)
+	do
+		local ks = F.kitStats
+		local bad, nflat = F.kitFlat()
+		check(("KITFLAT %s: %d flat plates and discs, no two overlap in area"):format(#bad == 0 and "PASS" or "FAIL", nflat), #bad == 0, table.concat(bad, "; ", 1, math.min(#bad, 3)))
+		local nl, nn = 0, 0
+		for _, d in ipairs(Hub:GetDescendants()) do
+			if d:IsA("Light") then nl += 1 end
+			if d:IsA("BasePart") and d.Material == Enum.Material.Neon then nn += 1 end
+		end
+		check(("hub lights built: %d (cap 10: 8 track lamp posts + 2 gantry lanterns), all Enabled false"):format(nl), nl == 10 and ks.lights == 10)
+		check(("hub Neon parts: %d (the 12 lanterns: 8 lamp posts, 2 gantry, 2 gate)"):format(nn), nn == 12)
+		local pcs = {}
+		for k, v in pairs(ks.byPiece) do table.insert(pcs, k .. "=" .. v) end
+		table.sort(pcs)
+		local tg = {}
+		for k, v in pairs(ks.tags) do table.insert(tg, k:gsub("^HFB_", "") .. "=" .. v) end
+		table.sort(tg)
+		log(("BuildHub: kit instances %d (%s); tris %d; tags %s"):format(ks.inst, table.concat(pcs, " "), ks.tris, table.concat(tg, " ")))
+	end
+	-- ZFIGHT is scanned by BuildPlots / BuildSlice at the end too (the whole Workspace); the hub alone is scanned here
 local zf, nboxes, nskip = WK.zfight(0.1)
 for i, pr in ipairs(zf) do
 	if i <= 40 then log(("BuildHub: ZFIGHT %s  <->  %s  (%s)"):format(pr[1]:GetFullName(), pr[2]:GetFullName(), pr[3])) end
@@ -676,8 +858,8 @@ check(("ZFIGHT (%d visible boxes scanned, %d rotated skipped): %d pairs within 0
 
 local nparts = 0
 for _, d in ipairs(Hub:GetDescendants()) do if d:IsA("BasePart") then nparts += 1 end end
-check(("hub %d parts <= 2700 (M5 budget; the entrance planters of BuildPlots add 48 more)"):format(nparts), nparts + 48 <= 2700)
-	log(("BuildHub: worn floor cells %d; %s, %d failed, %d parts in Workspace.Hub (budget: hub <= 2700 incl. the planters), built in %.2f s"):format(nWorn, fails == 0 and "PASS" or "FAIL", fails, nparts, os.clock() - t0))
+check(("hub %d parts <= 2450 (M6 budget 4.2; the entrance planters of BuildPlots add 32 more)"):format(nparts), nparts + 32 <= 2450)
+log(("BuildHub: worn floor cells %d; %s, %d failed, %d parts in Workspace.Hub (budget: hub <= 2450 incl. the planters), built in %.2f s"):format(nWorn, fails == 0 and "PASS" or "FAIL", fails, nparts, os.clock() - t0))
 workspace:SetAttribute("HFB_BuildHubLog", table.concat(lines, "\n"))
 end
 

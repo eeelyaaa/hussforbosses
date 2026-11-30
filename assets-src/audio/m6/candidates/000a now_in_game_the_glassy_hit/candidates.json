@@ -1,0 +1,5 @@
+{"event": "What plays today when a boss hits you (listen only)", "feel": "Fight.Attack hit = strike_hit + heart_break (+ the boss's own impact_b<type>)", "question": "Which of these is the glass sound you meant? My guess is heart_break (a bulb burst, the glass design). Say which, so the new weights replace the right one.", "listen_only": true,
+ "candidates": [
+  {"label": "heart_break", "file": "heart_break_1.wav", "source": "id 79319785708219 (earshot bulb/burst)", "length": "0.40 s", "notes": "played with every strike"},
+  {"label": "strike_hit", "file": "strike_hit_1.wav", "source": "id 101771723513091 (earshot hurt/thud)", "length": "0.35 s", "notes": "played with every strike"},
+  {"label": "hit_large", "file": "hit_large_1.wav", "source": "id 129967830095813 (M4 earshot)", "length": "see M4 measurements", "notes": "the bag-tier hit, for comparison"}]}

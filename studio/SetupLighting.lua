@@ -7,6 +7,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- every value back against the skin table (PASS/FAIL). Set PHONE = true to preview the phone fallback in the place.
 -- Sky/Clouds are M3-17's; this script does not touch them.
 local PHONE = false
+-- ZONE preview (M6-LT-1): 1..6 applies that zone's row to the place, as the controller does there; 1 = the ground state. Set back to 1.
+local ZONE = 1
 
 local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")
@@ -49,7 +51,7 @@ local function near(a: number, b: number): boolean return math.abs(a - b) < 1e-3
 local function sameColor(a: Color3, b: Color3): boolean return a:ToHex() == b:ToHex() end
 
 -- base
-local B, Z1 = L.base, L.zones[1]
+local B, Z1 = L.base, L.zones[ZONE]
 if has(Lighting, "LightingStyle") and has(Lighting, "PrioritizeLightingQuality") then
 	set(Lighting, "LightingStyle", Enum.LightingStyle[B.lightingStyle])
 	set(Lighting, "PrioritizeLightingQuality", B.prioritizeLightingQuality)

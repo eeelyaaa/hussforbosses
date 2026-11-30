@@ -201,7 +201,8 @@ local ok, err = pcall(function()
 		local tiles = root:FindFirstChild("Tiles")
 		local names = { "shop", "upgrades", "pets", "rebirth", "settings", "rewards" } -- M5 G2: the BAG tile went (m5-design 10); Rewards took its slot
 		for _, n in ipairs(names) do
-			local t = tiles and tiles:FindFirstChild("Tile_" .. n)
+			-- M6-G1 (changed row): the slots live in two columns since M6 UI-0 (Tiles left, TilesR right): found anywhere under the HUD root
+			local t = root:FindFirstChild("Tile_" .. n, true) or (tiles and tiles:FindFirstChild("Tile_" .. n))
 			check(t ~= nil, tag .. ": S3 slot " .. n .. " exists")
 			if t then
 				local face = t:FindFirstChild("Face", true)
@@ -211,7 +212,10 @@ local ok, err = pcall(function()
 				check(col == want, tag .. ": S3 slot " .. n .. " face is " .. ((want == C.white) and "white" or "its job colour"), col and (paletteName(col) or tostring(col)))
 				-- the studs must stay visible on the face (white included): full 2-layer tile, effective alpha at the threshold
 				local st = face and face:FindFirstChild("Studs")
-				check(st ~= nil and st:GetAttribute("Quiet") ~= true and Kit.studAlpha(st) >= Kit.STUD_MIN_ALPHA, tag .. ": S3 slot " .. n .. " carries the full stud tile (alpha >= " .. Kit.STUD_MIN_ALPHA .. ")", st and ("%.2f"):format(Kit.studAlpha(st)) or "no Studs")
+				-- M6-G1 (changed row, TEAM CALL UI0-2 / N16 "the button look a bit too much"): the HUD slots carry the QUIET stud tile now; the
+				-- studs must still be seen (alpha >= the quiet threshold)
+				local minA = Kit.STUD_MIN_ALPHA_QUIET or Kit.STUD_MIN_ALPHA
+				check(st ~= nil and st:GetAttribute("Quiet") == true and Kit.studAlpha(st) >= minA, tag .. ": S3 slot " .. n .. " carries the quiet stud tile, seen (alpha >= " .. minA .. ")", st and ("%.2f"):format(Kit.studAlpha(st)) or "no Studs")
 				local icon = face and face:FindFirstChild("Icon")
 				local iconOk = icon == nil or icon:IsA("ImageLabel")
 				check(iconOk, tag .. ": S3 slot " .. n .. " has no stand-in square on its face")

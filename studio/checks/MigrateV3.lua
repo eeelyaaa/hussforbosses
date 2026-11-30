@@ -35,7 +35,7 @@ if ARGS.savingC then
 	require(game.ServerStorage.TmpChecks.Saving)("c")
 end
 check(type(backup) == "table" and backup.version == 3, "the manager's backup is a v3 record", backup and backup.version)
-check(type(T.migrations.steps[3]) == "function" and Schema.VERSION == 4, "the real v3 -> v4 step is in place (Saving/c put it back) and the code is v4", Schema.VERSION)
+check(type(T.migrations.steps[3]) == "function" and Schema.VERSION >= 4, "the real v3 -> v4 step is in place (Saving/c put it back) and the code is v4 or later (v5 since M6-CT-1)", Schema.VERSION)
 
 local base0 = Config.Data.STORE_BASE
 local ok, err = pcall(function()
@@ -46,7 +46,7 @@ local ok, err = pcall(function()
 	T.rawWrite(uid, rec)
 	T.join(P)
 	local p = Session.get(P)
-	check(Session.state(P) == "live" and p.version == 4, "the copy loads live as v4", Session.state(P) .. " v" .. tostring(p and p.version))
+	check(Session.state(P) == "live" and p.version == Schema.VERSION, "the copy loads live as the current version", Session.state(P) .. " v" .. tostring(p and p.version))
 	local same = true
 	local diffs = {}
 	for k, v in pairs(backup) do
@@ -61,7 +61,7 @@ local ok, err = pcall(function()
 	check(p.daily and p.daily.nextIndex == 1 and p.groupRewarded == false and p.referredBy == 0 and p.referralDone == false and type(p.boosts) == "table", "the new reward keys start empty", j({ d = p.daily, b = p.boosts }))
 	local okR, w = T.rawRead(uid)
 	local okV, why = Schema.validate(w)
-	check(okR and w.version == 4 and okV, "the migrated record is written back valid in the load's write", why)
+	check(okR and w.version == Schema.VERSION and okV, "the migrated record is written back valid in the load's write", why)
 	T.leave(P, "check")
 	T.rawRemove(uid)
 end)

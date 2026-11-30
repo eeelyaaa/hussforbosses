@@ -1,0 +1,21 @@
+{
+ "event": "Weight 3 (big, taller than you): deep low layer, body, rock debris",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot boom/deep + hit/drop + cajon/bass + break/rock (debris) [DEFAULT]",
+   "length": "0.90 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.074 s; LUFS -15.5; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: earshot pro_impact/short + hit/drop + break/rock",
+   "length": "0.88 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.060 s; LUFS -15.6; lead 0 ms; tail clean"
+  }
+ ]
+}

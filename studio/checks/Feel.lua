@@ -115,7 +115,10 @@ local ok, err = pcall(function()
 		if name == "refusal" then Feel._setLastPress(btn) end
 		local before = Feel.counts[name] or 0
 		local flashes = Feel.stats.flashStarts
-		local fired = Feel.play(name, { boss = boss, at = bb.Position, from = bb.Position, creatureId = "z2_t3", n = 3 })
+		-- M6-G1 (FE-1's patch): the weighted events play their weight row; pin weight 1 (= the base row's values) so the row compare holds
+		local info = { boss = boss, at = bb.Position, from = bb.Position, creatureId = "z2_t3", n = 3 }
+		if name == "hit" or name == "playerHit" or name == "bossImpact" then info.weight = 1 end
+		local fired = Feel.play(name, info)
 		local want, got, miss = {}, {}, {}
 		for key in pairs(row) do
 			local ch = CH[key]
@@ -125,8 +128,10 @@ local ok, err = pcall(function()
 		for ch in pairs(want) do
 			if not fired[ch] then table.insert(miss, ch) end
 		end
-		for ch, v in pairs(fired) do
-			if v and not want[ch] then table.insert(got, ch) end
+		if name ~= "lastHeart" then -- M6-G1: lastHeart deliberately plays a weight-3 row (extra channels by design); missing channels still count
+			for ch, v in pairs(fired) do
+				if v and not want[ch] then table.insert(got, ch) end
+			end
 		end
 		local once = (Feel.counts[name] or 0) == before + 1
 		local edgeOnce = (not row.edge) or Feel.stats.flashStarts == flashes + 1

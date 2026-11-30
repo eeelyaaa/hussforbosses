@@ -179,6 +179,11 @@ local ok, err = pcall(function()
 		local tiles = root:FindFirstChild("Tiles")
 		local tr = tiles and rect(root, tiles)
 		check(not tr or not overlap(br, tr), tag .. ": E10 banner clear of the left slot stack", tr and (fmt(br) .. " vs " .. fmt(tr)))
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do -- M6 UI-1: the right column and the Sell column
+			local rc = root:FindFirstChild(nm)
+			local rr = rc and rc.Visible and rect(root, rc)
+			check(not rr or not overlap(br, rr), tag .. ": E10 banner clear of " .. nm, rr and (fmt(br) .. " vs " .. fmt(rr)))
+		end
 		local rootW = root.AbsoluteSize.X / Kit.scale()
 		check(br.x0 >= 0 and br.x1 <= rootW, tag .. ": E10 banner inside the screen", fmt(br))
 		check(br.x1 - br.x0 >= 250, tag .. ": banner at least 250 design px wide", fmt(br))
@@ -219,6 +224,11 @@ local ok, err = pcall(function()
 		check(not cr or not overlap(pr, cr), tag .. ": E10 big plate clear of the counters", cr and (fmt(pr) .. " vs " .. fmt(cr)))
 		tr = root:FindFirstChild("Tiles") and rect(root, root.Tiles)
 		check(not tr or not overlap(pr, tr), tag .. ": E10 big plate clear of the left slot stack", tr and (fmt(pr) .. " vs " .. fmt(tr)))
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do -- M6 UI-1
+			local rc = root:FindFirstChild(nm)
+			local rr = rc and rc.Visible and rect(root, rc)
+			check(not rr or not overlap(pr, rr), tag .. ": E10 big plate clear of " .. nm, rr and (fmt(pr) .. " vs " .. fmt(rr)))
+		end
 		check(pr.x0 >= 0 and pr.x1 <= rootW, tag .. ": E10 big plate inside the screen", fmt(pr))
 		print(("ScreensEvent: INFO %s big plate %s (%.0f x %.0f design px)"):format(tag, fmt(pr), pr.x1 - pr.x0, pr.y1 - pr.y0))
 		advance(BANNER_S - 0.2 + 0.05, 0.05)

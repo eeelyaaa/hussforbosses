@@ -20,6 +20,13 @@ Data.WRITE_TRIES = 3 -- one UpdateAsync per write; a call that errors is tried a
 Data.WRITE_BACKOFF_S = { 1, 2, 4 }
 Data.BUDGET_WAIT_S = 5 -- wait up to this long for DataStore request budget before a call
 Data.SHUTDOWN_BUDGET_S = 25 -- BindToClose has 30 s (docs); everything is saved within 25
+-- M6-SAVE-FIX (audit A1): a leaver frees the plot after its leaving hooks and BEFORE its final write (a leaver still
+-- loading frees it at once), so no joiner waits on a DataStore write. The wait below is the safety net for anything
+-- else (a joiner's PlayerAdded ahead of the leaver's PlayerRemoving, a stuck hook): a joiner who finds no free plot
+-- looks again every PLOT_POLL_S for up to PLOT_WAIT_S, then is kicked with the skin's Names.ui.reasons.serverFull
+-- line ("rejoin"), never left in the server without a plot.
+Data.PLOT_WAIT_S = 40
+Data.PLOT_POLL_S = 0.25
 
 -- Studio only: a play session's join takes a lock an earlier Studio play session left (Studio's stop does not
 -- always finish the release, and a 5-minute wait would break every other check). The Saving check sets it false

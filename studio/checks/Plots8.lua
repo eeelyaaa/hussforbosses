@@ -37,8 +37,10 @@ for _, plot in ipairs(list) do
 		faces = lk:Dot(to) > 0.7
 	end
 	-- nothing unexpected on the plot: every tag and every part name is one the base layout lists (so no retired base-protection part is left)
-	local KNOWN_TAGS = { HFB_Spot = true, HFB_CashPad = true, HFB_Crate = true, HFB_SpotsFullSign = true, HFB_NameBoard = true, HFB_BagPad = true, HFB_PlotEntrance = true, HFB_PlotSpawn = true, HFB_Blocker = true }
-	local KNOWN_NAMES = { "Fence", "Blocker_", "NameBoard", "Driveway", "Entrance", "SpawnPoint", "BagPad", "Bag", "BagSign", "BagSignPost", "Crate", "SpotsFull", "Spot_", "CashPad_", "Plinth", "Frame", "Body", "Look" }
+	local KNOWN_TAGS = { HFB_Spot = true, HFB_CashPad = true, HFB_Crate = true, HFB_SpotsFullSign = true, HFB_NameBoard = true, HFB_BagPad = true, HFB_PlotEntrance = true, HFB_PlotSpawn = true, HFB_Blocker = true,
+		HFB_AmbSway = true, HFB_AmbPath = true, HFB_AmbLight = true } -- M6-B-HUB: the plot dressing tags (spec 2.5): canopy and swing sway, a bird hops, the lantern
+	local KNOWN_NAMES = { "Fence", "Blocker_", "NameBoard", "Driveway", "Entrance", "SpawnPoint", "BagPad", "Bag", "BagSign", "BagSignPost", "Crate", "SpotsFull", "Spot_", "CashPad_", "Plinth", "Frame", "Body", "Look",
+		"Swing", "GallowsAwning", "Lantern", "Dumbbell", "Kettlebell" } -- M6-B-HUB: the plot dressing (3.2 P-3 .. P-9; FenceBush / FenceFlowers / FenceBunting / FenceBird start with "Fence")
 	local lock = 0 -- count of unexpected tags or direct children
 	for _, d in ipairs(plot:GetDescendants()) do
 		for _, t in ipairs(d:GetTags()) do if not KNOWN_TAGS[t] then lock += 1 end end

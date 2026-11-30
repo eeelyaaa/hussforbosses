@@ -149,4 +149,21 @@ return {
 		ui_count = { ids = { 131676942664785 }, volume = 0.20, group = "UI", space = "2D" },
 		ui_badge = { ids = { 114092587621944 }, volume = 0.20, group = "UI", space = "2D" },
 	},
+	-- M6 sound map (M6-AU-0 / M6-CT-1; team/requirements/m6-sound-map.md s5): music by area, the soft lane wind, the boss-hit weights and
+	-- the bag chain. Same row shape as `m5` (a separate table so the M4 / M5 sets keep their counts). Ids: team/verification/m6-uploads-1.md
+	-- (16 effect files, group 432262304, 2026-11-29). The two music ids are FREE CREATOR STORE tracks (APMOfficial, "The Box"),
+	-- referenced, never uploaded (blocker 4: "use whatever is free on roblox"); G1 load-tests them in place. hit_weight<w>: three takes,
+	-- rotated. bag_hit_chain: ids[n] = huss n of the burst (read by layer, not rotated), layerVolumes[n] its Volume. special_reveal: 0 =
+	-- not made yet (silent). Wired by M6-AU-1; Controllers/Audio looks a key up in KEYS, KEYS_M5, then KEYS_M6.
+	m6 = {
+		music_lobby = { ids = { 9046515443 }, volume = 0.12, group = "Music", space = "2D", store = true }, -- Just A Normal Day Underscore B (APM, The Box)
+		music_lane = { ids = { 9046513297 }, volume = 0.13, group = "Music", space = "2D", store = true }, -- In A Pickle Underscore C (APM, The Box)
+		lane_wind = { ids = { 86760244798184 }, volume = 0.06, group = "Ambience", space = "2D" },
+		hit_weight1 = { ids = { 108043831409515, 120654594959011, 139899600195512 }, volume = 0.40, group = "Gameplay", space = "2D" },
+		hit_weight2 = { ids = { 94409629935880, 120658514484149, 118854092675410 }, volume = 0.50, group = "Gameplay", space = "2D" },
+		hit_weight3 = { ids = { 96781158821119, 95883602865410, 129846864026202 }, volume = 0.62, group = "Gameplay", space = "2D" },
+		hit_weight4 = { ids = { 83127183919271, 117772399810671, 110554468048862 }, volume = 0.78, group = "Gameplay", space = "2D" },
+		bag_hit_chain = { ids = { 90410054972884, 108417269428608, 122126008990610 }, volume = 0.48, layerVolumes = { 0.30, 0.38, 0.48 }, group = "Gameplay", space = "2D" },
+		special_reveal = { ids = { 0 }, volume = 0.55, group = "Gameplay", space = "2D" },
+	},
 }

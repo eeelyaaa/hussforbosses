@@ -135,9 +135,10 @@ local ok, err = pcall(function()
 			local strip = snap.refs.strip
 			check(tiles[7].tile.AbsolutePosition.X + tiles[7].tile.AbsoluteSize.X <= strip.AbsolutePosition.X + strip.AbsoluteSize.X + 1, tag .. ": R2 no clip at the right")
 			check(tiles[1].tile.BackgroundColor3 == C.cashGreen, tag .. ": R1 today is cash green")
-			check(tiles[7].tile.BackgroundColor3 == C.plateBlue, tag .. ": R1 day 7 future is plate blue")
+			-- M6-G1 (changed rows, N7 / UI-1 TEAM CALL 5): day 7 is the special since DAY7.LIVE: its future tile and its boss well are champion teal
+			check(tiles[7].tile.BackgroundColor3 == C.rarity.special, tag .. ": R1 day 7 future is champion teal (the special)")
 			local well = find(tiles[7].tile, "BossWell")
-			check(well ~= nil and well.BackgroundColor3 == C.tier[4], tag .. ": R1 day 7 boss on the Epic colour")
+			check(well ~= nil and well.BackgroundColor3 == C.rarity.special, tag .. ": R1 day 7 boss on the special's colour")
 		end
 		check(find(m, "Claim") ~= nil, tag .. ": R3 CLAIM button present")
 

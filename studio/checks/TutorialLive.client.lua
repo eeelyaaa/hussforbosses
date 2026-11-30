@@ -17,6 +17,13 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --            E  after CLAIM: nothing of the tutorial left on screen (dim, plate, arrow, voxel arrow); Rewards opened
 --   "skip"   T5 (HFB_TutorialStep 5 through the server listener), the Skip button, its confirm, SKIP: everything cleared, done
 --   "watch"  draws nothing itself: reports every State and what is drawn each second (the rejoin / done-profile runs drive the server)
+--   M6-BUG (2026-11-29, verification/m6-playtest-bugs.md):
+--   "bagpad" N3: T1 onto the pad, then off and back on 3x at T2 and 2x at T3: the Huss spotlight and line come back each time
+--   "invite" N6 client half (+ N5 level labels): CanSendGameInviteAsync, the Invite card's text before / after INVITE and after the
+--            server half's grants (run with HFB_ReferredBy and the play-mode server script in the verification file)
+--   walk + Workspace attribute TutorialLivePost = true: N8, two more minutes after CLAIM (toasts measured, open screens, input sinks,
+--            movement, the goal arrow, following it to the next goal's boss)
+--   every mode: N1, a seam sampler on every rendered frame (dim cells on whole pixels, no gap between touching cells)
 -- Every hole and rect is compared in SCREEN px (a gui that does not IgnoreGuiInset is moved by the inset), so an inset bug shows.
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -40,7 +47,7 @@ LogService.MessageOut:Connect(function(msg, kind)
 end)
 
 local MODE = workspace:GetAttribute("TutorialLiveMode")
-if MODE ~= "walk" and MODE ~= "skip" and MODE ~= "watch" then
+if MODE ~= "walk" and MODE ~= "skip" and MODE ~= "watch" and MODE ~= "bagpad" and MODE ~= "invite" then
 	return -- installed but not armed: a probe left in the place does nothing
 end
 local states = {} -- every State the probe heard
@@ -417,6 +424,70 @@ local function main()
 		return z
 	end
 
+	-- ------------------------------------------------ M6 N1 (the manager's M5 playtest: "a weird line stretch across the screen from the
+	-- fading"): a seam sampler on EVERY rendered frame of the session. The dim is a grid of cells around the holes; a cell's edges are
+	-- design px x the overlay's UIScale, so a fractional screen edge can round differently for the cell above and the one below and leave
+	-- a 1 px undimmed line across the screen. Per frame: (f) the worst distance of a dim cell's screen edge from a whole pixel, (g) the
+	-- seams between touching cells when position and size are rounded separately (top = round(y), bottom = round(y) + round(h)).
+	-- Edges on whole pixels give no seam under any rounding. Read per step and at the end (rows N1).
+	local seam = { frames = 0, worstFrac = 0, gaps = 0, gapFrames = 0, lastGap = nil, byStep = {} }
+	do
+		local function rnd(v) return math.floor(v + 0.5) end
+		game:GetService("RunService").RenderStepped:Connect(function()
+			local ro = Ui.root and Ui.root()
+			if not ro then return end
+			local cells = {}
+			for _, d in ipairs(ro:GetChildren()) do
+				if d.Name == "Dim" and d:IsA("Frame") and d.Visible and d.BackgroundTransparency < 0.999 then
+					local p, s = d.AbsolutePosition, d.AbsoluteSize
+					table.insert(cells, { x = p.X, y = p.Y, w = s.X, h = s.Y })
+				end
+			end
+			if #cells == 0 then return end
+			seam.frames += 1
+			local st = stepNow()
+			local b = seam.byStep[st] or { frames = 0, frac = 0, gaps = 0 }
+			seam.byStep[st] = b
+			b.frames += 1
+			local frac = 0
+			for _, c in ipairs(cells) do
+				for _, v in ipairs({ c.x, c.y, c.x + c.w, c.y + c.h }) do frac = math.max(frac, math.abs(v - rnd(v))) end
+			end
+			local gaps, where = 0, nil
+			for _, a in ipairs(cells) do
+				for _, c in ipairs(cells) do
+					if a ~= c then
+						-- c directly below a
+						if math.abs((a.y + a.h) - c.y) < 0.05 and math.min(a.x + a.w, c.x + c.w) - math.max(a.x, c.x) > 0.5 then
+							local g = rnd(c.y) - (rnd(a.y) + rnd(a.h))
+							if g ~= 0 then gaps += 1 where = where or ("row y %.2f (%+d px)"):format(c.y, g) end
+						end
+						-- c directly right of a
+						if math.abs((a.x + a.w) - c.x) < 0.05 and math.min(a.y + a.h, c.y + c.h) - math.max(a.y, c.y) > 0.5 then
+							local g = rnd(c.x) - (rnd(a.x) + rnd(a.w))
+							if g ~= 0 then gaps += 1 where = where or ("col x %.2f (%+d px)"):format(c.x, g) end
+						end
+					end
+				end
+			end
+			seam.worstFrac = math.max(seam.worstFrac, frac)
+			b.frac = math.max(b.frac, frac)
+			if gaps > 0 then
+				seam.gaps += gaps
+				seam.gapFrames += 1
+				b.gaps += gaps
+				seam.lastGap = ("step %d, %d cells: %s"):format(st, #cells, where)
+			end
+		end)
+	end
+	local function seamRows(tag: string)
+		for st, b in pairs(seam.byStep) do
+			info(("N1 seams step %d: %d frames, worst edge %.3f px off a whole pixel, %d separate-rounding seams"):format(st, b.frames, b.frac, b.gaps))
+		end
+		check(tag .. " N1 every dim cell edge is on a whole screen pixel (<= 0.01 px) on every frame", seam.frames > 0 and seam.worstFrac <= 0.01, ("%d frames, worst %.3f px"):format(seam.frames, seam.worstFrac))
+		check(tag .. " N1 no seam between touching dim cells on any frame (position and size rounded apart)", seam.frames > 0 and seam.gaps == 0, ("%d seams on %d of %d frames; last %s"):format(seam.gaps, seam.gapFrames, seam.frames, tostring(seam.lastGap)))
+	end
+
 	-- ------------------------------------------------ wait for the first State (the fix: the client asks)
 	local gotAt = nil
 	waitFor(function() return Ctl.state() ~= nil end, 20)
@@ -477,6 +548,139 @@ local function main()
 		local sawOffline = waitFor(function() return Offline.isOpen() end, 12)
 		check("K after SKIP: then the held offline summary opens", sawOffline, ("held %s celebrate %s"):format(table.concat(heldK(), ","), tostring(Kit.celebrateActive())))
 		info("held after skip: " .. table.concat(heldK(), ",") .. " ran " .. tostring(Ctl.ranTotal))
+		return
+	end
+
+	-- ------------------------------------------------ M6 N6 (the manager: "invite friends, verify it actually gives cash. I wasn't able to
+	-- verify."): mode "invite", the client half (the server half is the play-mode script in m6-playtest-bugs.md). What Roblox answers in
+	-- a Studio session, what the Invite card says, what the INVITE press does; then the card again after the server's grants land.
+	if MODE == "invite" then
+		local okC, can = pcall(function() return game:GetService("SocialService"):CanSendGameInviteAsync(lp) end)
+		info(("I CanSendGameInviteAsync in this Studio session: ok %s -> %s"):format(tostring(okC), tostring(can)))
+		local RewardsUi = require(U:WaitForChild("Rewards"))
+		local function cardText()
+			local m = Hud.root():FindFirstChild("Modal_Rewards", true)
+			local card = m and m:FindFirstChild("InviteCard", true)
+			if not card then return nil end
+			local parts = {}
+			for _, d in ipairs(card:GetDescendants()) do
+				if d:IsA("TextLabel") and d.Text ~= "" and d.Visible then table.insert(parts, d.Text) end
+			end
+			return table.concat(parts, " | ")
+		end
+		local function waitDone()
+			waitFor(function() local s = Ctl.state() return s and s.done == true end, 40)
+		end
+		waitDone()
+		task.wait(2)
+		pcall(function() Hud.closeTop() end)
+		Hud.open("rewards")
+		task.wait(2.5)
+		local t1 = cardText()
+		info("I the Invite card (before the press): " .. tostring(t1))
+		check("I the Invite card says what the friend gets and what you get", t1 ~= nil and t1:find("Your friend gets", 1, true) ~= nil and t1:find("first boss", 1, true) ~= nil, t1)
+		local refs = RewardsUi.snapshot().refs
+		local btn = refs and refs.inviteButton
+		if btn then
+			for _, fn in ipairs(btn.callbacks) do task.spawn(fn) end
+			task.wait(3)
+			local t2 = cardText()
+			info("I after the INVITE press: " .. tostring(t2))
+			-- measured 2026-11-29: in a Studio play session CanSendGameInviteAsync answers true and PromptGameInvite returns (the funnel
+			-- logs PromptShown); the card then says the neutral line; when Roblox says no it says the unavailable line
+			local okLine = t2 ~= nil and (t2:find(Skin.Names.ui.rewards.inviteSent, 1, true) ~= nil or t2:find(Skin.Names.ui.rewards.inviteUnavailable, 1, true) ~= nil)
+			check("I after INVITE the card says what happened (the prompt's neutral line, or unavailable)", okLine, t2)
+		else
+			info("I no inviteButton ref (the card was not built)")
+		end
+		-- the server's grants (welcome, inviter credit) land while this waits; the card after them
+		task.wait(20)
+		pcall(function() Hud.closeTop() end)
+		task.wait(0.5)
+		Hud.open("rewards")
+		task.wait(2.5)
+		local t3 = cardText()
+		info("I the Invite card after the server's grants: " .. tostring(t3))
+		say("CARD " .. tostring(t3))
+		check("I the card shows the friend's gift and the waiting credit after the grants", t3 ~= nil and t3:find("Rewards on the way: 1", 1, true) ~= nil, t3)
+		-- M6 N5: the level labels over the placed bosses (the server grants bosses onto spots in this session)
+		local WL = require(U:WaitForChild("WorldLabel"))
+		local tags = {}
+		for _, g in ipairs(workspace:GetDescendants()) do
+			if g:IsA("BillboardGui") and g.Name == "LevelTag" then table.insert(tags, g) end
+		end
+		local okSz, texts = true, {}
+		for _, g in ipairs(tags) do
+			okSz = okSz and g.Size.X.Offset == 0 and g.Size.Y.Offset == 0 and not g.AlwaysOnTop and g.MaxDistance <= 150
+			local lv, nmL = g:FindFirstChild("Level"), g:FindFirstChild("Name")
+			table.insert(texts, (lv and lv.Text or "?") .. "/" .. (nmL and nmL.Text or "?") .. (WL.state(g) and (" f%.2f"):format(WL.state(g).f or -1) or ""))
+		end
+		info("N5 level tags: " .. #tags .. " " .. table.concat(texts, ", "))
+		check("N5 a level label (LV n + name) stands over each placed boss, sized in studs", #tags >= 1 and okSz, ("%d tags: %s"):format(#tags, table.concat(texts, ", ")))
+		return
+	end
+
+	-- ------------------------------------------------ M6 N3 (the manager: "if you step on to it, walk off, then go back on, it doesn't
+	-- highlight the huss button again"): mode "bagpad". A fresh profile: T1, onto the pad (T2), then three times off the pad (the
+	-- 'walkToBag' sub: hole on the bag, the bag arrow) and back on (the hole on the Huss button again), the same at T3. Each return is
+	-- read for 3 s: the server's sub, the line drawn, and the hole against the Huss button (screen px).
+	if MODE == "bagpad" then
+		for _, h in ipairs({ "AutoRelease", "AutoMix", "AutoInteract" }) do hook(h, nil) end
+		if not waitStep(1, 12) then check("B T1 shown", false, stepNow()) return end
+		task.wait(1.2)
+		local pad = own("HFB_BagPad")
+		if not pad then check("B the own bag pad exists", false) return end
+		local padTop = top(pad)
+		local away = padTop + (pad.CFrame.LookVector * -24)
+		tp(padTop)
+		check("B T1 completes on the pad", waitStep(2, 10), stepNow())
+		local function hussRect()
+			local hb = HB.instance()
+			if not hb or hb.AbsoluteSize.X <= 0 or not visibleChain(hb) then return nil end
+			return expectGui(hb)
+		end
+		local function onHuss(): (boolean, string)
+			local e = hussRect()
+			local holes, snap = holesScreen()
+			if not e then return false, "Huss button not drawn" end
+			local bd = math.huge
+			for _, h in ipairs(holes) do bd = math.min(bd, maxDiff(h, e)) end
+			return bd <= 4 and (snap.dimLevel or 0) > 0.3, ("%d holes, best %.1f px, dim %.2f, line %s"):format(#holes, bd, snap.dimLevel or 0, tostring(snap.line))
+		end
+		local function cycle(stepN: number, k: number, lineKey: string)
+			local tag = ("B T%d cycle %d"):format(stepN, k)
+			tp(away)
+			local off = waitFor(function() local s = Ctl.state() return s and s.sub == "walkToBag" end, 4)
+			task.wait(0.8)
+			local snapOff = Ui.snapshot()
+			local walkLit = string.upper((string.split(NT.walkToBag or "", "{")[1] or ""):gsub("%s+$", ""))
+			check(tag .. " off the pad: the server says walkToBag and the plate says it", off and string.find(snapOff.line or "", walkLit, 1, true) ~= nil, ("sub %s line %s"):format(tostring(Ctl.state() and Ctl.state().sub), tostring(snapOff.line)))
+			tp(padTop)
+			local back = waitFor(function() local s = Ctl.state() return s and s.sub == nil and stepNow() == stepN end, 4)
+			local t0 = os.clock()
+			local ok, why = false, ""
+			while os.clock() - t0 < 3 do
+				ok, why = onHuss()
+				if ok then break end
+				task.wait(0.1)
+			end
+			local snapOn = Ui.snapshot()
+			local lit = string.upper((string.split(NT[lineKey] or "", "{")[1] or ""):gsub("%s+$", ""))
+			check(tag .. " back on the pad: the Huss button is spotlit again within 3 s", back and ok, ("server sub nil %s; %s; %.1f s"):format(tostring(back), why, os.clock() - t0))
+			check(tag .. " back on the pad: the plate says the step's line again (" .. lineKey .. ")", string.find(snapOn.line or "", lit, 1, true) ~= nil, tostring(snapOn.line))
+		end
+		local ok2 = waitFor(function() return (onHuss()) end, 3)
+		check("B T2 first time on the pad: the Huss button is spotlit (within 3 s)", ok2, select(2, onHuss()))
+		for k = 1, 3 do cycle(2, k, "firstHuss") end
+		hook("AutoRelease", "tap")
+		local got3 = waitStep(3, 15)
+		hook("AutoRelease", nil)
+		check("B T2 completes on a release", got3, stepNow())
+		if got3 then
+			task.wait(1.5)
+			for k = 1, 2 do cycle(3, k, "holdRelease") end
+		end
+		seamRows("B")
 		return
 	end
 
@@ -829,6 +1033,170 @@ local function main()
 	local goal = waitFor(function() return (Ctl.nextGoalShown or 0) >= 1 end, 8)
 	task.wait(1.0)
 	check("E the next-goal toast shows once after the tutorial", goal ~= nil and Ctl.nextGoalShown == 1, tostring(Ctl.nextGoalShown))
+	seamRows("W")
+	if workspace:GetAttribute("TutorialLivePost") ~= true then return end
+
+	-- ------------------------------------------------ M6 N8 (the manager: "after completing tutorial, it said 'gain power and beat a...'
+	-- I think it got cut off there and didn't let me go farther"): P rows. Every toast seen is read for fit (its label's TextFits, the
+	-- text's height inside the plate, the plate inside the screen); then two minutes as a player: what is open, what eats input, can
+	-- the avatar move, where the arrow points, and does following it reach the first boss and start a fight.
+	local Toasts = require(U:WaitForChild("Toasts"))
+	local seenToasts = {}
+	local function toastScan(tag: string)
+		local h = Toasts.instance()
+		if not h then return end
+		for _, plate in ipairs(h:GetChildren()) do
+			local lab = plate:IsA("GuiObject") and plate:FindFirstChild("Text")
+			if lab and lab:IsA("TextLabel") then
+				local key = lab.Text .. "@" .. tag
+				if not seenToasts[key] then
+					seenToasts[key] = true
+					local pr, lr = screenRect(plate), screenRect(lab)
+					local vp = cam.ViewportSize
+					local inPlate = lr.y1 <= pr.y1 + 1 and lr.y0 >= pr.y0 - 1
+					local tb = lab.TextBounds
+					local textIn = tb.Y <= lab.AbsoluteSize.Y + 1 and tb.X <= lab.AbsoluteSize.X + 1
+					local onScreen = pr.x0 >= -1 and pr.x1 <= vp.X + 1 and pr.y1 <= vp.Y + 1
+					check(("P toast fits [%s]: %q"):format(tag, lab.Text), lab.TextFits and textIn and inPlate and onScreen,
+						("TextFits %s bounds %.0fx%.0f label %.0fx%.0f plate %s label %s"):format(tostring(lab.TextFits), tb.X, tb.Y, lab.AbsoluteSize.X, lab.AbsoluteSize.Y, fmt(pr), fmt(lr)))
+				end
+			end
+		end
+	end
+	local function sinks(): { string }
+		local out = {}
+		local vp = cam.ViewportSize
+		for _, g in ipairs(lp.PlayerGui:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled then
+				for _, d in ipairs(g:GetDescendants()) do
+					if d:IsA("GuiObject") and (d.Active or d:IsA("GuiButton")) and visibleChain(d) and d.AbsoluteSize.X * d.AbsoluteSize.Y > vp.X * vp.Y * 0.35 then
+						table.insert(out, g.Name .. "/" .. d:GetFullName():match("[^%.]+%.[^%.]+$"))
+					end
+				end
+			end
+		end
+		return out
+	end
+	local function openNow(): { string }
+		local open = {}
+		local layer, topL = Hud.layer(), Hud.topLayer()
+		for _, c in ipairs(layer and layer:GetChildren() or {}) do
+			if string.match(c.Name, "^Modal_") and c:IsA("GuiObject") and c.Visible then table.insert(open, c.Name) end
+		end
+		for _, c in ipairs(topL and topL:GetChildren() or {}) do
+			if c:IsA("GuiObject") and c.Visible and c.Name == "Celebrate" then table.insert(open, "Celebrate") end
+		end
+		if ZC.busy() then table.insert(open, "ZoneCard") end
+		if StarterOffer.isOpen() then table.insert(open, "StarterOffer") end
+		if Offline.isOpen() then table.insert(open, "Offline") end
+		return open
+	end
+	local p0 = os.clock()
+	local function sample(label: string)
+		local a = Arrow.snapshot()
+		local e = Ui.snapshot()
+		info(("P %s +%.0fs at (%.0f,%.0f): open [%s] sinks [%s] held [%s] walk %s anchored %s fight %s carry %s arrow %s/%s shown %s at %s,%s overlay active %s frames %d"):format(
+			label, os.clock() - p0, root.Position.X, root.Position.Z, table.concat(openNow(), ","), table.concat(sinks(), ","), table.concat(heldK(), ","), tostring(hum.WalkSpeed),
+			tostring(root.Anchored), tostring(FightC.active() ~= nil), tostring(CarryC.state()), tostring(a.owner), tostring(a.step), tostring(a.shown),
+			tostring(a.x), tostring(a.z), tostring(e.active), e.dimFrames or 0))
+	end
+	-- the first 10 s, as it comes (the toast is up 2.6 s)
+	for i = 1, 20 do
+		toastScan("desktop")
+		if i % 4 == 1 then sample("after CLAIM") end
+		task.wait(0.5)
+	end
+	-- the next-goal toast at the phone sizes (shown again by the controller's own function, read at once)
+	for _, v in ipairs(VPS) do
+		Hud.setViewport(v[2], false)
+		task.wait(0.4)
+		Ctl.showNextGoal()
+		task.wait(0.3)
+		toastScan(v[1])
+		Hud.setViewport(nil, nil)
+		task.wait(0.3)
+	end
+	-- the longest creature name in the same toast (the {boss} slot), at 640x300
+	do
+		local longest, nm = "", nil
+		for id, n in pairs(Skin.Names.creatures) do if type(n) == "string" and #n > #longest then longest, nm = n, id end end
+		Hud.setViewport(Vector2.new(640, 300), false)
+		task.wait(0.4)
+		Toasts.show(Hud.fill(Skin.Names.ui.toasts.nextGoal, { power = "999.9K", boss = longest }), "good")
+		task.wait(0.3)
+		toastScan("640x300 longest " .. tostring(nm))
+		Hud.setViewport(nil, nil)
+	end
+	-- M6 N8 fix: the goal guide (owner "goal") points the way from the end of the tutorial
+	local guided = waitFor(function() return (Arrow.aimed()) == "goal" and Arrow.snapshot().shown end, 12)
+	local o, nm = Arrow.aimed()
+	local needP = Config.Zones.POWER[Config.Funnel.ARROW.FIRST_BOSS]
+	check("P the guide arrow shows after the tutorial (owner goal)", guided, ("owner %s name %s shown %s Power %s need %s"):format(tostring(o), tostring(nm), tostring(Arrow.snapshot().shown), tostring(Ctl.snapshot().power), tostring(needP)))
+	check("P with Power short of the next boss it points at the bag", (Ctl.snapshot().power or 0) >= needP or nm == "bag", ("Power %s name %s"):format(tostring(Ctl.snapshot().power), tostring(nm)))
+	-- can the avatar move at all (as WASD / the thumbstick would: Humanoid:MoveTo 25 studs)?
+	local m0 = root.Position
+	hum:MoveTo(m0 + Vector3.new(25, 0, 0))
+	task.wait(2.5)
+	local movedBy = Vector2.new(root.Position.X - m0.X, root.Position.Z - m0.Z).Magnitude
+	check("P the avatar moves after the tutorial (MoveTo 25 studs)", movedBy > 15 and hum.WalkSpeed > 0, ("moved %.1f walk %s anchored %s"):format(movedBy, tostring(hum.WalkSpeed), tostring(root.Anchored)))
+	-- two minutes as a player: follow the arrow
+	local moved0 = root.Position
+	local fightSeen, reached = false, false
+	local fightWith = nil
+	-- the fight's own start event (a sampled FightC.active() missed a fight won inside one 3 s wait, measured)
+	Net.get("Fight", "State").OnClientEvent:Connect(function(f)
+		if typeof(f) == "table" and f.state == "started" then
+			fightSeen = true
+			fightWith = fightWith or f.creatureId
+		end
+	end)
+	local tEnd = os.clock() + 110
+	local lastSample = 0
+	while os.clock() < tEnd do
+		if os.clock() - lastSample > 10 then lastSample = os.clock() sample("following the arrow") end
+		toastScan("desktop")
+		local a = Arrow.snapshot()
+		if FightC.active() then
+			fightSeen = true
+			fightWith = fightWith or (FightC.active().creatureId)
+			if fightWith == Config.Funnel.ARROW.FIRST_BOSS then break end
+		end
+		if a.shown and a.x and not FightC.active() and CarryC.state() ~= "carrying" and CarryC.state() ~= "dropped" then -- (after a place the carry state reads "placed")
+			local want = Vector3.new(a.x, root.Position.Y, a.z)
+			local inRing = select(2, Arrow.aimed()) == "boss" and FightC.inStartRing() ~= nil
+			if not inRing and (Vector2.new(want.X - root.Position.X, want.Z - root.Position.Z)).Magnitude > 6 then
+				-- the last stretch straight at the (moving) boss; the path only for the long walk
+				local dd = (Vector2.new(want.X - root.Position.X, want.Z - root.Position.Z)).Magnitude
+				if dd < 40 then
+					hum:MoveTo(want)
+					task.wait(0.4)
+				else
+					-- measured: the scripted path from the plot stalled at the plot's edge (98,224) for 90 s (the probe's pathing, a person
+					-- walks round): the long stretch is a teleport to 30 studs short of the arrow's point, the rest is walked
+					local dir = (Vector3.new(want.X, 0, want.Z) - Vector3.new(root.Position.X, 0, root.Position.Z)).Unit
+					tp(Vector3.new(want.X, root.Position.Y - 3, want.Z) - dir * 30)
+					task.wait(0.6)
+				end
+			else
+				reached = true
+				-- at the arrow: Huss as a player would (perfect releases at the bag; a tap in a boss's ring starts the fight)
+				hook("AutoRelease", if select(2, Arrow.aimed()) == "bag" then "perfect" else "tap")
+				task.wait(3)
+				hook("AutoRelease", nil)
+			end
+		else
+			task.wait(0.5)
+		end
+	end
+	hook("AutoRelease", nil)
+	sample("end")
+	local dist = Vector2.new(root.Position.X - moved0.X, root.Position.Z - moved0.Z).Magnitude
+	info(("P walked %.0f studs following the arrow"):format(dist))
+	check("P nothing open eats input after the tutorial (no full-screen input sink)", #sinks() == 0, table.concat(sinks(), ","))
+	info(("P following the arrow: reached %s, a fight started %s with %s, Power %s"):format(tostring(reached), tostring(fightSeen), tostring(fightWith), tostring(Ctl.snapshot().power)))
+	check("P following the arrow from the end of the tutorial leads to a fight with the next goal's boss", fightWith == Config.Funnel.ARROW.FIRST_BOSS, tostring(fightWith))
+	task.wait(1)
+	check("P the goal guide ends once that fight starts", (Arrow.aimed()) ~= "goal", tostring((Arrow.aimed())))
 end
 
 task.spawn(function()

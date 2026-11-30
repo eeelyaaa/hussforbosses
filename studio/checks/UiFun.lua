@@ -282,7 +282,7 @@ local ok, err = pcall(function()
 		Alerts.set("upgradeAffordable", true)
 		Alerts.set("rebirthReady", true)
 		local up = Hud.root().Tiles:FindFirstChild("Tile_upgrades")
-		local rb = Hud.root().Tiles:FindFirstChild("Tile_rebirth")
+		local rb = Hud.root():FindFirstChild("Tile_rebirth", true) -- M6-G1: Rebirth moved to the right column (TilesR) at M6 UI-0
 		local bu = up and up:FindFirstChild("Badge", true)
 		local br = rb and rb:FindFirstChild("Badge", true)
 		check(bu ~= nil and br ~= nil, "A8: both '!' badges show", tostring(bu) .. " " .. tostring(br))
@@ -573,8 +573,8 @@ local ok, err = pcall(function()
 
 		-- U5 Bag panel: no BAG tile, the Rewards tile in its place; hero number, next-bag bar, the switch
 		do
-			check(root.Tiles:FindFirstChild("Tile_bag") == nil, "UF: no BAG tile on the HUD")
-			check(root.Tiles:FindFirstChild("Tile_rewards") ~= nil, "UF: the Rewards tile holds its slot")
+			check(root:FindFirstChild("Tile_bag", true) == nil, "UF: no BAG tile on the HUD")
+			check(root:FindFirstChild("Tile_rewards", true) ~= nil, "UF: the Rewards tile holds its slot (M6-G1: in the right column, TilesR)")
 			BagPanel.onState({ tier = 1, strengthLevel = 3, speedLevel = 1, autoOn = false, perfectOn = false, autoOwned = true, perfectOwned = false })
 			BagPanel.open()
 			task.wait(0.5)

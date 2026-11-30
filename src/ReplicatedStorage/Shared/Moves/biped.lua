@@ -143,7 +143,7 @@ function B.build(geo, o)
 		for _, key in ipairs(gloatKeys(0.65)) do
 			table.insert(k, key)
 		end
-		S.lastHeart = { length = 1.0, impactAt = 0.26, strike = "FistR", keys = sorted(k) }
+		S.lastHeart = { length = 1.0, impactAt = 0.26, strike = "FistR", keys = sorted(Lib.mergeSameTime(k)) } -- M6-G1: the gloat starts where the strike ends (one key per group per time)
 	end
 
 	-- M3-F2-1 walk (spec section 2): two bobs a cycle (0.025 H), the body leans into the walk (-3) and waddles (r.z +-4, r.y +-5, the

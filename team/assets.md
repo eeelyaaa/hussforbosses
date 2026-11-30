@@ -159,6 +159,10 @@ Server size (Maximum Visitor Count) set to 8 on place 139279056607944, read back
 
 Dashboard: the 19 pass/product icons (`assets-src/icons/dashboard/*.png`, 512 px) set on each pass and developer product page (Basic Settings, Change image, Save), 2026-11-26; prices and managed pricing unchanged; thumbnails pending moderation.
 
+## M6 dashboard (main session, Chrome, 2026-11-29; `verification/m6-dashboard.md`)
+Retired items now OFF SALE (the "still ON SALE" note below is superseded): Long Lock, Quick Hands, Iron Grip, Instant Shield, Shield Breaker.
+Pet passes: Muscle Mole 2100054256 (349), Penny Pig 2099214230 (349), Rocket Duck 2099688287 (149) are the renamed old passes; new: Brawl Badger 2100302392 (299), Heart Hedgehog 2100320261 (249), Zen Panda 2099132306 (199), Vault Hamster 2098658341 (149), pet portraits as icons.
+
 ## Unused since M3-F8, no stealing (tech-lead, 2026-11-27)
 Still uploaded and owned by the group; no code or skin references them any more (`requirements/m3-no-stealing.md`).
 Nothing is deleted; reuse or archive is the manager's call.
@@ -361,3 +365,215 @@ bossBag 100177052578868, chestClosed 121132976532787, chestOpen 101414578839845,
 | sfx step_b2_1 (m4) | audio | 98158422461394 |
 | sfx thud_bag2_1 (m4) | audio | 99278071812466 |
 | sfx heartbeat_2 (m4) | audio | 82155616477136 |
+| sfx hit_weight1_1 (m6) | audio | 108043831409515 |
+| sfx hit_weight1_2 (m6) | audio | 120654594959011 |
+| sfx hit_weight1_3 (m6) | audio | 139899600195512 |
+| sfx hit_weight2_1 (m6) | audio | 94409629935880 |
+| sfx hit_weight2_2 (m6) | audio | 120658514484149 |
+| sfx hit_weight2_3 (m6) | audio | 118854092675410 |
+| sfx hit_weight3_1 (m6) | audio | 96781158821119 |
+| sfx hit_weight3_2 (m6) | audio | 95883602865410 |
+| sfx hit_weight3_3 (m6) | audio | 129846864026202 |
+| sfx hit_weight4_1 (m6) | audio | 83127183919271 |
+| sfx hit_weight4_2 (m6) | audio | 117772399810671 |
+| sfx hit_weight4_3 (m6) | audio | 110554468048862 |
+| sfx bag_hit_chain_1 (m6) | audio | 90410054972884 |
+| sfx bag_hit_chain_2 (m6) | audio | 108417269428608 |
+| sfx bag_hit_chain_3 (m6) | audio | 122126008990610 |
+| sfx lane_wind_1 (m6) | audio | 86760244798184 |
+
+## Creator Store music, referenced (not uploaded, not owned by the group)
+M6-CT-1, 2026-11-29: the manager's blocker 4 ("use whatever is free on roblox"); picks and store records in
+`requirements/m6-sound-map.md` s1 and `assets-src/audio/m6/store/`. Wired in `Skins/brickbrawl/Sounds.lua` `m6` with
+`store = true`, so `studio/checks/Assets.lua` should list them as store references, not as "not owned" (patch in
+`verification/m6-ct1-contract.md`). G1 load-tests each in place (`IsLoaded`, `TimeLength` > 0, no permission error).
+| Name | Type | Asset id | Creator |
+|---|---|---|---|
+| music_lobby: Just A Normal Day Underscore B (The Box) | audio (Creator Store, free) | 9046515443 | APMOfficial (verified partner) |
+| music_lane: In A Pickle Underscore C (The Box) | audio (Creator Store, free) | 9046513297 | APMOfficial (verified partner) |
+
+## M6 model re-imports and batch A (group-owned), ids wired into Models.lua by M6-CR-S1 (animator-vfx, 2026-11-29)
+
+Source: verification/m6-model-import.md (File > Import, Studio Default preset, creator Huss for Bosses). Append to team/assets.md so tools/check_assets.py passes.
+
+| id | where wired |
+|---|---|
+| 92224488101946 | Skins/brickbrawl/Models.lua:102 |
+| 71279079027045 | Skins/brickbrawl/Models.lua:102 |
+| 89356882170292 | Skins/brickbrawl/Models.lua:102 |
+| 134477908898214 | Skins/brickbrawl/Models.lua:103 |
+| 115209948582706 | Skins/brickbrawl/Models.lua:107 |
+| 102715902692307 | Skins/brickbrawl/Models.lua:107 |
+| 73979486925335 | Skins/brickbrawl/Models.lua:107 |
+| 103226395799509 | Skins/brickbrawl/Models.lua:108 |
+| 96933996456730 | Skins/brickbrawl/Models.lua:112 |
+| 95269204708514 | Skins/brickbrawl/Models.lua:112 |
+| 129470700198120 | Skins/brickbrawl/Models.lua:112 |
+| 72727880585185 | Skins/brickbrawl/Models.lua:113 |
+| 97904801549414 | Skins/brickbrawl/Models.lua:156 |
+| 102672089166566 | Skins/brickbrawl/Models.lua:156 |
+| 95712722131788 | Skins/brickbrawl/Models.lua:156 |
+| 119065237486887 | Skins/brickbrawl/Models.lua:156 |
+| 129858358563130 | Skins/brickbrawl/Models.lua:156 |
+| 95487667412256 | Skins/brickbrawl/Models.lua:156 |
+| 112007040486909 | Skins/brickbrawl/Models.lua:157 |
+| 89695215380874 | Skins/brickbrawl/Models.lua:167 |
+| 70783401987692 | Skins/brickbrawl/Models.lua:173 |
+| 83425138802284 | Skins/brickbrawl/Models.lua:173 |
+| 108683312744613 | Skins/brickbrawl/Models.lua:173 |
+| 137681048374496 | Skins/brickbrawl/Models.lua:173 |
+| 132022784414858 | Skins/brickbrawl/Models.lua:173 |
+| 134731979611588 | Skins/brickbrawl/Models.lua:173 |
+| 90828133540284 | Skins/brickbrawl/Models.lua:173 |
+| 123510628382511 | Skins/brickbrawl/Models.lua:174 |
+| 76308989703696 | Skins/brickbrawl/Models.lua:174 |
+| 88614117289611 | Skins/brickbrawl/Models.lua:174 |
+| 120681702255370 | Skins/brickbrawl/Models.lua:174 |
+| 88899194956735 | Skins/brickbrawl/Models.lua:174 |
+| 128982894722394 | Skins/brickbrawl/Models.lua:174 |
+| 100301985124001 | Skins/brickbrawl/Models.lua:175 |
+| 108713544074392 | Skins/brickbrawl/Models.lua:175 |
+| 111165017193122 | Skins/brickbrawl/Models.lua:175 |
+| 131305498518755 | Skins/brickbrawl/Models.lua:175 |
+| 82228735951446 | Skins/brickbrawl/Models.lua:175 |
+| 138318623002722 | Skins/brickbrawl/Models.lua:175 |
+| 122711432777853 | Skins/brickbrawl/Models.lua:176 |
+| 98981819097552 | Skins/brickbrawl/Models.lua:176 |
+| 71866576471446 | Skins/brickbrawl/Models.lua:176 |
+| 80295565518689 | Skins/brickbrawl/Models.lua:176 |
+| 80909909222452 | Skins/brickbrawl/Models.lua:176 |
+| 112573892273444 | Skins/brickbrawl/Models.lua:176 |
+| 76667730403162 | Skins/brickbrawl/Models.lua:176 |
+| 94236666141616 | Skins/brickbrawl/Models.lua:177 |
+| 78100433826877 | Skins/brickbrawl/Models.lua:178 |
+| 106488930320715 | Skins/brickbrawl/Models.lua:178 |
+| 78903564558818 | Skins/brickbrawl/Models.lua:178 |
+| 94627125393776 | Skins/brickbrawl/Models.lua:178 |
+| 108590336982234 | Skins/brickbrawl/Models.lua:178 |
+| 109682030919524 | Skins/brickbrawl/Models.lua:178 |
+| 134186003100962 | Skins/brickbrawl/Models.lua:178 |
+| 79432294543744 | Skins/brickbrawl/Models.lua:179 |
+| 103909620757475 | Skins/brickbrawl/Models.lua:180 |
+| 82494778269164 | Skins/brickbrawl/Models.lua:180 |
+| 112587483107523 | Skins/brickbrawl/Models.lua:180 |
+| 109570772430694 | Skins/brickbrawl/Models.lua:180 |
+| 107184116197960 | Skins/brickbrawl/Models.lua:180 |
+| 82243240822557 | Skins/brickbrawl/Models.lua:181 |
+| 104035439941186 | Skins/brickbrawl/Models.lua:181 |
+| 129429862505202 | Skins/brickbrawl/Models.lua:181 |
+| 138255757154462 | Skins/brickbrawl/Models.lua:181 |
+| 72703104236225 | Skins/brickbrawl/Models.lua:181 |
+| 76898928628226 | Skins/brickbrawl/Models.lua:181 |
+| 115956123523043 | Skins/brickbrawl/Models.lua:182 |
+| 86948725632910 | Skins/brickbrawl/Models.lua:182 |
+| 83470046721886 | Skins/brickbrawl/Models.lua:182 |
+| 94864222987143 | Skins/brickbrawl/Models.lua:182 |
+| 105255181525441 | Skins/brickbrawl/Models.lua:182 |
+| 119108083005712 | Skins/brickbrawl/Models.lua:182 |
+| 73669913578057 | Skins/brickbrawl/Models.lua:182 |
+| 91917123432334 | Skins/brickbrawl/Models.lua:183 |
+| 109627867014603 | Skins/brickbrawl/Models.lua:183 |
+| 87347519775837 | Skins/brickbrawl/Models.lua:183 |
+| 134419968985545 | Skins/brickbrawl/Models.lua:183 |
+| 99070278641423 | Skins/brickbrawl/Models.lua:183 |
+| 140580954059014 | Skins/brickbrawl/Models.lua:183 |
+| 106015748167214 | Skins/brickbrawl/Models.lua:184 |
+| 95870419283584 | Skins/brickbrawl/Models.lua:185 |
+| 82530669362605 | Skins/brickbrawl/Models.lua:185 |
+| 85419048531935 | Skins/brickbrawl/Models.lua:185 |
+| 117018426914268 | Skins/brickbrawl/Models.lua:185 |
+| 87104893221446 | Skins/brickbrawl/Models.lua:185 |
+| 135195228018245 | Skins/brickbrawl/Models.lua:185 |
+| 112503119738723 | Skins/brickbrawl/Models.lua:185 |
+| 121379481629585 | Skins/brickbrawl/Models.lua:186 |
+| 120062524797531 | Skins/brickbrawl/Models.lua:188 |
+| 90815114948831 | Skins/brickbrawl/Models.lua:188 |
+| 88982555692955 | Skins/brickbrawl/Models.lua:188 |
+| 109868725859340 | Skins/brickbrawl/Models.lua:188 |
+| 94126982473942 | Skins/brickbrawl/Models.lua:188 |
+| 91358533230576 | Skins/brickbrawl/Models.lua:189 |
+| 71212062907219 | Skins/brickbrawl/Models.lua:189 |
+| 98812445471240 | Skins/brickbrawl/Models.lua:193 |
+| 122945619682059 | Skins/brickbrawl/Models.lua:193 |
+| 139462328244535 | Skins/brickbrawl/Models.lua:27 |
+| 106148839740963 | Skins/brickbrawl/Models.lua:27 |
+| 107125250497941 | Skins/brickbrawl/Models.lua:27 |
+| 127157850901948 | Skins/brickbrawl/Models.lua:27 |
+| 121340283922113 | Skins/brickbrawl/Models.lua:27 |
+| 111706084534539 | Skins/brickbrawl/Models.lua:27 |
+| 87329495141565 | Skins/brickbrawl/Models.lua:28 |
+| 81601070748932 | Skins/brickbrawl/Models.lua:36 |
+| 76333994880893 | Skins/brickbrawl/Models.lua:36 |
+| 139630255700387 | Skins/brickbrawl/Models.lua:36 |
+| 85775880347079 | Skins/brickbrawl/Models.lua:36 |
+| 95636257907718 | Skins/brickbrawl/Models.lua:36 |
+| 117996341077751 | Skins/brickbrawl/Models.lua:37 |
+| 124957167224235 | Skins/brickbrawl/Models.lua:45 |
+| 136939538977008 | Skins/brickbrawl/Models.lua:45 |
+| 79266231652762 | Skins/brickbrawl/Models.lua:45 |
+| 89492829619253 | Skins/brickbrawl/Models.lua:45 |
+| 74068602503142 | Skins/brickbrawl/Models.lua:46 |
+| 103282921017611 | Skins/brickbrawl/Models.lua:54 |
+| 136161042446211 | Skins/brickbrawl/Models.lua:54 |
+| 126755404454839 | Skins/brickbrawl/Models.lua:54 |
+| 98347028593174 | Skins/brickbrawl/Models.lua:54 |
+| 125370730709848 | Skins/brickbrawl/Models.lua:54 |
+| 85125809869888 | Skins/brickbrawl/Models.lua:54 |
+| 82275866413034 | Skins/brickbrawl/Models.lua:55 |
+| 114398831775686 | Skins/brickbrawl/Models.lua:63 |
+| 134528919090279 | Skins/brickbrawl/Models.lua:63 |
+| 83497953623611 | Skins/brickbrawl/Models.lua:63 |
+| 73227556953251 | Skins/brickbrawl/Models.lua:63 |
+| 138718432503553 | Skins/brickbrawl/Models.lua:63 |
+| 118160884059699 | Skins/brickbrawl/Models.lua:64 |
+| 122415170450804 | Skins/brickbrawl/Models.lua:82 |
+| 132497335633110 | Skins/brickbrawl/Models.lua:82 |
+| 125936436606170 | Skins/brickbrawl/Models.lua:82 |
+| 70722866820215 | Skins/brickbrawl/Models.lua:82 |
+| 120943394916077 | Skins/brickbrawl/Models.lua:83 |
+| 92571737693699 | Skins/brickbrawl/Models.lua:87 |
+| 108345314963899 | Skins/brickbrawl/Models.lua:87 |
+| 101784295387716 | Skins/brickbrawl/Models.lua:87 |
+| 105129943036275 | Skins/brickbrawl/Models.lua:87 |
+| 87270915018092 | Skins/brickbrawl/Models.lua:88 |
+| 125370083693252 | Skins/brickbrawl/Models.lua:92 |
+| 123780440118840 | Skins/brickbrawl/Models.lua:92 |
+| 105926974146419 | Skins/brickbrawl/Models.lua:92 |
+| 128841078467695 | Skins/brickbrawl/Models.lua:92 |
+| 130118476150359 | Skins/brickbrawl/Models.lua:93 |
+| 116202191237696 | Skins/brickbrawl/Models.lua:97 |
+| 105372465878995 | Skins/brickbrawl/Models.lua:97 |
+| 117401308635711 | Skins/brickbrawl/Models.lua:97 |
+| 134315174224866 | Skins/brickbrawl/Models.lua:97 |
+| 73137128168240 | Skins/brickbrawl/Models.lua:98 |
+
+## M6 map kit v2: 27 meshes (group-owned, imported 2026-11-29 by the main session into ServerStorage.KitScratch; ids wired into `Skins/brickbrawl/Dressing.lua` `kit.meshes` by M6-B-HUB)
+| id | piece | where wired |
+|---|---|---|
+| 126617313518570 | Arch | Skins/brickbrawl/Dressing.lua:51 |
+| 97224601004782 | Awning_Round | Skins/brickbrawl/Dressing.lua:51 |
+| 96401236782703 | Blob_A | Skins/brickbrawl/Dressing.lua:51 |
+| 111863162342912 | Blob_B | Skins/brickbrawl/Dressing.lua:51 |
+| 125849990105466 | Boat | Skins/brickbrawl/Dressing.lua:51 |
+| 105787922613595 | Bunting_Run | Skins/brickbrawl/Dressing.lua:51 |
+| 112207959939258 | Cactus | Skins/brickbrawl/Dressing.lua:51 |
+| 93681793406101 | Cloth_Banner | Skins/brickbrawl/Dressing.lua:51 |
+| 121330721447236 | Cone_Tier | Skins/brickbrawl/Dressing.lua:51 |
+| 122188920747478 | Critter_Bird | Skins/brickbrawl/Dressing.lua:51 |
+| 80424221253316 | Critter_Butterfly | Skins/brickbrawl/Dressing.lua:51 |
+| 78260600462091 | Critter_Crab | Skins/brickbrawl/Dressing.lua:51 |
+| 136777533804568 | Critter_Fish | Skins/brickbrawl/Dressing.lua:51 |
+| 132591961414711 | Crystal | Skins/brickbrawl/Dressing.lua:51 |
+| 81127119331992 | Dead_Tree | Skins/brickbrawl/Dressing.lua:51 |
+| 82096890895154 | Flower_Heads | Skins/brickbrawl/Dressing.lua:51 |
+| 122261159315288 | Frond_Fan | Skins/brickbrawl/Dressing.lua:51 |
+| 126657890740470 | Hill_Mound | Skins/brickbrawl/Dressing.lua:51 |
+| 70528671683494 | Mountain_Flat | Skins/brickbrawl/Dressing.lua:51 |
+| 74191692920530 | Rock_A | Skins/brickbrawl/Dressing.lua:51 |
+| 95217221642215 | Rock_B | Skins/brickbrawl/Dressing.lua:51 |
+| 137985852487362 | Rope_Swag | Skins/brickbrawl/Dressing.lua:51 |
+| 80501467348894 | Skull_Panel | Skins/brickbrawl/Dressing.lua:51 |
+| 102827533940657 | Trunk_Curve | Skins/brickbrawl/Dressing.lua:51 |
+| 100258203602094 | Tuft | Skins/brickbrawl/Dressing.lua:51 |
+| 84168193748882 | Tyre | Skins/brickbrawl/Dressing.lua:51 |
+| 98807698224892 | Vine_Hang | Skins/brickbrawl/Dressing.lua:51 |

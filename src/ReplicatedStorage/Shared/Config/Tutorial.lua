@@ -35,6 +35,7 @@ Tutorial.DIM = 0.6 -- screen steps: the screen darkened to 60%
 Tutorial.VIGNETTE = 0.25 -- world steps: a 25% vignette, no full darken
 Tutorial.SKIP_FROM = 5 -- the small Skip shows from T5 (the hold must be learned first); skipping forfeits the reward
 Tutorial.IDLE_PULSE_S = 45 -- no progress this long: the line pulses and the beacon flashes
+Tutorial.GOAL_TOAST_S = 7 -- M6 N8: the "Next: get {power} Power, then beat a {boss}!" toast after the tutorial stays this long (other toasts 2.6 s)
 -- Rejoin mid-tutorial: a fight or carry step resumes at its walking step (D 8).
 Tutorial.RESUME = { [6] = 5, [7] = 5, [9] = 8 }
 

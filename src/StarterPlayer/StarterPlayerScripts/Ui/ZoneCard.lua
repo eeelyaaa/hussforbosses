@@ -28,12 +28,12 @@ local ZoneCard = { AUTO_START = false }
 
 -- design px (874 x 402 frame). Layout of the card, not tuning: the times are Config.Zones.CARD_*.
 local L = {
-	FIRST_W = 440, REPEAT_W = 340, REPEAT_H = 46,
+	FIRST_W = 350, REPEAT_W = 290, REPEAT_H = 42, -- M6 UI-0 (N13, "a bit smaller"): was 440 x ~185-230 and 340 x 46; the card is about 72% of its old area
 	OFF_Y = -190, -- off-screen rest above the slot (the spec's -170, plus the tallest card's overhang)
 	IN_FIRST_T = 0.22, IN_REPEAT_T = 0.15, OUT_T = 0.15,
-	ICON_FIRST = 96, ICON_REPEAT = 36, SLAM_AT = 0.10,
-	CHIP_W = 132, CHIP_GAP = 3, CHIP_COLS = 3, CHIP_STAGGER = 0.04,
-	ROW_H = 24, TAG_H = 22,
+	ICON_FIRST = 76, ICON_REPEAT = 32, SLAM_AT = 0.10,
+	CHIP_W = 106, CHIP_GAP = 3, CHIP_COLS = 3, CHIP_STAGGER = 0.04,
+	ROW_H = 22, TAG_H = 22, TOP = 20, WELL_Y = 48,
 }
 
 local cur = nil -- { kind, zone, frame, token, shownAt, holdS, tapAfter, dx }
@@ -111,6 +111,15 @@ local function placeDx(w: number, tall: boolean): number
 		reach(root:FindFirstChild("Tiles"))
 	end
 	local lo, hi = left + 8, rootW - 8
+	if tall and not Hud.fightShowing() then
+		-- M6 UI-0: the right column of slots (and the Sell slot beside it) is a keep-out on the right as well
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do
+			local r = root:FindFirstChild(nm)
+			if r and r:IsA("GuiObject") and r.Visible and r.AbsoluteSize.X > 0 then
+				hi = math.min(hi, (r.AbsolutePosition.X - root.AbsolutePosition.X) / s - 8)
+			end
+		end
+	end
 	local c = rootW / 2
 	local x0 = c - w / 2
 	if x0 < lo then
@@ -337,15 +346,15 @@ local function buildFirst(slot, e)
 		tag.ZIndex = 8
 		tx -= w + 4
 	end
-	local x0 = 96
-	local zl = label(panel, fill(T.zone, { n = zone }), TY.small, { name = "ZoneNo", position = UDim2.fromOffset(x0, 2), sizeU = UDim2.fromOffset(110, 20) }) -- M5 G2: 20 tall (the 640x300 text floor grows 14 px text to ~19)
+	local x0 = L.ICON_FIRST - 4
+	local zl = label(panel, fill(T.zone, { n = zone }), TY.small, { name = "ZoneNo", position = UDim2.fromOffset(x0, 0), sizeU = UDim2.fromOffset(110, 20) }) -- M5 G2: 20 tall (the 640x300 text floor grows 14 px text to ~19)
 	Kit.outlineLabel(zl)
 	local zoneName = N.zones[zone] or ""
-	local nameSize = 26
-	if Kit.measure(zoneName, nameSize, 400).X > 226 then
-		nameSize = 22
+	local nameSize = 22
+	if Kit.measure(zoneName, nameSize, 400).X > W - x0 - 20 then
+		nameSize = 18
 	end
-	local nm = label(panel, zoneName, nameSize, { name = "ZoneName", position = UDim2.fromOffset(x0, 22), sizeU = UDim2.fromOffset(W - x0 - 12, 32) })
+	local nm = label(panel, zoneName, nameSize, { name = "ZoneName", position = UDim2.fromOffset(x0, L.TOP), sizeU = UDim2.fromOffset(W - x0 - 12, 32) })
 	Kit.strongStroke(nm)
 	-- the well: "Bosses from X Power", the You tag, the hazard: flowed into rows of the well's inner width
 	local wellW = W - x0 - 12
@@ -370,7 +379,7 @@ local function buildFirst(slot, e)
 		rx += it.w + 8
 	end
 	local wellH = rows * L.ROW_H + 8
-	local well = Kit.Well(panel, { name = "InfoWell", size = UDim2.fromOffset(wellW, wellH), position = UDim2.fromOffset(x0, 56) })
+	local well = Kit.Well(panel, { name = "InfoWell", size = UDim2.fromOffset(wellW, wellH), position = UDim2.fromOffset(x0, L.WELL_Y) })
 	well.ZIndex = 3
 	for _, it in ipairs(items) do
 		local px, py = 8 + it.x, 4 + it.y
@@ -385,7 +394,7 @@ local function buildFirst(slot, e)
 			label(well, it.text, TY.small, { name = "Hazard", color = C.ink, plain = true, body = true, position = UDim2.fromOffset(px + 24, py), sizeU = UDim2.fromOffset(it.w - 24, L.ROW_H) })
 		end
 	end
-	local y = 56 + wellH + 6
+	local y = L.WELL_Y + wellH + 6
 	-- the six odds chips (two rows of three) and the visitors line
 	local chips = {}
 	if typeof(e.odds) == "table" and #e.odds >= 1 then
@@ -423,13 +432,18 @@ local function buildFirst(slot, e)
 		end
 		y += nRows * U.tierChipH + (nRows - 1) * L.CHIP_GAP + 6
 		if type(e.homeShare) == "number" then
-			local vw = Kit.Well(panel, { name = "VisitorsWell", size = UDim2.fromOffset(cols * chipW + (cols - 1) * L.CHIP_GAP, 24), position = UDim2.fromOffset(cx0, y) })
+			-- M6-G1 (ScreensZoneCard Z6 at 640 x 300): on the smaller card the chips go two columns and the visitors line ran past a
+			-- well only two chips wide; the well takes the line's own width (+ padding), at most the card's inner width, centred
+			local vText = fill(T.visitors, { n = pctText(math.max(0, 100 - e.homeShare)) })
+			local span = cols * chipW + (cols - 1) * L.CHIP_GAP
+			local vwW = math.min(W - 16, math.max(span, math.ceil(Kit.measure(vText, TY.small, 1000).X) + 16))
+			local vw = Kit.Well(panel, { name = "VisitorsWell", size = UDim2.fromOffset(vwW, 22), position = UDim2.fromOffset(math.floor((W - vwW) / 2), y) })
 			vw.ZIndex = 3
-			label(vw, fill(T.visitors, { n = pctText(math.max(0, 100 - e.homeShare)) }), TY.small, { name = "Visitors", color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Center, position = UDim2.fromOffset(4, 0), sizeU = UDim2.new(1, -8, 1, 0) })
-			y += 24 + 4
+			label(vw, vText, TY.small, { name = "Visitors", color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Center, position = UDim2.fromOffset(4, 0), sizeU = UDim2.new(1, -8, 1, 0) })
+			y += 22 + 4
 		end
 	end
-	local H = math.max(y + 6, 56 + wellH + 10)
+	local H = math.max(y + 6, L.WELL_Y + wellH + 10)
 	panel.Size = UDim2.fromOffset(W, H)
 	return panel, badge, chips, { holdS = cfg("CARD_FIRST_S", 4), inT = L.IN_FIRST_T }
 end
@@ -448,8 +462,8 @@ local function buildRepeat(slot, e)
 	local you, youW = youTag(plate, e)
 	you.AnchorPoint = Vector2.new(1, 0)
 	you.Position = UDim2.new(1, -8, 0, 4)
-	local x0 = 34
-	local nm = label(plate, N.zones[zone] or "", 18, { name = "ZoneName", position = UDim2.fromOffset(x0, 2), sizeU = UDim2.fromOffset(W - x0 - youW - 16, 22) })
+	local x0 = 30
+	local nm = label(plate, N.zones[zone] or "", 16, { name = "ZoneName", position = UDim2.fromOffset(x0, 2), sizeU = UDim2.fromOffset(W - x0 - youW - 16, 22) })
 	nm.TextTruncate = Enum.TextTruncate.AtEnd
 	local from = label(plate, fill(T.from, { power = Counters.short(e.power or 0) }), TY.small, { name = "From", position = UDim2.fromOffset(x0, 24), sizeU = UDim2.fromOffset(W - x0 - 8, 18), body = true })
 	from.TextTruncate = Enum.TextTruncate.AtEnd

@@ -11,6 +11,9 @@
 -- min(earned, padCash) from that pad to cash (earned cash). A boss no longer on the same spot (sold, picked up and
 -- placed elsewhere, rebirth) pays 0, and a pad already walked over pays only what is left on it, so the
 -- summary can never pay on top of the pads. Auto Punch and Power never run offline (nothing here touches them).
+-- M6-D7-1: the day-7 special earns offline at B AT LOGOUT: Income.onPad reads B from the saved bosses (no carry is saved), which
+-- are the bosses on their spots when the player left; a boss placed after the join moves B only after Income settles the
+-- special at the old B (Income.refreshBest), so the offline stretch is never re-priced.
 --
 -- API: Offline.compute(player) -> summary?   Offline.pending(player) -> summary?   Offline.collect(player) -> number?
 --      Offline.cancel(player)  (Systems/Rebirth: a rebirth clears the pads, so the pending summary closes, pays 0)

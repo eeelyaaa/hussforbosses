@@ -552,11 +552,21 @@ end
 FK.NEON_CAP = 40
 
 -- ---------------------------------------------------------------------------------------------------- the kit
+-- triangles of one piece as modelled (KIT-1b report, verification/m6-kit1b-meshes.md): the budgets are read against these, not the spec's caps
+FK.KIT_TRIS = { Blob_A = 678, Blob_B = 698, Cone_Tier = 540, Frond_Fan = 608, Trunk_Curve = 392, Tuft = 128, Flower_Heads = 680, Cactus = 519, Dead_Tree = 519,
+	Vine_Hang = 522, Rock_A = 130, Rock_B = 190, Crystal = 90, Hill_Mound = 519, Mountain_Flat = 574, Arch = 256, Bunting_Run = 218, Rope_Swag = 400,
+	Cloth_Banner = 108, Awning_Round = 840, Tyre = 224, Boat = 240, Skull_Panel = 136, Critter_Bird = 186, Critter_Butterfly = 134, Critter_Crab = 356, Critter_Fish = 148 }
 function FK.new(o)
 	local K, P, C, fill, StudLook, CS = o.K, o.P, o.C, o.fill, o.StudLook, o.CollectionService
 	local F = { stats = {}, K = K }
 	local missing = {}
 	local function resolve(zn, name)
+		if typeof(name) == "Color3" then return name end -- a colour already read from the skin (water, for one)
+		if name:sub(1, 11) == "kit.shared." then -- M6: Dressing.kit.shared (dirtPath, lily, rope, tyre, bird, birdDark, band2, band3, band3b, cloud)
+			local v = o.kit and o.kit.shared and o.kit.shared[name:sub(12)]
+			if v == nil then error("FillKit: no kit.shared colour " .. name, 0) end
+			return v
+		end
 		if name:sub(1, 2) == "z." then
 			local v = P.zone[zn][name:sub(3)]
 			if v == nil then error("FillKit: no zone colour " .. name .. " for zone " .. zn, 0) end
@@ -579,8 +589,9 @@ function FK.new(o)
 		fl = fl or {}
 		local col, tr, roleNeon = resolve(zn, spec)
 		local mo = { noshadow = not fl.shadow }
-		if fl.N or (fl.R and roleNeon) then mo.stud = { neon = true } end
+		if fl.N or (fl.R and roleNeon) then mo.stud = { neon = true } elseif fl.smooth then mo.stud = { smooth = true } end -- smooth: flat ground plates (M6 N-4)
 		local p = K.mk(parent, name, X0, Z0, X1, Z1, Y0, Y1 - Y0, col, mo)
+		if fl.smooth then p:SetAttribute("HFB_Smooth", true) end
 		local t = fl.trans or ((not fl.notrans) and tr or nil)
 		if t then p.Transparency = t end
 		if not fl.collide then
@@ -612,6 +623,180 @@ function FK.new(o)
 			n += 1
 		end
 		return n
+	end
+	-- ======================================================================================================== M6 kit helpers (m6-map-build-spec.md 2.3)
+	-- F.mesh / F.round / F.light / F.bunting / F.awning / F.plate: the zone builders reuse these (names fixed by the spec). Nothing here sets a MeshId:
+	-- a piece is cloned from ServerStorage.KitScratch (template name = piece name) and its MeshId must contain the skin's kit.meshes id.
+	local ServerStorage = game:GetService("ServerStorage")
+	local ks = { inst = 0, tris = 0, neon = 0, lights = 0, byPiece = {}, tags = {}, plates = {} }
+	F.kitStats = ks
+	local function tagIt(p, tag, attrs)
+		CS:AddTag(p, tag)
+		for k, v in pairs(attrs or {}) do p:SetAttribute(k, v) end
+		ks.tags[tag] = (ks.tags[tag] or 0) + 1
+	end
+	F.tagIt = tagIt
+	local tpl = {}
+	local function template(piece)
+		if tpl[piece] then return tpl[piece] end
+		local scratch = ServerStorage:FindFirstChild("KitScratch")
+		local t = scratch and scratch:FindFirstChild(piece)
+		if not (t and t:IsA("MeshPart")) then error("KIT MISSING " .. piece .. " (no MeshPart ServerStorage.KitScratch." .. piece .. ")", 0) end
+		local want = o.kit and o.kit.meshes and o.kit.meshes[piece]
+		if want and want ~= 0 and not tostring(t.MeshId):find(tostring(want), 1, true) then
+			error(("KIT ID MISMATCH %s: template MeshId %s, skin kit.meshes %s"):format(piece, tostring(t.MeshId), tostring(want)), 0)
+		end
+		tpl[piece] = t
+		return t
+	end
+	-- the sway attribute set of the tag contract (m6-amb1-ambient.md): hinge (world), unit axis, degrees, seconds
+	function F.sway(hinge, axis, deg, period) return { tag = "HFB_AmbSway", attrs = { Hinge = hinge, Axis = axis, Deg = deg or 5, Period = period or 2.4 } } end
+	function F.path(path, home, radius, speed, pause, span)
+		return { tag = "HFB_AmbPath", attrs = { Path = path, Home = home, Radius = radius, Speed = speed, Pause = pause, Span = span } }
+	end
+
+	-- flags: N neon, R neon-by-role, T transparency, collide (Box fidelity), shadow, double (DoubleSided), hang (Ybase is the TOP), cy (centre Y override),
+	-- rot (extra CFrame turn), cframe (replaces the whole orientation, position and all), amb = { tag, attrs }
+	function F.mesh(parent, name, piece, X, Ybase, Z, sx, sy, sz, yawDeg, colourName, zn, fl)
+		fl = fl or {}
+		local p = template(piece):Clone()
+		p.Name = name
+		p.Size = Vector3.new(sx, sy, sz)
+		local cy = fl.hang and (Ybase - sy / 2) or (Ybase - 0.3 + sy / 2) -- standing pieces sink 0.3 into what they stand on
+		if fl.cy then cy = fl.cy end
+		local cf = CFrame.new(X, cy, Z) * CFrame.Angles(0, math.rad(yawDeg or 0), 0)
+		if fl.rot then cf = cf * fl.rot end
+		if fl.cframe then cf = fl.cframe end -- a full CFrame (the plot swing's tyre stands on edge in a plot's own frame)
+		p.CFrame = cf
+		local col, tr, roleNeon = resolve(zn, colourName)
+		p.Color = col
+		local neon = fl.N or (fl.R and roleNeon)
+		StudLook.apply(p, neon and { neon = true } or { smooth = true })
+		if neon then ks.neon += 1 end
+		local t = fl.T or tr
+		if t then p.Transparency = t end
+		p.Anchored = true
+		p.CanCollide = fl.collide == true
+		p.CanQuery = fl.collide == true
+		p.CanTouch = false
+		p.CastShadow = fl.shadow == true
+		if fl.collide then pcall(function() p.CollisionFidelity = Enum.CollisionFidelity.Box end) end
+		if fl.double then pcall(function() p.DoubleSided = true end) end
+		p:SetAttribute("HFB_Kit", true)
+		p:SetAttribute("KitPiece", piece)
+		if fl.amb then tagIt(p, fl.amb.tag, fl.amb.attrs) end
+		p.Parent = parent
+		K.count += 1
+		ks.inst += 1
+		ks.byPiece[piece] = (ks.byPiece[piece] or 0) + 1
+		ks.tris += FK.KIT_TRIS[piece] or 0
+		return p
+	end
+
+	-- a Cylinder or Ball Part. Ball: sx = diameter. Cylinder: sx = LENGTH along its axis, sy = diameter. Y0 is the bottom of the finished shape.
+	-- flags: axis "x"|"y"|"z" (default y), smooth, N, collide, shadow, amb
+	function F.round(parent, name, shape, X, Y0, Z, sx, sy, sz, colourName, zn, fl)
+		fl = fl or {}
+		local p = Instance.new("Part")
+		p.Name = name
+		local axis = fl.axis or "y"
+		local ext
+		if shape == "Ball" then
+			p.Shape = Enum.PartType.Ball
+			p.Size = Vector3.new(sx, sx, sx)
+			ext = Vector3.new(sx, sx, sx)
+		else
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(sx, sy, sy)
+			ext = (axis == "x") and Vector3.new(sx, sy, sy) or ((axis == "y") and Vector3.new(sy, sx, sy) or Vector3.new(sy, sy, sx))
+		end
+		local cf = CFrame.new(X, Y0 + ext.Y / 2, Z)
+		if shape ~= "Ball" then
+			if axis == "y" then cf = cf * CFrame.Angles(0, 0, math.pi / 2) elseif axis == "z" then cf = cf * CFrame.Angles(0, math.pi / 2, 0) end
+		end
+		p.CFrame = cf
+		local col, tr, roleNeon = resolve(zn, colourName)
+		p.Color = col
+		local neon = fl.N or (fl.R and roleNeon)
+		if neon then StudLook.apply(p, { neon = true }); ks.neon += 1
+		elseif fl.smooth then StudLook.apply(p, { smooth = true }); p:SetAttribute("HFB_Smooth", true)
+		else StudLook.apply(p) end
+		local t = fl.T or tr
+		if t then p.Transparency = t end
+		p.Anchored = true
+		p.CanCollide = fl.collide == true
+		p.CanQuery = fl.collide == true
+		p.CanTouch = false
+		p.CastShadow = fl.shadow == true
+		if fl.amb then tagIt(p, fl.amb.tag, fl.amb.attrs) end
+		p.Parent = parent
+		K.count += 1
+		return p
+	end
+
+	-- a flat disc plate (N-4 water / dirt, N-7 lily pad): thickness, diameter, bottom Y. Smooth, no collision, recorded for KITFLAT.
+	function F.disc(parent, name, X, Z, diameter, y0, thick, colourName, zn, fl)
+		fl = fl or {}
+		fl.smooth = true
+		local p = F.round(parent, name, "Cylinder", X, y0, Z, thick, diameter, diameter, colourName, zn, fl)
+		table.insert(ks.plates, { x0 = X - diameter / 2, x1 = X + diameter / 2, z0 = Z - diameter / 2, z1 = Z + diameter / 2, y0 = y0, y1 = y0 + thick, name = name, disc = true })
+		return p
+	end
+	-- a flat rectangular plate 0.2 thick lying at Y 0..0.2 (smooth, no collision)
+	function F.plate(parent, name, X0, X1, Z0, Z1, colourName, zn, fl)
+		fl = fl or {}
+		fl.smooth = true
+		local p = F.box(parent, name, X0, X1, 0, 0.2, Z0, Z1, colourName, zn, fl)
+		table.insert(ks.plates, { x0 = X0, x1 = X1, z0 = Z0, z1 = Z1, y0 = 0, y1 = 0.2, name = name })
+		return p
+	end
+	-- KITFLAT: no two flat plates (same Y band) overlap in area. Returns pairs (a list) and the number of plates
+	function F.kitFlat()
+		local bad = {}
+		for i = 1, #ks.plates do
+			for j = i + 1, #ks.plates do
+				local a, b = ks.plates[i], ks.plates[j]
+				if a.y0 < b.y1 and b.y0 < a.y1 then
+					local ox = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
+					local oz = math.min(a.z1, b.z1) - math.max(a.z0, b.z0)
+					if ox > 0.01 and oz > 0.01 then table.insert(bad, a.name .. " <-> " .. b.name) end
+				end
+			end
+		end
+		return bad, #ks.plates
+	end
+
+	-- a PointLight under `part`, BUILT OFF (m6 spec 2.6): range 12, brightness 0.8, no shadows; the part is tagged HFB_AmbLight
+	function F.light(part, colourName, zn, range)
+		local l = Instance.new("PointLight")
+		l.Name = "Light"
+		l.Range = range or 12
+		l.Brightness = 0.8
+		l.Shadows = false
+		l.Color = (resolve(zn, colourName))
+		l.Enabled = false
+		l.Parent = part
+		tagIt(part, "HFB_AmbLight")
+		ks.lights += 1
+		return l
+	end
+
+	-- N-6 two-colour bunting: two Bunting_Run at one place, the second turned 180 about Y and 0.3 lower. cx, cz = the middle; ytop = the rope ends
+	function F.bunting(parent, name, cx, ytop, cz, len, alongZ, colA, colB, zn)
+		local yaw = alongZ and 90 or 0
+		local axisV = alongZ and Vector3.new(0, 0, 1) or Vector3.new(1, 0, 0)
+		local function one(suffix, y, turn, col)
+			return F.mesh(parent, name .. suffix, "Bunting_Run", cx, y, cz, len, 3, 0.4, yaw + turn, col, zn,
+				{ hang = true, double = true, amb = F.sway(Vector3.new(cx, y, cz), axisV, 5, 2.4) })
+		end
+		return one("_A", ytop, 0, colA), one("_B", ytop - 0.3, 180, colB)
+	end
+	-- N-5 striped awning: two Awning_Round at one place, the second shifted by one slat (size X / 12) along the width, in the second colour
+	function F.awning(parent, name, cx, ybase, cz, sx, sy, sz, yaw, colA, colB, zn)
+		local sh = CFrame.Angles(0, math.rad(yaw), 0) * Vector3.new(sx / 12, 0, 0)
+		local a = F.mesh(parent, name .. "_A", "Awning_Round", cx, ybase, cz, sx, sy, sz, yaw, colA, zn)
+		local b = F.mesh(parent, name .. "_B", "Awning_Round", cx + sh.X, ybase, cz + sh.Z, sx, sy, sz, yaw, colB, zn)
+		return a, b
 	end
 	return F
 end

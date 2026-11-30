@@ -19,13 +19,28 @@ return {
 		z5_t1 = "Cinder Newt", z5_t2 = "Ash Bat", z5_t3 = "Coal Boar", z5_t4 = "Molten Gorilla", z5_t5 = "Ember Drake", z5_t6 = "Magma Hydra",
 		z6_t1 = "Moon Mite", z6_t2 = "Orbit Jelly", z6_t3 = "Comet Hound", z6_t4 = "Nebula Ray", z6_t5 = "Void Mantis", z6_t6 = "Star Golem",
 		z1_t0 = "Bag Brute", -- M5 (D 3, Q-M5-7 default): the punching-bag boss, rarity Starter, never rolled
+		sp_champ = "Champ Roo", -- M6-CT-1 (m6-design.md s1, TEAM CALL M6-GD1-1): the day-7 special, rarity Special, never rolled
 	},
 
 	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor" },
 
 	bags = { "Starter Bag", "Sand Bag", "Plank Bag", "Ice Bag", "Lava Bag", "Star Bag" },
 
-	rarity = { starter = "Starter" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers)
+	rarity = { starter = "Starter", special = "Special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1: the day-7 special's chip word (drawn SPECIAL)
+
+	-- M6-CT-1 (m6-contract.md section 6; m6-design.md s1.3): the day-7 special's words. {x} marks a value the view fills in.
+	-- special.<id>.joey: the small boxer in its pouch. day7: daysLeft under the Rewards track (from day 1), crate = the claim's toast,
+	-- grows = the Boss panel's extra line ({zone} = B, the owner's best placed zone). Filled by D7-1 / UI-1's screens.
+	m6 = {
+		special = { sp_champ = { joey = "Lil Jab" } },
+		day7 = {
+			daysLeft = "{name} in {n} days",
+			tomorrow = "{name} tomorrow!",
+			crate = "{name} is at your crate",
+			grows = "Earns like an Epic of Zone {zone}, your best zone. Grows when you place a boss from a further zone.",
+			growsShort = "Earns like a Zone {zone} Epic", -- M6-G1: the Boss panel's one-line slot (where a zone boss shows its zone)
+		},
+	},
 
 	-- Fight difficulty words (brief, system 4), in the order of Tokens.colors.band
 	bands = {
@@ -129,6 +144,8 @@ return {
 			upgrade = "UPGRADE",
 			pickUp = "PICK UP",
 			maxLevel = "MAX LEVEL",
+			sell = "SELL ${amount}", -- M6 N12: sell the placed boss from its panel
+			sellAsk = "SELL FOR ${amount}?", -- M6 N12: the ordinary boss's second tap (requirements/m6-design.md section 4)
 		},
 		-- M5 UF-2 (applied at G3): the fun pass's words (Ui/ScreenFun.word)
 		fun = { lv = "LV {n}", newBoss = "NEW!", multFmt = "x{n}", rebirthRibbon = "REBIRTH {n}!", youGot = "YOU GOT", rebirthSub = "Power on every huss",
@@ -271,12 +288,16 @@ return {
 			sellText = "{boss}, level {n}, is sold for ${amount}.\n\nYou can't get it back.",
 			swapText = "{boss}, level {n}, is sold for ${amount} and the boss you carry takes its spot.",
 			boughtLine = "\n\nThis boss was bought with Robux.\nSelling it is for good.",
+			titanLine = "\n\nThis boss is a Titan.\nSelling it is for good.", -- M6 N12: the precious card (a Titan)
+			preciousText = "{boss}, level {n}, earns ${income}/s.\n\nSell it for ${amount}? You can't get it back.", -- M6 N12: the precious card
+			holdSell = "HOLD TO SELL ${amount}", -- M6 N12: the precious card's hold-to-sell button
 			sell = "SELL ${amount}",
 			swap = "SWAP",
 			cancel = "CANCEL",
 		},
 		notices = {
 			notSaving = "Your progress is not being saved right now.",
+			savingChip = "NOT SAVING", -- M6 UI-1 (save-fix A2): the short HUD chip while the profile is not saving
 			saveFailed = "Saving failed. Trying again.",
 			spotsFull = "Your base is full. Free a spot first.",
 			spotsFullOffer = "Your base is full. Extra Spots in the shop adds two.",
@@ -340,7 +361,7 @@ return {
 		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
 		fightBack = { counter = "COUNTER!", dodge = "DODGE!", letGo = "Tap or let go!" }, -- M5 W5 (friction F2): the tag on the Huss button says a tap counts too
 		boosts = { power2x = "2x POWER", income2x = "2x CASH", left = "{n}m" },
-		rewards = { title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
+		rewards = { title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", inviteHow = "Your friend gets {friend} when they finish the tutorial. You get {cash} + 2x Cash {n} min when they place their first boss.", inviteWaiting = "Rewards on the way: {p}", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
 		tutorial = { walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! Tap or let go NOW!", counterRetry = "Too slow! Tap while it's red!", counterLost = "Tap while it's red to win!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
 		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN" },
 		toasts = { fightLost = "Too strong! Get more Power at your bag.", nextGoal = "Next: get {power} Power, then beat a {boss}!", clockHurry = "Hurry! Beat it before time runs out!", timeUp = "Time's up! Get more Power and try again." }, -- M5 W5: nextGoal after the tutorial (friction F1); the fight clock's lines (m5-fight-rules-2)
@@ -374,6 +395,8 @@ return {
 			included = "A pet already gives you that.",
 			bad = "That didn't work.",
 			generic = "That didn't work.",
+			notSaving = "Saving is paused. Try again in a moment.", -- M6-SAVE-FIX A2: a Robux product while the profile is not saving
+			serverFull = "This server is full right now. Please rejoin.", -- M6-SAVE-FIX A1: the kick line when no plot frees in 40 s
 		},
 	},
 }

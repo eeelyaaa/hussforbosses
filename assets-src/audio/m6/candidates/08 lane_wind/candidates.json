@@ -1,0 +1,28 @@
+{
+ "event": "Soft wind bed on the lane (the long corridor), only while the player runs; fades in 0.6 s, out 1.0 s",
+ "feel": "group Ambience; 2D loop; Volume 0.06 (B, C) or 0.05 (A)",
+ "question": "Softer than before? A is the old wind turned down 6 dB; B and C are new, rounder, quieter. Default is B.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a.wav",
+   "source": "REUSE the uploaded M4 bed_z1 (earshot wind/trees) at Volume 0.05 (about -6 dB from today); no upload",
+   "length": "30.0 s",
+   "notes": "peak -2.9 dBFS; LUFS -22.0; start-to-end level step -6.2 dB (seam)"
+  },
+  {
+   "label": "B",
+   "file": "b.wav",
+   "source": "earshot wind/trees, low-passed at 1.3 kHz, -26 LUFS (4 dB under the beds): a soft rustle, no whistle [DEFAULT]",
+   "length": "24.0 s",
+   "notes": "peak -13.9 dBFS; LUFS -26.0; start-to-end level step -4.2 dB (seam)"
+  },
+  {
+   "label": "C",
+   "file": "c.wav",
+   "source": "earshot wind/open, low-passed at 800 Hz, -26 LUFS: a low, round breath of air",
+   "length": "24.0 s",
+   "notes": "peak -6.9 dBFS; LUFS -26.0; start-to-end level step -3.0 dB (seam)"
+  }
+ ]
+}

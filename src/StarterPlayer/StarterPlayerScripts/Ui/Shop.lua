@@ -69,7 +69,16 @@ function Shop.refresh()
 	end
 end
 
+-- M6-SAVE-FIX (A3): Roblox's price as the server read it (Shop.Prices), else Config.Shop.PRICES, else the skin's
+-- Names.ui.prices fallback (a read that failed, or Studio before the read lands).
 function Shop.price(key: string): number?
+	local okC, live = pcall(function()
+		local c = ctl()
+		return if type(c.robuxPrice) == "function" then c.robuxPrice(key) else nil
+	end)
+	if okC and type(live) == "number" then
+		return live
+	end
 	local p = Config.Shop and Config.Shop.PRICES
 	local v = p and p[key]
 	if type(v) ~= "number" then

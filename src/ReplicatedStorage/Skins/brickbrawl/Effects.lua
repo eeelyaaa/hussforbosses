@@ -28,6 +28,8 @@ return {
 	-- per creature override (the Star Golem's gold aura)
 	creatureFx = {
 		z6_t6 = { main = C.shopGold, accent = C.flashYellow },
+		-- M6-G1 (MO-1's patch): the day-7 special's aura, champion teal with the huss red accent (not the Epic tier colour)
+		sp_champ = { main = C.rarity.special, accent = C.hussRed },
 	},
 	-- M4-F10-3 the Titan: gold-white (own colours, not a tier colour); tint is what the model's parts move toward
 	titan = { main = C.arrowYellow, accent = C.white, tint = C.arrowYellow },

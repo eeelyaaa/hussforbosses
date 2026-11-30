@@ -12,6 +12,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- BagPad, Bag (BagTier), Crate, Entrance, SpawnPoint, NameBoard, SpotsFullSign; tags HFB_Spot, HFB_CashPad, HFB_BagPad, HFB_Crate,
 -- HFB_PlotEntrance, HFB_PlotSpawn, HFB_NameBoard, HFB_SpotsFullSign, HFB_Blocker. The plot's frame is derived by Systems/Carry.plotFrame
 -- from Spot_1, Spot_2 and Spot_9, so those three sit exactly at the template's (5, 22), (45, 22), (5, 62).
+-- M6-B-HUB (builder, 2026-11-29): the plot dressing of requirements/m6-map-build-spec.md 3.2 (P-1 .. P-9, H-17): the 68 fence rail segments become 10
+-- through-rails, the name board posts are 1 x 1, and 17 round or hanging pieces a plot come from the kit (cloned from ServerStorage.KitScratch).
+-- Nothing moves that the systems read: the bag, bag pad, plinth, crate, spots, cash pads, signs, driveway, spawn, blockers and the fence line.
 local CollectionService = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -37,6 +40,12 @@ local WK = loadLib("WallKit")
 local P = WK.palette(Tokens)
 local K = WK.kit(StudLook, CollectionService)
 local mk, folder = K.mk, K.folder
+local FK = loadLib("FillKit")
+local Dkit = brick:FindFirstChild("Dressing") and require(brick.Dressing).kit
+if not (Dkit and Dkit.meshes and Dkit.shared and Dfill and Dfill.zones and Dfill.zones[1]) then
+	error("BuildPlots: Dressing.kit / fill missing in the place's synced Skins; run the DevSync sync first", 0)
+end
+local F = FK.new({ K = K, P = P, C = C, fill = Dfill, StudLook = StudLook, CollectionService = CollectionService, kit = Dkit })
 
 local lines = {}
 local function log(s) print(s); table.insert(lines, s) end
@@ -143,8 +152,10 @@ for _, def in ipairs(PLOTS) do
 		for si, x0 in ipairs({ 16, 32 }) do
 			local o = { noshadow = true }
 			L(pf, ("P%d_Box%d"):format(def.id, si), x0, -3, 2, 2, 0, 2, P.fenceRail, o)
-			L(pf, ("P%d_Leaf%d"):format(def.id, si), x0, -3, 2, 2, 2, 1, z1.leaf, o)
-			L(pf, ("P%d_Flower%d"):format(def.id, si), x0, -3, 1, 1, 3, 1, (si == 1) and z1.pop or z1.x2, o)
+			-- H-17: the left planter carries a bush, the right one a flower patch (kit meshes on the box top, Y 2)
+			local px, pz = to(x0 + 1, -2)
+			if si == 1 then F.mesh(pf, ("P%d_Bush"):format(def.id), "Blob_A", px, 2, pz, 3, 2.5, 3, 40 * def.id, "leaf", 1, {})
+			else F.mesh(pf, ("P%d_Flowers"):format(def.id), "Flower_Heads", px, 2, pz, 3, 1.5, 2.5, 40 * def.id, "pop", 1, {}) end
 		end
 	end
 
@@ -152,32 +163,33 @@ for _, def in ipairs(PLOTS) do
 	local Fence = folder(Plot, "Fence")
 	local post, rail = P.fencePost, P.fenceRail
 	local function fpost(nm, cx, cy, h) return L(Fence, nm, cx - 1, cy - 1, 2, 2, 0, h or 4, post) end
-	-- rails along an edge: edge "F" front (y 0, outward -y), "B" back (y 92, outward +y), "L" left (x 0, outward -x), "R" right (x 50)
-	local function rails(edge, c0, c1)
-		for _, yy in ipairs({ 1, 3 }) do
-			if edge == "F" then L(Fence, "Rail", c0 + 1, -1, (c1 - 1) - (c0 + 1), 1, yy, 1, rail)
-			elseif edge == "B" then L(Fence, "Rail", c0 + 1, 92, (c1 - 1) - (c0 + 1), 1, yy, 1, rail)
-			elseif edge == "L" then L(Fence, "Rail", -1, c0 + 1, 1, (c1 - 1) - (c0 + 1), yy, 1, rail)
-			else L(Fence, "Rail", 50, c0 + 1, 1, (c1 - 1) - (c0 + 1), yy, 1, rail) end
-		end
-	end
+	-- (M6 P-1: the rails are no longer cut into 68 segments between posts: ten through-rails are placed after the posts, below)
 	local function edge(edgeName, list, at)
 		for i, c in ipairs(list) do
 			if i > 1 and i < #list then
 				if edgeName == "F" or edgeName == "B" then fpost("Post", c, at) else fpost("Post", at, c) end
 			end
-			if i < #list then rails(edgeName, c, list[i + 1]) end
 		end
 	end
 	-- corners and the two entrance posts (the entrance posts are the name board's, 12 tall)
 	for _, c in ipairs({ { 0, 0 }, { 50, 0 }, { 0, 92 }, { 50, 92 } }) do fpost("Corner", c[1], c[2]) end
-	local NameBoardPostA = L(Plot, "NameBoardPostA", 17, -1, 2, 2, 0, 12, post)
-	local NameBoardPostB = L(Plot, "NameBoardPostB", 31, -1, 2, 2, 0, 12, post)
+	local NameBoardPostA = L(Plot, "NameBoardPostA", 17, -1, 1, 1, 0, 12, post) -- P-2 (L3): 1 x 1 now, the board and its tag do not move
+	local NameBoardPostB = L(Plot, "NameBoardPostB", 32, -1, 1, 1, 0, 12, post)
 	edge("F", spread(0, 18), 0) -- the segments' end posts (corner, entrance post) are placed above; interior posts here
 	edge("F", spread(32, 50), 0)
 	edge("B", spread(0, 50), 92)
 	edge("L", spread(0, 92), 0)
 	edge("R", spread(0, 92), 50)
+	-- P-1 ten through-rails, 1 x 1 in section, centred on the fence line, running through the interior posts (the 2 x 2 posts hide half a stud of them
+	-- on every side, so no face of a rail shares a plane with a post face: rails Y 1..2 and 2.5..3.5, posts Y 0..4). Each run ends on a corner post's or a
+	-- name-board post's face.
+	for _, yy in ipairs({ 1, 2.5 }) do
+		L(Fence, "Rail", 1, -0.5, 16, 1, yy, 1, rail) -- front, left of the name board: x 1..17
+		L(Fence, "Rail", 33, -0.5, 16, 1, yy, 1, rail) -- front, right: x 33..49
+		L(Fence, "Rail", 1, 91.5, 48, 1, yy, 1, rail) -- back: x 1..49
+		L(Fence, "Rail", -0.5, 1, 1, 90, yy, 1, rail) -- left: y 1..91
+		L(Fence, "Rail", 49.5, 1, 1, 90, yy, 1, rail) -- right: y 1..91
+	end
 	-- invisible blockers on the fence line (to 10), so the entrance is the only way in or out (5 segments, like the greybox)
 	local function blk(nm, x, y, w, d) L(Fence, nm, x, y, w, d, 0, 30, post, { invisible = true, blocker = true }) end -- 30 tall (spec: 10): the bag (13 tall) is a staircase over a 10-tall blocker (jump test 2026-11-28)
 	blk("Blocker_FrontLeft", -1, -1, 18, 2)
@@ -243,6 +255,58 @@ for _, def in ipairs(PLOTS) do
 		end
 		L(Plot, "Spot_" .. k, x, y, 8, 8, 0, 1, C.padStone, { tag = "HFB_Spot", attrs = { SpotIndex = k } })
 		L(Plot, "CashPad_" .. k, cx, cy, cw, cd, 0, 1, C.cashGreen, { tag = "HFB_CashPad", attrs = { SpotIndex = k } })
+	end
+
+	-- ---- M6 plot dressing (spec 3.2 P-3 .. P-9): 17 parts a plot. Nothing stands in the aisle (local x 14..36, y 12..78), on a spot, a cash pad, the bag
+	-- pad, the driveway or the way from the spawn to the crate. Yaw tables turn a mesh's long X axis along the plot's x (yawEx) or y (yawEy). ----
+	do
+		local yawEx = (def.kind == "back") and 0 or ((def.kind == "left") and 90 or 270)
+		local yawEy = (def.kind == "back") and 90 or ((def.kind == "left") and 180 or 0)
+		local alongZ = def.kind ~= "back" -- the plot's x runs along world Z for the side plots
+		local swayAxis = (def.id % 2 == 0) and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1)
+		-- P-3 corner tree with a tyre swing: a 2 x 2 trunk (collides), the canopy (sways), and the swing (rope + tyre, one Atomic Model, swings about the plot's x)
+		L(Plot, "SwingTrunk", 3, 14, 2, 2, 0, 14, C.dirt)
+		local tx, tz = to(4, 15)
+		F.mesh(Plot, "SwingCanopy", "Blob_A", tx, 13, tz, 11, 8, 11, 37 * def.id, "leaf", 1, { amb = F.sway(Vector3.new(tx, 14, tz), swayAxis, 1.5, 3.6) })
+		local Swing = Instance.new("Model")
+		Swing.Name = "Swing"
+		Swing.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		local rx, rz = to(8.5, 15)
+		local rope = L(Swing, "Rope", 8.3, 14.8, 0.4, 0.4, 3, 10, (F.colour(1, "kit.shared.rope")), { stud = { smooth = true }, nocollide = true, noshadow = true })
+		rope:SetAttribute("HFB_Smooth", true)
+		-- the tyre stands on its edge: its thin axis along the plot's y, its ring in the plot's x and up
+		F.mesh(Swing, "Tyre", "Tyre", rx, 0, rz, 3, 1, 3, 0, "kit.shared.tyre", 1, { cframe = CFrame.fromMatrix(Vector3.new(rx, 2.5, rz), ex, ey, ex:Cross(ey)) })
+		F.tagIt(Swing, "HFB_AmbSway", { Hinge = Vector3.new(rx, 13, rz), Axis = ex, Deg = 4, Period = 3.0 })
+		Swing.Parent = Plot
+		-- P-4 striped awning on the gallows beam (base on the beam top, Y 17), long axis along the beam
+		local ax, az = to(46, 8)
+		F.awning(Plot, "GallowsAwning", ax, 17, az, 8, 2, 6, yawEy, "bagRed", "kerbWhite", 1)
+		-- P-5 the plot's one hanging lantern: a bracket on the gallows post and a Neon ball with its light (built off)
+		L(Plot, "LanternBracket", 47, 11.5, 1, 1, 12, 1, C.plateBlue)
+		local lx, lz = to(48.2, 12)
+		local ball = F.round(Plot, "Lantern", "Ball", lx, 10.4, lz, 1.6, 1.6, 1.6, "lamp", 1, { N = true })
+		F.light(ball, "lamp", 1)
+		-- P-6 training corner at local (12, 2.5): a dumbbell and a kettlebell
+		local axisName = alongZ and "z" or "x"
+		local dx, dz = to(12, 2.5)
+		F.round(Plot, "DumbbellBar", "Cylinder", dx, 0.5, dz, 3, 0.5, 0.5, "padStone", 1, { axis = axisName })
+		for k, off in ipairs({ -1.8, 1.8 }) do
+			local px, pz = to(12 + off, 2.5)
+			F.round(Plot, "DumbbellPlate" .. k, "Cylinder", px, 0, pz, 0.6, 1.5, 1.5, "shared.ink", 1, { axis = axisName })
+		end
+		local kx, kz = to(15, 3)
+		F.round(Plot, "Kettlebell", "Ball", kx, 0, kz, 1.6, 1.6, 1.6, "shared.ink", 1, {})
+		-- P-7 a bush and flowers at the front fence
+		local bx, bz = to(4, 1.3)
+		F.mesh(Plot, "FenceBush", "Blob_B", bx, 0, bz, 4, 2.5, 2.4, yawEx, "leaf2", 1, {})
+		local fx, fz = to(40, 1.3)
+		F.mesh(Plot, "FenceFlowers", "Flower_Heads", fx, 0, fz, 4, 1.5, 2.4, yawEx, "pop", 1, {})
+		-- P-8 bunting on the outside of the front fence (odd plots on the left run, even on the right); d -1.5 (the spec says -1.3): 0.3 off the posts' face
+		local ux, uz = to((def.id % 2 == 1) and 9 or 41, -1.5)
+		F.bunting(Plot, "FenceBunting", ux, 5, uz, 16, alongZ, "pop", "kerbWhite", 1)
+		-- P-9 a bird on the front-right corner post
+		local cx0, cz0 = to(50, 0)
+		F.mesh(Plot, "FenceBird", "Critter_Bird", cx0, 4, cz0, 1.2, 1, 1.6, 30 * def.id, "kit.shared.bird", 1, { amb = F.path("hop", Vector3.new(cx0, 4.2, cz0), nil, nil, 4) })
 	end
 end
 
@@ -371,9 +435,33 @@ do
 	check("the 8 fence boxes lie inside the hub (X 3..409, Z 21..223), clear of each other and of the track and its kerbs", ok)
 end
 do
-	local a = StudLook.audit(Plots, { smoothNames = { NameBoard = true, BagSign = true } })
+	local a = StudLook.audit(Plots, { smoothNames = { NameBoard = true, BagSign = true }, skip = function(d) return d.Material == Enum.Material.Neon or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true end })
 	check(("stud look audit on Plots (%d parts, %d studded, %d smooth, %d bad)"):format(a.parts, a.studded, a.smooth, #a.bad), #a.bad == 0)
 	for i = 1, math.min(#a.bad, 5) do log("  bad: " .. a.bad[i]:GetFullName()) end
+end
+-- M6 rows (the full set is studio/checks/WorldHub.lua)
+do
+	local WANT = { "SwingTrunk", "SwingCanopy", "Rope", "Tyre", "GallowsAwning_A", "GallowsAwning_B", "LanternBracket", "Lantern", "DumbbellBar", "DumbbellPlate1", "DumbbellPlate2",
+		"Kettlebell", "FenceBush", "FenceFlowers", "FenceBunting_A", "FenceBunting_B", "FenceBird" }
+	local bad, rails, lights, swings = {}, 0, 0, 0
+	for _, plot in ipairs(found) do
+		local have = {}
+		for _, d in ipairs(plot:GetDescendants()) do have[d.Name] = true end
+		for _, n in ipairs(WANT) do if not have[n] then table.insert(bad, plot.Name .. ":" .. n) end end
+		local r = 0
+		for _, d in ipairs(plot.Fence:GetChildren()) do if d.Name == "Rail" then r += 1 end end
+		if r ~= 10 then table.insert(bad, plot.Name .. " rails " .. r) end
+		rails += r
+		local sw = plot:FindFirstChild("Swing")
+		if sw and sw.ModelStreamingMode == Enum.ModelStreamingMode.Atomic and CollectionService:HasTag(sw, "HFB_AmbSway") then swings += 1 end
+		for _, d in ipairs(plot:GetDescendants()) do if d:IsA("PointLight") then lights += 1 end end
+	end
+	check(("M6 plot dressing: the 17 named parts and 10 through-rails in every plot (%d rails, %d swings, %d lights, missing: %s)"):format(rails, swings, lights, table.concat(bad, ",", 1, math.min(#bad, 4))),
+		#bad == 0 and rails == 80 and swings == 8 and lights == 8)
+	local pf = workspace.Hub.Fill:FindFirstChild("Planters")
+	local np = 0
+	if pf then for _, d in ipairs(pf:GetDescendants()) do if d:IsA("BasePart") then np += 1 end end end
+	check(("entrance planters: 8 plots x 4 = 32 parts (%d)"):format(np), np == 32)
 end
 local zf, nboxes, nskip = WK.zfight(0.1)
 for i, pr in ipairs(zf) do
@@ -385,7 +473,8 @@ check("no Baseplate", workspace:FindFirstChild("Baseplate") == nil)
 local nPlot, nHub = 0, 0
 for _, d in ipairs(Plots:GetDescendants()) do if d:IsA("BasePart") then nPlot += 1 end end
 for _, d in ipairs(Hub:GetDescendants()) do if d:IsA("BasePart") then nHub += 1 end end
-log(("BuildPlots: part counts: plots %d (%d per plot), hub %d, hub + plots %d (spec budgets: hub <= 3000 incl. plots, world <= 6000; m3-performance)"):format(nPlot, nPlot // 8, nHub, nHub + nPlot))
+check(("plots %d parts <= 960 (M6 budget 4.2: 1,272 -> about 944; bags not counted)"):format(nPlot), nPlot <= 960)
+log(("BuildPlots: part counts: plots %d (%d per plot), hub %d, hub + plots %d (spec budgets: hub <= 2450 + planters, plots <= 960; m6-map-build-spec 4.2)"):format(nPlot, nPlot // 8, nHub, nHub + nPlot))
 log(("BuildPlots: %s, %d failed, built in %.2f s"):format(fails == 0 and "PASS" or "FAIL", fails, os.clock() - t0))
 workspace:SetAttribute("HFB_BuildPlotsLog", table.concat(lines, "\n"))
 end

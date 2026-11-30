@@ -146,3 +146,18 @@ it does nothing). **Tutorial and reward checks never touch the manager's saved p
 | FightTimeS | `HFB_FightTimeS` | config | number | Seconds (3..120): the fight clock's limit instead of `Config.Fight.TIME.LIMIT_S` (30), read at each fight start; the tutorial fight still has no clock. `CheckLib.begin` sets 120 for the legacy (M2-M4) checks unless `fightClock = true` | M5 W5 | `Systems/Fight` (W5-FIX-A) |
 | PingOverride | `HFB_PingOverride` | config | number | Seconds (0..1): the measured ping for the SF1 lag allowance instead of the max of `GetNetworkPing` over 5 s (Studio's `SendLag` is invisible to it); honest lag rows set it to their lag | M5 W5 | `Systems/Punch` (W5-FIX-A) |
 | NewcomerFights | `HFB_NewcomerFights` | config | number | 0..3: replaces the saved count of newcomer-ramp fights (flags `NewcomerFight1..3`) at a fight start, nothing written; 3 = no ramp (`CheckLib.begin` sets it unless `newcomer = true`), 0 = the first fight's +0.40 s | M5 W5 | `Systems/Fight` (W5-FIX-A) |
+
+## M6 (M6-CT-1, `requirements/m6-contract.md` section 5)
+Declared in `Shared/TestHooks.lua` by the contract; each is honoured by the task named once it lands (until then setting
+it does nothing). All four are client hooks: display and sound only, no remote, nothing saved or granted.
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| MusicArea | `HFB_MusicArea` | client | string | `hub` \| `lane`: the music and beds of that area (`Config.Audio.AREA`) whatever the avatar's zone; clear it to follow the zone again | M6 | `ReplicatedFirst/Music.client.lua`, `Controllers/Audio` (M6-AU-1) |
+| HitWeight | `HFB_HitWeight` | client | number | 1..4: every boss hit on the player (and `bossImpact`) uses this weight in `Shared/Weights.hit` instead of the size/rarity/Titan rule; feel and sound both follow it. The test clears it | M6 | `Shared/Weights` (CT-1, live now); read through it by `Controllers/Feel` (M6-FE-1) and `Controllers/Audio` (M6-AU-1) |
+| BagChain | `HFB_BagChain` | client | number | An int >= 0: the bag chain value used for every bag beat while set (`Shared/Weights.forcedChain`), so a check reads chain 1 and chain 6 without timing bursts. The test clears it | M6 | `Controllers/Feel` (M6-FE-1), `Controllers/Audio` (M6-AU-1) |
+| Day7Show | `HFB_Day7Show` | client | string | `card` \| `claim`: the Rewards screen opens with the day-7 card as the special (name, SPECIAL chip, portrait or the drawn-model fallback); `claim` also plays its reveal. Display only, nothing granted; read once and cleared | M6 | `Ui/Rewards` (M6-UI-1; card data from `Systems/Rewards`, M6-D7-1) |
+
+## M6-SAVE-FIX (data-engineer, 2026-11-29; `verification/m6-save-fix.md`)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| SlowSave | `HFB_SlowSave` | config | number | Seconds (0..20): every write (UpdateAsync on both backends, the stand-in memory store too; a load is a write) waits this long before its first try, so a check holds a leave's final write while a joiner arrives (audit A1). Only on the stand-in store with `HFB_AgentGuard` armed; the test clears it | M6 | `Data/Store` (M6-SAVE-FIX) |

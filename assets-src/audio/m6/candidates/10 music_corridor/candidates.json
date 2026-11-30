@@ -1,0 +1,49 @@
+{
+ "event": "Corridor (lane) and zones music: the same family, more drive; crossfades from the lobby track at the hub gate",
+ "feel": "group Music, 2D, Volume 0.12 start",
+ "question": "Pick the corridor track; it should feel like the lobby's sibling, a little more intense. Default A.",
+ "candidates": [
+  {
+   "label": "A",
+   "id": 9046513297,
+   "source": "In A Pickle Underscore C - The Box - APMOfficial (album Beds: Light & Playful)",
+   "length": "135 s",
+   "notes": "DEFAULT. Listing: playful, quirky, suspenseful; minimal underscore; vibraphone, pizzicato strings, swing. Same album as lobby A, so one family with more tension. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "B",
+   "id": 1844611874,
+   "source": "Comedy Chase - Martin Albert Sponticcia - APMOfficial (Kids & Fun)",
+   "length": "166 s",
+   "notes": "Tags: percussion, wood block, rattle, maraca, marimba, xylophone, vibraphone, pizzicato: toy percussion with a chase tempo by title. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "C",
+   "id": 1845463710,
+   "source": "Comedy Chase - Lloyd D. Thomas - APMOfficial (COMEDY CARTOON)",
+   "length": "134 s",
+   "notes": "Tags: glockenspiel, marimba, vibraphone, piano, organ, pizzicato strings, swing. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "D",
+   "id": 99190652411254,
+   "source": "energetic funny fast run play fun - Kitty Kids Music - DistrokidOfficial",
+   "length": "73 s",
+   "notes": "Title says energetic, fast, run. Same album as lobby C to F. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "E",
+   "id": 85619156985200,
+   "source": "jumping funny bouncing active kids - Kitty Kids Music - DistrokidOfficial",
+   "length": "83 s",
+   "notes": "Title says jumping, bouncing, active. Same album as lobby C to F. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "F",
+   "id": 127244946336320,
+   "source": "Gentlemen's Dash (Comedy Chase) - Midnight Jazz Society - DistrokidOfficial",
+   "length": "127 s",
+   "notes": "Swing-jazz chase; a different family (jazz band), more drive by title. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  }
+ ]
+}

@@ -18,12 +18,21 @@
 -- marks the funnel's FirstCashCollected.
 -- For other systems (Offline M2-14, Rebirth M2-14): Income.mult, Income.rate, Income.settleOp (pure, on a
 -- profile table inside their own mutate), Income.onPad.
+-- M6-D7-1 (m6-contract.md s6, TEAM CALL M6-CT1-4; m6-design.md GD-1 s1.2): the day-7 special (Ids.isSpecial) earns like an Epic
+-- of B = Income.bestZone(p), the highest Ids.homeZone among the owner's placed bosses that are not specials and not being
+-- carried (1 if none): base = Config.Zones.INCOME[Ids.creature(B, DAY7.INCOME_TIER)] x DAY7.INCOME_MULT. Every other id ignores B.
+-- Income.perSecond(creatureId, level, variant, bestZone?) takes B; Income.rate / settleOp / onPad find it from the profile.
+-- Settle before B changes (vault/inbox/notes/2026-11-28-settle-accruals-before-rate-or-cap-upgrades.md): Base settles every
+-- special's pad first thing in each mutate that changes the placed set (Income.settleSpecials), and a listener here catches
+-- every other path (a carry that ends, the GrantBoss hook, rebirth): when B moves it settles the specials at the OLD B up to
+-- now, then publishes the plot attribute `BestZone` (int 1..6) the client's income readers use.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Ids = require(Shared.Ids) -- M6-D7-1: the special's income follows the best placed zone
 local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local Session = require(script.Parent.Parent.Data.Session)
@@ -47,10 +56,57 @@ function Income.variantMult(variant: string?): number
 	return 1
 end
 
--- Cash a second of one boss at a level, before the player's multipliers (M1 name). variant: the saved boss's (M4-F10-1).
-function Income.perSecond(creatureId: string, level: number, variant: string?): number
+-- M6-D7-1: B, the owner's best placed zone: the highest Ids.homeZone among p.bosses that are not specials and not the boss
+-- carried off its spot (p.carry origin "spot"); 1 if none. Pure, never yields.
+function Income.bestZone(p: any): number
+	local z = 1
+	if type(p) == "table" and type(p.bosses) == "table" then
+		local c = p.carry
+		local carriedUid = if type(c) == "table" and c.origin == "spot" then c.uid else nil
+		for _, b in ipairs(p.bosses) do
+			if type(b) == "table" and not Ids.isSpecial(b.creatureId) and (carriedUid == nil or b.uid ~= carriedUid) then
+				local hz = Ids.homeZone(b.creatureId)
+				if typeof(hz) == "number" and hz > z then
+					z = hz
+				end
+			end
+		end
+	end
+	return math.clamp(math.floor(z), 1, 6)
+end
+
+-- M6-D7-1: a creature's base income a second (level 1, no multipliers), or nil for an unknown id. The special's is the Epic
+-- (DAY7.INCOME_TIER) of zone bestZone (1 when not given) x DAY7.INCOME_MULT; every other id ignores bestZone.
+function Income.baseOf(creatureId: string, bestZone: number?): number?
+	if Ids.isSpecial(creatureId) then
+		local D = (Config.Rewards :: any).DAY7
+		local z = math.clamp(math.floor(tonumber(bestZone) or 1), 1, 6)
+		local b = Config.Zones.INCOME[Ids.creature(z, D.INCOME_TIER)]
+		if typeof(b) ~= "number" then
+			return nil
+		end
+		return b * D.INCOME_MULT
+	end
 	local base = Config.Zones.INCOME[creatureId]
 	if typeof(base) ~= "number" then
+		return nil
+	end
+	return base
+end
+
+-- The base income of a saved boss for its owner now (B read from the profile only for a special).
+function Income.baseFor(p: any, boss: any): number?
+	if Ids.isSpecial(boss.creatureId) then
+		return Income.baseOf(boss.creatureId, Income.bestZone(p))
+	end
+	return Income.baseOf(boss.creatureId)
+end
+
+-- Cash a second of one boss at a level, before the player's multipliers (M1 name). variant: the saved boss's (M4-F10-1).
+-- bestZone (M6-D7-1, TEAM CALL M6-CT1-4): B for the special (1 when not given); every other id ignores it.
+function Income.perSecond(creatureId: string, level: number, variant: string?, bestZone: number?): number
+	local base = Income.baseOf(creatureId, bestZone)
+	if base == nil then
 		return 0
 	end
 	return base * Config.Income.LEVEL_MULT(level) * Income.variantMult(variant)
@@ -86,12 +142,17 @@ local function carried(p: any, boss: any): boolean
 	return c ~= nil and c.origin == "spot" and c.uid == boss.uid
 end
 
--- Cash a second of a saved boss for its owner now (0 while the owner carries it).
-function Income.rate(p: any, boss: any, mult: number): number
+-- Cash a second of a saved boss for its owner now (0 while the owner carries it). bz (M6-D7-1): B to use for a special
+-- instead of the profile's (the settle at the OLD B); nil = Income.bestZone(p).
+function Income.rate(p: any, boss: any, mult: number, bz: number?): number
 	if carried(p, boss) then
 		return 0
 	end
-	return Income.perSecond(boss.creatureId, boss.level, boss.variant) * mult
+	local z: number? = nil
+	if Ids.isSpecial(boss.creatureId) then
+		z = bz or Income.bestZone(p)
+	end
+	return Income.perSecond(boss.creatureId, boss.level, boss.variant, z) * mult
 end
 
 -- M3-F6-1: a player's pad cap in seconds (Boosts padCap: the Pad Vault track and pet_vault). Never yields.
@@ -116,14 +177,14 @@ function Income.secondsOn(stamp: number, now: number, cap: number?): number
 end
 
 -- Settles one boss's pad in place (pure on the table; call inside a mutate). Returns the cash now on the pad.
--- capS: the owner's pad cap in seconds (Income.capSeconds); nil = found from the boss uid.
-function Income.settleOp(p: any, boss: any, now: number, mult: number, capS: number?): number
+-- capS: the owner's pad cap in seconds (Income.capSeconds); nil = found from the boss uid. bz: see Income.rate (M6-D7-1).
+function Income.settleOp(p: any, boss: any, now: number, mult: number, capS: number?, bz: number?): number
 	if now <= boss.padStamp then
 		return boss.padCash
 	end
 	local capSecs = capS or ownerCap(boss)
 	local secs = Income.secondsOn(boss.padStamp, now, capSecs)
-	local rate = Income.rate(p, boss, mult)
+	local rate = Income.rate(p, boss, mult, bz)
 	local cap = rate * capSecs
 	local full = boss.padCash + rate * secs
 	if full >= cap then
@@ -134,6 +195,21 @@ function Income.settleOp(p: any, boss: any, now: number, mult: number, capS: num
 		boss.padStamp += secs
 	end
 	return boss.padCash
+end
+
+-- M6-D7-1: settles every special's pad on the profile table (pure; inside a mutate, BEFORE anything changes the placed set,
+-- so the stretch so far is paid at the B it was earned at). bz: the B to settle at (nil = the table's own). Returns how many.
+function Income.settleSpecials(p: any, now: number, mult: number, capS: number?, bz: number?): number
+	local n = 0
+	if type(p) == "table" and type(p.bosses) == "table" then
+		for _, b in ipairs(p.bosses) do
+			if Ids.isSpecial(b.creatureId) then
+				Income.settleOp(p, b, now, mult, capS, bz)
+				n += 1
+			end
+		end
+	end
+	return n
 end
 
 -- M3-06 SF2: settles every placed pad of the player at OLD boost values (old = the previous published Boosts values,
@@ -297,8 +373,76 @@ local function step()
 	end
 end
 
+-- ------------------------------------------------------------------ M6-D7-1: B changes, the BestZone attribute
+-- lastBest[player] = the B the player's specials have been earning at since their last settle. Strong keys, swept on leave.
+local lastBest: { [any]: number } = {}
+local inSettle: { [any]: boolean } = {}
+Income.stats.bestZone = {} :: { any }
+
+local function hasSpecial(p: any): boolean
+	for _, b in ipairs(p.bosses) do
+		if Ids.isSpecial(b.creatureId) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Re-reads B for the player; if it moved, settles every special pad at the OLD B up to now (one mutate), then sets the
+-- plot's `BestZone`. Safe to call any time (a no-op when B is unchanged); the nested mutate re-fires "bosses", which finds
+-- B unchanged and stops.
+function Income.refreshBest(player: any)
+	local p = Session.get(player)
+	if not p then
+		lastBest[player] = nil
+		return
+	end
+	if inSettle[player] then
+		return
+	end
+	local bz = Income.bestZone(p)
+	local old = lastBest[player]
+	lastBest[player] = bz
+	if old ~= nil and old ~= bz and hasSpecial(p) then
+		inSettle[player] = true
+		local now = Zones.now()
+		local mult = Income.mult(if typeof(player) == "Instance" then player else nil, p)
+		local ok = Session.mutate(player, function(q: any)
+			Income.settleSpecials(q, now, mult, nil, old)
+		end)
+		inSettle[player] = nil
+		table.insert(Income.stats.bestZone, { userId = player.UserId, from = old, to = bz, at = now, ok = ok })
+		if #Income.stats.bestZone > 50 then
+			table.remove(Income.stats.bestZone, 1)
+		end
+	end
+	local plot = Session.plot(player)
+	if plot and plot:GetAttribute("OwnerUserId") == player.UserId and plot:GetAttribute("BestZone") ~= bz then
+		plot:SetAttribute("BestZone", bz)
+	end
+end
+
 function Income.start()
 	RunService.Heartbeat:Connect(step)
+	Session.onChanged(function(player, key, _value)
+		if key == "bosses" or key == "carry" then
+			Income.refreshBest(player)
+		end
+	end)
+	Session.onJoin(function(player)
+		lastBest[player] = nil
+		Income.refreshBest(player)
+	end)
+	-- swept once the profile is gone (a carry ended by the leave hooks still settles at the old B before the final write)
+	Players.PlayerRemoving:Connect(function(player)
+		task.spawn(function()
+			while Session.get(player) ~= nil do
+				task.wait(Config.Rewards.DAY7.SWEEP_POLL_S)
+			end
+			lastBest[player] = nil
+			inSettle[player] = nil
+		end)
+	end)
 end
 
 return Income

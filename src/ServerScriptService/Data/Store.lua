@@ -4,13 +4,15 @@
 --   * a stand-in second player (UserId <= 0, Studio only; M2-02 S9): an in-memory table that never touches a
 --     DataStore, with the same UpdateAsync semantics (a transform returning nil cancels the write).
 -- Every write is one UpdateAsync (B3). A call that errors is tried again (Config.Data.WRITE_TRIES, backoff); a
--- cancelled transform is not an error and is not retried. Studio-only fault injection: Store.failNext(key, n).
+-- cancelled transform is not an error and is not retried. Studio-only fault injection: Store.failNext(key, n);
+-- the SlowSave hook holds every write (M6-SAVE-FIX).
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local TestHooks = require(Shared.TestHooks)
 
 local Store = {}
 
@@ -49,6 +51,15 @@ local function injected(key: string): boolean
 		return true
 	end
 	return false
+end
+
+-- Studio only (M6-SAVE-FIX, audit A1): Workspace.HFB_SlowSave = seconds (0..20) every write (UpdateAsync, both
+-- backends) waits before its first try, so a check can hold a leave's final write while a joiner arrives. nil live.
+local function slowWrite()
+	local d = TestHooks.get("SlowSave")
+	if type(d) == "number" and d > 0 and d <= 20 then
+		task.wait(d)
+	end
 end
 
 function Store.storeName(): string
@@ -95,6 +106,7 @@ local DS = {}
 DS.__index = DS
 
 function DS.update(self: any, key: string, transform: (any) -> (any, any)): (boolean, any)
+	slowWrite()
 	return withRetries(key, function()
 		waitBudget(Enum.DataStoreRequestType.UpdateAsync)
 		return (self.ds :: DataStore):UpdateAsync(key, transform)
@@ -120,6 +132,7 @@ local MEM = {}
 MEM.__index = MEM
 
 function MEM.update(self: any, key: string, transform: (any) -> (any, any)): (boolean, any)
+	slowWrite()
 	return withRetries(key, function()
 		local data = memoryData[self.name]
 		local new = transform(copy(data[key]))

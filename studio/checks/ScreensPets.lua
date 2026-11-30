@@ -189,8 +189,17 @@ else
 		check(Pets.isOpen(), "the HUD slot opens the Pets screen")
 		Pets.close()
 		-- the id-0 pet never prompts; an unowned pet with an id prompts once per tap; an owned pet never prompts
-		local okSoon, why = Pets.buy("pet_brawler")
-		check(okSoon == false and why == "soon" and #calls == 0, "pet_brawler (pass id 0): no prompt", tostring(why))
+		-- M6-G1 (changed row, K22): the four new pet passes have ids now (pet_brawler included); the id-0 row uses any pet still at 0
+		local soonId = nil
+		for _, pid in ipairs(Ids.PETS) do
+			if (Config.Shop.IDS[Config.Pets.PASS[pid]] or 0) == 0 then soonId = pid break end
+		end
+		if soonId then
+			local okSoon, why = Pets.buy(soonId)
+			check(okSoon == false and why == "soon" and #calls == 0, soonId .. " (pass id 0): no prompt", tostring(why))
+		else
+			print("ScreensPets: INFO every pet has a pass id (M6 K22): the id-0 'no prompt' row has no subject")
+		end
 		check(Config.Shop.IDS[Config.Pets.PASS.pet_cash] ~= nil, "pet_cash has a pass id in Config (the test pet)")
 		local ok1 = Pets.buy("pet_cash")
 		local ok2, why2 = Pets.buy("pet_cash") -- a double tap

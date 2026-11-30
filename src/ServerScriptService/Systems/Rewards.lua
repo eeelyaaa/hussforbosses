@@ -14,7 +14,7 @@
 --   server clock; HFB_DailyDay in Studio). A missed day pauses the track (MISSED_DAY "pause"): the next claim is the
 --   next card. Shown = granted: Rewards.Quote stores the 7 cards computed from the income NOW; a Claim with that
 --   quoteKey within QUOTE_S grants the quoted card, else 'stale' and a new quote. The daily update, the cash and the day
---   7 boss (to the crate, level 1, no BOUGHT mark) are ONE mutate; a boost day's Boosts.addTimed follows with no yield
+--   7 boss (M6-D7-1: the special Ids.SPECIAL, Champ Roo; to the crate, level 1, no BOUGHT mark) are ONE mutate; a boost day's Boosts.addTimed follows with no yield
 --   in between, so no save can land between the two (both reach the store in the same record write).
 -- Group (D 5.2): once per account; IsInGroupAsync only at a claim (pcall; HFB_GroupMember in Studio); false =
 --   'notMember' (try again), an error = 'error' (never a grant); grant + groupRewarded in one mutate, then the
@@ -144,7 +144,8 @@ function Rewards.highestZone(profile: any): number
 	return math.clamp(math.floor(z), 1, 6)
 end
 
--- The 7 daily cards at today's values: { kind, index, cash?, boost?, seconds?, creatureId? }.
+-- The 7 daily cards at today's values: { kind, index, cash?, boost?, seconds?, creatureId? }. M6-D7-1: kind 'special' =
+-- { kind = 'special', index, creatureId = Ids.SPECIAL, cash } (Config.Rewards.DAY7.ROW once DAY7.LIVE).
 function Rewards.cards(_profile: any, incomePerS: number, highestZone: number?): { any }
 	local out = {}
 	local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, 6)
@@ -157,6 +158,9 @@ function Rewards.cards(_profile: any, incomePerS: number, highestZone: number?):
 		end
 		if row.kind == "boss" then
 			c.creatureId = Ids.creature(zone, row.tier)
+		elseif row.kind == "special" then
+			-- M6-D7-1 (m6-contract.md s1, s6): the day-7 special, never rolled, never fought; no tier on the card
+			c.creatureId = Ids.SPECIAL
 		end
 		out[i] = c
 	end
@@ -246,6 +250,8 @@ local creditBusy: { [Player]: boolean } = {}
 local pushTries: { [Player]: number } = {}
 local pollBusy: { [Player]: boolean } = {}
 local pollScheduled: { [Player]: boolean } = {}
+-- M6 N6: the inviter's credits waiting in their inbox, as last read (peek / take); nil = not read yet this session. The Invite card shows it.
+local inboxPending: { [Player]: number } = {}
 local stateQueued: { [Player]: boolean } = {}
 local stateDay: { [Player]: number } = {}
 
@@ -326,6 +332,12 @@ function Rewards.state(player: Player): any?
 			seconds = R.INVITE.INVITER_SECONDS,
 			welcome = p.referredBy ~= 0 and p.referralWelcomed ~= true,
 			enabled = Rewards.enabled("invite"),
+			-- M6 N6 (the manager: "verify it actually gives cash"): the card says what each side gets and what is on the way
+			friendCash = R.INVITE.INVITEE_CASH, -- the invited friend's gift (at the end of their tutorial)
+			friendBoost = R.INVITE.INVITEE_BOOST,
+			friendSeconds = R.INVITE.INVITEE_SECONDS,
+			pending = inboxPending[player] or 0, -- this player's credits waiting in the inbox (last read)
+			welcomed = p.referredBy ~= 0 and p.referralWelcomed == true, -- this player was invited and got the gift
 		},
 		nowUnix = now,
 	}
@@ -433,9 +445,13 @@ local function claimDaily(player: Player, payload: any): any
 	if type(card) ~= "table" or type(row) ~= "table" then
 		return result(player, "daily", false, { reason = "stale" })
 	end
+	-- M6-D7-1: a special card grants exactly Ids.SPECIAL (the server's own quote; refused if it ever says anything else)
+	if card.kind == "special" and (row.kind ~= "special" or card.creatureId ~= Ids.SPECIAL) then
+		return result(player, "daily", false, { reason = "stale" })
+	end
 	claimBusy[player] = true
 	local uid: string? = nil
-	if card.kind == "boss" then
+	if card.kind == "boss" or card.kind == "special" then
 		uid = Session.newUid(player)
 		if not uid then
 			claimBusy[player] = nil
@@ -820,6 +836,10 @@ function Rewards.pollInbox(player: Player, where: string?): number
 	local uid = (player :: any).UserId
 	pollBusy[player] = true
 	local okPeek, count = Referrals.peek(uid) -- yields
+	if okPeek and inboxPending[player] ~= count then
+		inboxPending[player] = count -- M6 N6: shown on the Invite card
+		queueState(player)
+	end
 	if not okPeek or count <= 0 then
 		pollBusy[player] = nil
 		return 0
@@ -829,6 +849,7 @@ function Rewards.pollInbox(player: Player, where: string?): number
 		pollBusy[player] = nil
 		return 0
 	end
+	inboxPending[player] = remaining
 	local e = taken[1]
 	local cash = Rewards.cashFor(Rewards.incomePerSecond(player), I.INVITER_MINUTES, I.INVITER_MIN)
 	local refused = false
@@ -849,6 +870,7 @@ function Rewards.pollInbox(player: Player, where: string?): number
 	end, claimToken())
 	if refused or not ok then
 		Referrals.restore(uid, e) -- not granted: the credit goes back (yields)
+		inboxPending[player] = (inboxPending[player] or 0) + 1
 		pollBusy[player] = nil
 		return 0
 	end
@@ -1041,6 +1063,7 @@ function Rewards.start()
 		pushTries[player] = nil
 		pollBusy[player] = nil
 		pollScheduled[player] = nil
+		inboxPending[player] = nil
 		stateQueued[player] = nil
 		stateDay[player] = nil
 		Rewards._test.last[player] = nil

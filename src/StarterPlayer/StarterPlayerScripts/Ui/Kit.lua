@@ -50,6 +50,7 @@ local RunService = game:GetService("RunService")
 
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Ids = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ids")) -- M6 UI-1: rarityOf for the tier chip
 local FUN = Config.UiFun
 local Tokens = Skin.Tokens
 local C = Tokens.colors
@@ -1317,6 +1318,51 @@ function Kit.Icon(parent: Instance?, key: string, p): GuiObject
 	return obj
 end
 
+-- M6 UI-0 (N11, the manager: the Rare Rush reveal showed an empty picture): a portrait slot is never empty. A key with a drawn
+-- image (or a fallback image) is Kit.Icon; a key with none is a SILHOUETTE in the slot's rarity colour (the fill darkened toward ink):
+-- a head cube on a shoulders block, built from frames, named `p.name`, attribute Silhouette = true. p: size, position, anchor, name,
+-- fill (the well colour the picture sits on; the silhouette is its darker shade). Returns the object.
+function Kit.hasImage(key: string?): boolean
+	local id = key and Skin.Icons[key]
+	if (not id or id == 0) and key and FUN.ICON_FALLBACK[key] then
+		id = Skin.Icons[FUN.ICON_FALLBACK[key]]
+	end
+	return id ~= nil and id ~= 0
+end
+
+function Kit.Portrait(parent: Instance?, key: string?, p): GuiObject
+	p = p or {}
+	if key and Kit.hasImage(key) then
+		return Kit.Icon(parent, key, p)
+	end
+	local px = p.size or U.glyphPx
+	local tint = (p.fill or C.white):Lerp(C.ink, 0.55)
+	local holder = Instance.new("Frame")
+	holder.Name = p.name or "Pic"
+	holder.BackgroundTransparency = 1
+	holder.BorderSizePixel = 0
+	holder.Size = UDim2.fromOffset(px, px)
+	holder.Position = p.position or UDim2.new()
+	holder.AnchorPoint = p.anchor or Vector2.zero
+	holder:SetAttribute("Silhouette", true)
+	holder.Parent = parent
+	local function block(name: string, x: number, y: number, w: number, h: number)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundColor3 = tint
+		f.BorderSizePixel = 0
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(w, h)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, U.radiusPx)
+		c.Parent = f
+		f.Parent = holder
+	end
+	block("Head", 0.28, 0.06, 0.44, 0.40)
+	block("Body", 0.10, 0.52, 0.80, 0.42)
+	return holder
+end
+
 -- A square-built heart (7 x 6 cells), the stand-in while Icons.heart is 0. Returns the holder; setColor(c) recolours it.
 local HEART = { "0110110", "1111111", "1111111", "0111110", "0011100", "0001000" }
 function Kit.PixelHeart(parent: Instance?, color: Color3, cell: number)
@@ -1396,7 +1442,7 @@ function Kit.Button(parent: Instance?, p)
 	fs.Parent = face
 	face.Parent = root
 	-- UI look pass: ink text (white X, gold Robux price, white tabs) sits on the quiet tile so its darkest stud pixel keeps 4.5:1
-	local studs = Kit.StudTile(face, nil, nil, p.quiet or p.ink)
+	local studs = Kit.StudTile(face, nil, nil, p.quiet or p.ink or p.secondary) -- M6 UI-1 (A-2 / N16): `secondary` = the quiet stud tile for a non-primary button (Cancel, Later, Pick up); CTAs keep the full tile
 
 	local top = Instance.new("Frame")
 	top.Name = "TopLine"
@@ -1794,7 +1840,7 @@ function Kit.IconButton(parent: Instance?, p)
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromOffset(cellW, size + U.lipPx + U.iconBtnLabelH + 8)
 	holder.Parent = parent
-	local b = Kit.Button(holder, { name = "Button", text = "", fill = p.fill or C.plateBlue, size = UDim2.fromOffset(size, size), position = UDim2.fromOffset((cellW - size) / 2, 0) })
+	local b = Kit.Button(holder, { name = "Button", text = "", fill = p.fill or C.plateBlue, quiet = p.quiet, size = UDim2.fromOffset(size, size), position = UDim2.fromOffset((cellW - size) / 2, 0) })
 	-- UI look pass: an icon whose id is still 0 draws nothing on the face (no stand-in square): the coloured stud face and the label carry the slot
 	local icon = nil
 	local iconId = Skin.Icons[p.icon or ""]
@@ -1826,6 +1872,10 @@ function Kit.IconButton(parent: Instance?, p)
 		label.Size = UDim2.fromOffset(cellW, lh)
 		b.root.Size = UDim2.fromOffset(px, px)
 		b.root.Position = UDim2.fromOffset((cellW - px) / 2, 0)
+		if icon then
+			local ip = math.min(U.iconBtnIconPx, px - 6) -- M6 UI-0: the icon stays inside a 44 px face
+			icon.Size = UDim2.fromOffset(ip, ip)
+		end
 		label.Position = UDim2.fromOffset(0, px + U.lipPx + 2)
 		barBack.Position = UDim2.fromOffset((cellW - px) / 2, px + U.lipPx + lh + 3)
 		barBack.Size = UDim2.fromOffset(px, 5)
@@ -1895,8 +1945,27 @@ function Kit.measure(text: string, designSize: number, width: number, body: bool
 	return Vector2.new(width, lines * floorSize(designSize) * 1.3)
 end
 
--- Rarity tag: the tier's colour and word (Skin.Names.tiers), the six rarities. p: tier (1..6), name, position, anchor
+-- M6 UI-1 (contract s2: "rarityOf == special -> Tokens.colors.rarity.special and Names.rarity.special"): the chip colour, word and text
+-- colour of a creature by Ids.rarityOf. Starter and special have their own tokens and words; the six tiers use Tokens.colors.tier / Names.tiers.
+function Kit.rarityStyle(creatureId: string?, tierFallback: number?): (Color3, string, Color3)
+	local r = Ids.rarityOf(creatureId)
+	if r == Ids.RARITY_SPECIAL then
+		return C.rarity.special, string.upper(Skin.Names.rarity.special), C.ink
+	elseif r == Ids.RARITY_STARTER then
+		return C.rarity.starter, string.upper(Skin.Names.rarity.starter), C.ink
+	end
+	local _, t = Ids.parseCreature(creatureId)
+	local tier = math.clamp(t or tierFallback or 1, 1, 6)
+	return C.tier[tier], string.upper(Skin.Names.tiers[tier] or ""), if tier == 1 or tier == 5 then C.ink else C.white
+end
+
+-- Rarity tag: the tier's colour and word (Skin.Names.tiers), the six rarities. p: tier (1..6), name, position, anchor.
+-- M6 UI-1: p.creatureId (instead of tier) picks the chip by Ids.rarityOf, so the day-7 special reads SPECIAL in champion teal, never EPIC.
 function Kit.RarityTag(parent: Instance?, p)
+	if p.creatureId then
+		local fill, word, textCol = Kit.rarityStyle(p.creatureId, p.tier)
+		return Kit.Chip(parent, { name = p.name or "RarityTag", fill = fill, text = word, textColor = textCol, position = p.position, anchor = p.anchor })
+	end
 	local tier = math.clamp(p.tier or 1, 1, 6)
 	local text = string.upper(Skin.Names.tiers[tier] or "")
 	local ink = tier == 1 or tier == 5 -- the pale colours take ink text, the saturated ones white (the kit's chips)
@@ -1966,12 +2035,14 @@ end
 function Kit.Card(parent: Instance?, p)
 	local tier = math.clamp(p.tier or 1, 1, 6)
 	local w, h = U.cardW, U.cardH
-	local card = Kit.Plate(parent, { name = p.name or "Card", fill = C.tier[tier], size = p.size or UDim2.fromOffset(w, h), position = p.position })
-	local well = Kit.Well(card, { name = "Portrait", fill = Kit.lighten(C.tier[tier], 0.55), size = UDim2.new(1, -16, 0, U.cardPortraitH), position = UDim2.fromOffset(8, 8) })
-	local pic = Kit.Icon(well, p.portrait or "", { name = "Pic", size = U.cardPortraitH - 12, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), standIn = C.white })
+	-- M6 UI-1: p.creatureId picks colour, word and portrait key by Ids.rarityOf / Ids.portraitKey (the special is teal and reads SPECIAL)
+	local fill = if p.creatureId then (Kit.rarityStyle(p.creatureId, tier)) else C.tier[tier]
+	local card = Kit.Plate(parent, { name = p.name or "Card", fill = fill, size = p.size or UDim2.fromOffset(w, h), position = p.position })
+	local well = Kit.Well(card, { name = "Portrait", fill = Kit.lighten(fill, 0.55), size = UDim2.new(1, -16, 0, U.cardPortraitH), position = UDim2.fromOffset(8, 8) })
+	local pic = Kit.Portrait(well, p.portrait or (p.creatureId and Ids.portraitKey(p.creatureId)), { name = "Pic", size = U.cardPortraitH - 12, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), fill = Kit.lighten(fill, 0.55) })
 	local nm = Kit.Text(card, { name = "Name", text = p.text or "", size = Tokens.type.small, position = UDim2.fromOffset(4, U.cardPortraitH + 14), sizeU = UDim2.new(1, -8, 0, 20) })
 	nm.TextTruncate = Enum.TextTruncate.AtEnd
-	local tag = Kit.RarityTag(card, { tier = tier, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
+	local tag = Kit.RarityTag(card, { tier = tier, creatureId = p.creatureId, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
 	return card, { portrait = pic, name = nm, tag = tag }
 end
 
@@ -2673,7 +2744,7 @@ local function showCelebrate(h)
 	pic.ZIndex = 3
 	local picKey = p.icon or p.portrait
 	if picKey then
-		local ic = Kit.Icon(pic, picKey, { name = "Pic", size = 96, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+		local ic = Kit.Portrait(pic, picKey, { name = "Pic", size = 96, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), fill = picFill })
 		ic.ZIndex = 4
 		ic.Visible = not reveal
 		h.pic = ic

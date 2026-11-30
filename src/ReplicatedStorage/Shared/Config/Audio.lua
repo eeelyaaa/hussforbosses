@@ -264,4 +264,50 @@ Audio.ZONE_GAP_S = 1.0 -- the zone sting from Zones.Entered and the Kit's zone_c
 Audio.CHEST_RECENT_S = 3 -- a chest sound this recent: boost_start waits BOOST_AFTER_CHEST_S, and a chest_open is day 7 when Rewards.Result said so
 Audio.BOOST_AFTER_CHEST_S = 0.6
 
+-- ---------------------------------------------------------------------------------------------- M6 (M6-CT-1, m6-contract.md section 4)
+-- Numbers: m6-sound-map.md (AU-0) s1-s5 and m6-design.md s2/s3 (GD-1). Owner from W1: M6-AU-1 (it wires them; nothing reads them
+-- before AU-1 lands, so the place sounds as before). Ids, volumes, group and 2D/3D of each key are Skins/<id>/Sounds.lua `m6`.
+-- Music and wind by AREA (N2, N9): the hub (zone 0, Audio.setZone / ZoneLighting.onZone) plays music_lobby and NO wind; the lane
+-- (any zone >= 1) plays music_lane, crossfaded at the change; lane_wind replaces the wind beds and plays only while the player RUNS.
+Audio.AREA = {
+	HUB_ZONE = 0, -- Audio.setZone(0) = the hub; 1..6 = the lane and its zones
+	MUSIC = { hub = "music_lobby", lane = "music_lane" } :: { [string]: string },
+	CROSSFADE_S = 2, -- = MUSIC_CROSSFADE_S; never restarts on respawn, a window, or re-entering the same area
+	HUB_BED = false, -- bed_hub silent in the hub (the manager: "no wind" there)
+	WIND = {
+		key = "lane_wind",
+		REPLACES = { "bed_z1", "bed_z2", "bed_z4" }, -- the wind beds; other beds (waves, rumble, drone) keep their level (TEAM CALL M6-PL-6)
+		RUN_SPEED = 6, -- studs/s of the root's flat velocity at or over which the player counts as running (TEAM CALL M6-CT1-6: a quarter of Carry.WALK 24)
+		FADE_IN_S = 0.6,
+		FADE_OUT_S = 1.0, -- when still, in a fight, or carrying and stopped
+		DECIDE_S = 0.25, -- the run gate is decided this often (AudioM6's real-play probe samples at the same step)
+	},
+	-- while a key's id is 0 (not wired): what plays instead (m6-sound-map.md s5 "Fall-backs"); nil = silence
+	FALLBACK = {
+		music_lobby = "music",
+		music_lane = "music",
+		lane_wind = { key = "bed_z1", volume = 0.05 },
+		hit_weight = { "heart_break", "strike_hit" }, -- today's strike sound
+	} :: { [string]: any },
+	HIT_WEIGHT1_STRIKE_MULT = 0.8, -- weight 1 also plays strike_hit x this (s5 "Hits")
+	BAG_PERFECT_MULT = 1.15, -- bag_hit_chain layers x this on a perfect burst
+	BAG_AUTO_MULT = 0.5, -- and x this on an Auto Punch burst (the fatigue rule's -6 dB)
+}
+-- The M6 keys (same columns as KEYS / KEYS_M5; a separate table so the M4 and M5 sets keep their counts). Lengths are the measured
+-- files' (m6-sound-map.md tables; music from the store records). hit_weight<w> rotates its three takes; bag_hit_chain is read BY LAYER
+-- (ids[n] = huss n of the burst), never rotated. special_reveal: the day-7 special's claim stinger (m6-design.md s1.3), id 0 until AU-1
+-- picks or makes one (silent until then: no cross-key fall-back, as M5).
+Audio.KEYS_M6 = {
+	music_lobby = { len = 104, max = 1, vary = "none", prio = 10 },
+	music_lane = { len = 135, max = 1, vary = "none", prio = 10 },
+	lane_wind = { len = 24, max = 1, vary = "none", prio = 20 },
+	hit_weight1 = { len = 0.34, max = 1, vary = "subtle", prio = 94, rolloffOther = { 8, 60 } },
+	hit_weight2 = { len = 0.55, max = 1, vary = "subtle", prio = 94, rolloffOther = { 8, 60 } },
+	hit_weight3 = { len = 0.90, max = 1, vary = "subtle", prio = 94, rolloffOther = { 8, 60 } },
+	hit_weight4 = { len = 1.20, max = 1, vary = "subtle", prio = 94, rolloffOther = { 8, 60 } },
+	bag_hit_chain = { len = 0.30, max = 3, vary = "none", prio = 80, rolloffOther = { 8, 40 } },
+	special_reveal = { len = 1.0, max = 1, vary = "none", prio = 85 },
+}
+Audio.TIER_A_M6 = { "hit_weight1", "hit_weight2", "hit_weight3", "hit_weight4", "bag_hit_chain" } -- a hit that loads on first play is late
+
 return Audio

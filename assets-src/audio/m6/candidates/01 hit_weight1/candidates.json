@@ -1,0 +1,21 @@
+{
+ "event": "A boss's hit on you, weight 1 (small): a body hit with a click and a short low thump",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Weight 1 is the smallest boss's hit. Does A or B read as a small solid thump (not glass)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot hit/punch + thump/book [DEFAULT]",
+   "length": "0.34 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.020 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: earshot hit/drop + knock/wood",
+   "length": "0.22 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.015 s; LUFS -70.0; lead 2 ms; tail clean"
+  }
+ ]
+}

@@ -259,6 +259,11 @@ local ok, err = pcall(function()
 		local tilesF = root:FindFirstChild("Tiles")
 		local tr = tilesF and tilesF.Visible and rect(root, tilesF)
 		check(not tr or not overlap(barR, tr), tag .. ": F3 the bar is clear of the left slot stack", tr and fmt(tr))
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do -- M6 UI-1: the right column and the Sell column
+			local rc = root:FindFirstChild(nm)
+			local rr = rc and rc.Visible and rect(root, rc)
+			check(not rr or not overlap(barR, rr), tag .. ": F3 the bar is clear of " .. nm, rr and fmt(rr))
+		end
 		check(barR.x0 >= 0 and barR.y0 >= 0 and barR.x1 <= rootW and barR.y1 <= rootH, tag .. ": F3 the bar is inside the screen", fmt(barR))
 		check(tagR.x0 >= 0 and tagR.y0 >= 0 and tagR.x1 <= rootW, tag .. ": F3 the LET GO! tag is inside the screen", fmt(tagR))
 		check(hb.ring.ZIndex < bar.root.ZIndex, tag .. ": F3 the closing ring is drawn UNDER the bar (it never covers the counter zone)")

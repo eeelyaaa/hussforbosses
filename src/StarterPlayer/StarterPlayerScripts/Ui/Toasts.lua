@@ -1,6 +1,7 @@
 --!nonstrict
 -- Ui/Toasts: short messages top centre (M2-13; wording is B16, TEAM CALL M2-13-3).
---   Toasts.show(text, kind?)   kind "info" (white), "warn" (alarm orange), "good" (cash green)
+--   Toasts.show(text, kind?, life?)   kind "info" (white), "warn" (alarm orange), "good" (cash green); life = seconds on screen
+--                              (default 2.6; M6 N8: the next-goal toast after the tutorial is a two-line instruction and stays longer)
 --   Toasts.notice(kind, n?)    a Profile.Notice kind from Ids.NOTICES, text from Skin.Names.ui.notices
 --   Toasts.reason(reason)      a refusal reason (Result.reason), text from Skin.Names.ui.reasons
 -- Wired to Profile.Notice and to every failed Result of the screens' remotes (Bag, Boss, Base, Rebirth, Offline).
@@ -92,7 +93,7 @@ function Toasts.place()
 end
 
 local order = 0
-function Toasts.show(text: string, kind: string?)
+function Toasts.show(text: string, kind: string?, life: number?)
 	if not holder then
 		return
 	end
@@ -137,7 +138,7 @@ function Toasts.show(text: string, kind: string?)
 			Kit.shake(label, TOAST.SHAKE_PX, 1)
 		end
 	end
-	task.delay(LIFE, function()
+	task.delay(if type(life) == "number" and life > 0 then life else LIFE, function()
 		if plate.Parent then
 			if Kit.reduced() then
 				plate:Destroy()
@@ -174,6 +175,26 @@ function Toasts.start(ctx)
 		return
 	end
 	Toasts.build(root)
+	-- M6 N8: a banner that arrives (or leaves) while a toast is up moves the toasts at once; place() ran only when a toast was shown, so
+	-- a banner dropping in afterwards could sit over a two-line toast (one candidate for the manager's cut-off line; not reproduced)
+	task.spawn(function()
+		local slot = nil
+		for _ = 1, 20 do
+			slot = Hud.eventSlot()
+			if slot then
+				break
+			end
+			task.wait(0.5)
+		end
+		if slot then
+			slot.ChildAdded:Connect(function()
+				task.defer(Toasts.place)
+			end)
+			slot.ChildRemoved:Connect(function()
+				task.defer(Toasts.place)
+			end)
+		end
+	end)
 	task.spawn(function()
 		local function listen(family, name, fn)
 			local ok, r = pcall(Net.get, family, name)

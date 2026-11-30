@@ -1,0 +1,21 @@
+{
+ "event": "Weight 2 (medium): body + low layer + a little debris",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot hit/drop + boom/short + hit/wood (debris)",
+   "length": "0.29 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.028 s; LUFS -70.0; lead 5 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: earshot impact/slam + hit/punch + knock/wood [DEFAULT]",
+   "length": "0.53 s",
+   "notes": "3 take(s); peak -1.4 dBFS at 0.058 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

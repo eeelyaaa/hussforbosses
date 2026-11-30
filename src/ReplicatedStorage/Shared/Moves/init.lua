@@ -33,13 +33,15 @@ Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "l
 -- Upper (the rearing swayer's upper body), TailA and TailB (the tailed striker's tail) are M2's; a boss without a group
 -- skips it. All joints hang off Body (B11), so a group riding another is made flat in Moves/_lib.lua.
 -- LegL and LegR are optional (M3-F2-1): a boss with separate leg groups gets leg swing keys; none of the built six has them.
-Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR" }
+-- M6-MO-1: WingL and WingR (the flyer's wings; CA s0.5, Ids.GROUPS_M6) join them. A boss without a group skips it.
+Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR", "WingL", "WingR" }
 -- The brief's lengths (style guide section 5); loops have no brief length.
 Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45, lastHeart = 1.0, gloat = 0.35, defeat = 0.8 }
 
 -- Body types (Skins Models bodyType; build plan "Body types"): 1 biped bruiser, 2 squat stomper, 3 tailed striker,
--- 5 rearing swayer. 4 charger, 6 flyer, 7 floater are M3.
-local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [5] = "swayer" }
+-- 4 charger, 5 rearing swayer, 6 flyer (M6-MO-1). 7 floater is later. A biped whose Geo row has LegL (Bop Bunny, Timber Bear, Bloom Stag, Thump Camel)
+-- uses "legged" (the biped's set with a legged walk and a trailing part).
+local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [4] = "charger", [5] = "swayer", [6] = "flyer" }
 
 local Geo = require(script._geo)
 local Lib = require(script._lib)
@@ -49,6 +51,10 @@ local built = {} -- sets made from a pivot layout, one per creature (or per body
 -- body type's reference boss when the creature has none.
 function Moves.get(bodyType: number, creatureId: string?)
 	local name = BODY_TYPE_MODULES[bodyType]
+	local row = creatureId and Geo.creatures[creatureId]
+	if bodyType == 1 and row and row.LegL then
+		name = "legged"
+	end
 	local m = name and script:FindFirstChild(name)
 	local mod = m and require(m)
 	if not mod then

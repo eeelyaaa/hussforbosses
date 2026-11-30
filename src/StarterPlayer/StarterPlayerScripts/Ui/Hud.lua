@@ -15,7 +15,7 @@
 --   Hud.tile(name, text, order, fn)  a button in the tile row under the counters (hidden during a fight): returns { button, setVisible, bar }
 --   Hud.textBox(parent, p)           a white well with scrolling, wrapped text: returns { well, label }
 --   Hud.fill(text, values)           "{n}" placeholders
--- M3-31: the HUD slots. The left stack is Kit.IconButton slots (stud square, icon, label), U.hudSlotCols per row, under the counters:
+-- M3-31 (M6 UI-0: now TWO vertical columns, see SIDE / RIGHT_ORDER below; U.hudSlotCols is unused): the HUD slots, Kit.IconButton slots (stud square, icon, label), under the counters:
 --   shop, upgrades, pets, rebirth, settings, bag (+ sell while carrying). Slot names: Hud.SLOTS. `upgrades` and `pets` are built by Hud itself; the
 --   screens register on them:  Hud.onOpen(name, fn)  (fn runs when the slot is pressed; several may register)   Hud.open(name)  (press it from code, gamepad)
 --   Hud.badge(name, text?, fill?)  puts a Kit.Badge on a slot (nil clears it; fill = its colour).   Hud.eventSlot()  the reserved top-centre frame (380 x 40 design px) for the M4 event banner:
@@ -36,6 +36,7 @@ local Kit = require(script.Parent.Kit)
 local Skin = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Skin"))
 local U, C, TY, N = Skin.Tokens.ui, Skin.Tokens.colors, Skin.Tokens.type, Skin.Names
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
+local RunService = game:GetService("RunService") -- M6-G1: the save chip's remote is connected only in a running game
 local FUN = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiFun
 local HussButton = require(script.Parent.HussButton)
 local Counters = require(script.Parent.Counters)
@@ -81,6 +82,21 @@ local gui, handle = nil, nil
 local eventSlot, tilesGrid = nil, nil
 local conn, insetConn, sizeConn = nil, nil, nil
 local layer, tilesRow = nil, nil
+-- M6 UI-0 (N4, the manager: "two columns, one on the left, one on the right, up and down instead of rows"): the slots form TWO vertical
+-- columns. `Tiles` (left edge, under the counters) and `TilesR` (right edge, above the jump button); `TilesS` is the Sell slot, a one-cell
+-- column just left of TilesR (it shows only while carrying). Tutorial targets are found by name (Tile_<slot>, searched recursively).
+local tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
+local saveChip, saveConn, notSaving, saveGen = nil, nil, false, 0 -- M6 UI-1 (save-fix A2): the "NOT SAVING" chip under the counters, shown while Profile.Changed says saving = false
+-- M6 UI-1 (contract s3, ContractM6 C10): one source. These are Config.UiScreens.HUD_COLUMNS, no longer Hud's own locals.
+local HUDC = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.HUD_COLUMNS
+local SIDE = HUDC.SIDE -- slot name -> "L" | "R" | "S"
+local RIGHT_ORDER = HUDC.RIGHT_ORDER -- top to bottom on the right: the daily reward, rebirth, settings
+local COL_PAD = HUDC.COL_PAD -- design px between two cells of a column
+local RIGHT_PAD = HUDC.RIGHT_PAD -- design px from the right edge (plus a notch / rounded corner)
+local LEFT_THUMB_KEEP = HUDC.LEFT_THUMB_KEEP -- the left column stops this share of the thumb zone above the bottom edge (the resting thumb stays free)
+local SELL_GAP = HUDC.SELL_GAP -- design px between the Sell column and the right column
+local SC_CHIP = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.SAVE_CHIP
+local JUMP_CLEAR = HUDC.JUMP_CLEAR -- design px the right column keeps above the jump button's keep-out rectangle
 local tiles = {}
 local modalStack = {}
 local fightConn = nil
@@ -95,6 +111,17 @@ local function deviceLeftPx(): number
 	end)
 	if ok and typeof(r) == "Rect" then
 		return math.max(0, r.Min.X)
+	end
+	return 0
+end
+
+-- right edge of a phone's notch / rounded corner in screen px (0 when the API or a notch is absent)
+local function deviceRightPx(): number
+	local ok, r = pcall(function()
+		return GuiService:GetSafeZoneOffsets()
+	end)
+	if ok and typeof(r) == "Rect" then
+		return math.max(0, r.Max.X)
 	end
 	return 0
 end
@@ -115,8 +142,58 @@ local function place()
 	-- fight overlay: Run directly under the counter plates (kit: top left under the first row), fight plate under the bar
 	local cw = c and (c.AbsoluteSize.X / s) or 0
 	FightOverlay.place(cx, cy + Counters.height() + 4 + 8, math.ceil((inset.Max.Y + 8) / s), cx + cw + 8, handle.root.AbsoluteSize.X / s)
-	if tilesRow then
-		tilesRow.Position = UDim2.fromOffset(cx, cy + Counters.height() + 12)
+	if tilesRow and gridR then
+		-- M6 UI-0: the two columns. Cell step = one cell + the pad. The left column starts under the counters and stops above the
+		-- resting thumb; the right column stops above the jump button's keep-out rectangle (Kit.keepOut). A column that would be
+		-- taller than its room wraps into a second column toward the centre, so nothing is ever cut or hidden.
+		local rootW, rootH = handle.root.AbsoluteSize.X / s, handle.root.AbsoluteSize.Y / s
+		local ko = Kit.keepOut(Vector2.new(rootW, rootH))
+		local step = tilesGrid.CellSize.Y.Offset + COL_PAD
+		local function count(frame: Instance): number
+			local n = 0
+			for _, ch in ipairs(frame:GetChildren()) do
+				if ch:IsA("GuiObject") and ch.Visible then
+					n += 1
+				end
+			end
+			return n
+		end
+		local leftTop = cy + Counters.height() + 12
+		if saveChip then
+			-- the chip sits in the 12 px gap's place under the counters; the left column steps down past it while it shows
+			saveChip.Position = UDim2.fromOffset(cx, cy + Counters.height() + SC_CHIP.GAP)
+			saveChip.Visible = notSaving and not Hud.fightShowing() -- the fight plate takes this spot
+			if saveChip.Visible then
+				leftTop += saveChip.AbsoluteSize.Y / s + SC_CHIP.GAP
+			end
+		end
+		local leftLimit = rootH - (U.thumbZonePx / s) * LEFT_THUMB_KEEP
+		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
+		tilesGrid.FillDirectionMaxCells = capL
+		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
+		local rightTop = cy
+		local rightLimit = ko.jump.y0 - JUMP_CLEAR
+		local rx = rootW - RIGHT_PAD - math.ceil(deviceRightPx() / s)
+		local colW = if tilesRowR.AbsoluteSize.X > 0 then tilesRowR.AbsoluteSize.X / s else gridR.CellSize.X.Offset
+		-- M6-G1 (ScreensM6 M1): the Huss button's holder (its ring starts at D across) reaches under the right column on every size; where
+		-- the whole column fits above the holder (tablet, desktop), the column stops above it. On phones it does not fit: see m6-g1-gate.md
+		local hb, hd = HussButton.instance(), HussButton.diameter()
+		if hb and hd then
+			local D = hb.Size.X.Offset
+			local fromRight = (JUMP_MARGIN_PX + JUMP_PX + JUMP_GAP_PX + (hd / 2 + U.bandThickPx) * s) / s
+			local hussTop, hussR = rootH - HUSS_FROM_BOTTOM - D / 2, rootW - fromRight + D / 2
+			local need = count(tilesRowR) * step - COL_PAD
+			if hussR > rx - colW and hussTop - JUMP_CLEAR - rightTop >= need then
+				rightLimit = math.min(rightLimit, hussTop - JUMP_CLEAR)
+			end
+		end
+		local capR = math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step))
+		gridR.FillDirectionMaxCells = capR
+		local colH = math.max(1, math.min(count(tilesRowR), capR)) * step - COL_PAD
+		-- centred on a big screen (clear of Roblox's player list at the very top right), pushed up to clear the jump button on a phone
+		local ry = math.clamp(rootH / 2 - colH / 2, rightTop, math.max(rightTop, rightLimit - colH))
+		tilesRowR.Position = UDim2.fromOffset(rx, ry)
+		tilesRowS.Position = UDim2.fromOffset(rx - colW - SELL_GAP, ry)
 	end
 	if eventSlot then
 		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
@@ -435,8 +512,12 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	end
 	opts = opts or {}
 	local fillName = opts.fill or SLOT_FILL[name]
-	local ib = Kit.IconButton(tilesRow, { name = "Tile_" .. name, icon = opts.icon or SLOT_ICON[name] or name, fill = slotColour(fillName), text = text })
-	ib.holder.LayoutOrder = math.floor(order * 10 + 0.5)
+	-- M6 UI-0 (A-2 / N16, TEAM CALL UI0-2): the HUD slots take the quiet stud tile (one layer, not two); the Huss button and the
+	-- primary buttons keep the full tile.
+	local side = SIDE[name] or "L"
+	local home = if side == "R" then tilesRowR elseif side == "S" then tilesRowS else tilesRow
+	local ib = Kit.IconButton(home, { name = "Tile_" .. name, icon = opts.icon or SLOT_ICON[name] or name, fill = slotColour(fillName), text = text, quiet = HUDC.QUIET ~= false })
+	ib.holder.LayoutOrder = if side == "R" then RIGHT_ORDER[name] or 9 else math.floor(order * 10 + 0.5)
 	ib.label:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		task.defer(Hud.sizeTiles)
 	end)
@@ -466,6 +547,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 		t.wanted = v
 		ib.holder.Visible = v and not Hud.fightShowing()
 		Hud.linkPad()
+		place() -- the right column re-centres when a slot appears or goes
 	end
 	function t.setProgress(f: number?)
 		ib.barBack.Visible = f ~= nil
@@ -486,7 +568,10 @@ end
 -- UI look pass: the cell widens to the widest label (the text floor makes a 14 px label 20 design px on the 640x300 phone, so
 -- UPGRADES no longer fits 84), never narrower than iconBtnCellW.
 function Hud.sizeTiles()
-	local px = math.min(64, math.max(U.iconBtnPx, Kit.minDesign(U.touchMin)))
+	-- M6 UI-0: a column of slots must fit beside the jump button, so the face is the 44 px touch floor (not the old 52)
+	-- M6-G1: 44 DESIGN px (scaled like everything else), or more where 44 screen px needs it; without the max a desktop (scale > 1)
+	-- drew the faces 44 SCREEN px (21 design px at 1920 x 1080, half the M5 size: ScreensW5 W2)
+	local px = math.min(64, math.max(U.touchMin, Kit.minDesign(U.touchMin)))
 	local s = Kit.scale()
 	local cell = U.iconBtnCellW
 	for _, t in pairs(tiles) do
@@ -495,43 +580,73 @@ function Hud.sizeTiles()
 			cell = math.max(cell, math.ceil(bx / s) + 4)
 		end
 	end
-	if tilesGrid then
-		tilesGrid.CellSize = UDim2.fromOffset(cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
+	if not (tilesGrid and gridR and gridS) then
+		return
+	end
+	for _, g in ipairs({ tilesGrid, gridR, gridS }) do
+		g.CellSize = UDim2.fromOffset(cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
 	end
 	for _, t in pairs(tiles) do
 		t.setSize(px, cell)
 	end
 	Hud.linkPad()
+	place()
 end
 
 local padExtra: (() -> GuiObject?)? = nil
 
--- M3-38 gamepad order: the slots form one grid, row by row in LayoutOrder, hudSlotCols to a row. D-pad left/right walk the row (and wrap
--- to the next/previous row's end), up/down step a row. Re-linked whenever the slots change size or visibility.
+-- M3-38 gamepad order, M6 UI-0: two columns. D-pad up/down walk a column in LayoutOrder; left/right cross to the other column at the same
+-- height (the last slot when that column is shorter). The Sell slot (left of the right column) is the right column's first stop.
+-- Re-linked whenever the slots change size or visibility.
 function Hud.linkPad()
-	local list = {}
-	for _, t in pairs(tiles) do
+	local colL, colR, colS = {}, {}, {}
+	for name, t in pairs(tiles) do
 		if t.holder and t.holder.Parent and t.holder.Visible and t.button and t.button.face then
-			table.insert(list, t)
+			local side = SIDE[name] or "L"
+			table.insert(if side == "R" then colR elseif side == "S" then colS else colL, t)
 		end
 	end
-	table.sort(list, function(a, b)
-		if a.holder.LayoutOrder ~= b.holder.LayoutOrder then
-			return a.holder.LayoutOrder < b.holder.LayoutOrder
-		end
-		return a.holder.Name < b.holder.Name
-	end)
-	local cols = math.max(1, U.hudSlotCols or 3)
-	for i, t in ipairs(list) do
+	local function sort(list)
+		table.sort(list, function(a, b)
+			if a.holder.LayoutOrder ~= b.holder.LayoutOrder then
+				return a.holder.LayoutOrder < b.holder.LayoutOrder
+			end
+			return a.holder.Name < b.holder.Name
+		end)
+	end
+	sort(colL)
+	sort(colR)
+	local function face(list, j: number): GuiObject?
+		local o = list[math.clamp(j, 1, math.max(1, #list))]
+		return o and o.button.face or nil
+	end
+	for i, t in ipairs(colL) do
 		local f = t.button.face
-		local function at(j: number): GuiObject?
-			local o = list[j]
-			return o and o.button.face or nil
-		end
-		f.NextSelectionLeft = at(i - 1)
-		f.NextSelectionRight = at(i + 1)
-		f.NextSelectionUp = at(i - cols)
-		f.NextSelectionDown = at(i + cols)
+		f.NextSelectionUp = if i > 1 then colL[i - 1].button.face else nil
+		f.NextSelectionDown = colL[i + 1] and colL[i + 1].button.face or nil
+		f.NextSelectionLeft = nil
+		f.NextSelectionRight = if #colS > 0 and i == 1 then colS[1].button.face else face(colR, i)
+	end
+	for i, t in ipairs(colR) do
+		local f = t.button.face
+		f.NextSelectionUp = if i > 1 then colR[i - 1].button.face else nil
+		f.NextSelectionDown = colR[i + 1] and colR[i + 1].button.face or nil
+		f.NextSelectionRight = nil
+		f.NextSelectionLeft = if #colS > 0 and i == 1 then colS[1].button.face else face(colL, i)
+	end
+	for _, t in ipairs(colS) do
+		local f = t.button.face
+		f.NextSelectionRight = face(colR, 1)
+		f.NextSelectionLeft = face(colL, 1)
+		f.NextSelectionDown = colR[2] and colR[2].button.face or nil
+		f.NextSelectionUp = nil
+	end
+	local list = {}
+	for _, t in ipairs(colL) do
+		table.insert(list, t)
+	end
+	for _, t in ipairs(colR) do
+		table.insert(list, t)
 	end
 	-- M4-05 (event banner): the banner button sits above the slot grid; d-pad up from the first row reaches it, down from it
 	-- returns to the first slot. EventBanner registers the getter with Hud.setPadExtra (nil while no banner shows).
@@ -543,9 +658,12 @@ function Hud.linkPad()
 		end
 	end
 	if extra and #list > 0 then
-		extra.NextSelectionDown = list[1].button.face
-		for i = 1, math.min(cols, #list) do
-			list[i].button.face.NextSelectionUp = extra
+		extra.NextSelectionDown = (colL[1] or colR[1]).button.face
+		if colL[1] then
+			colL[1].button.face.NextSelectionUp = extra
+		end
+		if colR[1] then
+			colR[1].button.face.NextSelectionUp = extra
 		end
 	end
 end
@@ -698,20 +816,64 @@ function Hud.build(playerGui: Instance, override)
 		return ok and m or nil
 	end)()
 	-- the tile row and the screen layer (above everything the HUD draws)
-	tilesRow = Instance.new("Frame")
-	tilesRow.Name = "Tiles"
-	tilesRow.BackgroundTransparency = 1
-	tilesRow.AutomaticSize = Enum.AutomaticSize.XY
-	tilesRow.Size = UDim2.new()
-	local tl = Instance.new("UIGridLayout")
-	tl.FillDirection = Enum.FillDirection.Horizontal
-	tl.FillDirectionMaxCells = U.hudSlotCols
-	tl.SortOrder = Enum.SortOrder.LayoutOrder
-	tl.CellPadding = UDim2.fromOffset(2, 2)
-	tl.CellSize = UDim2.fromOffset(U.iconBtnCellW, U.iconBtnPx + U.lipPx + U.iconBtnLabelH + 8)
-	tl.Parent = tilesRow
-	tilesGrid = tl
-	tilesRow.Parent = root
+	local function column(name: string, anchor: Vector2, corner: Enum.StartCorner)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundTransparency = 1
+		f.AutomaticSize = Enum.AutomaticSize.XY
+		f.Size = UDim2.new()
+		f.AnchorPoint = anchor
+		local g = Instance.new("UIGridLayout")
+		g.FillDirection = Enum.FillDirection.Vertical -- M6 UI-0: up and down, not rows
+		g.FillDirectionMaxCells = 3
+		g.StartCorner = corner
+		g.SortOrder = Enum.SortOrder.LayoutOrder
+		g.CellPadding = UDim2.fromOffset(COL_PAD, COL_PAD)
+		g.CellSize = UDim2.fromOffset(U.iconBtnCellW, U.iconBtnPx + U.lipPx + U.iconBtnLabelH + 8)
+		g.Parent = f
+		f.Parent = root
+		return f, g
+	end
+	-- save-fix A2 part 2: the persistent chip (a clean text well in the warning orange; ink text) while the profile is not saving
+	saveChip = Kit.Plate(root, { name = "SaveChip", fill = C.alarmOrange, size = UDim2.fromOffset(0, SC_CHIP.H), outline = U.wellOutlinePx, textWell = true })
+	saveChip.AutomaticSize = Enum.AutomaticSize.X
+	saveChip.Visible = notSaving
+	saveChip.ZIndex = 6
+	local scl = Kit.Text(saveChip, { name = "Text", text = (N.ui.notices and N.ui.notices.savingChip) or "", size = TY.small, color = C.ink, plain = true })
+	scl.AutomaticSize = Enum.AutomaticSize.X
+	scl.Size = UDim2.fromOffset(0, SC_CHIP.H)
+	scl.ZIndex = 7
+	local scp = Instance.new("UIPadding")
+	scp.PaddingLeft, scp.PaddingRight = UDim.new(0, SC_CHIP.PAD_X), UDim.new(0, SC_CHIP.PAD_X)
+	scp.Parent = scl
+	saveChip:SetAttribute("LabelOccluder", true)
+	saveChip:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	if saveConn then
+		saveConn:Disconnect()
+	end
+	Hud._onProfile = function(p) -- also called by checks/ScreensM6 with { saving = false | true }
+		if typeof(p) == "table" and typeof(p.saving) == "boolean" then
+			notSaving = p.saving == false
+			if saveChip then
+				place()
+			end
+		end
+	end
+	-- M6-G1: never block or throw the HUD build on the remote (Net.get waits 10 s, then errors where Remotes do not exist: every edit-mode
+	-- screen check failed "the check ran to the end"); connect from a thread, only while this build is still the live one
+	saveGen += 1
+	local gen = saveGen
+	if RunService:IsRunning() then
+		task.spawn(function()
+			local okN, r = pcall(Net.get, "Profile", "Changed")
+			if okN and r and gen == saveGen then
+				saveConn = r.OnClientEvent:Connect(Hud._onProfile)
+			end
+		end)
+	end
+	tilesRow, tilesGrid = column("Tiles", Vector2.zero, Enum.StartCorner.TopLeft)
+	tilesRowR, gridR = column("TilesR", Vector2.new(1, 0), Enum.StartCorner.TopRight)
+	tilesRowS, gridS = column("TilesS", Vector2.new(1, 0), Enum.StartCorner.TopRight)
 	eventSlot = Instance.new("Frame")
 	eventSlot.Name = "EventSlot"
 	eventSlot.BackgroundTransparency = 1
@@ -736,7 +898,10 @@ function Hud.build(playerGui: Instance, override)
 	Kit.warmPools()
 	local fo = FightOverlay.parts()
 	if fo and fo.plate then
-		fightConn = fo.plate:GetPropertyChangedSignal("Visible"):Connect(refreshTiles)
+		fightConn = fo.plate:GetPropertyChangedSignal("Visible"):Connect(function()
+			refreshTiles()
+			place()
+		end)
 	end
 	-- the slots the later screens open from (Upgrades, Pets): built here, so the stack never changes shape when a screen lands
 	Hud.tile("upgrades", N.ui.tiles.upgrades, 1.3, function()
@@ -761,6 +926,7 @@ function Hud.build(playerGui: Instance, override)
 	if ci then
 		sizeConn = ci:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- counters grow with the numbers
 	end
+	tilesRowR:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- the Sell column sits beside the right column's real width
 	insetConn = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	place()
 	return gui
@@ -824,6 +990,13 @@ function Hud.destroy()
 		end
 	end
 	modalStack, tiles, layer, tilesRow, eventSlot, tilesGrid = {}, {}, nil, nil, nil, nil
+	tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
+	saveChip = nil
+	saveGen += 1 -- M6-G1: a connect still in flight for the torn-down build is dropped
+	if saveConn then
+		saveConn:Disconnect()
+		saveConn = nil
+	end
 	topLayer = nil
 	Kit.setTopLayer(nil)
 	if conn then

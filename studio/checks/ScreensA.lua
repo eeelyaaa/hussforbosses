@@ -19,6 +19,7 @@ local Settings = require(Ui.Settings)
 local Toasts = require(Ui.Toasts)
 local Skin = require(game:GetService("ReplicatedStorage").Shared.Skin)
 local U, C, N = Skin.Tokens.ui, Skin.Tokens.colors, Skin.Names
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config) -- M6 N12: Base.SELL_CONFIRM_S / SELL_HOLD_S
 
 local VPS = {
 	{ name = "phone 874x402", key = "phone", vp = Vector2.new(874, 402), mouse = false },
@@ -221,6 +222,53 @@ else
 				check(t2:find("LEVEL 4") and t2:find("UPGRADE  %$66"), tag .. ": Boss.Result level 4 and next cost 66 shown")
 				BossPanel.onBaseState({ plotId = 1, ownerUserId = 4242, spots = {} }); task.wait()
 				check(not BossPanel.isOpen(), tag .. ": panel closes when its boss leaves the spot")
+				-- M6 N12 (the manager: "is there no way to sell a boss?"): SELL $X on the placed boss's panel; the game designer's confirm rule
+				-- (requirements/m6-design.md section 4): an ordinary boss sells on the second tap ("SELL FOR $X?", 3 s), a precious one (bought,
+				-- Titan, level 5+, top earner, last boss: info.precious) only by holding the card's button. The sends are caught (edit mode).
+				local Confirm = require(Ui.Confirm)
+				local sent = {}
+				local NetM = require(game:GetService("ReplicatedStorage").Shared.Net)
+				local realGet = NetM.get
+				NetM.get = function(fam, name)
+					if fam == "Base" and name == "Sell" then
+						return { FireServer = function(_, payload) table.insert(sent, payload) end }
+					end
+					return realGet(fam, name)
+				end
+				local function press(btn) for _, fn in ipairs(btn.callbacks) do fn() end task.wait() end
+				local function sellFrame() local m = Hud.layer():FindFirstChild("Modal_Boss") return m and m:FindFirstChild("Sell", true) end
+				for _, case in ipairs({ { "ordinary", false, nil, false }, { "bought", "spin", nil, true }, { "titan", false, "titan", true }, { "level 5+ / top earner / last boss", false, nil, true } }) do
+					table.clear(sent)
+					Confirm.close()
+					BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 1.5, spot = 2, bought = case[2], variant = case[3], precious = case[4] }); task.wait()
+					local sb = BossPanel._sellButton
+					local sf = sellFrame()
+					check(sb ~= nil and sf ~= nil and allText(sf):find("SELL %$30") ~= nil, tag .. " N12 " .. case[1] .. ": the boss panel shows SELL $30 (20 x $1.50/s)", sf and allText(sf))
+					if sb and not case[4] then
+						press(sb)
+						check(#sent == 0 and not Confirm.isOpen() and allText(sellFrame()):find("SELL FOR %$30%?") ~= nil, tag .. " N12 ordinary: the first tap only asks (SELL FOR $30?), nothing sent", allText(sellFrame()))
+						press(sb); task.wait(0.05)
+						check(#sent == 1 and sent[1].spotIndex == 2 and sent[1].sure == nil and not BossPanel.isOpen(), tag .. " N12 ordinary: the second tap sends Base.Sell { spotIndex = 2 } and closes the panel", #sent)
+						BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 1.5, spot = 2 }); task.wait()
+						press(BossPanel._sellButton)
+						task.wait(Config.Base.SELL_CONFIRM_S + 0.3)
+						check(#sent == 1 and allText(sellFrame()):find("SELL %$30") ~= nil and BossPanel._sellButton.root:GetAttribute("Armed") == false, tag .. " N12 ordinary: the ask times out after 3 s (back to SELL $30, nothing sent)", allText(sellFrame()))
+					elseif sb then
+						press(sb); task.wait(0.05)
+						check(Confirm.isOpen() and Confirm.kind() == "sellPlaced" and #sent == 0, tag .. " N12 " .. case[1] .. ": SELL opens the precious card (nothing sent)", tostring(Confirm.kind()))
+						local t3 = allText(Hud.layer():FindFirstChild("Modal_Confirm") or Hud.layer())
+						local line = (case[1] == "bought" and "bought with Robux") or (case[1] == "titan" and "Titan") or "earns $1.50/s"
+						check(t3:find("earns $1.50/s", 1, true) ~= nil and t3:find(line, 1, true) ~= nil and t3:find("HOLD TO SELL $30", 1, true) ~= nil, tag .. " N12 " .. case[1] .. ": the card says what it earns, the value, and HOLD TO SELL", (t3:gsub("%c", "|")))
+						Confirm._beginHold(); task.wait(0.3); Confirm._endHold(); task.wait(0.1)
+						check(#sent == 0 and Confirm.isOpen(), tag .. " N12 " .. case[1] .. ": a short hold (0.3 s) sells nothing", #sent)
+						Confirm._beginHold(); task.wait(Config.Base.SELL_HOLD_S + 0.3)
+						check(#sent == 1 and sent[1].spotIndex == 2 and sent[1].sure == true and not Confirm.isOpen(), tag .. " N12 " .. case[1] .. ": a full hold (0.8 s) sends { spotIndex = 2, sure = true }", #sent)
+					end
+					task.wait(0.7)
+				end
+				NetM.get = realGet
+				Confirm.close()
+				BossPanel.close()
 			end
 			-- bag panel
 			Counters.setCash(1240)
@@ -340,7 +388,7 @@ else
 				local hudSa = Kit.studAudit(root)
 				check(#hudSa.flat == 0 and hudSa.checked >= 5, tag .. ": HUD: every surface carries the stud tile (" .. hudSa.studded .. " of " .. hudSa.checked .. ")", hudSa.flat[1])
 				for _, nm in ipairs({ "upgrades", "pets" }) do
-					local tl = root.Tiles:FindFirstChild("Tile_" .. nm)
+					local tl = root:FindFirstChild("Tile_" .. nm, true)
 					check(tl ~= nil and tl.Button.Face:FindFirstChild("Studs") ~= nil and tl:FindFirstChild("Label") ~= nil and tl.Label.Text ~= "", tag .. ": slot " .. nm .. " has stud face, icon area and label")
 				end
 				local fired = 0

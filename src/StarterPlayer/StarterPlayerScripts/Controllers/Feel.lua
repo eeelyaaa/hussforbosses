@@ -35,6 +35,10 @@
 --   Feel.setup(o)                      headless build for the check: { camera, guiParent, fxParent, lighting, character,
 --                                      clock, viewport, manual = true }
 --   Feel.counts, Feel.stats, Feel.poolSizes(), Feel.destroy()
+-- M6-FE-1: Feel.play("hit"|"playerHit"|"lastHeart"|"bossImpact") adds the weight fields (weight, tier, rarity, sizeRatio, titan: Shared/Weights)
+--   to info and takes the weight row's feel (Config.Feel.HIT_WEIGHT.ROWS); "bagHit"/"bagHitBig" carry chain, amp, grade, beat, auto, own and
+--   answer with flash, jitter, pendulum swing and dust (own = false: another player's bag, 3D only); "bossSold" answers a sale.
+--   Feel.chain() -> the own bag chain; Feel.bagSwing(body) -> the swing in degrees. Hooks HFB_HitWeight, HFB_BagChain (Shared/Weights).
 -- Test hooks (Studio): FeelShow = '<event>' plays it once on demand (cleared after); FeelOptions = 'shake=on|off,reduced=on|off'.
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -47,8 +51,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Skin = require(Shared:WaitForChild("Skin"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
+local Weights = require(Shared:WaitForChild("Weights"))
 
 local F = Config.Feel
+local HW, BH, BC = F.HIT_WEIGHT, F.BAG_HIT, F.BAG_CHAIN
 local SH, PU, HS, OV, PO, PA, HA = F.SHAKE, F.PUNCH, F.HITSTOP, F.OVERLAY, F.POPS, F.PARTICLES, F.HAPTIC
 
 local Feel = { AUTO_START = true }
@@ -326,7 +332,7 @@ end
 -- ================================================================================================ overlays
 local edge = { color = "hit", alpha = 0, t0 = 0, dur = 0, live = false, lastOnset = -1e9 }
 local beat = { on = false, color = "hit", alpha = 0, period = 1, t0 = 0 }
-local desat = { t0 = 0, live = false }
+local desat = { t0 = 0, live = false, peak = F.OVERLAY.DESAT }
 
 local function stepGradient(rotation: number): UIGradient
 	local g = Instance.new("UIGradient")
@@ -485,7 +491,7 @@ local function stepOverlays(t: number)
 			else
 				local k = math.sin(math.pi * age / OV.DESAT_S)
 				S.cc.Enabled = true
-				S.cc.Saturation = OV.DESAT * k
+				S.cc.Saturation = desat.peak * k
 			end
 		end
 	end
@@ -859,7 +865,6 @@ local function stepHaptics(t: number)
 end
 
 -- ================================================================================================ bag recoil, gloves, bar
-local bag = { body = nil, live = false, t0 = 0, baseCF = CFrame.identity, baseSize = Vector3.one, written = nil, n = 1, axis = Vector3.xAxis }
 local function myRoot(): BasePart?
 	local char = S and S.character
 	if char == nil then
@@ -869,21 +874,18 @@ local function myRoot(): BasePart?
 	return char and char:FindFirstChild("HumanoidRootPart")
 end
 
-local function findBag(): BasePart?
-	if S.bagOverride then
-		return S.bagOverride
-	end
-	local root = myRoot()
+-- the nearest bag body within `radius` of a world position (no plots streamed in = none)
+local function findBagNear(pos: Vector3, radius: number): BasePart?
 	local plots = workspace:FindFirstChild("Plots") -- stream-ok: no plots streamed in = no recoil
-	if not (root and plots) then
+	if not plots then
 		return nil
 	end
-	local best, bestD = nil, F.BAG.FIND_RADIUS
+	local best, bestD = nil, radius
 	for _, plot in ipairs(plots:GetChildren()) do
 		local b = plot:FindFirstChild("Bag")
 		local body = b and b:FindFirstChild("Body")
 		if body and body:IsA("BasePart") then
-			local d = (body.Position - root.Position).Magnitude
+			local d = (body.Position - pos).Magnitude
 			if d < bestD then
 				best, bestD = body, d
 			end
@@ -892,57 +894,222 @@ local function findBag(): BasePart?
 	return best
 end
 
-local function bagHit(n: number): boolean
-	local body = findBag()
-	if not body then
-		return false
-	end
-	if not (bag.live and bag.body == body and bag.written and same(body.CFrame, bag.written)) then
-		if bag.live and bag.body and bag.body ~= body and bag.written and same(bag.body.CFrame, bag.written) then
-			bag.body.CFrame, bag.body.Size = bag.baseCF, bag.baseSize
-		end
-		bag.body, bag.baseCF, bag.baseSize = body, body.CFrame, body.Size
+local function findBag(): BasePart?
+	if S.bagOverride then
+		return S.bagOverride
 	end
 	local root = myRoot()
-	local away = if root then Vector3.new(body.Position.X - root.Position.X, 0, body.Position.Z - root.Position.Z) else Vector3.zero
+	if not root then
+		return nil
+	end
+	return findBagNear(root.Position, F.BAG.FIND_RADIUS)
+end
+
+-- ---- M6-FE-1 (m6-design.md s3): the chain, and every bag's state (own and other players') --------------------------------
+-- chain = { n, last }. +1 per burst that lands; no burst for WINDOW_S -> -1 every DECAY_STEP_S (evaluated when read, no timer);
+-- a miss, leaving the bag, or a fight starting resets it. The chain only changes the cosmetic amp (Weights.bagAmp).
+local ownChain = { n = 0, last = -1e9 }
+local otherChains: { [number]: any } = {}
+local burstInfo: { [number]: any } = {} -- burstId -> { auto, chain }: set at the release, read by the beats, dropped after beat 3
+local autoSeq: { [number]: boolean } = {} -- hold seq -> started by Auto Punch
+local SWING_K = math.log(2) / BH.SWING.HALF_S -- a swing halves in HALF_S (exp(-1.155 t))
+local bags = setmetatable({}, { __mode = "k" }) -- bag body -> state (bagState)
+
+local function chainNow(c, t: number): number
+	if c.n <= 0 then
+		return 0
+	end
+	local idle = t - c.last
+	if idle < BC.WINDOW_S then
+		return c.n
+	end
+	return math.max(0, c.n - (1 + math.floor((idle - BC.WINDOW_S) / BC.DECAY_STEP_S)))
+end
+
+local function chainLand(c, t: number): number
+	c.n = math.min(BC.CAP, chainNow(c, t) + 1)
+	c.last = t
+	return c.n
+end
+
+local function gradeKey(g: any): string
+	return if g == "three" then "perfect" elseif g == "two" then "near" else "tap"
+end
+
+local function clearLive(st)
+	st.recLive, st.swLive, st.shLive, st.flLive, st.live = false, false, false, false, false
+end
+
+local function restoreBag(st)
+	local body = st.body
+	if st.written and body and body.Parent and same(body.CFrame, st.written) then
+		body.CFrame, body.Size = st.baseCF, st.baseSize
+	end
+	st.written = nil
+	if st.hl then
+		st.hl.Enabled, st.hl.FillTransparency = false, 1
+	end
+	clearLive(st)
+end
+
+local function bagState(body: BasePart)
+	local st = bags[body]
+	if st == nil then
+		st = { body = body, baseCF = body.CFrame, baseSize = body.Size, written = nil, axis = Vector3.xAxis, away = Vector3.zAxis, recN = 1, recT0 = 0, swA = 0, swT0 = 0, shAmp = 0, shT0 = 0, flA = 0, flT0 = 0, hl = nil, other = false }
+		clearLive(st)
+		bags[body] = st
+		return st
+	end
+	if st.live and st.written and same(body.CFrame, st.written) then
+		return st -- still our write: the base stays the base
+	end
+	clearLive(st) -- someone else moved it (a new tier look): theirs is the base now
+	st.written = nil
+	st.baseCF, st.baseSize = body.CFrame, body.Size
+	return st
+end
+
+local function swingAngle(st, ft: number): number
+	if not st.swLive then
+		return 0
+	end
+	local age = ft - st.swT0
+	return st.swA * math.exp(-SWING_K * age) * math.cos(2 * math.pi * age / BH.SWING.PERIOD_S)
+end
+
+local function highlight(st)
+	local h = st.hl
+	if h == nil or h.Parent == nil then
+		h = Instance.new("Highlight")
+		h.Name = "HFB_FeelBagFlash"
+		h.Adornee = st.body
+		h.FillColor = fx("white")
+		h.OutlineTransparency = 1
+		h.FillTransparency = 1
+		h.Enabled = false
+		h.Parent = S.fxParent
+		st.hl = h
+	end
+	return h
+end
+
+-- info: { n | beat, own = false for another player's bag (then body, from), grade, chain, auto } -> did a bag answer
+local function bagHit(info): boolean
+	local own = info.own ~= false
+	local body = if own then findBag() else info.body
+	if not (body and body.Parent) then
+		return false
+	end
+	local st = bagState(body)
+	st.other = not own
+	local rp = if own then (myRoot() and myRoot().Position) else info.from
+	local away = if rp then Vector3.new(body.Position.X - rp.X, 0, body.Position.Z - rp.Z) else Vector3.zero
 	away = if away.Magnitude > 0.01 then away.Unit else Vector3.new(0, 0, -1)
-	bag.axis = Vector3.yAxis:Cross(away) -- tilt away from the avatar
-	bag.live, bag.t0, bag.n = true, shake.ft, math.clamp(n, 1, 3)
-	local dust = F.BAG.DUST[bag.n] or 2
-	emit("dust", body.Position + Vector3.new(0, -bag.baseSize.Y * 0.2, 0) - away * (bag.baseSize.X * 0.5), dust, fx("dust"))
+	st.axis, st.away = Vector3.yAxis:Cross(away), away -- tilt and swing away from the puncher
+	local n = math.clamp(info.beat or info.n or 1, 1, 3)
+	st.recLive, st.recT0, st.recN = true, shake.ft, n
+	local bb = if info.grade then Weights.bagBeat(info.grade, n, info.chain or 1, info.auto) else nil
+	local dust = F.BAG.DUST[n] or 2
+	if bb then
+		dust = math.min(dust + bb.dust, BH.CAPS.dustPerBeat)
+	end
+	local puff = body.Position + Vector3.new(0, -st.baseSize.Y * 0.2, 0) - away * (st.baseSize.X * 0.5)
+	emit("dust", puff, dust, fx("dust"))
+	if bb then
+		local reduced = opts.reducedMotion
+		if bb.cubes > 0 and not reduced then
+			emit("cubes", puff, bb.cubes, fx("dust"), fx("white"))
+		end
+		highlight(st)
+		st.flLive, st.flT0 = true, shake.ft
+		st.flA = if reduced then bb.flash * OV.REDUCED_ALPHA_MULT else bb.flash
+		if not reduced then -- Reduced motion: no jitter, no swing (the flash is softened, the recoil stays as M3 had it)
+			st.shLive, st.shAmp, st.shT0 = true, bb.shake, shake.ft
+			local a = math.clamp(swingAngle(st, shake.ft) + bb.swing, -BH.SWING.MAX_DEG, BH.SWING.MAX_DEG)
+			st.swLive, st.swA, st.swT0 = true, a, shake.ft
+		end
+	end
+	st.live = true
 	return true
 end
 
-local function stepBag(ft: number)
-	if not bag.live then
-		return
-	end
-	local body = bag.body
+local function stepOneBag(st, ft: number)
+	local body = st.body
 	if not (body and body.Parent) then
-		bag.live = false
+		clearLive(st)
+		st.written = nil
 		return
 	end
-	if bag.written and not same(body.CFrame, bag.written) then
-		bag.live = false -- someone else moved it (a new tier look): leave theirs
-		bag.written = nil
+	if st.written and not same(body.CFrame, st.written) then
+		clearLive(st) -- someone else moved it: leave theirs
+		st.written = nil
+		if st.hl then
+			st.hl.Enabled = false
+		end
 		return
 	end
-	local age = ft - bag.t0
-	local dur = F.BAG.RECOIL_S
-	if age >= dur then
-		body.CFrame, body.Size = bag.baseCF, bag.baseSize
-		bag.live, bag.written = false, nil
-		return
+	local base, bsize = st.baseCF, st.baseSize
+	local cf, size = base, bsize
+	if st.recLive then
+		local age, dur = ft - st.recT0, F.BAG.RECOIL_S
+		if age >= dur then
+			st.recLive = false
+		else
+			local k = if age < dur * 0.3 then age / (dur * 0.3) else 1 - (age - dur * 0.3) / (dur * 0.7)
+			local tilt = math.rad(F.BAG.TILT_DEG[st.recN] * k)
+			local sq = 1 - (1 - F.BAG.SQUASH[st.recN]) * k
+			size = Vector3.new(bsize.X * (2 - sq), bsize.Y * sq, bsize.Z * (2 - sq))
+			local foot = base.Position - base.UpVector * (bsize.Y / 2)
+			cf = CFrame.new(foot) * CFrame.fromAxisAngle(st.axis, tilt) * CFrame.new(-foot) * base * CFrame.new(0, -(bsize.Y - size.Y) / 2, 0)
+		end
 	end
-	local k = if age < dur * 0.3 then age / (dur * 0.3) else 1 - (age - dur * 0.3) / (dur * 0.7)
-	local tilt = math.rad(F.BAG.TILT_DEG[bag.n] * k)
-	local sq = 1 - (1 - F.BAG.SQUASH[bag.n]) * k
-	local size = Vector3.new(bag.baseSize.X * (2 - sq), bag.baseSize.Y * sq, bag.baseSize.Z * (2 - sq))
-	local foot = bag.baseCF.Position - bag.baseCF.UpVector * (bag.baseSize.Y / 2)
-	local cf = CFrame.new(foot) * CFrame.fromAxisAngle(bag.axis, tilt) * CFrame.new(-foot) * bag.baseCF * CFrame.new(0, -(bag.baseSize.Y - size.Y) / 2, 0)
-	body.Size = size
-	body.CFrame = cf
-	bag.written = body.CFrame
+	if st.swLive then
+		local age = ft - st.swT0
+		if math.abs(st.swA) * math.exp(-SWING_K * age) < 0.05 then
+			st.swLive = false
+		else
+			local hinge = base.Position + base.UpVector * (bsize.Y / 2) -- the gallows: the top of the body
+			cf = CFrame.new(hinge) * CFrame.fromAxisAngle(st.axis, math.rad(swingAngle(st, ft))) * CFrame.new(-hinge) * cf
+		end
+	end
+	if st.shLive then
+		local age = ft - st.shT0
+		if age >= BH.SHAKE_S then
+			st.shLive = false
+		else
+			cf = cf + st.away * (st.shAmp * (1 - age / BH.SHAKE_S) * math.sin(2 * math.pi * BH.SHAKE_HZ * age))
+		end
+	end
+	if st.flLive then
+		local h = st.hl
+		local age = ft - st.flT0
+		if age >= BH.FLASH_S or h == nil then
+			st.flLive = false
+			if h then
+				h.Enabled, h.FillTransparency = false, 1
+			end
+		else
+			local k = if age < BH.FLASH_IN_S then age / BH.FLASH_IN_S else 1 - (age - BH.FLASH_IN_S) / (BH.FLASH_S - BH.FLASH_IN_S)
+			h.Enabled, h.FillTransparency = true, 1 - st.flA * k
+		end
+	end
+	if st.recLive or st.swLive or st.shLive then
+		body.Size = size
+		body.CFrame = cf
+		st.written = body.CFrame
+	elseif st.written then
+		body.CFrame, body.Size = base, bsize -- exactly the base, no residue
+		st.written = nil
+	end
+	st.live = st.recLive or st.swLive or st.shLive or st.flLive
+end
+
+local function stepBag(ft: number)
+	for _, st in pairs(bags) do
+		if st.live then
+			stepOneBag(st, ft)
+		end
+	end
 end
 
 local gloves = setmetatable({}, { __mode = "k" }) -- part -> { base: Vector3, t0, peak, live }
@@ -1059,15 +1226,21 @@ function Feel._setLastPress(obj: GuiObject?)
 end
 
 -- ================================================================================================ events
-local function particlesFor(row, info): boolean
+local function particlesFor(row, info, feetDrop: number?): boolean
 	local at = info.at
 	if not at then
 		local r = myRoot()
 		at = r and r.Position
+		if at and feetDrop then
+			at -= Vector3.new(0, feetDrop, 0) -- ground dust at the feet
+		end
 	end
 	local n = 0
 	if row.dust then
 		n += emit("dust", at, row.dust, fx("dust"))
+	end
+	if row.cubes and not opts.reducedMotion then
+		n += emit("cubes", at, row.cubes, fx("dust"), fx("white")) -- debris: cubes
 	end
 	if row.coins then
 		n += emit("cubes", at, row.coins, fx("coin"), fx("white"))
@@ -1080,6 +1253,112 @@ local function particlesFor(row, info): boolean
 	return n > 0
 end
 
+-- ---- M6-FE-1 (m6-design.md s2): the hit weight. Rows are the weight table's, built once per (event, weight) and cached.
+local WEIGHTED = { hit = true, playerHit = true, lastHeart = true, bossImpact = true }
+local OTHERS_BAG_ROW = {} -- another player's bag: the 3D bag only (no camera, haptic, glove or bar)
+local weightRows: { [string]: { [number]: any } } = {}
+local dipPunch = { pos = 0, up = 0, pitch = 0, roll = 0, dur = 0.25 } -- the knee dip (copied into a punch slot, so one table serves)
+
+local function weightedRow(name: string, row, w: number)
+	w = math.clamp(math.floor(w + 0.5), 1, 4)
+	local byW = weightRows[name]
+	if byW == nil then
+		byW = {}
+		weightRows[name] = byW
+	end
+	local r = byW[w]
+	if r then
+		return r
+	end
+	r = table.clone(row)
+	if name == "bossImpact" then
+		local b = Weights.row(w)
+		r.trauma, r.dust, r.cubes = b.trauma * HW.WATCH_TRAUMA_MULT, b.dust, b.cubes -- no hit stop, edge, haptic, kick or slide
+	else
+		-- the last heart is never lighter than a weight-3 hit, and keeps its own pulse and haptic
+		local b = Weights.row(if name == "lastHeart" then math.max(w, 3) else w)
+		r.trauma, r.dir, r.punch, r.hitStop, r.edge = b.trauma, b.dir, b.punch, b.hitStop, b.edge
+		r.desat, r.dust, r.cubes, r.slide, r.dip, r.haptic = b.desat, b.dust, b.cubes, b.slide, b.dip, b.haptic
+		if name == "lastHeart" then
+			local MIN = HW.LAST_HEART_MIN
+			r.trauma = math.max(b.trauma, row.trauma, MIN.trauma)
+			r.dir = math.max(b.dir, row.dir)
+			r.edge = { color = b.edge.color, alpha = math.max(b.edge.alpha, row.edge.alpha, MIN.edgeAlpha), dur = math.max(b.edge.dur, row.edge.dur) }
+			r.haptic = row.haptic
+		end
+	end
+	byW[w] = r
+	return r
+end
+
+-- the weight fields of the info every listener hears (Config.Feel.INFO_M6): Weights.hit of the fight boss; a boss we cannot read falls
+-- back to a Common (HFB_HitWeight still forces it)
+local function addWeight(info, boss: Model?)
+	local h = nil
+	if boss and boss.Parent then
+		h = Weights.hit(boss:GetAttribute("CreatureId"), boss:GetAttribute("Variant"))
+	end
+	if h == nil then
+		h = Weights.hit("z1_t1", nil)
+	end
+	if h then
+		info.weight, info.tier, info.rarity, info.sizeRatio, info.titan = h.weight, h.tier, h.rarity, h.sizeRatio, h.titan
+	else
+		info.weight, info.tier, info.rarity, info.sizeRatio, info.titan = 1, 1, "common", 0.8, false
+	end
+end
+
+-- knock-back: the avatar slides away from the boss, SLIDE_S, never past the fight's start gap + SLIDE_MAX_EXTRA. Client-only; the
+-- server reads none of it. Returns true when the root cannot slide (anchored): the caller adds camera dir instead.
+local slide = { live = false, t0 = 0, dir = Vector3.zero, dist = 0, applied = 0, root = nil :: BasePart? }
+local fightGap: number? = nil -- the gap to the fight boss at the first blow of a fight (nothing has slid yet)
+local function beginSlide(amount: number, from: Vector3?): boolean
+	local root = myRoot()
+	if not root then
+		return false
+	end
+	if root.Anchored then
+		return true
+	end
+	if not from then
+		return false
+	end
+	local away = Vector3.new(root.Position.X - from.X, 0, root.Position.Z - from.Z)
+	local gap = away.Magnitude
+	if gap < 0.01 then
+		return false
+	end
+	if fightGap == nil then
+		fightGap = gap
+	end
+	local dist = math.clamp(math.min(amount, (fightGap :: number) + HW.SLIDE_MAX_EXTRA - gap), 0, HW.SLIDE_MAX_EXTRA)
+	if dist <= 0.01 then
+		return false
+	end
+	slide.live, slide.t0, slide.dir, slide.dist, slide.applied, slide.root = true, shake.ft, away.Unit, dist, 0, root
+	return false
+end
+
+local function stepSlide(ft: number)
+	if not slide.live then
+		return
+	end
+	local root = slide.root
+	if not (root and root.Parent) or root.Anchored then
+		slide.live = false
+		return
+	end
+	local p = math.clamp((ft - slide.t0) / HW.SLIDE_S, 0, 1)
+	local cum = slide.dist * (1 - (1 - p) * (1 - p)) -- eases out
+	if cum ~= slide.applied then
+		root.CFrame = root.CFrame + slide.dir * (cum - slide.applied)
+		slide.applied = cum
+	end
+	if p >= 1 then
+		slide.live = false
+	end
+end
+
 function Feel.play(name: string, info: any?)
 	local row = F.EVENTS[name]
 	assert(row, "Feel.play: unknown event " .. tostring(name))
@@ -1088,21 +1367,47 @@ function Feel.play(name: string, info: any?)
 	if not S then
 		return fired
 	end
+	if WEIGHTED[name] then
+		if info.weight == nil then
+			addWeight(info, info.boss)
+		end
+		row = weightedRow(name, row, info.weight)
+	elseif (name == "bagHit" or name == "bagHitBig") and info.own == false then
+		row = OTHERS_BAG_ROW
+	end
 	Feel.counts[name] = (Feel.counts[name] or 0) + 1
 	local motion = cameraMotion()
-	if row.trauma and motion then
-		addTrauma(row.trauma)
+	local trauma = row.trauma
+	if name == "bagHitBig" and info.trauma then
+		trauma = info.trauma -- Weights.bagBeat's (the chain's amp applied and capped)
+	end
+	if trauma and motion then
+		addTrauma(trauma)
 		fired.trauma = true
 	end
+	local lockedRoot = false
+	if row.slide and row.slide > 0 and not opts.reducedMotion then
+		lockedRoot = beginSlide(row.slide, info.from)
+		fired.slide = not lockedRoot and slide.live
+	end
 	if row.dir and motion then
-		addKick(row.dir, info.from)
+		local d = row.dir
+		if lockedRoot then
+			d = math.min(SH.MAX_DIR, d + HW.SLIDE_LOCKED_DIR * (math.clamp(info.weight or 1, 1, 4) - 1)) -- the slide becomes extra kick
+		end
+		addKick(d, info.from)
 		fired.dir = true
 	end
 	if row.punch and motion then
 		addPunch(row.punch)
 		fired.punch = true
 	end
-	if row.hitStop then
+	if row.dip and row.dip > 0 and motion then
+		dipPunch.up = -row.dip
+		addPunch(dipPunch)
+		fired.dip = true
+	end
+	if row.hitStop and row.hitStop > 0 then
 		fired.hitStop = Feel.hitStop(row.hitStop)
 	end
 	if row.slowmo then
@@ -1116,14 +1421,15 @@ function Feel.play(name: string, info: any?)
 		fired.pulse = true
 	end
 	if row.desat and not opts.reducedMotion and S.cc then
+		desat.peak = if typeof(row.desat) == "number" then row.desat else OV.DESAT
 		desat.t0, desat.live = now(), true
 		fired.desat = true
 	end
 	if row.haptic then
 		fired.haptic = haptic(row.haptic)
 	end
-	if row.dust or row.coins or row.confetti then
-		fired.particles = particlesFor(row, info)
+	if row.dust or row.coins or row.confetti or row.cubes then
+		fired.particles = particlesFor(row, info, if WEIGHTED[name] and name ~= "bossImpact" then 2.8 else nil)
 	end
 	if row.bar then
 		fired.bar = flashBar()
@@ -1138,7 +1444,7 @@ function Feel.play(name: string, info: any?)
 		fired.button = shakeLastButton()
 	end
 	if name == "bagHit" or name == "bagHitBig" then
-		fired.bag = bagHit(info.n or 1)
+		fired.bag = bagHit(info)
 	end
 	local heard = row.alias or name -- M5-F-4: the row `hit` is heard as playerHit, `windupStart` as bossWindup
 	for _, fn in ipairs(listeners) do
@@ -1190,11 +1496,31 @@ function Feel.options()
 	return { shake = opts.shake, reducedMotion = opts.reducedMotion }
 end
 
+-- check seams: land one burst on the own chain / end the chain (the real path is BurstClock.onBeat / Hold in wire())
+function Feel._chainLand(): number
+	return chainLand(ownChain, now())
+end
+
+function Feel._chainReset()
+	ownChain.n = 0
+end
+
+-- the own bag chain now (the decay applied), and a bag body's swing in degrees (0 at rest): for the checks and the real-play probe
+function Feel.chain(): number
+	return chainNow(ownChain, now())
+end
+
+function Feel.bagSwing(body: BasePart): number
+	local st = bags[body]
+	return if st then swingAngle(st, shake.ft) else 0
+end
+
 function Feel.cameraOffset(): CFrame
 	return currentOffset
 end
 
 -- ================================================================================================ the frame
+local chainPoll = 0
 function Feel.step(dt: number)
 	if not S then
 		return
@@ -1212,6 +1538,14 @@ function Feel.step(dt: number)
 	stepShards(shake.ft)
 	stepCard(shake.ft)
 	stepBag(shake.ft)
+	stepSlide(shake.ft)
+	chainPoll += dt
+	if chainPoll >= 0.25 then
+		chainPoll = 0
+		if ownChain.n > 0 and not findBag() then
+			ownChain.n = 0 -- left the bag: the chain ends
+		end
+	end
 	stepGloves(shake.ft)
 	stepBar(shake.ft)
 	stepHaptics(t)
@@ -1339,10 +1673,15 @@ function Feel.destroy()
 	end
 	lastWritten, lastOffset, lastBase, currentOffset = nil, nil, nil, CFrame.identity
 	releaseTracks()
-	if bag.live and bag.body and bag.written and same(bag.body.CFrame, bag.written) then
-		bag.body.CFrame, bag.body.Size = bag.baseCF, bag.baseSize
+	for body, st in pairs(bags) do
+		restoreBag(st)
+		bags[body] = nil
 	end
-	bag.live, bag.written, bag.body = false, nil, nil
+	ownChain.n, ownChain.last = 0, -1e9
+	table.clear(otherChains)
+	table.clear(burstInfo)
+	table.clear(autoSeq)
+	slide.live, slide.root, fightGap = false, nil, nil
 	for part, rec in pairs(gloves) do
 		if rec.live and part.Parent then
 			part.Size = rec.base
@@ -1434,6 +1773,64 @@ local function heartLanded(p, boss)
 	end
 end
 
+-- M6-FE-1: a blow of a boss that is not ours, within HIT_WEIGHT.WATCH_STUDS of us (watchers; the weight fields ride the event)
+local function watchImpact(boss: Model)
+	local root, at = myRoot(), bossPos(boss)
+	if not (root and at) or (at - root.Position).Magnitude > HW.WATCH_STUDS then
+		return
+	end
+	Feel.play("bossImpact", { boss = boss, at = at, from = at })
+end
+
+-- M6-FE-1: another player's burst on their bag, seen within BAG_HIT.OTHERS_STUDS (3D only: flash, shake, swing, dust; no camera or haptic)
+local function watchBagBurst(p)
+	if typeof(p) ~= "table" or p.context ~= "bag" or typeof(p.userId) ~= "number" then
+		return
+	end
+	local lp = Players.LocalPlayer
+	if lp and p.userId == lp.UserId then
+		return
+	end
+	local pl = Players:GetPlayerByUserId(p.userId)
+	local theirs = pl and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+	local mine = myRoot()
+	if not (theirs and mine) then
+		return
+	end
+	local body = findBagNear(theirs.Position, F.BAG.FIND_RADIUS)
+	if not body or (body.Position - mine.Position).Magnitude > BH.OTHERS_STUDS then
+		return
+	end
+	local liveOthers = 0
+	for _, st in pairs(bags) do
+		if st.live and st.other then
+			liveOthers += 1
+		end
+	end
+	if liveOthers >= 4 then
+		return -- phone cap: at most four other bags animate at once
+	end
+	local c = otherChains[p.userId]
+	if c == nil then
+		c = { n = 0, last = -1e9 }
+		otherChains[p.userId] = c
+	end
+	local chain = chainLand(c, now())
+	local auto = p.auto == true
+	local grade = gradeKey(p.grade)
+	local from = theirs.Position
+	local mineS = S
+	for n = 1, math.clamp(typeof(p.hussies) == "number" and p.hussies or 3, 1, 3) do
+		task.delay(Config.Punch.BEAT[n] or 0, function()
+			if S ~= mineS or not body.Parent then
+				return
+			end
+			local big = grade == "perfect" and n == 3
+			Feel.play(if big then "bagHitBig" else "bagHit", { n = n, big = big, chain = chain, amp = Weights.bagAmp(chain, auto), grade = grade, beat = n, auto = auto, own = false, body = body, at = body.Position, from = from })
+		end)
+	end
+end
+
 local zoneNow = nil
 local function zoneOf(pos: Vector3): number
 	local Z = Config.Zones
@@ -1457,8 +1854,23 @@ local function wire()
 	local hasHub = ctx.FightEvents ~= nil and type(rawget(ctx.FightEvents, "on")) == "function"
 	if Hold and type(Hold.onEvent) == "function" then
 		table.insert(S.conns, Hold.onEvent(function(kind, d)
-			if kind ~= "released" or typeof(d) ~= "table" then
+			if typeof(d) ~= "table" then
 				return
+			end
+			if kind == "start" and typeof(d.seq) == "number" then
+				autoSeq[d.seq] = d.auto == true -- the chain's Auto Punch cap (its release does not say)
+				autoSeq[d.seq - 8] = nil
+				return
+			end
+			if kind ~= "released" then
+				return
+			end
+			if typeof(d.burstId) == "number" then
+				burstInfo[d.burstId] = { auto = autoSeq[d.seq] == true, chain = nil }
+				burstInfo[d.burstId - 8] = nil
+			end
+			if d.how == "over" then
+				ownChain.n = 0 -- a miss ends the chain
 			end
 			if d.grade == "three" then
 				Feel.play("hussThree", d)
@@ -1478,7 +1890,21 @@ local function wire()
 			end
 			local big = ev.grade == "three" and ev.n == 3
 			if ev.context == "bag" then
-				Feel.play(if big then "bagHitBig" else "bagHit", { n = ev.n, big = big })
+				local bi = burstInfo[ev.burstId]
+				if bi == nil then
+					bi = { auto = false, chain = nil }
+					burstInfo[ev.burstId] = bi
+				end
+				if bi.chain == nil then
+					bi.chain = chainLand(ownChain, now()) -- +1 per burst, on its first beat that makes contact
+				end
+				local chain = Weights.forcedChain() or bi.chain
+				local grade = gradeKey(ev.grade)
+				local bb = Weights.bagBeat(grade, ev.n, chain, bi.auto)
+				if ev.n >= 3 then
+					burstInfo[ev.burstId] = nil
+				end
+				Feel.play(if big then "bagHitBig" else "bagHit", { n = ev.n, big = big, chain = chain, amp = Weights.bagAmp(chain, bi.auto), grade = grade, beat = ev.n, auto = bi.auto, own = true, trauma = bb and bb.trauma })
 			elseif ev.context == "fight" and big then
 				Feel.play("bossHitPerfect", { boss = fightBoss(), at = bossPos(fightBoss()) })
 			end
@@ -1529,13 +1955,21 @@ local function wire()
 			Feel.play("bossDefeated", { boss = boss, at = bossPos(boss), creatureId = p.creatureId })
 		elseif p.state ~= "refused" then
 			Feel.heartbeat(false) -- started, loss, run: no heartbeat carried over
+			ownChain.n = 0 -- a fight starting resets the bag chain (m6-design.md s3.2)
+			fightGap = nil
 		end
 	end)
 	local BM = ctx.BossMoves
 	local sig = BM and rawget(BM, "onMove")
 	if type(sig) == "table" and type(sig.Connect) == "function" then
 		local c = sig:Connect(function(boss, moveName, phase)
-			if boss == nil or boss ~= fightBoss() then
+			if boss == nil then
+				return
+			end
+			if boss ~= fightBoss() then
+				if phase == "impact" and BLOWS[moveName] then
+					watchImpact(boss) -- M6: another player's fight boss lands a blow near us
+				end
 				return
 			end
 			-- M5-F-4: with FightEvents the wind-up is announced by the hub (windupStart below); this old path stays for a build without it
@@ -1593,8 +2027,11 @@ local function wire()
 				end
 			end
 			Feel.play("bossPlaced", { at = at })
+		elseif p.ok and p.action == "sell" then
+			Feel.play("bossSold", { cash = p.amount }) -- audit A6: a sale has a feel (coins, a thud, a buzz); Audio hears it as bossSold
 		end
 	end)
+	netOn("Punch", "Burst", watchBagBurst)
 	netOn("Base", "Collected", function(p)
 		if typeof(p) == "table" and typeof(p.amount) == "number" and p.amount > 0 then
 			Feel.play("incomeCollect", {})
@@ -1696,6 +2133,12 @@ local function preview(name: string)
 	elseif name == "heartbeatOff" then
 		Feel.heartbeat(false)
 		return
+	end
+	if name == "bagHit" or name == "bagHitBig" then
+		local chain = Weights.forcedChain() or math.max(1, chainNow(ownChain, now()))
+		info.grade, info.chain, info.amp, info.beat, info.auto, info.own = "perfect", chain, Weights.bagAmp(chain), 3, false, true
+	elseif name == "bossSold" then
+		info.cash = 100
 	end
 	if F.EVENTS[name] then
 		Feel.play(name, info)

@@ -127,6 +127,7 @@ GATE_DATA = {
 		{ est = 15, id = "Rewards/c", module = "Rewards", arg = { phase = "c" } },
 		{ est = 22, id = "Rewards/d", module = "Rewards", arg = { phase = "d" } },
 		{ est = 4, id = "Rewards/e", module = "Rewards", arg = { phase = "e" } },
+		{ est = 30, fresh = true, id = "Rewards/f", module = "Rewards", arg = { phase = "f" } }, -- M6 G1: the day-7 special (D7-1; needs StarterPlayerScripts.HFB_Day7Probe, Gate installs it)
 		{ est = 15, id = "Tutorial/a", module = "Tutorial", arg = { phase = "a" } },
 		{ est = 20, fresh = true, id = "Tutorial/b", module = "Tutorial", arg = { phase = "b" } },
 		{ est = 30, id = "Tutorial/c", module = "Tutorial", arg = { phase = "c" } },

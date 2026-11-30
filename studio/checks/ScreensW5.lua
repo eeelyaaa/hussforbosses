@@ -120,8 +120,11 @@ local ok, err = pcall(function()
 			check(want ~= nil and want ~= 0 and icon.Image == Skin.assetUrl(want), tag .. ": W2 the Pets icon is Icons.pets, not pet_cash", icon.Image)
 			check(icon.Image ~= Skin.assetUrl(Skin.Icons.pet_cash), tag .. ": W2 the Pets icon is not the pale pet_cash portrait")
 			local ratio = icon.AbsoluteSize.X / math.max(face.AbsoluteSize.X, 1)
-			check(math.abs(icon.AbsoluteSize.X / Kit.scale() - 40) < 1.5, tag .. ": W2 the icon is 40 design px", icon.AbsoluteSize.X / Kit.scale())
-			check(ratio >= 0.6 and ratio <= 0.85, tag .. ": W2 the icon fills about 77% of the face (60..85%)", ratio)
+			-- M6-G1 (changed rows, M6 UI-0): the slot face is the 44 px touch floor (was 52) and its icon at most face - 6 (38 design px, 86%)
+			local faceD = face.AbsoluteSize.X / Kit.scale()
+			local wantIcon = math.min(40, faceD - 6)
+			check(math.abs(icon.AbsoluteSize.X / Kit.scale() - wantIcon) < 1.5 and faceD >= 43.5, tag .. ": W2 the icon is min(40, face - 6) design px on a face of at least 44 design px", ("%.1f on %.1f"):format(icon.AbsoluteSize.X / Kit.scale(), faceD))
+			check(ratio >= 0.6 and ratio <= 0.88, tag .. ": W2 the icon fills 60..88% of the face", ratio)
 			local ip, fp = icon.AbsolutePosition, face.AbsolutePosition
 			check(ip.X >= fp.X - 0.5 and ip.Y >= fp.Y - 0.5 and ip.X + icon.AbsoluteSize.X <= fp.X + face.AbsoluteSize.X + 0.5 and ip.Y + icon.AbsoluteSize.Y <= fp.Y + face.AbsoluteSize.Y + 0.5, tag .. ": W2 the icon sits inside the tile face")
 		end

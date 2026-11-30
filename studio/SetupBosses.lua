@@ -39,14 +39,35 @@ local function check(label, ok, extra)
 	if not ok then fails += 1 end
 end
 
-local skinTex, skinGroups = {}, {}
+local skinTex, skinGroups, skinRows = {}, {}, {}
 do
 	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
 	local ok, M = pcall(function() return require(mod) end)
 	if ok and type(M) == "table" then
-		for id, c in pairs(M.creatures) do skinTex[id] = c.textureId; skinGroups[id] = c.groups end
+		for id, c in pairs(M.creatures) do skinTex[id] = c.textureId; skinGroups[id] = c.groups; skinRows[id] = c end
 	else
 		say("SetupBosses: INFO Skins/brickbrawl/Models not loadable (sync src/ first); using the importer's textures")
+	end
+end
+
+-- M6-CR-S1: every OTHER real row of the skin (standIn == false: batch A, the day-7 special, and later batches once their rows are real) is built the same way:
+-- zone from the id (the special sits on zone 1's pad), body type and height from the row, groups = the row's keys (Body first), `neon` = the row's neon
+-- pieces (a separate `<Group>_Neon` MeshPart from BossScratch.<id>_neon, welded to its group). Data: studio/data/<id>.groups.lua (tools/sync_group_data.py).
+do
+	local known = {}
+	for _, B in ipairs(BOSSES) do known[B.id] = true end
+	local extra = {}
+	for id, row in pairs(skinRows) do
+		if row.standIn == false and not known[id] then table.insert(extra, id) end
+	end
+	table.sort(extra)
+	for _, id in ipairs(extra) do
+		local row = skinRows[id]
+		local groups = {}
+		for g in pairs(row.groups) do if g ~= "Body" then table.insert(groups, g) end end
+		table.sort(groups)
+		table.insert(groups, 1, "Body")
+		table.insert(BOSSES, { id = id, zone = tonumber(id:match("^z(%d+)_")) or 1, bt = row.bodyType, H = row.heightStuds, groups = groups, neon = row.neon })
 	end
 end
 
@@ -83,7 +104,7 @@ local function setup(B)
 	end
 	local src, standIn
 	for _, d in ipairs(scratch:GetChildren()) do
-		if (d:IsA("Model") or d:IsA("Folder")) and hasAll(d) and d:GetAttribute("StandIn") ~= true and (d.Name:sub(1, #ID) == ID) then src = d break end
+		if (d:IsA("Model") or d:IsA("Folder")) and hasAll(d) and d:GetAttribute("StandIn") ~= true and (d.Name:sub(1, #ID) == ID) and not d.Name:find("_olduser", 1, true) then src = d break end
 	end
 	if not src and ID == "z1_t1" then
 		for _, d in ipairs(scratch:GetChildren()) do
@@ -170,6 +191,52 @@ local function setup(B)
 	end
 	check(tag .. "joints have identity rotation in C0 and C1 (M1-09)", rotOk)
 
+	-- M6-CR-S1: the Neon pieces. Each `<Group>_Neon` of BossScratch.<id>_neon becomes a child of the model welded to its group (WeldConstraint, no collision,
+	-- massless, Material Neon, white with the row's atlas), so it turns with the group. It is not a group (no joint, BossMoves never touches it).
+	local nNeon = 0
+	if B.neon then
+		local nsrc
+		for _, d in ipairs(scratch:GetChildren()) do
+			if (d:IsA("Model") or d:IsA("Folder")) and d.Name:sub(1, #ID + 5) == ID .. "_neon" and not d.Name:find("_olduser", 1, true) then nsrc = d break end
+		end
+		check(tag .. "BossScratch." .. ID .. "_neon exists", nsrc ~= nil)
+		for g, meshId in pairs(B.neon) do
+			local np = nsrc and nsrc:FindFirstChild(g .. "_Neon", true)
+			if not (np and np:IsA("BasePart") and parts[g]) then
+				check(tag .. g .. "_Neon piece found and its group exists", false)
+			else
+				local c = np:Clone()
+				for _, ch in ipairs(c:GetChildren()) do ch:Destroy() end
+				c.Name = g .. "_Neon"
+				-- M6-G1: each FBX import lands at its own stacked height (same X/Z, the file origin = the model's pivot), so the neon piece is
+				-- placed by its offset from ITS import's pivot, carried onto the atlas import's pivot (F:ToObjectSpace(np.CFrame) put it 20-40
+				-- studs off its group: Boss_z2_t6's Sig_Neon 37 studs under the floor)
+				local srcPivot = if src:IsA("Model") then src:GetPivot() else srcBody.CFrame
+				local nPivot = if nsrc:IsA("Model") then nsrc:GetPivot() else CFrame.identity
+				local world = srcPivot * nPivot:ToObjectSpace(np.CFrame)
+				c.CFrame = F:ToObjectSpace(world)
+				local gcf = src[g].CFrame
+				local rel = gcf:PointToObjectSpace(world.Position)
+				local half = src[g].Size / 2 + Vector3.new(0.6, 0.6, 0.6)
+				check(tag .. g .. "_Neon sits on its group (centre inside " .. g .. "'s box + 0.6)", math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z,
+					("%.2f, %.2f, %.2f"):format(rel.X, rel.Y, rel.Z))
+				c.PivotOffset = CFrame.identity
+				c.Anchored = false; c.CanCollide = false; c.CanTouch = false; c.CanQuery = false; c.Massless = true; c.CastShadow = false
+				if c:IsA("MeshPart") then
+					if skinTex[ID] then c.TextureID = "rbxassetid://" .. tostring(skinTex[ID]) end
+					c.Color = Color3.new(1, 1, 1)
+					c.Material = Enum.Material.Neon
+					c.Reflectance = 0
+				end
+				local w = Instance.new("WeldConstraint"); w.Name = "Weld"; w.Part0 = parts[g]; w.Part1 = c; w.Parent = c
+				c.Parent = model
+				nNeon += 1
+				check(tag .. g .. "_Neon: Neon material, welded to " .. g .. ", mesh is the row's neon id", c.Material == Enum.Material.Neon and w.Part0 == parts[g] and c.MeshId:find(tostring(meshId), 1, true) ~= nil)
+			end
+		end
+		check(tag .. "all " .. (function() local n = 0 for _ in pairs(B.neon) do n += 1 end return n end)() .. " neon piece(s) welded", nNeon > 0)
+	end
+
 	model:SetAttribute("CreatureId", ID)
 	model:SetAttribute("BodyType", B.bt)
 	model:SetAttribute("H", B.H)
@@ -183,7 +250,7 @@ local function setup(B)
 	local names, ok = {}, true
 	for _, c in ipairs(model:GetChildren()) do if c:IsA("BasePart") then names[c.Name] = true end end
 	for _, g in ipairs(GROUPS) do if not names[g] then ok = false end end
-	check(tag .. "model " .. MODEL_NAME .. " has exactly the groups " .. table.concat(GROUPS, ", "), ok and #model:GetChildren() == #GROUPS)
+	check(tag .. "model " .. MODEL_NAME .. " has exactly the groups " .. table.concat(GROUPS, ", "), ok and #model:GetChildren() == #GROUPS + nNeon)
 	local unanch = true
 	for g, p in pairs(parts) do if g ~= "Body" and (p.Anchored or not p.Massless or p.CanCollide) then unanch = false end end
 	check(tag .. "PrimaryPart = Body, anchored; the others unanchored, massless, no collision", model.PrimaryPart == body and body.Anchored and not body.CanCollide and unanch)
@@ -208,8 +275,9 @@ local function setup(B)
 		local p = parts[g]
 		if p:IsA("MeshPart") then say(("SetupBosses: MESHID %s%s %s"):format(tag, g, p.MeshId)) end
 	end
-	-- M5-B-2: the bag boss is wired to its own import (the Skins Models row = the scratch meshes), white, textured, not a stand-in
-	if ID == "z1_t0" then
+	-- M5-B-2 (widened by M6-CR-S1 to every row but z1_t1, which was not re-imported): the boss is wired to its own import (the Skins Models row = the scratch
+	-- meshes), white, textured, not a stand-in
+	if ID ~= "z1_t1" then
 		local wired, white, tex = true, true, true
 		for _, g in ipairs(GROUPS) do
 			local p = parts[g]
@@ -221,7 +289,7 @@ local function setup(B)
 		check(tag .. "every group's MeshId is the Skins Models row's (the import is the wired one)", wired)
 		check(tag .. "MeshParts are Color white (the importer grey is gone), Reflectance 0", white)
 		check(tag .. "TextureID is the Models row's atlas", tex)
-		check(tag .. "H attribute 4.05 = Models heightStuds", model:GetAttribute("H") == 4.05)
+		check(tag .. "H attribute = Models heightStuds", model:GetAttribute("H") == (skinRows[ID] and skinRows[ID].heightStuds) and model:GetAttribute("BodyType") == (skinRows[ID] and skinRows[ID].bodyType))
 	end
 end
 
@@ -269,7 +337,13 @@ do
 			end
 		end
 		folder.Parent = ServerStorage
-		check("stand-ins: 30 templates built in ServerStorage.BossStandIns", built == 30 and #ids == 30, built .. " built, " .. #ids .. " rows")
+		-- M6-CT-1: + one template per day-7 special still drawn as a stand-in (none since M6-CR-S1: sp_champ is a real row)
+		local nSpecial = 0
+		for _, sid in ipairs(ids) do if not sid:match("^z%d+_t%d+$") then nSpecial += 1 end end
+		-- M6-CR-S1: batch A is real now, so the zone stand-ins are 36 minus the real zone rows (z<a>_t1..6): 20 with batch A, fewer as batches B and C land
+		local realZone = 0
+		for id, row in pairs(M.creatures) do if id:match("^z%d+_t[1-6]$") and row.standIn == false then realZone += 1 end end
+		check("stand-ins: " .. (36 - realZone) .. " zone templates (36 minus " .. realZone .. " real) + " .. nSpecial .. " special built in ServerStorage.BossStandIns", built == #ids and #ids - nSpecial == 36 - realZone, built .. " built, " .. #ids .. " rows")
 	end
 end
 say(("SetupBosses: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

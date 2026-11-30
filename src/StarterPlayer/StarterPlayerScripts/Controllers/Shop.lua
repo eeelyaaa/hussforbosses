@@ -292,6 +292,25 @@ function Shop.buy(key: string): (boolean, string?)
 end
 
 -- ------------------------------------------------------------------ server messages
+-- M6-SAVE-FIX (A3): Robux prices as Roblox answered the server (Shop.Prices); a key missing here keeps the skin's fallback.
+local robuxPrices: { [string]: number } = {}
+function Shop.robuxPrice(key: string): number?
+	return robuxPrices[key]
+end
+function Shop._onPrices(p)
+	if typeof(p) ~= "table" or typeof(p.prices) ~= "table" then
+		return
+	end
+	local fresh = {}
+	for key, v in pairs(p.prices) do
+		if typeof(key) == "string" and table.find(Ids.SHOP_KEYS, key) and typeof(v) == "number" and v >= 1 and v % 1 == 0 then
+			fresh[key] = v
+		end
+	end
+	robuxPrices = fresh
+	changed()
+end
+
 function Shop._onQuotes(p)
 	if typeof(p) ~= "table" or typeof(p.packs) ~= "table" then
 		return
@@ -499,6 +518,16 @@ function Shop.start(c)
 	listen("Shop", "State", Shop._onState)
 	listen("Shop", "Grant", Shop._onGrant)
 	listen("Shop", "Offer", Shop._onOffer)
+	-- M6 A3: listen, then ask once (read-only; the join's push may have landed before the listener was connected)
+	task.spawn(function()
+		local ok, r = pcall(Net.get, "Shop", "Prices")
+		if ok and r then
+			r.OnClientEvent:Connect(Shop._onPrices)
+			send("Shop", "Prices", {})
+		else
+			warn(("[HFB] Shop: Net.Shop.Prices not there: %s"):format(tostring(r)))
+		end
+	end)
 	listen("Profile", "Changed", Shop._onProfile)
 	-- Input: the "shop" action once Controllers/Input has it (M2-07), else the keys are read here
 	local Input = c.Input

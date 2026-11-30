@@ -3,6 +3,66 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## M6 (2026-11-29): what waits on you now
+**Look at, when it arrives (the one M6 stop):** the map mockup contact sheet (`assets-src/mockups/m6/contact-sheet.png`,
+the FigCraft file opens in the app). Answer A or B per part (hub lobby, plot, zone 1, zone 3 or 5, gate, hazard,
+skyline), or "A but ...". Only the world rebuild waits for it; sound, feel, HUD, the day-7 boss and the creatures go on.
+
+**ARRIVED (art-director, 2026-11-29): M6-R1 map mockups, your pick.** The sheet is at
+`requirements/m6-map-mockups/contact-sheet.png` (not the path above); the FigCraft file
+`requirements/m6-map-mockups/m6-map-mockups.figcraft` is open in the app, with a board of numbered callouts per view.
+1. Which direction: **A** (studs + smooth shapes), **B** (all-stud brick diorama), or A with named pieces of B?
+   Recommended: A plus B's pennant swags, wall windows and band, and the voxel skull panel on the pirate gate.
+2. May smooth shapes mix with the stud look (studs stay on walls, floors, kerbs, gates and UI)? A needs a yes.
+3. May small lights come back (lanterns, lamp glow), measured on a phone first and off at low graphics?
+   Without an answer: no lights, Neon glow only.
+Following from the pick: OK to upload about 20 small kit meshes to the group (not in the approved asset list).
+Made this round: hub, plot, zone 1, zone 3 in A and B; lava (from the zone 1 capture, recoloured) and the skyline in A.
+Not made: hazard, zones 2, 4, 6. Details, kit list, costs (10.0 Higgsfield credits, balance 10.24): `requirements/m6-map-mockups.md`.
+**Before a release (M6 save v5, G1 2026-11-29, `requirements/m6-contract.md` s0): rolling back.** If you ever roll the place back to
+pre-M6 code, every player whose save is already v5 joins on a temporary profile (not saved) until the M6 code is back; nothing is
+lost or overwritten. Nothing to do now: just don't publish an older version once M6 is live without asking.
+**Optional, defaults go ahead without an answer:** the music listening page (`assets-src/audio/m6/candidates/index.html`,
+free Creator Store tracks: lobby and lane), the two-column HUD layout PNGs (`requirements/m6-hud.md`).
+
+### Settled by "for all other decisions I didn't answer, please go ahead and use the defaults" (2026-11-29)
+Every question in this file and in `review-m5.md` section 4 is SETTLED; the build no longer marks anything PROVISIONAL on them.
+Your explicit blocker answers replace the default where you gave one:
+| # (review-m5 s4) | Settled as |
+|---|---|
+| 1 Steal items off sale | **Your answer "fix it please"**: the main session takes them off sale (Chrome, `verification/m6-dashboard.md`) |
+| 2 Mesh ownership | **Your answer "re-upload on the group account"**: the team tests a group route on one mesh first (M6-OWN-1); if none works you get exact steps here |
+| 3 Pet passes | **Your answer "do whatever you recommend"**: four new passes (Brawl Badger 299, Heart Hedgehog 249, Zen Panda 199, Vault Hamster 149) created; the three old passes renamed and repriced (Muscle Mole 349, Penny Pig 349, Rocket Duck 199) |
+| 4 Music | **Your answer "use whatever is free on roblox"**: free Creator Store music only; the Higgsfield tracks are dropped |
+| 5 Referral Rewards banner | Default: not set up; yours after the game is live a day (text in Q-M5-R1 below) |
+| 6 Pace | M4 pace (zone 2-6 income x1.25 to x1.8) |
+| 7 Fight style | Counter |
+| 8 Fight clock | 30 s, none in the tutorial |
+| 9 Taps and hearts | Taps never cost a heart |
+| 10 First Rare Rush | 5 min after the first join |
+| 11 Group reward | Off on the live game, once-only |
+| 12 Invite values | As written ($500 + 2x Power 15 min; you 10 min income min $1,000 + 2x Cash 15 min; 5 a day) |
+| 13 Daily track | 7 days, midnight UTC, a missed day pauses |
+| 14 Tutorial | 14 steps, skip from step 5 forfeits the $100 |
+| 15 Zone size | 200 x 92 (the layout stays in M6) |
+| 16 Bosses per zone | 3 (zone 1: 4), respawn 6 s |
+| 17 Hit stop / slow-mo / camera pull (Q-FEEL1) | On |
+| 18 Lobby stalls | Decoration only |
+| 19 Neon | 40 a zone (the M6 redecoration re-budgets lights per zone) |
+| 20 The six bosses (Q8) | **Approved as they are**: the other 30 creatures are modelled in M6 |
+| 21 Bag Brute | "Bag Brute", Starter rarity, never rolled |
+| 22 Shop "!" | Spin tickets and newly on-sale items only |
+| 23 Commits | Local only, never pushed (one per accepted wave gate, as in M5) |
+| 24 Titan Hour, cross-server callouts | After M6 |
+| 25 Boss review line | Removed in M6 (wave 1 gate) |
+| 26 Cactus track chevrons | Kept (the hazard redecoration may restyle them; no runway arrows come back) |
+| 27 Loose `Workspace.Part` | Left in place |
+| 28 Stray folders `C:\assets-src`, `C:\team\verification` | Harmless; delete them in File Explorer when convenient |
+Older: Q1 (one-huss heart) is superseded by "taps never cost a heart"; Q2, Q4 to Q7, Q9, Q11, Q14 to Q17 at their defaults;
+Q12/Q13 answered above; Q-FX1 (aura on tiers 5-6 only) and Q-FX2 (tiny particle images only if needed) at their defaults;
+Q-M5-1 to Q-M5-10 and Q-M5-R1 at their defaults; the group join setting stays yours (the card handles "request pending").
+Still yours, never settled by a default: publishing, the Referral Rewards banner, group settings, signing in, pushing.
+
 ## Do first (unblocks the most)
 1. **Save the place** (File, Save to Roblox, or Ctrl+S) before closing Studio. It holds the sync loader, the place marker, the imported meshes, the six bosses and the review line. The main session saved it at 03:42 on 2026-11-26; save again after any change you make.
 

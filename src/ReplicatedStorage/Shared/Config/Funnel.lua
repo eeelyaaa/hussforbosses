@@ -26,7 +26,8 @@ Funnel.ARROW = {
 	-- a time). LEGACY = true brings the old flag-driven funnel back (a rollback switch; nothing sets it).
 	LEGACY = false,
 	-- M5-T-2: aiming owners and their rank: the highest rank with an aim wins, so the tutorial beats an event's zone arrow (M5-EV-1 aims as "event").
-	RANK = { tutorial = 100, event = 50 },
+	-- M6 N8: "goal" = the guide after the tutorial (Controllers/Tutorial: the bag until the Power is the first boss's, then that boss), under both
+	RANK = { tutorial = 100, event = 50, goal = 10 },
 	-- M5-T-2: the no-progress flash (Arrow.pulse): the column and outline blink this many times, this long each (seconds)
 	PULSE = { BLINKS = 4, BLINK_S = 0.18 },
 	-- M5-T-2: the studs the tip floats above the aimed point by default, and the column's step flag for aims (true = a beacon)

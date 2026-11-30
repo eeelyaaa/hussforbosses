@@ -158,8 +158,15 @@ local ok, err = pcall(function()
 			huss.setHoldHint(true)
 			huss.holdStart(zone)
 			huss.holdEnd("one", "tap")
-			task.wait(0.04)
-			check(HussBar.pulses == pulses0 + 1 and perfect.BackgroundColor3 ~= Skin.Tokens.colors.flashYellow, tag .. ": a tap release with the hint on pulses the perfect band (flashes off flash yellow)")
+			-- M6-G1: sample the pulse's first 0.12 s (one read at 0.04 s missed the 0.1 s tween's first step on a slow edit-mode frame:
+			-- a different viewport failed on each run)
+			local leftYellow = false
+			local tw0 = os.clock()
+			repeat
+				task.wait()
+				leftYellow = leftYellow or perfect.BackgroundColor3 ~= Skin.Tokens.colors.flashYellow
+			until leftYellow or os.clock() - tw0 > 0.12
+			check(HussBar.pulses == pulses0 + 1 and leftYellow, tag .. ": a tap release with the hint on pulses the perfect band (flashes off flash yellow)")
 			task.wait(0.6)
 			check(perfect.BackgroundColor3 == Skin.Tokens.colors.flashYellow, tag .. ": the band is back to flash yellow after the two pulses")
 			huss.setHoldHint(false)

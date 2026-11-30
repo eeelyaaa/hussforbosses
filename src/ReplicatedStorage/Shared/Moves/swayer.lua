@@ -11,6 +11,13 @@ local rest, K, sorted, merge = Lib.rest, Lib.K, Lib.sorted, Lib.merge
 local W = {}
 
 local NEST = { parent = "Upper", children = { "Head", "FistL", "FistR" } }
+-- M6-MO-1: a swayer whose Sig rides UPPER (the Dune Cobra's hood: geo.sigRides = "Upper") nests it with the head and fists; the bag boss's Sig rides
+-- the Head instead (followAll at the end of build).
+local NEST_SIG = { parent = "Upper", children = { "Head", "FistL", "FistR", "Sig" } }
+local function nestOf(geo)
+	return (geo and geo.sigRides == "Upper") and NEST_SIG or NEST
+end
+W.nestOf = nestOf
 
 -- The upper body's pose: Upper turns ux about x, Head hx more (local), the fists `fp` shifted (p).
 local function up(ux, hx, fp)
@@ -50,7 +57,7 @@ function W.strike(geo, windup, endT, o)
 		lastT = ti + 0.12
 	end
 	table.insert(keys, K(endT, "Back", merge({ Body = rest() }, upRest())))
-	return Lib.expand(sorted(keys), geo, NEST), lastT
+	return Lib.expand(sorted(keys), geo, nestOf(geo)), lastT
 end
 
 local function gloatKeys(t0)
@@ -73,11 +80,12 @@ local function gloatKeys(t0)
 end
 
 function W.gloat(geo, t0)
-	return Lib.expand(gloatKeys(t0), geo, NEST)
+	return Lib.expand(gloatKeys(t0), geo, nestOf(geo))
 end
 
 function W.build(geo)
 	local S = {}
+	local NEST_B = nestOf(geo)
 	local lie = geo.lie or 0.3
 	local lift = ((geo and geo.back) or 0.3) * math.sin(math.rad(12)) -- the 12 degree tilt of the big hit must not sink the rear
 	local function bodyZ(z, p)
@@ -133,7 +141,7 @@ function W.build(geo)
 			K(0, "Quad", allRest()),
 			K(0.05, "Quad", merge({ Body = { s = { 1.1, 0.9, 1.1 } } }, up(8, 7))),
 			K(0.15, "Back", allRest()),
-		}), geo, NEST),
+		}), geo, NEST_B),
 	}
 	S.hitPerfect = {
 		length = 0.2, flashAt = 0, impactAt = 0,
@@ -141,7 +149,7 @@ function W.build(geo)
 			K(0, "Quad", allRest()),
 			K(0.05, "Quad", merge({ Body = { p = { 0, 0, 0.1 }, s = { 1.15, 0.85, 1.15 } } }, up(16, 14))),
 			K(0.2, "Back", allRest()),
-		}), geo, NEST),
+		}), geo, NEST_B),
 	}
 	S.hitBig = {
 		length = 0.3, flashAt = 0, impactAt = 0, perfectScale = 1.25,
@@ -150,11 +158,11 @@ function W.build(geo)
 			K(0.06, "Quad", merge({ Body = { p = { 0, lift, 0.2 }, r = { 12, 0, 0 }, s = { 1.1, 0.9, 1.1 } } }, up(12, 8, { 0, -0.2, 0 }))),
 			K(0.15, "Quad", merge({ Body = { p = { 0, 0, 0.2 }, r = { -6, 0, 0 }, s = 1 } }, up(-4, -2, { 0, -0.2, 0 }))),
 			K(0.3, "Back", allRest()),
-		}), geo, NEST),
+		}), geo, NEST_B),
 	}
 
 	S.staggered = Lib.stagger(S.hitBig, { outEase = "Quad", holdLift = 0.05 }) -- M5-F-4: the counter reaction (hitBig is already flat); W1-FIX: no Back overshoot into the pad
-	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST) }
+	S.gloat = { length = 0.35, keys = Lib.expand(gloatKeys(0), geo, NEST_B) }
 
 	-- M3-F2-1 walk (spec section 2): a slither. The body swings in an S (p.x +-0.02, r.y +-8 just behind it), bobs twice a cycle
 	-- (0.01 H); the upper body leans side to side 0.12 of a cycle later (r.z +-7, r.x -4), the head counters (r.y -+6), the fins swing +-10.
@@ -168,8 +176,10 @@ function W.build(geo)
 				Head = { r = { 0, -6 * lag, 0 } },
 				FistL = { r = { 10 * cs, 0, 0 } },
 				FistR = { r = { -10 * cs, 0, 0 } },
+				-- M6-MO-1 (the cobra): the hood sways against the upper body and lags it again, 0.12 of a cycle later
+				Sig = (geo.sigRides == "Upper") and { r = { 0, 0, -6 * Lib.sin(ph, 1, 0.24) } } or nil,
 			}
-		end), geo, NEST),
+		end), geo, NEST_B),
 	}
 
 	-- M3-F3-1 pad extras: overlays on the half idle, each ending in rest (spec section 3).
@@ -178,7 +188,7 @@ function W.build(geo)
 			length = 2.4,
 			keys = Lib.expand(sorted(Lib.lookKeys({ "Head" }, function(h)
 				return { Upper = { r = { 0, 0, h / 35 * 6 } } }
-			end)), geo, NEST),
+			end)), geo, NEST_B),
 		}
 		S.pad2 = {
 			length = 1.4,
@@ -187,7 +197,7 @@ function W.build(geo)
 				K(0.5, "Sine", { Upper = { r = { 20, 0, 0 }, s = 1.04 } }),
 				K(0.9, "Sine", { Upper = { r = { 20, 0, 0 }, s = 1.04 } }),
 				K(1.4, "Back", { Upper = rest() }),
-			}), geo, NEST),
+			}), geo, NEST_B),
 		}
 		S.pad3 = {
 			length = 1.4,
@@ -197,7 +207,7 @@ function W.build(geo)
 				K(0.6, "Quad", { Body = rest(), Upper = { p = { 0, 0.1, 0 } } }),
 				K(1.0, "Back", { Body = rest(), Upper = rest() }),
 				K(1.4, "Quad", { Body = rest(), Upper = rest() }),
-			}), geo, NEST),
+			}), geo, NEST_B),
 		}
 		do
 			local keys = { K(0, "Quad", { Upper = rest(), Head = rest() }) }
@@ -206,16 +216,16 @@ function W.build(geo)
 				table.insert(keys, K(0.2 + i * 0.4, "Sine", { Upper = { r = { 0, 0, 14 * sg } }, Head = { r = { 0, 0, -10 * sg } } }))
 			end
 			table.insert(keys, K(2.6, "Back", { Upper = rest(), Head = rest() }))
-			S.pad4 = { length = 2.6, keys = Lib.expand(sorted(keys), geo, NEST) }
+			S.pad4 = { length = 2.6, keys = Lib.expand(sorted(keys), geo, NEST_B) }
 		end
-		S.notice = { length = 1.7, keys = Lib.expand(sorted(Lib.noticeKeys({ "Head" }, { Upper = rest() })), geo, NEST) }
+		S.notice = { length = 1.7, keys = Lib.expand(sorted(Lib.noticeKeys({ "Head" }, { Upper = rest() })), geo, NEST_B) }
 		do
 			local keys = Lib.roarKeys()
 			for _, t in ipairs({ 0, 0.1, 0.3, 0.45, 0.5 }) do
 				local reared = t >= 0.1 and t <= 0.45
 				table.insert(keys, K(t, t == 0.5 and "Back" or "Quad", { Upper = reared and { r = { 20, 0, 0 } } or rest() }))
 			end
-			S.enrageRoar = { length = 0.5, keys = Lib.expand(sorted(keys), geo, NEST) }
+			S.enrageRoar = { length = 0.5, keys = Lib.expand(sorted(keys), geo, NEST_B) }
 		end
 		S.cheer = S.gloat
 	end
@@ -226,7 +236,7 @@ function W.build(geo)
 	end
 	do
 		local k = W.strike(geo, 0.2, 0.65)
-		for _, key in ipairs(Lib.expand(gloatKeys(0.65), geo, NEST)) do
+		for _, key in ipairs(Lib.expand(gloatKeys(0.65), geo, NEST_B)) do
 			table.insert(k, key)
 		end
 		S.lastHeart = { length = 1.0, impactAt = 0.26, strike = "Head", keys = sorted(k) }
@@ -248,11 +258,11 @@ function W.build(geo)
 			K(0.50, "Quad", merge({ Body = { r = { 85, 0, 0 }, p = { 0, lie, 0 } } }, up(-12, -6, drop))),
 			K(0.65, "Quad", merge({ Body = { r = { 40, 0, 0 }, p = { 0, 0.6, 0 } } }, up(8, 4))),
 			K(0.80, "Back", allRest()),
-		}), geo, NEST),
+		}), geo, NEST_B),
 	}
 	-- M5-F-4: a creature whose Sig rides its Head (the bag boss's hook, Moves/_geo z1_t0 has a Sig pivot): the Head is flat by now,
 	-- so the hook follows it key for key.
-	if geo.Sig then
+	if geo.Sig and geo.sigRides ~= "Upper" then
 		Lib.followAll(S, geo, "Head", "Sig")
 	end
 	return S

@@ -1,0 +1,6 @@
+# M6-AU-0 evidence (audio-specialist, 2026-11-29)
+Spec: `requirements/m6-sound-map.md`. Page: `assets-src/audio/m6/candidates/index.html`. Numbers: `assets-src/audio/m6/measurements.json`.
+- Music: public toolbox API searches (`tools/audio/m6_store_search.py`, `store/lobby_raw.json`, `store/lane_raw.json`) and `items/details` for 12 chosen ids (`store/details.json`): all Music, isFree, published, verified creator, no scripts, 2026-11-29. Not loaded in a game: G1 does `PreloadAsync` (Studio MCP was not connected for this task, no Studio run).
+- Effects: `C:/Users/elya/Desktop/ro-team/.venv-audio/Scripts/python.exe tools/audio/m6_build.py` -> 46 measured files; 16 in `final/`. Expected on rerun: `files 46`. Checks read: every final file peak -1.0 to -2.1 dBFS, no hard tail on a hit, lead under 20 ms; weight lengths 0.34 / 0.53-0.55 / 0.90 / 1.20 s (ladder in order).
+- On-screen / gate list for G1 and AU-1: preload all upload ids and both music ids; real play: spawn -> gate -> zone 1, log music track and `lane_wind` volume every 0.25 s; weight-1 and weight-4 hit (`HFB_HitWeight`), log layers played; wind 0 when still.
+- UNVERIFIED: how any of it sounds; the glass key identity; music loudness and endings.

@@ -13,10 +13,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Skin = require(Shared.Skin)
+local Ids = require(Shared.Ids)
 
 local B = Config.Perf.PLACED
 local C = Skin.Tokens.colors
 local DETAIL = { Head = true, FistL = true, FistR = true, Sig = true }
+-- M6-CR-S1: a `<Group>_Neon` piece welded to a detail group (the bear's eyes, the stag's flowers) is detail with it (never left floating when its group is hidden)
+local function isDetail(name: string): boolean
+	return DETAIL[name] == true or DETAIL[string.match(name, "^(%w+)_Neon$") or ""] == true
+end
 
 local PlacedLod = {}
 local entries = {} -- model -> { model, mine, core = {BasePart}, detail = {BasePart}, all, level, shadow, block, boff, d }
@@ -26,6 +31,9 @@ local acc = 0
 local function tierColour(model: Model): Color3
 	local id = model:GetAttribute("CreatureId")
 	local tier = if typeof(id) == "string" then tonumber(string.match(id, "_t(%d+)$")) else nil
+	if typeof(id) == "string" and Ids.isSpecial(id) then
+		return C.rarity.special -- M6-CR-S1: the day-7 special's block is champion teal, not its tier 4's Epic purple
+	end
 	return (tier == 0 and C.rarity.starter) or (tier and C.tier[tier]) or C.white -- M5-B-2: tier 0 = the Starter
 end
 
@@ -138,8 +146,8 @@ function PlacedLod.add(model: Model, isMine: () -> boolean)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			table.insert(e.all, d)
-			table.insert(if DETAIL[d.Name] then e.detail else e.core, d)
-			if DETAIL[d.Name] then
+			table.insert(if isDetail(d.Name) then e.detail else e.core, d)
+			if isDetail(d.Name) then
 				d.CastShadow = false
 			end
 		end

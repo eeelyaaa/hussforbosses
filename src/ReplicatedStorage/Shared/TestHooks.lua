@@ -111,6 +111,14 @@ local HOOKS: { [string]: Hook } = {
 	PingOverride = { kind = "config", type = "number", doc = "seconds (0..1): Systems/Punch uses this as the player's measured ping for the SF1 lag allowance instead of the max of GetNetworkPing over 5 s (Studio's SendLag is invisible to GetNetworkPing)" },
 	NewcomerFights = { kind = "config", type = "number", doc = "0..3: replaces the saved count of newcomer-ramp fights already started (flags NewcomerFight1..3) at a fight start; 3 = no ramp (FightBack sets it), 0 = the first fight's +0.40 s. Nothing is written while it is set" },
 	FunShow = { kind = "client", type = "string", doc = "open|press|gain|spend|bump|bar|numbers|max|badge|attention|burst|rebirth|reveal|celebrate|toast|reduced|upgrade|equip|grant|chip|ring|shop|revealspin: Ui/FunShow plays that one moment of the fun layer and leaves its last frame up for 3 s; display only, no remote (M5-U-1)" },
+
+	-- M6-CT-1 (requirements/m6-contract.md section 5): declared by the contract, honoured by the W1 task named in team/test-hooks.md
+	MusicArea = { kind = "client", type = "string", doc = "'hub' | 'lane': ReplicatedFirst/Music.client.lua and Controllers/Audio play that area's music and beds (Config.Audio.AREA) whatever the avatar's zone; clear it to follow the zone again (M6-AU-1)" },
+	HitWeight = { kind = "client", type = "number", doc = "1..4: every boss hit on the player (and bossImpact) uses this weight in Shared/Weights.hit instead of the size/rarity/Titan rule, for feel (Controllers/Feel) and sound (Controllers/Audio); the test clears it (M6-FE-1, M6-AU-1)" },
+	BagChain = { kind = "client", type = "number", doc = "an int >= 0: the bag chain value Controllers/Feel and Controllers/Audio use for every bag beat while set (Shared/Weights.forcedChain), so a check can read chain 1 and chain 6 without timing bursts; the test clears it (M6-FE-1, M6-AU-1)" },
+	Day7Show = { kind = "client", type = "string", doc = "'card' | 'claim': Ui/Rewards opens with the day-7 card as the special (Ids.SPECIAL: name, SPECIAL chip, portrait or the drawn-model fallback); 'claim' also plays the special's reveal on the card. Display only, no remote, nothing granted; read once and cleared (M6-UI-1 draws, M6-D7-1 supplies the card)" },
+	-- M6-SAVE-FIX (team/verification/m6-save-fix.md; Data/Store)
+	SlowSave = { kind = "config", type = "number", doc = "seconds (0..20): every DataStore write (UpdateAsync, the stand-in memory store too; loads are writes) waits this long before its first try, so a check can hold a leave's final write while a joiner arrives (audit A1). Use only on the stand-in store with AgentGuard armed; the test clears it" },
 }
 
 local TestHooks = {}

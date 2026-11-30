@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local Ids = require(Shared:WaitForChild("Ids")) -- M6 UI-1: rarityOf / portraitKey
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 local SC = Config.UiScreens
 local FUN = Config.UiFun
@@ -197,19 +198,29 @@ end
 -- opts: hold, ribbon (default "NEW!"). Returns the handle, or nil when the screen layer is not up.
 function ScreenFun.reveal(creatureId: string, opts)
 	opts = opts or {}
+	-- M6 UI-1: colour, word and portrait by Ids.rarityOf / Ids.portraitKey (the special: champion teal, SPECIAL, its own key; a key
+	-- with no image yet draws the rarity silhouette in Kit.celebrate, never an empty frame)
 	local zone, tier = parse(creatureId)
-	if not zone or not tier or tier < 1 or tier > 6 or not topLayerOk() then
+	local special = Ids.isSpecial(creatureId)
+	if not special and (not zone or not tier or tier < 1 or tier > 6) or not topLayerOk() then
 		return nil
 	end
-	local col = C.tier[tier]
-	local portrait = "portraitZ" .. zone .. "T" .. tier
+	local col, word = Kit.rarityStyle(creatureId, tier)
+	local portrait = Ids.portraitKey(creatureId)
 	local income = Config.Zones.INCOME and Config.Zones.INCOME[creatureId]
+	if special then
+		-- M6-G1 (D7-1's patch): the special earns at the own plot's BestZone, not its own Zones row ($8/s at any B); lazy require (no cycle)
+		local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
+		if okB and type(BaseCtl) == "table" and BaseCtl.baseIncome then
+			income = BaseCtl.baseIncome(creatureId, BaseCtl.ownPlotId()) or income
+		end
+	end
 	return Kit.celebrate({
 		ribbon = opts.ribbon or ScreenFun.word("newBoss"),
 		title = N.creatures[creatureId] or creatureId,
 		portrait = portrait,
 		fill = col,
-		big = string.upper(N.tiers[tier] or ""),
+		big = word,
 		bigColor = col,
 		sub = if income then ScreenFun.perSecond(income) else nil,
 		reveal = true,

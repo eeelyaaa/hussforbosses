@@ -24,8 +24,8 @@ local M: any = {
 			standIn = false,
 			heightStuds = 5.3,
 			-- M2 import 2026-11-26 (main session, Studio 3D importer, creator the group); shared atlas HFB Boss Atlas M2b (fix-pass re-import 2026-11-26)
-			groups = { Body = 86635252190823, Head = 92480351659598, FistL = 110304413948016, FistR = 76594033350875, TailA = 84620791590064, TailB = 109535509730296 },
-			textureId = 131662969906561,
+			groups = { Body = 139462328244535, Head = 106148839740963, FistL = 107125250497941, FistR = 127157850901948, TailA = 121340283922113, TailB = 111706084534539 },
+			textureId = 87329495141565, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md)
 		},
 		z3_t3 = {
 			model = "Boss_z3_t3",
@@ -33,8 +33,8 @@ local M: any = {
 			standIn = false,
 			heightStuds = 6.8,
 			-- M2 import 2026-11-26 (main session, Studio 3D importer, creator the group); shared atlas HFB Boss Atlas M2b (fix-pass re-import 2026-11-26)
-			groups = { Body = 72958695042638, Upper = 120223582736801, Head = 101148513208139, FistL = 119929680357524, FistR = 99980588152630 },
-			textureId = 131662969906561,
+			groups = { Body = 81601070748932, Upper = 76333994880893, Head = 139630255700387, FistL = 85775880347079, FistR = 95636257907718 },
+			textureId = 117996341077751, -- M6 re-import under the GROUP
 		},
 		z4_t4 = {
 			model = "Boss_z4_t4",
@@ -42,8 +42,8 @@ local M: any = {
 			standIn = false,
 			heightStuds = 8.3,
 			-- M2 import 2026-11-26 (main session, Studio 3D importer, creator the group); shared atlas HFB Boss Atlas M2b (fix-pass re-import 2026-11-26)
-			groups = { Body = 121945055273244, Head = 116859351158815, FistL = 72856501334740, FistR = 87415690784851 },
-			textureId = 131662969906561,
+			groups = { Body = 124957167224235, Head = 136939538977008, FistL = 79266231652762, FistR = 89492829619253 },
+			textureId = 74068602503142, -- M6 re-import under the GROUP
 		},
 		z5_t5 = {
 			model = "Boss_z5_t5",
@@ -51,8 +51,8 @@ local M: any = {
 			standIn = false,
 			heightStuds = 10.9,
 			-- M2 import 2026-11-26 (main session, Studio 3D importer, creator the group); shared atlas HFB Boss Atlas M2b (fix-pass re-import 2026-11-26)
-			groups = { Body = 105363820205535, Head = 73984879618041, FistL = 127795680987940, FistR = 75544402492491, TailA = 81054688719818, TailB = 91636845515290 },
-			textureId = 131662969906561,
+			groups = { Body = 103282921017611, Head = 136161042446211, FistL = 126755404454839, FistR = 98347028593174, TailA = 125370730709848, TailB = 85125809869888 },
+			textureId = 82275866413034, -- M6 re-import under the GROUP
 		},
 		z6_t6 = {
 			model = "Boss_z6_t6",
@@ -60,8 +60,8 @@ local M: any = {
 			standIn = false,
 			heightStuds = 14,
 			-- M2 import 2026-11-26 (main session, Studio 3D importer, creator the group); shared atlas HFB Boss Atlas M2b (fix-pass re-import 2026-11-26)
-			groups = { Body = 80783494035999, Head = 118805192049060, FistL = 87353624750499, FistR = 120847069623083, Sig = 104123716997259 },
-			textureId = 131662969906561,
+			groups = { Body = 114398831775686, Head = 134528919090279, FistL = 83497953623611, FistR = 73227556953251, Sig = 138718432503553 },
+			textureId = 118160884059699, -- M6 re-import under the GROUP
 		},
 	},
 	-- M3-18/19 (W1-A): the model names the world builds. bags[tier] = a model in ServerStorage.BagModels (studio/BuildBags.lua), cloned as `Look` under
@@ -79,38 +79,38 @@ local M: any = {
 	pets = {
 		pet_power = {
 			model = "Pet_pet_power",
-			groups = { Body = 83900062237181, Head = 81555873851374, FistL = 126418237717738, FistR = 133062544417882 },
-			textureId = 110221857072688, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 122415170450804, Head = 132497335633110, FistL = 125936436606170, FistR = 70722866820215 },
+			textureId = 120943394916077, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_cash = {
 			model = "Pet_pet_cash",
-			groups = { Body = 87262301729968, Head = 115980511955986, WingL = 120256733943318, WingR = 75492084214465 },
-			textureId = 126367386882295, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 92571737693699, Head = 108345314963899, WingL = 101784295387716, WingR = 105129943036275 },
+			textureId = 87270915018092, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_zoom = {
 			model = "Pet_pet_zoom",
-			groups = { Body = 132643929359479, Head = 90286052640387, Sig = 82927700775504, SigFlame = 109583608307031 },
-			textureId = 82677085445930, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 125370083693252, Head = 123780440118840, Sig = 105926974146419, SigFlame = 128841078467695 },
+			textureId = 130118476150359, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_brawler = {
 			model = "Pet_pet_brawler",
-			groups = { Body = 123802319162478, Head = 110336607731639, FistL = 81029143070633, FistR = 107855578339173 },
-			textureId = 81191028060902, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 116202191237696, Head = 105372465878995, FistL = 117401308635711, FistR = 134315174224866 },
+			textureId = 73137128168240, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_guard = {
 			model = "Pet_pet_guard",
-			groups = { Body = 103025947236096, Head = 87385762018804, Sig = 118536482003718 },
-			textureId = 105246990030462, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 92224488101946, Head = 71279079027045, Sig = 89356882170292 },
+			textureId = 134477908898214, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_focus = {
 			model = "Pet_pet_focus",
-			groups = { Body = 113916653140794, Head = 131446435277638, Sig = 85921863847787 },
-			textureId = 107058375766290, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 115209948582706, Head = 102715902692307, Sig = 73979486925335 },
+			textureId = 103226395799509, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 		pet_vault = {
 			model = "Pet_pet_vault",
-			groups = { Body = 84116227671432, Head = 101457264987030, Sig = 81295943938305 },
-			textureId = 100991053607070, -- M3-F9-3 import 2026-11-28 (team/verification/m3-f9-pet-import.md)
+			groups = { Body = 96933996456730, Head = 95269204708514, Sig = 129470700198120 },
+			textureId = 72727880585185, -- M6 re-import under the GROUP 2026-11-29 (verification/m6-model-import.md; the M3-F9-3 user-owned copy is gone)
 		},
 	},
 	-- Avatar punch clips (M1-10): published Animation ids, 0 until published (MS-B1). R15 ids in `clips`, R6 in
@@ -153,12 +153,43 @@ do
 		bodyType = 5,
 		standIn = false,
 		heightStuds = 4.05,
-		groups = { Body = 133892211961204, Upper = 84581896071166, Head = 120964791495910, Sig = 86887274327743, FistL = 105311667460403, FistR = 136911108164789 },
-		textureId = 113112061048743,
+		groups = { Body = 97904801549414, Upper = 102672089166566, Head = 95712722131788, Sig = 119065237486887, FistL = 129858358563130, FistR = 95487667412256 },
+		textureId = 112007040486909, -- M6 re-import under the GROUP (the Z1 bag boss's own atlas)
 	}
 end
+-- M6-CR-S1 (m6-contract.md section 6; verification/m6-model-import.md, the group's imports 2026-11-29): creature batch A (10 creatures) and the day-7 special
+-- sp_champ (Champ Roo) as REAL rows (standIn = false), replacing the stand-in rows the loop above made for the nine of them and the special's M6-CT-1 stand-in.
+-- groups = mesh id per moving group, textureId = batch A's one shared atlas (m6a-atlas.png); `neon` = the mesh id of each `<Group>_Neon` piece (a separate part
+-- welded to its group by studio/SetupBosses.lua, Material Neon). bodyType: 1 biped (the four with LegL / LegR use Shared/Moves/legged), 2 squat, 3 tailed,
+-- 4 charger, 5 swayer, 6 flyer. heightStuds = the tier's height (the special 9, Config.Rewards.DAY7.HEIGHT). Structure (pivots, trailing parts) is Moves/_geo.lua.
+do
+	local C = M.creatures
+	local ATLAS = 89695215380874
+	local function real(id, bodyType, height, groups, neon)
+		C[id] = {
+			model = "Boss_" .. id, bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = ATLAS, neon = neon,
+		}
+	end
+	real("z1_t2", 1, 5.3, { Body = 70783401987692, FistL = 83425138802284, FistR = 108683312744613, Head = 137681048374496, LegL = 132022784414858, LegR = 134731979611588, Sig = 90828133540284 })
+	real("z1_t3", 6, 6.8, { Body = 123510628382511, FistL = 76308989703696, FistR = 88614117289611, Head = 120681702255370, WingL = 88899194956735, WingR = 128982894722394 })
+	real("z1_t4", 4, 8.3, { Body = 100301985124001, FistL = 108713544074392, FistR = 111165017193122, Head = 131305498518755, LegL = 82228735951446, LegR = 138318623002722 })
+	real("z1_t5", 1, 10.9, { Body = 122711432777853, FistL = 98981819097552, FistR = 71866576471446, Head = 80295565518689, LegL = 80909909222452, LegR = 112573892273444, Sig = 76667730403162 },
+		{ Head = 94236666141616 })
+	real("z1_t6", 1, 14, { Body = 78100433826877, FistL = 106488930320715, FistR = 78903564558818, Head = 94627125393776, LegL = 108590336982234, LegR = 109682030919524, Sig = 134186003100962 },
+		{ Sig = 79432294543744 })
+	real("z2_t1", 2, 4, { Body = 103909620757475, FistL = 82494778269164, FistR = 112587483107523, Head = 109570772430694, Sig = 107184116197960 })
+	real("z2_t3", 3, 6.8, { Body = 82243240822557, FistL = 104035439941186, FistR = 129429862505202, Head = 138255757154462, TailA = 72703104236225, TailB = 76898928628226 })
+	real("z2_t4", 1, 8.3, { Body = 115956123523043, FistL = 86948725632910, FistR = 83470046721886, Head = 94864222987143, LegL = 105255181525441, LegR = 119108083005712, Sig = 73669913578057 })
+	real("z2_t5", 5, 10.9, { Body = 91917123432334, FistL = 109627867014603, FistR = 87347519775837, Head = 134419968985545, Sig = 99070278641423, Upper = 140580954059014 },
+		{ Sig = 106015748167214 })
+	real("z2_t6", 4, 14, { Body = 95870419283584, FistL = 82530669362605, FistR = 85419048531935, Head = 117018426914268, LegL = 87104893221446, LegR = 135195228018245, Sig = 112503119738723 },
+		{ Sig = 121379481629585 })
+	-- the day-7 special: bodyType 1 (the carry rock, the Geo fallback); no legs, no walk; its idle, joey jab and cheer are Moves/sig/sp_champ
+	real("sp_champ", 1, 9, { Body = 120062524797531, FistL = 90815114948831, FistR = 88982555692955, Head = 109868725859340, Sig = 94126982473942 },
+		{ Body = 91358533230576, Head = 71212062907219 })
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:
--- arrow_voxel, Body mesh 97226383534612, atlas 110415555418961; the stub skin keeps 0 = the old arrow)
-M.arrow = { meshId = 97226383534612, textureId = 110415555418961 }
+-- arrow_voxel; M6: re-imported under the group, the ids below)
+M.arrow = { meshId = 98812445471240, textureId = 122945619682059 } -- M6 re-import under the GROUP (verification/m6-model-import.md arrow_voxel)
 
 return M

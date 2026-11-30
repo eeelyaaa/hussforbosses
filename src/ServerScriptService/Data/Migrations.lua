@@ -145,6 +145,15 @@ Migrations.steps[3] = function(rec: { [string]: any }): { [string]: any }
 	return rec
 end
 
+-- v4 -> v5 (M6-CT-1, m6-contract.md section 0; audit A4). A NO-OP: no key is added, renamed or dropped, and no value changes.
+-- The bump exists so that a record which may hold the day-7 special (creatureId Ids.SPECIAL, in bosses or crate) is written as
+-- v5, and an older (v4) server reading it answers 'newer' (temp profile, never written: the documented path, Session) instead of
+-- 'invalid' because its Ids.parseCreature does not know the id. Rollback note for manager-todo: a place rolled back to v4 code
+-- after M6 ships puts every v5 player on a temp profile until the v5 code is back (nothing is lost or overwritten).
+Migrations.steps[4] = function(rec: { [string]: any }): { [string]: any }
+	return rec
+end
+
 -- Runs every step from the record's version up to `target`. Errors (the load then keeps a temp profile and writes
 -- nothing) when a step is missing or the record is newer than `target`.
 function Migrations.run(rec: { [string]: any }, target: number): { [string]: any }

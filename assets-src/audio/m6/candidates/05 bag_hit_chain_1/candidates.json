@@ -1,0 +1,14 @@
+{
+ "event": "Bag hit layer for huss 1 of a chain: a small leather-slap accent on top of the bag thud",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot thump/soft [DEFAULT]",
+   "length": "0.09 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.024 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

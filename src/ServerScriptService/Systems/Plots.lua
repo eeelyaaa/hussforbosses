@@ -208,14 +208,18 @@ if RunService:IsStudio() then
 		if not standPlots[fake] then
 			return "none"
 		end
-		local status = Session.removeStandIn(fake) -- onLeaving fns run first
-		for _, fn in ipairs(leaveFns) do
-			pcall(fn, fake)
+		-- M6-SAVE-FIX (A1): the plot is freed after the onLeaving fns and BEFORE the final write, as for a real player
+		-- (Session.removeStandIn runs `release` once at that point). The stand-in leave fns run just before it.
+		local function release()
+			for _, fn in ipairs(leaveFns) do
+				pcall(fn, fake)
+			end
+			local plot = standPlots[fake]
+			if plot and plot:GetAttribute("OwnerUserId") == fake.UserId then
+				plot:SetAttribute("OwnerUserId", 0)
+			end
 		end
-		local plot = standPlots[fake]
-		if plot and plot:GetAttribute("OwnerUserId") == fake.UserId then
-			plot:SetAttribute("OwnerUserId", 0)
-		end
+		local status = Session.removeStandIn(fake, release)
 		standPlots[fake] = nil
 		standIns[fake.UserId] = nil
 		if fake.Character then

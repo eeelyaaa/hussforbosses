@@ -45,4 +45,23 @@ return {
 	CARDS = { SPEC_H = 92 },
 	-- the buy card for a Shop.Grant (3.4)
 	GRANT = { HOLD = 2.2 },
+	-- M6-CT-1 (m6-contract.md section 3; requirements/m6-hud.md, N4): the HUD's two vertical columns. These are the values Ui/Hud
+	-- uses TODAY as file locals (UI-0 built them: SIDE, RIGHT_ORDER, COL_PAD, RIGHT_PAD, LEFT_THUMB_KEEP, the Sell column's 6 px gap and
+	-- the 4 px clear of the jump button). M6-UI-1 points Ui/Hud at this table (one source); until then Hud does not read it, so
+	-- nothing moves. side: L = the left column (under the counters), R = the right column (above the jump button), S = the Sell
+	-- slot's one-cell column left of R (only while carrying). RIGHT_ORDER: top to bottom on the right.
+	HUD_COLUMNS = {
+		SIDE = { shop = "L", upgrades = "L", pets = "L", bag = "L", rewards = "R", rebirth = "R", settings = "R", sell = "S" } :: { [string]: string },
+		RIGHT_ORDER = { rewards = 1, rebirth = 2, settings = 3 } :: { [string]: number },
+		COL_PAD = 2, -- design px between two cells of a column
+		RIGHT_PAD = 16, -- design px from the right edge (plus a notch / rounded corner)
+		LEFT_THUMB_KEEP = 0.5, -- the left column stops this share of the thumb zone above the bottom edge
+		SELL_GAP = 6, -- design px between the Sell column and the right column
+		JUMP_CLEAR = 4, -- design px the right column keeps above the jump button's keep-out rectangle
+		QUIET = true, -- the slots use the quiet stud tile (TEAM CALL UI0-2; A-2 / N16)
+	},
+	-- M6-UI-1 (save-fix A2 part 2): the "NOT SAVING" chip under the counters while Profile.Changed says saving = false; the left column steps down past it
+	SAVE_CHIP = { H = 24, GAP = 4, PAD_X = 8 },
+	-- M6-UI-1 (day-7 card): the "<name> in N days" line under the Rewards track
+	DAY7 = { DAYS_H = 22 },
 }

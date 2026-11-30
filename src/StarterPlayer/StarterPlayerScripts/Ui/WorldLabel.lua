@@ -184,6 +184,40 @@ function WorldLabel.new(opts)
 	return gui
 end
 
+-- M6 UI-1 (N5, "in the kit's look"): a clean text well behind a label's lines: a rounded plate with an ink outline that fills the whole
+-- billboard (so it is sized in studs with it, shrinks with distance and never holds screen size), no studs (a stud field under small text
+-- is noise: the style guide's clean text well). fill = a Color3 (default the skin's panel grey), tint 0..1 = how opaque. Returns the plate;
+-- the caller's TextLabels sit above it (ZIndex 2). Skin colours come from the caller, never a literal here.
+function WorldLabel.plate(gui: BillboardGui, fill: Color3, tint: number?, ink: Color3?): Frame
+	local f = Instance.new("Frame")
+	f.Name = "Plate"
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = fill
+	f.BackgroundTransparency = 1 - (tint or 0.85)
+	f.BorderSizePixel = 0
+	f.ZIndex = 1
+	f:SetAttribute("TextWell", true)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.22, 0)
+	c.Parent = f
+	if ink then
+		local st = Instance.new("UIStroke")
+		st.Color = ink
+		st.Thickness = 2
+		st.Transparency = 0.2
+		st.Parent = f
+	end
+	f.Parent = gui
+	for _, ch in ipairs(gui:GetChildren()) do
+		if ch:IsA("GuiObject") and ch ~= f then
+			ch.ZIndex = math.max(ch.ZIndex, 2)
+		end
+	end
+	return f
+end
+
 -- For callers and checks: the label's drawn size factor (stud size x this), whether it is shrinking out (HUD overlap, at the
 -- lens), and its last screen rect { x0, y0, x1, y1 } in viewport pixels (nil off screen).
 function WorldLabel.state(gui: BillboardGui)

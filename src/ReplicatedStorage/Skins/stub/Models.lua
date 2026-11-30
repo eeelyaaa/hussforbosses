@@ -59,6 +59,35 @@ do
 		groups = { Body = 0, Upper = 0, Head = 0, Sig = 0, FistL = 0, FistR = 0 }, textureId = 0,
 	}
 end
+-- M6-CR-S1: batch A and the day-7 special as REAL rows with brickbrawl's keys, ids 0 (a stub row is never imported: it is the shape, so a skin swap meets the
+-- same keys). bodyType and heightStuds are the structure, as in brickbrawl; `neon` is on the same rows.
+do
+	local C = M.creatures
+	local function real(id, bodyType, height, groupNames, neonNames)
+		local groups, neon = {}, nil
+		for _, g in ipairs(groupNames) do
+			groups[g] = 0
+		end
+		if neonNames then
+			neon = {}
+			for _, g in ipairs(neonNames) do
+				neon[g] = 0
+			end
+		end
+		C[id] = { model = "Boss_" .. id .. "_stub", bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = 0, neon = neon }
+	end
+	real("z1_t2", 1, 5.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" })
+	real("z1_t3", 6, 6.8, { "Body", "FistL", "FistR", "Head", "WingL", "WingR" })
+	real("z1_t4", 4, 8.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR" })
+	real("z1_t5", 1, 10.9, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Head" })
+	real("z1_t6", 1, 14, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Sig" })
+	real("z2_t1", 2, 4, { "Body", "FistL", "FistR", "Head", "Sig" })
+	real("z2_t3", 3, 6.8, { "Body", "FistL", "FistR", "Head", "TailA", "TailB" })
+	real("z2_t4", 1, 8.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" })
+	real("z2_t5", 5, 10.9, { "Body", "FistL", "FistR", "Head", "Sig", "Upper" }, { "Sig" })
+	real("z2_t6", 4, 14, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Sig" })
+	real("sp_champ", 1, 9, { "Body", "FistL", "FistR", "Head", "Sig" }, { "Body", "Head" })
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }
 

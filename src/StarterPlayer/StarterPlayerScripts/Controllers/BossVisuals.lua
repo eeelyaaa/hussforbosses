@@ -447,8 +447,10 @@ local function buildTag(rec, body: BasePart, lift: number)
 	local visitZone = Ids.parseRoamer(rec.id)
 	-- M5 G2 (M5-B-2 patch 1): tier 0 is the Starter (the Bag Brute): its own word and grey chip, not a blank white one
 	local starter = tier == 0
-	local tierWord = (if starter then Skin.get("Names.rarity.starter") else Skin.get("Names.tiers." .. tier)) or ""
-	local tierFill = (if starter then (C.rarity and C.rarity.starter) else C.tier[tier]) or C.white
+	-- M6-CR-S1: the day-7 special's chip is its own word and "champion teal" (Ids.rarityOf = "special"), never the Epic purple its tier 4 would give
+	local special = Ids.rarityOf(rec.c) == Ids.RARITY_SPECIAL
+	local tierWord = (if starter then Skin.get("Names.rarity.starter") elseif special then Skin.get("Names.rarity.special") else Skin.get("Names.tiers." .. tier)) or ""
+	local tierFill = (if starter then (C.rarity and C.rarity.starter) elseif special then (C.rarity and C.rarity.special) else C.tier[tier]) or C.white
 	-- the rarity is a chip plate (a tier-coloured Frame, ink stroke, rounded), as wide as its word + 20%
 	local word = string.upper(tierWord)
 	local nameText = Skin.get("Names.creatures." .. rec.c) or rec.c

@@ -132,9 +132,11 @@ try("D", function()
 	C("D8 z1_t0 Power 10, income 0.5, first upgrade $15", Z.POWER.z1_t0 == 10 and Z.INCOME.z1_t0 == 0.5 and Config.Upgrades.COST(Z.INCOME.z1_t0, 1) == 15)
 	local R = Config.Rewards
 	local d = R.DAILY
-	C("D9 Rewards.DAILY = D 4.1 (5/100, 10/250, 2x Power 15 min, 20/750, 2x Cash 15 min, 30/2000, Epic + 30/5000)", #d == 7
+	-- M6-D7-1: day 7 is the special now (Config.Rewards.DAY7.ROW, DAY7.LIVE): kind 'special', 30 min / $5,000, no tier
+	C("D9 Rewards.DAILY = D 4.1 (5/100, 10/250, 2x Power 15 min, 20/750, 2x Cash 15 min, 30/2000) + M6 day 7: the special + 30/5000", #d == 7
 		and d[1].minutes == 5 and d[1].min == 100 and d[2].min == 250 and d[3].boost == "power2x" and d[3].seconds == 900 and d[4].min == 750
-		and d[5].boost == "income2x" and d[6].minutes == 30 and d[6].min == 2000 and d[7].kind == "boss" and d[7].tier == 4 and d[7].min == 5000)
+		and d[5].boost == "income2x" and d[6].minutes == 30 and d[6].min == 2000 and d[7].kind == "special" and d[7].tier == nil and d[7].minutes == 30 and d[7].min == 5000
+		and R.DAY7.LIVE == true and d[7] == R.DAY7.ROW)
 	C("D10 Rewards group (15 min / 1000 + 2x Power 30 min, 10 s) and invite (500 + 2x Power 15; 10 min / 1000 + 2x Cash 15; cap 5, 60 s, inbox 50 / 120 s, 10 x 1 s)",
 		R.GROUP.minutes == 15 and R.GROUP.min == 1000 and R.GROUP.seconds == 1800 and R.GROUP.CLAIM_GAP_S == 10 and R.INVITE.INVITEE_CASH == 500 and R.INVITE.INVITEE_SECONDS == 900
 		and R.INVITE.INVITER_MINUTES == 10 and R.INVITE.INVITER_MIN == 1000 and R.INVITE.INVITER_BOOST == "income2x" and R.INVITE.DAILY_CAP == 5 and R.INVITE.GAP_S == 60
@@ -168,7 +170,7 @@ try("E", function()
 		if Schema.DEFAULTS[k] == nil then okD = false end
 		if not Schema.PROTECTED[k] or Schema.PUBLIC[k] then okP = false end
 	end
-	C("E1 Schema v4: the 11 keys have defaults, are protected and not public", Schema.VERSION == 4 and Schema.DEFAULTS.version == 4 and okD and okP)
+	C("E1 Schema v4: the 11 keys have defaults, are protected and not public", Schema.VERSION >= 4 and Schema.DEFAULTS.version == Schema.VERSION and okD and okP) -- M6-CT-1: version-relative (v5 since M6)
 	local fresh = Schema.fresh()
 	local okF, whyF = Schema.validate(fresh)
 	C("E2 a fresh v4 record is valid (tutorial step 0 not done, daily day 1, no boosts)", okF and fresh.tutorialStep == 0 and fresh.tutorialDone == false and fresh.daily.nextIndex == 1 and next(fresh.boosts) == nil, whyF)
@@ -194,14 +196,14 @@ try("E", function()
 	end
 	local m1 = Migrations.run(v3(true), Schema.VERSION)
 	local ok1, why1 = Schema.validate(m1)
-	C("E5 v3 -> v4 (an old player with FirstBossPlaced): valid, tutorial done at 14, pad cash given, zonesSeen = zonesBeaten", ok1 and m1.version == 4 and m1.tutorialDone == true
+	C("E5 v3 -> v4 (an old player with FirstBossPlaced): valid, tutorial done at 14, pad cash given, zonesSeen = zonesBeaten", ok1 and m1.version == Schema.VERSION and m1.tutorialDone == true
 		and m1.tutorialStep == 14 and m1.welcomePadCash == true and table.concat(m1.zonesSeen, ",") == "1,2" and m1.daily.nextIndex == 1 and m1.groupRewarded == false, why1)
 	local m2 = Migrations.run(v3(false), Schema.VERSION)
 	C("E6 v3 -> v4 without FirstBossPlaced: the tutorial is still to come (step 0, not done)", Schema.validate(m2) and m2.tutorialDone == false and m2.tutorialStep == 0 and m2.welcomePadCash == false)
 	local r2 = v3(true)
 	r2.upgrades, r2.petsShown, r2.version = nil, nil, 2
 	local m3 = Migrations.run(r2, Schema.VERSION)
-	C("E7 v2 -> v3 -> v4 through the real steps: valid", Schema.validate(m3) and m3.version == 4 and type(m3.upgrades) == "table" and m3.tutorialDone == true)
+	C("E7 v2 -> v3 -> v4 through the real steps: valid", Schema.validate(m3) and m3.version == Schema.VERSION and type(m3.upgrades) == "table" and m3.tutorialDone == true)
 	local function badWith(k, v)
 		local r = Schema.fresh(); r[k] = v
 		return not Schema.validate(r)
@@ -229,10 +231,10 @@ try("F", function()
 	C("F2 Systems/Rewards stub: today, cards, claimable, state, onGranted, start", type(Rewards.today) == "function" and type(Rewards.cards) == "function"
 		and type(Rewards.claimable) == "function" and type(Rewards.state) == "function" and type(Rewards.onGranted) == "function" and type(Rewards.start) == "function")
 	local cards = Rewards.cards({}, 0, nil)
-	C("F3 Rewards.cards for a new player: $100, $250, 2x Power 15 min, $750, 2x Cash, $2,000, z1_t4 + $5,000", cards[1].cash == 100 and cards[2].cash == 250 and cards[3].boost == "power2x"
-		and cards[4].cash == 750 and cards[5].boost == "income2x" and cards[6].cash == 2000 and cards[7].creatureId == "z1_t4" and cards[7].cash == 5000)
+	C("F3 Rewards.cards for a new player: $100, $250, 2x Power 15 min, $750, 2x Cash, $2,000, the special (M6-D7-1) + $5,000", cards[1].cash == 100 and cards[2].cash == 250 and cards[3].boost == "power2x"
+		and cards[4].cash == 750 and cards[5].boost == "income2x" and cards[6].cash == 2000 and cards[7].kind == "special" and cards[7].creatureId == Ids.SPECIAL and cards[7].cash == 5000)
 	local hi = Rewards.cards({}, 1000, 3)
-	C("F4 Rewards.cards at $1,000/s, zone 3: day 1 = 5 min = $300,000; day 7 = z3_t4 + $1.8M", hi[1].cash == 300000 and hi[7].creatureId == "z3_t4" and hi[7].cash == 1800000)
+	C("F4 Rewards.cards at $1,000/s, zone 3: day 1 = 5 min = $300,000; day 7 = the special (any zone, M6-D7-1) + $1.8M", hi[1].cash == 300000 and hi[7].creatureId == Ids.SPECIAL and hi[7].cash == 1800000)
 	C("F5 Rewards.claimable: never before the tutorial is done; then once a UTC day", not Rewards.claimable({ daily = { lastDay = 0 }, tutorialDone = false }, 100)
 		and Rewards.claimable({ daily = { lastDay = 99 }, tutorialDone = true }, 100) and not Rewards.claimable({ daily = { lastDay = 100 }, tutorialDone = true }, 100))
 	C("F6 Systems/Tutorial stub: isActive, step, stepId, windupOverride, holdsBack, onStep, start", type(Tutorial.isActive) == "function" and type(Tutorial.step) == "function"

@@ -95,7 +95,7 @@ local function install()
 	pcall(function() require(DevSync:Clone()).run("checks/Training.lua") end) -- installs ServerStorage.TmpChecksTraining (Training's own CheckLib copy)
 	local sps = StarterPlayer.StarterPlayerScripts
 	-- HFB_ClientPunchProbe idles until ClientPunchSetup sets HFB_M304Phase (M3 gate fix 2026-11-28)
-	for _, p in ipairs({ { "HFB_CheckProbe", "CheckProbe" }, { "HFB_FightCamProbe", "FightCameraProbe.client" }, { "HFB_ClientPunchProbe", "ClientPunch.client" }, { "HFB_EventsProbe", "EventsClient.client" }, { "HFB_EBProbe", "EventBannerProbe.client" }, { "HFB_FightBackProbe", "FightBackClient.client" } }) do -- M5 G1: + M5-F-2 probe
+	for _, p in ipairs({ { "HFB_CheckProbe", "CheckProbe" }, { "HFB_FightCamProbe", "FightCameraProbe.client" }, { "HFB_ClientPunchProbe", "ClientPunch.client" }, { "HFB_EventsProbe", "EventsClient.client" }, { "HFB_EBProbe", "EventBannerProbe.client" }, { "HFB_FightBackProbe", "FightBackClient.client" }, { "HFB_Day7Probe", "Day7Probe.client" } }) do -- M5 G1: + M5-F-2 probe; M6 G1: + the day-7 probe (Rewards f12)
 		local o = sps:FindFirstChild(p[1])
 		if o then o:Destroy() end
 		local ls = Instance.new("LocalScript")
@@ -184,7 +184,7 @@ local function cleanup()
 		if o then o:Destroy(); table.insert(gone, n) end
 	end
 	-- only the probes the gate installs (HFB_ReviewLine* in StarterPlayerScripts belong to the boss review line, M2-32)
-	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_ClientAProbe", "HFB_ShopClientProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe", "HFB_FightBackProbe" }) do
+	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_ClientAProbe", "HFB_ShopClientProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe", "HFB_FightBackProbe", "HFB_Day7Probe" }) do
 		local o = StarterPlayer.StarterPlayerScripts:FindFirstChild(nme)
 		if o then table.insert(gone, o.Name); o:Destroy() end
 	end
@@ -196,7 +196,7 @@ local function cleanup()
 	for k in pairs(workspace:GetAttributes()) do
 		if k:sub(1, 4) == "HFB_" then table.insert(left, k) end
 	end
-	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe", "HFB_FightBackProbe" }) do
+	for _, nme in ipairs({ "HFB_CheckProbe", "HFB_FightCamProbe", "HFB_ClientPunchProbe", "HFB_EventsProbe", "HFB_E2EProbe", "HFB_EBProbe", "HFB_FightBackProbe", "HFB_Day7Probe" }) do
 		if StarterPlayer.StarterPlayerScripts:FindFirstChild(nme) then table.insert(left, nme) end
 	end
 	for _, nme in ipairs({ "TmpChecks", "TmpChecksData", "TmpChecksTraining", "HFB_SkinCheck" }) do

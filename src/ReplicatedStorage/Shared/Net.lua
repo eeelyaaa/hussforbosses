@@ -193,8 +193,10 @@ Net.FAMILIES = {
 		-- c2s. Carrying, spot occupied, own plot, in range: the placed boss is
 		-- sold (server value), the carried one takes the spot; one mutate. The client asked its one confirm first.
 		Swap = c2s("{ spotIndex: number }", 4, "M2-11"),
-		-- c2s. Carrying, inside own plot. Value = Config.Base.SELL_MULT (20) x income/s at its level, server computed.
-		Sell = c2s("{}", 2, "M2-11"),
+		-- c2s. {} = the CARRIED boss: carrying, inside own plot. Value = Config.Base.SELL_MULT (20) x income/s at its level, server computed.
+		-- M6 N12: { spotIndex, sure? } = the PLACED boss on that spot (its panel's SELL): own plot, in PLACE_RANGE, not carrying, tutorial
+		-- done; a bought or Titan boss needs sure = true (sent by the stronger confirm), else Result reason 'state' (internal 'confirm').
+		Sell = c2s("{ spotIndex: number?, sure: boolean? }", 2, "M2-11"),
 		-- c2s. uid is in the caller's crate, not carrying, inside own plot: the boss goes on the head (Carry.State).
 		TakeCrate = c2s("{ uid: string }", 4, "M2-11"),
 		-- s2c to owner, on join and on change. bought = source or false.
@@ -328,7 +330,9 @@ Net.FAMILIES = {
 		InviteReport = c2s("{ stage: 'pressed'|'promptShown'|'unavailable'|'closed'|'error' }", 2, "M5-R-1"),
 		-- s2c to owner, on join and on every change: what the screen and the "!" need (badge rule D 6).
 		--   daily = { index, claimable, lastDay, weeks, nextDayAt }; group = { rewarded, cash (the amount a claim gives now),
-		--   seconds }; invite = { total, today, cap, cash (an inviter credit now), welcome (this player's gift is waiting) };
+		--   seconds }; invite = { total, today, cap, cash (an inviter credit now), welcome (this player's gift is waiting),
+		--   M6 N6: friendCash / friendBoost / friendSeconds (the invited friend's gift), pending (credits waiting in this player's
+		--   inbox, as last read), welcomed (this player was invited and got the gift) };
 		--   autoOpen: true once per UTC day when the screen should open by itself (after the tutorial, guard clear).
 		State = s2c("{ daily: { index: number, claimable: boolean, lastDay: number, weeks: number, nextDayAt: number }, group: { rewarded: boolean, cash: number, seconds: number }, invite: { total: number, today: number, cap: number, cash: number, welcome: boolean }, autoOpen: boolean? }", "M5-R-1"),
 		-- s2c to owner, after each c2s (and when an invite credit or welcome gift lands). action (Ids.REWARD_ACTIONS):
@@ -395,13 +399,19 @@ Net.FAMILIES = {
 		-- s2c to owner, on join and on change. passes: owned keys only.
 		State = s2c("{ passes: { [string]: boolean }, policy: { randomItemsRestricted: boolean }, starterPackGiven: boolean, promptOpen: boolean }", "M2-18"),
 		-- s2c to owner, after a prompt closes or a receipt is granted. reason: 'cancelled'|'stale'|'busy'|'owned'|
-		-- 'restricted'|'needAuto'|'state'|'unknown'.
+		-- 'restricted'|'needAuto'|'state'|'unknown'|'notSaving' (M6-SAVE-FIX A2: a developer product while the profile
+		-- is not saving; no prompt opened).
 		Grant = s2c("{ key: string, ok: boolean, reason: string?, amount: number?, uid: string?, creatureId: string? }", "M2-18"),
 		-- s2c to owner. reason: 'zone'|'tickets'|'restricted'.
 		SpinResult = s2c("{ ok: boolean, reason: string?, zone: number, creatureId: string?, tier: number?, uid: string? }", "M2-18"),
 		-- s2c to owner. The Starter Pack offer, once per session after the first upgrade, until bought; the client
 		-- shows it after the boss panel closes.
 		Offer = s2c("{ key: string }", "M2-18"),
+		-- M6-SAVE-FIX (audit A3), read-only. c2s {} (rate 1): "send me the prices"; changes nothing, does no lookup.
+		-- s2c to owner, on join, after the server's price read at start (and its one later retry), and on request:
+		-- prices = Robux per shop key as Roblox answered MarketplaceService:GetProductInfo (PriceInRobux), read once per
+		-- key on the server and cached; a key whose read failed is absent and the client keeps Names.ui.prices.
+		Prices = { kind = "event", dir = "both", payload = "c2s {} | s2c { prices: { [string]: number } }", rate = 1, owner = "M6-SAVE-FIX" },
 	},
 	Offline = {
 		-- s2c to owner, once on join when away >= 60 s and earned > 0. perBoss: { [uid] = amount }.
@@ -431,6 +441,18 @@ Net.FAMILIES = {
 } :: { [string]: { [string]: Spec } }
 
 Net.FAMILY_COUNT = 17
+
+-- ================================================================================================================
+-- M6-CT-1 (requirements/m6-contract.md section 1). NO new remote and no new family for the contract: the hit weight, the bag
+-- chain and the music area are client-only (computed from what the client already has: the fight boss model's CreatureId /
+-- Variant attributes, the bag beats, ZoneLighting's zone). Two payloads GROW for the day-7 special (M6-D7-1 sends them); the
+-- growth is appended here so this block stays apart from other tasks' edits to the table above (the wave gate merges).
+-- ================================================================================================================
+do
+	local R = Net.FAMILIES.Rewards
+	R.Quote.payload ..= " | M6-D7-1: once Config.Rewards.DAY7.LIVE, cards[7] = { kind: 'special', creatureId: Ids.SPECIAL, cash: number } (no tier; the client shows Names.creatures[creatureId], the SPECIAL chip and Ids.portraitKey(creatureId))"
+	R.Result.payload ..= " | M6-D7-1: a day-7 claim has creatureId = Ids.SPECIAL and uid (the crate entry), plus cash"
+end
 
 local CLASS = { event = "RemoteEvent", unreliable = "UnreliableRemoteEvent", ["function"] = "RemoteFunction" }
 

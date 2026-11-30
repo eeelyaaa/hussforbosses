@@ -6,8 +6,13 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local D = {}
 D.BREAK = 1.0
-D.BOSS_MOVES = { "guard", "idle", "halfIdle", "hitGood", "hitPerfect", "hitBig", "attack", "gloat", "lastHeart", "defeat", "carryRock" }
-D.LOOP_HOLD = { guard = 3.0, carryRock = 3.0 } -- other loops play their full length
+-- M6-REV-1: the order a creature plays in, resolved per creature (a move it has no table for is skipped: Champ Roo has only idle, jab (inside the idle) and cheer
+-- of its own, the rest fall to the biped set). "windup" is the fight-back pair: the derived wind-up (0.6 s) then the strike. "walk" plays in place.
+D.BOSS_MOVES = { "idle", "walk", "guard", "hitGood", "hitPerfect", "hitBig", "staggered", "windup", "attack", "lastHeart", "gloat", "cheer",
+	"enrageRoar", "pad1", "pad2", "pad3", "pad4", "notice", "defeat", "carryRock" }
+D.LOOP_HOLD = { guard = 3.0, carryRock = 3.0, walk = 4.0 } -- other loops play their full length (the special's idle is 12 s: it holds Lil Jab's jab)
+D.WINDUP_S = 0.6
+D.HOLD_BREAK = 0.4 -- the break between two plays of a held move
 D.CLIPS = { "jab3", "bigThird", "flinch", "carryHold", "knockdown", "stun" }
 D.CLIP_LOOP_HOLD = 2.0 -- carryHold loops: show two turns
 
@@ -28,33 +33,85 @@ function D.start(root, opts)
 	local function row(who, move, t0, t1, extra)
 		if log then table.insert(log, { who = who, move = move, t0 = t0, t1 = t1, note = extra }) end
 	end
+	-- hold / next: each boss has a stand in front of it (Stand_<boss>) with two prompts: E "Hold this move" (toggles: the shown move repeats until released)
+	-- and F "Next move" (skips ahead; while held it moves the hold on). Prompts fire on the client, so the driver listens here. A boss's `ReviewHold` attribute
+	-- (a move name) is the same thing for the command bar: boss:SetAttribute("ReviewHold", "attack") holds it, nil releases it.
+	local function listFor(bt, id)
+		local list = {}
+		for _, name in ipairs(D.BOSS_MOVES) do
+			local ok = (name == "windup") and Moves.resolve(bt, id, "windup") or Moves.resolve(bt, id, name)
+			if ok then table.insert(list, name) end
+		end
+		return list
+	end
 	for _, boss in ipairs(root.Bosses:GetChildren()) do
 		task.spawn(function()
 			local plate = plateOf(boss.Name)
 			local bt, id = boss:GetAttribute("BodyType"), boss:GetAttribute("CreatureId")
-			while handle.running do
-				for _, name in ipairs(D.BOSS_MOVES) do
-					if not handle.running then break end
-					local move = Moves.resolve(bt, id, name)
-					if move then
-						setNow(plate, name)
-						local t0 = os.clock()
-						local len = move.length
-						if move.loop then
-							BossMoves.loop(boss, name, { phase = 0 })
-							len = D.LOOP_HOLD[name] or move.length
-						else
-							BossMoves.play(boss, name)
-						end
-						task.wait(len)
-						local t1 = os.clock()
-						row(boss.Name, name, t0, t1, "len " .. len)
-						setNow(plate, "- break -")
-						if move.final ~= "hold" then BossMoves.stop(boss) end -- the defeat keeps its last pose through the break
-						task.wait(D.BREAK)
-						BossMoves.stop(boss)
-					end
+			local list = listFor(bt, id)
+			local st = { idx = 0, skip = false }
+			local stand = root:FindFirstChild("Stands") and root.Stands:FindFirstChild("Stand_" .. boss.Name)
+			if stand then
+				local hp, np = stand:FindFirstChild("HoldPrompt"), stand:FindFirstChild("NextPrompt")
+				if hp then
+					hp.Triggered:Connect(function()
+						if boss:GetAttribute("ReviewHold") then boss:SetAttribute("ReviewHold", nil) else boss:SetAttribute("ReviewHold", list[math.max(st.idx, 1)]) end
+						st.skip = false
+					end)
 				end
+				if np then
+					np.Triggered:Connect(function()
+						local h = boss:GetAttribute("ReviewHold")
+						if h then
+							local i = table.find(list, h) or 1
+							boss:SetAttribute("ReviewHold", list[i % #list + 1])
+						end
+						st.skip = true
+					end)
+				end
+			end
+			local function waitFor(len)
+				local t = 0
+				while t < len and handle.running and not st.skip do
+					task.wait(0.1)
+					t += 0.1
+				end
+				st.skip = false
+			end
+			while handle.running do
+				local name
+				local held = boss:GetAttribute("ReviewHold")
+				if held and table.find(list, held) then
+					name = held
+					st.idx = table.find(list, held)
+				else
+					st.idx = st.idx % #list + 1
+					name = list[st.idx]
+				end
+				if not name then break end
+				local lead = name == "windup" and "attack" or name
+				local move = Moves.resolve(bt, id, lead)
+				setNow(plate, (held and "HOLD: " or "") .. (name == "windup" and "wind-up, strike" or name))
+				local t0 = os.clock()
+				local len = move.length
+				if name == "windup" then
+					BossMoves.windup(boss, D.WINDUP_S)
+					task.wait(D.WINDUP_S)
+					BossMoves.strike(boss)
+					len = 0.45
+				elseif move.loop then
+					BossMoves.loop(boss, name, { phase = 0 })
+					len = D.LOOP_HOLD[name] or move.length
+				else
+					BossMoves.play(boss, name)
+				end
+				waitFor(len)
+				local t1 = os.clock()
+				row(boss.Name, name, t0, t1, "len " .. len)
+				setNow(plate, "- break -")
+				if move.final ~= "hold" then BossMoves.stop(boss) end -- the defeat keeps its last pose through the break
+				task.wait(held and D.HOLD_BREAK or D.BREAK)
+				BossMoves.stop(boss)
 			end
 		end)
 	end

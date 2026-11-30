@@ -1,0 +1,49 @@
+{
+ "event": "Lobby / hub music: light, friendly, a calm bed under play (free Creator Store track, referenced by id, not uploaded)",
+ "feel": "group Music, 2D, Volume 0.12 start",
+ "question": "Pick the lobby track. Each is a full track with an ending: the game plays two in rotation with a 2 s crossfade. Default A.",
+ "candidates": [
+  {
+   "label": "A",
+   "id": 9046515443,
+   "source": "Just A Normal Day Underscore B - The Box - APMOfficial (album Beds: Light & Playful)",
+   "length": "104 s",
+   "notes": "DEFAULT. Listing: positive, light, mischievous; pizzicato strings, delicate piano; an underscore (sits under play). Same album as corridor A. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "B",
+   "id": 9047837288,
+   "source": "Playful Promenade - Kaptain - APMOfficial (Cartoons & Comedy Tunes)",
+   "length": "144 s",
+   "notes": "Listing: comedy, childish, carefree, cheerful; orchestra, bassoon, acoustic guitar; pizzicato, flute. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "C",
+   "id": 140517328454242,
+   "source": "innocent soft funny - Kitty Kids Music - DistrokidOfficial (FUNNY HAPPY CUTE MOMENTS)",
+   "length": "162 s",
+   "notes": "Soft, kids genre. Same album as corridor D. Album may contain pet or toy sounds: listen. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "D",
+   "id": 136954056039597,
+   "source": "cheerful jolly funny entertainment - Kitty Kids Music - DistrokidOfficial",
+   "length": "82 s",
+   "notes": "Kids genre, cheerful. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "E",
+   "id": 80191016555521,
+   "source": "playful bouncy funny upbeat kids pets - Kitty Kids Music - DistrokidOfficial",
+   "length": "76 s",
+   "notes": "Title says bouncy; same album as corridor D and E. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  },
+  {
+   "label": "F",
+   "id": 105930077937035,
+   "source": "funny bouncy upbeat sunny positive - Kitty Kids Music - DistrokidOfficial",
+   "length": "79 s",
+   "notes": "Title says bouncy and sunny. | Creator Store listing via the public toolbox API 2026-11-29: audioType Music, price 0 (isFree), published, verified creator, no scripts"
+  }
+ ]
+}

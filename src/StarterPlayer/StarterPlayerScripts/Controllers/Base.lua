@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Ids = require(Shared.Ids) -- M6 N12: Ids.SPECIAL in the precious-sale test
 local Net = require(Shared:WaitForChild("Net"))
 local Skin = require(Shared.Skin)
 local Clock = require(script.Parent.Clock)
@@ -131,6 +132,53 @@ local function removePlaced(key: string)
 	end
 end
 
+local LEVEL_TAG = { W = 5, H = 1.9, LIFT = 1.2 } -- studs (M6 N5)
+function Base._levelTag(model: Model, data): BillboardGui?
+	local body = model:FindFirstChild("Body", true)
+	if not (body and body:IsA("BasePart")) then
+		body = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	end
+	if not body then
+		return nil
+	end
+	local cf, size = model:GetBoundingBox()
+	local top = cf.Position.Y + size.Y / 2
+	local B = Config.Perf.PLACED
+	local gui = WorldLabel.new({
+		name = "LevelTag",
+		adornee = body,
+		studsW = LEVEL_TAG.W,
+		studsH = LEVEL_TAG.H,
+		offset = Vector3.new(0, top - body.Position.Y + LEVEL_TAG.LIFT, 0),
+		maxDistance = B.LABEL_DIST or B.FULL_DIST,
+		parent = model,
+	})
+	local function line(name: string, y: number, h: number, text: string, color: Color3)
+		local l = Instance.new("TextLabel")
+		l.Name = name
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromScale(0, y)
+		l.Size = UDim2.fromScale(1, h)
+		l.FontFace = Kit.Font()
+		l.TextScaled = true
+		l.TextColor3 = color
+		l.Text = text
+		l.Parent = gui
+		local st = Instance.new("UIStroke")
+		st.Thickness = 2
+		st.Color = C.ink
+		st.Parent = l
+		return l
+	end
+	line("Level", 0, 0.58, (string.gsub(N.ui.fun.lv, "{n}", tostring(data.level or 1))), C.white)
+	-- M6-G1 (UI-1's patch): the special's name in its rarity colour (champion teal); every other boss keeps white
+	local nameCol = if Ids.isSpecial(data.creatureId) then (Kit.rarityStyle(data.creatureId)) else C.white
+	line("Name", 0.6, 0.4, N.creatures[data.creatureId] or "", nameCol)
+	-- M6-G1 (UI-1's patch, "in the kit's look"): the two lines on a clean rounded well, sized in studs with the billboard
+	WorldLabel.plate(gui, C.panelGrey, 0.8, C.ink)
+	return gui
+end
+
 local function showPlaced(plotId, i: number, data, landing: boolean)
 	local key = plotId .. ":" .. i
 	local spot = partOf(plotId, "Spot_", i)
@@ -150,7 +198,12 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 		end
 	end
 	local rest = standOn(spot, partOf(plotId, "CashPad_", i))
-	placed[key] = { model = model, uid = data.uid }
+	placed[key] = { model = model, uid = data.uid, level = data.level }
+	-- M6 N5 (the manager: "show the level of each boss when it's in base above it"): a small world label over the boss, LV n and its
+	-- name, sized in STUDS through Ui/WorldLabel (shrinks with distance, screen-space cap, shrinks out over the HUD), drawn only within
+	-- Config.Perf.PLACED.LABEL_DIST of the camera (the placed-boss draw budget's full-detail ring). Parented to the model: it goes with it.
+	model:PivotTo(rest)
+	placed[key].tag = Base._levelTag(model, data)
 	-- the draw budget (M3-50): the player's own plot in full, the others by distance and count (Config.Perf.PLACED)
 	PlacedLod.add(model, function()
 		local pl = plots[plotId]
@@ -328,6 +381,13 @@ local function onState(p)
 			if not have or have.uid ~= data.uid then
 				removePlaced(key)
 				showPlaced(plotId, i, data, not first and have == nil)
+			elseif have.level ~= data.level then
+				-- M6 N5: an upgrade changes the level over the boss
+				have.level = data.level
+				local lv = have.tag and have.tag:FindFirstChild("Level")
+				if lv then
+					lv.Text = (string.gsub(N.ui.fun.lv, "{n}", tostring(data.level or 1)))
+				end
 			end
 		elseif have then
 			removePlaced(key) -- empty, or the boss was picked up (it is on the player's head; the pad keeps its cash)
@@ -428,14 +488,38 @@ local function carryInfo()
 	return nil
 end
 
+-- M6-D7-1: a creature's base income a second as the server's Income.baseOf: the day-7 special earns like the Epic
+-- (DAY7.INCOME_TIER) of the plot's best placed zone (the server's plot attribute `BestZone`, 1..6) x DAY7.INCOME_MULT; every
+-- other id is its Zones row. Same rule, read from the same Config (checks/Rewards d7 compares the two).
+local function bestZoneOf(plotId): number
+	local m = plotModel(plotId)
+	local z = m and m:GetAttribute("BestZone")
+	return if typeof(z) == "number" then math.clamp(math.floor(z), 1, 6) else 1
+end
+local function baseIncomeAt(creatureId: string, bz: number): number?
+	if Ids.isSpecial(creatureId) then
+		local D = Config.Rewards.DAY7
+		local b = Config.Zones.INCOME[Ids.creature(math.clamp(math.floor(bz), 1, 6), D.INCOME_TIER)]
+		return if typeof(b) == "number" then b * D.INCOME_MULT else nil
+	end
+	return Config.Zones.INCOME[creatureId]
+end
+local function baseIncome(creatureId: string, plotId): number?
+	return baseIncomeAt(creatureId, bestZoneOf(plotId))
+end
+Base.baseIncome = baseIncome
+Base.baseIncomeAt = baseIncomeAt
+Base.bestZoneOf = bestZoneOf
+Base.ownPlotId = ownPlotId -- M6-G1: Ui/ScreenFun's reveal and the Boss panel's grows line read the own plot's BestZone
+
 -- income x levels x rebirths x 2x Cash, as the client can know it: the placed bosses give the exact factor, else rebirths only.
 local function incomeFactor(): number
 	local me = Players.LocalPlayer.UserId
-	for _, plot in pairs(plots) do
+	for plotId, plot in pairs(plots) do
 		if plot.owner == me then
 			for _, data in pairs(plot.spots) do
 				if data and not data.carried and data.income > 0 then
-					local base = Config.Zones.INCOME[data.creatureId]
+					local base = baseIncome(data.creatureId, plotId)
 					if base and base > 0 then
 						return data.income / (base * Config.Income.LEVEL_MULT(data.level))
 					end
@@ -471,7 +555,7 @@ local function sellOpen()
 	if not (info and info.state == "carrying" and info.creatureId and Confirm and insideOwnPlot()) or Confirm.isOpen() then
 		return false
 	end
-	local base = Config.Zones.INCOME[info.creatureId] or 0
+	local base = baseIncome(info.creatureId, ownPlotId()) or 0 -- M6-D7-1: the special at the plot's BestZone
 	local level = info.level or 1
 	Confirm.sell({
 		creatureId = info.creatureId,
@@ -491,7 +575,22 @@ end
 local function openBossPanel(plotId, i: number)
 	local d, BossPanel = spotData(plotId, i), uiModule("BossPanel")
 	if d and BossPanel then
-		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost })
+		-- M6 N12: is this sale precious (the strong, hold-to-sell confirm)? The same test as Systems/Base.precious, from Base.State
+		local precious = (d.bought ~= nil and d.bought ~= false) or d.variant == "titan" or (Ids.SPECIAL ~= nil and d.creatureId == Ids.SPECIAL)
+			or (d.level or 1) >= (Config.Base.SELL_PRECIOUS_LEVEL or math.huge)
+		if not precious then
+			local others, top = 0, true
+			for j, o in pairs(plots[plotId].spots) do
+				if j ~= i and o and not o.carried then
+					others += 1
+					if (o.income or 0) > (d.income or 0) then
+						top = false
+					end
+				end
+			end
+			precious = others == 0 or top
+		end
+		BossPanel.open({ uid = d.uid, creatureId = d.creatureId, level = d.level, income = d.income, spot = i, nextCost = d.nextCost, bought = d.bought, variant = d.variant, precious = precious })
 	end
 end
 

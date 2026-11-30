@@ -32,7 +32,7 @@ local colors = {
 	fencePost = hex("#8B5A36"), -- M3 world look (m3-world-look.md 6.2): wood fence posts
 	fenceRail = hex("#DDA75E"), -- and rails
 
-	rarity = { starter = hex("#7E8794") }, -- M5-C-1 (D 3): the Starter chip, a grey below Common (tier[1])
+	rarity = { starter = hex("#7E8794"), special = hex("#12B5A0") }, -- M5-C-1 (D 3): the Starter chip, a grey below Common (tier[1]); M6-CT-1: the SPECIAL chip, "champion teal" (TEAM CALL M6-CA1-8, m6-creatures-a.md s11)
 	-- Rarity tiers 1..6: Common, Uncommon, Rare, Epic, Legendary, Mythic
 	tier = {
 		hex("#A9B2BD"),

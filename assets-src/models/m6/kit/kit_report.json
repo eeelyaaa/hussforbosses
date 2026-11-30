@@ -1,0 +1,596 @@
+[
+ {
+  "piece": "Blob_A",
+  "tris": 90,
+  "cap": 120,
+  "size": [
+   8.0,
+   6.0,
+   8.0
+  ],
+  "box": [
+   8,
+   6,
+   8
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 136.53,
+  "ds": false
+ },
+ {
+  "piece": "Blob_B",
+  "tris": 126,
+  "cap": 160,
+  "size": [
+   10.0,
+   6.0,
+   8.0
+  ],
+  "box": [
+   10,
+   6,
+   8
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 144.38,
+  "ds": false
+ },
+ {
+  "piece": "Cone_Tier",
+  "tris": 72,
+  "cap": 120,
+  "size": [
+   8.0,
+   12.0,
+   8.0
+  ],
+  "box": [
+   8,
+   12,
+   8
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 118.73,
+  "ds": false
+ },
+ {
+  "piece": "Frond_Fan",
+  "tris": 112,
+  "cap": 160,
+  "size": [
+   14.0,
+   4.0,
+   14.0
+  ],
+  "box": [
+   14,
+   4,
+   14
+  ],
+  "loose_verts": 0,
+  "components": 8,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 135.66,
+  "ds": true
+ },
+ {
+  "piece": "Trunk_Curve",
+  "tris": 64,
+  "cap": 80,
+  "size": [
+   2.5,
+   12.0,
+   5.0
+  ],
+  "box": [
+   2.5,
+   12,
+   5
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 26.18,
+  "ds": false
+ },
+ {
+  "piece": "Tuft",
+  "tris": 15,
+  "cap": 24,
+  "size": [
+   2.0,
+   2.0,
+   2.0
+  ],
+  "box": [
+   2,
+   2,
+   2
+  ],
+  "loose_verts": 0,
+  "components": 5,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.56,
+  "ds": true
+ },
+ {
+  "piece": "Flower_Heads",
+  "tris": 96,
+  "cap": 96,
+  "size": [
+   4.0,
+   1.5,
+   3.0
+  ],
+  "box": [
+   4,
+   1.5,
+   3
+  ],
+  "loose_verts": 0,
+  "components": 12,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.47,
+  "ds": false
+ },
+ {
+  "piece": "Cactus",
+  "tris": 120,
+  "cap": 140,
+  "size": [
+   5.0,
+   10.0,
+   3.0
+  ],
+  "box": [
+   5,
+   10,
+   3
+  ],
+  "loose_verts": 0,
+  "components": 3,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 46.76,
+  "ds": false
+ },
+ {
+  "piece": "Dead_Tree",
+  "tris": 132,
+  "cap": 160,
+  "size": [
+   7.0,
+   12.0,
+   6.0
+  ],
+  "box": [
+   7,
+   12,
+   6
+  ],
+  "loose_verts": 0,
+  "components": 4,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 10.92,
+  "ds": false
+ },
+ {
+  "piece": "Vine_Hang",
+  "tris": 39,
+  "cap": 64,
+  "size": [
+   4.0,
+   12.0,
+   1.5
+  ],
+  "box": [
+   4,
+   12,
+   1.5
+  ],
+  "loose_verts": 0,
+  "components": 3,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": -0.1,
+  "ds": true
+ },
+ {
+  "piece": "Rock_A",
+  "tris": 38,
+  "cap": 48,
+  "size": [
+   5.0,
+   4.0,
+   5.0
+  ],
+  "box": [
+   5,
+   4,
+   5
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 33.57,
+  "ds": false
+ },
+ {
+  "piece": "Rock_B",
+  "tris": 68,
+  "cap": 80,
+  "size": [
+   8.0,
+   5.0,
+   6.0
+  ],
+  "box": [
+   8,
+   5,
+   6
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 93.39,
+  "ds": false
+ },
+ {
+  "piece": "Crystal",
+  "tris": 45,
+  "cap": 60,
+  "size": [
+   5.0,
+   8.0,
+   4.0
+  ],
+  "box": [
+   5,
+   8,
+   4
+  ],
+  "loose_verts": 0,
+  "components": 3,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 27.65,
+  "ds": false
+ },
+ {
+  "piece": "Hill_Mound",
+  "tris": 108,
+  "cap": 120,
+  "size": [
+   40.0,
+   16.0,
+   30.0
+  ],
+  "box": [
+   40,
+   16,
+   30
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 5869.42,
+  "ds": false
+ },
+ {
+  "piece": "Mountain_Flat",
+  "tris": 16,
+  "cap": 16,
+  "size": [
+   80.0,
+   40.0,
+   6.0
+  ],
+  "box": [
+   80,
+   40,
+   6
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 628.0,
+  "ds": false
+ },
+ {
+  "piece": "Arch",
+  "tris": 84,
+  "cap": 100,
+  "size": [
+   16.0,
+   12.0,
+   3.0
+  ],
+  "box": [
+   16,
+   12,
+   3
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 236.4,
+  "ds": false
+ },
+ {
+  "piece": "Bunting_Run",
+  "tris": 19,
+  "cap": 40,
+  "size": [
+   12.0,
+   3.0,
+   0.4
+  ],
+  "box": [
+   12,
+   3,
+   0.4
+  ],
+  "loose_verts": 0,
+  "components": 4,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": -0.43,
+  "ds": true
+ },
+ {
+  "piece": "Rope_Swag",
+  "tris": 56,
+  "cap": 60,
+  "size": [
+   12.0,
+   2.5,
+   0.6
+  ],
+  "box": [
+   12,
+   2.5,
+   0.6
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 3.02,
+  "ds": false
+ },
+ {
+  "piece": "Cloth_Banner",
+  "tris": 16,
+  "cap": 32,
+  "size": [
+   6.0,
+   8.0,
+   1.0
+  ],
+  "box": [
+   6,
+   8,
+   1
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": -6.65,
+  "ds": true
+ },
+ {
+  "piece": "Awning_Round",
+  "tris": 96,
+  "cap": 96,
+  "size": [
+   12.0,
+   3.0,
+   9.0
+  ],
+  "box": [
+   12,
+   3,
+   9
+  ],
+  "loose_verts": 0,
+  "components": 6,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 5.0,
+  "ds": false
+ },
+ {
+  "piece": "Tyre",
+  "tris": 96,
+  "cap": 96,
+  "size": [
+   3.0,
+   1.0,
+   3.0
+  ],
+  "box": [
+   3,
+   1,
+   3
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 3.0,
+  "ds": false
+ },
+ {
+  "piece": "Boat",
+  "tris": 100,
+  "cap": 140,
+  "size": [
+   10.0,
+   3.0,
+   4.0
+  ],
+  "box": [
+   10,
+   3,
+   4
+  ],
+  "loose_verts": 0,
+  "components": 3,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 12.25,
+  "ds": false
+ },
+ {
+  "piece": "Skull_Panel",
+  "tris": 136,
+  "cap": 300,
+  "size": [
+   10.0,
+   10.0,
+   1.0
+  ],
+  "box": [
+   10,
+   10,
+   1
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 68.0,
+  "ds": false
+ },
+ {
+  "piece": "Critter_Bird",
+  "tris": 60,
+  "cap": 60,
+  "size": [
+   1.2,
+   1.0,
+   1.6
+  ],
+  "box": [
+   1.2,
+   1,
+   1.6
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.83,
+  "ds": false
+ },
+ {
+  "piece": "Critter_Butterfly",
+  "tris": 6,
+  "cap": 8,
+  "size": [
+   1.2,
+   0.2,
+   1.0
+  ],
+  "box": [
+   1.2,
+   0.2,
+   1
+  ],
+  "loose_verts": 0,
+  "components": 3,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.01,
+  "ds": true
+ },
+ {
+  "piece": "Critter_Crab",
+  "tris": 62,
+  "cap": 80,
+  "size": [
+   1.6,
+   0.8,
+   1.2
+  ],
+  "box": [
+   1.6,
+   0.8,
+   1.2
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.61,
+  "ds": false
+ },
+ {
+  "piece": "Critter_Fish",
+  "tris": 32,
+  "cap": 40,
+  "size": [
+   1.4,
+   0.6,
+   0.4
+  ],
+  "box": [
+   1.4,
+   0.6,
+   0.4
+  ],
+  "loose_verts": 0,
+  "components": 1,
+  "dup_faces": 0,
+  "degenerate": 0,
+  "edges_gt2": 0,
+  "vol_sign": 0.25,
+  "ds": false
+ }
+]

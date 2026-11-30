@@ -142,6 +142,9 @@ local feelExpect = {
 	-- M5 G1 (M5-F-4 rows, M5-S-2 decision): silent in Audio.onFeel by design. hit / windupStart are heard as their alias (playerHit,
 	-- bossWindup); counter's sound is FightEvents countered (counter_sting); the three screen moments sound through Kit kinds / Rewards.Result
 	counter = {}, hit = {}, windupStart = {}, rewardClaimed = {}, rebirthDone = {}, rarityReveal = {},
+	-- M6-G1 (FE-1 rows): bossImpact (another boss's blow near you) is silent in onFeel, its sound is the boss's own impact (BossMoves /
+	-- BossFx); bossSold plays cash_collect (AU-1, audit A6)
+	bossImpact = {}, bossSold = { cash_collect = 1 },
 }
 local missing = {}
 for _, name in ipairs(feelNames) do if feelExpect[name] == nil then table.insert(missing, name) end end
@@ -370,14 +373,15 @@ check(Audio.counts.bed_hub == bedCount, "fall-back: the hub and a zone sharing t
 -- beds ----------------------------------------------------------------------------------------------------------------------------
 Audio._setup({ dry = true, sounds = fakeM4(), clock = clock })
 Audio.setZone(0)
-check(Audio.bed == "bed_hub", "bed: hub")
+-- M6-G1 (changed row, K9 / Config.Audio.AREA.HUB_BED = false): the hub has no bed any more; bed_z1 is the lane wind's fall-back
+check(Audio.bed == nil, "bed: the hub plays no bed (M6 AREA.HUB_BED false)", Audio.bed)
 Audio.setZone(3)
 check(Audio.bed == "bed_z3", "bed: zone 3 crossfades in", Audio.bed)
 Audio.setZone(3)
 check(Audio.counts.bed_z3 == 1, "bed: the same zone again does not restart it")
 local bedSounds = 0
 for _, d in ipairs(SoundService:GetDescendants()) do if d:IsA("Sound") and d.Name:find("^bed_") then bedSounds += 1 end end
-check(bedSounds == 2, "bed: one Sound per bed used (hub, z3), looped", bedSounds)
+check(bedSounds == 1, "bed: one Sound per bed used (z3 only since M6: no hub bed), looped", bedSounds)
 
 -- ducking and settings volumes --------------------------------------------------------------------------------------------------
 Audio._setup({ dry = true, sounds = fakeM4(), clock = clock })

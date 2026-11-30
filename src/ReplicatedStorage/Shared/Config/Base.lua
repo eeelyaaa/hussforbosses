@@ -12,6 +12,10 @@ Base.PLACE_HEIGHT = 10 -- and at most this far above or below it
 Base.COLLECT_RANGE = 4 -- the owner's character within 4 studs of the cash pad collects it
 Base.PAD_CAP_S = 7200 -- a pad holds at most 2 hours of its boss's income
 Base.SELL_MULT = 20 -- sell value = 20 x the boss's current income per second (brief system 7)
+-- M6 N12 (selling a PLACED boss from its panel; the confirm rule is the game designer's, requirements/m6-design.md section 4)
+Base.SELL_CONFIRM_S = 3 -- an ordinary boss: SELL turns into "SELL FOR $X?" for this long; a second tap sells
+Base.SELL_HOLD_S = 0.8 -- a precious boss: the confirm card's hold-to-sell fill
+Base.SELL_PRECIOUS_LEVEL = 5 -- precious: bought, Titan, the special (Ids.SPECIAL), this level or more, the top earner, or the last boss
 
 -- The plot's size in its own frame (base-layout: 50 across, 92 deep from the front fence line).
 Base.PLOT_W = 50

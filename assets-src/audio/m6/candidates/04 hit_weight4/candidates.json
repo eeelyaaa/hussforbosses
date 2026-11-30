@@ -1,0 +1,21 @@
+{
+ "event": "Weight 4 (huge / rare / Titan): sub impact, slam, door-slam body, long rock tail",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot pro_impact/short + slam/title + boom/door + kick/deep + break/rock [DEFAULT]",
+   "length": "1.20 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.072 s; LUFS -14.1; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: earshot pro_impact/deep + impact/car + break/rock",
+   "length": "1.20 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.083 s; LUFS -17.4; lead 8 ms; tail clean"
+  }
+ ]
+}

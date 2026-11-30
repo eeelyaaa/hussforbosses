@@ -33,12 +33,13 @@ local Ids = require(root.Shared.Ids)
 local STYLE_H = { 4, 5, 6.5, 8, 11, 14 }
 
 local rows = {}
+local realZone = {} -- M6-G1: per skin, real zone rows beyond the six (batch A)
 for _, id in ipairs({ "brickbrawl", "stub" }) do
 	local skin = SkinMod.load(id)
 	rows[id] = skin.Models.creatures
 	local C = skin.Models.creatures
 	local N = skin.Names.creatures
-	local count, standCount, bad = 0, 0, {}
+	local count, standCount, bad, realCount = 0, 0, {}, 0
 	for zone = 1, 6 do
 		for tier = 1, 6 do
 			local cid = ("z%d_t%d"):format(zone, tier)
@@ -47,8 +48,9 @@ for _, id in ipairs({ "brickbrawl", "stub" }) do
 			if type(r) ~= "table" or type(r.model) ~= "string" or r.model == "" or type(r.groups) ~= "table" or type(r.bodyType) ~= "number" or type(r.heightStuds) ~= "number" or type(r.standIn) ~= "boolean" then
 				table.insert(bad, cid .. " incomplete")
 			else
-				local isStand = tier ~= zone
-				if r.standIn ~= isStand then table.insert(bad, cid .. " standIn flag " .. tostring(r.standIn)) end
+				-- M6-G1: a zone boss (tier == zone) is always real; since M6 batch A other rows may be real too (standIn = false, own model)
+				if tier == zone and r.standIn ~= false then table.insert(bad, cid .. " zone boss flagged standIn") end
+				if r.standIn == false and tier ~= zone then realCount += 1 end
 				if r.standIn then
 					standCount += 1
 					local base = C[("z%d_t%d"):format(zone, zone)]
@@ -68,7 +70,9 @@ for _, id in ipairs({ "brickbrawl", "stub" }) do
 		end
 	end
 	result(#bad == 0 and count == 36, id .. ": all 36 ids resolve to a model, groups and body type; names present", table.concat(bad, "; "))
-	result(standCount == 30, id .. ": 30 flagged standIn", tostring(standCount))
+	-- M6-G1 (MO-1's patch): the zone stand-in count is 36 minus the real zone rows (the six + batch A's ten = 16 real: 20 stand-ins)
+	result(standCount == 30 - realCount and standCount + realCount == 30, id .. (": %d flagged standIn = 36 - %d real zone rows"):format(30 - realCount, 6 + realCount), tostring(standCount))
+	realZone[id] = realCount
 end
 do
 	local diff = SkinMod.shapeDiff({ creatures = rows.brickbrawl }, { creatures = rows.stub }, "brickbrawl", "stub")
@@ -94,17 +98,28 @@ do
 			local c = SkinMod.creature(cid)
 			if not c then table.insert(bad, cid .. " nil")
 			else
-				if c.standIn ~= (tier ~= zone) then table.insert(bad, cid .. " flag") end
-				if c.baseId ~= ("z%d_t%d"):format(zone, zone) then table.insert(bad, cid .. " base " .. tostring(c.baseId)) end
+				-- M6-G1: real rows (the six + batch A) resolve to themselves at scale 1; stand-ins to their zone boss
+				local wantBase = if c.standIn then ("z%d_t%d"):format(zone, zone) else cid
+				if tier == zone and c.standIn then table.insert(bad, cid .. " flag") end
+				if c.baseId ~= wantBase then table.insert(bad, cid .. " base " .. tostring(c.baseId)) end
 				if not near(c.heightStuds / (SkinMod.creature(c.baseId).heightStuds) , c.scale, 1e-9) then table.insert(bad, cid .. " scale") end
-				if tier == zone and c.scale ~= 1 then table.insert(bad, cid .. " modelled scale") end
+				if not c.standIn and c.scale ~= 1 then table.insert(bad, cid .. " modelled scale") end
 			end
 		end
 	end
 	result(#bad == 0 and SkinMod.creature("z9_t9") == nil and SkinMod.creature(5) == nil, "Skin.creature resolves all 36 (6 at scale 1, 30 to their zone boss), nil for a bad id", table.concat(bad, "; "))
 	-- M5-B-2: z1_t0, the punching-bag boss, is a real model now (standIn = false, its own groups, the swayer body type): 30 stand-ins again, 37 creatures resolve
 	local bagRow = SkinMod.creature("z1_t0")
-	result(#stand == 30 and table.find(stand, "z1_t0") == nil, "Skin.standInIds() lists the 30 again (z1_t0 is real since M5-B-2)", tostring(#stand))
+	-- M6-CT-1: the day-7 special sp_champ is a stand-in (of z4_t4 at 9 studs) until M6-CR-S1 imports Champ Roo: the zone stand-ins are
+	-- counted without the specials, and each special must resolve to a modelled boss (its own, or a stand-in's base) at its own height
+	local zoneStand, specialStand = 0, 0
+	for _, sid in ipairs(stand) do if Ids.isSpecial(sid) then specialStand += 1 else zoneStand += 1 end end
+	local wantZone = 30 - (realZone.brickbrawl or 0)
+	result(zoneStand == wantZone and table.find(stand, "z1_t0") == nil, ("Skin.standInIds() lists the %d zone stand-ins (36 minus the real zone rows; z1_t0 real since M5-B-2; specials counted apart)"):format(wantZone), tostring(zoneStand) .. " + " .. tostring(specialStand) .. " special")
+	local sp = SkinMod.creature(Ids.SPECIAL)
+	local spBase = sp and SkinMod.creature(sp.baseId)
+	result(sp ~= nil and sp.heightStuds == 9 and (sp.standIn == false or (spBase ~= nil and spBase.standIn == false)),
+		"M6: the day-7 special resolves (its own model, or a stand-in of a modelled boss) at 9 studs", sp and (tostring(sp.baseId) .. " h " .. tostring(sp.heightStuds)))
 	result(bagRow ~= nil and bagRow.standIn == false and bagRow.baseId == "z1_t0" and bagRow.bodyType == 5 and bagRow.heightStuds == 4.05 and bagRow.scale == 1
 		and bagRow.groups.Upper ~= nil and bagRow.groups.Sig ~= nil and bagRow.groups.Body ~= 0 and bagRow.textureId ~= 0, "z1_t0 resolves to its own model: not a stand-in, swayer, H 4.05, six groups with real mesh ids and the atlas", bagRow and tostring(bagRow.baseId))
 	do
@@ -162,7 +177,10 @@ else
 			if Geo.of(id, r.bodyType) == nil and r.bodyType ~= 2 then table.insert(badGeo, id .. " no Geo layout for body type " .. r.bodyType) end
 		end
 	end
-	result(n == 30 and #bad == 0, "BossStandIns: 30 templates, bounding height within 2% of base x scale, H attribute = tier height", table.concat(bad, "; ") .. " n=" .. n)
+	-- M6-CT-1: + one template per day-7 special still drawn as a stand-in
+	local wantN = 30 - (realZone.brickbrawl or 0)
+	for _, sid in ipairs(Ids.SPECIALS) do if C[sid] and C[sid].standIn == true then wantN += 1 end end
+	result(n == wantN and #bad == 0, "BossStandIns: " .. wantN .. " templates (36 minus the real zone rows, + each special still a stand-in, M6-CT-1), bounding height within 2% of base x scale, H attribute = tier height", table.concat(bad, "; ") .. " n=" .. n)
 	result(#badGeo == 0, "BossMoves fractions of H still valid after scale (joint offsets / H equal the base boss's, within 0.02; every body type has a Geo layout)", table.concat(badGeo, "; "))
 end
 

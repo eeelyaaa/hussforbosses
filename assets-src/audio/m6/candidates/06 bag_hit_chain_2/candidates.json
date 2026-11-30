@@ -1,0 +1,14 @@
+{
+ "event": "Bag hit layer for huss 2: accent + a low thump",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot thump/book + hit/wood [DEFAULT]",
+   "length": "0.30 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.023 s; LUFS -70.0; lead 0 ms; tail clean"
+  }
+ ]
+}

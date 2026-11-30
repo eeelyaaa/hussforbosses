@@ -139,4 +139,16 @@ return {
 		ui_count = { ids = { 0 }, volume = 0, group = "UI", space = "2D" },
 		ui_badge = { ids = { 0 }, volume = 0, group = "UI", space = "2D" },
 	},
+	-- M6 (M6-CT-1): brickbrawl's `m6` keys, every id 0 and volume 0 (silent), the same take counts and row shape.
+	m6 = {
+		music_lobby = { ids = { 0 }, volume = 0, group = "Music", space = "2D", store = true },
+		music_lane = { ids = { 0 }, volume = 0, group = "Music", space = "2D", store = true },
+		lane_wind = { ids = { 0 }, volume = 0, group = "Ambience", space = "2D" },
+		hit_weight1 = { ids = { 0, 0, 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		hit_weight2 = { ids = { 0, 0, 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		hit_weight3 = { ids = { 0, 0, 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		hit_weight4 = { ids = { 0, 0, 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		bag_hit_chain = { ids = { 0, 0, 0 }, volume = 0, layerVolumes = { 0, 0, 0 }, group = "Gameplay", space = "2D" },
+		special_reveal = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+	},
 }

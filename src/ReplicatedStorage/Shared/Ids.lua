@@ -29,6 +29,16 @@ end
 Ids.ROLLABLE = table.clone(Ids.CREATURES)
 Ids.STARTER_CREATURE = "z1_t0"
 table.insert(Ids.CREATURES, Ids.STARTER_CREATURE)
+-- M6-CT-1 (m6-contract.md section 2; m6-design.md s1, N7): the day-7 special. NOT in CREATURES (the 37 every zone, spin, move
+-- and stand-in check walks) and NOT in ROLLABLE: never rolled, never fought, never in a zone pool, spin, Rare Rush, Titan or
+-- the Starter Pack. ALL_CREATURES = every id a save may hold (the 37, then the specials). Its zone/tier answer and helpers
+-- are in the M6 block at the end of this file.
+Ids.SPECIAL = "sp_champ"
+Ids.SPECIALS = { Ids.SPECIAL }
+Ids.ALL_CREATURES = table.clone(Ids.CREATURES)
+for _, sid in ipairs(Ids.SPECIALS) do
+	table.insert(Ids.ALL_CREATURES, sid)
+end
 
 -- Product keys (brief, system 13; build plan, "During the build", step 1). The Roblox ids for these come
 -- from the manager (team/manager-todo.md) and live in Config.Shop at M2; until then 0 = stand-in, no call.
@@ -213,6 +223,12 @@ function Ids.parseCreature(id: any): (number?, number?)
 	if id == Ids.STARTER_CREATURE then
 		return 1, 0
 	end
+	-- M6-CT-1 (audit A4): the special answers zone 1, tier SPECIAL_TIER (4, Epic) so every table indexed by zone/tier or
+	-- by "z<z>_t<t>" (income, Power, upgrade cost, sounds, tier colours) has a row and nothing indexes nil. Its RARITY is
+	-- "special" (rarityOf), never "epic"; its income follows the owner's best zone (Income, D7-1), not zone 1.
+	if id == Ids.SPECIAL then
+		return 1, 4
+	end
 	local z, t = string.match(id, "^z(%d)_t(%d)$")
 	local zone, tier = tonumber(z), tonumber(t)
 	if zone and tier and zone >= 1 and zone <= 6 and tier >= 1 and tier <= 6 then
@@ -237,6 +253,9 @@ end
 Ids.RARITY_STARTER = "starter"
 -- The rarity key of a creature: "starter" for z1_t0, Ids.RARITY[tier] for the 36, nil for a bad id.
 function Ids.rarityOf(id: any): string?
+	if id == Ids.SPECIAL then
+		return "special" -- M6-CT-1: Ids.RARITY_SPECIAL (declared in the M6 block below)
+	end
 	local _, tier = Ids.parseCreature(id)
 	if tier == 0 then
 		return Ids.RARITY_STARTER
@@ -257,7 +276,7 @@ Ids.TIMED_BOOSTS = { "power2x", "income2x" }
 
 -- Rewards (D 4, 5). Daily card kinds (Config.Rewards.DAILY[i].kind); the reward sources (Rewards.Result.action and
 -- the Rewards funnel / economy names map to these).
-Ids.DAILY_KINDS = { "cash", "boost", "boss" }
+Ids.DAILY_KINDS = { "cash", "boost", "boss", "special" } -- M6-CT-1: 'special' = Ids.SPECIAL to the crate + cash (Config.Rewards.DAY7)
 Ids.REWARD_ACTIONS = { "daily", "group", "inviteWelcome", "inviteCredit", "tutorial" }
 -- What the client reports about Roblox's own prompts (analytics only; never grants anything).
 Ids.GROUP_PROMPT_STAGES = { "cardShown", "promptShown", "result" }
@@ -284,5 +303,47 @@ Ids.ALERT_REASONS = {
 function Ids.isPet(key: any): boolean
 	return typeof(key) == "string" and table.find(Ids.PETS, key) ~= nil
 end
+
+-- ================================================================================================================
+-- M6-CT-1 (requirements/m6-contract.md section 2; numbers m6-design.md, GD-1). Ids only; words are in Names.
+-- ================================================================================================================
+
+-- The day-7 special (Ids.SPECIAL above). Rarity key 'special' (chip word Names.rarity.special, colour Tokens.colors.rarity.special).
+Ids.RARITY_SPECIAL = "special"
+Ids.SPECIAL_TIER = 4 -- the tier parseCreature answers: its tables read the Epic row (D: "earns like an Epic of your best zone")
+function Ids.isSpecial(id: any): boolean
+	return typeof(id) == "string" and table.find(Ids.SPECIALS, id) ~= nil
+end
+-- Any id a save may hold (the 37 and the specials). Schema.validate keeps using parseCreature, which answers for all of them.
+function Ids.isOwnable(id: any): boolean
+	return typeof(id) == "string" and table.find(Ids.ALL_CREATURES, id) ~= nil
+end
+
+-- The Skin.Icons key of a creature's portrait. "portraitZ<z>T<t>" for the 37 (as Ui/BossPanel, Ui/Rewards and Ui/ScreenFun build
+-- it today); the special has its own key (its parse answer z1/t4 would show Headbutt Ram's). nil for a bad id. UI-1 moves the
+-- callers onto this (m6-contract.md section 6); an id 0 under the key = no picture yet = the reveal fallback (never an empty frame).
+Ids.PORTRAIT_SPECIAL = { sp_champ = "portraitSpChamp" } :: { [string]: string }
+function Ids.portraitKey(id: any): string?
+	if typeof(id) == "string" and Ids.PORTRAIT_SPECIAL[id] then
+		return Ids.PORTRAIT_SPECIAL[id]
+	end
+	local z, t = Ids.parseCreature(id)
+	if not z then
+		return nil
+	end
+	return ("portraitZ%dT%d"):format(z :: number, t :: number)
+end
+
+-- Hit weight (m6-design.md s2): 1 (light) .. 4 (a Mythic or a Titan). Shared/Weights computes it; Config.Feel.HIT_WEIGHT.ROWS[w].
+Ids.HIT_WEIGHTS = { 1, 2, 3, 4 }
+-- Music areas (m6-sound-map.md s5, Config.Audio.AREA): the hub (zone 0) and the lane (any zone >= 1).
+Ids.MUSIC_AREAS = { "hub", "lane" }
+
+-- Creature batch A (m6-creatures-a.md s0.5, s0.8; TEAM CALLs M6-CA1-3/4): the moving groups the 30 add beyond Ids.GROUPS (the six's
+-- five; CheckSkin's stub boss keeps exactly those). LegL/LegR: bipeds and chargers (hips; a charger's front legs are FistL/FistR);
+-- WingL/WingR: the flyer (Bumble Brute). Shared/Moves.GROUPS already lists LegL/LegR; MO-1 adds the wings there. Structure, not skin.
+Ids.GROUPS_M6 = { "LegL", "LegR", "WingL", "WingR" }
+-- Batch A ids (zones 1 and 2 minus the two built bosses), in m6-creatures-a.md s0.10's build order; CR-S1 turns each Models row real.
+Ids.BATCH_A = { "z1_t6", "z1_t4", "z2_t3", "z1_t2", "z2_t1", "z1_t3", "z1_t5", "z2_t4", "z2_t5", "z2_t6" }
 
 return Ids

@@ -1,0 +1,14 @@
+{
+ "event": "Bag hit layer for huss 3 (the end of a chain): the biggest, body + sub + knock",
+ "feel": "group Gameplay; Volume by weight (see sound map)",
+ "question": "Default is marked; say only if you want another.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: earshot boom/short + hit/drop + thump/door [DEFAULT]",
+   "length": "0.28 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.037 s; LUFS -70.0; lead 11 ms; tail clean"
+  }
+ ]
+}

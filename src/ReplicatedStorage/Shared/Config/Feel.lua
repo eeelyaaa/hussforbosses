@@ -176,6 +176,13 @@ Feel.EVENTS = {
 	eventAnnounce = { haptic = { strength = 0.25, dur = 0.05, kind = "UINotification" } },
 	-- M4-F10-3 (applied at M4 integration): a Titan lands within 80 studs (BossFx.arrive plays it; the row animator-titan specified)
 	titanArrive = { trauma = 0.5, punch = { pos = -0.3, up = 0.1, pitch = 0, roll = 0, dur = 0.4 }, haptic = { strength = 0.6, dur = 0.15, kind = "GameplayExplosion" } },
+	-- M6-FE-1 (m6-design.md s2.2): another player's fight boss lands a blow within HIT_WEIGHT.WATCH_STUDS. The values here are the
+	-- weight-1 floor; Controllers/Feel replaces trauma (the weight row's x WATCH_TRAUMA_MULT), dust and cubes by the weight. No hit
+	-- stop, edge, haptic or knock-back. Listeners hear it as bossImpact with the weight fields (Audio plays the layers at 3D distance).
+	bossImpact = { trauma = 0.14, watch = true },
+	-- M6-FE-1 (audit A6, m6-design.md s4): a boss is sold (Base.Result action sell, ok): the cash pop (incomeCollect's coins x 2) and
+	-- a short thud, the sound is Audio's (`sell` / `cash_collect` on bossSold). info = { cash }.
+	bossSold = { trauma = 0.1, coins = 16, dust = 6, punch = { pos = 0.1, up = 0, pitch = -0.25, roll = 0, dur = 0.1 }, haptic = { strength = 0.4, dur = 0.06, kind = "GameplayCollision" } },
 }
 
 -- Refusals the Feel layer answers with a shake of the button last pressed (the Upgrades screen shakes its own rows).
@@ -187,5 +194,81 @@ Feel.ZONE_POLL_S = 0.5 -- the avatar's zone is read this often (zone entered)
 Feel.HEART_IMPACT_WAIT_S = 0.6 -- Fight.Heart waits this long for the attack's impact frame, else plays at FALLBACK
 Feel.HEART_IMPACT_FALLBACK_S = 0.21
 Feel.HEART_AFTER_IMPACT_S = 0.5 -- M5-F-4: a Fight.Heart this soon after the boss's blow lands at once (the strike is drawn when the hit event comes)
+
+-- ================================================================================================================
+-- M6-CT-1 (requirements/m6-contract.md section 3; numbers m6-design.md s2 and s3 VERBATIM, GD-1). Owner from W1: M6-FE-1 (feel)
+-- and M6-AU-1 (sound) READ these; nothing reads them until FE-1 / AU-1 land, so the place plays as before. The arithmetic
+-- (weight, chain amp, sound layers) is Shared/Weights, so feel and sound can never disagree on a weight (TEAM CALL M6-PL-7).
+-- ================================================================================================================
+
+-- 2. Hit weight (N15): how hard a boss hit lands on the player. weight = clamp(1 + sizeStep + rareStep + titanStep, 1, 4),
+-- sizeRatio = H / AVATAR_H (the FIXED avatar height, never the real character's). One row per weight; FE-1 reads the feel
+-- columns, AU-1 reads layers / db / duck. These rows replace the values of the `hit` / `playerHit` rows when FE-1 lands.
+Feel.HIT_WEIGHT = {
+	AVATAR_H = 5,
+	SIZE_STEPS = { 1.2, 2.0 }, -- sizeRatio at or over each adds 1
+	RARE_STEP = { mythic = 1 } :: { [string]: number },
+	TITAN_STEP = 1,
+	-- H of a boss in a fight by tier (m6-design.md s2.1 table: 4, 5, 6.5, 8, 11, 14), the Starter's, the special's (= Rewards.DAY7.HEIGHT).
+	-- A Titan is x Config.Events.TITAN.SCALE (1.3). Structure numbers, not the skin's model heights (those differ by < 7% and give the same weights).
+	TIER_H = { 4, 5, 6.5, 8, 11, 14 },
+	STARTER_H = 4,
+	SPECIAL_H = 9,
+	WATCH_STUDS = 40, WATCH_TRAUMA_MULT = 0.25,
+	HEART_SOUND_DB = -12, -- the old heart sound (heart_break) under the weight layers
+	LAST_HEART_MIN = { trauma = 0.8, edgeAlpha = 0.7 },
+	SLIDE_S = 0.15, SLIDE_MAX_EXTRA = 1.5, -- root never past the start gap + this
+	SLIDE_LOCKED_DIR = 0.1, -- root locked by the fight: extra camera dir per weight above 1 instead of the slide (under SHAKE.MAX_DIR)
+	ROWS = {
+		[1] = { trauma = 0.55, hitStop = 0, dir = 0.35, punch = { pos = -0.20, up = -0.08, pitch = 0.7, roll = 0, dur = 0.14 }, edge = { color = "hit", alpha = 0.50, dur = 0.30 }, desat = -0.55, slide = 0, dip = 0, dust = 0, cubes = 0, haptic = { strength = 0.8, dur = 0.14, kind = "GameplayExplosion" }, layers = 1, db = -6, duck = nil },
+		[2] = { trauma = 0.68, hitStop = 0.04, dir = 0.42, punch = { pos = -0.26, up = -0.10, pitch = 1.0, roll = 0.3, dur = 0.16 }, edge = { color = "hit", alpha = 0.56, dur = 0.32 }, desat = -0.55, slide = 0.5, dip = 0, dust = 4, cubes = 0, haptic = { strength = 0.9, dur = 0.16, kind = "GameplayExplosion" }, layers = 2, db = -4, duck = nil },
+		[3] = { trauma = 0.82, hitStop = 0.07, dir = 0.50, punch = { pos = -0.34, up = -0.14, pitch = 1.5, roll = 0.6, dur = 0.20 }, edge = { color = "hit", alpha = 0.62, dur = 0.36 }, desat = -0.55, slide = 1.0, dip = 0.3, dust = 8, cubes = 4, haptic = { strength = 1.0, dur = 0.20, kind = "GameplayExplosion" }, layers = 3, db = -2, duck = { db = -3, s = 0.35 } },
+		[4] = { trauma = 0.95, hitStop = 0.10, dir = 0.58, punch = { pos = -0.45, up = -0.20, pitch = 2.2, roll = 1.0, dur = 0.24 }, edge = { color = "hit", alpha = 0.68, dur = 0.40 }, desat = -0.70, slide = 1.5, dip = 0.5, dust = 12, cubes = 10, haptic = { strength = 1.0, dur = 0.25, kind = "GameplayExplosion" }, layers = 4, db = 0, duck = { db = -5, s = 0.5 } },
+	} :: { [number]: any },
+}
+
+-- M6-FE-1: the `hit` / `playerHit` rows take the weight table's values (this is the weight-1 row; Controllers/Feel swaps in the row of
+-- the fight boss's weight at play time, so the base rows and the table never disagree).
+do
+	local r1 = Feel.HIT_WEIGHT.ROWS[1]
+	for _, name in ipairs({ "hit", "playerHit" }) do
+		local row = Feel.EVENTS[name]
+		row.trauma, row.dir, row.punch, row.edge, row.desat, row.haptic = r1.trauma, r1.dir, r1.punch, r1.edge, r1.desat, r1.haptic
+	end
+end
+
+-- 3. The bag answers every huss; chained bursts amplify it (N10). Numbers are beat 3 at chain 1; beats 1 and 2 x BEAT_MULT.
+Feel.BAG_HIT = {
+	BEAT_MULT = { 0.5, 0.75, 1.0 },
+	FLASH_S = 0.08, FLASH_IN_S = 0.02,
+	GRADE = { -- beat 3, chain 1 (grade keys: the Hold release's tap | near | perfect = hussTap | hussNear | hussThree)
+		tap = { flash = 0.35, shake = 0.06, swing = 4, dust = 0, cubes = 0, trauma = 0 },
+		near = { flash = 0.50, shake = 0.10, swing = 7, dust = 1, cubes = 0, trauma = 0 },
+		perfect = { flash = 0.70, shake = 0.16, swing = 11, dust = 2, cubes = 4, trauma = 0.12 },
+	} :: { [string]: any },
+	SHAKE_HZ = 22, SHAKE_S = 0.12,
+	SWING = { PERIOD_S = 1.1, HALF_S = 0.6, MAX_DEG = 18 },
+	CAPS = { flash = 0.85, shake = 0.28, dustPerBeat = 8, trauma = 0.20 },
+	OTHERS_STUDS = 60, OTHERS_SOUND_STUDS = 40,
+}
+Feel.BAG_CHAIN = {
+	WINDOW_S = 2.0, DECAY_STEP_S = 0.5,
+	STEP = 0.15, CAP = 6, -- amp 1.75 at the cap
+	AUTO_CAP_AMP = 1.30,
+	SOUND_LAYERS = { { 1, 2, 1 }, { 3, 4, 2 }, { 5, math.huge, 3 } }, -- chain from, to, layers
+	SOUND_PITCH_STEP = 0.02, SOUND_PITCH_MAX = 0.10,
+}
+
+-- The info fields the M6 events carry (FE-1 fills them where it calls Feel.play; every Feel.onEvent listener, Audio included,
+-- receives the same table). Field lists only (checks/ContractM6 reads them; FeelM6 asserts each event carries them):
+--   playerHit (rows `hit` and `lastHeart`, own fight) and bossImpact (a NEW row FE-1 adds: another player's fight boss lands a
+--   blow within HIT_WEIGHT.WATCH_STUDS): Shared/Weights.hit(creatureId, variant) = { weight, tier, rarity, sizeRatio, titan }
+--   bagHit / bagHitBig: + chain (int >= 0, after this burst), amp (Weights.bagAmp), grade ('tap'|'near'|'perfect'), beat (1..3),
+--   auto (Auto Punch burst), own (the player's own bag; false = another player's, 3D only)
+Feel.INFO_M6 = {
+	playerHit = { "weight", "tier", "rarity", "sizeRatio", "titan" },
+	bossImpact = { "weight", "tier", "rarity", "sizeRatio", "titan" },
+	bagHit = { "chain", "amp", "grade", "beat", "auto", "own" },
+}
 
 return Feel

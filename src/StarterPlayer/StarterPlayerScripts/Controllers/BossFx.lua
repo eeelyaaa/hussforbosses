@@ -131,12 +131,18 @@ end
 
 -- the Titan aura numbers of one boss: a roaming Titan is the strongest aura, a placed one (no RoamerId) a modest one
 local function cubesOf(rec): number
+	if rec.special then
+		return (ConfigAll :: any).Rewards.DAY7.AURA_CUBES -- M6-CR-S1: the day-7 special's own aura (m6-design s1), 8 cubes
+	end
 	if rec.titan then
 		return if rec.roam then TITAN.CUBES else TITAN.PLACED_CUBES
 	end
 	return CFG.ORBIT_CUBES[math.min(rec.tier, 6)] or 6
 end
 local function ringRateOf(rec): number
+	if rec.special then
+		return CFG.SPECIAL_RING_RATE -- the special's one emitter (the ring); no sparks, no pulse
+	end
 	local r = if rec.titan then (if rec.roam then TITAN.RING_RATE else TITAN.PLACED_RING_RATE) else (CFG.RING_RATE[rec.tier] or 0) -- M5-B-2: no ring row for tier 0 (the Starter has no aura)
 	return r * (if rec.enraged then 2 else 1)
 end
@@ -947,7 +953,7 @@ function BossFx.add(model: Model)
 		return nil
 	end
 	local rec = {
-		model = model, id = id, tier = tier, baseTier = tier, H = heightOf(model, id), pos = model:GetPivot().Position, conns = {},
+		model = model, id = id, tier = tier, baseTier = tier, special = Ids.isSpecial(id) == true, H = heightOf(model, id), pos = model:GetPivot().Position, conns = {},
 		phase = math.random() * math.pi * 2, acc = 0, lastOk = 0, dist = 1e9,
 	}
 	table.insert(rec.conns, model.AncestryChanged:Connect(function()
@@ -1009,7 +1015,7 @@ function BossFx.update()
 			end
 			local d = rec.pos - cf.Position
 			rec.dist = d.Magnitude
-			if rec.tier >= CFG.AURA_MIN_TIER and now >= (rec.suppressUntil or 0) and not isHidden(model) then
+			if (rec.tier >= CFG.AURA_MIN_TIER or rec.special) and now >= (rec.suppressUntil or 0) and not isHidden(model) then
 				local forced = rec.forceUntil and now < rec.forceUntil
 				local seen = rec.dist < 15 or d.Unit:Dot(cf.LookVector) > cosHalf
 				if seen then
@@ -1115,6 +1121,11 @@ local function animate(rec, dt: number, now: number, camPos: Vector3)
 			c.Size = Vector3.one * (base * math.max(0, 1 - dyingT / 0.4))
 		else
 			local a = now * math.pi * 2 / period + phaseOf(i, n) + rec.phase - yaw
+			if rec.special then
+				-- M6-CR-S1 (m6-design s1: 45 degree steps every 0.25 s, the stepped-motion rule): the ring of cubes jumps, never glides
+				local d = (ConfigAll :: any).Rewards.DAY7
+				a = rad(d.AURA_STEP_DEG) * math.floor(now / d.AURA_STEP_S) + phaseOf(i, n) - yaw
+			end
 			local r = (if strong then 0.62 else 0.5) * H * swell
 			local h = 0.55 * H + 0.12 * H * math.sin(now * 1.3 + i * 2.1)
 			c.CFrame = CFrame.new(pos.X + math.cos(a) * r, pos.Y + h, pos.Z + math.sin(a) * r) * CFrame.Angles(now * rad(90), now * rad(63), 0)

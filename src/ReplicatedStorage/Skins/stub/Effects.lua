@@ -12,7 +12,7 @@ return {
 	square = "",
 	star = "",
 	tierFx = tierFx,
-	creatureFx = { z6_t6 = { main = grey, accent = light } },
+	creatureFx = { z6_t6 = { main = grey, accent = light }, sp_champ = { main = grey, accent = light } },
 	titan = { main = grey, accent = light, tint = grey },
 	dust = grey,
 	cash = grey,

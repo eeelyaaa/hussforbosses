@@ -1,0 +1,1231 @@
+{
+ "theme": null,
+ "format": "wav",
+ "formats": [
+  "wav"
+ ],
+ "sounds": [
+  {
+   "name": "hit_weight1__A_p0_1",
+   "file": "hit_weight1__A_p0_1.wav",
+   "files": [
+    "hit_weight1__A_p0_1.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.342,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight1__A_p0_2",
+   "file": "hit_weight1__A_p0_2.wav",
+   "files": [
+    "hit_weight1__A_p0_2.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.319,
+   "lufs_max": -16.9,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight1__A_p0_3",
+   "file": "hit_weight1__A_p0_3.wav",
+   "files": [
+    "hit_weight1__A_p0_3.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.319,
+   "lufs_max": -16.9,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight1__A_p1_1",
+   "file": "hit_weight1__A_p1_1.wav",
+   "files": [
+    "hit_weight1__A_p1_1.wav"
+   ],
+   "sound": "thump/book",
+   "dur_s": 0.15,
+   "lufs_max": -19.0,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "hit_weight1__A_p1_2",
+   "file": "hit_weight1__A_p1_2.wav",
+   "files": [
+    "hit_weight1__A_p1_2.wav"
+   ],
+   "sound": "thump/book",
+   "dur_s": 0.158,
+   "lufs_max": -19.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "hit_weight1__A_p1_3",
+   "file": "hit_weight1__A_p1_3.wav",
+   "files": [
+    "hit_weight1__A_p1_3.wav"
+   ],
+   "sound": "thump/book",
+   "dur_s": 0.151,
+   "lufs_max": -19.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "hit_weight1__B_p0_1",
+   "file": "hit_weight1__B_p0_1.wav",
+   "files": [
+    "hit_weight1__B_p0_1.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.235,
+   "lufs_max": -16.7,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight1__B_p0_2",
+   "file": "hit_weight1__B_p0_2.wav",
+   "files": [
+    "hit_weight1__B_p0_2.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.234,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight1__B_p0_3",
+   "file": "hit_weight1__B_p0_3.wav",
+   "files": [
+    "hit_weight1__B_p0_3.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.234,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight1__B_p1_1",
+   "file": "hit_weight1__B_p1_1.wav",
+   "files": [
+    "hit_weight1__B_p1_1.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.151,
+   "lufs_max": -18.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight1__B_p1_2",
+   "file": "hit_weight1__B_p1_2.wav",
+   "files": [
+    "hit_weight1__B_p1_2.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.155,
+   "lufs_max": -18.1,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight1__B_p1_3",
+   "file": "hit_weight1__B_p1_3.wav",
+   "files": [
+    "hit_weight1__B_p1_3.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.164,
+   "lufs_max": -18.4,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__A_p0_1",
+   "file": "hit_weight2__A_p0_1.wav",
+   "files": [
+    "hit_weight2__A_p0_1.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.234,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p0_2",
+   "file": "hit_weight2__A_p0_2.wav",
+   "files": [
+    "hit_weight2__A_p0_2.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.234,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p0_3",
+   "file": "hit_weight2__A_p0_3.wav",
+   "files": [
+    "hit_weight2__A_p0_3.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.233,
+   "lufs_max": -16.4,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p1_1",
+   "file": "hit_weight2__A_p1_1.wav",
+   "files": [
+    "hit_weight2__A_p1_1.wav"
+   ],
+   "sound": "boom/short",
+   "dur_s": 0.287,
+   "lufs_max": -17.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p1_2",
+   "file": "hit_weight2__A_p1_2.wav",
+   "files": [
+    "hit_weight2__A_p1_2.wav"
+   ],
+   "sound": "boom/short",
+   "dur_s": 0.285,
+   "lufs_max": -17.3,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p1_3",
+   "file": "hit_weight2__A_p1_3.wav",
+   "files": [
+    "hit_weight2__A_p1_3.wav"
+   ],
+   "sound": "boom/short",
+   "dur_s": 0.281,
+   "lufs_max": -17.2,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__A_p2_1",
+   "file": "hit_weight2__A_p2_1.wav",
+   "files": [
+    "hit_weight2__A_p2_1.wav"
+   ],
+   "sound": "hit/wood",
+   "dur_s": 0.274,
+   "lufs_max": -17.1,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__A_p2_2",
+   "file": "hit_weight2__A_p2_2.wav",
+   "files": [
+    "hit_weight2__A_p2_2.wav"
+   ],
+   "sound": "hit/wood",
+   "dur_s": 0.306,
+   "lufs_max": -17.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__A_p2_3",
+   "file": "hit_weight2__A_p2_3.wav",
+   "files": [
+    "hit_weight2__A_p2_3.wav"
+   ],
+   "sound": "hit/wood",
+   "dur_s": 0.293,
+   "lufs_max": -16.9,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p0_1",
+   "file": "hit_weight2__B_p0_1.wav",
+   "files": [
+    "hit_weight2__B_p0_1.wav"
+   ],
+   "sound": "impact/slam",
+   "dur_s": 0.531,
+   "lufs_max": -15.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__B_p0_2",
+   "file": "hit_weight2__B_p0_2.wav",
+   "files": [
+    "hit_weight2__B_p0_2.wav"
+   ],
+   "sound": "impact/slam",
+   "dur_s": 0.552,
+   "lufs_max": -14.5,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__B_p0_3",
+   "file": "hit_weight2__B_p0_3.wav",
+   "files": [
+    "hit_weight2__B_p0_3.wav"
+   ],
+   "sound": "impact/slam",
+   "dur_s": 0.535,
+   "lufs_max": -14.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight2__B_p1_1",
+   "file": "hit_weight2__B_p1_1.wav",
+   "files": [
+    "hit_weight2__B_p1_1.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.352,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p1_2",
+   "file": "hit_weight2__B_p1_2.wav",
+   "files": [
+    "hit_weight2__B_p1_2.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.312,
+   "lufs_max": -17.2,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p1_3",
+   "file": "hit_weight2__B_p1_3.wav",
+   "files": [
+    "hit_weight2__B_p1_3.wav"
+   ],
+   "sound": "hit/punch",
+   "dur_s": 0.37,
+   "lufs_max": -16.5,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p2_1",
+   "file": "hit_weight2__B_p2_1.wav",
+   "files": [
+    "hit_weight2__B_p2_1.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.148,
+   "lufs_max": -18.4,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p2_2",
+   "file": "hit_weight2__B_p2_2.wav",
+   "files": [
+    "hit_weight2__B_p2_2.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.158,
+   "lufs_max": -18.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight2__B_p2_3",
+   "file": "hit_weight2__B_p2_3.wav",
+   "files": [
+    "hit_weight2__B_p2_3.wav"
+   ],
+   "sound": "knock/wood",
+   "dur_s": 0.163,
+   "lufs_max": -18.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__A_p0_1",
+   "file": "hit_weight3__A_p0_1.wav",
+   "files": [
+    "hit_weight3__A_p0_1.wav"
+   ],
+   "sound": "boom/deep",
+   "dur_s": 0.325,
+   "lufs_max": -17.5,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p0_2",
+   "file": "hit_weight3__A_p0_2.wav",
+   "files": [
+    "hit_weight3__A_p0_2.wav"
+   ],
+   "sound": "boom/deep",
+   "dur_s": 0.327,
+   "lufs_max": -17.4,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p0_3",
+   "file": "hit_weight3__A_p0_3.wav",
+   "files": [
+    "hit_weight3__A_p0_3.wav"
+   ],
+   "sound": "boom/deep",
+   "dur_s": 0.328,
+   "lufs_max": -17.3,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p1_1",
+   "file": "hit_weight3__A_p1_1.wav",
+   "files": [
+    "hit_weight3__A_p1_1.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.234,
+   "lufs_max": -16.6,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p1_2",
+   "file": "hit_weight3__A_p1_2.wav",
+   "files": [
+    "hit_weight3__A_p1_2.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.23,
+   "lufs_max": -16.6,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p1_3",
+   "file": "hit_weight3__A_p1_3.wav",
+   "files": [
+    "hit_weight3__A_p1_3.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.235,
+   "lufs_max": -16.7,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p2_1",
+   "file": "hit_weight3__A_p2_1.wav",
+   "files": [
+    "hit_weight3__A_p2_1.wav"
+   ],
+   "sound": "cajon/bass",
+   "dur_s": 0.729,
+   "lufs_max": -17.0,
+   "loop": false,
+   "ok": true,
+   "pitch": "E2 -30c",
+   "member": {
+    "n": 4,
+    "of": 6,
+    "recording": "recording 4 of 6"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p2_2",
+   "file": "hit_weight3__A_p2_2.wav",
+   "files": [
+    "hit_weight3__A_p2_2.wav"
+   ],
+   "sound": "cajon/bass",
+   "dur_s": 0.865,
+   "lufs_max": -18.0,
+   "loop": false,
+   "ok": true,
+   "pitch": "E2 -30c",
+   "member": {
+    "n": 5,
+    "of": 6,
+    "recording": "recording 5 of 6"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p2_3",
+   "file": "hit_weight3__A_p2_3.wav",
+   "files": [
+    "hit_weight3__A_p2_3.wav"
+   ],
+   "sound": "cajon/bass",
+   "dur_s": 0.82,
+   "lufs_max": -18.0,
+   "loop": false,
+   "ok": true,
+   "pitch": "E2 -30c",
+   "member": {
+    "n": 6,
+    "of": 6,
+    "recording": "recording 6 of 6"
+   }
+  },
+  {
+   "name": "hit_weight3__A_p3_1",
+   "file": "hit_weight3__A_p3_1.wav",
+   "files": [
+    "hit_weight3__A_p3_1.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.875,
+   "lufs_max": -16.3,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__A_p3_2",
+   "file": "hit_weight3__A_p3_2.wav",
+   "files": [
+    "hit_weight3__A_p3_2.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.981,
+   "lufs_max": -16.3,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__A_p3_3",
+   "file": "hit_weight3__A_p3_3.wav",
+   "files": [
+    "hit_weight3__A_p3_3.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.875,
+   "lufs_max": -16.3,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p0_1",
+   "file": "hit_weight3__B_p0_1.wav",
+   "files": [
+    "hit_weight3__B_p0_1.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.667,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p0_2",
+   "file": "hit_weight3__B_p0_2.wav",
+   "files": [
+    "hit_weight3__B_p0_2.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.667,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p0_3",
+   "file": "hit_weight3__B_p0_3.wav",
+   "files": [
+    "hit_weight3__B_p0_3.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.664,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p1_1",
+   "file": "hit_weight3__B_p1_1.wav",
+   "files": [
+    "hit_weight3__B_p1_1.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.235,
+   "lufs_max": -16.7,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__B_p1_2",
+   "file": "hit_weight3__B_p1_2.wav",
+   "files": [
+    "hit_weight3__B_p1_2.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.233,
+   "lufs_max": -16.5,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__B_p1_3",
+   "file": "hit_weight3__B_p1_3.wav",
+   "files": [
+    "hit_weight3__B_p1_3.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.236,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight3__B_p2_1",
+   "file": "hit_weight3__B_p2_1.wav",
+   "files": [
+    "hit_weight3__B_p2_1.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.827,
+   "lufs_max": -16.5,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p2_2",
+   "file": "hit_weight3__B_p2_2.wav",
+   "files": [
+    "hit_weight3__B_p2_2.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 1.018,
+   "lufs_max": -17.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight3__B_p2_3",
+   "file": "hit_weight3__B_p2_3.wav",
+   "files": [
+    "hit_weight3__B_p2_3.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.867,
+   "lufs_max": -16.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p0_1",
+   "file": "hit_weight4__A_p0_1.wav",
+   "files": [
+    "hit_weight4__A_p0_1.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.657,
+   "lufs_max": -14.1,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p0_2",
+   "file": "hit_weight4__A_p0_2.wav",
+   "files": [
+    "hit_weight4__A_p0_2.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.662,
+   "lufs_max": -14.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p0_3",
+   "file": "hit_weight4__A_p0_3.wav",
+   "files": [
+    "hit_weight4__A_p0_3.wav"
+   ],
+   "sound": "pro_impact/short",
+   "dur_s": 0.667,
+   "lufs_max": -14.4,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p1_1",
+   "file": "hit_weight4__A_p1_1.wav",
+   "files": [
+    "hit_weight4__A_p1_1.wav"
+   ],
+   "sound": "slam/title",
+   "dur_s": 0.506,
+   "lufs_max": -16.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p1_2",
+   "file": "hit_weight4__A_p1_2.wav",
+   "files": [
+    "hit_weight4__A_p1_2.wav"
+   ],
+   "sound": "slam/title",
+   "dur_s": 0.503,
+   "lufs_max": -16.1,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p1_3",
+   "file": "hit_weight4__A_p1_3.wav",
+   "files": [
+    "hit_weight4__A_p1_3.wav"
+   ],
+   "sound": "slam/title",
+   "dur_s": 0.505,
+   "lufs_max": -15.9,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p2_1",
+   "file": "hit_weight4__A_p2_1.wav",
+   "files": [
+    "hit_weight4__A_p2_1.wav"
+   ],
+   "sound": "boom/door",
+   "dur_s": 0.286,
+   "lufs_max": -17.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 5,
+    "recording": "recording 2 of 5"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p2_2",
+   "file": "hit_weight4__A_p2_2.wav",
+   "files": [
+    "hit_weight4__A_p2_2.wav"
+   ],
+   "sound": "boom/door",
+   "dur_s": 0.288,
+   "lufs_max": -17.6,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 3,
+    "of": 5,
+    "recording": "recording 3 of 5"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p2_3",
+   "file": "hit_weight4__A_p2_3.wav",
+   "files": [
+    "hit_weight4__A_p2_3.wav"
+   ],
+   "sound": "boom/door",
+   "dur_s": 0.287,
+   "lufs_max": -16.2,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 4,
+    "of": 5,
+    "recording": "recording 4 of 5"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p3_1",
+   "file": "hit_weight4__A_p3_1.wav",
+   "files": [
+    "hit_weight4__A_p3_1.wav"
+   ],
+   "sound": "kick/deep",
+   "dur_s": 2.536,
+   "lufs_max": -19.5,
+   "loop": false,
+   "ok": true,
+   "pitch": "B0",
+   "member": {
+    "n": 3,
+    "of": 4,
+    "recording": "recording 3 of 4"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p3_2",
+   "file": "hit_weight4__A_p3_2.wav",
+   "files": [
+    "hit_weight4__A_p3_2.wav"
+   ],
+   "sound": "kick/deep",
+   "dur_s": 2.58,
+   "lufs_max": -19.1,
+   "loop": false,
+   "ok": true,
+   "pitch": "B0",
+   "member": {
+    "n": 4,
+    "of": 4,
+    "recording": "recording 4 of 4"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p3_3",
+   "file": "hit_weight4__A_p3_3.wav",
+   "files": [
+    "hit_weight4__A_p3_3.wav"
+   ],
+   "sound": "kick/deep",
+   "dur_s": 2.514,
+   "lufs_max": -19.5,
+   "loop": false,
+   "ok": true,
+   "pitch": "B0",
+   "member": {
+    "n": 3,
+    "of": 4,
+    "recording": "recording 3 of 4"
+   }
+  },
+  {
+   "name": "hit_weight4__A_p4_1",
+   "file": "hit_weight4__A_p4_1.wav",
+   "files": [
+    "hit_weight4__A_p4_1.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 1.018,
+   "lufs_max": -16.0,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p4_2",
+   "file": "hit_weight4__A_p4_2.wav",
+   "files": [
+    "hit_weight4__A_p4_2.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.87,
+   "lufs_max": -16.5,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__A_p4_3",
+   "file": "hit_weight4__A_p4_3.wav",
+   "files": [
+    "hit_weight4__A_p4_3.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.79,
+   "lufs_max": -16.5,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p0_1",
+   "file": "hit_weight4__B_p0_1.wav",
+   "files": [
+    "hit_weight4__B_p0_1.wav"
+   ],
+   "sound": "pro_impact/deep",
+   "dur_s": 1.304,
+   "lufs_max": -15.1,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p0_2",
+   "file": "hit_weight4__B_p0_2.wav",
+   "files": [
+    "hit_weight4__B_p0_2.wav"
+   ],
+   "sound": "pro_impact/deep",
+   "dur_s": 1.303,
+   "lufs_max": -14.8,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p0_3",
+   "file": "hit_weight4__B_p0_3.wav",
+   "files": [
+    "hit_weight4__B_p0_3.wav"
+   ],
+   "sound": "pro_impact/deep",
+   "dur_s": 1.303,
+   "lufs_max": -14.8,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p1_1",
+   "file": "hit_weight4__B_p1_1.wav",
+   "files": [
+    "hit_weight4__B_p1_1.wav"
+   ],
+   "sound": "impact/car",
+   "dur_s": 0.531,
+   "lufs_max": -17.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__B_p1_2",
+   "file": "hit_weight4__B_p1_2.wav",
+   "files": [
+    "hit_weight4__B_p1_2.wav"
+   ],
+   "sound": "impact/car",
+   "dur_s": 0.534,
+   "lufs_max": -17.7,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__B_p1_3",
+   "file": "hit_weight4__B_p1_3.wav",
+   "files": [
+    "hit_weight4__B_p1_3.wav"
+   ],
+   "sound": "impact/car",
+   "dur_s": 0.53,
+   "lufs_max": -17.4,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "hit_weight4__B_p2_1",
+   "file": "hit_weight4__B_p2_1.wav",
+   "files": [
+    "hit_weight4__B_p2_1.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.876,
+   "lufs_max": -16.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p2_2",
+   "file": "hit_weight4__B_p2_2.wav",
+   "files": [
+    "hit_weight4__B_p2_2.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.933,
+   "lufs_max": -16.6,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "hit_weight4__B_p2_3",
+   "file": "hit_weight4__B_p2_3.wav",
+   "files": [
+    "hit_weight4__B_p2_3.wav"
+   ],
+   "sound": "break/rock",
+   "dur_s": 0.892,
+   "lufs_max": -16.2,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "bag_hit_chain_1__A_p0",
+   "file": "bag_hit_chain_1__A_p0.wav",
+   "files": [
+    "bag_hit_chain_1__A_p0.wav"
+   ],
+   "sound": "thump/soft",
+   "dur_s": 0.086,
+   "lufs_max": -20.0,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 8,
+    "recording": "recording 1 of 8"
+   }
+  },
+  {
+   "name": "bag_hit_chain_2__A_p0",
+   "file": "bag_hit_chain_2__A_p0.wav",
+   "files": [
+    "bag_hit_chain_2__A_p0.wav"
+   ],
+   "sound": "thump/book",
+   "dur_s": 0.148,
+   "lufs_max": -19.0,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 1,
+    "recording": "recording 1 of 1"
+   }
+  },
+  {
+   "name": "bag_hit_chain_2__A_p1",
+   "file": "bag_hit_chain_2__A_p1.wav",
+   "files": [
+    "bag_hit_chain_2__A_p1.wav"
+   ],
+   "sound": "hit/wood",
+   "dur_s": 0.285,
+   "lufs_max": -19.1,
+   "loop": false,
+   "ok": true
+  },
+  {
+   "name": "bag_hit_chain_3__A_p0",
+   "file": "bag_hit_chain_3__A_p0.wav",
+   "files": [
+    "bag_hit_chain_3__A_p0.wav"
+   ],
+   "sound": "boom/short",
+   "dur_s": 0.285,
+   "lufs_max": -17.3,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 2,
+    "of": 2,
+    "recording": "recording 2 of 2"
+   }
+  },
+  {
+   "name": "bag_hit_chain_3__A_p1",
+   "file": "bag_hit_chain_3__A_p1.wav",
+   "files": [
+    "bag_hit_chain_3__A_p1.wav"
+   ],
+   "sound": "hit/drop",
+   "dur_s": 0.235,
+   "lufs_max": -16.8,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "bag_hit_chain_3__A_p2",
+   "file": "bag_hit_chain_3__A_p2.wav",
+   "files": [
+    "bag_hit_chain_3__A_p2.wav"
+   ],
+   "sound": "thump/door",
+   "dur_s": 0.193,
+   "lufs_max": -20.2,
+   "loop": false,
+   "ok": true,
+   "member": {
+    "n": 1,
+    "of": 2,
+    "recording": "recording 1 of 2"
+   }
+  },
+  {
+   "name": "wind__B",
+   "file": "wind__B.wav",
+   "files": [
+    "wind__B.wav"
+   ],
+   "sound": "wind/trees",
+   "dur_s": 24.0,
+   "lufs_max": -30.0,
+   "loop": true,
+   "ok": true
+  },
+  {
+   "name": "wind__C",
+   "file": "wind__C.wav",
+   "files": [
+    "wind__C.wav"
+   ],
+   "sound": "wind/open",
+   "dur_s": 24.0,
+   "lufs_max": -30.0,
+   "loop": true,
+   "ok": true
+  }
+ ]
+}

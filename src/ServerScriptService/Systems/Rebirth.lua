@@ -14,7 +14,9 @@
 -- earned cash does not), Strength 1, Speed 1, every beaten boss wherever it is. Kept: the player's OWN bought bosses
 -- (bought.buyer == this player) at their levels, put back on spots lowest first (placed ones in
 -- spot order, then the crate's in crate order) with their pads at 0 from now, the rest into the crate; and every key
--- in KEPT (rebirths + 1). A plain mutate is enough: no mark is changed, the bought ones move with their marks as they
+-- in KEPT (rebirths + 1). M6-D7-1: every day-7 special (Ids.isSpecial) is kept the same way when
+-- Config.Rewards.DAY7.KEEP_ON_REBIRTH (re-placed lowest spot first at its level, pad 0; its income then follows B, which the
+-- rebirth lowers to what the kept bought bosses give). A plain mutate is enough: no mark is changed, the bought ones move with their marks as they
 -- are, the others leave with theirs.
 -- After it: Rebirth.Result { ok, rebirths, placed, crated }; Base re-sends the plot and the crate (Session.onChanged),
 -- Bag its tier; Offline.cancel closes a pending "While you were away" (its pads are gone); listeners of
@@ -25,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Ids = require(Shared.Ids) -- M6-D7-1: the special is kept
 local Analytics = require(script.Parent.Analytics) -- AN-1 (G14)
 local Net = require(Shared.Net)
 local TestHooks = require(Shared.TestHooks)
@@ -55,8 +58,27 @@ function Rebirth.required(rebirths: number): number?
 	return Config.Rebirth.REQUIRED[rebirths + 1]
 end
 
+-- M6-D7-1: kept through a rebirth = the player's own bought bosses, and every special while DAY7.KEEP_ON_REBIRTH. Pure.
+function Rebirth.keeps(b: any, userId: number): boolean
+	if BoughtMark.isBuyer(b, userId) then
+		return true
+	end
+	return Config.Rewards.DAY7.KEEP_ON_REBIRTH == true and Ids.isSpecial(b.creatureId)
+end
+
 function Rebirth.keptCount(player: Player): number
-	return BoughtMark.keptCount(Session.get(player), player.UserId)
+	local p = Session.get(player)
+	local n = BoughtMark.keptCount(p, player.UserId)
+	if p and Config.Rewards.DAY7.KEEP_ON_REBIRTH == true then
+		for _, list in ipairs({ p.bosses, p.crate }) do
+			for _, b in ipairs(list) do
+				if Ids.isSpecial(b.creatureId) and not BoughtMark.isBuyer(b, player.UserId) then
+					n += 1 -- M6-D7-1: a special is kept too (never bought, so BoughtMark does not count it)
+				end
+			end
+		end
+	end
+	return n
 end
 
 -- The whole reset on a profile-shaped table (pure). unlockedFor(rebirths) -> dense { boolean } 1..MAX_SPOTS.
@@ -68,12 +90,12 @@ function Rebirth.op(q: any, userId: number, now: number, unlockedFor: (number) -
 		return a.spot < b.spot
 	end)
 	for _, b in ipairs(placed) do
-		if BoughtMark.isBuyer(b, userId) then
+		if Rebirth.keeps(b, userId) then
 			table.insert(kept, b)
 		end
 	end
 	for _, b in ipairs(q.crate) do
-		if BoughtMark.isBuyer(b, userId) then
+		if Rebirth.keeps(b, userId) then
 			table.insert(kept, b)
 		end
 	end
@@ -90,10 +112,10 @@ function Rebirth.op(q: any, userId: number, now: number, unlockedFor: (number) -
 			nextSpot += 1
 		end
 		if nextSpot <= Config.Base.MAX_SPOTS then
-			table.insert(bosses, { uid = b.uid, creatureId = b.creatureId, level = b.level, spot = nextSpot, padCash = 0, padStamp = now, bought = table.clone(b.bought) })
+			table.insert(bosses, { uid = b.uid, creatureId = b.creatureId, level = b.level, spot = nextSpot, padCash = 0, padStamp = now, bought = if b.bought then table.clone(b.bought) else nil })
 			nextSpot += 1
 		else
-			table.insert(crate, { uid = b.uid, creatureId = b.creatureId, level = b.level, bought = table.clone(b.bought) })
+			table.insert(crate, { uid = b.uid, creatureId = b.creatureId, level = b.level, bought = if b.bought then table.clone(b.bought) else nil })
 		end
 	end
 	q.bosses = bosses

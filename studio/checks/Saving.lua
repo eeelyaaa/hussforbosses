@@ -16,7 +16,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --                                                              -- error, failed save, receipts
 --     require(game.ServerStorage.TmpChecksData.Saving)("c")   -- real v1 -> v3 and v2 -> v3 steps; a stand-in v4;
 --                                                              -- newer record never written
---     require(game.ServerStorage.TmpChecksData.Saving)("d")   -- v3 keys: fresh, round trip, claims, rebirth reset,
+--     require(game.ServerStorage.TmpChecksData.Saving)("d")   -- v3 keys: fresh, round trip (M6-D7-1: + the special on a
+--                                                              -- spot and in the crate, 5 rows), claims, rebirth reset,
 --                                                              -- load clamps, lock unchanged, record size
 --   Clean up in edit mode: game.ServerStorage.TmpChecksData:Destroy()
 --
@@ -481,7 +482,7 @@ else
 			-- c0 (M3-F8, now to v3): a record saved before M3-F8 (v1, with transferNote, shieldReadyAt and
 			-- breakerCharges) loads through the real v1 -> v2 -> v3 steps: the three keys are gone, nothing owned is lost.
 			T.leave(P, "check")
-			check(Schema.VERSION == 4 and T.migrations.steps[1] ~= nil and T.migrations.steps[2] ~= nil and T.migrations.steps[3] ~= nil, "the code is v4 with v1 -> v2, v2 -> v3 and v3 -> v4 steps", Schema.VERSION)
+			check(Schema.VERSION >= 4 and (function() for v = 1, Schema.VERSION - 1 do if T.migrations.steps[v] == nil then return false end end return true end)(), "the code is v" .. Schema.VERSION .. " with a step from every older version (M6-CT-1: v4 -> v5 is steps[4], a no-op)", Schema.VERSION)
 			local now = os.time()
 			local old = {
 				version = 1, power = 77, cash = 900, boughtCash = 100, strengthLevel = 3, speedLevel = 2, rebirths = 1,
@@ -657,6 +658,31 @@ else
 			T.join(P)
 			check(Session.state(P) == "live" and Schema.equal(strip(Session.get(P)), before), "rejoin gives the same v3 profile", j(strip(Session.get(P) or {})))
 			check((Session.get(P) :: any).spots[1] and (Session.get(P) :: any).spots[1].variant == variants[1], "the M1 spots view carries the variant")
+			-- M6-D7-1: the day-7 special (Ids.SPECIAL) on a spot and in the crate survives a save and a rejoin (a v5 record), then is
+			-- taken out again so every row below sees the profile it always did.
+			do
+				local SP = Ids.SPECIAL
+				local uS1, uS2 = Session.newUid(P), Session.newUid(P)
+				check(Session.mutate(P, function(q)
+					table.insert(q.bosses, { uid = uS1, creatureId = SP, level = 3, spot = 2, padCash = 12, padStamp = 5 })
+					table.insert(q.crate, { uid = uS2, creatureId = SP, level = 1 })
+				end), "D7 the special on spot 2 and in the crate (plain mutate, no bought mark)")
+				local beforeS = strip(Session.get(P))
+				check(T.leave(P, "check") == "saved", "D7 leave saved with the special")
+				local _, rS = T.rawRead(uid0)
+				local onSpot, inCrate = nil, nil
+				for _, b in ipairs(rS and rS.bosses or {}) do if b.uid == uS1 then onSpot = b end end
+				for _, b in ipairs(rS and rS.crate or {}) do if b.uid == uS2 then inCrate = b end end
+				check(rS and rS.version == Schema.VERSION and Schema.VERSION == 5 and onSpot and onSpot.creatureId == SP and onSpot.level == 3 and onSpot.spot == 2 and onSpot.padCash == 12
+					and onSpot.bought == nil and inCrate and inCrate.creatureId == SP and inCrate.level == 1 and inCrate.bought == nil,
+					"D7 the v5 record holds the special on spot 2 (level 3, pad 12) and in the crate (level 1), no bought marks", j({ v = rS and rS.version, s = onSpot, c = inCrate }))
+				T.join(P)
+				check(Session.state(P) == "live" and Schema.equal(strip(Session.get(P)), beforeS), "D7 rejoin gives the same profile, the special in both places", j(strip(Session.get(P) or {})))
+				check(Session.mutate(P, function(q)
+					for i = #q.bosses, 1, -1 do if q.bosses[i].uid == uS1 then table.remove(q.bosses, i) end end
+					for i = #q.crate, 1, -1 do if q.crate[i].uid == uS2 then table.remove(q.crate, i) end end
+				end) and hasUid(Session.get(P), uS1) == 0 and hasUid(Session.get(P), uS2) == 0, "D7 the special taken out again (the rows below unchanged)")
+			end
 			-- d3: protection and validation of the v3 keys.
 			p = Session.get(P) :: any
 			local u0, ps0 = Schema.copy(p.upgrades), Schema.copy(p.petsShown)

@@ -297,19 +297,134 @@ end
 -- A group that rides another (the bag boss's hook on its head, which rides the upper body) after `expand` made the parent
 -- flat: every key that poses `parent` gives `child` its flat pose from the parent's and the child's own local pose.
 -- Run once per move table (several names may share one table).
-function Lib.followAll(set, geo, parent, child)
+-- interp (M6-MO-1, optional): a key that poses `child` where `parent` is not keyed follows the parent's pose AT THAT TIME, interpolated in a straight line
+-- between the parent's neighbouring keys (the parent at rest before its first key, holding after its last): a trailing part (the bunny's ear, the
+-- stag's antlers) keyed at its own times then never loses the head it rides.
+local function parentPoseAt(mv, parent, t)
+	local prev, nxt
+	for _, k in ipairs(mv.keys) do
+		local pp = k.pose[parent]
+		if pp then
+			if k.t <= t + 1e-6 then
+				prev = { t = k.t, p = pp.p or { 0, 0, 0 }, r = pp.r or { 0, 0, 0 } }
+			elseif not nxt then
+				nxt = { t = k.t, p = pp.p or { 0, 0, 0 }, r = pp.r or { 0, 0, 0 } }
+			end
+		end
+	end
+	if not prev and not nxt then
+		return nil
+	end
+	if not prev then
+		prev = { t = 0, p = { 0, 0, 0 }, r = { 0, 0, 0 } }
+	end
+	if not nxt then
+		return { p = prev.p, r = prev.r }
+	end
+	local a = (t - prev.t) / math.max(nxt.t - prev.t, 1e-6)
+	local p, r = {}, {}
+	for i = 1, 3 do
+		p[i] = prev.p[i] + (nxt.p[i] - prev.p[i]) * a
+		r[i] = prev.r[i] + (nxt.r[i] - prev.r[i]) * a
+	end
+	return { p = p, r = r }
+end
+
+function Lib.followAll(set, geo, parent, child, interp)
 	local seen = {}
 	for _, mv in pairs(set) do
 		if type(mv) == "table" and mv.keys and not seen[mv] then
 			seen[mv] = true
 			for _, k in ipairs(mv.keys) do
 				local pp = k.pose[parent]
+				if not pp and interp and k.pose[child] then
+					pp = parentPoseAt(mv, parent, k.t)
+				end
 				if pp then
 					k.pose[child] = Lib.follow(geo, parent, child, pp, k.pose[child] or {})
 				end
 			end
 		end
 	end
+end
+
+-- M6-MO-1 helpers (batch A) --------------------------------------------------------------------------------------------
+-- 0 at contact, 1 at the peak, the two-bobs-a-cycle shape of bob2, lagging by `lag` of a cycle: the trailing part's bounce.
+function Lib.lagBob(phase, lag)
+	return 0.5 * (1 - math.cos(2 * TAU * (phase - (lag or 0))))
+end
+
+-- M6-G1: keys built from pieces (a strike + a gloat starting where the strike ends; a trailing part keyed beside the body's keys)
+-- can key one group twice at one time, which makes its track's order depend on the sort (BossMoves; MovesM6 D2). This folds every
+-- key at the same time into the first one inserted: the poses are unioned, a group already posed there keeps the earlier pose, and
+-- the earlier key's ease stays (it is the ease INTO that time). Call it before Lib.sorted, in insertion order.
+function Lib.mergeSameTime(keys)
+	local out, at = {}, {}
+	for _, k in ipairs(keys) do
+		local tk = string.format("%.6f", k.t)
+		local first = at[tk]
+		if first then
+			for g, p in pairs(k.pose) do
+				if first.pose[g] == nil then
+					first.pose[g] = p
+				end
+			end
+		else
+			local copy = { t = k.t, ease = k.ease, pose = table.clone(k.pose) }
+			for f, v in pairs(k) do
+				if copy[f] == nil then
+					copy[f] = v
+				end
+			end
+			at[tk] = copy
+			table.insert(out, copy)
+		end
+	end
+	return out
+end
+
+-- The attack and lastHeart pair a signature file returns. strikeFn(windup, endT) -> the keys of one strike (the creature's own);
+-- gloatFn(t0) -> the keys of the 0.35 s gloat at t0 (a set's gloat). o.strike: the group that lands the blow; o.second: whether
+-- there is a second beat (impact2At 0.12 s after the first); o.post(keys, impactT): a hook that edits the keys of both.
+function Lib.attackPair(strikeFn, gloatFn, o)
+	o = o or {}
+	local a = { length = 0.45, impactAt = 0.21, strike = o.strike or "FistR", keys = Lib.sorted(Lib.mergeSameTime(strikeFn(0.15, 0.45))) }
+	local k = strikeFn(0.2, 0.65)
+	for _, key in ipairs(gloatFn(0.65)) do
+		table.insert(k, key)
+	end
+	local l = { length = 1.0, impactAt = 0.26, strike = o.strike or "FistR", keys = Lib.sorted(Lib.mergeSameTime(k)) }
+	if o.second then
+		a.impact2At, l.impact2At = 0.33, 0.38
+	end
+	if o.post then
+		o.post(a.keys, 0.21)
+		o.post(l.keys, 0.26)
+	end
+	return { attack = a, lastHeart = l }
+end
+
+-- A wing or ear that flaps: from t0 to t1, a snapped alternation of +amp / -amp every `step` seconds (Quad, so each beat snaps).
+-- `make(v)` -> the pose of the part at flap value v (+1 up, -1 down); the caller picks the groups and axes.
+function Lib.flap(keys, t0, t1, step, make)
+	local i, t = 0, t0
+	while t <= t1 + 1e-6 do
+		table.insert(keys, Lib.K(t, "Quad", make((i % 2 == 0) and 1 or -1)))
+		i = i + 1
+		t = t0 + i * step
+	end
+end
+
+-- Raise every key of a base loop that poses Body by `h` (the flyer's hover): returns the set.
+function Lib.hoverBase(mv, h)
+	for _, k in ipairs(mv.keys) do
+		local b = k.pose.Body
+		if b then
+			local p = b.p or { 0, 0, 0 }
+			k.pose.Body = { p = { p[1], p[2] + h, p[3] }, r = b.r, s = b.s }
+		end
+	end
+	return mv
 end
 
 return Lib

@@ -38,6 +38,7 @@ BossFx.RING_LIFE = 1.1
 BossFx.SPARK_RATE = 5
 BossFx.SPARK_LIFE = 1.6
 BossFx.PULSE_EVERY = 3
+BossFx.SPECIAL_RING_RATE = 4 -- M6-CR-S1: the day-7 special's aura ring (cubes, step and interval are Config.Rewards.DAY7.AURA_*); one emitter
 -- attack counts by tier 4, 5, 6 (desktop)
 BossFx.WINDUP = { charge = { 4, 6, 8 }, ground = { 6, 8, 10 } }
 BossFx.IMPACT = { strike = { 4, 4, 4 }, cubes = { 6, 10, 14 }, shock = { 10, 14, 18 }, dust = { 3, 3, 3 }, star = { 1, 1, 1 } }

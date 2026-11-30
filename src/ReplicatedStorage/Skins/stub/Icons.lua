@@ -6,7 +6,7 @@ firstArrow pointerArrow bossBeaten locked timer hazard
 nearImpossible offlineEarnings deliveryCrate zone1 zone2 zone3 zone4 zone5 zone6 autoPunch perfectAutoPunch power2x
 cash2x fastCarry extraSpots starterPack cashPackSmall cashPackMedium cashPackLarge
 cashPackHuge spin1 spin3 spin10
-portraitZ1T1 portraitZ2T2 portraitZ3T3 portraitZ4T4 portraitZ5T5 portraitZ6T6 portraitZ1T0
+portraitZ1T1 portraitZ2T2 portraitZ3T3 portraitZ4T4 portraitZ5T5 portraitZ6T6 portraitZ1T0 portraitSpChamp
 pet_power pet_cash pet_zoom pet_brawler pet_guard pet_focus pet_vault
 pets focus vault mult event titan rareRush
 crown chestClosed chestOpen rewards group invite counter bossBag]]

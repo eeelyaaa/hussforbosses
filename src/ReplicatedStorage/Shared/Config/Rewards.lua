@@ -10,7 +10,8 @@ local Rewards = {}
 -- ---------------------------------------------------------------- daily (D 4)
 -- The track: 7 cards, then day 1 of the next week. kind (Ids.DAILY_KINDS): cash = `minutes` of income, at least `min`;
 -- boost = Config.Boosts.TIMED[boost] for `seconds`; boss = an Epic (tier `tier`) of the highest home zone beaten (zone 1
--- if none), level 1, to the delivery crate, earned (no BOUGHT mark), PLUS cash `minutes` / `min`.
+-- if none), level 1, to the delivery crate, earned (no BOUGHT mark), PLUS cash `minutes` / `min`; M6: special = Ids.SPECIAL
+-- (Champ Roo) to the crate, level 1, PLUS the cash (DAILY[7] is DAY7.ROW once DAY7.LIVE, set below).
 Rewards.DAILY = {
 	{ kind = "cash", minutes = 5, min = 100 },
 	{ kind = "cash", minutes = 10, min = 250 },
@@ -83,6 +84,29 @@ Rewards.INVITE = {
 	JOIN_POLL_DELAY_S = 5, -- the inviter's first inbox read, this long after their profile loads
 	REPORTS_PER_SESSION = 40, -- Rewards.InviteReport / GroupPromptReport accepted per player per session (analytics only)
 }
+
+-- ---------------------------------------------------------------- M6: the day-7 special (N7)
+-- M6-CT-1 (m6-contract.md section 3; m6-design.md s1 and s5 VERBATIM, GD-1). Owner from W1: M6-D7-1 (Systems/Rewards, this block).
+-- The switch (as M5's M5_LAYOUT): DAILY[7] above stays the M5 Epic until D7-1 lands; D7-1 sets LIVE = true and puts ROW into
+-- DAILY[7] in place (`Rewards.DAILY[7] = Rewards.DAY7.ROW`), in the same change as its Systems/Rewards grant, and moves the
+-- ContractM5 D9 / F3 / F4 rows to the new card. Until then nothing reads this block.
+Rewards.DAY7 = {
+	LIVE = true, -- M6-D7-1: on (Systems/Rewards grants the special; DAILY[7] = ROW below)
+	ROW = { kind = "special", minutes = 30, min = 5000 }, -- Ids.SPECIAL to the crate + the cash, in the claim's one write
+	CREATURE = "sp_champ", -- = Ids.SPECIAL (Config holds no require; ContractM6 asserts they match)
+	INCOME_TIER = 4, -- earns like this tier ...
+	INCOME_MULT = 1.0, -- ... x this, of B = the highest zone among the owner's OTHER placed bosses (1 if none)
+	KEEP_ON_REBIRTH = true, -- re-placed like a bought boss; its income follows B
+	HEIGHT = 9, -- studs on a spot
+	JAB_EVERY_S = 12, JAB_S = 0.12, JAB_COUNT = 3, JAB_SOUND_DB = -14, JAB_HEAR_STUDS = 40,
+	CHEER_GAP_S = 10, CHEER_JUMP = 1.5, CHEER_S = 0.35, CHEER_CONFETTI = 24,
+	AURA_CUBES = 8, AURA_STEP_DEG = 45, AURA_STEP_S = 0.25,
+	SWEEP_POLL_S = 1, -- M6-D7-1: Systems/Income drops a leaver's B record once their profile is gone (checked this often)
+}
+-- M6-D7-1: the switch. Day 7 is the special (Ids.SPECIAL to the crate + 30 min of income, at least $5,000, ONE write).
+if Rewards.DAY7.LIVE then
+	Rewards.DAILY[7] = Rewards.DAY7.ROW
+end
 
 -- The Rewards screen's quote and the client's prompt reports are rate-limited in Net (Rewards family).
 return Rewards

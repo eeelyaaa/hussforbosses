@@ -1,0 +1,207 @@
+{
+ "format": "wav",
+ "sounds": [
+  {
+   "name": "hit_weight1__A_p0",
+   "sound": "hit/punch",
+   "n": 3,
+   "seed": 901
+  },
+  {
+   "name": "hit_weight1__A_p1",
+   "sound": "thump/book",
+   "n": 3,
+   "seed": 902
+  },
+  {
+   "name": "hit_weight1__B_p0",
+   "sound": "hit/drop",
+   "n": 3,
+   "seed": 903
+  },
+  {
+   "name": "hit_weight1__B_p1",
+   "sound": "knock/wood",
+   "n": 3,
+   "seed": 904
+  },
+  {
+   "name": "hit_weight2__A_p0",
+   "sound": "hit/drop",
+   "n": 3,
+   "seed": 905
+  },
+  {
+   "name": "hit_weight2__A_p1",
+   "sound": "boom/short",
+   "n": 3,
+   "seed": 906
+  },
+  {
+   "name": "hit_weight2__A_p2",
+   "sound": "hit/wood",
+   "n": 3,
+   "seed": 907
+  },
+  {
+   "name": "hit_weight2__B_p0",
+   "sound": "impact/slam",
+   "n": 3,
+   "seed": 908
+  },
+  {
+   "name": "hit_weight2__B_p1",
+   "sound": "hit/punch",
+   "n": 3,
+   "seed": 909
+  },
+  {
+   "name": "hit_weight2__B_p2",
+   "sound": "knock/wood",
+   "n": 3,
+   "seed": 910
+  },
+  {
+   "name": "hit_weight3__A_p0",
+   "sound": "boom/deep",
+   "n": 3,
+   "seed": 911
+  },
+  {
+   "name": "hit_weight3__A_p1",
+   "sound": "hit/drop",
+   "n": 3,
+   "seed": 912
+  },
+  {
+   "name": "hit_weight3__A_p2",
+   "sound": "cajon/bass",
+   "n": 3,
+   "seed": 913
+  },
+  {
+   "name": "hit_weight3__A_p3",
+   "sound": "break/rock",
+   "n": 3,
+   "seed": 914
+  },
+  {
+   "name": "hit_weight3__B_p0",
+   "sound": "pro_impact/short",
+   "n": 3,
+   "seed": 915
+  },
+  {
+   "name": "hit_weight3__B_p1",
+   "sound": "hit/drop",
+   "n": 3,
+   "seed": 916
+  },
+  {
+   "name": "hit_weight3__B_p2",
+   "sound": "break/rock",
+   "n": 3,
+   "seed": 917
+  },
+  {
+   "name": "hit_weight4__A_p0",
+   "sound": "pro_impact/short",
+   "n": 3,
+   "seed": 918
+  },
+  {
+   "name": "hit_weight4__A_p1",
+   "sound": "slam/title",
+   "n": 3,
+   "seed": 919
+  },
+  {
+   "name": "hit_weight4__A_p2",
+   "sound": "boom/door",
+   "n": 3,
+   "seed": 920
+  },
+  {
+   "name": "hit_weight4__A_p3",
+   "sound": "kick/deep",
+   "n": 3,
+   "seed": 921
+  },
+  {
+   "name": "hit_weight4__A_p4",
+   "sound": "break/rock",
+   "n": 3,
+   "seed": 922
+  },
+  {
+   "name": "hit_weight4__B_p0",
+   "sound": "pro_impact/deep",
+   "n": 3,
+   "seed": 923
+  },
+  {
+   "name": "hit_weight4__B_p1",
+   "sound": "impact/car",
+   "n": 3,
+   "seed": 924
+  },
+  {
+   "name": "hit_weight4__B_p2",
+   "sound": "break/rock",
+   "n": 3,
+   "seed": 925
+  },
+  {
+   "name": "bag_hit_chain_1__A_p0",
+   "sound": "thump/soft",
+   "n": 1,
+   "seed": 926
+  },
+  {
+   "name": "bag_hit_chain_2__A_p0",
+   "sound": "thump/book",
+   "n": 1,
+   "seed": 927
+  },
+  {
+   "name": "bag_hit_chain_2__A_p1",
+   "sound": "hit/wood",
+   "n": 1,
+   "seed": 928
+  },
+  {
+   "name": "bag_hit_chain_3__A_p0",
+   "sound": "boom/short",
+   "n": 1,
+   "seed": 929
+  },
+  {
+   "name": "bag_hit_chain_3__A_p1",
+   "sound": "hit/drop",
+   "n": 1,
+   "seed": 930
+  },
+  {
+   "name": "bag_hit_chain_3__A_p2",
+   "sound": "thump/door",
+   "n": 1,
+   "seed": 931
+  },
+  {
+   "name": "wind__B",
+   "sound": "wind/trees",
+   "dur": 24,
+   "loop": true,
+   "n": 1,
+   "seed": 932
+  },
+  {
+   "name": "wind__C",
+   "sound": "wind/open",
+   "dur": 24,
+   "loop": true,
+   "n": 1,
+   "seed": 933
+  }
+ ]
+}

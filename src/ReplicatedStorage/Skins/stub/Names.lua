@@ -26,7 +26,7 @@ return {
 	zones = byIndex("zone", 6),
 	upgrades = byKey({ "strength", "speed", "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }),
 	tiers = byIndex("tier", 6),
-	creatures = byKey(Ids.CREATURES),
+	creatures = byKey(Ids.ALL_CREATURES), -- M6-CT-1: the 37 and the day-7 special
 	hazards = byIndex("hazard", 6),
 	bags = byIndex("bag", 6),
 	bands = byKey(Ids.BANDS),
@@ -34,7 +34,12 @@ return {
 	hudWords = byKey({ "huss", "run", "place", "grab", "power", "cash", "fight" }),
 	products = products,
 	pets = byKey(Ids.PETS), -- M3-F9-6
-	rarity = { starter = "starter" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers)
+	rarity = { starter = "starter", special = "special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1 special
+	-- M6-CT-1: brickbrawl's m6 keys, each value its own key
+	m6 = {
+		special = { sp_champ = { joey = "joey" } },
+		day7 = { daysLeft = "daysLeft", tomorrow = "tomorrow", crate = "crate", grows = "grows", growsShort = "growsShort" },
+	},
 
 	events = byKey(Ids.EVENT_ANNOUNCES), -- M4-F10-2
 
@@ -58,6 +63,8 @@ return {
 			upgrade = "upgrade",
 			pickUp = "pickUp",
 			maxLevel = "maxLevel",
+			sell = "sell",
+			sellAsk = "sellAsk",
 		},
 		fun = byKey({ "lv", "newBoss", "multFmt", "rebirthRibbon", "youGot", "rebirthSub", "gotIt", "thanks", "rebirthPower", "rebirthSpot", "rebirthCash", "rebirthNeed", "bannerStart", "bannerCash", "perHuss", "bagBar" }), -- M5 UF-2 (applied at G3)
 		upgrades = {
@@ -140,12 +147,16 @@ return {
 			sellText = "sellText",
 			swapText = "swapText",
 			boughtLine = "boughtLine",
+			titanLine = "titanLine",
+			preciousText = "preciousText",
+			holdSell = "holdSell",
 			sell = "sell",
 			swap = "swap",
 			cancel = "cancel",
 		},
 		notices = {
 			notSaving = "notSaving",
+			savingChip = "savingChip",
 			saveFailed = "saveFailed",
 			spotsFull = "spotsFull",
 			spotsFullOffer = "spotsFullOffer",
@@ -208,7 +219,7 @@ return {
 		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
 		fightBack = { counter = "counter", dodge = "dodge", letGo = "let go" },
 		boosts = { power2x = "power2x", income2x = "income2x", left = "left" },
-		rewards = { title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
+		rewards = { title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
 		tutorial = { walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
 		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan" },
 		toasts = { fightLost = "fightLost", nextGoal = "nextGoal", clockHurry = "clockHurry", timeUp = "timeUp" },
@@ -242,6 +253,8 @@ return {
 			included = "included",
 			bad = "bad",
 			generic = "generic",
+			notSaving = "notSaving",
+			serverFull = "serverFull",
 		},
 	},
 }

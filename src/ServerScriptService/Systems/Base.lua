@@ -177,7 +177,7 @@ function Base.payload(plot: Model): any
 		local carriedUid = p.carry and p.carry.origin == "spot" and p.carry.uid
 		for _, b in ipairs(p.bosses) do
 			if b.spot >= 1 and b.spot <= Config.Base.MAX_SPOTS then
-				local base = Config.Zones.INCOME[b.creatureId] or 0
+				local base = Income.baseFor(p, b) or 0 -- M6-D7-1: the special's live base (B = the best placed zone)
 				spots[b.spot] = {
 					uid = b.uid,
 					creatureId = b.creatureId,
@@ -322,9 +322,9 @@ local function sendCollected(player: Player, collected: { any })
 end
 
 -- Sale value of a boss: 20 x its income per second now (level, rebirth, 2x Cash, M4-F10-1: a Titan's x5), never 0
--- for a carried one.
+-- for a carried one. M6-D7-1: the special's income at the owner's B now (Income.bestZone; specials never count in B).
 function Base.sellValue(player: Player, p: any, creatureId: string, level: number, variant: string?): number
-	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant) * Income.mult(player, p)
+	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant, Income.bestZone(p)) * Income.mult(player, p)
 end
 
 -- ------------------------------------------------------------------------------------------------ requests
@@ -370,6 +370,7 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	-- Config.Tutorial.PAD_WELCOME_CASH on its pad, once per account (welcomePadCash, claim "Tutorial", same mutate)
 	local welcome = 0
 	if not Session.mutate(player, function(q)
+		Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
 		placeOp(q, cc, spotIndex, now, mult, collected)
 		if q.welcomePadCash ~= true and (cc.origin == "fight" or cc.origin == "crate") then
 			for _, b in ipairs(q.bosses) do
@@ -423,6 +424,7 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 		local qb = byUid(q.bosses, uid)
 		assert(qb, "boss missing")
 		Income.settleOp(q, qb, now, mult)
+		Income.settleSpecials(q, now, mult) -- M6-D7-1: the pick-up may lower B (the carried boss stops counting)
 	end) then
 		return result(player, "pickUp", "state", spotIndex)
 	end
@@ -467,6 +469,7 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	table.insert(Base.stats.placed, { userId = player.UserId, spotIndex = spotIndex, uid = c.uid, creatureId = c.creatureId, origin = c.origin, at = now, swap = soldUid })
 	local cc = table.clone(c)
 	if not Session.mutate(player, function(q)
+		Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
 		local qb, k = byUid(q.bosses, soldUid)
 		assert(qb and k, "placed boss missing")
 		takePad(q, qb, now, mult, collected)
@@ -500,6 +503,7 @@ function Base.trySell(player: Player): string?
 	local collected = {}
 	local cc = table.clone(c)
 	if not Session.mutate(player, function(q)
+		Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
 		if cc.origin == "crate" then
 			local _, k = byUid(q.crate, cc.uid)
 			assert(k, "crate boss missing")
@@ -520,6 +524,82 @@ function Base.trySell(player: Player): string?
 		Analytics.economyNow(player, "sell_boss", value) -- AN-1
 	end
 	return result(player, "sell", nil, nil, value)
+end
+
+-- M6 N12: a placed boss whose sale needs the strong confirm (requirements/m6-design.md section 4): bought, a Titan, the day-7
+-- special (Ids.SPECIAL, once it exists), level >= Config.Base.SELL_PRECIOUS_LEVEL, the top earner among the placed bosses (ties
+-- count), or the last boss on the base. Pure (the client's panel asks the same question from Base.State).
+function Base.precious(p: any, b: any): boolean
+	if (b.bought ~= nil and b.bought ~= false) or b.variant == "titan" then
+		return true
+	end
+	if Ids.SPECIAL ~= nil and b.creatureId == Ids.SPECIAL then
+		return true
+	end
+	if (tonumber(b.level) or 1) >= (Config.Base.SELL_PRECIOUS_LEVEL or math.huge) then
+		return true
+	end
+	if #p.bosses <= 1 then
+		return true
+	end
+	local bz = Income.bestZone(p) -- M6-D7-1: a special earns at B
+	local mine = Income.perSecond(b.creatureId, b.level, b.variant, bz)
+	for _, o in ipairs(p.bosses) do
+		if o ~= b and Income.perSecond(o.creatureId, o.level, o.variant, bz) > mine then
+			return false -- another boss earns more: not the top earner
+		end
+	end
+	return true
+end
+
+-- M6 N12 (the manager's M5 playtest: "is there no way to sell a boss?"): sell a PLACED boss from its panel. Before, a placed boss could
+-- only be sold by PICK UP and then the SELL tile that shows while carrying inside the plot: two steps nobody found. Same value and the
+-- same one write as a carried sale (the pad's cash is paid out with it). The rules: own plot, a boss on that spot, within
+-- PLACE_RANGE, not carrying, the tutorial done (its T10-T11 need the boss), and a bought or Titan boss only with `sure = true` (the
+-- client sends it from the stronger confirm; a plain request for one is refused 'confirm').
+function Base.trySellPlaced(player: Player, spotIndex: any, sure: any): string?
+	if not Net.isInt(spotIndex, 1, Config.Base.MAX_SPOTS) then
+		return result(player, "sell", "bad")
+	end
+	local p = Session.get(player)
+	if not p or Carry.get(player) or p.tutorialDone ~= true then
+		return result(player, "sell", "state", spotIndex)
+	end
+	local plot = ownPlot(player)
+	if not plot then
+		return result(player, "sell", "plot", spotIndex)
+	end
+	local b = Base.bossAt(p, spotIndex)
+	local part = Base.spotPart(plot, spotIndex)
+	if not b or not part then
+		return result(player, "sell", "spot", spotIndex)
+	end
+	if not inRange(player, part) then
+		return result(player, "sell", "range", spotIndex)
+	end
+	if Base.precious(p, b) and sure ~= true then
+		return result(player, "sell", "confirm", spotIndex)
+	end
+	local now = Zones.now()
+	local mult = Income.mult(player, p)
+	local value = Base.sellValue(player, p, b.creatureId, b.level, b.variant)
+	local uid = b.uid
+	local collected = {}
+	if not Session.mutate(player, function(q)
+		Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
+		local qb, k = byUid(q.bosses, uid)
+		assert(qb and k, "placed boss missing")
+		takePad(q, qb, now, mult, collected)
+		table.remove(q.bosses, k)
+		Session.ops.addCash(q, value, false)
+	end) then
+		return result(player, "sell", "state", spotIndex)
+	end
+	sendCollected(player, collected)
+	if value > 0 then
+		Analytics.economyNow(player, "sell_boss", value) -- AN-1: the same sink/source event as a carried sale
+	end
+	return result(player, "sell", nil, spotIndex, value)
 end
 
 function Base.tryTakeCrate(player: Player, uid: any): string?
@@ -593,7 +673,9 @@ local function grantOne(player: Player, o: { [string]: string })
 	end
 	local now = Zones.now()
 	local spot = tonumber(to)
+	local hookMult = Income.mult(player, Session.get(player))
 	local ok = Session.mutate(player, function(q)
+		Income.settleSpecials(q, now, hookMult) -- M6-D7-1: at the old B, before the placed set changes
 		if to == "crate" then
 			table.insert(q.crate, { uid = uid, creatureId = o.creatureId, level = level, variant = variant })
 		else
@@ -621,8 +703,12 @@ function Base.start()
 	Net.onServerEvent("Base", "Swap", function(player, payload)
 		Base.trySwap(player, payload.spotIndex)
 	end)
-	Net.onServerEvent("Base", "Sell", function(player, _payload)
-		Base.trySell(player)
+	Net.onServerEvent("Base", "Sell", function(player, payload)
+		if payload.spotIndex ~= nil then
+			Base.trySellPlaced(player, payload.spotIndex, payload.sure) -- M6 N12: a placed boss, from its panel
+		else
+			Base.trySell(player)
+		end
 	end)
 	Net.onServerEvent("Base", "TakeCrate", function(player, payload)
 		Base.tryTakeCrate(player, payload.uid)

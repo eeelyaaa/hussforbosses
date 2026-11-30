@@ -273,6 +273,28 @@ local ok, err = pcall(function()
 		-- toasts
 		Toasts.notice("spotsFull"); Toasts.reason("cash")
 		task.wait()
+		-- M6 N8 (the manager: "it said 'gain power and beat a...' I think it got cut off"): every toast line with its real values,
+		-- the next-goal toast with the LONGEST creature name and a long Power, measured: the label fits (TextFits, bounds inside it)
+		-- and the plate holds the label. The toasts were shown here before and never measured.
+		do
+			local longest = ""
+			for _, nm in pairs(N.creatures) do if type(nm) == "string" and #nm > #longest then longest = nm end end
+			local lines = {}
+			for k, t in pairs(N.ui.toasts) do
+				table.insert(lines, { k, Hud.fill(t, { power = "999.9K", boss = longest, n = 99 }) })
+			end
+			for _, row in ipairs(lines) do
+				local h = Toasts.instance()
+				for _, c in ipairs(h and h:GetChildren() or {}) do if c:IsA("Frame") then c:Destroy() end end
+				local plate = Toasts.show(row[2], "good")
+				task.wait()
+				task.wait()
+				local lab = plate and plate:FindFirstChild("Text")
+				local ok = lab ~= nil and lab.TextFits and lab.TextBounds.Y <= lab.AbsoluteSize.Y + 1 and lab.TextBounds.X <= lab.AbsoluteSize.X + 1
+					and lab.AbsolutePosition.Y + lab.AbsoluteSize.Y <= plate.AbsolutePosition.Y + plate.AbsoluteSize.Y + 1
+				check(ok, tag .. ": toast " .. row[1] .. " fits with real values (" .. row[2] .. ")", lab and ("fits %s bounds %.0fx%.0f label %.0fx%.0f plate h %.0f"):format(tostring(lab.TextFits), lab.TextBounds.X, lab.TextBounds.Y, lab.AbsoluteSize.X, lab.AbsoluteSize.Y, plate.AbsoluteSize.Y) or "no label")
+			end
+		end
 		Hud.destroy()
 	end
 
@@ -284,8 +306,7 @@ local ok, err = pcall(function()
 	Alerts.reset()
 	task.wait()
 	local function badge(slot)
-		local tiles = root:FindFirstChild("Tiles")
-		local t = tiles and tiles:FindFirstChild("Tile_" .. slot)
+		local t = root:FindFirstChild("Tile_" .. slot, true) -- M6-G1: either column (rebirth and settings are in TilesR since M6 UI-0)
 		return t ~= nil and t:FindFirstChild("Badge", true) ~= nil
 	end
 	check(Config.Alerts and Config.Alerts.RULES and Config.Alerts.RULES.settings.condition == nil, "G9 the rules live in Config.Alerts; settings has no condition")

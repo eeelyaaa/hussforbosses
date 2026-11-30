@@ -74,7 +74,7 @@ local function setup(ID)
 
 	local src
 	for _, d in ipairs(scratch:GetChildren()) do
-		if d.Name:sub(1, #ID) == ID and (d:IsA("Model") or d:IsA("Folder")) then
+		if d.Name:sub(1, #ID) == ID and (d:IsA("Model") or d:IsA("Folder")) and not d.Name:find("_olduser", 1, true) then -- M6: the user-owned copies sit beside the group-owned imports as <name>_olduser
 			local all = true
 			for _, g in ipairs(GROUPS) do if not findGroup(d, g) then all = false end end
 			if all then src = d break end

@@ -26,7 +26,8 @@
 -- Lifecycle: join loads (lock taken in the load's write; a foreign live lock or an error: retried LOAD_TRIES over
 -- 15 s, then a temp profile with Profile.Notice notSaving, still retried in the background until the lease ends;
 -- a record newer than this code: temp profile, never written). Autosave every AUTOSAVE_S. Leave: onLeaving, leftAt,
--- final write releasing the lock. BindToClose: every leave in parallel within 25 s.
+-- the plot freed (M6 A1), final write releasing the lock. BindToClose: every leave in parallel within 25 s.
+-- Join (M6 A1): a plot first (waits up to Config.Data.PLOT_WAIT_S while every plot is owned, else a kick), then the load.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -40,6 +41,7 @@ local Schema = require(script.Parent.Schema)
 local Migrations = require(script.Parent.Migrations)
 local Store = require(script.Parent.Store)
 local Purchases = require(script.Parent.Purchases)
+local Skin = require(Shared.Skin) -- the kick line for a full server (A1)
 
 export type Spot = { uid: string, creatureId: string, level: number, stamp: number }
 export type Boss = { uid: string, creatureId: string, level: number, spot: number, padCash: number, padStamp: number, bought: { source: string, buyer: number }? }
@@ -804,15 +806,34 @@ end
 
 -- The leave path: counted in flight from its first line (the shutdown wait sees it even while it waits behind a
 -- running save), decremented on every return. Returns the final write's status.
-local function leave(player: any, reason: string): string
+-- M6-SAVE-FIX (audit A1): `onRelease` (the player is really going: PlayerRemoving, a stand-in's removal) frees the
+-- plot. It runs ONCE, after the onLeaving hooks and BEFORE the final write, so a joiner never waits on a DataStore
+-- write for a plot. No onLeaving hook reads the plot (Analytics sessionEnd, Boosts.leaveSettle -> Income.settleAt,
+-- Carry.lose: profile only; checked 2026-11-29), and the plot is not part of the saved record. A leaver still loading
+-- has no profile, so no system has acted on its plot (join fns never run once leaving): it frees the plot at once.
+-- The Leave test hook passes no onRelease (its Rejoin keeps the plot).
+local function leave(player: any, reason: string, onRelease: (() -> ())?): string
 	inflight += 1
 	local status = "none"
+	local released = false
+	local function releaseNow()
+		if released or not onRelease then
+			return
+		end
+		released = true
+		local okR, errR = pcall(onRelease)
+		if not okR then
+			warn("[HFB] Session leave: plot release errored: " .. tostring(errR))
+		end
+	end
 	local ok, err = pcall(function()
 		local S = sessions[player]
 		if not S then
+			releaseNow()
 			return
 		end
 		if S.leaving then
+			releaseNow() -- the other leave (shutdown) may be inside its write: the plot is not part of it
 			local t0 = os.clock()
 			while sessions[player] == S and os.clock() - t0 < Config.Data.SHUTDOWN_BUDGET_S do
 				task.wait(0.1)
@@ -823,6 +844,9 @@ local function leave(player: any, reason: string): string
 			return
 		end
 		S.leaving = true
+		if S.state == "loading" then
+			releaseNow()
+		end
 		local t0 = os.clock()
 		while S.state == "loading" and os.clock() - t0 < 30 do
 			task.wait(0.1)
@@ -838,6 +862,7 @@ local function leave(player: any, reason: string): string
 				q.leftAt = math.max(0, workspace:GetServerTimeNow())
 			end, ALL)
 		end
+		releaseNow() -- before the yielding write (A1)
 		if S.saving then
 			local okS, st = save(player, { reason = reason, release = true })
 			status = if okS then "saved" else ("failed:" .. tostring(st))
@@ -848,6 +873,7 @@ local function leave(player: any, reason: string): string
 		sessions[player] = nil
 		profiles[player] = nil
 	end)
+	releaseNow() -- an errored leave still frees the plot
 	inflight -= 1
 	if not ok then
 		warn("[HFB] Session leave errored: " .. tostring(err))
@@ -911,18 +937,20 @@ function Session.standIn(userId: number): any
 	join(fake, true)
 	return fake
 end
-function Session.removeStandIn(fake: any): string
+-- onRelease (Plots.seam.removePlayer's plot release) runs before the final write, as for a real player (A1).
+function Session.removeStandIn(fake: any, onRelease: (() -> ())?): string
 	assert(RunService:IsStudio(), "Session.removeStandIn is Studio only")
-	return leave(fake, "standInLeave")
+	return leave(fake, "standInLeave", onRelease)
 end
 
--- Plot and spawn (M1, unchanged) --------------------------------------------------------------------------------------
+-- Plot and spawn (M1; M6-SAVE-FIX A1: release before the final write, a joiner waits for a plot or is kicked) --------
 
-local function assignPlot(player: Player)
+-- One claim attempt. Never yields (find and set in one step, so two joiners cannot take the same plot).
+-- Returns "ok" | "none" (every plot owned) | "noPlots" (Workspace.Plots missing).
+local function claimPlot(player: any): string
 	local root = workspace:FindFirstChild("Plots")
 	if not root then
-		warn("[HFB] Session: Workspace.Plots missing; no plot for " .. player.Name)
-		return
+		return "noPlots"
 	end
 	local list = {}
 	for _, m in ipairs(root:GetChildren()) do
@@ -940,10 +968,61 @@ local function assignPlot(player: Player)
 		if (m:GetAttribute("OwnerUserId") or 0) == 0 then
 			m:SetAttribute("OwnerUserId", player.UserId)
 			plots[player] = m :: Model
-			return
+			return "ok"
 		end
 	end
-	warn("[HFB] Session: no free plot for " .. player.Name)
+	return "none"
+end
+
+-- Players whose PlayerRemoving ran (weak keys): a joiner still waiting for a plot sees it even before Parent is nil.
+local removed: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+-- A real player who left (a check's fake joiner sets .gone = true).
+local function isGone(player: any): boolean
+	if removed[player] then
+		return true
+	end
+	if typeof(player) == "Instance" then
+		return player.Parent ~= Players
+	end
+	return type(player) == "table" and player.gone == true
+end
+
+-- Claims a plot, waiting for one to free (a leaver frees its plot before its final write) up to PLOT_WAIT_S.
+-- Yields. Returns "ok" | "full" (none freed in time) | "gone" (the joiner left while waiting) | "noPlots".
+local function assignPlot(player: any): string
+	local t0 = os.clock()
+	local waited = false
+	while true do
+		if isGone(player) then
+			return "gone"
+		end
+		local st = claimPlot(player)
+		if st == "ok" then
+			if waited then
+				print(("[HFB] Session: %s got a plot after waiting %.1f s"):format(tostring(player.Name), os.clock() - t0))
+			end
+			return "ok"
+		elseif st == "noPlots" then
+			warn("[HFB] Session: Workspace.Plots missing; no plot for " .. tostring(player.Name))
+			return "noPlots"
+		end
+		if os.clock() - t0 >= Config.Data.PLOT_WAIT_S then
+			warn(("[HFB] Session: no free plot for %s after %.0f s"):format(tostring(player.Name), Config.Data.PLOT_WAIT_S))
+			return "full"
+		end
+		waited = true
+		task.wait(Config.Data.PLOT_POLL_S)
+	end
+end
+
+-- Frees the player's plot (idempotent): OwnerUserId back to 0 if it is still theirs.
+local function releasePlot(player: any)
+	local plot = plots[player]
+	if plot and plot:GetAttribute("OwnerUserId") == player.UserId then
+		plot:SetAttribute("OwnerUserId", 0)
+	end
+	plots[player] = nil
 end
 
 local function toSpawn(player: Player, character: Model)
@@ -968,14 +1047,28 @@ local function toSpawn(player: Player, character: Model)
 	end)
 end
 
+local joining: { [any]: boolean } = {}
+
 local function onPlayerAdded(player: Player)
-	if sessions[player] or plots[player] then
+	if sessions[player] or plots[player] or joining[player] then
 		return
 	end
-	assignPlot(player)
+	joining[player] = true
 	charConns[player] = player.CharacterAdded:Connect(function(c)
 		toSpawn(player, c)
 	end)
+	local st = assignPlot(player) -- yields only while every plot is owned
+	joining[player] = nil
+	if st == "gone" or removed[player] then
+		releasePlot(player) -- (a no-op unless the claim and the leave crossed)
+		return -- PlayerRemoving already ran (nothing loaded, nothing to save)
+	end
+	if st == "full" then
+		-- No plot within PLOT_WAIT_S: a clear line and a rejoin beat a session where every action is refused.
+		local line = Skin.get("Names.ui.reasons.serverFull")
+		player:Kick(if type(line) == "string" then line else nil)
+		return
+	end
 	if player.Character then
 		toSpawn(player, player.Character)
 	end
@@ -983,12 +1076,12 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
-	leave(player, "leave")
-	local plot = plots[player]
-	if plot and plot:GetAttribute("OwnerUserId") == player.UserId then
-		plot:SetAttribute("OwnerUserId", 0)
-	end
-	plots[player] = nil
+	removed[player] = true
+	joining[player] = nil
+	leave(player, "leave", function()
+		releasePlot(player)
+	end)
+	releasePlot(player) -- idempotent (a leave that had no session)
 	local c = charConns[player]
 	if c then
 		c:Disconnect()
@@ -1159,6 +1252,12 @@ if RunService:IsStudio() then
 	end
 	T.session = function(p)
 		return sessions[p]
+	end
+	-- M6-SAVE-FIX (A1): the plot seam for checks/SaveFix.lua (fake joiners are tables { UserId, Name, gone? }).
+	T.assignPlot = assignPlot
+	T.releasePlot = releasePlot
+	T.plotOf = function(p)
+		return plots[p]
 	end
 	Session._test = T
 end

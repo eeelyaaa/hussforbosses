@@ -196,6 +196,15 @@ local function fit(maxW: number, tall: boolean, hiLimit: number?): (number, numb
 	end
 	local lo = left + 8
 	local hi = math.min(rootW - 8, hiLimit or math.huge)
+	if tall and not Hud.fightShowing() then
+		-- M6 UI-1: the right column of slots (TilesR) and the Sell slot beside it (TilesS) are a keep-out on the right as well
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do
+			local r = root:FindFirstChild(nm)
+			if r and r:IsA("GuiObject") and r.Visible and r.AbsoluteSize.X > 0 then
+				hi = math.min(hi, (r.AbsolutePosition.X - root.AbsolutePosition.X) / s - 8)
+			end
+		end
+	end
 	local w = math.clamp(math.min(maxW, hi - lo), math.min(BIG_MIN_W, maxW), maxW)
 	local c = rootW / 2
 	local x0 = c - w / 2

@@ -281,10 +281,11 @@ local ok, err = pcall(function()
 		local b3 = Shop.buy(p, { key = "product_cash_small", quoteKey = string.rep("x", 41) })
 		local b4 = Shop.buy(p, { key = "product_cash_small", quoteKey = 12 })
 		C("44 malformed Buy (unknown key, number key, long or number quoteKey): 'bad', nothing opened", b1 == "bad" and b2 == "bad" and b3 == "bad" and b4 == "bad" and #opened == nOpen)
-		C("45 the 14 live shop keys all have a Roblox id (Config.Shop.IDS); the 4 new pet passes are id 0 until the manager creates them (Q12)", (function()
+		-- M6-G1 (changed row, K22 / verification/m6-dashboard.md): the four new pet passes were created on the dashboard and their ids are in
+		-- Config.Shop, so every shop key has a Roblox id now (14 + the 4 new pet passes = 18)
+		C("45 all 18 live shop keys have a Roblox id (Config.Shop.IDS), the 4 new pet passes included (M6 K22)", (function()
 			for _, k in ipairs(Ids.SHOP_KEYS) do
-				local isNewPet = table.find(Ids.PET_PASSES_NEW, k) ~= nil
-				if isNewPet ~= (Shop.id(k) <= 0) then return false end
+				if Shop.id(k) <= 0 then return false end
 			end
 			return #Ids.SHOP_KEYS == 14 + #Ids.PET_PASSES_NEW
 		end)())

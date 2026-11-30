@@ -34,20 +34,40 @@ local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "St
 	return require(m) end)()
 local WorldLabel = require(SPS.Ui.WorldLabel)
 
--- sources: the gameplay bosses on the pads (not clones, not inside the line)
-local sources = {}
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("Model") and d.Name:match("^Boss_z%d_t%d$") then table.insert(sources, d) end
+-- sources: EVERY modelled creature (M6-REV-1, the manager's "put all the modeled bosses in one place"): the non-stand-in rows of the skin's Models, read at run
+-- time (so batch B and C join by being modelled, no list here), zone then tier, the day-7 special last; each is the gameplay boss on its pad (Boss_<id>, not a
+-- clone and not inside the line).
+local ModelsRows = require(RS.Skins.brickbrawl.Models).creatures
+local ids = {}
+for id, row in pairs(ModelsRows) do
+	if row.standIn == false then table.insert(ids, id) end
 end
-table.sort(sources, function(a, b) return a.Name < b.Name end)
-check("seven bosses found (the six + the Bag Brute z1_t0, M5-B-2)", #sources == 7, #sources .. " found")
+local function orderKey(id)
+	local z, t = id:match("^z(%d+)_t(%d+)$")
+	if z then return tonumber(z) * 10 + tonumber(t) end
+	return 1000 -- the specials, last
+end
+table.sort(ids, function(a, b)
+	local ka, kb = orderKey(a), orderKey(b)
+	if ka ~= kb then return ka < kb end
+	return a < b
+end)
+local sources, missing = {}, {}
+for _, id in ipairs(ids) do
+	local found
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Model") and d.Name == "Boss_" .. id and not d:IsDescendantOf(workspace:FindFirstChild("ReviewLine") or workspace.Terrain) then found = d break end
+	end
+	if found then table.insert(sources, found) else table.insert(missing, id) end
+end
+check("every non-stand-in Models row has its Boss_<id> on a pad (run SetupBosses first)", #missing == 0 and #sources == #ids, #sources .. " of " .. #ids .. (#missing > 0 and ("; missing " .. table.concat(missing, ", ")) or ""))
 
 -- M2-34 streaming: the root is ONE Persistent Model (a Folder cannot carry a streaming mode), so the whole showcase (bosses, dummies, plates,
 -- floor) reaches the client at join and is never streamed out. It is Studio-only and far from spawn, which is exactly what Default would drop. TEAM CALL M2-34-1.
 local root = Instance.new("Model") root.Name = "ReviewLine" root.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-local bossesF, dumF, plateF = Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder")
-bossesF.Name, dumF.Name, plateF.Name = "Bosses", "Dummies", "Plates"
-bossesF.Parent, dumF.Parent, plateF.Parent = root, root, root
+local bossesF, dumF, plateF, standF = Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder")
+bossesF.Name, dumF.Name, plateF.Name, standF.Name = "Bosses", "Dummies", "Plates", "Stands"
+bossesF.Parent, dumF.Parent, plateF.Parent, standF.Parent = root, root, root, root
 
 local function anchorPart(name, cf, size, parent, col)
 	local p = Instance.new("Part") p.Name = name p.Anchored = true p.CFrame = cf p.Size = size
@@ -97,6 +117,14 @@ for _, s in ipairs(slots) do
 	s.m:PivotTo(CFrame.new(cx, FLOOR_TOP, Z0) * FACE)
 	s.m.Parent = bossesF
 	makePlate(s.name, s.title, cx, Z0, math.min(s.w - 1, 16), s.top + 0.25 * s.H + 3)
+	-- the stand in front of the boss: E holds the move that is playing (again and again, until released), F skips to the next move (the driver listens)
+	local _, szS = s.m:GetBoundingBox()
+	local stand = Instance.new("Part") stand.Name = "Stand_" .. s.name stand.Anchored = true stand.CanCollide = false stand.Size = Vector3.new(5, 0.4, 3)
+	stand.Position = Vector3.new(cx, FLOOR_TOP + 0.2, Z0 + szS.Z / 2 + 5) stand.Color = C.arrowYellow StudLook.apply(stand) stand.Parent = standF
+	local hp = Instance.new("ProximityPrompt") hp.Name = "HoldPrompt" hp.ObjectText = s.title hp.ActionText = "Hold / release this move" hp.KeyboardKeyCode = Enum.KeyCode.E
+	hp.HoldDuration = 0 hp.MaxActivationDistance = 12 hp.RequiresLineOfSight = false hp.Parent = stand
+	local np = Instance.new("ProximityPrompt") np.Name = "NextPrompt" np.ObjectText = s.title np.ActionText = "Next move" np.KeyboardKeyCode = Enum.KeyCode.F
+	np.HoldDuration = 0 np.MaxActivationDistance = 12 np.RequiresLineOfSight = false np.UIOffset = Vector2.new(0, 70) np.Parent = stand
 	x += s.w
 end
 x += 10
@@ -164,6 +192,7 @@ local gs = mkScript("Script", "HFB_ReviewLineGuard", "Guard.lua", SSS)
 root.Parent = workspace
 
 -- checks
+print(("BuildReviewLine: the line is at Z %d, floor top Y %d; LineSpawn at (%.1f, %.1f, %.1f); the go pad at (%d, 0, %d) in the hub; command bar: game.Players.LocalPlayer.Character:PivotTo(workspace.ReviewLine.LineSpawn.CFrame + Vector3.new(0, 4, 0))"):format(Z0, FLOOR_TOP, ls.Position.X, ls.Position.Y, ls.Position.Z, GOX, GOZ))
 check("review line root is a Persistent Model (M2-34)", root:IsA("Model") and root.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)
 check("floor clear of the play area", fz1 < 0 and floor.Position.Y > 50)
 local ov = workspace:GetPartBoundsInBox(CFrame.new(GOX, 1.5, GOZ), Vector3.new(6, 2, 6))
@@ -177,4 +206,5 @@ for _, s in ipairs(slots) do
 	local cf, sz = s.m:GetBoundingBox()
 	check(s.name .. " feet on floor", math.abs((cf.Y - sz.Y / 2) - FLOOR_TOP) < 0.1, ("%.3f"):format(cf.Y - sz.Y / 2 - FLOOR_TOP))
 end
+check("a Stand with a hold and a next prompt per boss", #standF:GetChildren() == #slots and standF:FindFirstChildOfClass("Part"):FindFirstChild("HoldPrompt") ~= nil)
 print(("BuildReviewLine: line x %.1f..%.1f, %d bosses, 2 dummies, %d failed"):format(line0, line1, #slots, fails))

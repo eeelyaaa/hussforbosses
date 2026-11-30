@@ -158,6 +158,8 @@ local function hudRects(root)
 	end
 	add("counters", Counters.instance())
 	add("tiles", root:FindFirstChild("Tiles"))
+	add("tilesR", root:FindFirstChild("TilesR")) -- M6 UI-1: the right column and the Sell column beside it
+	add("tilesS", root:FindFirstChild("TilesS"))
 	add("huss", Hud.huss.instance())
 	return out
 end

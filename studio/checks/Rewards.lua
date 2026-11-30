@@ -14,6 +14,11 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   { phase = "d" }  boosts: stack, cap, bad args, x pet, settle at the grant and at the end (SF2), offline ignores
 --                    income2x across a real Leave + Rejoin, saves and reloads (daily, flags, invites, boosts)
 --   { phase = "e" }  fuzz on every Rewards c2s handler, the report budget, the remotes' rates
+--   { phase = "f" }  M6-D7-1, the day-7 special: the claim's ONE write (special + cash + track), once a cycle, days 1..6
+--                    never; B (Income.bestZone) and GD-1's table B = 1..6; settle at the OLD B when B moves (GrantBoss,
+--                    pick-up by Carry, the carry ending); sell value, upgrade cost and Base.State at B; the plot attribute
+--                    BestZone; rebirth keeps it (Rebirth.op on a stand-in table); the REAL-PLAY probe (Day7Probe, a client)
+--                    reads BestZone and the client's income rule
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 local L = {}
@@ -85,9 +90,9 @@ if phase == "a" then
 	L.check(ctx, "quote: day 1 claimable, 7 cards, key, expiry 300 s", q.index == 1 and q.claimable == true and #q.cards == 7 and #q.quoteKey > 0 and near(q.expiresAt - os.time(), Config.Rewards.QUOTE_S, 2), ("index=%s claimable=%s n=%d"):format(s(q.index), tostring(q.claimable), #q.cards))
 	L.check(ctx, "cards at no income: mins 100/250/-/750/-/2000/5000", q.cards[1].cash == 100 and q.cards[2].cash == 250 and q.cards[4].cash == 750 and q.cards[6].cash == 2000 and q.cards[7].cash == 5000)
 	L.check(ctx, "card 3 = power2x 15 min, card 5 = income2x 15 min", q.cards[3].boost == "power2x" and q.cards[3].seconds == 900 and q.cards[5].boost == "income2x" and q.cards[5].seconds == 900)
-	L.check(ctx, "card 7 = Epic of zone 1 when nothing is beaten", q.cards[7].creatureId == "z1_t4" and q.cards[7].kind == "boss")
+	L.check(ctx, "d7 card 7 = the special (kind 'special', Ids.SPECIAL, no tier) + $5,000", q.cards[7].creatureId == Ids.SPECIAL and q.cards[7].kind == "special" and q.cards[7].tier == nil and q.cards[7].cash == 5000, s(q.cards[7].creatureId))
 	local pc = Rewards.cards(nil, 10, 3)
-	L.check(ctx, "pure cards at $10/s, zone 3: 3000 / 6000 / 12000 / 18000 / 18000 + z3_t4", pc[1].cash == 3000 and pc[2].cash == 6000 and pc[4].cash == 12000 and pc[6].cash == 18000 and pc[7].cash == 18000 and pc[7].creatureId == "z3_t4")
+	L.check(ctx, "pure cards at $10/s, zone 3: 3000 / 6000 / 12000 / 18000 / 18000 + the special", pc[1].cash == 3000 and pc[2].cash == 6000 and pc[4].cash == 12000 and pc[6].cash == 18000 and pc[7].cash == 18000 and pc[7].creatureId == Ids.SPECIAL)
 	-- stale and expired
 	local old = q.quoteKey
 	r = T.claimDaily(p, { quoteKey = "not-the-key" })
@@ -126,8 +131,8 @@ if phase == "a" then
 	local crate0 = #prof().crate
 	r = claimNow()
 	local e = prof().crate[#prof().crate]
-	L.check(ctx, "day 7: ok, +5000 and an Epic to the crate", r.ok and r.index == 7 and r.cash == 5000 and #prof().crate == crate0 + 1, r.cash)
-	L.check(ctx, "day 7 boss: z1_t4, level 1, the result's uid, no BOUGHT mark", e and e.creatureId == "z1_t4" and e.level == 1 and e.uid == r.uid and e.bought == nil)
+	L.check(ctx, "d7 day 7: ok, +5000 and the special to the crate", r.ok and r.index == 7 and r.cash == 5000 and #prof().crate == crate0 + 1, r.cash)
+	L.check(ctx, "d7 day 7 grant: Ids.SPECIAL, level 1, the result's uid and creatureId, no BOUGHT mark", e and e.creatureId == Ids.SPECIAL and e.level == 1 and e.uid == r.uid and r.creatureId == Ids.SPECIAL and e.bought == nil)
 	L.check(ctx, "after day 7: next is day 1, weeks 1", prof().daily.nextIndex == 1 and prof().daily.weeks == 1 and prof().daily.lastDay == D0 + 8)
 	L.check(ctx, "analytics: daily_d1 .. daily_d7 cash rows, DailyClaimed, FirstDailyClaimed, Rewards funnel", analyticsHas("economy", "daily_d1", i0) and analyticsHas("economy", "daily_d7", i0) and analyticsHas("custom", "DailyClaimed", i0) and analyticsHas("onboarding", "FirstDailyClaimed", i0) and analyticsHas("funnel", "Rewards", i0))
 	day(D0 + 9)
@@ -136,7 +141,7 @@ if phase == "a" then
 	-- highest zone for day 7
 	Session.addZoneBeaten(p, 3)
 	q = Rewards.quote(p)
-	L.check(ctx, "day 7 card follows the highest zone beaten (3 -> z3_t4)", q.cards[7].creatureId == "z3_t4", q.cards[7].creatureId)
+	L.check(ctx, "d7 day 7 card is the special whatever zone is beaten (3)", q.cards[7].creatureId == Ids.SPECIAL and q.cards[7].kind == "special", q.cards[7].creatureId)
 	-- shown = granted
 	L.hook(ctx, "DailyReset", true)
 	task.wait(0.2)
@@ -502,6 +507,163 @@ if phase == "e" then
 	local k = "Rewards.Claim.R1check"
 	local a, b2, c = Net.rateOk(p, k, 2), Net.rateOk(p, k, 2), Net.rateOk(p, k, 2)
 	L.check(ctx, "rate limiter: the 3rd call in a second dropped", a and b2 and not c)
+	wipe()
+end
+
+-- ------------------------------------------------------------------------------------------------ f: M6-D7-1 the special
+if phase == "f" then
+	local Zones = require(SSS.Systems.Zones)
+	local Base = require(SSS.Systems.Base)
+	local Upgrades = require(SSS.Systems.Upgrades)
+	local Rebirth = require(SSS.Systems.Rebirth)
+	local SP = Ids.SPECIAL
+	local D7 = Config.Rewards.DAY7
+	local INC = Config.Zones.INCOME
+	wipe()
+	-- f1: GD-1 s1.2's table, pure (level 1, B = 1..6): $/s, upgrade to L2, sell at L1 (x SELL_MULT 20)
+	local want = { { 8, 240, 160 }, { 80, 2400, 1600 }, { 680, 20400, 13600 }, { 5800, 174000, 116000 }, { 50000, 1.5e6, 1e6 }, { 400000, 12e6, 8e6 } }
+	local bad = {}
+	for B = 1, 6 do
+		local ps, up = Income.perSecond(SP, 1, nil, B), Upgrades.cost(SP, 1, B)
+		local sell = Config.Base.SELL_MULT * ps
+		if not (near(ps, want[B][1], 1e-6) and near(up, want[B][2], 0.5) and near(sell, want[B][3], 1e-6)) then table.insert(bad, ("B%d %s/%s/%s"):format(B, s(ps), s(up), s(sell))) end
+	end
+	L.check(ctx, "d7 f1 GD-1 table: B 1..6 -> $8/80/680/5,800/50K/400K a s, upgrade $240 .. $12M, sell $160 .. $8M", #bad == 0, table.concat(bad, "; "))
+	L.check(ctx, "d7 f2 bestZone given: every other id ignores it (z2_t3 at B 6 = its own row); no B = 1 (= Zones row $8)", Income.perSecond("z2_t3", 1, nil, 6) == INC.z2_t3 and Income.perSecond(SP, 1) == INC.z1_t4 and INC[SP] == 8 and D7.INCOME_TIER == 4 and D7.INCOME_MULT == 1)
+	local bz1 = Income.bestZone({ bosses = { { uid = "a", creatureId = SP }, { uid = "b", creatureId = "z1_t0" } } })
+	local bz4 = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" }, { uid = "b", creatureId = "z2_t6" }, { uid = "c", creatureId = SP } } })
+	local bzC = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" }, { uid = "b", creatureId = "z2_t6" } }, carry = { uid = "a", origin = "spot" } })
+	local bzF = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" } }, carry = { uid = "a", origin = "fight" } })
+	L.check(ctx, "d7 f3 bestZone: specials and the starter count 1, the highest other zone wins, the boss carried off its spot does not count, nil -> 1", bz1 == 1 and bz4 == 4 and bzC == 2 and bzF == 4 and Income.bestZone(nil) == 1, ("%d %d %d %d"):format(bz1, bz4, bzC, bzF))
+
+	-- f4: on a plot. The special on spot 1 alone: B = 1, Base.State says $8 x mult and a $240 upgrade, the plot says BestZone 1
+	local plot = Session.plot(p)
+	grant(SP .. ",to=1")
+	local function sp() for _, b in ipairs(prof().bosses) do if b.creatureId == SP then return b end end return nil end
+	local m = Income.mult(p, prof())
+	local spot1 = Base.payload(plot).spots[1]
+	L.check(ctx, "d7 f4 the special alone on spot 1: B 1, Base.State income $8 x mult, next cost $240, BestZone 1", Income.bestZone(prof()) == 1 and spot1 and spot1.creatureId == SP
+		and near(spot1.income, 8 * m, 1e-6) and spot1.nextCost == 240 and plot:GetAttribute("BestZone") == 1, ("inc=%s cost=%s bz=%s"):format(s(spot1 and spot1.income), s(spot1 and spot1.nextCost), s(plot:GetAttribute("BestZone"))))
+	-- f5: settle at the OLD B: 100 s on the pad at B = 1, then a zone-6 boss is placed (GrantBoss: Base pre-settles, Income's listener backs it)
+	local now = Zones.now()
+	setRw(function(x) for _, b in ipairs(x.bosses) do if b.creatureId == SP then b.padCash = 0; b.padStamp = now - 100 end end end)
+	task.wait(0.1)
+	grant("z6_t1,to=2")
+	local b5 = sp()
+	L.check(ctx, "d7 f5 a zone-6 boss placed: the special's 100 s so far paid at B 1 ($8/s), not B 6", b5 and b5.padCash >= 99 * 8 * m and b5.padCash <= 102 * 8 * m and b5.padStamp >= now - 1,
+		("pad=%s want~%s"):format(s(b5 and b5.padCash), s(100 * 8 * m)))
+	m = Income.mult(p, prof())
+	local spot1b = Base.payload(plot).spots[1]
+	L.check(ctx, "d7 f6 now B 6: BestZone 6, rate $400K x mult, Base.State next cost $12M, sell value 20 x $400K x mult", Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6
+		and near(Income.rate(prof(), sp(), m), INC.z6_t4 * m, 1e-6) and spot1b and spot1b.nextCost == Config.Upgrades.COST(INC.z6_t4, 1)
+		and near(Base.sellValue(p, prof(), SP, 1, nil), 20 * INC.z6_t4 * m, 1e-6), ("bz=%s cost=%s"):format(s(plot:GetAttribute("BestZone")), s(spot1b and spot1b.nextCost)))
+	L.check(ctx, "d7 f7 Upgrades.cost reads B: the special at B 6 = 30 x $400K; a plain boss unchanged", Upgrades.cost(SP, 1, Income.bestZone(prof())) == Config.Upgrades.COST(INC.z6_t4, 1) and Upgrades.cost("z6_t1", 1, 1) == Config.Upgrades.COST(INC.z6_t1, 1))
+	-- f8: the zone-6 boss picked up (Carry.begin as Base does, no Base mutate first): the listener settles at the old B 6
+	local z6 = nil
+	for _, b in ipairs(prof().bosses) do if b.creatureId == "z6_t1" then z6 = b end end
+	now = Zones.now()
+	setRw(function(x) for _, b in ipairs(x.bosses) do if b.creatureId == SP then b.padCash = 0; b.padStamp = now - 50 end end end)
+	task.wait(0.1)
+	local began = z6 ~= nil and Carry.begin(p, z6.creatureId, { origin = "spot", uid = z6.uid, level = z6.level, spot = z6.spot }) ~= nil
+	task.wait(0.2)
+	local b8 = sp()
+	L.check(ctx, "d7 f8 the zone-6 boss carried off its spot: 50 s paid at the old B 6, then B 1 (BestZone 1)", began and b8 and b8.padCash >= 49 * INC.z6_t4 * m and b8.padCash <= 52 * INC.z6_t4 * m
+		and Income.bestZone(prof()) == 1 and plot:GetAttribute("BestZone") == 1, ("began=%s pad=%s bz=%s"):format(tostring(began), s(b8 and b8.padCash), s(plot:GetAttribute("BestZone"))))
+	now = Zones.now()
+	setRw(function(x) for _, b in ipairs(x.bosses) do if b.creatureId == SP then b.padCash = 0; b.padStamp = now - 30 end end end)
+	task.wait(0.1)
+	clearCarry()
+	task.wait(0.2)
+	local b9 = sp()
+	L.check(ctx, "d7 f9 the carry ends (back on its spot): the 30 s carried paid at B 1, then B 6 again", b9 and b9.padCash >= 29 * 8 * m and b9.padCash <= 32 * 8 * m and Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6,
+		("pad=%s bz=%s"):format(s(b9 and b9.padCash), s(plot:GetAttribute("BestZone"))))
+	L.check(ctx, "d7 f10 Income.stats.bestZone logged the moves 1->6, 6->1, 1->6", (function()
+		local st, seen = Income.stats.bestZone, {}
+		for i = math.max(1, #st - 5), #st do local e = st[i]; if e.userId == p.UserId then table.insert(seen, e.from .. ">" .. e.to) end end
+		local j = table.concat(seen, ",")
+		return string.find(j, "1>6,6>1,1>6", 1, true) ~= nil
+	end)())
+	-- f11: Base.precious: the special always needs the strong confirm
+	L.check(ctx, "d7 f11 Base.precious: the special is precious", Base.precious(prof(), sp()) == true)
+
+	-- f12: the REAL-PLAY probe (studio/checks/Day7Probe.client.lua as StarterPlayerScripts.HFB_Day7Probe): the client reads its
+	-- plot's BestZone (6) and its own income rule for the special (Controllers/Base.baseIncome) = $400K, and for B = 3 = $680
+	grant("z3_t2,to=3")
+	local ri = #ctx.reports
+	workspace:SetAttribute("Day7Probe", "read")
+	local got = L.waitFor(function() return #L.reportsSince(ctx, ri, "day7") > 0 end, 3)
+	workspace:SetAttribute("Day7Probe", nil)
+	local rep = got and L.reportsSince(ctx, ri, "day7")[1].data or nil
+	L.check(ctx, "d7 f12 REAL PLAY: the client sees BestZone 6 on its plot and prices the special at $400K/s base (Controllers/Base), $8 at B 1, z2_t3 its row",
+		rep ~= nil and rep.bz == 6 and rep.base == INC.z6_t4 and rep.base1 == 8 and rep.plain == INC.z2_t3, rep and L.s(rep) or "no 'day7' report: install Day7Probe.client.lua as StarterPlayerScripts.HFB_Day7Probe")
+
+	-- f13: the claim, in ONE write (the special into the crate, the cash and the track in the same mutate), once a cycle
+	clearCarry()
+	setTut(true)
+	local D0 = 30000
+	day(D0)
+	setRw(function(x) x.daily = { lastDay = D0 - 1, nextIndex = 7, weeks = 2 } end)
+	local q7 = Rewards.quote(p)
+	local realMutate = Session.mutate
+	local writes = {}
+	Session.mutate = function(pl, fn, tok)
+		return realMutate(pl, function(x)
+			local c0, cash0, ld0 = #x.crate, x.cash, x.daily.lastDay
+			fn(x)
+			if #x.crate ~= c0 or x.daily.lastDay ~= ld0 then
+				local last = x.crate[#x.crate]
+				table.insert(writes, { crate = #x.crate - c0, cash = x.cash - cash0, day = x.daily.lastDay ~= ld0, id = last and last.creatureId })
+			end
+		end, tok)
+	end
+	local cash0, crate0 = prof().cash, #prof().crate
+	local okC, r7 = pcall(T.claimDaily, p, { quoteKey = q7.quoteKey })
+	Session.mutate = realMutate
+	r7 = if okC then r7 else { ok = false, reason = tostring(r7) }
+	local w = writes[1]
+	L.check(ctx, "d7 f13 the day-7 claim is ONE write: +1 special in the crate, +the quoted cash, the track moved, all in the same mutate", #writes == 1 and w.crate == 1 and w.id == SP and w.day == true and w.cash == q7.cards[7].cash and r7.ok,
+		L.s(writes))
+	local e7 = prof().crate[#prof().crate]
+	L.check(ctx, "d7 f14 Rewards.Result: creatureId = Ids.SPECIAL, uid = the crate entry's, cash; the crate entry level 1, no BOUGHT mark", r7.ok and r7.creatureId == SP and e7 and e7.uid == r7.uid and e7.creatureId == SP and e7.level == 1 and e7.bought == nil
+		and r7.cash == q7.cards[7].cash and prof().cash - cash0 == r7.cash and #prof().crate == crate0 + 1, L.s(r7))
+	L.check(ctx, "d7 f15 after it: the cycle restarts (next day 1, weeks 3)", prof().daily.nextIndex == 1 and prof().daily.weeks == 3 and prof().daily.lastDay == D0)
+	local again = claimNow()
+	L.check(ctx, "d7 f16 a second claim the same day: 'claimed', no second special", again.ok == false and again.reason == "claimed" and #prof().crate == crate0 + 1, again.reason)
+	-- the special's card through the handler can only grant Ids.SPECIAL (a quote edited in memory to another id is refused)
+	day(D0 + 1)
+	setRw(function(x) x.daily = { lastDay = D0, nextIndex = 7, weeks = 3 } end)
+	local qx = Rewards.quote(p)
+	qx.cards[7].creatureId = "z6_t6"
+	local rx = T.claimDaily(p, { quoteKey = qx.quoteKey })
+	L.check(ctx, "d7 f17 a special card naming another id is refused 'stale' (nothing granted)", rx.ok == false and rx.reason == "stale" and #prof().crate == crate0 + 1 and prof().daily.lastDay == D0, rx.reason)
+	local days16 = true
+	for i = 1, 6 do if Rewards.cards(prof(), 1e6, 6)[i].creatureId ~= nil then days16 = false end end
+	L.check(ctx, "d7 f18 days 1..6 never give a creature (the special is day 7 only)", days16)
+
+	-- f19: rebirth keeps the special (pure Rebirth.op on a stand-in table; never the live profile)
+	local uid = p.UserId
+	local function unl() local t = table.create(Config.Base.MAX_SPOTS, false); for i = 1, Config.Base.SPOTS_AT_START do t[i] = true end; return t end
+	local function standIn()
+		return { power = 1e6, cash = 50, boughtCash = 0, strengthLevel = 5, speedLevel = 5, rebirths = 0,
+			bosses = { { uid = "r-1", creatureId = "z6_t6", level = 9, spot = 1, padCash = 5, padStamp = 1 },
+				{ uid = "r-2", creatureId = "z2_t1", level = 2, spot = 2, padCash = 5, padStamp = 1, bought = { source = "pack", buyer = uid } },
+				{ uid = "r-3", creatureId = SP, level = 4, spot = 3, padCash = 99, padStamp = 1 } },
+			crate = { { uid = "r-4", creatureId = SP, level = 1 } } }
+	end
+	local t1 = standIn()
+	local pl1, cr1 = Rebirth.op(t1, uid, 500, unl)
+	local by = {}
+	for _, b in ipairs(t1.bosses) do by[b.uid] = b end
+	L.check(ctx, "d7 f19 rebirth keeps both specials like bought bosses: re-placed lowest spot first at their levels, pads 0 from now; the unbought z6 goes",
+		pl1 == 3 and cr1 == 0 and by["r-1"] == nil and by["r-2"] and by["r-2"].spot == 1 and by["r-3"] and by["r-3"].spot == 2 and by["r-3"].level == 4 and by["r-3"].padCash == 0 and by["r-3"].padStamp == 500
+			and by["r-3"].bought == nil and by["r-4"] and by["r-4"].spot == 3 and by["r-4"].level == 1 and #t1.crate == 0, L.s(t1.bosses))
+	L.check(ctx, "d7 f20 after the rebirth its B follows the kept bosses (z2 bought -> B 2: $80/s)", Income.bestZone(t1) == 2 and Income.perSecond(SP, 1, nil, Income.bestZone(t1)) == 80)
+	D7.KEEP_ON_REBIRTH = false
+	local t2 = standIn()
+	local okR, pl2 = pcall(Rebirth.op, t2, uid, 500, unl)
+	D7.KEEP_ON_REBIRTH = true
+	L.check(ctx, "d7 f21 KEEP_ON_REBIRTH false: only the bought boss is kept (the switch works)", okR and pl2 == 1 and #t2.crate == 0 and t2.bosses[1].uid == "r-2")
+	L.check(ctx, "d7 f22 Rebirth.keeps: a special yes, a plain boss no, an own bought boss yes", Rebirth.keeps({ creatureId = SP }, uid) and not Rebirth.keeps({ creatureId = "z3_t3" }, uid) and Rebirth.keeps({ creatureId = "z3_t3", bought = { buyer = uid } }, uid))
 	wipe()
 end
 

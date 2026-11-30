@@ -74,25 +74,23 @@ local function build(body: Frame)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	-- M5-B-2: the Starter (z1_t0, tier 0) has no tier colour or word: its rarity token and word (Skin rarity.starter)
 	local starter = tier == 0
-	local tierColor = if starter then C.rarity.starter else C.tier[tier or 1]
+	local tierColor = Kit.rarityStyle(info.creatureId, tier) -- M6 UI-1: by Ids.rarityOf (starter grey, special champion teal, the six tiers)
 	local leftW = 200
 	-- picture slot (the render comes with the art pass; a tier-coloured plate with the tier word until then)
 	local pic = Kit.Plate(body, { name = "Picture", fill = tierColor, size = UDim2.fromOffset(leftW, 2 * th + 96), quiet = true })
 	pic.ZIndex = 3
 	-- the creature's rarity (its tier, M3 feedback design 1.4) as the kit's rarity tag
-	local chip
-	if starter then
-		chip = Kit.Chip(pic, { name = "TierWord", fill = C.rarity.starter, text = string.upper(N.rarity.starter), textColor = C.ink, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
-	else
-		chip = Kit.RarityTag(pic, { name = "TierWord", tier = tier or 1, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
-	end
+	local chip = Kit.RarityTag(pic, { name = "TierWord", creatureId = info.creatureId, tier = tier, position = UDim2.new(0.5, 0, 1, -8), anchor = Vector2.new(0.5, 1) })
 	chip.ZIndex = 4
-	-- M5-B-2: the creature's uploaded portrait (Skin.Icons portraitZ<zone>T<tier>, the Bag Brute's is portraitZ1T0) fills the plate above the rarity chip; no id = the plain plate
-	local portraitId = Skin.Icons["portraitZ" .. tostring(zone or 1) .. "T" .. tostring(tier or 1)]
-	if portraitId and portraitId ~= 0 then
-		local px = 2 * th + 96 - U.tierChipH - 24
-		local pic2 = Kit.Icon(pic, "portraitZ" .. tostring(zone or 1) .. "T" .. tostring(tier or 1), { name = "Portrait", size = px, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0) })
-		pic2.ZIndex = 4
+	-- M6 UI-1: the picture is never an empty frame: Kit.Portrait draws the uploaded portrait (Ids.portraitKey: the special has its own key), or a
+	-- rarity silhouette while there is none
+	local px = 2 * th + 96 - U.tierChipH - 24
+	local pic2 = Kit.Portrait(pic, Ids.portraitKey(info.creatureId), { name = "Portrait", size = px, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0), fill = tierColor })
+	pic2.ZIndex = 4
+	for _, d in ipairs(pic2:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 4
+		end
 	end
 	for _, d in ipairs(chip:GetDescendants()) do
 		if d:IsA("GuiObject") then
@@ -107,7 +105,17 @@ local function build(body: Frame)
 	right.Size = UDim2.new(1, -rx, 1, 0)
 	right.ZIndex = 3
 	right.Parent = body
-	local zoneLine = Kit.Text(right, { name = "Zone", text = string.upper(Hud.fill(N.ui.boss.zone, { n = zone or "", name = N.zones[zone or 1] or "" })), size = TY.small, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, 0, 0, 22) })
+	local zoneText = string.upper(Hud.fill(N.ui.boss.zone, { n = zone or "", name = N.zones[zone or 1] or "" }))
+	if Ids.isSpecial(info.creatureId) then
+		-- M6-G1 (the grows reader, D7-1 / UI-1): the special has no zone of its own; its line says what it earns like (the own plot's BestZone)
+		local okB, BaseCtl = pcall(require, script.Parent.Parent.Controllers.Base)
+		local bz = if okB and type(BaseCtl) == "table" and BaseCtl.bestZoneOf then BaseCtl.bestZoneOf(BaseCtl.ownPlotId()) else 1
+		local d7 = N.m6 and N.m6.day7
+		if d7 and d7.growsShort then
+			zoneText = string.upper(Hud.fill(d7.growsShort, { zone = bz }))
+		end
+	end
+	local zoneLine = Kit.Text(right, { name = "Zone", text = zoneText, size = TY.small, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, 0, 0, 22) })
 	zoneLine.ZIndex = 4
 	local lvl = Kit.Text(right, { name = "Level", text = Hud.fill(N.ui.boss.level, { n = info.level }), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(0, 24), sizeU = UDim2.new(0, 110, 0, 24) })
 	lvl.ZIndex = 4
@@ -177,6 +185,69 @@ local function build(body: Frame)
 		send("Base", "PickUp", { spotIndex = info.spot })
 		modal.close()
 	end)
+	-- M6 N12 (the manager: "is there no way to sell a boss?"): SELL $X beside PICK UP, on every input (it is a Kit button: click, tap,
+	-- gamepad select). It opens the shared confirm (Confirm.sellPlaced); a bought boss or a Titan gets the stronger, two-press confirm.
+	-- The value shown is the confirm's estimate (20 x the income now); the server computes the real one. Hidden while the tutorial
+	-- runs (its T10 / T11 need this boss; the server refuses it then too).
+	local tutorialOn = false
+	pcall(function()
+		local T = require(script.Parent.Parent.Controllers.Tutorial)
+		tutorialOn = type(T.active) == "function" and T.active() == true
+	end)
+	if not tutorialOn then
+		local okC, Confirm = pcall(require, script.Parent.Confirm)
+		local amount = if okC then Confirm.estimate(info.income) else info.income * 20
+		local sellText = Hud.fill(N.ui.boss.sell or N.ui.confirm.sell, { amount = Counters.short(amount) })
+		local sx = 170 + 12
+		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + 12) })
+		sell.root.ZIndex = 3
+		-- the game designer's confirm rule (requirements/m6-design.md section 4): an ordinary boss = two taps (SELL turns into
+		-- "SELL FOR $X?" for Config.Base.SELL_CONFIRM_S); a precious one (info.precious: bought, Titan, the special, level 5+, the
+		-- top earner, the last boss) = the confirm card with hold-to-sell, which alone sends sure = true
+		local armedAt = nil
+		local askText = Hud.fill(N.ui.boss.sellAsk or sellText, { amount = Counters.short(amount) })
+		sell.onActivated(function()
+			if not okC then
+				return
+			end
+			local spot = info.spot
+			if info.precious then
+				local d = { creatureId = info.creatureId, level = info.level, amount = amount, bought = info.bought or false, titan = info.variant == "titan", precious = true, income = info.income, spotIndex = spot }
+				modal.close()
+				task.defer(function()
+					Confirm.sellPlaced(d)
+				end)
+				return
+			end
+			local now = os.clock()
+			if armedAt and now - armedAt <= (Config.Base.SELL_CONFIRM_S or 3) then
+				armedAt = nil
+				send("Base", "Sell", { spotIndex = spot })
+				modal.close()
+				return
+			end
+			armedAt = now
+			sell.setText(askText)
+			pcall(function()
+				sell.restyle(C.alarmOrange, C.white)
+			end)
+			sell.root:SetAttribute("Armed", true)
+			local mine = now
+			task.delay(Config.Base.SELL_CONFIRM_S or 3, function()
+				if armedAt == mine and sell.root.Parent then
+					armedAt = nil
+					sell.setText(sellText)
+					pcall(function()
+						sell.restyle(C.white, C.ink)
+					end)
+					sell.root:SetAttribute("Armed", false)
+				end
+			end)
+		end)
+		BossPanel._sellButton = sell
+	else
+		BossPanel._sellButton = nil
+	end
 	-- A-2 3.6: the card slams in as the panel opens (once); after an upgrade the buy moment runs on it: the coins drain from the cash plate to the button,
 	-- a burst in the tier colour and white at the picture (which slams), the new level's cell pops, NOW -> NEXT swaps
 	if BossPanel._slam then

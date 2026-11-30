@@ -29,6 +29,7 @@ Zones.POWER = {
 	z5_t1 = 250000, z5_t2 = 400000, z5_t3 = 650000, z5_t4 = 1000000, z5_t5 = 1500000, z5_t6 = 2250000,
 	z6_t1 = 2500000, z6_t2 = 4000000, z6_t3 = 6500000, z6_t4 = 10000000, z6_t5 = 15000000, z6_t6 = 22500000,
 	z1_t0 = 10, -- M5 (D 3): the punching-bag boss, rarity Starter (health 100); never rolled
+	sp_champ = 100, -- M6-CT-1: the day-7 special (= z1_t4; never fought, display only; see INCOME below)
 }
 
 -- Base income, cash per second at boss level 1.
@@ -43,6 +44,11 @@ Zones.INCOME = {
 	z5_t1 = 6300, z5_t2 = 12500, z5_t3 = 25000, z5_t4 = 50000, z5_t5 = 125000, z5_t6 = 375000,
 	z6_t1 = 50000, z6_t2 = 100000, z6_t3 = 200000, z6_t4 = 400000, z6_t5 = 1000000, z6_t6 = 3000000,
 	z1_t0 = 0.5, -- M5 (D 3): half a Chomp Frog; first upgrade COST(0.5, 1) = $15
+	-- M6-CT-1 (audit A4; m6-contract.md section 2): the day-7 special has a row in INCOME and POWER, so every reader keyed by creature
+	-- id (Carry's POWER test, BoughtMark, Base, Upgrades, the client panels) answers for it. Both are the zone-1 Epic's (z1_t4): the
+	-- FLOOR it earns when its owner has no other boss placed (B = 1). M6-D7-1 makes its income live (B = the owner's best placed
+	-- zone: Income.perSecond's bestZone argument). Its POWER is display only (it is never fought).
+	sp_champ = 8,
 }
 
 -- Zones.Clock is re-sent every 30 s (contract C).

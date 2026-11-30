@@ -1,8 +1,8 @@
 --!strict
--- Data/Schema: the saved record, version 4 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
+-- Data/Schema: the saved record, version 5 (m2-contract.md section D; v1 -> v2 in Data/Migrations, M3-F8; v2 -> v3,
 -- M3-FC-2: `upgrades`, `petsShown`, the boss entry's optional `variant`, m3-feedback-contract.md section 0; v3 -> v4,
--- M5-C-1: daily, boosts, group, referral, invites, tutorial, zonesSeen, m5-contract.md section 0). Pure: no
--- services, no yields.
+-- M5-C-1: daily, boosts, group, referral, invites, tutorial, zonesSeen, m5-contract.md section 0; v4 -> v5, M6-CT-1: no new key,
+-- the bump marks records that may hold the day-7 special Ids.SPECIAL, m6-contract.md section 0). Pure: no services, no yields.
 -- v3 ids and caps are read at call time from Ids.UPGRADE_TRACKS_NEW, Config.Training.TRACKS[k].max, Ids.PETS,
 -- Config.Pets.FOLLOW_MAX and Ids.VARIANTS (M3-FC-1); no number is copied here.
 -- The runtime profile is the record minus `lock`, plus two runtime-only keys the M1 systems use (`carry`, `spots`),
@@ -17,11 +17,11 @@ local Ids = require(Shared.Ids)
 
 local Schema = {}
 
-Schema.VERSION = 4
+Schema.VERSION = 5 -- M6-CT-1 (audit A4): v5 records may hold Ids.SPECIAL; a v4 server answers 'newer' for them, never 'invalid'
 
 -- Every saved key and its default (deep-copied per profile; never share a nested default).
 Schema.DEFAULTS = {
-	version = 4,
+	version = 5,
 	power = 0,
 	cash = 0,
 	boughtCash = 0,

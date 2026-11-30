@@ -13,6 +13,11 @@ local ShopIds = {
 	pass_fast_carry = 2099688287,
 	pass_extra_spots = 2098776390,
 	pass_starter_pack = 2099874270,
+	-- the four new pet passes (M6 dashboard, 2026-11-29; team/verification/m6-dashboard.md)
+	pass_pet_brawler = 2100302392,
+	pass_pet_guard = 2100320261,
+	pass_pet_focus = 2099132306,
+	pass_pet_vault = 2098658341,
 	-- developer products
 	product_cash_small = 3736423996,
 	product_cash_medium = 3736424184,

@@ -47,6 +47,10 @@ local upgradesSeen = false
 local sentFor = 0 -- the last step an Advance went out for (one per step)
 local previewing = false
 local lastLine = ""
+-- M6 N3 (the manager's M5 playtest: on the pad, off, back on, and the Huss button was not spotlit again): the sub last DRAWN, kept
+-- here. It used to live on the State table (s._lastSub), and every State is a new table, so a State with no sub (back on the pad)
+-- compared nil with "" and was never drawn: the walk-to-bag line and hole stayed.
+local drawnSub: string? = nil
 local rewardShownFor = false
 local claimPending = false -- a CLAIM press waits for its Tutorial.Result
 local acc = 0
@@ -592,6 +596,7 @@ local function refresh(force: boolean?)
 				goalPending = true -- the tutorial ended (done or skipped) after showing: the next aim comes as one toast
 			end
 			shownStep = 0
+			drawnSub = nil
 			Ui.hide()
 			Ui.closeReward()
 			clearWorld()
@@ -614,9 +619,8 @@ local function refresh(force: boolean?)
 	end
 	local stageMoved = pollStage(s, n)
 	local line = s.sub or ""
-	if changed or stageMoved or force or s._dirty or line ~= (s._lastSub or "") then
-		s._dirty = false
-		s._lastSub = line
+	if changed or stageMoved or force or line ~= (drawnSub or "") then
+		drawnSub = line
 		if n == 14 then
 			if not rewardShownFor then
 				rewardShownFor = true
@@ -648,6 +652,64 @@ local function refresh(force: boolean?)
 	end
 end
 
+-- M6 N8 (the manager's M5 playtest: after the tutorial "it got cut off there and didn't let me go farther"). Measured in a real play
+-- session (TutorialLive walk + post): after CLAIM nothing was open and nothing ate input, but the guide arrow was GONE (no aim: the
+-- legacy funnel is off and only the tutorial and events aim it) and the only direction was a 2.6 s toast. The goal guide: from the end
+-- of the tutorial until the player starts a fight with the next goal's boss (Config.Funnel.ARROW.FIRST_BOSS, the Chomp Frog), the
+-- arrow (owner "goal", Config.Funnel.ARROW.RANK.goal, under events and the tutorial) points at the bag while the Power is short of
+-- that boss's, then at the zone 1 anchor roamer that carries it.
+local goalGuide = false
+local goalAimed: string? = nil
+local function goalTarget(): (string?, (() -> Vector3?)?)
+	local cfg = Config
+	local id = cfg.Funnel.ARROW.FIRST_BOSS
+	local need = cfg.Zones.POWER[id] or 0
+	if power < need then
+		return "bag", function()
+			local pad = GETTERS.bagPad and GETTERS.bagPad()
+			return worldPos(pad)
+		end
+	end
+	return "boss", function()
+		local okB, BV = pcall(require, script.Parent.BossVisuals)
+		if not okB or type(BV.roamIds) ~= "function" then
+			return nil
+		end
+		local best, bd = nil, math.huge
+		local me = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		for _, rid in ipairs(BV.roamIds()) do
+			local st = BV.roamState(rid)
+			if st and st.creatureId == id and not st.beaten and st.wanted then
+				local d = if me then (st.wanted - (me :: BasePart).Position).Magnitude else 0
+				if d < bd then
+					best, bd = st.wanted, d
+				end
+			end
+		end
+		return best
+	end
+end
+local function goalTick()
+	if not goalGuide or not Arrow then
+		return
+	end
+	local name, pos = goalTarget()
+	if pos and name ~= goalAimed then
+		goalAimed = name
+		Arrow.aim({ owner = "goal", name = name, lift = name, column = true, pos = pos })
+	end
+end
+function Tutorial.goalGuide(on: boolean?)
+	if on ~= nil then
+		goalGuide = on == true
+		goalAimed = nil
+		if not goalGuide and Arrow then
+			Arrow.clear("goal")
+		end
+	end
+	return goalGuide
+end
+
 -- M5 W5 (friction audit F1): one toast after the tutorial: "Next: get 25 Power, then beat a Chomp Frog!". The Power and the boss come from
 -- Config.Zones.POWER and Config.Funnel.FIRST_BOSS, the words from the skin; nothing is a literal here.
 function Tutorial.showNextGoal(): boolean
@@ -666,7 +728,7 @@ function Tutorial.showNextGoal(): boolean
 	if type(text) ~= "string" or not need then
 		return false
 	end
-	T.show(H.fill(text, { power = Cn.short(need), boss = skin.Names.creatures[id] or id }), "good")
+	T.show(H.fill(text, { power = Cn.short(need), boss = skin.Names.creatures[id] or id }), "good", cfg.Tutorial.GOAL_TOAST_S) -- M6 N8: long enough to read
 	Tutorial.nextGoalShown = (Tutorial.nextGoalShown or 0) + 1
 	return true
 end
@@ -771,6 +833,12 @@ function Tutorial.start(ctx)
 			end
 		end
 	end)
+	-- M6 N8: the goal guide ends when the player takes on the goal's boss
+	Net.get("Fight", "State").OnClientEvent:Connect(function(f)
+		if goalGuide and typeof(f) == "table" and f.state == "started" and f.creatureId == Config.Funnel.ARROW.FIRST_BOSS then
+			Tutorial.goalGuide(false)
+		end
+	end)
 	Net.get("Profile", "Changed").OnClientEvent:Connect(function(p)
 		if typeof(p) == "table" and typeof(p.power) == "number" then
 			power = p.power
@@ -839,7 +907,9 @@ function Tutorial.start(ctx)
 			if goalPending and not Tutorial.holdsAuto() and #queue == 0 and not flushing and not screensBusy() then
 				goalPending = false
 				Tutorial.showNextGoal()
+				Tutorial.goalGuide(true) -- M6 N8: and the arrow keeps pointing the way
 			end
+			goalTick()
 		end
 	end)
 end

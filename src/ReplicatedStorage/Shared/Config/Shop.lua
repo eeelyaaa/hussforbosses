@@ -52,4 +52,12 @@ Shop.VERIFY_GAP_S = 3.5
 Shop.PASS_RETRY_TRIES = 3
 Shop.PASS_RETRY_GAP_S = 10
 
+-- M6-SAVE-FIX (audit A3): Robux prices are read from Roblox (MarketplaceService:GetProductInfo, PriceInRobux) once per
+-- key at start, on the server, and cached for the server's life; Shop.Prices sends them. A read that errors is tried
+-- PRICE_TRIES times, waiting PRICE_BACKOFF_S[i] between tries; a key whose read never succeeded keeps the skin's
+-- Names.ui.prices fallback on the client. PRICE_RETRY_LATER_S: a failed key is read once more this long after start.
+Shop.PRICE_TRIES = 4
+Shop.PRICE_BACKOFF_S = { 2, 4, 8 }
+Shop.PRICE_RETRY_LATER_S = 300
+
 return Shop

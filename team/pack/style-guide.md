@@ -227,12 +227,11 @@ base; a **cash pad** lies in front of each spot; the **bag pad** is where you st
 the shield; the **delivery crate** holds bought bosses.
 
 ### Scale and blocks
-- Everything is boxes. Sizes are whole studs and positions sit on a 1-stud grid, so stud tiles stay whole.
+- Built things are studded boxes (walls, floors, the lane, kerbs, gates, towers, fences, crates, stalls, trunks, pads, plots): sizes are whole studs and positions sit on a 1-stud grid, so stud tiles stay whole. Things that grow, flow or hang (canopies, bushes, flowers, grass, vines, rocks, hills, water, lava, rope, cloth) are round low-poly shapes from the one decoration kit, and the small critters are cube-built from it: flat palette colours, smooth, no studs (they join section 2's smooth list). Manager, 2026-11-29: "for direction do all A". The kit: `requirements/m6-map-build-spec.md`.
 - Three block heights: plate (1 stud), brick (2 studs), block (4 studs). Footprints in multiples of 2 studs; 1-stud
   parts only for posts, kerbs, fence rails and one-cell accents.
 - The avatar is about 5 studs tall. A door is 8 high, a fence 3, a kerb 1.
-- Curves are stepped. Rotation is allowed only for: palm fronds and trunk lean (multiples of 15 degrees), awnings,
-  the X bars on crates, and hazards that roll, swing or orbit.
+- On built things curves stay stepped; the kit's shapes carry the real curves and may be scaled and turned to any angle. Built boxes turn only for: trunk lean (multiples of 15 degrees), awnings, the X bars on crates, windmill sails, and hazards that roll, swing or orbit.
 - Every island or raised area ends in a ragged edge: a top layer in the ground colour over a thicker dirt layer whose
   bottom varies by 1 to 3 studs.
 - Detail comes from stacking and offsetting blocks, never from textures or decals.

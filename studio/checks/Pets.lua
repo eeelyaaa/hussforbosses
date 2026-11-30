@@ -327,7 +327,9 @@ local ok, err = pcall(function()
 		local reasons = {}
 		local okZero = true
 		for _, k in ipairs(Ids.PET_PASSES_NEW) do
-			local r = Shop.buy(p, { key = k })
+			-- M6-G1 (K22): the four new pet passes have real ids now; buying one would open a (stubbed) prompt and hold the prompt slot
+			-- for the rows below, so a pass with an id is only noted, never bought here
+			local r = if Passes.id(k) ~= 0 then "has id" else Shop.buy(p, { key = k })
 			table.insert(reasons, k .. ":" .. tostring(r))
 			if Passes.id(k) ~= 0 then
 				L.note(ctx, k .. " has a real id now (" .. Passes.id(k) .. "): the id-0 row does not apply to it")
@@ -438,7 +440,7 @@ local ok, err = pcall(function()
 		end, 12)
 		C("d1 fresh profile (petsShown empty), Roblox's real answers: shown = the first 3 owned, in ORDER", #prof().petsShown == 0 and same(Pets.shown(p), { "pet_power", "pet_cash", "pet_zoom" }), list(Pets.shown(p)))
 		C("d1 the pass answers are Roblox's own (source roblox), not the hook", Passes.source(p, "pass_2x_power") == "roblox", Passes.source(p, "pass_2x_power"))
-		C("d1 Pets.State to the owner carries owned 3, shown 3, within 6 s of the join", got ~= nil and #got.owned == 3 and at <= 6, got and string.format("%s %s, %.1f s (live at %.1f)", list(got.owned), list(got.shown), at, live) or "never")
+		C("d1 Pets.State to the owner carries owned >= 3 (M6-G1: the Studio account's real answers; 4 new pet passes exist since M6), shown 3, within 6 s of the join", got ~= nil and #got.owned >= 3 and at <= 6, got and string.format("%s %s, %.1f s (live at %.1f)", list(got.owned), list(got.shown), at, live) or "never")
 		-- the resend: the join's State goes out again (a handler connected late still gets it)
 		local n0 = 0
 		for k = e + 1, #sent do if sent[k].name == "State" then n0 += 1 end end
@@ -447,7 +449,7 @@ local ok, err = pcall(function()
 		for k = e + 1, #sent do if sent[k].name == "State" then n1 += 1 end end
 		C("d2 Config.Pets.RESEND_S: the State is sent again after the join (" .. #Config.Pets.RESEND_S .. " resends)", n1 > n0 and n1 >= 1 + #Config.Pets.RESEND_S - 1, n0 .. " -> " .. n1)
 		local lastSt = lastSent("State", e)
-		C("d2 the last State is still owned 3, shown 3 (a resend changes nothing)", lastSt ~= nil and same(lastSt.shown, { "pet_power", "pet_cash", "pet_zoom" }) and #lastSt.owned == 3)
+		C("d2 the last State still shows the same 3 and owns as many (a resend changes nothing)", lastSt ~= nil and same(lastSt.shown, { "pet_power", "pet_cash", "pet_zoom" }) and got ~= nil and #lastSt.owned == #got.owned, lastSt and list(lastSt.owned))
 	end
 end)
 if not ok then C("the check ran to the end", false, tostring(err)) end

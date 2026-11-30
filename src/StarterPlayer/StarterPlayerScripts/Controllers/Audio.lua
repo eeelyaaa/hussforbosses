@@ -44,6 +44,7 @@ local Skin = require(Shared:WaitForChild("Skin"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
 local Config = require(Shared:WaitForChild("Config"))
 local Ids = require(Shared:WaitForChild("Ids"))
+local Weights = require(Shared:WaitForChild("Weights"))
 local BurstClock = require(script.Parent:WaitForChild("BurstClock"))
 
 local CFG = Config.Audio
@@ -73,6 +74,13 @@ local Sounds: any = Skin.Sounds
 local volumes: any = Sounds.volumes
 local M4: any = Sounds.m4 or {}
 local M5: any = Sounds.m5 or {} -- M5-S-2: the 32 M5 keys (Skins Sounds.m5), same row shape; looked up after M4
+local M6: any = Sounds.m6 or {} -- M6-AU-1: music by area, lane_wind, hit_weight1..4, bag_hit_chain, special_reveal; looked up after M5
+local function rowOf(key: string): any
+	return M4[key] or M5[key] or M6[key]
+end
+local function cfgOf(key: string): any
+	return CFG.KEYS[key] or CFG.KEYS_M5[key] or CFG.KEYS_M6[key]
+end
 local dry = false -- _setup: nothing is really played; voices stay busy for their length on os.clock
 local clock: () -> number = os.clock
 local rng = Random.new()
@@ -228,7 +236,7 @@ local function wiredTakes(key: string): { { take: number, id: number } }
 		return r
 	end
 	local out = {}
-	local row = M4[key] or M5[key]
+	local row = rowOf(key)
 	if type(row) == "table" and type(row.ids) == "table" then
 		for i, id in ipairs(row.ids) do
 			if type(id) == "number" and id > 0 and not Audio.dead[Skin.assetUrl(id) :: string] then
@@ -312,8 +320,8 @@ local function ensurePool(key: string): any
 	if #takes == 0 then
 		return nil
 	end
-	local row = M4[key] or M5[key]
-	local cfg = CFG.KEYS[key] or CFG.KEYS_M5[key] or { max = 1, len = 0.5 }
+	local row = rowOf(key)
+	local cfg = cfgOf(key) or { max = 1, len = 0.5 }
 	buildGroups()
 	local g = Audio.groups[row.group] or Audio.groups.Gameplay
 	pool = { key = key, voices = {}, group = g, cfg = cfg, row = row }
@@ -649,9 +657,48 @@ local function bedFade(b: any, to: number, stopAfter: boolean)
 	tw:Play()
 end
 
+-- M6 (AU-1): the AREA (Config.Audio.AREA): hub = zone 0, lane = zones 1..6; HFB_MusicArea ('hub' | 'lane') overrides the avatar's zone.
+-- The area is published on SoundService's attribute HFB_Area (client-local) for ReplicatedFirst/Music.client.lua.
+local lastZone = 0
+Audio.area = "hub" :: string
+local function areaFor(zone: number): string
+	local hook = TestHooks.get("MusicArea")
+	if hook == "hub" or hook == "lane" then
+		return hook
+	end
+	return if zone == CFG.AREA.HUB_ZONE then "hub" else "lane"
+end
+local windWired: () -> boolean -- forward (wind, below)
+local windSetArea: (string) -> () -- forward
+
 function Audio.setZone(zone: number)
-	local want = if zone == 0 then "bed_hub" else "bed_z" .. tostring(zone)
-	local rk = resolve(want)
+	lastZone = zone
+	local area = areaFor(zone)
+	Audio.area = area
+	pcall(function()
+		SoundService:SetAttribute("HFB_Area", area)
+	end)
+	windSetArea(area)
+	-- the bed of the effective zone: the hub has none, and the wind beds on the lane are replaced by the run-gated lane_wind
+	local ez = zone
+	if TestHooks.get("MusicArea") == "hub" then
+		ez = 0
+	elseif TestHooks.get("MusicArea") == "lane" and zone == 0 then
+		ez = 1
+	end
+	local want: string? = if ez == 0 then "bed_hub" else "bed_z" .. tostring(ez)
+	if windWired() then
+		if ez == 0 and not CFG.AREA.HUB_BED then
+			want = nil
+		elseif want ~= nil then
+			for _, k in ipairs(CFG.AREA.WIND.REPLACES) do
+				if k == want then
+					want = nil
+				end
+			end
+		end
+	end
+	local rk = if want then resolve(want) else nil
 	if rk == currentBed then
 		return
 	end
@@ -694,6 +741,117 @@ function Audio.setZone(zone: number)
 	bedFade(b, M4[rk].volume, false)
 	Audio.counts[rk] = (Audio.counts[rk] or 0) + 1
 end
+
+-- ================================================================================================ lane wind (M6, N2/N9)
+-- ONE soft looped Sound: silent in the hub and when still; on the lane it fades in while the player runs (flat root speed >= RUN_SPEED),
+-- out when still, in a fight. Decided every AREA.WIND.DECIDE_S, a tween only on a change of state; never restarted while up.
+local wind = { sound = nil :: Sound?, on = false, area = "hub", tween = nil :: Tween?, volume = 0, key = "lane_wind", speed = 0 }
+Audio.wind = wind
+
+windWired = function(): boolean
+	return isWired("lane_wind") or (CFG.AREA.FALLBACK.lane_wind ~= nil and isWired(CFG.AREA.FALLBACK.lane_wind.key))
+end
+
+-- the row the wind plays: lane_wind, else the fall-back bed at its own lower volume
+local function windRow(): (any?, number)
+	if isWired("lane_wind") then
+		return rowOf("lane_wind"), rowOf("lane_wind").volume
+	end
+	local fb = CFG.AREA.FALLBACK.lane_wind
+	if fb and isWired(fb.key) then
+		return rowOf(fb.key), fb.volume
+	end
+	return nil, 0
+end
+
+-- pure: does the wind play? (checks call this with chosen values)
+function Audio.windGate(speed: number, area: string, inFight: boolean): boolean
+	return area == "lane" and not inFight and speed >= CFG.AREA.WIND.RUN_SPEED
+end
+
+local function windSound(): Sound?
+	if wind.sound and wind.sound.Parent then
+		return wind.sound
+	end
+	local row, vol = windRow()
+	if not row then
+		return nil
+	end
+	buildGroups()
+	local takes = wiredTakes(if isWired("lane_wind") then "lane_wind" else CFG.AREA.FALLBACK.lane_wind.key)
+	local s = Instance.new("Sound")
+	s.Name = "lane_wind"
+	s.SoundId = Skin.assetUrl(takes[1].id) :: string
+	s.Looped = true
+	s.Volume = 0
+	s.RollOffMaxDistance = 0
+	s.SoundGroup = Audio.groups[row.group] or Audio.groups.Ambience
+	s.Parent = s.SoundGroup
+	made.sounds += 1
+	wind.sound = s
+	wind.volume = vol
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+	end)
+	return s
+end
+
+local function windSet(on: boolean)
+	if wind.on == on then
+		return
+	end
+	local s = windSound()
+	if not s then
+		return
+	end
+	wind.on = on
+	local W = CFG.AREA.WIND
+	local to = if on then wind.volume else 0
+	if wind.tween then
+		wind.tween:Cancel()
+		wind.tween = nil
+	end
+	if isDry() then
+		s.Volume = to
+		return
+	end
+	if on and not s.IsPlaying then
+		s:Play() -- first start, or after a pause; a sound that is already up is never restarted
+	end
+	local tw = TweenService:Create(s, TweenInfo.new(if on then W.FADE_IN_S else W.FADE_OUT_S, Enum.EasingStyle.Linear), { Volume = to })
+	wind.tween = tw
+	tw.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed and not wind.on and s.Parent then
+			s:Pause()
+		end
+	end)
+	tw:Play()
+end
+
+windSetArea = function(area: string)
+	wind.area = area
+	if area ~= "lane" then
+		windSet(false)
+	end
+end
+
+local function rootSpeed(): number
+	local c = Players.LocalPlayer and Players.LocalPlayer.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") then
+		local v = r.AssemblyLinearVelocity
+		return Vector3.new(v.X, 0, v.Z).Magnitude
+	end
+	return 0
+end
+
+local fightCid: string? = nil -- the own fight's creature (Fight.State); declared here so the wind gate can read it
+local function windStep()
+	local sp = rootSpeed()
+	wind.speed = sp
+	windSet(Audio.windGate(sp, wind.area, fightCid ~= nil))
+end
+Audio.windStep = windStep
 
 -- ================================================================================================ boss helpers
 local controllers: { [string]: any } = {}
@@ -778,7 +936,44 @@ end
 
 -- The bag's thud of the current tier: thud_bag<tier> when uploaded (its PlaybackSpeed steps 1.04 .. 0.96 across the tier's five
 -- levels), else the M1 stand-in set. Beat 3 of a three: x0.90 speed, +3 dB and the shared brick thump.
+-- M6 (N10): the bag's chain. Own counter (bursts inside Config.Feel.BAG_CHAIN.WINDOW_S of each other; HFB_BagChain overrides it), read
+-- at beat 1 of a burst. bag_hit_chain layer k = min(beat, Weights.bagLayers(chain)) (chain 1-2: the small accent only; 3-4: up to the
+-- accent + low thump; 5+: up to body + sub + knock), PlaybackSpeed by Weights.bagPitch, x1.15 on a perfect burst, x0.5 on Auto Punch.
+-- It plays ON TOP of the thud, own bag only (another player's punch is already a 3D thud).
+local bagChain = { n = 0, at = -1e9 }
+Audio.bagChain = bagChain
+local function bagChainLayer(ev: any)
+	if ev.n == 1 then
+		local forced = Weights.forcedChain()
+		if forced ~= nil then
+			bagChain.n = forced
+		else
+			local now = clock()
+			bagChain.n = if now - bagChain.at > Config.Feel.BAG_CHAIN.WINDOW_S then 1 else bagChain.n + 1
+			bagChain.at = now
+		end
+	end
+	local layers = Weights.bagLayers(bagChain.n)
+	if layers < 1 then
+		return
+	end
+	local k = math.min(math.max(ev.n or 1, 1), layers)
+	local row = rowOf("bag_hit_chain")
+	if not row or not isWired("bag_hit_chain") then
+		return -- fall-back: silence (AREA.FALLBACK has no row)
+	end
+	local lv = if row.layerVolumes and row.layerVolumes[k] then row.layerVolumes[k] else row.volume
+	local mult = 1
+	if ev.auto == true then
+		mult = CFG.AREA.BAG_AUTO_MULT
+	elseif ev.grade == "three" or ev.grade == "perfect" then
+		mult = CFG.AREA.BAG_PERFECT_MULT
+	end
+	Audio.play("bag_hit_chain", { own = true, take = k, speed = Weights.bagPitch(bagChain.n), gain = lv / row.volume * mult })
+end
+
 local function bagThud(ev: any)
+	bagChainLayer(ev)
 	local perfect = ev.grade == "three" or ev.grade == "perfect"
 	local big = ev.n == 3 and ev.grade == "three"
 	local key = if bag.tier >= 2 then "thud_bag" .. bag.tier else nil
@@ -801,7 +996,6 @@ local function bagThud(ev: any)
 end
 
 -- M5 (S-2): the own fight's creature (Fight.State started .. end), whether a FightEvents attack has been seen in it, and the wind-up cue key.
-local fightCid: string? = nil
 local fightAttackSeen = false
 local function windupKeyFor(bt: number, cid: string?): string
 	local W = CFG.WINDUP
@@ -985,10 +1179,65 @@ end
 handlers.feel.bossHitPerfect = function(info)
 	bossVoice(info and info.boss, nil, "grunt", 0.88, 3)
 end
-handlers.feel.playerHit = function(_info)
+local gates: { [string]: number } = {}
+-- true when `name` has not fired within `gap` seconds (and stamps it)
+local function gate(name: string, gap: number): boolean
+	local now = clock()
+	if now - (gates[name] or -1e9) < gap then
+		return false
+	end
+	gates[name] = now
+	return true
+end
+-- M6 (N15): the boss's blow on the player, by weight (Shared/Weights: the same number drives the camera). hit_weight<w> = the layered
+-- impact (3 rotated takes, volume ladder .40 .50 .62 .78 in the skin), weight 1 also strike_hit x0.8, the old heart_break UNDER it at
+-- HEART_SOUND_DB, a duck of the music by the weight's row. Whichever of Feel.playerHit / FightEvents hit arrives first plays it; the other
+-- is inside the same gate. The row's `db` is NOT applied again: the skin volumes already carry that ladder. Returns true when played.
+local function weightedWired(w: number): boolean
+	return isWired("hit_weight" .. w)
+end
+local function weightedHit(info: any): boolean
+	local w = math.clamp(math.floor((tonumber(info and info.weight) or 1) + 0.5), 1, 4)
+	if not weightedWired(w) then
+		return false -- fall-back (AREA.FALLBACK.hit_weight): the caller plays today's strike_hit + heart_break
+	end
+	if not gate("hitw", CFG.STRIKE_GATE_S) then
+		return true
+	end
+	Audio.play("hit_weight" .. w, { own = true })
+	if w == 1 then
+		Audio.play("strike_hit", { own = true, gain = CFG.AREA.HIT_WEIGHT1_STRIKE_MULT })
+	end
+	local d = Weights.row(w).duck
+	if d then
+		Audio.duck("hitw", 10 ^ (d.db / 20), d.s)
+	end
+	Audio.lastWeighted = { weight = w, at = clock() }
+	return true
+end
+Audio.weightedHit = weightedHit
+-- the quiet old glass layer: heart_break under the weight layers (heart_last on the last heart is unchanged)
+local function heartLayer(last: boolean)
+	if not gate("heartsnd", CFG.STRIKE_GATE_S) then
+		return
+	end
+	if last then
+		lastHeartImpactAt = clock()
+		Audio.play("heart_last", { own = true })
+	else
+		Audio.play("heart_break", { own = true, db = Config.Feel.HIT_WEIGHT.HEART_SOUND_DB })
+	end
+end
+
+handlers.feel.playerHit = function(info)
+	local weighted = typeof(info) == "table" and info.weight ~= nil and weightedHit(info)
 	-- M5: in a fight-back fight the strike's FightEvents 'hit' plays the heart sound (heart_break / heart_last, once the files are wired); the
 	-- M4 heart_lost stays for every other loss (and until those files are uploaded)
-	if not (fightAttackSeen and (isWired("heart_break") or isWired("heart_last"))) then
+	if weighted then
+		if fightAttackSeen then
+			heartLayer(false) -- FightEvents hit adds heart_last on the last heart, once, below
+		end
+	elseif not (fightAttackSeen and (isWired("heart_break") or isWired("heart_last"))) then
 		Audio.play("heart_lost", { own = true })
 	end
 	if fightHearts.hearts == 1 then
@@ -1045,6 +1294,13 @@ handlers.feel.upgradeBought = function(_info)
 end
 handlers.feel.petEquipped = function(_info)
 	Audio.play("pet_equip", { own = true })
+end
+-- M6 (audit A6): a sale (placed or carried boss) answers with the cash sound; one per SELL_GAP_S.
+handlers.feel.bossSold = function(_info)
+	if not gate("sell", 0.25) then
+		return
+	end
+	Audio.play("cash_collect", { own = true })
 end
 handlers.feel.refusal = function(_info)
 	refuse()
@@ -1417,16 +1673,6 @@ end
 -- The fight-back (Controllers/FightEvents: windup, countered, hit, moved, ended), the Kit's fun-layer kinds, the reward / zone / boost / tutorial
 -- remotes. Every handler is guarded (a module or remote that is not there yet only means that source stays silent) and plays through Audio.play, so
 -- an M5 key with id 0 is silent. Wave-2 systems (Rewards, Tutorial, zone card, alerts) are wired to their contract signals.
-local gates: { [string]: number } = {}
--- true when `name` has not fired within `gap` seconds (and stamps it)
-local function gate(name: string, gap: number): boolean
-	local now = clock()
-	if now - (gates[name] or -1e9) < gap then
-		return false
-	end
-	gates[name] = now
-	return true
-end
 local stackLog: { number } = {}
 -- the fun layer: never more than STACK.n sounds inside STACK.window (m5-fun-ui section 5)
 local function stackOk(): boolean
@@ -1525,13 +1771,24 @@ handlers.fight.hit = function(info)
 	if not gate("strike", CFG.STRIKE_GATE_S) then
 		return
 	end
-	Audio.play("strike_hit", { own = true })
+	-- M6: the weighted blow (the creature of this fight; Titan variant is not on this event, so the base weight) unless Feel.playerHit just did
+	local hitInfo = if Audio.lastWeighted and clock() - Audio.lastWeighted.at < CFG.STRIKE_GATE_S then Audio.lastWeighted else (if fightCid then Weights.hit(fightCid, nil) else nil)
+	local weighted = hitInfo ~= nil and weightedHit(hitInfo)
+	if not weighted then
+		Audio.play("strike_hit", { own = true })
+	end
 	-- the heart sound only when the server said a heart was lost (hit carries hearts left): the last heart or one of several
 	local hearts = if typeof(info) == "table" then tonumber(info.hearts) else nil
 	if hearts ~= nil then
 		if info.last == true or hearts <= 0 then
-			lastHeartImpactAt = clock()
-			Audio.play("heart_last", { own = true })
+			if weighted then
+				heartLayer(true)
+			else
+				lastHeartImpactAt = clock()
+				Audio.play("heart_last", { own = true })
+			end
+		elseif weighted then
+			heartLayer(false)
 		else
 			Audio.play("heart_break", { own = true })
 		end
@@ -1751,7 +2008,7 @@ end
 -- Preload tier A only (the rest loads when first used). Builds those keys' pools now so the first play makes nothing.
 function Audio.preload()
 	local all: { Instance } = {}
-	for _, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5 }) do
+	for _, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5, CFG.TIER_A_M6 }) do
 		for _, key in ipairs(list) do
 			if key ~= "music" and key ~= "bed_hub" then
 				local pool = ensurePool(key)
@@ -1857,6 +2114,19 @@ function Audio.init()
 	}) do
 		netOn(r[1], r[2], handlers.net[r[1] .. "." .. r[2]])
 	end
+	-- M6: the wind's run gate, every AREA.WIND.DECIDE_S (the same step the real-play probe samples); and the MusicArea hook re-applies the area
+	task.spawn(function()
+		while started do
+			task.wait(CFG.AREA.WIND.DECIDE_S)
+			windStep()
+		end
+	end)
+	table.insert(conns, workspace:GetAttributeChangedSignal(TestHooks.PREFIX .. "MusicArea"):Connect(function()
+		Audio.setZone(lastZone)
+	end))
+	pcall(function()
+		SoundService:SetAttribute("HFB_Area", Audio.area)
+	end)
 	-- the pet's idle chirp: one try every CHIRP_LOOP_S (no per-frame work)
 	task.spawn(function()
 		while started do
@@ -1906,6 +2176,13 @@ local function resetM4()
 	table.clear(stackLog)
 	stopWindup()
 	fightCid, fightAttackSeen = nil, false
+	bagChain.n, bagChain.at = 0, -1e9
+	Audio.lastWeighted = nil
+	if wind.sound then
+		wind.sound:Destroy()
+	end
+	wind.sound, wind.on, wind.tween, wind.area = nil, false, nil, "hub"
+	lastZone, Audio.area = 0, "hub"
 	tickRoll.n, tickRoll.at = 0, -1e9
 	lastEnteredFirst, day7At, lastChestAt = false, -1e9, -1e9
 	table.clear(boostLive)
@@ -1929,6 +2206,7 @@ function Audio._setup(o: any?)
 	M4 = o.sounds or Sounds.m4 or {}
 	-- a check wires fake ids for the M5 keys with sounds5; a check that replaces the M4 table only (AudioM4) gets NO M5 keys, so it stays as it was
 	M5 = o.sounds5 or (if o.sounds then {} else Sounds.m5 or {})
+	M6 = o.sounds6 or (if o.sounds then {} else Sounds.m6 or {})
 	buildGroups()
 	return Audio
 end
@@ -1955,7 +2233,7 @@ function Audio.snapshot()
 	end
 	return {
 		sounds = sounds, parts = parts, made = table.clone(made), counts = table.clone(Audio.counts), dropped = table.clone(Audio.dropped),
-		silent = table.clone(Audio.silent), duck = duckMult, targets = table.clone(Audio.targets), bumped = Audio.bumped or 0, bed = Audio.bed,
+		silent = table.clone(Audio.silent), duck = duckMult, targets = table.clone(Audio.targets), bumped = Audio.bumped or 0, bed = Audio.bed, area = Audio.area, wind = wind.on,
 	}
 end
 

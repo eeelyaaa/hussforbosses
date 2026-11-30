@@ -12,6 +12,7 @@ return {
 		SHADOW_MAX = 10, -- ... and only the nearest this many do (about five shadow draw calls each; own plot included)
 		STICKY = 8, -- studs of hysteresis, so a boss on a boundary does not flicker between levels
 		TICK_S = 0.25, -- seconds between budget passes
+		LABEL_DIST = 70, -- M6 N5: the LV / name label over a placed boss is drawn only within this many studs of the camera
 	},
 	-- Roamers (BossVisuals), studs from the camera: within NEAR every part casts a shadow, up to DIST only the body groups do, beyond none.
 	ROAMER_SHADOW_NEAR = 35,

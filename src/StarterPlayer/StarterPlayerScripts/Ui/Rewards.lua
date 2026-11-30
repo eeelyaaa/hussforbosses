@@ -28,6 +28,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Net = require(Shared:WaitForChild("Net"))
 local Config = require(Shared:WaitForChild("Config"))
+local Ids = require(Shared:WaitForChild("Ids"))
+local TestHooks = require(Shared:WaitForChild("TestHooks"))
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 
 local Rewards = {}
@@ -37,7 +39,7 @@ Rewards.AUTO_START = false
 local L = {
 	WIDTH = 640,
 	TILE_W = 76, TILE_W7 = 112, TILE_H = 96, TILE_GAP = 6, RAISE = 10, LIP = 3,
-	STRIP_H = 106, TRACK_H = 6,
+	STRIP_H = 106, TRACK_H = 6, DAYS_H = Config.UiScreens.DAY7.DAYS_H, -- M6 UI-1: the "<name> in N days" line under the track
 	CLAIM_W = 160, CLAIM_H = 52,
 	CARD_W = 304, CARD_H = 112, CARD_GAP = 12,
 	SEQ_S = 1.5, -- the claim moment
@@ -136,27 +138,16 @@ end
 local function iconFor(card): string
 	if card.kind == "boost" then
 		return if card.boost == "income2x" then "cash2x" else "power2x"
-	elseif card.kind == "boss" then
+	elseif card.kind == "boss" or card.kind == "special" then
 		return "bossBeaten"
 	end
 	return "cash"
 end
 
--- the boss portrait key for the day 7 boss: the uploaded one for that creature if there is one, else the zone's own, else the generic one
+-- the boss portrait key for a day 7 boss (M6 UI-1: Ids.portraitKey, so the special has its own key; Kit.Portrait draws a rarity silhouette
+-- when the key has no image yet: never an empty frame, never the wrong creature's face)
 local function portraitFor(creatureId: string?): string
-	local zone, tier = nil, nil
-	if type(creatureId) == "string" then
-		zone, tier = string.match(creatureId, "^z(%d+)_t(%d+)$")
-	end
-	if zone then
-		for _, k in ipairs({ string.format("portraitZ%sT%s", zone, tier), string.format("portraitZ%sT%s", zone, zone) }) do
-			local id = Skin.Icons[k]
-			if id and id ~= 0 then
-				return k
-			end
-		end
-	end
-	return "bossBeaten"
+	return Ids.portraitKey(creatureId) or "portraitZ1T4"
 end
 
 -- ---------------------------------------------------------------- what to draw (from the server's quote and state only)
@@ -168,6 +159,15 @@ local function dailyView()
 	for i = 1, #rows do
 		local qc = q and q.cards and q.cards[i]
 		cards[i] = qc or { kind = rows[i].kind, boost = rows[i].boost, seconds = rows[i].seconds, pending = true }
+		-- M6-G1: since DAY7.LIVE the Config row itself is kind 'special' (no creatureId; the server's quote adds it): a pending card
+		-- drew a COMMON chip until the quote came. The special card is always Ids.SPECIAL.
+		if cards[i].kind == "special" and cards[i].creatureId == nil then
+			cards[i].creatureId = Ids.SPECIAL
+		end
+	end
+	-- M6 UI-1 (HFB_Day7Show): force the last card to the special, display only, so the card can be checked before the server serves it
+	if S.day7Force and cards[#rows] and cards[#rows].kind ~= "special" then
+		cards[#rows] = { kind = "special", creatureId = Ids.SPECIAL, cash = Config.Rewards.DAY7.ROW.min }
 	end
 	local index = (q and q.index) or (st and st.index) or 1
 	local claimable = false
@@ -195,6 +195,8 @@ local function amountText(card): string
 		return fill(t, { n = minutes(card.seconds) })
 	elseif card.kind == "boss" then
 		return key("epicBoss", "epicBoss")
+	elseif card.kind == "special" then
+		return N.creatures[card.creatureId or Ids.SPECIAL] or "" -- M6 UI-1: the day-7 card reads the special's name; its cash is in the claim toast
 	end
 	if card.pending or not card.cash then
 		return "..."
@@ -250,12 +252,19 @@ local function buildStrip(body, W: number, d)
 	strip.Size = UDim2.new(1, 0, 0, L.STRIP_H)
 	strip.Parent = body
 	local rows = Config.Rewards.DAILY
-	local total = 6 * L.TILE_W + L.TILE_W7 + 6 * L.TILE_GAP
+	-- M6-G1 (ScreensRewards R8 at 640 x 300): the day-7 tile is as wide as the special's name needs at the text floor (Champ Roo ran
+	-- past a 112 px tile there), never narrower than TILE_W7
+	local w7 = L.TILE_W7
+	local c7 = d.cards[#rows]
+	if c7 and c7.kind == "special" then
+		w7 = math.max(w7, math.ceil(Kit.measure(amountText(c7), TY.small, 400).X) + 22)
+	end
+	local total = 6 * L.TILE_W + w7 + 6 * L.TILE_GAP
 	local x0 = math.floor((W - total) / 2)
 	local xs, ws = {}, {}
 	local x = x0
 	for i = 1, #rows do
-		ws[i] = if i == #rows then L.TILE_W7 else L.TILE_W
+		ws[i] = if i == #rows then w7 else L.TILE_W
 		xs[i] = x
 		x += ws[i] + L.TILE_GAP
 	end
@@ -287,7 +296,7 @@ local function buildStrip(body, W: number, d)
 		elseif isToday then
 			fillC = C.cashGreen
 		elseif i == #rows then
-			fillC = C.plateBlue
+			fillC = if card.kind == "special" then C.rarity.special else C.plateBlue -- M6 UI-1: champion teal for the special's tile
 		end
 		local y = if isToday then 0 else L.RAISE
 		if isToday then
@@ -317,9 +326,20 @@ local function buildStrip(body, W: number, d)
 		if status == "claimed" then
 			icon = Kit.Icon(tile, "done", { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
 		elseif i == #rows then
-			local ground = Kit.Plate(tile, { name = "BossWell", fill = C.tier[4], size = UDim2.fromOffset(68, 60), position = UDim2.new(0.5, -34, 0, 21), quiet = true })
+			local groundFill = if card.kind == "special" then (Kit.rarityStyle(card.creatureId)) else C.tier[4]
+			local ground = Kit.Plate(tile, { name = "BossWell", fill = groundFill, size = UDim2.fromOffset(68, 60), position = UDim2.new(0.5, -34, 0, 21), quiet = true })
 			ground.ZIndex = 4
-			icon = Kit.Icon(ground, portraitFor(card.creatureId), { name = "Icon", size = 56, position = UDim2.fromOffset(6, 2) })
+			icon = Kit.Portrait(ground, portraitFor(card.creatureId), { name = "Icon", size = 56, position = UDim2.fromOffset(6, 2), fill = groundFill })
+			if card.kind == "special" then
+				-- the SPECIAL chip hung on the tile's top edge (champion teal, Names.rarity.special)
+				local chip = Kit.RarityTag(tile, { name = "SpecialChip", creatureId = card.creatureId, position = UDim2.new(0.5, 0, 0, -2), anchor = Vector2.new(0.5, 0.5) })
+				chip.ZIndex = 8
+				for _, dsc in ipairs(chip:GetDescendants()) do
+					if dsc:IsA("GuiObject") then
+						dsc.ZIndex = 9
+					end
+				end
+			end
 		else
 			icon = Kit.Icon(tile, iconFor(card), { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
 		end
@@ -327,7 +347,7 @@ local function buildStrip(body, W: number, d)
 		local well = Kit.Well(tile, { name = "AmountWell", size = UDim2.new(1, -12, 0, 22), position = UDim2.new(0, 6, 1, -28) })
 		well.ZIndex = 5
 		local amtStr = amountText(card)
-		if card.kind ~= "boost" and card.kind ~= "boss" and typeof(card.cash) == "number" and Kit.measure(amtStr, TY.small, 400).X > ws[i] - 18 then
+		if card.kind ~= "boost" and card.kind ~= "boss" and card.kind ~= "special" and typeof(card.cash) == "number" and Kit.measure(amtStr, TY.small, 400).X > ws[i] - 18 then
 			amtStr = compactCash(card.cash)
 		end
 		local amt = wellText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, -4, 1, 0), position = UDim2.fromOffset(2, 0) })
@@ -376,7 +396,7 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 		end
 		local to
 		local parts = Counters.parts()
-		if card.kind == "cash" or card.kind == "boss" then
+		if card.kind == "cash" or card.kind == "boss" or card.kind == "special" then
 			to = parts and parts.cashPlate
 		end
 		local from = Kit.toDesign(layer, tile)
@@ -386,20 +406,20 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 		end
 	end
 	local function revealBoss()
-		if card.kind == "boss" and res.creatureId then
+		if (card.kind == "boss" or card.kind == "special") and res.creatureId then
 			local id = res.creatureId
-			local zone, tier = string.match(id, "^z(%d+)_t(%d+)$")
-			tier = tonumber(tier) or 4
+			-- M6 UI-1: colour and word by Ids.rarityOf (the special is champion teal and reads SPECIAL, never EPIC)
+			local col, word = Kit.rarityStyle(id, 4)
 			Kit.celebrate({
 				ribbon = key("newBoss", "claimed"),
 				title = N.creatures[id] or "",
 				portrait = portraitFor(id),
-				fill = C.tier[tier] or C.tier[4],
-				big = string.upper(N.tiers[tier] or ""),
-				bigColor = C.tier[tier] or C.tier[4],
+				fill = col,
+				big = word,
+				bigColor = col,
 				reveal = true,
 				hold = 2.6,
-				burst = { colors = { C.tier[tier] or C.tier[4], C.white } },
+				burst = { colors = { col, C.white } },
 			})
 		end
 	end
@@ -457,13 +477,13 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 				return
 			end
 			-- the reward icon rises 34 px out of the chest and its amount counts up above it
-			local rise = Kit.Icon(tile, if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
+			local rise = (if card.kind == "special" then Kit.Portrait else Kit.Icon)(tile, if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" or card.kind == "special" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
 			rise.ZIndex = 9
 			Kit.tween(rise, { Position = UDim2.new(0.5, -18, 0, 22 - 34) }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			Kit.popScale(rise, 1.25, 0.1, 0.1)
 			local amtLab = text(tile, "", TY.big, { name = "RiseAmount", position = UDim2.new(0, -20, 0, -12), sizeU = UDim2.new(1, 40, 0, 28), z = 10 })
 			Kit.outlineLabel(amtLab)
-			if card.kind == "cash" or card.kind == "boss" then
+			if card.kind == "cash" or card.kind == "boss" or card.kind == "special" then
 				local n = res.cash or card.cash or 0
 				Kit.countTo(amtLab, 0, n, { dur = 0.5, tick = true, fmt = function(v: number): string
 					return cashText(v)
@@ -746,7 +766,20 @@ local function buildInviteCard(body, x: number, y: number)
 	local bw = 112
 	local bx = L.CARD_W - 8 - bw
 	local count = fill(t.inviteCount, { n = iv.total or 0, m = iv.today or 0, cap = iv.cap or Config.Rewards.INVITE.DAILY_CAP })
-	messageWell(card, S.inviteMsg or count, 8, bx - 14)
+	-- M6 N6 (the manager: "verify it actually gives cash. I wasn't able to verify."): the card says plainly what each side gets and
+	-- when, and what is on the way. The amounts are the server's (State.invite): the friend's gift, this player's credit now.
+	local I = Config.Rewards.INVITE
+	local how = t.inviteHow and fill(t.inviteHow, {
+		friend = cashText(iv.friendCash or I.INVITEE_CASH),
+		cash = cashText(iv.cash),
+		n = minutes(iv.seconds or I.INVITER_SECONDS),
+	})
+	local status = S.inviteMsg or count
+	if (iv.pending or 0) > 0 and t.inviteWaiting then
+		status ..= "\n" .. fill(t.inviteWaiting, { p = iv.pending })
+	end
+	refs.inviteText = if how then (how .. "\n" .. status) else status
+	messageWell(card, refs.inviteText, 8, bx - 14)
 	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, 44), position = UDim2.fromOffset(bx, 62) })
 	btn.root.ZIndex = 5
 	btn.setEnabled(S.inviteCan ~= false)
@@ -776,7 +809,21 @@ local function build(body, m)
 		Kit.attention(todayInfo.tile, 80, { mode = "hop", px = L.HOP_PX, t = L.HOP_T, period = L.HOP_PERIOD })
 		refs.today = todayInfo.tile
 	end
-	local y = L.STRIP_H + 8
+	local y = L.STRIP_H + 4
+	-- M6 UI-1 (m6-design s1.3): the short-term goal, from day 1: "<name> in N days" / "<name> tomorrow!" under the track (hidden on day 7 itself)
+	local last = d.cards[#d.cards]
+	local m6 = N.m6 and N.m6.day7
+	if m6 and last and last.kind == "special" then
+		local n = #d.cards - d.index + (if d.claimable then 0 else 1)
+		if n >= 1 then
+			local nm = N.creatures[last.creatureId or Ids.SPECIAL] or ""
+			local line = text(body, string.upper(fill(if n == 1 then m6.tomorrow else m6.daysLeft, { name = nm, n = n })), TY.small, { name = "DaysLeft", position = UDim2.fromOffset(0, y), sizeU = UDim2.new(1, 0, 0, L.DAYS_H) })
+			Kit.outlineLabel(line)
+			refs.daysLeft = line
+			y += L.DAYS_H
+		end
+	end
+	y += 4
 	local th = buildClaimRow(body, W, y, d)
 	y += th + 8
 	-- M5 G2 (M5-R-1 P4): a card whose server switch is off (State.<card>.enabled == false; live group card until Q-M5-R1) is not built
@@ -822,9 +869,22 @@ function Rewards.open()
 	if not modal then
 		modal = Hud.modal("Rewards", { title = T().title, width = L.WIDTH })
 	end
+	-- M6 UI-1: HFB_Day7Show (display only; read once, cleared). 'card' forces the special's card; 'claim' also plays its reveal.
+	local force = TestHooks.get("Day7Show")
+	S.day7Force = nil
+	if force == "card" or force == "claim" then
+		S.day7Force = force
+		workspace:SetAttribute(TestHooks.PREFIX .. "Day7Show", nil)
+	end
 	fire("Rewards", "Quote", {}) -- ask for a fresh quote (rate 2 a second)
 	S.pendingDaily = false
 	modal.open(build)
+	if S.day7Force == "claim" then
+		task.delay(0.4, function()
+			local col, word = Kit.rarityStyle(Ids.SPECIAL, 4)
+			Kit.celebrate({ ribbon = key("newBoss", "claimed"), title = N.creatures[Ids.SPECIAL] or "", portrait = portraitFor(Ids.SPECIAL), fill = col, big = word, bigColor = col, reveal = true, hold = 2.6, burst = { colors = { col, C.white } } })
+		end)
+	end
 	-- the client's own read of the group (display only; the server asks IsInGroupAsync at the claim and nowhere else)
 	if S.member == nil then
 		task.spawn(function()

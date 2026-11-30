@@ -14,6 +14,8 @@
 --   Shop.dropQuotes(player)                     quotes forgotten (rebirth, S4)
 --   Shop.sendState(player), Shop.sendQuotes(player), Shop.grant(player, payload)
 --   Shop.setPromptFn(fn(player, kind, id))      checks replace Roblox's dialog (playbook: never open it in a check)
+--   M6-SAVE-FIX: a developer product is refused ('notSaving', no prompt) while not Session.isSaving (A2);
+--   Shop.readPrice / cachedPrice / loadPrices / pricesPayload / sendPrices, Shop.setInfoFn (checks), Shop.Prices (A3).
 -- No yield in a handler: pass ownership and policy come from their caches (Passes.owns, Policy.get).
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -94,6 +96,94 @@ function Shop.sendState(player: any)
 	})
 end
 
+-- ------------------------------------------------------------------------------------------------ prices (M6 A3)
+-- The Robux price of each shop key, read from Roblox once per key (cached for the server's life; one key = one id).
+-- Shop.readPrice yields (GetProductInfo); nothing else here does. A key with no cached price is absent from the
+-- payload and the client shows the skin's Names.ui.prices fallback.
+local prices: { [string]: number } = {}
+local priceFailed: { [string]: boolean } = {}
+local function readInfo(kind: string, id: number): any
+	return MarketplaceService:GetProductInfo(id, if kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+end
+local infoFn: (string, number) -> any = readInfo
+Shop.priceStats = { calls = 0, errors = 0, ok = 0, noPrice = 0 }
+
+-- Checks replace Roblox's lookup (never call the real one in a check); nil restores it.
+function Shop.setInfoFn(fn: ((string, number) -> any)?)
+	infoFn = fn or readInfo
+end
+
+-- The cached price, or nil. Never yields.
+function Shop.cachedPrice(key: string): number?
+	return prices[key]
+end
+
+-- Reads one key's price (pcall, PRICE_TRIES tries with PRICE_BACKOFF_S between). An answer without a price (off
+-- sale) is not retried. Returns the price or nil. Yields.
+function Shop.readPrice(key: string): number?
+	if prices[key] then
+		return prices[key]
+	end
+	local id = Shop.id(key)
+	if id <= 0 then
+		return nil
+	end
+	local kind = if Ids.isPass(key) then "pass" else "product"
+	local tries = Config.Shop.PRICE_TRIES
+	for i = 1, tries do
+		Shop.priceStats.calls += 1
+		local ok, info = pcall(infoFn, kind, id)
+		if ok and type(info) == "table" then
+			local v = info.PriceInRobux
+			if Net.isInt(v, 1, 1e7) then
+				prices[key] = v
+				priceFailed[key] = nil
+				Shop.priceStats.ok += 1
+				return v
+			end
+			Shop.priceStats.noPrice += 1
+			break -- answered with no price: asking again gives the same answer
+		end
+		Shop.priceStats.errors += 1
+		if i < tries then
+			local gaps = Config.Shop.PRICE_BACKOFF_S
+			task.wait(gaps[i] or gaps[#gaps] or 1)
+		end
+	end
+	priceFailed[key] = true
+	return nil
+end
+
+-- s2c payload: { prices = { [key] = number } }, only the keys read.
+function Shop.pricesPayload(): { [string]: any }
+	return { prices = table.clone(prices) }
+end
+
+function Shop.sendPrices(player: any)
+	if isReal(player) then
+		Net.fire("Shop", "Prices", player, Shop.pricesPayload())
+	end
+end
+
+-- Every key with an id, one after another (gentle on the lookup's limit), then the payload to everyone here.
+-- `onlyFailed`: the later retry of the keys whose read failed. Yields.
+function Shop.loadPrices(onlyFailed: boolean?)
+	for _, key in ipairs(Ids.SHOP_KEYS) do
+		if not prices[key] and (not onlyFailed or priceFailed[key]) then
+			Shop.readPrice(key)
+		end
+	end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		Shop.sendPrices(pl)
+	end
+end
+
+-- Checks only: forget every cached price.
+function Shop._resetPrices()
+	table.clear(prices)
+	table.clear(priceFailed)
+end
+
 function Shop.grant(player: any, payload: { [string]: any })
 	table.insert(Shop.stats.grants, { userId = player.UserId, payload = payload, at = os.clock() })
 	if #Shop.stats.grants > 100 then
@@ -145,6 +235,13 @@ function Shop.prompt(player: any, key: string, ctx: any?): boolean
 		return false
 	end
 	local kind = if Ids.isPass(key) then "pass" else "product"
+	-- M6-SAVE-FIX (audit A2): no developer product prompt while the profile is not saving (temp, lost, leaving):
+	-- whatever it bought could not be written (Receipts answers NotProcessedYet), so the player would pay and see
+	-- nothing until a later join. Passes stay: Roblox owns them and they are read from Roblox on every join.
+	if kind == "product" and not Session.isSaving(player) then
+		Shop.stats.refused["prompt:notSaving"] = (Shop.stats.refused["prompt:notSaving"] or 0) + 1
+		return false
+	end
 	prompts[player] = { key = key, kind = kind, id = id, at = os.clock() }
 	table.insert(Shop.stats.prompts, { userId = player.UserId, key = key, kind = kind, id = id, at = os.clock() })
 	if #Shop.stats.prompts > 100 then
@@ -269,6 +366,11 @@ function Shop.buy(player: any, payload: any): string?
 	if Shop.id(key) <= 0 then
 		return refuse(player, key, "unknown")
 	end
+	-- M6-SAVE-FIX (A2): a product while the profile is not saving: refused before the quote, the client's toast is
+	-- Names.ui.reasons.notSaving ("try again in a moment"). Shop.prompt refuses it too (any other caller).
+	if not Ids.isPass(key) and not Session.isSaving(player) then
+		return refuse(player, key, "notSaving")
+	end
 	if Ids.isPass(key) and Passes.owns(player, key) then
 		return refuse(player, key, "owned")
 	end
@@ -315,6 +417,15 @@ function Shop.start()
 	Net.onServerEvent("Shop", "Buy", function(player, payload)
 		Shop.buy(player, payload)
 	end)
+	-- M6 A3: read-only; answers the cached prices (no lookup on a request), rate-limited by Net (Shop.Prices rate).
+	Net.onServerEvent("Shop", "Prices", function(player, _payload)
+		Shop.sendPrices(player)
+	end)
+	task.spawn(function()
+		Shop.loadPrices(false)
+		task.wait(Config.Shop.PRICE_RETRY_LATER_S)
+		Shop.loadPrices(true)
+	end)
 
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, isPurchased)
 		local player = Players:GetPlayerByUserId(userId)
@@ -338,6 +449,7 @@ function Shop.start()
 	end)
 	Session.onJoin(function(player)
 		Shop.sendState(player)
+		Shop.sendPrices(player) -- M6 A3 (empty until the first read lands; loadPrices sends again then)
 		Policy.onReady(player, function()
 			Shop.sendState(player)
 		end)

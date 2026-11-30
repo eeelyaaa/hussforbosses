@@ -3,66 +3,109 @@
 The orchestrator rewrites this file before and after every wave. A new session reads it first and trusts files and
 `git status` over anything written here about work "in flight".
 
-Updated: 2026-11-29 (producer, after the M5 gate)
-Milestone: **M5 BUILT AND GATED.** Commit `6b0e748`; place saved to Roblox 2026-11-29 11:48.
-**STOP POINT REACHED.** Waiting for the manager's playtest and answers. Read `review-m5.md` first.
+Updated: 2026-11-29 (producer, M6 planned)
+Milestone: **M6 PLANNED.** Plan `requirements/m6-plan.md`, gate `requirements/m6-gate.md`, board `board.md` M6.
+Spec: `decisions.md`, "The manager's feedback after the M5 playtest (2026-11-29)" (map note, N1-N16, blockers, "use the
+defaults", "the general layout of the map is good, just the decorations ... super blocky. no life").
 
 ## Milestones
 | # | Status | Checked how | Commit |
 |---|---|---|---|
-| M0 | done | `verification/m0-setup.md` | 96bbb68 |
-| M1 | done | `verification/m1-exit-checks.md` | a70ff0f |
-| M2 | done | `verification/m2-gate.md` | 02d1d52 |
-| M3 | done | `verification/m3-gate-run.md` (19/1/2) | 612b32e |
-| M4 | done | `verification/m4-gate-run.md` (7/3/4), `review-m2-m4.md` | 8eaeaa3 |
-| M5 | built, gated, waiting for the manager | `verification/m5-gate-run.md`: 28 PASS, 2 FAIL (H26 asset ownership, H27 hub gate 6,142 loaded parts), 2 not run (H31 no /audit, H32 PERF-2); `review-m5.md` | 6b0e748 |
+| M0-M4 | done | `verification/m0-setup.md` ... `m4-gate-run.md` | 96bbb68 .. 8eaeaa3 |
+| M5 | done, played by the manager | `verification/m5-gate-run.md` (28/2/2), `review-m5.md` | 6b0e748, 1d70f36 |
+| M6 | planned; W0 + in-flight tasks running | `requirements/m6-gate.md` K1-K29, S1-S18 | - |
 
-M5 commits in order (local, 8 ahead of GitHub, never pushed): 8591829 start, 2239be9 W0, a54f586 W1, ede6ebf W2,
-651f35c W3, 6b0e748 W4+W5. Saves: 11-28 17:46, 23:49; 11-29 04:31, 07:59, 11:48.
+## M6 in one breath
+Layout stays; decoration redone from mockups the manager picks (the ONE stop, R1). Meanwhile: free Creator Store music
+by area (lobby / lane, crossfade), wind softer and only while running on the lane, heavier hits by a weight 1-4, the
+bag reacts and chains amplify, two-column HUD, smaller zone card, quieter buttons, no empty pictures, a "crazy" day-7
+special, the 30 creatures in three batches (scorpion walk = the motion reference), group-owned meshes, `/audit`.
 
-## What remains (in order, after the manager's playtest and answers)
-1. Fixes from the manager's playtest (his G/P-style notes become the next spec); log answers to `review-m5.md` s4.
-2. PERF-2 (opus, own Studio turn): hub gate 142 parts over 6,000 at radius 448 -> `verification/m5-perf2.md`.
-3. `/audit` (auditor, fable) -> `audits/m5-au1-audit.md`; device pass FR-2 (gui sonnet) -> `audits/m5-fr2-devices.md`;
-   Feel review FE-1 (animator-vfx + audio sonnet) -> `verification/m5-fe1-feel.md`.
-4. Look review LATER items L1-L7 (`audits/m5-look-review.md`), M5-FX-3 world fixes if the playtest asks.
-5. The 30 other bosses: only after the manager's yes on the six (Q8).
-6. Manager-only blockers for publishing: steal items off sale, mesh ownership, pet pass prices and 4 new passes, music
-   licence, Referral Rewards banner after a day live (`manager-todo.md`, `review-m5.md` s4a).
-7. Two-device tests and the published-only checklist; M6 release prep (remove the review line via
-   `studio/RemoveReviewLine.lua`, game page, icon, release notes).
+## In flight (started before the plan; treat as unfinished until evidence exists)
+- M6-RS research -> `requirements/m6-map-research.md` (general sonnet).
+- M6-DB dashboard (steal items off sale, 4 pet passes + 3 renamed, ownership check) -> `verification/m6-dashboard.md`.
+- M6-BUG N1 N3 N5 N6 N8 N12 (scripter opus, lock `scripter-m6bugs`) -> `verification/m6-playtest-bugs.md`.
+  No W1 task opens a file in BUG's diff until it returns.
+
+## Next (in order)
+1. W0 now, in one message: CAP (main, `computer` then `studio`, queue behind BUG), GD-1 (opus), AU-0, UI-0 (sonnet),
+   CR-A1 (opus; special after GD-1), AUD (fable). A-2 (sonnet) after CAP (c). CT-1 (opus) after GD-1.
+   A-1 mockups (fable) after RS + CAP (a): cost before, balance after; open the `.figcraft` in the app.
+2. STOP R1: send the contact sheet; picks to `decisions.md`. Do not start W2 before the picks.
+3. W1 (during the wait): AU-1, FE-1, UI-1, CR-M1, MO-1 (sonnet), D7-1 (opus), OWN-1 (main + general); import batch A
+   by OWN-1's route; CR-S1 (L); G1 (opus, L). Then OS1, save, local commit.
+4. W2 after the picks: A-3 (fable), KIT-1, AMB-1, LT-1; B-HUB -> PERF-H -> B-Z1 ... B-Z6 -> B-SKY, a look beside the
+   mockup between each; CR-A2/M2, CR-S2; G2. OS2, save, commit.
+5. W3: batch C, PERF-F, FR-M6, FL-M6, FE-M6, LK-M6, G3 (the M6 gate), PR-1 review package. Save, commit, stop for the
+   manager's playtest.
 
 ## Owed by the main session
-- Nothing in flight. No agent spawned, no Studio lock held, play stopped, only `HussForBosses` on Workspace.
-- Before any gate: arm nothing by hand; every `studio/checks/` run arms `HFB_AgentGuard` for 30 min (clears at cleanup).
-- Never wipe the Studio test profile (Power 636.7, $1,918, 1 boss, v4, tutorial done): checks use stand-in profiles;
-  tutorial and reward tests use `HFB_SaveOff` + `HFB_TutorialReset`.
-- File > Save to Roblox after every gate and import. Local commit per milestone (approval allows; never push).
-- Wiring is done: icons (23 images), 97 sounds, Bag Brute + voxel arrow meshes. Held: `music`, 109 tier C takes.
+- CAP; opening the mockups `.figcraft`; the contact sheet; every upload (group 432262304) and import; every look on the
+  phone emulator (874 x 402, then 640 x 300) with captures in `verification/m6-looks/`; saves; commits.
+- Before any gate: arm nothing by hand; `studio/checks/` runs arm `HFB_AgentGuard` for 30 min.
+- Never wipe the Studio test profile (Power 636.7, $1,918, 1 boss, v4, tutorial done): stand-in profiles,
+  `HFB_SaveOff` + `HFB_TutorialReset`.
+- File > Save to Roblox after every gate, import and accepted zone. Local commit per accepted wave gate; never push.
 
-## Open questions (all in `manager-todo.md`; defaults in use, none blocks)
-`review-m5.md` section 4: 28 decisions (5 block publishing). Older defaults from `review-m2-m4.md` s4 still stand.
+## Open with the manager
+- STOP R1 (after A-1). Everything else is settled at its default or answered (`manager-todo.md`, M6 section).
+- Ownership: if OWN-1 finds no group route, exact steps go to `manager-todo.md` (an Open Cloud key is theirs to make).
 
 ## Notes to carry into briefs (still true)
-- UI: studs on panels, headers, buttons, counters, cards, slots, toasts; text sits in clean wells (`Kit.textWell`) with
-  a solid patch behind every glyph (`Kit.clearUnder`); one stud grid per surface.
-- World: tall studded walls; no floor arrows, no gate sign boards; labels in studs, never constant screen size.
-  Zone n gate at Z 236 + 200 (n-1), rooms 200 x 92, end wall Z 1436; read `Config.Zones`, never a literal. Rebuild order
-  `BuildSlice -> BuildStrip -> BuildHazards -> BuildZones` (+ BuildHub, BuildPlots, BuildSkyline, SetStreamingModes,
-  BuildBags after SetStreamingModes, ApplyShadows).
-- Streaming radius 448, zone Regions Nonatomic, StreamOutBehavior Opportunistic. Budget: triangles in view <= 300k,
-  draw calls <= 150, shadow calls <= 120, loaded parts <= 6,000, place <= 11,000.
+- UI: studs on panels, headers, buttons, counters, cards, slots, toasts; text in clean wells (`Kit.textWell`) with a solid
+  patch behind every glyph (`Kit.clearUnder`); one stud grid per surface. M6 quiets the button look per A-2.
+- World: LAYOUT FROZEN: zone n gate at Z 236 + 200 (n-1), rooms 200 x 92, end wall Z 1436; read `Config.Zones`, never a
+  literal. No floor arrows, no gate sign boards; labels in studs, never constant screen size; check z-fighting.
+  Rebuild order `BuildSlice -> BuildStrip -> BuildHazards -> BuildZones` (+ BuildHub, BuildPlots, BuildSkyline,
+  SetStreamingModes, BuildBags after SetStreamingModes, ApplyShadows).
+- Streaming radius 448, zone Regions Nonatomic, StreamOutBehavior Opportunistic. Budgets: `m6-plan.md` "Budget".
 - Walk 24. The Studio account owns real passes: checks force `PassOwned` off and stub `Shop.setPromptFn`.
-- Checks: a play call stops near 60 s (use GateAuto for long batches); one fresh session per batch; `run_code` runs in
-  the edit DataModel even in play; client console is not visible through the MCP; a skipped check row must fail.
-- Check what real play shows: sample positions at render, drive the real client, never a server seam alone.
+- Checks: a play call stops near 60 s (GateAuto for long batches); one fresh session per batch; `run_code` runs in the
+  edit DataModel even in play; client console is not visible through the MCP; a skipped check row must fail.
+- Real play: sample positions at render, drive the real client, never a server seam alone.
 - Hot files have one owner per wave; a sync pulls everyone's files: report a broken file you don't own.
+- The importer puts meshes on the user account even with the group chosen: imports go through OWN-1's route.
 
 ## Exists only in the place (hand-built; kept by the saved place)
 - The `HussForBosses` marker, `ServerStorage.DevSync` loader and synced scripts (rebuild steps in `team/CLAUDE.md`).
-- Imported meshes in `ServerStorage.PetScratch` and `BossScratch` (Bag Brute, arrow); `PetTemplates` built by `SetupPets.lua`.
-- The boss review line (7 bosses, 2 dummies) and its driver: removed at M6.
+- Imported meshes in `ServerStorage.PetScratch` and `BossScratch` (Bag Brute, arrow); `PetTemplates` by `SetupPets.lua`.
+- The boss review line (7 bosses, 2 dummies): removed at G1 by `studio/RemoveReviewLine.lua`.
 
 ## Spend
-Higgsfield credits used in the build: 14.72 (M1-M4 10.72; M5 4.0 for nine icons). Balance 20.24 (computed).
-Uploads in M5: 23 images, 97 sounds (audio quota 1,894 of 2,000 left). Models: Bag Brute (6 meshes) + arrow (1) imported.
+Higgsfield used in the build: 14.72. Balance 20.24 (computed; re-read with `balance` before A-1). M6 plan: A-1 mockups
+up to 14, L5/L6 icons about 1; creatures and the special are Blender (0).
+Uploads so far: 23 images, 97 sounds (audio quota 1,894 of 2,000 until 2026-12-12). Music: referenced, not uploaded.
+
+### M6 wave 0 launched (orchestrator, 2026-11-29)
+Running: BUG `scripter-m6bugs` (opus, holds studio) -> `verification/m6-playtest-bugs.md`; map mockups (art-director, fable) -> `requirements/m6-map-mockups/`; GD-1 designer numbers (opus); CR-A1 creature looks batch A (opus); AU-0 free music + wind + hit layers (sonnet); UI-0 two-column HUD, smaller zone card, button look (sonnet); AUD full audit (fable) -> `audits/m6-audit.md`. Shared rules: `requirements/m6-common.md`.
+Next action: when mockups land, look at the contact sheet and show it to the manager (STOP R1: pick per part) ; when BUG releases studio: ownership test import (Studio Default preset, group creator), sync + syntax pass, real-play look, File > Save to Roblox, commit wave 0. Then CT-1 contract (opus) and the W1 gate.
+Note: the Studio MCP showed "connection closed" to the main session at launch time; try one call before trusting that.
+
+### 2026-11-29, wave 0 returns (orchestrator)
+- Map pick: direction A (decisions.md). A-3 build spec running (fable) -> `requirements/m6-map-build-spec.md`.
+- Back: UI-0 (`requirements/m6-hud.md`; patches wanted in BossPanel:94, Rewards:322,460 -> Kit.Portrait; edit checks ScreensB:160, ScreensEvent, ScreensFight:259 read root.Tiles), GD-1 (`requirements/m6-design.md`, Champ Roo), AU-0 (`requirements/m6-sound-map.md`; music ids lobby 9046515443, lane 9046513297; 16 files uploading -> `verification/m6-uploads-1.md`), AUD (`audits/m6-audit.md`: 1 P0, 9 P1, 12 P2).
+- Queued for when BUG releases its files: SAVE-FIX (data-engineer, opus): audit A1 (joiner during a leaver's save gets no plot, Data/Session.lua:985-991, 921-946), A2 (product prompt on a not-saving profile, Systems/Shop.lua:254), A4 (saves refuse unknown creature ids; Schema.VERSION bump for the special) ; then CT-1 contract (opus) taking A4's result, A3 prices from GetProductInfo, A6 sell feel/sound into FE-1/AU-1.
+- Still running: BUG (studio), CR-A1, A-3, upload.
+
+### 2026-11-29 17:46, orchestrator Studio turn 1 (M6)
+- OWN-1 PASS: Studio Default preset + group creator = group-owned meshes. 16 batch A/special files imported; 14 M5 models re-imported (arrow, Bag Brute, five fix-pass bosses, 7 pets). Ids: `verification/m6-model-import.md`. Old copies `<name>_olduser` in the scratch folders. Models.lua NOT rewired yet.
+- Removed stray `HFP_SaveOff`. Place saved to Roblox 17:46 (imports only; no code sync this turn because CT-1 and SAVE-FIX were mid-edit).
+- Back: LT-1 lighting (`verification/m6-lt1-lighting.md`), AMB-1 ambient (`verification/m6-amb1-ambient.md`), BUG (`verification/m6-playtest-bugs.md`, on-screen list UNVERIFIED).
+- Running: CT-1 contract (opus), SAVE-FIX (opus), KIT-1 kit meshes (sonnet).
+- Next: when CT-1 + SAVE-FIX land -> G1-pre gate scripter (opus, own studio): one sync, syntax pass, rewire Models.lua to the new ids (re-imports + batch A via CR-S1), rerun SetupBosses/SetupPets, apply UI-0's patches, run all checks. Then my look (bug fixes, HUD columns, lighting), save, commit. When KIT-1 lands -> import kit (Studio Default preset), then B-HUB.
+
+### 2026-11-29, wave 1 launched (orchestrator)
+- CT-1 contract landed (`requirements/m6-contract.md`, save v5, `Ids.SPECIAL = sp_champ`), SAVE-FIX landed (`verification/m6-save-fix.md`). Neither has run in Studio.
+- KIT-1 v1 REJECTED at my look (faceted lumps); KIT-1b running (modeler-3d, opus) -> `assets-src/models/m6/kit_b/`, `verification/m6-kit1b-meshes.md`.
+- W1 code tasks running, no Studio: D7-1 (scripter, opus), FE-1 (animator-vfx, sonnet), AU-1 (audio, sonnet), UI-1 (gui, sonnet), MO-1 + CR-S1 code half incl. rewiring ALL new model ids into Models.lua (animator-vfx, sonnet).
+- Next: when all five are back -> G1 gate (integration scripter, opus, own studio): one sync, syntax pass, ContractM6 (42), SaveFix (32), run SetupBosses/SetupPets with the new ids, delete `_olduser` copies after, every check and real-play probe, Net.lua merge, Names lines. Then my look, File > Save to Roblox, commit W0+W1. KIT-1b look -> import (Studio Default preset) -> B-HUB.
+
+### 2026-11-29 evening, resumed after the usage limit (orchestrator)
+- All six cut-off agents resumed with SendMessage: D7-1, FE-1, AU-1, UI-1, MO-1 (+ CR-S1 code half, id rewiring, and NEW REV-1: the manager's boss review place with every modelled boss cycling its moves, on `BuildReviewLine.lua`), KIT-1b.
+- Next: unchanged (G1 gate when the five code tasks are back; my look; save; commit; KIT-1b look -> import -> B-HUB).
+
+### 2026-11-29 22:15, kit imported (orchestrator)
+- KIT-1b passed my look (assembly renders); 27 pieces imported, group-owned, in `ServerStorage.KitScratch`; ids in `verification/m6-model-import.md`. Saved to Roblox 22:15.
+- Back, code only, none run: D7-1, FE-1, AU-1, UI-1 (evidence files `verification/m6-d7-1-special.md`, `m6-fe1-feel.md`, `m6-au1-audio.md`, `m6-ui1-screens.md`, each with "patches wanted").
+- Running: MO-1 + CR-S1 code half + id rewiring + REV-1 review place (animator-vfx, sonnet; resumed twice after limits).
+- Next: G1 gate (opus) when MO-1 lands.
