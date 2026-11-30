@@ -62,7 +62,7 @@ for v = 1, 3 do
 		C(("v%d the character's LocalTransparencyModifier is 0 on the frame after the camera update"):format(v), d.ltm == 0, d.ltm)
 		C(("v%d the camera is the helper's (Scriptable, CFrame as solved), FOV %s"):format(v, tostring(d.fov)), d.camOk == true)
 		if d.face ~= nil then C(("v%d the avatar faces its target within 15 degrees"):format(v), d.face <= 15, d.face .. " deg") end
-		C(("v%d the plain avatar has a face decal"):format(v), d.faceDecal == true)
+		C(("v%d the plain avatar has a face (a Decal or the dynamic head FaceControls)"):format(v), d.faceDecal == true, d.headKids)
 	end
 end
 -- the server's word on what was placed

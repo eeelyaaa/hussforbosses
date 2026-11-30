@@ -163,7 +163,9 @@ end
 --     gets no entry (no live v5 record exists: the game is unreleased).
 --   * powerBest = max(power, Config.Rebirth.REQUIRED[rebirths]) (the Power the last rebirth needed is a Power once held; the
 --     table is frozen below as it was at v6).
---   * book.seen is NOT seeded from the bosses (a bought or a starter boss was never beaten); stats start at 0.
+--   * book.captured is seeded from the bosses ON SPOTS (the manager's rule, 2026-11-30: a creature is in the Book once placed in
+--     the base): one entry per creature id, n = how many of it are placed now, first = 0 (before v6: time unknown). The crate
+--     is not placed and is not counted. book.beaten is NOT seeded (a bought or a starter boss was never beaten); stats start at 0.
 -- Idempotent: every key is set only when missing, a special only when it has no entry, so running the step on its own output
 -- (or on a record that already has v6 keys) changes nothing. Rollback note for manager-todo: a place rolled back to v5 code
 -- after this ships answers 'newer' for every v6 record (temp profile, nothing written, nothing lost) until v6 code is back.
@@ -181,7 +183,20 @@ Migrations.steps[5] = function(rec: { [string]: any }): { [string]: any }
 		rec.offers = {}
 	end
 	if rec.book == nil then
-		rec.book = { seen = {} }
+		local captured = {}
+		if type(rec.bosses) == "table" then
+			for _, b in ipairs(rec.bosses) do
+				if type(b) == "table" and type(b.creatureId) == "string" then
+					local e = captured[b.creatureId]
+					if e then
+						e.n += 1
+					else
+						captured[b.creatureId] = { first = 0, n = 1 }
+					end
+				end
+			end
+		end
+		rec.book = { captured = captured, beaten = {} }
 	end
 	if rec.stats == nil then
 		local s = {}

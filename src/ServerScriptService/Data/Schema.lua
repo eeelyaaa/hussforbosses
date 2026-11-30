@@ -87,7 +87,15 @@ Schema.DEFAULTS = {
 	events = {}, -- { [eventId] = { window = int hour index of the last win, wins = int } }; an entry exists only after a win (Events)
 	offers = {}, -- { [offerKey] = last UTC day shown } (the pet prompt caps, m7-spec 7.2) (Offers)
 	powerBest = 0, -- the highest Power ever held; raised by Schema.track inside every mutate, never lowered (History)
-	book = { seen = {} }, -- seen = { [creatureId] = { first = unix, n = wins, r = best boss/player Power ratio of a win } } (History)
+	-- book (the manager, 2026-11-30: "bosses should only be added into it when placed inside the base. 'captured'"). Two maps,
+	-- named so nobody confuses them. The Book's found / not found reads CAPTURED only.
+	--   captured = { [creatureId] = { first = unix of the first placing on a spot (0 = before v6), n = placings } }: a boss uid
+	--     that arrives on a spot (from a fight carry, the crate, a grant; bought or earned) counts once; moving a placed boss,
+	--     a carry, the crate and a sale from the head do not. Written by Schema.track inside the place's own mutate.
+	--   beaten = { [creatureId] = { first = unix of the first win, n = wins, r = best boss/player Power ratio of a win } }:
+	--     silent, for the entry page's "beaten n times" and the underdog line (Systems/History at each fight win).
+	-- The number of entries is bounded by the creature ids the save accepts (LIMITS.zones and Ids): never a fixed 36.
+	book = { captured = {}, beaten = {} },
 	stats = zeroStats(), -- lifetime counters, Schema.STATS (History)
 } :: { [string]: any }
 
@@ -257,13 +265,38 @@ function Schema.isCreature(x: any): boolean
 	return z ~= nil and t ~= nil and z <= Schema.zoneCount() and table.find(Ids.TIERS, t) ~= nil
 end
 
--- v6 (M7-R0): the two rules every mutate (Session's prepare, after the protected-field check) and every load (clamp) apply.
+-- v6 (M7-R0): the rules every mutate (Session's prepare, after the protected-field check) and every load (clamp) apply.
 --   powerBest: raised to power whenever power is above it; never lowered here (a rebirth resets power, not powerBest).
 --   specials: any special in bosses or crate without an entry gets { got = now, stars = 0 } (now = unix in a mutate, true at a
 --   load, where the time is not known). An entry is never removed or changed here: a sold special stays owned.
+--   book.captured (mutates only, `old` given): every boss uid in q.bosses that was not in old.bosses was just PLACED on a spot
+--   (Base's place and swap, the crate take-out, a grant to a spot): its creature's entry gets n + 1, or { first = now, n = 1 }.
+--   A boss moved from spot to spot keeps its uid in bosses and is not counted; nor is the rebirth's own re-placing of kept
+--   bosses (the mutate that raises `rebirths`: the game placed them, the player did not; Rebirth's "kept exactly" holds).
 -- Returns what it changed (for the load's warn line).
-function Schema.track(q: { [string]: any }, now: any): { string }
+function Schema.track(q: { [string]: any }, now: any, old: { [string]: any }?): { string }
 	local changed = {}
+	local bk = q.book
+	if old ~= nil and type(now) == "number" and type(bk) == "table" and type(bk.captured) == "table" and type(q.bosses) == "table"
+		and q.rebirths == old.rebirths then
+		local before = {}
+		for _, b in ipairs(if type(old.bosses) == "table" then old.bosses else {}) do
+			if type(b) == "table" and b.uid ~= nil then
+				before[b.uid] = true
+			end
+		end
+		for _, b in ipairs(q.bosses) do
+			if type(b) == "table" and b.uid ~= nil and not before[b.uid] and Schema.isCreature(b.creatureId) then
+				local e = bk.captured[b.creatureId]
+				if type(e) == "table" and type(e.n) == "number" then
+					e.n += 1
+				else
+					bk.captured[b.creatureId] = { first = math.max(0, math.floor(now)), n = 1 }
+				end
+				table.insert(changed, "book.captured." .. b.creatureId)
+			end
+		end
+	end
 	local pw = q.power
 	if type(pw) == "number" and pw == pw and math.abs(pw) ~= math.huge then
 		local best = q.powerBest
@@ -333,7 +366,7 @@ function Schema.reconcile(r: { [string]: any }): { [string]: any }
 		end
 	end
 	-- v4 tables with fixed fields: a missing field gets its default (a record written before a field existed). v6 adds
-	-- stats (a counter added later is filled at 0) and book (book.seen). Defaults are copied (book.seen is a table).
+	-- stats (a counter added later is filled at 0) and book (captured, beaten). Defaults are copied (each is a table).
 	for _, name in ipairs({ "daily", "invites", "stats", "book" }) do
 		if type(r[name]) == "table" then
 			for k, d in pairs(Schema.DEFAULTS[name]) do
@@ -678,7 +711,7 @@ function Schema.validateV4(r: { [string]: any }): (boolean, string?)
 end
 
 -- v6 keys (M7-R0, team/verification/m7-r0-save-v6.md). A key that is nil passes (a record from before v6 is migrated and
--- reconciled on load). Every map is bounded: specials by Ids (<= #SAVE_SPECIALS + #SPECIALS), book.seen by the creature ids
+-- reconciled on load). Every map is bounded: specials by Ids (<= #SAVE_SPECIALS + #SPECIALS), book.captured / beaten by the creature ids
 -- Schema.isCreature accepts, events and offers by LIMITS.eventKeys / offerKeys. Unknown fields inside an entry are refused (the
 -- next field is a v7 step). Ids are refused, never dropped: a record from a server with more zones or specials than this one is
 -- not overwritten here (temp profile, nothing written).
@@ -699,8 +732,9 @@ local function onlyKeys(t: { [any]: any }, allowed: { [string]: boolean }): bool
 end
 local SPECIAL_FIELDS = { got = true, stars = true }
 local EVENT_FIELDS = { window = true, wins = true }
-local SEEN_FIELDS = { first = true, n = true, r = true }
-local BOOK_FIELDS = { seen = true }
+local BEATEN_FIELDS = { first = true, n = true, r = true }
+local CAPTURED_FIELDS = { first = true, n = true }
+local BOOK_FIELDS = { captured = true, beaten = true }
 function Schema.validateV6(r: { [string]: any }): (boolean, string?)
 	local L = Config.Data.LIMITS
 	local sp = r.specials
@@ -744,15 +778,17 @@ function Schema.validateV6(r: { [string]: any }): (boolean, string?)
 	end
 	local bk = r.book
 	if bk ~= nil then
-		if type(bk) ~= "table" or not onlyKeys(bk, BOOK_FIELDS) or type(bk.seen) ~= "table" then
+		if type(bk) ~= "table" or not onlyKeys(bk, BOOK_FIELDS) or type(bk.captured) ~= "table" or type(bk.beaten) ~= "table" then
 			return false, "book"
 		end
-		for k, v in pairs(bk.seen) do
-			if not Schema.isCreature(k) or type(v) ~= "table" or not onlyKeys(v, SEEN_FIELDS) then
-				return false, "book.seen." .. tostring(k)
-			end
-			if not int(v.first, 0, 1e11) or not int(v.n, 1, 1e9) or (v.r ~= nil and not num(v.r, 0, 1e6)) then
-				return false, "book.seen." .. tostring(k) .. " first/n/r"
+		for name, fields in pairs({ captured = CAPTURED_FIELDS, beaten = BEATEN_FIELDS }) do
+			for k, v in pairs(bk[name]) do
+				if not Schema.isCreature(k) or type(v) ~= "table" or not onlyKeys(v, fields) then
+					return false, "book." .. name .. "." .. tostring(k)
+				end
+				if not int(v.first, 0, 1e11) or not int(v.n, 1, 1e9) or (v.r ~= nil and not num(v.r, 0, 1e6)) then
+					return false, "book." .. name .. "." .. tostring(k) .. " first/n/r"
+				end
 			end
 		end
 	end

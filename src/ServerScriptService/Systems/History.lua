@@ -3,7 +3,8 @@
 -- so nothing is lost before M8 and M9 read it (roadmap section 4: "worth starting silently"). It sends nothing to the client,
 -- adds no remote and never writes to the DataStore itself: every change is a Session.mutate with the "History" claim, written by
 -- the profile's next save (autosave, leave, shutdown) in its one UpdateAsync.
---   book.seen[creatureId] = { first = unix of the first win, n = wins, r = best boss/player Power ratio of a win (2 decimals) }
+--   book.beaten[creatureId] = { first = unix of the first win, n = wins, r = best boss/player Power ratio of a win (2 decimals) }
+--   (NOT what the Book shows as found: that is book.captured, a boss placed in the base, written by Data/Schema.track.)
 --   stats (Schema.STATS): at a fight's end: counters (the fight's countered attacks, any result), and on a win: wins, titans
 --   (variant 'titan'), underdogs (ratio >= Config.Data.HISTORY.UNDERDOG_RATIO, not a tutorial fight, not the giant);
 --   batched (one mutate every Config.Data.HISTORY.FLUSH_S and on leave, before the final write): perfects (a hand-judged PERFECT
@@ -64,9 +65,9 @@ function History.applyFight(q: any, creatureId: string, state: string, info: { [
 	end
 	if Schema.isCreature(creatureId) then
 		local r = round2(if type(info.ratio) == "number" then info.ratio else 0)
-		local e = q.book.seen[creatureId]
+		local e = q.book.beaten[creatureId]
 		if e == nil then
-			q.book.seen[creatureId] = { first = math.max(0, math.floor(now)), n = 1, r = r }
+			q.book.beaten[creatureId] = { first = math.max(0, math.floor(now)), n = 1, r = r }
 		else
 			e.n += 1
 			if r > (e.r or 0) then

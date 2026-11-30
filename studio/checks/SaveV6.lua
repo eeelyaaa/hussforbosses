@@ -9,8 +9,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --      idempotent, v1 / v2 / v4 fixtures through every real step, a v6 record is 'newer' to v5 code (Session answers 'newer')
 --   Z  ids: unknown ids refused; z7_* refused at 6 zones and accepted when LIMITS.zones is set to 7 here; the declared specials
 --   S  stand-in sessions: specials / events / offers round trip (save, leave, rejoin), owners only; a server hop keeps the Boss Hour
---      win (clean release, then a crash with the lock left); powerBest never decreases and survives rebirth; book.seen one entry on
---      a first win, n counts, survives rebirth; History batches; one UpdateAsync per save, none per mutate; the session lock
+--      win (clean release, then a crash with the lock left); powerBest never decreases and survives rebirth; book.captured (the
+--      Book's found, the manager's "captured": placed in the base) counts a boss placed on a spot, not a move, the crate, a sale or
+--      the rebirth's re-placing; book.beaten one entry on a first win, n counts; both survive rebirth; History batches; one UpdateAsync per save, none per mutate; the session lock
 --   R  record size before and after (bytes), worst case with a full book, against RECORD_WARN_BYTES and the 4 MB limit
 -- Before the v6 sync most rows FAIL (v5 code); after it: 0 FAIL. Summary line: "SaveV6 summary: <n> PASS, <m> FAIL".
 local RS = game:GetService("ReplicatedStorage")
@@ -104,13 +105,16 @@ local ok, err = pcall(function()
 		local okF, whyF = Schema.validate(f)
 		local zero = true
 		for _, k in ipairs(Schema.STATS) do if f.stats[k] ~= 0 then zero = false end end
-		check("V5 a fresh profile is v6: specials/events/offers/book.seen empty, the 8 stats 0, powerBest = start Power, valid",
-			okF and f.version == 6 and next(f.specials) == nil and next(f.events) == nil and next(f.offers) == nil and type(f.book.seen) == "table" and next(f.book.seen) == nil
+		check("V5 a fresh profile is v6: specials/events/offers/book.captured/book.beaten empty, the 8 stats 0, powerBest = start Power, valid",
+			okF and f.version == 6 and next(f.specials) == nil and next(f.events) == nil and next(f.offers) == nil and type(f.book.captured) == "table" and next(f.book.captured) == nil
+			and type(f.book.beaten) == "table" and next(f.book.beaten) == nil
 			and #Schema.STATS == 8 and zero and f.powerBest == f.power, whyF)
 		local f2 = Schema.fresh()
-		f2.book.seen.z1_t1 = { first = 1, n = 1 }
+		f2.book.captured.z1_t1 = { first = 1, n = 1 }
+		f2.book.beaten.z1_t1 = { first = 1, n = 1 }
 		f2.stats.wins = 3
-		check("V6 fresh profiles never share a nested default (book.seen, stats)", next(Schema.fresh().book.seen) == nil and Schema.fresh().stats.wins == 0 and next(Schema.DEFAULTS.book.seen) == nil)
+		check("V6 fresh profiles never share a nested default (book.captured, book.beaten, stats)", next(Schema.fresh().book.captured) == nil and next(Schema.fresh().book.beaten) == nil
+			and Schema.fresh().stats.wins == 0 and next(Schema.DEFAULTS.book.captured) == nil and next(Schema.DEFAULTS.book.beaten) == nil)
 	end)
 
 	-- ------------------------------------------------------------------------------------------------ M: the v5 -> v6 step
@@ -134,8 +138,9 @@ local ok, err = pcall(function()
 		for k, v in pairs(v5) do
 			if k ~= "version" and not Schema.equal(m[k], v) then table.insert(lost, k) end
 		end
-		check("M1 a typical v5 record -> v6: valid, every v5 value unchanged, the six keys at their defaults (powerBest = power 1234.5)",
-			okM and m.version == 6 and #lost == 0 and next(m.specials) == nil and next(m.events) == nil and next(m.offers) == nil and next(m.book.seen) == nil
+		check("M1 a typical v5 record -> v6: valid, every v5 value unchanged, the v6 keys at their defaults (powerBest = power 1234.5), book.captured seeded from the placed boss only (z2_t3 { first 0, n 1 }; the crate's z1_t1 not), book.beaten empty",
+			okM and m.version == 6 and #lost == 0 and next(m.specials) == nil and next(m.events) == nil and next(m.offers) == nil and next(m.book.beaten) == nil
+			and Schema.equal(m.book.captured, { z2_t3 = { first = 0, n = 1 } })
 			and m.stats.wins == 0 and m.powerBest == 1234.5, whyM or table.concat(lost, ","))
 		-- M2: a Champ Roo owner (one on spot 2, a second in the crate: two day-7 claims before v6)
 		local roo = Schema.copy(v5)
@@ -147,8 +152,9 @@ local ok, err = pcall(function()
 		for _ in pairs(mr.specials) do nSp += 1 end
 		check("M2 a v5 Champ Roo owner (2 Roos): ONE specials entry sp_champ { got = true, stars = 0 }, valid",
 			okR and nSp == 1 and Schema.equal(mr.specials.sp_champ, { got = true, stars = 0 }), whyR or j(mr.specials))
-		check("M3 ... both Roos stay exactly where they were (bosses and crate unchanged: nothing copied, nothing removed)",
-			Schema.equal(mr.bosses, roo.bosses) and Schema.equal(mr.crate, roo.crate) and countId(mr, "sp_champ") == 2)
+		check("M3 ... both Roos stay exactly where they were (bosses and crate unchanged: nothing copied, nothing removed); captured: the placed Roo and z2_t3 (n 1 each), not the crated Roo",
+			Schema.equal(mr.bosses, roo.bosses) and Schema.equal(mr.crate, roo.crate) and countId(mr, "sp_champ") == 2
+			and Schema.equal(mr.book.captured, { z2_t3 = { first = 0, n = 1 }, sp_champ = { first = 0, n = 1 } }), j(mr.book.captured))
 		-- M4: mid-carry. The carry is runtime-only and never saved: a Roo carried out of the crate is still in the crate; a spot boss
 		-- carried off its spot is still in bosses; a fight boss being carried home is in neither. A stray `carry` key (never written by
 		-- toRecord, but planted here) must not count as a second Roo.
@@ -215,23 +221,24 @@ local ok, err = pcall(function()
 			fn(r)
 			return (Schema.validate(r))
 		end
-		check("Z1 unknown ids refused: crate 'sp_fake', a name 'Chomp Frog', 'z01_t1', 'z1_t7'; book.seen 'sp_fake'; specials 'sp_fake'",
+		check("Z1 unknown ids refused: crate 'sp_fake', a name 'Chomp Frog', 'z01_t1', 'z1_t7'; book.captured and book.beaten 'sp_fake'; specials 'sp_fake'",
 			not rec(function(r) r.crate = { { uid = "a", creatureId = "sp_fake", level = 1 } } end)
 			and not rec(function(r) r.crate = { { uid = "a", creatureId = "Chomp Frog", level = 1 } } end)
 			and not rec(function(r) r.crate = { { uid = "a", creatureId = "z01_t1", level = 1 } } end)
 			and not rec(function(r) r.crate = { { uid = "a", creatureId = "z1_t7", level = 1 } } end)
-			and not rec(function(r) r.book.seen.sp_fake = { first = 1, n = 1 } end)
+			and not rec(function(r) r.book.captured.sp_fake = { first = 1, n = 1 } end)
+			and not rec(function(r) r.book.beaten.sp_fake = { first = 1, n = 1 } end)
 			and not rec(function(r) r.specials.sp_fake = { got = true, stars = 0 } end))
-		check("Z2 today's ids still accepted: z1_t1 .. z6_t6, the starter z1_t0, sp_champ (crate and book.seen)",
+		check("Z2 today's ids still accepted: z1_t1 .. z6_t6, the starter z1_t0, sp_champ (crate and the book)",
 			rec(function(r) r.crate = { { uid = "a", creatureId = "z6_t6", level = 1 }, { uid = "b", creatureId = "z1_t0", level = 1 }, { uid = "c", creatureId = "sp_champ", level = 1 } } end)
-			and rec(function(r) r.book.seen.z6_t6 = { first = 1, n = 1 }; r.book.seen.z1_t0 = { first = 1, n = 2, r = 0.5 } end))
+			and rec(function(r) r.book.captured.z6_t6 = { first = 1, n = 1 }; r.book.captured.sp_champ = { first = 0, n = 1 }; r.book.beaten.z1_t0 = { first = 1, n = 2, r = 0.5 } end))
 		check("Z3 the declared specials: sp_giant and sp_scrap accepted in the crate and in specials (Ids.SAVE_SPECIALS)",
 			type(Ids.SAVE_SPECIALS) == "table" and rec(function(r) r.crate = { { uid = "a", creatureId = "sp_giant", level = 1 }, { uid = "b", creatureId = "sp_scrap", level = 1 } }; r.specials = { sp_giant = { got = 1796479300, stars = 4 }, sp_scrap = { got = true, stars = 0 } } end))
 		local function z7()
 			return {
 				crate = rec(function(r) r.crate = { { uid = "a", creatureId = "z7_t1", level = 1 } } end),
 				boss = rec(function(r) r.bosses = { { uid = "a", creatureId = "z7_t6", level = 1, spot = 1, padCash = 0, padStamp = 0 } } end),
-				book = rec(function(r) r.book.seen.z7_t3 = { first = 1, n = 1 } end),
+				book = rec(function(r) r.book.captured.z7_t3 = { first = 1, n = 1 }; r.book.beaten.z7_t3 = { first = 1, n = 1 } end),
 				beaten = rec(function(r) r.zonesBeaten = { 1, 7 } end),
 				seen = rec(function(r) r.zonesSeen = { 7 } end),
 				z8 = rec(function(r) r.crate = { { uid = "a", creatureId = "z8_t1", level = 1 } } end),
@@ -248,14 +255,16 @@ local ok, err = pcall(function()
 		Config.Data.LIMITS.zones = saved.zones
 		local c = z7()
 		check("Z6 back to 6: refused again (the validators read Config at call time)", not c.crate and not c.book and not c.beaten, j(c))
-		check("Z7 bounds: stars 5, a 17th event, an offer day -1, an unknown stats key, a book field other than seen, an extra field on a seen entry: each refused",
+		check("Z7 bounds: stars 5, a 17th event, an offer day -1, an unknown stats key, a book field other than captured/beaten, an extra field on an entry, r on a captured entry: each refused",
 			not rec(function(r) r.specials.sp_champ = { got = true, stars = 5 } end)
 			and not rec(function(r) for i = 1, 17 do r.events["e" .. i] = { window = 1, wins = 1 } end end)
 			and rec(function(r) for i = 1, 16 do r.events["e" .. i] = { window = 1, wins = 1 } end end)
 			and not rec(function(r) r.offers.fightLost = -1 end)
 			and not rec(function(r) r.stats.luck = 1 end)
 			and not rec(function(r) r.book.star = {} end)
-			and not rec(function(r) r.book.seen.z1_t1 = { first = 1, n = 1, skin = "x" } end)
+			and not rec(function(r) r.book.beaten.z1_t1 = { first = 1, n = 1, skin = "x" } end)
+			and not rec(function(r) r.book.captured.z1_t1 = { first = 1, n = 1, r = 2 } end)
+			and not rec(function(r) r.book.captured.z1_t1 = { first = 1, n = 0 } end)
 			and not rec(function(r) r.powerBest = 0 / 0 end))
 	end)
 
@@ -273,7 +282,8 @@ local ok, err = pcall(function()
 		local refusedAll = Session.mutate(A, function(q) q.specials.sp_giant = { got = 1, stars = 0 } end) == false
 			and Session.mutate(A, function(q) q.events.giant = { window = 1, wins = 1 } end) == false
 			and Session.mutate(A, function(q) q.offers.fightLost = 1 end) == false
-			and Session.mutate(A, function(q) q.book.seen.z1_t1 = { first = 1, n = 1 } end) == false
+			and Session.mutate(A, function(q) q.book.beaten.z1_t1 = { first = 1, n = 1 } end) == false
+			and Session.mutate(A, function(q) q.book.captured.z1_t1 = { first = 1, n = 1 } end) == false
 			and Session.mutate(A, function(q) q.stats.wins = 5 end) == false
 			and Session.mutate(A, function(q) q.powerBest = 1e9 end) == false
 			and Session.mutate(A, function(q) q.events.giant = { window = 1, wins = 1 } end, offTok) == false
@@ -331,23 +341,23 @@ local ok, err = pcall(function()
 		Session.set(C, "power", 900.5)
 		local b3 = Session.get(C).powerBest
 		check("S9 powerBest follows Power up (500), stays when Power falls (100 -> still 500), rises again (900.5)", b1 == 500 and b2 == 500 and b3 == 900.5, ("%s %s %s"):format(tostring(b1), tostring(b2), tostring(b3)))
-		-- History: book.seen and stats
+		-- History: book.beaten and stats
 		local now0 = os.time()
 		local fw = { creatureId = "z2_t3", ratio = 2.456, endsAt = 1, counters = 2 }
 		local w1 = History.onFightEnd(C, fw, "win")
-		local e1 = Schema.copy(Session.get(C).book.seen.z2_t3)
+		local e1 = Schema.copy(Session.get(C).book.beaten.z2_t3)
 		local w2 = History.onFightEnd(C, { creatureId = "z2_t3", ratio = 1.2, endsAt = 1, counters = 0 }, "win")
-		local e2 = Session.get(C).book.seen.z2_t3
+		local e2 = Session.get(C).book.beaten.z2_t3
 		local nEntries = 0
-		for _ in pairs(Session.get(C).book.seen) do nEntries += 1 end
-		check("S10 a first win adds ONE book.seen entry { first = now, n = 1, r = 2.46 }; a second win of the same creature: still one entry, n 2, first unchanged, r stays the best",
-			w1 and w2 and e1 and e1.n == 1 and e1.r == 2.46 and math.abs(e1.first - now0) <= 2 and e2.n == 2 and e2.first == e1.first and e2.r == 2.46 and nEntries == 1, j({ e1, e2 }))
+		for _ in pairs(Session.get(C).book.beaten) do nEntries += 1 end
+		check("S10 a first win adds ONE book.beaten entry (book.captured untouched: a win is not a capture) { first = now, n = 1, r = 2.46 }; a second win of the same creature: still one entry, n 2, first unchanged, r stays the best",
+			w1 and w2 and e1 and e1.n == 1 and e1.r == 2.46 and math.abs(e1.first - now0) <= 2 and e2.n == 2 and e2.first == e1.first and e2.r == 2.46 and nEntries == 1 and next(Session.get(C).book.captured) == nil, j({ e1, e2 }))
 		History.onFightEnd(C, { creatureId = "z1_t1", ratio = 0.5, endsAt = 1, counters = 1 }, "loss")
 		History.onFightEnd(C, { creatureId = "z1_t1", ratio = 3, counters = 0 }, "win") -- the tutorial fight: no clock
 		History.onFightEnd(C, { creatureId = "z3_t2", ratio = 0.8, endsAt = 1, counters = 0, variant = "titan" }, "win")
 		local s = Session.get(C).stats
 		check("S11 stats: wins 4, counters 3 (a loss counts its counters), underdogs 1 (2.46 counts; the tutorial win at 3x does not), titans 1; a loss adds no book entry",
-			s.wins == 4 and s.counters == 3 and s.underdogs == 1 and s.titans == 1 and Session.get(C).book.seen.z1_t1 ~= nil and Session.get(C).book.seen.z1_t1.n == 1, j(s))
+			s.wins == 4 and s.counters == 3 and s.underdogs == 1 and s.titans == 1 and Session.get(C).book.beaten.z1_t1 ~= nil and Session.get(C).book.beaten.z1_t1.n == 1, j(s))
 		History.perfect(C); History.perfect(C); History.perfect(C)
 		History.add(C, "carries", 2)
 		local beforeFlush = Session.get(C).stats.perfects
@@ -357,8 +367,34 @@ local ok, err = pcall(function()
 		check("S13 an unknown creature id in a fight end adds no book entry (the stats still count)", (function()
 			local n0 = Session.get(C).stats.wins
 			History.onFightEnd(C, { creatureId = "z9_t9", ratio = 1, endsAt = 1, counters = 0 }, "win")
-			return Session.get(C).book.seen.z9_t9 == nil and Session.get(C).stats.wins == n0 + 1
+			return Session.get(C).book.beaten.z9_t9 == nil and Session.get(C).stats.wins == n0 + 1
 		end)())
+		-- book.captured: the place path (a uid newly on a spot), the manager's "captured" (2026-11-30)
+		local cap = function() return Session.get(C).book.captured end
+		local uP1, uP2, uB = Session.newUid(C), Session.newUid(C), Session.newUid(C)
+		Session.mutate(C, function(qq) table.insert(qq.crate, { uid = uP1, creatureId = "z3_t4", level = 1 }) end)
+		local afterCrate = cap().z3_t4
+		Session.mutate(C, function(qq) -- the crate take-out placed on spot 5 (Base's placeOp, origin crate)
+			for i, b in ipairs(qq.crate) do if b.uid == uP1 then table.remove(qq.crate, i) break end end
+			table.insert(qq.bosses, { uid = uP1, creatureId = "z3_t4", level = 1, spot = 5, padCash = 0, padStamp = 0 })
+		end)
+		local c1 = Schema.copy(cap().z3_t4)
+		Session.mutate(C, function(qq) for _, b in ipairs(qq.bosses) do if b.uid == uP1 then b.spot = 6 end end end) -- moved spot to spot
+		local c2 = Schema.copy(cap().z3_t4)
+		Session.mutate(C, function(qq) for i, b in ipairs(qq.bosses) do if b.uid == uP1 then table.remove(qq.bosses, i) break end end end) -- sold
+		Session.mutate(C, function(qq) table.insert(qq.bosses, { uid = uP2, creatureId = "z3_t4", level = 1, spot = 6, padCash = 0, padStamp = 0 }) end) -- a fight carry placed
+		local c3 = Schema.copy(cap().z3_t4)
+		local markTok = Session.claim("BoughtMark")
+		Session.mutate(C, function(qq) table.insert(qq.crate, { uid = uB, creatureId = "z5_t5", level = 1, bought = { source = "spin", buyer = C.UserId } }) end, markTok)
+		local cB0 = cap().z5_t5
+		Session.mutate(C, function(qq) -- the bought boss taken out of the crate and placed (its mark moves with it)
+			for i, b in ipairs(qq.crate) do if b.uid == uB then table.remove(qq.crate, i) break end end
+			table.insert(qq.bosses, { uid = uB, creatureId = "z5_t5", level = 1, spot = 7, padCash = 0, padStamp = 0, bought = { source = "spin", buyer = C.UserId } })
+		end)
+		local cB1 = cap().z5_t5
+		check("S13a captured: into the crate = nothing; placed on a spot = { first = now, n = 1 }; moved spot to spot = unchanged; sold = unchanged; another one placed = n 2, first kept",
+			afterCrate == nil and c1 and c1.n == 1 and math.abs(c1.first - os.time()) <= 2 and Schema.equal(c2, c1) and c3 and c3.n == 2 and c3.first == c1.first, j({ c1, c2, c3 }))
+		check("S13b a bought (spin) boss: in the crate not captured, placed from the crate = captured (the rule is 'placed inside the base')", cB0 == nil and cB1 and cB1.n == 1, j(cB1))
 		-- rebirth: power resets, powerBest / book / stats / specials stay
 		Session.set(C, "power", 20e6)
 		Session.mutate(C, function(q) table.insert(q.bosses, { uid = "c-roo", creatureId = "sp_champ", level = 2, spot = 1, padCash = 0, padStamp = 0 }) end)
@@ -373,7 +409,7 @@ local ok, err = pcall(function()
 		local beforeC = strip(q)
 		T.leave(C, "check")
 		C = Session.standIn(-9602)
-		check("S16 after rebirth, leave and rejoin: powerBest 20,000,000 and book.seen (3 entries) survive", Session.get(C).powerBest == 20e6 and Schema.equal(strip(Session.get(C)), beforeC), j({ pb = Session.get(C).powerBest }))
+		check("S16 after rebirth, leave and rejoin: powerBest 20,000,000, book.captured and book.beaten survive", Session.get(C).powerBest == 20e6 and Schema.equal(strip(Session.get(C)), beforeC), j({ pb = Session.get(C).powerBest }))
 
 		-- one UpdateAsync per save, none per mutate
 		local S = T.session(C)
@@ -434,10 +470,14 @@ local ok, err = pcall(function()
 			end
 			-- a full book: every creature id the save accepts at 7 zones (42 + the starter) and every declared special
 			Config.Data.LIMITS.zones = 7
-			for z = 1, 7 do for t = 1, 6 do r.book.seen[("z%d_t%d"):format(z, t)] = { first = 1796479200, n = 999999999, r = 999999.99 } end end
-			r.book.seen.z1_t0 = { first = 1796479200, n = 999999999, r = 999999.99 }
+			local function full(id)
+				r.book.captured[id] = { first = 1796479200, n = 999999999 }
+				r.book.beaten[id] = { first = 1796479200, n = 999999999, r = 999999.99 }
+			end
+			for z = 1, 7 do for t = 1, 6 do full(("z%d_t%d"):format(z, t)) end end
+			full("z1_t0")
 			for _, id in ipairs(Ids.SAVE_SPECIALS) do
-				r.book.seen[id] = { first = 1796479200, n = 999999999, r = 999999.99 }
+				full(id)
 				r.specials[id] = { got = 1796479200, stars = Config.Data.LIMITS.specialStars }
 			end
 			for i = 1, Config.Data.LIMITS.eventKeys do r.events[("event_%02d_long_name_x"):format(i)] = { window = 99999999999, wins = 999999999 } end
@@ -454,10 +494,10 @@ local ok, err = pcall(function()
 		local f5 = v5of(f6)
 		local t5, t6 = #HttpService:JSONEncode(f5), #HttpService:JSONEncode(f6)
 		local nBook = 0
-		for _ in pairs(b6.book.seen) do nBook += 1 end
-		print(("SaveV6 SIZE worst case v5 %d bytes, v6 %d bytes (+%d; book.seen %d entries); fresh v5 %d, fresh v6 %d (+%d); limits %d warn, 4194304 DataStore")
+		for _ in pairs(b6.book.captured) do nBook += 1 end
+		print(("SaveV6 SIZE worst case v5 %d bytes, v6 %d bytes (+%d; book.captured and book.beaten %d entries each); fresh v5 %d, fresh v6 %d (+%d); limits %d warn, 4194304 DataStore")
 			:format(n5, n6, n6 - n5, nBook, t5, t6, t6 - t5, Config.Data.RECORD_WARN_BYTES))
-		check(("R1 worst case with a full book (%d entries), 3 specials, 16 events, 16 offers: valid, %d bytes (v5 worst %d), under RECORD_WARN_BYTES and 4 MB"):format(nBook, n6, n5),
+		check(("R1 worst case with a full book (%d captured + as many beaten: 7 zones x 6, the starter, 3 specials; the book grows with Config, never a fixed 36), 3 specials, 16 events, 16 offers: valid, %d bytes (v5 worst %d), under RECORD_WARN_BYTES and 4 MB"):format(nBook, n6, n5),
 			ok6 and n6 < Config.Data.RECORD_WARN_BYTES and n6 < 4194304 and nBook == 46, why6)
 		check(("R2 a fresh record: v5 %d bytes -> v6 %d bytes"):format(t5, t6), t6 > t5 and t6 - t5 < 400, t6 - t5)
 	end)

@@ -38,7 +38,8 @@ local HAIR_ID: number? = nil
 -- ---------------------------------------------------------------- the shots (team/requirements/release-art.md section 2)
 local BASE_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z2_t6", "z6_t6" } -- spots 1..7, small to big, Star Golem last (the manager: yes)
 local PUNCH_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4" }
-local POWER_MULT = 2 -- the player's Power against the fought boss (plan: double)
+local POWER_MULT = 0.12 -- the player's Power against the fought Titan; the fight lasts as many beats as it takes (2 x the Titan fell in 3.5 s, 0.6 x in 2 to 4 s)
+local ICON_POWER_MULT = 0.12 -- the player's Power against Chomp Frog: a few beats, not one
 local ICON_ROAMERS = { "z1_roam1", "z1_roam2", "z1_roam3" }
 
 local mine: { [string]: boolean } = {} -- config / client hooks this script set (cleared when the shot ends)
@@ -170,21 +171,22 @@ local function waitRoamer(id: string, creature: string?, secs: number): boolean
 	return false
 end
 
-local setup
+local setup: (string, number, boolean?) -> ()
 
 -- a fight shot keeps itself going: when the fight ends (a win leaves the boss on the player's head and blocks the next fight) it sets the shot up again
 local function watchFight(p: Player, shot: string, my: number)
 	task.spawn(function()
-		local fought = false
+		local fought, since = false, 0
 		local idleSince = os.clock()
 		while token == my do
 			task.wait(0.5)
 			if Fight.get(p) then
+				if not fought then since = os.clock() end
 				fought = true
 				idleSince = os.clock()
 			elseif fought and os.clock() - idleSince > 2 then
-				say("the fight ended, setting " .. shot .. " up again")
-				task.spawn(setup, shot, my)
+				say(("the fight lasted %.1f s; setting %s up again"):format(idleSince - since, shot))
+				task.spawn(setup, shot, my, true)
 				return
 			elseif not fought and os.clock() - idleSince > 40 then
 				say("no fight yet: stand at the boss and press the punch key (F or the mouse)")
@@ -194,7 +196,7 @@ local function watchFight(p: Player, shot: string, my: number)
 	end)
 end
 
-function setup(shot: string, my: number)
+function setup(shot: string, my: number, again: boolean?)
 	local p = localPlayer()
 	if not p then warn("Photo: no player") return end
 	if workspace:GetAttribute("HFB_SaveOff") ~= true then
@@ -207,18 +209,22 @@ function setup(shot: string, my: number)
 	while (Session.state(p) == nil or Session.state(p) == "loading") and os.clock() - t0 < 30 do task.wait(0.2) end
 	local char, hrp, plot = waitReady(p, 40)
 	if not (char and hrp and plot) then warn("Photo: the character or the plot did not appear in 40 s") return end
-	task.wait(3) -- a few seconds after the plot exists (the game's own spawn placement)
+	if not again then task.wait(3) end -- a few seconds after the plot exists (the game's own spawn placement)
 	if token ~= my then return end
 	say("setting up " .. shot)
 
 	cfg("FxQuality", 3)
-	state("Wipe", true)
-	char, hrp, plot = waitReady(p, 40)
-	if not (char and hrp and plot) or token ~= my then return end
-	task.wait(1)
-	applyPlain(char)
-	state("TutorialStep", 14)
-	state("SetPower", 5000)
+	if again then
+		pcall(Carry.take, p) -- a win left the boss on the head: it blocks the next fight
+	else
+		state("Wipe", true)
+		char, hrp, plot = waitReady(p, 40)
+		if not (char and hrp and plot) or token ~= my then return end
+		task.wait(1)
+		applyPlain(char)
+		state("TutorialStep", 14)
+		state("SetPower", 5000)
+	end
 	local expect = 0
 	local frame = plotFrame(plot)
 
@@ -256,13 +262,14 @@ function setup(shot: string, my: number)
 		local id = ICON_ROAMERS[1]
 		state("ForceRoam", id .. "=z1_t1")
 		if not waitRoamer(id, "z1_t1", 15) then warn("Photo: the Chomp Frog roamer did not appear (" .. id .. ")") return end
+		state("SetPower", math.max(1, math.floor(Roam.get(id).power * ICON_POWER_MULT)))
 		if not standNearRoamer(p, char, hrp, id) then warn("Photo: the roamer is gone") return end
 		p:SetAttribute("HFB_PhotoBoss", id)
 		watchFight(p, shot, my)
 	elseif shot == "carry" then
 		cfg("LogForce", "clear")
 		state("GrantBoss", "z1_t4")
-		-- the Rolling Log (hazard 1) of zone 1: stand 14 studs hub-ward of its lane, facing the hub, the boss on the head
+		-- the Rolling Log (hazard 1) of zone 1 (lane Z 248, the hub deck is higher): stand 9 studs inside the zone, facing the hub, the boss on the head
 		local log
 		for _, m in ipairs(game:GetService("CollectionService"):GetTagged("HFB_Hazard")) do
 			if m:GetAttribute("HazardId") == 1 and m:IsDescendantOf(workspace) then log = m break end
@@ -270,7 +277,7 @@ function setup(shot: string, my: number)
 		if not log then warn("Photo: no Rolling Log (HFB_Hazard, HazardId 1) in the place") return end
 		local home = (log :: Model):GetPivot().Position
 		local rh = rootHeight(char, hrp)
-		local pos = Vector3.new(home.X, home.Y - 1 + rh, home.Z - 14)
+		local pos = Vector3.new(home.X, home.Y - 1 + rh, home.Z + 9)
 		-- ground under that point
 		local rp = RaycastParams.new()
 		rp.FilterDescendantsInstances = { char }

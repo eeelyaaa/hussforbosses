@@ -27,6 +27,8 @@ end)
 local function frames(n: number) for _ = 1, n do RunService.RenderStepped:Wait() end end
 
 local function measure(shot: string, v: number)
+	local tw = os.clock()
+	while not PhotoMode.api and os.clock() - tw < 30 do task.wait(0.2) end
 	local S = PhotoMode.state
 	local api = PhotoMode.api
 	api.setVariant(v)
@@ -69,7 +71,8 @@ local function measure(shot: string, v: number)
 	end
 	out.dist = math.floor((S.dist or 0) * 10) / 10
 	local head = c and c:FindFirstChild("Head")
-	out.faceDecal = head ~= nil and head:FindFirstChildWhichIsA("Decal") ~= nil
+	out.faceDecal = head ~= nil and head:FindFirstChildWhichIsA("Decal") ~= nil or head:FindFirstChildWhichIsA("FaceControls") ~= nil
+	local kids = {} if head then for _, k in ipairs(head:GetChildren()) do table.insert(kids, k.ClassName .. ":" .. k.Name) end end out.headKids = table.concat(kids, ",")
 	local json = HttpService:JSONEncode(out)
 	Net.get("Profile", "TestReport"):FireServer({ name = ("photo_%s_%d"):format(shot, v), json = json:sub(1, 1000) })
 end
@@ -96,3 +99,6 @@ game:GetService("LogService").MessageOut:Connect(function(m, t)
 	if m:sub(1, 6) == "Photo:" or t == Enum.MessageType.MessageError then task.delay(0.05 * n, fwd, m) end
 end)
 fwd("probe up")
+for _, e in ipairs(game:GetService("LogService"):GetLogHistory()) do
+	if e.message:sub(1, 6) == "Photo:" or e.messageType == Enum.MessageType.MessageError then fwd(e.message) end
+end

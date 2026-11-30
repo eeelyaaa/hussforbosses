@@ -31,6 +31,7 @@ local mod = mk("ModuleScript", "HFB_PhotoMode", "Rigs.lua", SPS)
 local cl = mk("LocalScript", "HFB_PhotoModeClient", "Client.lua", SPS)
 local sv = mk("Script", "HFB_PhotoModeServer", "Server.lua", SSS)
 
+for _, s in ipairs({ sv, cl, mod }) do local f, e = loadstring(s.Source) check(s.Name .. " compiles", f ~= nil, e) end
 -- the hook rows exist (read only through TestHooks.get)
 local TH = require(game.ReplicatedStorage.Shared.TestHooks)
 check("TestHooks lists Photo (config, string) and PhotoVariant (config, number)", TH.HOOKS.Photo ~= nil and TH.HOOKS.Photo.type == "string" and TH.HOOKS.PhotoVariant ~= nil and TH.HOOKS.PhotoVariant.type == "number", "run the DevSync sync first if this fails")

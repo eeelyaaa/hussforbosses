@@ -16,18 +16,18 @@ PhotoMode.FOV = { base = 70, punch = 50, fight = 60, icon = 50, carry = 60 }
 -- the icon is cropped square from the middle of the box: its fit box is that square
 PhotoMode.SQUARE = { icon = true }
 -- margin kept inside the fit box (fraction of the box)
-PhotoMode.MARGIN = { base = 0.04, punch = 0.05, fight = 0.05, icon = 0.12, carry = 0.05 }
+PhotoMode.MARGIN = { base = 0.04, punch = 0.05, fight = 0.05, icon = 0.08, carry = 0.05 }
 
 -- Variants: az = degrees from BEHIND the subject's forward direction f, turning toward the subject's right (90 = its right side, 180 = in front of it),
 -- el = degrees above the aim point. sign = nil: the client picks the side that faces the yard (base, punch, carry), or the fixed sign here.
 -- base: f = into the plot (so az 0 is the view from the yard); punch: f = avatar toward the bag; fight / icon: f = avatar toward the boss;
--- carry: f = the way the avatar faces (towards the hub).
+-- carry: f = the way the avatar faces (towards the hub; the Rolling Log crosses 9 studs ahead of it).
 PhotoMode.VARIANTS = {
 	base = { { az = 0, el = 24 }, { az = 38, el = 16 }, { az = 42, el = 7, flip = true } },
 	punch = { { az = 115, el = 8, yard = true }, { az = 90, el = 4, yard = true }, { az = 65, el = -2, yard = true } },
 	fight = { { az = -25, el = 6 }, { az = -90, el = 8 }, { az = -60, el = 2 } },
 	icon = { { az = 130, el = -2 }, { az = 100, el = 0 }, { az = 155, el = -4 } },
-	carry = { { az = 155, el = 4, yard = true }, { az = 130, el = 3, yard = true }, { az = 100, el = -2, yard = true } },
+	carry = { { az = 125, el = 4 }, { az = -125, el = 3 }, { az = 100, el = -1 } },
 }
 
 -- the live state the client keeps (read by the probe)

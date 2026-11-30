@@ -1917,3 +1917,14 @@ in this chat. I would like to work through the art stuff etc and get it publishe
 them. I'm thinking 16/day budget. maybe $10 on engagement $5 on plays. run it for 3-4 days. watch our event funnels and traffic and what players do, what happens,
 catch any bugs etc. and make improvements from there."
 Open: "M7 before release" and "published today, ads for 3-4 days" pull against each other (M7 part one is four days of work). Asked the manager once.
+
+### The manager, 2026-11-30: release order and the screenshot avatar (verbatim)
+"okay. then we can clean things up as they stand now and start working on m7 as an event (and adveritsing it on the game page) as soon as we release.
+
+also I think when I said default avatar vs the users avatar, I misunderstood your question. we should let users use their own avatar. unless you're using that for
+screenshots? then yea keep going! but I was thinking of using this boy for the screenshots. if that makes sense. I think it's the new male default one.
+
+yea. let's target publishing by tomorrow at the latest. target today."
+(With a picture: Roblox's classic default boy: brown Pal Hair, white skin, black jacket over a blue motorcycle T-shirt, dark green jeans.)
+Settled: option A. Publish M6 as it stands (target today, tomorrow at the latest); M7 starts as the event right after release and is advertised on the game page.
+Players keep their own avatars in the game (nothing changes there); the release-art screenshots use the default boy in the picture.

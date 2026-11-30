@@ -811,9 +811,9 @@ else
 			local _, rF = T.rawRead(uid0)
 			local okF, whyF = Schema.validate(rF)
 			check(Session.state(P) == "live" and Schema.VERSION == 6 and p.version == 6 and rF and rF.version == 6 and okF
-				and next(rF.specials) == nil and next(rF.events) == nil and next(rF.offers) == nil and next(rF.book.seen) == nil
+				and next(rF.specials) == nil and next(rF.events) == nil and next(rF.offers) == nil and next(rF.book.captured) == nil and next(rF.book.beaten) == nil
 				and rF.stats.wins == 0 and rF.stats.giantWins == 0 and rF.powerBest == rF.power,
-				"e1 fresh profile: v6 in the store, specials/events/offers/book.seen empty, stats 0, powerBest = power", whyF or j({ v = rF and rF.version, pb = rF and rF.powerBest }))
+				"e1 fresh profile: v6 in the store, specials/events/offers/book.captured/book.beaten empty, stats 0, powerBest = power", whyF or j({ v = rF and rF.version, pb = rF and rF.powerBest }))
 			-- e2: every v6 key set through its owner, then save, leave, rejoin
 			local fr = { creatureId = "z2_t3", ratio = 2.5, endsAt = 1, counters = 2 }
 			Session.set(P, "power", 4321)
@@ -824,6 +824,8 @@ else
 			end, evTok)
 			local okO = Session.mutate(P, function(q) q.offers.fightLost = 20422 end, offTok)
 			local okH = History.onFightEnd(P, fr, "win")
+			local uCap = Session.newUid(P)
+			Session.mutate(P, function(q) table.insert(q.bosses, { uid = uCap, creatureId = "z4_t2", level = 1, spot = 1, padCash = 0, padStamp = 0 }) end) -- placed
 			History.perfect(P)
 			History.perfect(P)
 			History.add(P, "carries", 1)
@@ -835,9 +837,11 @@ else
 			check(stL == "saved" and rL and rL.specials.sp_giant and rL.specials.sp_giant.stars == 2 and rL.events.giant.window == 37 and rL.events.giant.wins == 3
 				and rL.offers.fightLost == 20422 and rL.powerBest == 4321 and rL.power == 100,
 				"e2 the record holds specials, events, offers; powerBest 4321 after Power fell to 100", j({ s = rL and rL.specials, e = rL and rL.events, o = rL and rL.offers, pb = rL and rL.powerBest }))
-			local seen = rL and rL.book.seen.z2_t3
-			check(seen and seen.n == 1 and seen.r == 2.5 and seen.first > 0 and rL.stats.wins == 1 and rL.stats.underdogs == 1 and rL.stats.counters == 2,
-				"e2 the record holds book.seen.z2_t3 { first, n 1, r 2.5 } and stats wins 1, underdogs 1, counters 2", j({ b = rL and rL.book, s = rL and rL.stats }))
+			local bt = rL and rL.book.beaten.z2_t3
+			local cp = rL and rL.book.captured.z4_t2
+			check(bt and bt.n == 1 and bt.r == 2.5 and bt.first > 0 and rL.stats.wins == 1 and rL.stats.underdogs == 1 and rL.stats.counters == 2 and rL.book.captured.z2_t3 == nil,
+				"e2 the record holds book.beaten.z2_t3 { first, n 1, r 2.5 } (not captured: a win is not a capture) and stats wins 1, underdogs 1, counters 2", j({ b = rL and rL.book, s = rL and rL.stats }))
+			check(cp and cp.n == 1 and cp.first > 0, "e2 a boss placed on a spot is in the record's book.captured (z4_t2 { first, n 1 })", j(rL and rL.book.captured))
 			check(rL and rL.stats.perfects == 2 and rL.stats.carries == 1 and History.pending(P) == nil,
 				"e2 the batched perfects (2) and carries (1) landed in the leave's own write (History's onLeaving flush runs before it)", rL and j(rL.stats))
 			T.join(P)

@@ -18,6 +18,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local RS = game:GetService("ReplicatedStorage")
 local lp = Players.LocalPlayer
 local PhotoMode = require(script.Parent:WaitForChild("HFB_PhotoMode"))
+print("Photo: client script started")
 local TestHooks = require(RS:WaitForChild("Shared"):WaitForChild("TestHooks"))
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Avatar = require(Controllers:WaitForChild("Avatar"))
@@ -85,7 +86,7 @@ local function myPlot(): Model?
 	return nil
 end
 
-local function plotFrame(plot: Model): (Vector3, Vector3, Vector3)? -- o, ex, ey as Systems/Carry.plotFrame
+local function plotFrame(plot: Model) -- o, ex, ey as Systems/Carry.plotFrame; nil when the spots are not streamed in
 	local s1, s2, s9 = plot:FindFirstChild("Spot_1"), plot:FindFirstChild("Spot_2"), plot:FindFirstChild("Spot_9")
 	if not (s1 and s2 and s9) then return nil end
 	local function fl(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
@@ -151,9 +152,10 @@ local function gather(sh: string): any?
 	local required: { Vector3 } = {}
 	local optional: { Vector3 } = {}
 	local p0 = hrp.Position
-	local function addAvatar()
-		table.insert(required, p0 + Vector3.new(0, 3.3, 0))
-		table.insert(required, p0 - Vector3.new(0, 2.8, 0))
+	local function addAvatar(into: { Vector3 }?)
+		local to = into or required
+		table.insert(to, p0 + Vector3.new(0, 3.3, 0))
+		table.insert(to, p0 - Vector3.new(0, 2.8, 0))
 		table.insert(subjects, { name = "avatar", kind = "avatar", point = head.Position })
 	end
 	local function addModel(m: Model, name: string, kind: string, into: { Vector3 })
@@ -186,13 +188,15 @@ local function gather(sh: string): any?
 		if #bosses < expect and os.clock() - waitSince < 25 then return nil end
 		for i, m in ipairs(bosses) do addModel(m, "boss" .. i, "boss", optional) end
 		ctx.f = flat(subjects[2].point - p0).Unit
+		ctx.optionalMax = 3
 		ctx.yardDir = -ey
 	elseif sh == "fight" or sh == "icon" then
 		local id = lp:GetAttribute("HFB_PhotoBoss")
 		local st = id and BossVisuals.roamState(id)
 		local boss = st and st.boss
 		if not (boss and boss.Parent) then return nil end
-		addAvatar()
+		addAvatar(if sh == "icon" then optional else nil) -- the icon is the glove and the face; the avatar joins the frame only if it costs little
+		ctx.optionalMax = 1.6
 		addModel(boss, if sh == "fight" then "titan" else "frog", "boss", required)
 		local bp = subjects[2].point
 		ctx.f = flat(bp - p0)
@@ -215,6 +219,7 @@ local function gather(sh: string): any?
 			table.insert(optional, home + Vector3.new(0, 4, 0))
 		end
 		ctx.f = flat(hrp.CFrame.LookVector).Unit
+		ctx.optionalMax = 3
 	else
 		return nil
 	end
@@ -290,6 +295,10 @@ local function holdPose()
 		if hum then
 			if savedAutoRotate == nil then savedAutoRotate = hum.AutoRotate end
 			hum.AutoRotate = false
+		end
+		if shot == "base" and S.cf then -- the base shot: the avatar faces the camera (variant by variant)
+			local to = flat(S.cf.Position - hold.Position)
+			if to.Magnitude > 1 then hold = CFrame.lookAt(hold.Position, hold.Position + to.Unit) end
 		end
 		hrp.CFrame = hold
 		hrp.AssemblyLinearVelocity = Vector3.zero
@@ -378,4 +387,5 @@ PhotoMode.api = {
 	frame = function() cameraStep(); neutraliseFade() end,
 }
 
+print("Photo: client script loaded")
 task.defer(onShotChanged)
