@@ -267,3 +267,16 @@ Update 1 size: 78.75 role-days without the ring (M7 19.75, M8 23.5, M8b 9, M9 26
 **New first task of W0: W0-FLAGS** (`m7-plan.md`): the feature-flag module `Shared/Config/Features.lua`, off for Live, on in Studio, with a check. No feature code of M7 or later starts before it.
 Next action unchanged: finish R0 (save v6), then W0-FLAGS beside R0-2, then M7 W0.
 
+
+## 2026-11-30 13:15, Studio is CLOSED; everything that needs it waits on the manager
+No RobloxStudioBeta process; Studio MCP times out. The place was last saved to Roblox at 09:54 (hills from Parts). NOT in the saved place: Workspace.BaseExamples,
+the photo helper scripts, and every code change synced since 09:54 (cash piles were saved at 09:29; save v6, the photo hooks and later fixes were not). All of it
+is in the repo and comes back with one DevSync sync plus `BuildPhotoMode.lua` (and `BuildBaseExamples.lua` only if wanted again).
+Settled today: publish M6 as it stands (target today), the manager publishes, the main session saves and prepares; features from M7 on behind switches; Update 1 =
+M7-M9 + boxing ring, live in parts; Update 2 = M10 + findings. Screenshot avatar: Roblox's default boy (ids verified in the photo helper).
+Running without Studio: gui-designer opus (seven release UI fixes, `verification/release-ui-fixes.md`), scripter opus (carry bug, DROP button, boss walk sound
+removed, `verification/release-carry-fixes.md`), game-designer fable (boxing-ring-spec.md).
+When Studio is open on the place again, in this order: sync; run both fix agents' NOT RUN checks (resume them); SaveV6 + the save regression once more on the
+synced place; BuildPhotoMode; art captures (base, punch, fight, icon; `assets-src/page/captures/README.md`, burst script in the session scratchpad: rewrite if
+gone); Higgsfield (10.24 credits, estimate each); RemovePhotoMode (and RemoveBaseExamples if present); clear HFB_ attributes; save to Roblox; commit; tell the
+manager the build is ready to publish (`release-readiness.md`).
