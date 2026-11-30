@@ -46,6 +46,14 @@ return {
 			bale = "x2", cart = "trim", wheel = "mass", trunk = "trim", fence = "trim", rail = "mass", rock = "mass", moss = "leaf",
 			bird = "kit.shared.birdDark", reed = "leaf2", fish = "x2", petals = "x1", ledge = "x2", lily = "kit.shared.dirtPath",
 		},
+		-- M6-B-Z2: same keys as brickbrawl zone2 (colour roles; stub picks other roles so the skin check sees a different value)
+		zone2 = {
+			swag = { "x1", "mass" }, pane = "x2", flowers = { "x1", "pop", "x2" }, butterflies = { "x2", "pop" }, banners = { "x2", "mass" },
+			palm = "trim", frond = "leaf2", cactus = "leaf2", rock = "trim", reed = "leaf2", bird = "kit.shared.birdDark", ledge = "x2",
+			post = "trim", crateA = "trim", crateB = "mass", barrel = "x1", lampPost = "mass", fence = "trim", rail = "mass", rope = "mass",
+			awning = { "x1", "mass" }, potA = "mass", potB = "x1", potC = "x2", rug = "x2", dune = "z.floorB", mound = "z.capB", arch = "trim",
+			dust = "x1", gateRock = "trim", gateArm = "mass",
+		},
 		-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 		-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 		kit = {

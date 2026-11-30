@@ -136,3 +136,7 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - PERF-H: parts PASS, triangles in view 87k vs 70k FAIL -> KIT-1c (Blob_A/B 294 tris accepted; Flower_Heads sent back for petals, <= 260). NOT imported yet: import the 3 from assets-src/models/m6/kit_c, put new ids in Dressing.kit, rerun BuildHub/BuildPlots/BuildZone1, re-measure with PerfHub.
 - Zone loaded parts (z1 6,254, z3 7,055 after a walk) still over 6,000: PERF-F.
 - Next: B-Z2 (builder sonnet, lock id builder-m6z2), then Z3..Z6, B-SKY, creature batches B/C, G2.
+
+## 2026-11-30 01:38, kit_c imported and swapped in, saved 01:37:03
+- Flower_Heads took three tries (sonnet x2 rejected, opus accepted at 290 tris). Hub kit tris 107,942 -> 59,794; zone 1 59,951 -> 37,585.
+- In-view triangles not re-measured (PERF-F). B-Z2 (builder-m6z2) running; this commit may include its half-written files.

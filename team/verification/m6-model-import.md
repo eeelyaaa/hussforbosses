@@ -71,3 +71,11 @@ Tyre=84168193748882 Vine_Hang=98807698224892
 ```
 Open from KIT-1b: Critter_Fish is long on X but `Ambient.lua` jumps it facing -Z (it would leap sideways): the builder rotates the
 placed fish 90 degrees or AMB fixes the axis at G2. Critters read as dots past ~20 studs.
+
+## Kit v2c (KIT-1c), imported 2026-11-30 01:36, group-owned (3 of 3), swapped into `ServerStorage.KitScratch`
+Lighter versions after PERF-H; same boxes and pivots. Ids in `Dressing.kit.meshes`, triangles in `FillKit.KIT_TRIS`.
+```
+Flower_Heads=108045512172656 (290 tris, was 680)  Blob_A=72552491405627 (294, was 678)  Blob_B=124564380826308 (294, was 698)
+```
+After rebuild: hub kit triangles 59,794 (was 107,942), zone 1 37,585 (was 59,951). BuildHub, BuildPlots, BuildZone1 0 failed; WorldHub 25/0; WorldZ1 20/0.
+Triangles in view at the hub centre NOT re-measured yet (PerfHub probe): do it at PERF-F.

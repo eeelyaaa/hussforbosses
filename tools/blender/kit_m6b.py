@@ -358,28 +358,32 @@ def flower_heads(nm, box, rng):
     for fi, (x, z, h) in enumerate(pos):
         out = Vector((x * 0.3, 1.0, z * 0.2 - 0.45)).normalized()
         c = Vector((x, h, z)) + Vector((out.x, 0, out.z)) * 0.25
-        m.merge(sweep([(x, 0, z), tuple(c - out * 0.12)] if LIGHT else [(x, 0, z), (x + (c.x - x) * 0.5, h * 0.5, z + (c.z - z) * 0.5), tuple(c - out * 0.12)], lambda i, k: 0.08, 4, cap_end=False))
+        m.merge(sweep([(x, 0, z), tuple(c - out * 0.02)] if LIGHT else [(x, 0, z), (x + (c.x - x) * 0.5, h * 0.5, z + (c.z - z) * 0.5), tuple(c - out * 0.12)], lambda i, k: 0.08, 4, cap_end=False))
         e1 = Vector((1, 0, 0)); e1 = (e1 - out * e1.dot(out)).normalized(); e2 = out.cross(e1)
         S = 20; ro = rng.random() * 2 * PI + PI / 20; R = 0.7
         def lobe(a): return 0.5 + 0.5 * abs(math.cos(2.5 * (a - ro))) ** 0.3       # round lobes, sharp notches
         def P(a, r, up): return c + (e1 * math.cos(a) + e2 * math.sin(a)) * r + out * up
         A = [2 * PI * q / S for q in range(S)]
-        if LIGHT:   # kit_c (KIT-1c redo): flat 5-petal disc, notched (15 rim verts: notch, shoulder, shoulder), a low 5-sided dome centre, closed underneath: 40 tris a head
-            ap = m.vert(c + out * 0.42)
-            A5 = [2 * PI * q / 5 + ro for q in range(5)]; A15 = [2 * PI * q / 15 + ro for q in range(15)]
-            r5 = [m.vert(P(a, 0.20, 0.14)) for a in A5]
-            rr = [(0.58, 0.06), (0.82, 0.13), (0.82, 0.13)]
-            r15 = [m.vert(P(a, rr[q % 3][0], rr[q % 3][1])) for q, a in enumerate(A15)]
-            bo = m.vert(c - out * 0.12)
-            for q in range(5): m.tri(r5[q], r5[(q + 1) % 5], ap)
-            i = j = 0                                                     # stitch the two loops by angle
-            while i < 5 or j < 15:
-                ta = (i + 1) / 5.0 if i < 5 else 9; tb = (j + 1) / 15.0 if j < 15 else 9
-                if i < 5 and ta <= tb:
-                    m.tri(r5[i % 5], r5[(i + 1) % 5], r15[j % 15]); i += 1
-                else:
-                    m.tri(r15[j % 15], r15[(j + 1) % 15], r5[i % 5]); j += 1
-            for q in range(15): m.tri(r15[(q + 1) % 15], r15[q], bo)
+        if LIGHT:   # kit_c (KIT-1c, third build, hand-built): per head a 20-vertex rosette rim (each petal: notch, shoulder, tip,
+            # shoulder, sampled on kit_b's own lobe curve and cup heights), petals cut to the centre so the 5 notch vertices are
+            # the dome's base ring; dome = base ring + 1 ring (offset 36 deg) + apex; thin closed underside fanned to one point.
+            # top 15 + dome 15 + underside 20 + 4-sided stem 8 = 58 tris a head, 290 for the five heads.
+            D = PI / 5; SH = math.radians(30)   # shoulders 30 deg off the tip: wide round petals that nearly touch (21 deg read as a pinwheel)
+            N = [m.vert(P(ro + D + 2 * D * k, 0.27, 0.10)) for k in range(5)]        # notch k sits between tip k and tip k+1
+            T, S1, S2 = [], [], []
+            for k in range(5):
+                t = ro + 2 * D * k
+                T.append(m.vert(P(t, R, 0.08 + 0.16)))
+                for (lst, a) in ((S1, t - SH), (S2, t + SH)):
+                    lst.append(m.vert(P(a, 0.63, 0.21)))
+            B = [m.vert(P(ro + 2 * D * k, 0.19, 0.24)) for k in range(5)]           # dome ring 2, over the petal tips
+            ap = m.vert(c + out * 0.30); bo = m.vert(c - out * 0.10)
+            rim = []
+            for k in range(5): rim += [N[k - 1], S1[k], T[k], S2[k]]
+            for k in range(5):
+                m.tri(N[k - 1], S1[k], T[k]); m.tri(N[k - 1], T[k], N[k]); m.tri(N[k], T[k], S2[k])   # petal k
+                m.tri(N[k - 1], B[k], N[k]); m.tri(B[k], B[(k + 1) % 5], N[k]); m.tri(B[k], ap, B[(k + 1) % 5])   # dome
+            for q in range(20): m.tri(rim[q], bo, rim[(q + 1) % 20])                 # underside
             continue
         ap = m.vert(c + out * 0.3)
         ring_c = [m.vert(P(a, 0.2, 0.22)) for a in A]                  # dome rim
@@ -392,7 +396,7 @@ def flower_heads(nm, box, rng):
             m.quad(ring_d[q], ring_d[j], ring_c[j], ring_c[q])
             m.quad(ring_r[q], ring_r[j], ring_d[j], ring_d[q])
             m.tri(ring_r[j], ring_r[q], bo)
-    return finish(nm, mesh_bm(m), box, sharp=(60 if LIGHT else 50))
+    return finish(nm, mesh_bm(m), box, sharp=(55 if LIGHT else 50))
 
 def cactus(nm, box, rng):
     balls = []
@@ -1066,13 +1070,68 @@ def pair_tile(name, dist, path, el_deg=14, lens=28):
     cam_look((frm[0], frm[1], frm[2]), (0, bx[1] / 2, 0), lens=lens)
     render(path)
 
+def emat(col, emit=False):
+    """A node material for EEVEE (colmat only sets the viewport colour Workbench uses)."""
+    mt = bpy.data.materials.new("E"); mt.use_nodes = True; nt = mt.node_tree
+    bs = [n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"][0]
+    bs.inputs["Base Color"].default_value = (col[0], col[1], col[2], 1); bs.inputs["Roughness"].default_value = 0.85
+    if emit:
+        bs.inputs["Emission Color"].default_value = (col[0], col[1], col[2], 1); bs.inputs["Emission Strength"].default_value = 1.0
+    mt.diffuse_color = (col[0], col[1], col[2], 1)
+    return mt
+
+def srgb(h):
+    def lin(c): c /= 255.0; return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return tuple(lin(int(h[i:i + 2], 16)) for i in (0, 2, 4))
+
+def flower_compare(path):
+    """flower_compare.png: kit_b (left) and kit_c (right), same camera, pink #FF7EB6 on green, EEVEE with a sun from above and sky
+    ambient; Roblox-like camera (70 deg vertical FOV) pitched 30 deg down; top panel close (7 studs), bottom panel 20 studs."""
+    import numpy as np
+    pink = emat(srgb("FF7EB6")); grass = emat(srgb("4CA43C")); ink = emat((0.0, 0.0, 0.0), emit=True); paper = emat((1, 1, 1), emit=True)
+    panels = []
+    for (dist, tag) in ((7.0, "close, 7 studs"), (20.0, "about 20 studs")):
+        clear_scene(); sc = bpy.context.scene
+        sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x = 1200; sc.render.resolution_y = 700; sc.render.resolution_percentage = 100
+        sc.render.film_transparent = False; sc.view_settings.view_transform = "Standard"; sc.render.image_settings.file_format = "PNG"
+        if not sc.world: sc.world = bpy.data.worlds.new("W")
+        sc.world.use_nodes = True; bg = sc.world.node_tree.nodes["Background"]
+        bg.inputs["Color"].default_value = (0.55, 0.70, 0.95, 1); bg.inputs["Strength"].default_value = 0.9
+        sun = bpy.data.lights.new("S", "SUN"); sun.energy = 3.2; sun.angle = math.radians(3)
+        so = bpy.data.objects.new("S", sun); link(so); so.rotation_euler = (math.radians(20), math.radians(-12), 0)
+        g = rbox(-60, 60, -0.5, 0, -40, 60, (0, 0, 0)); g.data.materials[0] = grass
+        for (mn, X, lab) in (("Flower_Heads_b", 3.2, "kit_b  680 tris"), ("Flower_Heads", -3.2, "NEW kit_c  %d tris" % len(MESHES["Flower_Heads"].polygons))):
+            ob = bpy.data.objects.new(mn, MESHES[mn]); link(ob)
+            ob.material_slots[0].link = "OBJECT"; ob.material_slots[0].material = pink
+            ob.location = (-X, 0, 0.75)                     # Roblox (X, 0.75, 0): box centre, bottom on the ground
+        el = math.radians(30); frm = (0, 0.75 + dist * math.sin(el), -dist * math.cos(el))
+        co = cam_look(frm, (0, 0.75, 0)); co.data.sensor_fit = "VERTICAL"; co.data.angle_y = math.radians(70)
+        def text(body, lx, ly, size, mat):
+            tx = bpy.data.curves.new("t", "FONT"); tx.body = body; tx.size = size; tx.align_x = "CENTER"
+            to = bpy.data.objects.new("t", tx); to.data.materials.append(mat); link(to)
+            to.parent = co; to.location = (lx, ly, -2.0)
+        h = 2.0 * math.tan(math.radians(35)); w = h * 1200 / 700
+        text("kit_b (680 tris)", -w * 0.25, h * 0.40, 0.085, ink); text("NEW kit_c (%d tris)" % len(MESHES["Flower_Heads"].polygons), w * 0.25, h * 0.40, 0.085, ink)
+        text(tag + ", camera 30 deg down", 0, -h * 0.45, 0.06, ink)
+        p = os.path.join(REN_C, "_cmp_%d.png" % int(dist)); render(p); panels.append(p)
+    arrs = []
+    for p in panels:
+        im = bpy.data.images.load(p); a = np.empty(im.size[0] * im.size[1] * 4, dtype=np.float32); im.pixels.foreach_get(a)
+        arrs.append(a.reshape(im.size[1], im.size[0], 4)); W, H = im.size; bpy.data.images.remove(im); os.remove(p)
+    sep = np.ones((8, W, 4), dtype=np.float32)
+    full = np.concatenate([arrs[1], sep, arrs[0]], axis=0)          # images are stored bottom-up: close panel ends on top
+    out = bpy.data.images.new("cmp", W, full.shape[0], alpha=True); out.pixels.foreach_set(full.ravel())
+    out.filepath_raw = path; out.file_format = "PNG"; out.save()
+
 def kit_c_main():
     global LIGHT
     os.makedirs(OUT_C, exist_ok=True); os.makedirs(REN_C, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rows = []
+    rows = []; names = C_NAMES
+    for a in sys.argv:
+        if a.startswith("only="): names = tuple(n for n in a[5:].split(",") if n in C_NAMES)   # e.g. only=Flower_Heads: other kit_c files untouched
     for (name, fn, box, seed, ds, col) in PIECES:
-        if name not in C_NAMES: continue
+        if name not in names: continue
         LIGHT = False; mb = fn(name, box, random.Random(seed * 7919)); mb.name = name + "_b"
         LIGHT = True; mc = fn(name, box, random.Random(seed * 7919))
         MESHES[name + "_b"] = mb; MESHES[name] = mc; BOX[name] = box; BOX[name + "_b"] = box
@@ -1081,9 +1140,17 @@ def kit_c_main():
         export(ob, os.path.join(OUT_C, name + ".fbx")); bpy.data.objects.remove(ob)
         rows.append((name, rb, rc))
         print("KITC", json.dumps(dict(piece=name, b=rb, c=rc)))
-    json.dump([dict(piece=n, kit_b=b, kit_c=c) for (n, b, c) in rows], open(os.path.join(OUT_C, "kit_c_report.json"), "w"), indent=1)
+    rp = os.path.join(OUT_C, "kit_c_report.json"); old = json.load(open(rp)) if os.path.exists(rp) else []
+    new = {n: dict(piece=n, kit_b=b, kit_c=c) for (n, b, c) in rows}
+    json.dump([new.pop(o["piece"], o) for o in old] + list(new.values()), open(rp, "w"), indent=1)
     # comparison tiles: each piece, close and about 20 studs
     near = {"Flower_Heads": 6.4, "Blob_A": 12.8, "Blob_B": 16.0}
+    if "Flower_Heads" not in names:
+        for (name, _b, _c) in rows:
+            pair_tile(name, near[name], os.path.join(REN_C, "tile_%s_close.png" % name), lens=24)
+            pair_tile(name, 20.0, os.path.join(REN_C, "tile_%s_20.png" % name))
+        return
+    flower_compare(os.path.join(REN_C, "flower_compare.png"))
     pair_tile("Flower_Heads", 6.4, os.path.join(REN_C, "tile_Flower_Heads_high.png"), el_deg=50, lens=24)
     for (name, _b, _c) in rows:
         pair_tile(name, near[name], os.path.join(REN_C, "tile_%s_close.png" % name), lens=24)

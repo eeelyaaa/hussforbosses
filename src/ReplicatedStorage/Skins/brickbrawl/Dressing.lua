@@ -37,7 +37,7 @@ return {
 		orderRight = { "T2", "S5", "S7", "S4", "T3", "S8", "S6", "S3", "T4", "S1", "T1", "S8", "S6" },
 		zones = {
 			{ mass = hex("#8B5A36"), trim = hex("#DDA75E"), leaf = hex("#3FA23F"), leaf2 = hex("#8FD13B"), pop = hex("#FF7FB6"), cloth = hex("#FF7FB6"), lamp = hex("#FFC23D"), x1 = hex("#E3C567"), x2 = hex("#F2F4F7"), wallC = hex("#F0C987"), floorC = hex("#3E9426") },
-			{ mass = hex("#D9B36A"), trim = hex("#C8643C"), leaf = hex("#4FA36A"), leaf2 = hex("#7CC48E"), pop = hex("#2FC4B8"), cloth = hex("#2FC4B8"), lamp = hex("#FFE9A8"), x1 = hex("#EDE3CF"), x2 = hex("#9C4A2B"), wallC = hex("#2FC4B8"), floorC = hex("#C29550") },
+			{ mass = hex("#D9B36A"), trim = hex("#C8643C"), leaf = hex("#4FA36A"), leaf2 = hex("#7CC48E"), pop = hex("#2FC4B8"), cloth = hex("#2FC4B8"), lamp = hex("#FFB63D"), x1 = hex("#EDE3CF"), x2 = hex("#9C4A2B"), wallC = hex("#2FC4B8"), floorC = hex("#C29550") },
 			{ mass = hex("#8A5A3C"), trim = hex("#6B4430"), leaf = hex("#3E9A4A"), leaf2 = hex("#6CC06A"), pop = hex("#C8443A"), cloth = hex("#C8443A"), lamp = hex("#FFE9A8"), x1 = hex("#F3EFE2"), x2 = hex("#C9A36A"), wallC = hex("#F3E7B6"), floorC = hex("#CDB06C") },
 			{ mass = hex("#6F7FA3"), trim = hex("#56658A"), leaf = hex("#2F7F6E"), leaf2 = hex("#F1F6FB"), pop = hex("#B58CFF"), cloth = hex("#B58CFF"), lamp = hex("#BFE9FF"), x1 = hex("#9FD8F5"), x2 = hex("#5AA9E0"), wallC = hex("#B58CFF"), floorC = hex("#A9CBE6"), t = { x1 = 0.2, x2 = 0.2 } },
 			{ mass = hex("#5E5560"), trim = hex("#2B262F"), leaf = hex("#7F6E72"), leaf2 = hex("#8C7B80"), pop = hex("#FF8A1F"), cloth = hex("#A2402E"), lamp = hex("#FFC83D"), x1 = hex("#FFC83D"), x2 = hex("#D9CFC2"), wallC = hex("#A2402E"), floorC = hex("#6B5C61"), neon = { pop = true, x1 = true } },
@@ -48,7 +48,7 @@ return {
 	-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 	-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 	kit = {
-		meshes = { Blob_A = 96401236782703, Blob_B = 111863162342912, Cone_Tier = 121330721447236, Frond_Fan = 122261159315288, Trunk_Curve = 102827533940657, Tuft = 100258203602094, Flower_Heads = 82096890895154, Cactus = 112207959939258, Dead_Tree = 81127119331992, Vine_Hang = 98807698224892, Rock_A = 74191692920530, Rock_B = 95217221642215, Crystal = 132591961414711, Hill_Mound = 126657890740470, Mountain_Flat = 70528671683494, Arch = 126617313518570, Bunting_Run = 105787922613595, Rope_Swag = 137985852487362, Cloth_Banner = 93681793406101, Awning_Round = 97224601004782, Tyre = 84168193748882, Boat = 125849990105466, Skull_Panel = 80501467348894, Critter_Bird = 122188920747478, Critter_Butterfly = 80424221253316, Critter_Crab = 78260600462091, Critter_Fish = 136777533804568 },
+		meshes = { Blob_A = 72552491405627, Blob_B = 124564380826308, Cone_Tier = 121330721447236, Frond_Fan = 122261159315288, Trunk_Curve = 102827533940657, Tuft = 100258203602094, Flower_Heads = 108045512172656, Cactus = 112207959939258, Dead_Tree = 81127119331992, Vine_Hang = 98807698224892, Rock_A = 74191692920530, Rock_B = 95217221642215, Crystal = 132591961414711, Hill_Mound = 126657890740470, Mountain_Flat = 70528671683494, Arch = 126617313518570, Bunting_Run = 105787922613595, Rope_Swag = 137985852487362, Cloth_Banner = 93681793406101, Awning_Round = 97224601004782, Tyre = 84168193748882, Boat = 125849990105466, Skull_Panel = 80501467348894, Critter_Bird = 122188920747478, Critter_Butterfly = 80424221253316, Critter_Crab = 78260600462091, Critter_Fish = 136777533804568 },
 		tex = { ripple = 0 },
 		shared = { dirtPath = hex("#B98A5A"), lily = hex("#58B947"), rope = hex("#C9A36A"), tyre = hex("#2B262F"), bird = hex("#F2F4F7"), birdDark = hex("#3E3842"), band2 = hex("#9CCB9A"), band3 = hex("#BFD6EE"), band3b = hex("#AEC6E4"), cloud = hex("#FFFFFF") },
 	},
@@ -61,6 +61,15 @@ return {
 		butterflies = { "pop", "x2" },
 		bale = "x1", cart = "mass", wheel = "trim", trunk = "mass", fence = "mass", rail = "trim", rock = "padStone", moss = "leaf2",
 		bird = "kit.shared.bird", reed = "leaf", fish = "x1", petals = "pop", ledge = "wallC", lily = "kit.shared.lily",
+	},
+	-- M6-B-Z2 (requirements/m6-map-build-spec.md 3.4 and 3.6, zone 2 Sand Blocks): the colour ROLES zone 2's redecoration picks (role names of fill.zones[2], kit.shared keys, "z.<name>" zone
+	-- tokens or Tokens colours; the build never holds a colour). `lamp` of zone 2 is now #FFB63D (it was the pale #FFE9A8, which renders white as Neon), like zone 1's.
+	zone2 = {
+		swag = { "cloth", "x2" }, pane = "lamp", flowers = { "pop", "x1", "trim" }, butterflies = { "pop", "trim" }, banners = { "pop", "x1" },
+		palm = "x2", frond = "leaf", cactus = "leaf", rock = "mass", reed = "leaf", bird = "kit.shared.bird", ledge = "wallC",
+		post = "mass", crateA = "mass", crateB = "trim", barrel = "x2", lampPost = "trim", fence = "mass", rail = "trim", rope = "trim",
+		awning = { "cloth", "kerbWhite" }, potA = "trim", potB = "x2", potC = "pop", rug = "pop", dune = "z.floorA", mound = "z.capA", arch = "mass",
+		dust = "floorC", gateRock = "mass", gateArm = "trim",
 	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 	-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.
