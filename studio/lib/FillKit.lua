@@ -672,9 +672,11 @@ function FK.new(o)
 		local col, tr, roleNeon = resolve(zn, colourName)
 		p.Color = col
 		local neon = fl.N or (fl.R and roleNeon)
-		StudLook.apply(p, neon and { neon = true } or { smooth = true })
-		local sa = p:FindFirstChildOfClass("SurfaceAppearance") -- M6-KE: the stud-textured hills (SetupHillStuds); a SurfaceAppearance does not show MeshPart.Color
-		if sa then sa.Color = col end
+		-- M6-ORC-STUD2 (the manager, 2026-11-30: "it's using the wrong stud type for the hills"): the stepped hill pieces take the SAME stud as the walls,
+		-- the `Stud` MaterialVariant StudLook gives a mesh (raised, lit studs at the world's pitch), not the flat baked SurfaceAppearance tried first.
+		local studPiece = piece == "Hill_Step" or piece == "Hill_Step_W" or piece == "Mound_Step"
+		if studPiece then for _, sa in ipairs(p:GetChildren()) do if sa:IsA("SurfaceAppearance") then sa:Destroy() end end end
+		StudLook.apply(p, neon and { neon = true } or (studPiece and {} or { smooth = true }))
 		if neon then ks.neon += 1 end
 		local t = fl.T or tr
 		if t then p.Transparency = t end

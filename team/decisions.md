@@ -1798,3 +1798,50 @@ were 101 of 150 at PERF-F. Reverse: build band 2 from Hill_Step (coarser, stretc
 - TEAM CALL M6-ZS-7 (the manager 2026-11-30, relayed: "mockups of zone strip look good"; "if something is just text it should be transparent"): built as drawn, with the new rule applied to the strip and the odds panel: "You: Y", NEW ZONE! and the visitors line are outlined labels straight on the studded surface (no ink tag, white tag or white well). Kept: the hazard tag and the rarity chips (colour carries meaning; a question). The rest of the UI is a follow-up list in `verification/m6-zone-strip.md`, not changed here. Open: `Kit.clearUnder` (M5 P4, the plain patch under glyphs on studs) may be what the manager means; not changed (would undo M5 P4 and loosen TextFit T6 / S11).
 - 2026-11-30 TEAM CALL M6-CASH-1 (scripter-m6cash, the manager's "a little cash model or something for the pile of cash"): the pad shows the skin's CashPile_S / _M / _B (1-2 / 3-4 / 5-6 stacks), one white MeshPart per pad made through `InsertService:CreateMeshPartAsync` like the guide arrow, centred on the pad top and turned 90 deg on the back row; the green slabs remain the fallback while an id is 0 (stub) or the load fails. `Skins/*/Models.lua` carries `cashPile`; the numbers (S/M thresholds 2 and 4, pop 1.12 over 0.1 s) are `Config.Base.PILE`, taken from `Feel.GLOVE.POP.two` / `UiFun.COUNT.POP`. No server change. Reverse: set the three ids to 0 in the skin (the slabs return).
 - 2026-11-30 TEAM CALL M6-CASH-2 (scripter-m6cash): the pop on a new size grows in from 1.12 x; a collect (or the plot emptying when its owner leaves) pops the pile to 1.12 x while it fades out, then destroys it, so a collect is felt without a new sound key or a new number outside Config. The `$N` label offset (3.5) stays: it clears the B pile by 0.48 stud.
+
+### The manager, 2026-11-30, fifth and sixth messages (verbatim)
+"add it as a milestone I can run in another chat with build command. are we basically done aside from any feedback I have on the game?"
+
+"keep patch, use plain avatar boy, sure lets have star golem, and other defaults.
+
+i don't know what the plain patch is. what do you mean?
+
+remove the review line and make sure it's not visible in game when published.
+
+also can't jump over the fences in bases im assuming invisible walls. but we should fix that to not have that be an issue.
+
+also check the buttons in the rewards UI the bottom of buttons touches the bottom border of cards in a few places. it should have a small gap."
+
+Settled by these: Kit.clearUnder stays. Release art: a plain boy avatar (not the manager's), Star Golem on the base thumbnail, the Titan fight in the old steal
+slot, the Saturday teaser is The Giant (the other defaults). M7's provisional answers stand as defaults.
+
+### The manager, 2026-11-30 (verbatim, with a screenshot of a hill beside a wall)
+"maybe agent isn't done, but it's using the wrong stud type for the hills."
+
+### TEAM CALL M6-ORC-STUD2 (orchestrator, 2026-11-30): replaces M6-ORC-STUD
+The hills take the walls' own stud: the `Stud` MaterialVariant StudLook gives every studded mesh (probe option B), not the baked SurfaceAppearance (option A),
+which drew flat dark squares. My mistake: I picked A from a far view where both looked alike. Band 2 goes back to Hill_Step (the variant tiles in world space,
+so a second UV mesh is not needed) and the skyline's distinct-mesh limit is back to 10. Hill_Step_W stays imported but unused.
+
+### TEAM CALL M6-TXT-1 (gui-designer, 2026-11-30; the manager: "if something is just text it should be transparent")
+First list of `verification/m6-zone-strip.md` applied. New `Kit.Bare` (`Kit.Well{ bare = true }`): same box, no fill / outline / tile / inset, attribute TextBare;
+the words are the kit's white with the ink outline in the heavy face (the body face on studs would fail TextFit T3). `Hud.textBox` is bare by default
+(`well = true` keeps the old white well). Changed: Hud.textBox (Confirm, EventBanner card, Rebirth confirm; their height measures now use the heavy face),
+Rewards AmountWell / NextWell / MessageWell, Shop NameWell, StarterOffer TitleWell (reverses the M5 look review's "well" for the offer title; the newer rule wins),
+Tutorial skip question, Kit celebrate BigWell (the number keeps its colour with the ink outline). Left: Rebirth NotReady (holds the lock icon),
+`Kit.SectionHeader` (its colour is the Upgrades group accent: meaning), FunShow (dev showcase; icon / coloured demos). `Kit.clearUnder` untouched ("keep patch").
+New row T7 in TextFit, R12 in ScreensRewards, rows in ScreensEvent / ScreensTutorial, W6 rewritten; all fail before and pass after. Reads possibly worse:
+long wrapped paragraphs (confirm texts, event card) in outlined white heavy instead of ink on white.
+
+### TEAM CALL M6-TXT-2 (gui-designer, 2026-11-30; the manager: "the bottom of buttons touches the bottom border of cards ... a small gap")
+Rewards Group / Invite cards: the button's lip (U.lipPx 5) left 1 px to the card's bottom edge. `CARD_H` = button top 62 + height 44 + `U.lipPx` + `U.gap` = 119 (was 112);
+no new number. Row R11 in ScreensRewards (all five viewports now: 1920 x 1080 added): every button in a card keeps `U.gap` to the card's bottom and sides.
+Same pattern listed, not fixed: Shop cards (`Shop.lua:136`, 5 px under the lip), Pets follow button (`Pets.lua:377`, unmeasured).
+
+### TEAM CALL M6-TXT-3 (gui-designer, 2026-11-30): Rewards day tile amount line
+The AmountWell is `1,-6` wide (was `1,-12`) and its label fills it, because outlined heavy text is wider than the Bold text on a well ("2x 15m" cut at 640 x 300, R8).
+
+### TEAM CALL M6-ORC-FENCE and review line removal (orchestrator, 2026-11-30)
+The plots' five invisible fence blockers are no longer built (BuildPlots; 0 in the place, hub keeps its 16). The review line is removed from the place
+(`RemoveReviewLine.lua`: Workspace.ReviewLine, both client scripts and the guard script gone; `HFB_StartAtReviewLine` cleared). `BuildReviewLine.lua` puts it back
+for a later review; its guard still deletes it on a live server. Plots8 no longer assumes the review line exists.

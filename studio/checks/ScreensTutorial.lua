@@ -216,6 +216,10 @@ local function runViewport(v)
 	local yes = TutUi.root():FindFirstChild("Yes", true)
 	-- M5 G2: 44 DESIGN px, the kit's touch rule (Kit.audit smallTarget); real px are 44 x Kit.scale() on a small phone
 	check(yes and yes.AbsoluteSize.Y / Kit.scale() >= 43.5 * 0.99, v.name .. ": confirm buttons are at least 44 px", yes and yes.AbsoluteSize.Y / Kit.scale())
+	-- M6 TXT (the manager 2026-11-30: "if something is just text it should be transparent"): the skip question has no white well behind it
+	local qw = TutUi.root():FindFirstChild("Question", true)
+	local qbox = qw and qw.Parent
+	check(qw ~= nil and qbox ~= nil and qbox:GetAttribute("TextBare") == true and qbox.BackgroundTransparency == 1 and qbox:FindFirstChildWhichIsA("UIStroke") == nil and qw:FindFirstChild("Outline") ~= nil and qw.TextColor3 == Skin.Tokens.colors.white, v.name .. ": M6 TXT the skip question is outlined white text with no box behind it")
 	TutUi.closeConfirm()
 	TutUi.hide(); frames(2)
 	snap = TutUi.snapshot()

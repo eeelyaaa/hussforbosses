@@ -85,7 +85,7 @@ do
 				if d.CanQuery then bad += 1 end
 			elseif d.Name == "Body" and d.Parent and d.Parent.Name == "Bag" then
 				proxies += 1
-			elseif d:IsDescendantOf(workspace.ReviewLine) then
+			elseif workspace:FindFirstChild("ReviewLine") and d:IsDescendantOf(workspace.ReviewLine) then
 				-- review-only
 			else
 				table.insert(other, d:GetFullName())

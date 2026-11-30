@@ -218,3 +218,9 @@ Still open in M6 when this was written (finish these first, or carry them into M
 - Release art not started: `requirements/release-art.md` (shot list, 10.0 of 10.24 Higgsfield credits). Page text ready: `requirements/release-page-text.md`.
 - Before the manager publishes: `RemoveReviewLine.lua`, clear `HFB_StartAtReviewLine` (now true for the manager), `two-device-checklist.md`.
 Next action: collect the text agent, look at strip / pets / cash on screen, save to Roblox, commit; then release art; then M7 W0.
+
+## 2026-11-30 09:30, review line removed, fence blockers gone, text wells bare, cash piles in; saved 09:29:01
+Workspace attributes: HussForBosses only. Hills: the `Stud` MaterialVariant on the kit_e meshes still draws flat dark squares on the risers (looked at 09:27), not
+the walls' legacy studs: the manager's "wrong stud type" is NOT fixed yet. Next: builder (opus) rebuilds hills and mounds from real stud Parts (StudLook legacy
+studs), within the zone part budget (zone 1 has 80 spare). Jumping a fence in play NOT tried. Unlooked on screen: text changes, Rewards button gap, zone strip,
+pets totals, cash piles. Release art answers: plain boy avatar, Star Golem yes, other defaults.

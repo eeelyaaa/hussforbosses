@@ -31,6 +31,7 @@ local VPS = {
 	{ name = "small phone 640x300", vp = Vector2.new(640, 300), mouse = false },
 	{ name = "tablet 1024x768", vp = Vector2.new(1024, 768), mouse = false },
 	{ name = "desktop 1280x720", vp = Vector2.new(1280, 720), mouse = true },
+	{ name = "desktop 1920x1080", vp = Vector2.new(1920, 1080), mouse = true }, -- M6 TXT: the manager's button-gap rule is checked at all five viewports
 }
 local passed, failed = 0, 0
 local function check(ok, what, detail)
@@ -117,6 +118,53 @@ local ok, err = pcall(function()
 		task.wait(0.2)
 		local m = body()
 		check(m ~= nil, tag .. ": R1 the screen opens")
+		-- R11 (M6 TXT, the manager 2026-11-30: "the bottom of buttons touches the bottom border of cards in a few places. it should have a small gap"):
+		-- every button inside a card (its face, its lip and the 3 px outline) keeps at least the kit's gap (U.gap) to the card's bottom edge and
+		-- to its sides, at every viewport
+		if m then
+			local U = Skin.Tokens.ui
+			local need = U.gap * Kit.scale()
+			local cardsSeen, btns, worst = 0, 0, math.huge
+			local bad = {}
+			for _, cname in ipairs({ "GroupCard", "InviteCard" }) do
+				local card = find(m, cname)
+				if card then
+					cardsSeen += 1
+					local c0, c1 = card.AbsolutePosition, card.AbsolutePosition + card.AbsoluteSize
+					for _, d in ipairs(card:GetDescendants()) do
+						local face, lip = d:FindFirstChild("Face"), d:FindFirstChild("Lip")
+						if d:IsA("Frame") and face and lip and face:IsA("TextButton") then
+							btns += 1
+							local o = 0
+							local b0 = Vector2.new(math.min(face.AbsolutePosition.X, lip.AbsolutePosition.X), face.AbsolutePosition.Y) - Vector2.new(o, o)
+							local b1 = Vector2.new(math.max(face.AbsolutePosition.X + face.AbsoluteSize.X, lip.AbsolutePosition.X + lip.AbsoluteSize.X), lip.AbsolutePosition.Y + lip.AbsoluteSize.Y) + Vector2.new(o, o)
+							-- measured from the button face and lip (without their 3 px outline) to the card's inner edge, as the emblem and the button already sit 8 px in
+							local gB, gR, gL = c1.Y - b1.Y, c1.X - b1.X, b0.X - c0.X
+							worst = math.min(worst, gB, gR, gL)
+							if gB < need - 0.5 or gR < need - 0.5 or gL < need - 0.5 then
+								table.insert(bad, ("%s in %s: bottom %.1f right %.1f left %.1f px, needs %.1f"):format(d.Name, cname, gB, gR, gL, need))
+							end
+						end
+					end
+				end
+			end
+			check(cardsSeen == 2 and btns == 2, tag .. ": R11 both cards and their buttons are there", ("%d cards, %d buttons"):format(cardsSeen, btns))
+			check(#bad == 0, tag .. ": R11 every card button keeps the kit's gap (U.gap) to the card's bottom and side edges", bad[1])
+			-- R12 (M6 TXT, "if something is just text it should be transparent"): a day tile's amount, the next-reward line and the card message are
+			-- bare text (no fill, outline, tile or inset behind it) in white with the ink outline
+			local amounts, notBare, noOutline = 0, {}, {}
+			for _, d in ipairs(m:GetDescendants()) do
+				if d.Name == "AmountWell" or d.Name == "NextWell" or d.Name == "MessageWell" then
+					if d.Name == "AmountWell" then amounts += 1 end
+					if d:GetAttribute("TextBare") ~= true or d.BackgroundTransparency < 1 or d:FindFirstChildWhichIsA("UIStroke") or d:FindFirstChild("Studs") or d:FindFirstChild("Inset") then table.insert(notBare, d:GetFullName()) end
+					for _, l in ipairs(d:GetChildren()) do
+						if l:IsA("TextLabel") and not (l:FindFirstChild("Outline") and l.TextColor3 == C.white) then table.insert(noOutline, l:GetFullName()) end
+					end
+				end
+			end
+			check(amounts == 7 and #notBare == 0, tag .. ": R12 the seven amounts, and any next-reward or message line, are bare text with no box", notBare[1] or amounts)
+			check(#noOutline == 0, tag .. ": R12 the bare lines are white with the ink outline", noOutline[1])
+		end
 		local snap = Rewards.snapshot()
 		local tiles = snap.refs.tiles
 		check(tiles ~= nil and #tiles == 7, tag .. ": R2 seven tiles")

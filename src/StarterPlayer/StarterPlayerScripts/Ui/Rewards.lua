@@ -41,7 +41,11 @@ local L = {
 	TILE_W = 76, TILE_W7 = 112, TILE_H = 96, TILE_GAP = 6, RAISE = 10, LIP = 3,
 	STRIP_H = 106, TRACK_H = 6, DAYS_H = Config.UiScreens.DAY7.DAYS_H, -- M6 UI-1: the "<name> in N days" line under the track
 	CLAIM_W = 160, CLAIM_H = 52,
-	CARD_W = 304, CARD_H = 112, CARD_GAP = 12,
+	-- M6 TXT (the manager, 2026-11-30: "the bottom of buttons touches the bottom border of cards ... it should have a small gap"): a Kit.Button's
+	-- lip hangs lipPx below its face, so the card is as tall as the button's top + height + lip + the kit's gap (U.gap, the 8 px the emblem and the
+	-- button already keep to the card's other edges); it was 112, which left the lip on the border
+	BTN_Y = 62, BTN_H = 44,
+	CARD_W = 304, CARD_H = 62 + 44 + U.lipPx + U.gap, CARD_GAP = 12,
 	SEQ_S = 1.5, -- the claim moment
 	COUNTDOWN_EVERY_S = 60,
 	HOP_PX = 6, HOP_T = 0.16, HOP_PERIOD = 1.6,
@@ -351,13 +355,13 @@ local function buildStrip(body, W: number, d)
 			icon = Kit.Icon(tile, iconFor(card), { name = "Icon", size = 44, position = UDim2.new(0.5, -22, 0, 22) })
 		end
 		icon.ZIndex = 6
-		local well = Kit.Well(tile, { name = "AmountWell", bare = true, size = UDim2.new(1, -12, 0, 22), position = UDim2.new(0, 6, 1, -28) })
+		local well = Kit.Well(tile, { name = "AmountWell", bare = true, size = UDim2.new(1, -6, 0, 22), position = UDim2.new(0, 3, 1, -28) }) -- M6 TXT: no box, so the line may use the tile's width (outlined heavy text is wider than the old Bold on a well; "2x 15m" was cut at 640 x 300)
 		well.ZIndex = 5
 		local amtStr = amountText(card)
 		if card.kind ~= "boost" and card.kind ~= "boss" and card.kind ~= "special" and typeof(card.cash) == "number" and Kit.measure(amtStr, TY.small, 400).X > ws[i] - 18 then
 			amtStr = compactCash(card.cash)
 		end
-		local amt = bareText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, -4, 1, 0), position = UDim2.fromOffset(2, 0) })
+		local amt = bareText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, 0, 1, 0), position = UDim2.fromOffset(0, 0) })
 		tiles[i] = { tile = tile, icon = icon, amount = amt, status = status, w = ws[i] }
 	end
 	return strip, tiles
@@ -752,7 +756,7 @@ local function buildGroupCard(body, x: number, y: number, d)
 		mode = "claim"
 	end
 	local label = if mode == "claim" then t.claim elseif mode == "again" then t.tryAgain else t.join
-	local btn = Kit.Button(card, { name = "GroupButton", text = label, fill = if mode == "claim" then C.cashGreen else C.white, ink = mode ~= "claim", textSize = TY.button, size = UDim2.fromOffset(bw, 44), position = UDim2.fromOffset(bx, 62) })
+	local btn = Kit.Button(card, { name = "GroupButton", text = label, fill = if mode == "claim" then C.cashGreen else C.white, ink = mode ~= "claim", textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, L.BTN_Y) })
 	btn.root.ZIndex = 5
 	btn.setEnabled(S.groupPhase ~= "claiming" and S.groupPhase ~= "pending")
 	btn.onActivated(groupPressed)
@@ -787,7 +791,7 @@ local function buildInviteCard(body, x: number, y: number)
 	end
 	refs.inviteText = if how then (how .. "\n" .. status) else status
 	messageWell(card, refs.inviteText, 8, bx - 14)
-	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, 44), position = UDim2.fromOffset(bx, 62) })
+	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, L.BTN_Y) })
 	btn.root.ZIndex = 5
 	btn.setEnabled(S.inviteCan ~= false)
 	btn.onActivated(invitePressed)

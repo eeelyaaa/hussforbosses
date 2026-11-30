@@ -192,11 +192,9 @@ for _, def in ipairs(PLOTS) do
 	end
 	-- invisible blockers on the fence line (to 10), so the entrance is the only way in or out (5 segments, like the greybox)
 	local function blk(nm, x, y, w, d) L(Fence, nm, x, y, w, d, 0, 30, post, { invisible = true, blocker = true }) end -- 30 tall (spec: 10): the bag (13 tall) is a staircase over a 10-tall blocker (jump test 2026-11-28)
-	blk("Blocker_FrontLeft", -1, -1, 18, 2)
-	blk("Blocker_FrontRight", 33, -1, 18, 2)
-	blk("Blocker_Back", -1, 91, 52, 2)
-	blk("Blocker_Left", -1, -1, 2, 94)
-	blk("Blocker_Right", 49, -1, 2, 94)
+	-- M6-ORC-FENCE (the manager, 2026-11-30: "can't jump over the fences in bases im assuming invisible walls. but we should fix that"): the five
+	-- invisible blockers on the fence line are no longer built. The fence is 4 tall and a jump clears it; no system needs the entrance to be the only way in
+	-- (no stealing since F8; Carry reads the plot frame, not the fence). `blk` is kept for a later need.
 
 	-- ---- entrance, driveway, spawn ----
 	L(Plot, "Driveway", 19, -4, 12, 4, 0, 0.2, C.laneGrey)
@@ -398,7 +396,7 @@ local function taggedIn(tag, ...)
 	return n
 end
 local hubPlotBlockers = taggedIn("HFB_Blocker", workspace:FindFirstChild("Hub"), workspace:FindFirstChild("Plots"))
-check("blockers: 40 fence blockers + 16 hub blockers tagged HFB_Blocker (hub and plots)", hubPlotBlockers == 56 and totalBlockers == 40, ("%d tagged in hub + plots (%d in all), %d in plots"):format(hubPlotBlockers, tagged("HFB_Blocker"), totalBlockers))
+check("blockers: 0 fence blockers (M6-ORC-FENCE) + 16 hub blockers tagged HFB_Blocker (hub and plots)", hubPlotBlockers == 16 and totalBlockers == 0, ("%d tagged in hub + plots (%d in all), %d in plots"):format(hubPlotBlockers, tagged("HFB_Blocker"), totalBlockers))
 -- bag pad positions of the spec (plot 1: X 85..93, Z 179..187); each plot's bag pad one template turn from the others
 do
 	local bp = workspace.Plots.Plot1.BagPad
