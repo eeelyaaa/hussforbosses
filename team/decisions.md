@@ -1654,3 +1654,11 @@ for nothing generic, so CR-S2 (moves incl. the new floater set) and CR-M3 (batch
 ### TEAM CALL M6-ORC-REV (orchestrator, 2026-11-30)
 Review line plates keep their stud size in attributes (StudsW, StudsH) and `studio/review/Driver.lua` restores `Size` at start. Reason: a label built in
 edit mode by `WorldLabel.new` is resized by the edit camera's step and can be saved at Size 0. Studio-only code; the game's own labels are created at runtime.
+
+### The manager, 2026-11-30 (verbatim)
+"btw trees and stuff on the 'hills' look like they're floating we should fix that . lower them or something then verify results with computer use."
+
+### TEAM CALL M6-ORC-SEAT (orchestrator, 2026-11-30)
+`studio/SeatOnHills.lua`: every tree, cactus, palm, pine, dead tree and crystal that stands on a Hill_Mound is lowered until its whole base is 0.6 studs
+inside the hill's real surface (read by ray cast on a precise-collision clone of the hill). 18 props, lowered 5.7 to 8.1 studs. Run it after BuildSky and after
+any BuildZone<n> (the builds still place on the nominal top). Reverse: rerun the build without the pass.

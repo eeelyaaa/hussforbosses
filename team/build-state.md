@@ -178,3 +178,9 @@ PERF-F (opus): pad templates and review copies no longer animate unseen, BossMov
 Ambient deadline held. Still failing: hub centre full view 81-88k tris vs 70k (zone 1 seen through gate 1), skyline modelled tris 22,730 vs 9,000 (rendered 0.4-4.5k).
 Open: z5_t5 defeat flop -0.14 in busy sessions; FightBack c/c2/d/e and CoreLoop/a order effects; remove the review line before publishing.
 Next action: W3: security review of M6's new server paths (opus), handoff package + two-device checklist (producer), then tell the manager.
+
+## 2026-11-30 07:07, hill props seated (the manager's ask), saved 07:05:44
+`SeatOnHills.lua` lowered 18 props; WorldSky and WorldZ1-6 pass; looked at in edit from three views (hub trees, zone 2 cactus, zone 3 palm). After any BuildSky /
+BuildZone<n> rerun: SeatOnHills, then SetStreamingModes, BuildBags as before.
+Security review (audits/m6-security.md): H1 special upgrade price uses a B the player can lower; M1 sale doubles under timed boost; L1, L2. Handoff package written
+(handoff-m6.md, two-device-checklist.md). Next action: scripter (opus) fixes H1, M1, L1, L2 with checks; then save, commit, tell the manager.

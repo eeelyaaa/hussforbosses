@@ -1,29 +1,27 @@
-﻿# Huss for Bosses: waiting on the manager
+# Huss for Bosses: waiting on the manager
 
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
-## M6 (2026-11-29): what waits on you now
-**Look at, when it arrives (the one M6 stop):** the map mockup contact sheet (`assets-src/mockups/m6/contact-sheet.png`,
-the FigCraft file opens in the app). Answer A or B per part (hub lobby, plot, zone 1, zone 3 or 5, gate, hazard,
-skyline), or "A but ...". Only the world rebuild waits for it; sound, feel, HUD, the day-7 boss and the creatures go on.
+## M6 (2026-11-30): what waits on you now (handoff: `handoff-m6.md`)
+The mockup pick (R1) is answered: all A, a couple of B extras (done). M6 is built; the final gate and the quality reviews were not run (see the handoff). In order of how much each unblocks:
+1. **Playtest M6** with the 15-minute script in `handoff-m6.md` section 2 (phone emulator 874 x 402, `HFB_SaveOff` + `HFB_TutorialReset` first, clear them after). Pass 5 of the quality bar is yours: fun, pacing, every sound, the motion of each creature.
+2. **Judgement calls only you can make** (each has a default; say "change N" for any):
+   - Map: does it read as alive and not blocky? Which parts to redo?
+   - The 38 creatures in the review place (hold E on the go pad at the hub's front-left, E holds a move, F next): which to redo? Void Mantis reads like a robot; the hydra's heads crowd from one angle.
+   - Hit weight steps, the bag at chain 6, the knock-back (questions in `handoff-m6.md`).
+   - The glass sound (`heart_break`, listening page slot 000a): retire entirely or keep under the heavy layers?
+   - Champ Roo as the day-7 boss: keep, or Boombox Kong / Jackpot Mimic?
+   - Phones: Huss ring over the bottom right tile (M6-ORC-HUD): accept, or narrower right tiles?
+   - Rocket Duck price: the live pass is 149, the recommendation was 199. Say "199" and the main session changes it on the dashboard (a price change, so yours to confirm), or leave 149.
+   - Listening page for the music and hit candidates: `assets-src/audio/m6/candidates/index.html`.
+3. **Before any publish:** run `studio/RemoveReviewLine.lua` (the review place is Studio only), clear every `HFB_` attribute from Workspace, save the place. Decision 25 "removed in M6" is superseded by your review-place request (TEAM CALL M6-G1-1): the line stays for your playtest and goes before publishing.
+4. **Publishing and the two-device sitting** (`two-device-checklist.md`): yours; publishing, Robux, sign-ins and pushing are never done by the team.
+5. **After the game has been live a day:** the Referral Rewards banner in Creator Hub (text in `requirements/m5-design.md` 5.3).
+6. **Optional:** group join setting "Anyone can join"; switching the group reward on Live; manager's call on managed pricing for the four new passes (shown Disabled on the dashboard).
+7. **Release note (M6 save v5):** if you ever roll the place back to older code after M6 is live, players with v5 saves join on a temporary profile until M6 code is back. Nothing is lost.
 
-**ARRIVED (art-director, 2026-11-29): M6-R1 map mockups, your pick.** The sheet is at
-`requirements/m6-map-mockups/contact-sheet.png` (not the path above); the FigCraft file
-`requirements/m6-map-mockups/m6-map-mockups.figcraft` is open in the app, with a board of numbered callouts per view.
-1. Which direction: **A** (studs + smooth shapes), **B** (all-stud brick diorama), or A with named pieces of B?
-   Recommended: A plus B's pennant swags, wall windows and band, and the voxel skull panel on the pirate gate.
-2. May smooth shapes mix with the stud look (studs stay on walls, floors, kerbs, gates and UI)? A needs a yes.
-3. May small lights come back (lanterns, lamp glow), measured on a phone first and off at low graphics?
-   Without an answer: no lights, Neon glow only.
-Following from the pick: OK to upload about 20 small kit meshes to the group (not in the approved asset list).
-Made this round: hub, plot, zone 1, zone 3 in A and B; lava (from the zone 1 capture, recoloured) and the skyline in A.
-Not made: hazard, zones 2, 4, 6. Details, kit list, costs (10.0 Higgsfield credits, balance 10.24): `requirements/m6-map-mockups.md`.
-**Before a release (M6 save v5, G1 2026-11-29, `requirements/m6-contract.md` s0): rolling back.** If you ever roll the place back to
-pre-M6 code, every player whose save is already v5 joins on a temporary profile (not saved) until the M6 code is back; nothing is
-lost or overwritten. Nothing to do now: just don't publish an older version once M6 is live without asking.
-**Optional, defaults go ahead without an answer:** the music listening page (`assets-src/audio/m6/candidates/index.html`,
-free Creator Store tracks: lobby and lane), the two-column HUD layout PNGs (`requirements/m6-hud.md`).
+Still waiting on the team (not yours): M6 security review, Friction (device and flow), Feel review, Look review, the final gate G3, the button-look list.
 
 ### Settled by "for all other decisions I didn't answer, please go ahead and use the defaults" (2026-11-29)
 Every question in this file and in `review-m5.md` section 4 is SETTLED; the build no longer marks anything PROVISIONAL on them.
@@ -54,7 +52,7 @@ Your explicit blocker answers replace the default where you gave one:
 | 22 Shop "!" | Spin tickets and newly on-sale items only |
 | 23 Commits | Local only, never pushed (one per accepted wave gate, as in M5) |
 | 24 Titan Hour, cross-server callouts | After M6 |
-| 25 Boss review line | Removed in M6 (wave 1 gate) |
+| 25 Boss review line | Superseded: kept as your review place (M6-G1-1); removed before publishing |
 | 26 Cactus track chevrons | Kept (the hazard redecoration may restyle them; no runway arrows come back) |
 | 27 Loose `Workspace.Part` | Left in place |
 | 28 Stray folders `C:\assets-src`, `C:\team\verification` | Harmless; delete them in File Explorer when convenient |
@@ -67,15 +65,15 @@ Still yours, never settled by a default: publishing, the Referral Rewards banner
 1. **Save the place** (File, Save to Roblox, or Ctrl+S) before closing Studio. It holds the sync loader, the place marker, the imported meshes, the six bosses and the review line. The main session saved it at 03:42 on 2026-11-26; save again after any change you make.
 
 ## Set up
-2c. **PUBLISH BLOCKER, G10: 58 assets are owned by your user (28683760), not the group** (found 2026-11-28 by `studio/checks/Assets.lua`): 7 pet textures, 29 pet meshes, and 22 meshes of z2_t5, z3_t3, z4_t5, z5_t3, z6_t5. They load and work in Studio. Two ways to fix, say which: (1) "re-import": the main session re-imports them in Studio with the Importer's creator set to the group, pastes the new ids into `Skins/brickbrawl/Models.lua`, runs `checks/Assets.lua` (expect 2/0), saves. About 20 minutes of Studio time. (2) "leave": keep them under your account (they work; the approval said group-owned, so this is your call). Roblox may not let you move model assets to a group by hand, so re-import is the reliable route. Default: left as is.
+2c. **DONE in M6 (re-imported under the group, `verification/m6-model-import.md`; 206 of 206 group-owned by `GetProductInfo`). Was: PUBLISH BLOCKER, G10: 58 assets are owned by your user (28683760), not the group** (found 2026-11-28 by `studio/checks/Assets.lua`): 7 pet textures, 29 pet meshes, and 22 meshes of z2_t5, z3_t3, z4_t5, z5_t3, z6_t5. They load and work in Studio. Two ways to fix, say which: (1) "re-import": the main session re-imports them in Studio with the Importer's creator set to the group, pastes the new ids into `Skins/brickbrawl/Models.lua`, runs `checks/Assets.lua` (expect 2/0), saves. About 20 minutes of Studio time. (2) "leave": keep them under your account (they work; the approval said group-owned, so this is your call). Roblox may not let you move model assets to a group by hand, so re-import is the reliable route. Default: left as is.
 2d. **Read `team/review-m5.md` first** (start here, a 20-minute playtest script, and the 28 decisions waiting with defaults). The 21 older ones are in `team/review-m2-m4.md`.
-2a. **Take the 5 steal items off sale** (your feedback F8, NO STEALING; the game no longer uses them). Creator Dashboard, the Huss for Bosses experience, Monetization. Passes **Long Lock**, **Quick Hands**, **Iron Grip**: open each, turn **Item for Sale** off, Save. Developer products **Instant Shield**, **Shield Breaker**: if there is no off-sale switch, rename each to start with `[RETIRED]`. (The team does not do this: retiring items was never in the approved pack.)
-2b. **Pet prices** (F9): the team proposes a Robux price per pet in `requirements/m3-feedback-design.md`. Reply "pet prices ok" or give your own. Until then pets are built with stand-in id 0 (no purchase call); after your yes the main session creates the products and pastes the ids.
+2a. **DONE in M6 by the main session (`verification/m6-dashboard.md`). Was: Take the 5 steal items off sale** (your feedback F8, NO STEALING; the game no longer uses them). Creator Dashboard, the Huss for Bosses experience, Monetization. Passes **Long Lock**, **Quick Hands**, **Iron Grip**: open each, turn **Item for Sale** off, Save. Developer products **Instant Shield**, **Shield Breaker**: if there is no off-sale switch, rename each to start with `[RETIRED]`. (The team does not do this: retiring items was never in the approved pack.)
+2b. **DONE in M6 (four passes created, three renamed; Rocket Duck stays 149, see above). Was: Pet prices** (F9): the team proposes a Robux price per pet in `requirements/m3-feedback-design.md`. Reply "pet prices ok" or give your own. Until then pets are built with stand-in id 0 (no purchase call); after your yes the main session creates the products and pastes the ids.
 2. Nothing else open. The 19 passes and products, server size 8, Studio computer use and the audio licence yes are done (see Done).
 
 ## Look at or listen to
 3. **(a) The boss review line: READY.** Press Play, step on the yellow "Boss review line" pad beside the hub spawn; you land 45 studs in front of the line. Each boss loops its 11 moves with a 1 s break and a "now playing" plate names the move, so you can say e.g. "Bit Shark, signature: too slow". The avatar clips are on an R15 and an R6 dummy at the end. The "Back to the game" pad returns you. Studio only; `studio/RemoveReviewLine.lua` removes it before any publish.
-4. **(b) The six bosses' sheet:** `team/verification/m2-six-bosses/m2_sheet_vs_picture.png` (our renders under the picture). Say yes, or what to fix per boss. The other 30 bosses wait for your yes. Our own review (`audits/m2-24-six-bosses-review.md`): the Star Golem reads stockier than the picture; your call (keep, or slim it).
+4. **(b) The six bosses' sheet:** `team/verification/m2-six-bosses/m2_sheet_vs_picture.png` (our renders under the picture). Say yes, or what to fix per boss. (The 30 are modelled in M6.) Our own review (`audits/m2-24-six-bosses-review.md`): the Star Golem reads stockier than the picture; your call (keep, or slim it).
 5. **(c) M2 playtest list** (on-screen items the team could not look at; hooks are set as Workspace attributes, list in `team/test-hooks.md`; `UNVERIFIED` until you say):
    - **O1 fight camera and PERFECT float at phone size.** Test tab, Device, pick a phone (874 x 402, then 640 x 300). Play, set `HFB_SetPower` on Workspace to 25 or more, walk to the frog's ring (it patrols; stand in the ring), press Huss. Look: the avatar is not covering the boss, the camera frames the boss, "PERFECT" floats above the Huss button on a Perfect, an untimed tap dims the button.
    - **O5 each boss in a fight.** Set `HFB_SetPower` to 100000, `HFB_SetZonesBeaten` to `1,2,3,4,5` and fight one boss per zone (zones 2 to 6: Snap Scorpion, Bit Shark, Frost Byte, Ember Drake, Star Golem). Look: wind-up, hits, defeat read at the camera and nothing clips the ground.
