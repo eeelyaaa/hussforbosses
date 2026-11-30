@@ -256,13 +256,29 @@ local function tileStatus(i: number, d): string
 	return "future"
 end
 
+-- REL-PT-2 (the new-user playtest, 2026-11-30: the green SPECIAL tag's lower half covered "DAY 7"): the tag no longer hangs on the tile's top
+-- edge. It sits wholly ABOVE the day-7 tile, in a band of its own at the top of the strip: the tag's height, a gap, both outlines (screen px, so
+-- more design px on a phone) and room for today's hop. Returns the band's height (0 when day 7 is not the special) and the tag's lift above the tile.
+local function chipBand(card): (number, number)
+	if not (card and card.kind == "special") then
+		return 0, 0
+	end
+	local s = math.max(Kit.scale(), 0.01)
+	local oc, ot = U.wellOutlinePx / s, U.outlinePx / s
+	local lift = 2 + math.ceil(oc + ot) -- tag bottom outline to the tile's top outline: 2 px clear
+	return U.tierChipH + lift + math.ceil(oc) + L.HOP_PX, lift
+end
+
 local function buildStrip(body, W: number, d)
+	local rows = Config.Rewards.DAILY
+	local band, lift = chipBand(d.cards[#rows])
 	local strip = Instance.new("Frame")
 	strip.Name = "Strip"
 	strip.BackgroundTransparency = 1
 	strip.Size = UDim2.new(1, 0, 0, L.STRIP_H)
+	strip.Position = UDim2.fromOffset(0, band)
+	strip:SetAttribute("ChipBand", band)
 	strip.Parent = body
-	local rows = Config.Rewards.DAILY
 	-- M6-G1 (ScreensRewards R8 at 640 x 300): the day-7 tile is as wide as the special's name needs at the text floor (Champ Roo ran
 	-- past a 112 px tile there), never narrower than TILE_W7
 	local w7 = L.TILE_W7
@@ -342,8 +358,8 @@ local function buildStrip(body, W: number, d)
 			ground.ZIndex = 4
 			icon = Kit.Portrait(ground, portraitFor(card.creatureId), { name = "Icon", size = 56, position = UDim2.fromOffset(6, 2), fill = groundFill })
 			if card.kind == "special" then
-				-- the SPECIAL chip hung on the tile's top edge (champion teal, Names.rarity.special)
-				local chip = Kit.RarityTag(tile, { name = "SpecialChip", creatureId = card.creatureId, position = UDim2.new(0.5, 0, 0, -2), anchor = Vector2.new(0.5, 0.5) })
+				-- the SPECIAL chip (champion teal, Names.rarity.special) above the tile, in the strip's chip band (REL-PT-2: never over DAY 7)
+				local chip = Kit.RarityTag(tile, { name = "SpecialChip", creatureId = card.creatureId, position = UDim2.new(0.5, 0, 0, -lift), anchor = Vector2.new(0.5, 1) })
 				chip.ZIndex = 8
 				for _, dsc in ipairs(chip:GetDescendants()) do
 					if dsc:IsA("GuiObject") then
@@ -364,7 +380,12 @@ local function buildStrip(body, W: number, d)
 		local amt = bareText(well, amtStr, TY.small, { name = "Amount", sizeU = UDim2.new(1, 0, 1, 0), position = UDim2.fromOffset(0, 0) })
 		tiles[i] = { tile = tile, icon = icon, amount = amt, status = status, w = ws[i] }
 	end
-	return strip, tiles
+	return strip, tiles, band
+end
+
+-- REL-PT-3: the outline of buttons and cards in design px (UIStroke is screen px), whole px up
+local function outlineD(): number
+	return math.ceil(U.outlinePx / math.max(Kit.scale(), 0.01))
 end
 
 -- ---------------------------------------------------------------- the claim moment (on the tile itself)
@@ -693,8 +714,21 @@ end
 
 -- ---------------------------------------------------------------- the two cards
 
+-- REL-PT-3 (the manager, 2026-11-30: "make sure no buttons overlay like the 'claim day 1 button'"; the playtest: the group card's CLAIM sat
+-- flush with the card's right border and close to its bottom): a card's button keeps the kit's gap (U.gap) to the card's inner edge on the
+-- right and the bottom, and to the sticker row above it, measured from its OUTLINE (3 screen px: 4 design px on a phone), not its face.
+-- Returns the button's width, x and y, and the card's height.
+local function cardGeom(): (number, number, number, number)
+	local o, G = outlineD(), U.gap
+	local bw = 112
+	local bx = L.CARD_W - G - o - bw
+	local by = 32 + 26 + G + o -- under the sticker row (32 + 26)
+	return bw, bx, by, by + L.BTN_H + U.lipPx + o + G
+end
+
 local function buildCard(parent, name: string, x: number, y: number, iconKey: string, head: string)
-	local card = Kit.Panel(parent, { name = name, size = UDim2.fromOffset(L.CARD_W, L.CARD_H), position = UDim2.fromOffset(x, y) })
+	local _, _, _, ch = cardGeom()
+	local card = Kit.Panel(parent, { name = name, size = UDim2.fromOffset(L.CARD_W, ch), position = UDim2.fromOffset(x, y) })
 	card.ZIndex = 3
 	local emblem = Kit.Well(card, { name = "EmblemWell", picture = true, size = UDim2.fromOffset(56, 56), position = UDim2.fromOffset(8, 8) })
 	emblem.ZIndex = 4
@@ -736,19 +770,19 @@ local function buildGroupCard(body, x: number, y: number, d)
 	local card, stickers = buildCard(body, "GroupCard", x, y, "group", key("groupHead", "groupTitle"))
 	sticker(stickers, fill(t.cash, { cash = cashText(g.cash) }), C.cashGreen, -4)
 	sticker(stickers, fill(t.boostPower, { n = minutes(g.seconds) }), C.hussRed, 4)
-	local bw = 112
-	local bx = L.CARD_W - 8 - bw
+	local bw, bx, by = cardGeom()
+	local mw = bx - outlineD() - U.gap - 8 -- REL-PT-3: the message keeps the gap to the button's outline
 	if g.rewarded then
-		messageWell(card, S.groupMsg or t.groupDone, 8, bx - 14) -- M5 G2 (R5): a 'once' answer keeps its own line
+		messageWell(card, S.groupMsg or t.groupDone, 8, mw) -- M5 G2 (R5): a 'once' answer keeps its own line
 		local tag = stampTag(card, key("claimed", "claimed"))
 		tag.AnchorPoint = Vector2.new(0.5, 0.5)
-		tag.Position = UDim2.fromOffset(bx + bw / 2, 84)
+		tag.Position = UDim2.fromOffset(bx + bw / 2, by + L.BTN_H / 2)
 		tag.ZIndex = 8
 		refs.groupDone = true
 		return card
 	end
 	if S.groupMsg then
-		messageWell(card, S.groupMsg, 8, bx - 14)
+		messageWell(card, S.groupMsg, 8, mw)
 	end
 	local mode = "join"
 	if S.groupPhase == "updating" or S.groupPhase == "failed" then
@@ -757,7 +791,7 @@ local function buildGroupCard(body, x: number, y: number, d)
 		mode = "claim"
 	end
 	local label = if mode == "claim" then t.claim elseif mode == "again" then t.tryAgain else t.join
-	local btn = Kit.Button(card, { name = "GroupButton", text = label, fill = if mode == "claim" then C.cashGreen else C.white, ink = mode ~= "claim", textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, L.BTN_Y) })
+	local btn = Kit.Button(card, { name = "GroupButton", text = label, fill = if mode == "claim" then C.cashGreen else C.white, ink = mode ~= "claim", textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, by) })
 	btn.root.ZIndex = 5
 	btn.setEnabled(S.groupPhase ~= "claiming" and S.groupPhase ~= "pending")
 	btn.onActivated(groupPressed)
@@ -775,8 +809,7 @@ local function buildInviteCard(body, x: number, y: number)
 	local card, stickers = buildCard(body, "InviteCard", x, y, "invite", key("inviteHead", "inviteTitle"))
 	sticker(stickers, fill(t.cash, { cash = cashText(iv.cash) }), C.cashGreen, -4)
 	sticker(stickers, fill(t.boostCash, { n = minutes(Config.Rewards.INVITE.INVITER_SECONDS) }), C.cashGreen, 4)
-	local bw = 112
-	local bx = L.CARD_W - 8 - bw
+	local bw, bx, by = cardGeom()
 	local count = fill(t.inviteCount, { n = iv.total or 0, m = iv.today or 0, cap = iv.cap or Config.Rewards.INVITE.DAILY_CAP })
 	-- M6 N6 (the manager: "verify it actually gives cash. I wasn't able to verify."): the card says plainly what each side gets and
 	-- when, and what is on the way. The amounts are the server's (State.invite): the friend's gift, this player's credit now.
@@ -791,8 +824,8 @@ local function buildInviteCard(body, x: number, y: number)
 		status ..= "\n" .. fill(t.inviteWaiting, { p = iv.pending })
 	end
 	refs.inviteText = if how then (how .. "\n" .. status) else status
-	messageWell(card, refs.inviteText, 8, bx - 14)
-	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, L.BTN_Y) })
+	messageWell(card, refs.inviteText, 8, bx - outlineD() - U.gap - 8)
+	local btn = Kit.Button(card, { name = "InviteButton", text = t.invite, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(bw, L.BTN_H), position = UDim2.fromOffset(bx, by) })
 	btn.root.ZIndex = 5
 	btn.setEnabled(S.inviteCan ~= false)
 	btn.onActivated(invitePressed)
@@ -813,7 +846,7 @@ local function build(body, m)
 		m.title.Position = UDim2.fromOffset(58, 0)
 	end
 	refs.cornerIcon = ci
-	local strip, tiles = buildStrip(body, W, d)
+	local strip, tiles, band = buildStrip(body, W, d)
 	refs.strip, refs.tiles = strip, tiles
 	-- today bounces; nothing else on the screen moves (priority 80)
 	local todayInfo = tiles[d.index]
@@ -821,7 +854,9 @@ local function build(body, m)
 		Kit.attention(todayInfo.tile, 80, { mode = "hop", px = L.HOP_PX, t = L.HOP_T, period = L.HOP_PERIOD })
 		refs.today = todayInfo.tile
 	end
-	local y = L.STRIP_H + 4
+	local o = outlineD()
+	local y = band + L.STRIP_H + 4
+	local above = band + L.STRIP_H + o -- REL-PT-3: the lowest edge above the CLAIM row (the tiles' outline, or the days line)
 	-- M6 UI-1 (m6-design s1.3): the short-term goal, from day 1: "<name> in N days" / "<name> tomorrow!" under the track (hidden on day 7 itself)
 	local last = d.cards[#d.cards]
 	local m6 = N.m6 and N.m6.day7
@@ -833,11 +868,14 @@ local function build(body, m)
 			Kit.outlineLabel(line)
 			refs.daysLeft = line
 			y += L.DAYS_H
+			above = y
 		end
 	end
-	y += 4
+	-- REL-PT-3: the CLAIM button (or the next-reward line in its place) keeps the kit's gap from its outline to what is above it and to the cards
+	-- below it (their outlines included); its lip hangs U.lipPx under its face
+	y = above + U.gap + o
 	local th = buildClaimRow(body, W, y, d)
-	y += th + 8
+	y += th + U.lipPx + o + U.gap + o
 	-- M5 G2 (M5-R-1 P4): a card whose server switch is off (State.<card>.enabled == false; live group card until Q-M5-R1) is not built
 	local st = S.state or {}
 	local showGroup = not (st.group and st.group.enabled == false)
@@ -854,7 +892,7 @@ local function build(body, m)
 			report("Rewards", "GroupPromptReport", { stage = "cardShown" }, "cardShown")
 		end
 	end
-	local cardH = L.CARD_H
+	local cardH = select(4, cardGeom())
 	if showInvite then
 		local ic = buildInviteCard(body, gx, y)
 		cardH = math.max(cardH, ic.Size.Y.Offset)

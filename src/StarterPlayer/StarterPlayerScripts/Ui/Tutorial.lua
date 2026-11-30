@@ -407,6 +407,62 @@ local function paintVignette(level: number)
 	end
 end
 
+-- ---------------------------------------------------------------- REL-PT-1: open screens (modals)
+-- The new-user playtest (2026-11-30): with the tutorial at "GO BEAT THE BAG BRUTE!" (and earlier), opening Rewards, Shop, Upgrades, Pets or
+-- Settings left the white plate over the screen's header (the title read "R...", "UPGRA...", the Upgrades cash plate hidden, the plate against
+-- the X). This overlay is its own ScreenGui above the HUD, so a modal can never cover it: it steps aside itself.
+--   * a modal that is NOT the step's own (no hole of the step lies in it): the plate, its progress bar and goal chip, the rims, the arrow, the edge
+--     pointer, the dim / vignette and Skip all hide until it closes (the step and its state are untouched: everything comes back as it was)
+--   * the step's own modal (T11's boss panel, T12's Upgrades: the hole is on a button inside it): the hole, rims and arrow stay (the step points
+--     into it); the arrow stays below the modal's header; the plate moves above or below the panel when there is room, else it hides; Skip hides
+-- Read every frame from Hud.openPanels(); edit-mode checks with no Hud get none.
+local function modalRects()
+	local out = {}
+	local ok, list = pcall(function()
+		return if type(Hud.openPanels) == "function" then Hud.openPanels() else {}
+	end)
+	if not ok or type(list) ~= "table" then
+		return out
+	end
+	local o = U.outlinePx / math.max(Kit.scale(), 0.01)
+	for _, e in ipairs(list) do
+		local p = e.panel
+		if p and p.Parent and p.AbsoluteSize.X > 0 and p.AbsoluteSize.Y > 0 then
+			local r = guiRect(p)
+			local hb = r.y0
+			if e.header and e.header.Parent and e.header.AbsoluteSize.Y > 0 then
+				hb = guiRect(e.header).y1
+			end
+			table.insert(out, { x0 = r.x0 - o, y0 = r.y0 - o, x1 = r.x1 + o, y1 = r.y1 + o, headerBottom = hb, name = e.name })
+		end
+	end
+	return out
+end
+
+local function rectsCross(a, b): boolean
+	return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
+end
+
+-- nil when no modal is open; else { rects, own = the rect of the modal the step's hole lies in (or nil) }
+local function modalState()
+	local rects = modalRects()
+	if #rects == 0 then
+		return nil
+	end
+	-- own: a hole's target is a GuiObject INSIDE that modal (a tile under a big panel's rect is not "in" it)
+	local own = nil
+	for _, h in ipairs(S.holes or {}) do
+		if h.modal then
+			for _, r in ipairs(rects) do
+				if r.name == h.modal then
+					own = r
+				end
+			end
+		end
+	end
+	return { rects = rects, own = own }
+end
+
 -- ---------------------------------------------------------------- plate, glove, chip, progress
 
 local function plateBounds()
@@ -458,6 +514,35 @@ local function layoutPlate()
 	if Hud.fightShowing and Hud.fightShowing() and fp and fp.plate and fp.plate.AbsoluteSize.Y > 0 then
 		y = math.max(y, guiRect(fp.plate).y1 + 6)
 	end
+	-- REL-PT-1: an open screen. Not the step's own: the plate group hides. The step's own: above or below the panel where it fits, else hidden.
+	local fullH = h + 4 + T.PROGRESS_H + (if S.chip.Visible then 6 + T.CHIP_H else 0)
+	local suppress = false
+	local ms = S.modal
+	if ms then
+		if not ms.own then
+			suppress = true
+		else
+			local P = ms.own
+			local ins = Kit.safeInsets()
+			if P.y0 - 8 - fullH >= top then
+				y = P.y0 - 8 - fullH
+			elseif P.y1 + 8 + fullH <= sz.Y - ins.bottom - 4 then
+				y = P.y1 + 8
+			else
+				suppress = true
+			end
+			if not suppress then
+				local pr = { x0 = x0, y0 = y, x1 = x0 + w, y1 = y + fullH }
+				for _, r in ipairs(ms.rects) do
+					if rectsCross(pr, r) then
+						suppress = true
+					end
+				end
+			end
+		end
+	end
+	S.plateSuppressed = suppress
+	S.plateWrap.Visible = not suppress
 	g.Position = UDim2.fromOffset(x0, y)
 	g.Size = UDim2.fromOffset(w, h)
 	local yy = h + 4
@@ -465,7 +550,7 @@ local function layoutPlate()
 	S.progress.frame.Size = UDim2.fromOffset(w, T.PROGRESS_H)
 	yy += T.PROGRESS_H + 6
 	S.chip.Position = UDim2.fromOffset((w - T.CHIP_W) / 2 + T.CHIP_ICON / 4, yy)
-	S.plateRect = { x0 = x0, y0 = y, x1 = x0 + w, y1 = y + h + 4 + T.PROGRESS_H + (if S.chip.Visible then 6 + T.CHIP_H else 0) }
+	S.plateRect = if suppress then nil else { x0 = x0, y0 = y, x1 = x0 + w, y1 = y + fullH }
 end
 
 local function setLine(text: string?, red: boolean?)
@@ -514,6 +599,12 @@ local function arrowSide(r)
 	-- TUT-FIX-2 (look review M4b): above (pointing down) whenever the hole's top is ARROW_PX + 2 x ARROW_GAP (88) below the plate's
 	-- bottom; else the side FARTHER from the avatar on screen (the arrow never sits on the player), then the other side, then below
 	local plateBottom = if S.plateRect then S.plateRect.y1 else Kit.safeInsets().top
+	-- REL-PT-1: in the step's own screen the arrow stays under its header (the title and the X stay readable)
+	if S.modal and S.modal.own then
+		plateBottom = math.max(plateBottom, S.modal.own.headerBottom)
+		top = math.max(top, S.modal.own.headerBottom + 4)
+		room.above = r.y0 - top
+	end
 	if r.y0 - plateBottom >= T.ARROW_PX + 2 * T.ARROW_GAP then
 		return "above"
 	end
@@ -582,6 +673,9 @@ local function placeArrow(r)
 		cx, cy = r.x1 + T.ARROW_GAP + half, (r.y0 + r.y1) / 2
 	end
 	cx, cy = math.clamp(cx, half, sz.X - half), math.clamp(cy, half, sz.Y - half)
+	if S.modal and S.modal.own then
+		cy = math.max(cy, S.modal.own.headerBottom + 4 + half) -- REL-PT-1: never over the step's own screen's header
+	end
 	a.holder.Position = UDim2.fromOffset(cx, cy)
 	a.holder.Rotation = SIDE[side].rot
 	a.holder.Visible = true
@@ -755,7 +849,12 @@ function Tutorial.build(parentGui: Instance?, override)
 	gfill.BackgroundTransparency = 0.25
 	S.ghostFrames = { track = gt, band = gband, fill = gfill }
 	-- the speech plate group: shadow, plate (white text well), the glove, the red "!" tag, the progress strip, the chip
-	local g = frame(root, "PlateGroup", ZI.PLATE)
+	-- REL-PT-1: the group lives in a full-screen holder that an open screen hides (the group's own Visible stays the step's)
+	local wrap = frame(root, "PlateWrap", ZI.PLATE)
+	wrap.BackgroundTransparency = 1
+	wrap.Size = UDim2.fromScale(1, 1)
+	S.plateWrap = wrap
+	local g = frame(wrap, "PlateGroup", ZI.PLATE)
 	g.BackgroundTransparency = 1
 	g.Visible = false
 	S.group = g
@@ -962,7 +1061,7 @@ function Tutorial.show(spec)
 		end
 	end
 	S.skipOn = spec.skip == true
-	S.skip.root.Visible = S.skipOn
+	S.skip.root.Visible = S.skipOn and S.modal == nil -- REL-PT-1: never over an open screen
 	setLine(spec.line, spec.lineColor == "red")
 	if spec.progress then
 		S.progress.set(math.clamp(spec.progress, 0, 1), nil, prev ~= nil and not Kit.reduced())
@@ -1226,8 +1325,17 @@ local function targetsNow(now: number, dt: number)
 			tv = if ok then v else nil
 		end
 		local d
+		local inModal = nil -- REL-PT-1: the modal a GUI target lives in ("Modal_<name>" ancestor), if any
 		if typeof(tv) == "Instance" and tv:IsA("GuiObject") then
 			d = describe(tv, name)
+			local cur = tv.Parent
+			while cur and not cur:IsA("ScreenGui") do
+				if string.sub(cur.Name, 1, 6) == "Modal_" then
+					inModal = string.sub(cur.Name, 7)
+					break
+				end
+				cur = cur.Parent
+			end
 		elseif tv ~= nil then
 			if readWorld or S.worldCache[i] == nil then
 				S.worldCache[i] = describe(tv, name) or false
@@ -1236,7 +1344,7 @@ local function targetsNow(now: number, dt: number)
 		end
 		if d then
 			if d.rect then
-				table.insert(holes, { live = pad(d.rect, T.HOLE_PAD), world = d.world })
+				table.insert(holes, { live = pad(d.rect, T.HOLE_PAD), world = d.world, modal = inModal })
 			elseif d.off and not off then
 				off = d
 			end
@@ -1262,7 +1370,7 @@ local function targetsNow(now: number, dt: number)
 		else
 			cur = h.live
 		end
-		out[i] = { cur = cur, live = h.live, from = (prev and prev.from) or from, world = h.world }
+		out[i] = { cur = cur, live = h.live, from = (prev and prev.from) or from, world = h.world, modal = h.modal }
 	end
 	if moveA ~= nil and moveA >= 1 then
 		S.moveAt = nil
@@ -1279,6 +1387,12 @@ function Tutorial._frame(dt: number)
 	local spec = S.spec
 	local off = targetsNow(now, dt)
 	local haveHoles = #S.holes > 0
+	-- REL-PT-1: an open screen that is not the step's own hides the whole overlay; the step's own keeps the hole, rims and arrow. Skip waits
+	-- for every screen to close (the screen's X is the way back).
+	local ms = modalState()
+	S.modal = ms
+	local foreign = ms ~= nil and ms.own == nil
+	S.skip.root.Visible = S.skipOn == true and ms == nil
 	-- levels: a screen step with a hole dims; a world step (or a screen step whose target is not on screen) draws the vignette
 	local dimT, vigT = 0, 0
 	if spec.kind == "screen" and haveHoles then
@@ -1291,7 +1405,7 @@ function Tutorial._frame(dt: number)
 	end
 	-- M5 W5 (friction audit F8): a screen the player opened themselves hides the dim, the vignette, the rims, the arrow and the edge pointer
 	-- until it closes (the plate stays); the dim sat over the screen and its close button, and a hole over a screen read as "opaque"
-	local hidden = S.dimHidden == true
+	local hidden = S.dimHidden == true or foreign
 	if hidden then
 		dimT, vigT = 0, 0
 	end
@@ -1305,7 +1419,7 @@ function Tutorial._frame(dt: number)
 	end
 	-- repaint only on change
 	local sz = rootSize()
-	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge), tostring(hidden)) }
+	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s|%s|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge), tostring(hidden), tostring(ms ~= nil and ms.own ~= nil)) }
 	for _, h in ipairs(S.holes) do
 		table.insert(parts, string.format("%.1f,%.1f,%.1f,%.1f", h.cur.x0, h.cur.y0, h.cur.x1, h.cur.y1))
 	end
@@ -1379,6 +1493,15 @@ function Tutorial.snapshot()
 		arrow = S.arrow.rect, arrowSide = S.arrow.side, arrowShown = S.arrow.shown == true, pointer = S.pointer.rect, plate = S.plateRect, line = S.lineText,
 		chipShown = S.chip.Visible, skipShown = S.skip.root.Visible, confirmOpen = S.confirm.dim.Visible, ghost = S.ghostState ~= nil,
 		redTag = S.redTag.Visible, blockers = blockers, rootSize = rootSize(), reward = S.reward ~= nil,
+		plateSuppressed = S.plateSuppressed == true, modalOpen = S.modal ~= nil, modalOwn = S.modal ~= nil and S.modal.own ~= nil and S.modal.own.name or nil,
+		rimsShown = (function()
+			for _, r in ipairs(S.rims) do
+				if r.white.Visible then
+					return true
+				end
+			end
+			return false
+		end)(),
 	}
 end
 

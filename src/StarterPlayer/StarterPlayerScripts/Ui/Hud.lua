@@ -880,6 +880,18 @@ function Hud.modalShowing(): boolean
 	return false
 end
 
+-- REL-PT-1: the panels (and their headers) of the open modals, top of the stack last, for the overlays that must stay clear of them
+-- (Ui/Tutorial's plate, arrow and Skip; the toasts). A modal that is closing is not open.
+function Hud.openPanels(): { { panel: GuiObject, header: GuiObject?, name: string } }
+	local out = {}
+	for _, m in ipairs(modalStack) do
+		if m.opened and m.frame and m.frame.Parent and m.frame.Visible and m.panel and m.panel.Parent then
+			table.insert(out, { panel = m.panel, header = m.header, name = m.name })
+		end
+	end
+	return out
+end
+
 -- TUT-FIX-2: the tutorial gate for screens that open by themselves (Controllers/Tutorial.holdsAuto / later). Without the controller
 -- (edit-mode checks) nothing is held and later() runs fn at once.
 local function tutorialCtl()

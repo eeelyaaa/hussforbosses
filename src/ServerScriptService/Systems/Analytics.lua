@@ -826,6 +826,9 @@ end
 -- Checks only: forget one player's de-dupe, bucket, session and pad state; and the module's own handlers, callable with a fake fight.
 function Analytics.reset(player: Player)
 	states[player] = nil
+	if playerOk(player) then
+		push(Analytics.log, { kind = "reset", name = "reset", userId = player.UserId, t = Analytics.clock() }) -- REL-AN: the audit (check phase d) restarts its de-dupe here
+	end
 end
 Analytics.test = { onFightStart = onFightStart, onFightEnd = onFightEnd, sessionEnd = sessionEnd, onJoin = onJoin, checkEligible = checkEligible }
 

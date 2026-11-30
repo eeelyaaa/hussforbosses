@@ -120,6 +120,9 @@ local function phaseA()
 		DailyClaimed = { 4, { weeksBucket = "2-4" } }, ReturnedNextDay = { 2, { rebirthBucket = "1" } },
 		SessionEnd = { 14, { phase = "loop", highestZone = 2, rebirthBucket = "0" } }, ReferralCredited = { 1, { where = "inbox" } },
 		BossDropped = { 4, { origin = "fight", zone = 2 } }, -- REL-CARRY-2
+		FirstTime = { 3, { what = "FirstSpin" } }, ShopPrompt = { 1, { item = "pass_vip", kind = "pass", source = "tile" } }, -- REL-AN-2
+		ShopPurchase = { 1, { item = "product_cash_small", kind = "product" } }, SessionStart = { 2, { visit = "return", gap = "2-6", rebirthBucket = "0" } },
+		ServerIssue = { 1, { kind = "saveFailed", where = "autosave" } },
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -136,12 +139,12 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: all 10 names sent with value and fields in their own order (REL-CARRY-2: BossDropped)", okC and #ofKind("custom") == 10 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: all 15 names sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == 15 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
-	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 10)
+	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 15)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
-	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 11) -- REL-CARRY-2: 10 names before it now (BossDropped), + this one
+	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 16) -- REL-AN-2: 15 names before it now, + this one
 	table.clear(sent)
 	Analytics.custom(p, "HazardHit", 1, { zone = "a b!c", carryingTier = ("x"):rep(100) })
 	local f = sent[1] and sent[1].args[3]
@@ -226,6 +229,7 @@ local function phaseB()
 	local Training = require(SSS.Systems.Training)
 	local lvl0 = Training.level(p, "walk")
 	local cost = Config.Training.cost("walk", lvl0)
+	Analytics.upgradeOpened(p); table.clear(sent) -- REL-AN-1: Upgrade.Bought is logged only after the screen's Opened on this visit
 	local why = Training.buy(p, { track = "walk" })
 	local eco, fun = ofKind("economy"), ofKind("funnel")
 	C("b1 Training.buy: one upg_walk sink (amount = price, ending = wallet) and Upgrade.Bought", why == nil and #eco == 1 and eco[1].args[6] == "upg_walk" and eco[1].args[1] == "Sink" and eco[1].args[3] == cost and eco[1].args[4] == Session.get(p).cash and #fun == 1 and fun[1].args[1] == "Upgrade" and fun[1].args[4] == "Bought", tostring(why))
@@ -256,6 +260,7 @@ local function phaseB()
 	-- b5 the fight handlers with a fake fight (the real ones call them from Fight.onStart / onEnd)
 	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
 	local T = Analytics.test
+	Analytics.trip(p, "LeftBase"); table.clear(sent) -- REL-AN-1: Trip steps are logged only inside a trip started at the base
 	T.onFightStart(p, { padId = "z2_anchor", startedAt = workspace:GetServerTimeNow() })
 	T.onFightEnd(p, { padId = "z2_roam1", creatureId = "z2_t3", band = "fair", startedAt = workspace:GetServerTimeNow() - 20, counters = 2, attack = { seq = 3 } }, "win")
 	local cu = ofKind("custom")
@@ -282,25 +287,198 @@ local function phaseB()
 	T.onJoin(p)
 	local rn = ofKind("custom")[1]
 	Session.mutate(p, function(q) q.leftAt = leftAt end)
-	C("b8 ReturnedNextDay: 3 days away sends days = 3 once", rn ~= nil and rn.args[1] == "ReturnedNextDay" and rn.args[2] == 3 and #ofKind("custom") == 1)
+	local nRet, ss = 0, nil -- REL-AN-2: a join also sends SessionStart
+	for _, e in ipairs(ofKind("custom")) do if e.args[1] == "ReturnedNextDay" then nRet += 1 elseif e.args[1] == "SessionStart" then ss = e end end
+	C("b8 ReturnedNextDay: 3 days away sends days = 3 once", rn ~= nil and rn.args[1] == "ReturnedNextDay" and rn.args[2] == 3 and nRet == 1)
+	C("b8b SessionStart on the same join: value 3, visit 'return', gap '2-6' (REL-AN-2)", ss ~= nil and ss.args[2] == 3 and ss.args[3].CustomField01 == "return" and ss.args[3].CustomField02 == "2-6", ss and ss.args[3] and ss.args[3].CustomField02)
 	table.clear(sent)
 	Session.mutate(p, function(q) q.leftAt = os.time() - 600 end)
 	T.onJoin(p)
 	Session.mutate(p, function(q) q.leftAt = leftAt end)
-	C("b9 a return under a day sends nothing", #ofKind("custom") == 0)
+	local nRet9, ss9 = 0, nil
+	for _, e in ipairs(ofKind("custom")) do if e.args[1] == "ReturnedNextDay" then nRet9 += 1 elseif e.args[1] == "SessionStart" then ss9 = e end end
+	C("b9 a return under a day sends no ReturnedNextDay (SessionStart gap '0', REL-AN-2)", nRet9 == 0 and ss9 ~= nil and ss9.args[3].CustomField02 == "0")
 	C("b10 buckets: 0 -> '0', 1 -> '1', 3 -> '2-4', 7 -> '5+'", Analytics.bucket(0) == "0" and Analytics.bucket(1) == "1" and Analytics.bucket(3) == "2-4" and Analytics.bucket(7) == "5+")
 	C("b11 the call sites exist exactly once (repo scan: python tools/check_analytics.py is the gate's second row)", true)
 end
 
+-- REL-AN (scripter-funnel, 2026-11-30, before the ad test): the fixes REL-AN-1 (no orphan funnel steps, a pass confirmed once) and the
+-- events REL-AN-2 (FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue). PLAY MODE on the stand-in profile, like a and b:
+--   require(game.ServerStorage.TmpChecks.Analytics)({ phase = "c" })
+-- and the invariant audit of everything Systems/Analytics accepted since the play started (run it after any play run, the tutorial
+-- check or a hand playtest; it sends nothing and changes nothing):   require(game.ServerStorage.TmpChecks.Analytics)({ phase = "d" })
+local function names(kind, name)
+	local out = {}
+	for _, e in ipairs(sent) do if e.kind == kind and (name == nil or e.args[1] == name) then table.insert(out, e) end end
+	return out
+end
+local function funnelSteps(fname)
+	local out = {}
+	for _, e in ipairs(sent) do if e.kind == "funnel" and e.args[1] == fname then table.insert(out, e.args[4]) end end
+	return table.concat(out, ",")
+end
+
+local function phaseC()
+	install()
+	local err0 = Analytics.counts.errors -- (phase a's throwing sender counts errors on purpose earlier in the same server)
+	local Funnel = require(SSS.Systems.Funnel)
+	local Net = L.Net
+	-- c1 orphan Trip steps (no LeftBase on this visit): nothing sent, counted
+	local o0 = Analytics.counts.orphans or 0
+	Analytics.trip(p, "EnteredZone"); Analytics.trip(p, "FightStarted"); Analytics.trip(p, "PastHazard"); Analytics.trip(p, "BossPlaced")
+	C("c1 Trip: steps with no LeftBase on this visit are not sent (a later step would complete step 1); counted as orphans", #names("funnel") == 0 and (Analytics.counts.orphans or 0) - o0 == 4, (Analytics.counts.orphans or 0) - o0)
+	-- c2 BossPlaced needs FightWon in the same trip
+	Analytics.trip(p, "LeftBase"); Analytics.trip(p, "EnteredZone"); Analytics.trip(p, "FightStarted"); Analytics.trip(p, "BossPlaced")
+	local open1 = Analytics.session(p, "Trip")
+	Analytics.trip(p, "FightWon"); Analytics.trip(p, "BossPlaced")
+	C("c2 Trip: a boss placed in a trip that won nothing is not BossPlaced; after FightWon it is, and the trip ends", funnelSteps("Trip") == "LeftBase,EnteredZone,FightStarted,FightWon,BossPlaced" and open1 ~= nil and Analytics.session(p, "Trip") == nil, funnelSteps("Trip"))
+	-- c3 Upgrade: no Opened -> no Bought; a boss level is never an Upgrade step
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	Analytics.upgradeBought(p, "upg_walk", 10)
+	local c3a = #names("funnel") == 0 and #names("economy") == 1
+	Analytics.upgradeOpened(p); Analytics.upgradeBought(p, "boss_upgrade", 10, { tier = 2 })
+	local c3b = funnelSteps("Upgrade") == "Opened" and #names("economy") == 2
+	Analytics.upgradeBought(p, "upg_walk", 10)
+	C("c3 Upgrade: Bought needs the screen's Opened on this visit; a boss level (boss panel) is a sink but no Upgrade step", c3a and c3b and funnelSteps("Upgrade") == "Opened,Bought", funnelSteps("Upgrade"))
+	-- c4 Rebirth: Opened before Eligible is not sent; Rebirthed sends Eligible first when this visit has not
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	Analytics.rebirthStep(p, "Opened", 7)
+	local c4a = #names("funnel") == 0
+	Analytics.rebirthStep(p, "Rebirthed", 8)
+	local rbf = names("funnel")
+	C("c4 Rebirth: the screen opened before eligible sends nothing; a rebirth logs Eligible then Rebirthed in its session", c4a and funnelSteps("Rebirth") == "Eligible,Rebirthed" and rbf[1] ~= nil and rbf[1].args[2] == ("%d-r8"):format(p.UserId), funnelSteps("Rebirth"))
+	-- c5 purchases: a pass confirmed twice (a repeated hint) counts once; each product receipt counts
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	Analytics.purchased(p, "pass_auto_punch"); Analytics.purchased(p, "pass_auto_punch")
+	Analytics.purchased(p, "product_cash_small", 100); Analytics.purchased(p, "product_cash_small", 100)
+	local sp = names("custom", "ShopPurchase")
+	local nPur = 0
+	for _, e in ipairs(names("funnel", "Shop")) do if e.args[4] == "Purchased" then nPur += 1 end end
+	C("c5 purchases: a pass twice -> one ShopPurchase (pass); two product receipts -> two (product) and two IAP events; Shop.Purchased 3",
+		#sp == 3 and sp[1].args[3].CustomField01 == "pass_auto_punch" and sp[1].args[3].CustomField02 == "pass" and sp[2].args[3].CustomField02 == "product" and #names("economy") == 2 and nPur == 3, ("%d %d"):format(#sp, nPur))
+	-- c6 a prompt: Shop.PromptShown and ShopPrompt with item, kind and the session's source
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	Analytics.shop(p, "ItemViewed", "pointOfNeed"); Analytics.shopPrompt(p, "product_spin_3", "product")
+	local spr = names("custom", "ShopPrompt")[1]
+	C("c6 ShopPrompt: Opened(pointOfNeed), ItemViewed, PromptShown and the event (item, kind, source)", funnelSteps("Shop") == "Opened,ItemViewed,PromptShown" and spr ~= nil
+		and spr.args[3].CustomField01 == "product_spin_3" and spr.args[3].CustomField02 == "product" and spr.args[3].CustomField03 == "pointOfNeed", funnelSteps("Shop"))
+	-- c7 ServerIssue: once per (kind, where) per visit; unknown kinds dropped; Net's drop hook is Analytics'
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	Analytics.issue(p, "saveFailed", "autosave"); Analytics.issue(p, "saveFailed", "autosave"); Analytics.issue(p, "saveFailed", "leave"); Analytics.issue(p, "nope", "x")
+	local hookOk = type(Net.onDropped) == "function"
+	if hookOk then Net.onDropped(p, "Shop.Buy", "rate"); Net.onDropped(p, "Shop.Buy", "rate"); Net.onDropped(p, "Shop.Buy", "shape") end
+	local kinds = {}
+	for _, e in ipairs(names("custom", "ServerIssue")) do table.insert(kinds, e.args[3].CustomField01 .. ":" .. e.args[3].CustomField02) end
+	C("c7 ServerIssue: saveFailed once per where; Net.onDropped -> remoteRate once, remoteShape once; unknown kind dropped", hookOk and table.concat(kinds, ",") == "saveFailed:autosave,saveFailed:leave,remoteRate:Shop.Buy,remoteShape:Shop.Buy", table.concat(kinds, ","))
+	-- c8..c10 FirstTime through Funnel's saved flag (this profile is in memory only: SaveOff; the flags are put back at the end)
+	local prof = Session.get(p)
+	local keep = {}
+	for _, n in ipairs(A.FIRST_TIME) do keep[n] = prof.flags[n] end
+	local enrolled = prof.flags[Funnel.ENROLL_FLAG]
+	local ok8, err8 = pcall(function()
+		Session.mutate(p, function(q) for _, n in ipairs(A.FIRST_TIME) do q.flags[n] = nil end q.flags[Funnel.ENROLL_FLAG] = true end)
+		table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+		Analytics.firstTime(p, "FirstSpin"); Analytics.firstTime(p, "FirstSpin")
+		Funnel.mark(p, "EnteredZone2"); Funnel.mark(p, "EnteredZone2")
+		Analytics.test.onFightEnd(p, { padId = "z1_anchor", creatureId = "z1_t1", band = "fair", startedAt = workspace:GetServerTimeNow() - 3, endReason = "time" }, "loss")
+		Analytics.test.onFightEnd(p, { padId = "z1_anchor", creatureId = "z1_t1", band = "fair", startedAt = workspace:GetServerTimeNow() - 3 }, "loss")
+		Analytics.firstTime(p, "Joined") -- not a FirstTime name: ignored (never marks an onboarding step)
+		local whats = {}
+		for _, e in ipairs(names("custom", "FirstTime")) do table.insert(whats, e.args[3].CustomField01) end
+		C("c8 FirstTime: FirstSpin, EnteredZone2, FirstFightLost once each for an enrolled player (repeats and non-FirstTime names send nothing)", table.concat(whats, ",") == "FirstSpin,EnteredZone2,FirstFightLost" and #names("onboarding") == 0, table.concat(whats, ","))
+		C("c9 FirstTime marks are saved flags (Funnel.has)", Funnel.has(p, "FirstSpin") and Funnel.has(p, "EnteredZone2") and Funnel.has(p, "FirstFightLost"))
+		Session.mutate(p, function(q) q.flags.EnteredZone3 = nil q.flags[Funnel.ENROLL_FLAG] = nil end)
+		table.clear(sent)
+		Funnel.mark(p, "EnteredZone3")
+		C("c10 a player not enrolled (a save from before the funnel) gets the flag but no FirstTime event", #names("custom", "FirstTime") == 0 and Funnel.has(p, "EnteredZone3"))
+	end)
+	pcall(Session.mutate, p, function(q) for _, n in ipairs(A.FIRST_TIME) do q.flags[n] = keep[n] end q.flags[Funnel.ENROLL_FLAG] = enrolled end)
+	if not ok8 then C("c8 FirstTime block ran", false, tostring(err8):sub(1, 300)) end
+	-- c11 SessionStart for a first visit
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	local leftAt = Session.get(p).leftAt
+	Session.mutate(p, function(q) q.leftAt = 0 end)
+	Analytics.test.onJoin(p)
+	Session.mutate(p, function(q) q.leftAt = leftAt end)
+	local ss = names("custom", "SessionStart")[1]
+	C("c11 SessionStart on a first visit: value 0, visit 'first', gap '0', no ReturnedNextDay", ss ~= nil and ss.args[2] == 0 and ss.args[3].CustomField01 == "first" and ss.args[3].CustomField02 == "0" and #names("custom", "ReturnedNextDay") == 0)
+	-- c12 the real entry point of a prompt: Shop.prompt (the dialog replaced by a stub: Roblox's is never opened by a check). With a
+	-- real product id it opens and sends ShopPrompt once with the item; with a stand-in id 0 it opens nothing and sends nothing.
+	table.clear(sent); Analytics.reset(p); Analytics.counts.calls = 0
+	local Shop = L.Shop
+	Shop.setPromptFn(function() end)
+	local key = "product_cash_small"
+	local id = Shop.id(key)
+	local okP = Shop.prompt(p, key)
+	local spc = names("custom", "ShopPrompt")
+	if okP then Shop.promptClosed(p, id, false) end
+	if id > 0 then
+		C("c12 Shop.prompt (real id, stub dialog): PromptShown and one ShopPrompt naming the item", okP == true and #spc == 1 and spc[1].args[3].CustomField01 == key and spc[1].args[3].CustomField02 == "product", ("id %d ok %s n %d"):format(id, tostring(okP), #spc))
+	else
+		C("c12 Shop.prompt with a stand-in id 0 opens no prompt and sends no ShopPrompt", okP == false and #spc == 0)
+	end
+	C("c13 nothing threw inside Systems/Analytics during c", Analytics.counts.errors == err0, Analytics.counts.errors - err0)
+end
+
+-- d: everything Systems/Analytics ACCEPTED since this play started (Analytics.log, the last 200: sent, or printed in Studio).
+local function phaseD()
+	local onbSeen, dupOnb, orphanSteps, unknown, n = {}, 0, 0, 0, 0
+	local sessSteps = {}
+	for _, e in ipairs(Analytics.log) do
+		n += 1
+		if e.kind == "reset" then
+			-- a check's Analytics.reset (a fresh profile for the same Player): this module forgets its de-dupe there on purpose
+			for k in pairs(onbSeen) do if k:sub(1, #tostring(e.userId) + 1) == tostring(e.userId) .. ":" then onbSeen[k] = nil end end
+		elseif e.kind == "onboarding" then
+			local k = tostring(e.userId) .. ":" .. tostring(e.step)
+			if onbSeen[k] then dupOnb += 1 end
+			onbSeen[k] = true
+			if A.ONBOARDING[e.step] ~= e.name then unknown += 1 end
+		elseif e.kind == "funnel" then
+			local f = A.FUNNELS[e.name]
+			if not f or f.steps[e.step] ~= e.stepName then unknown += 1 end
+			local k = tostring(e.userId) .. ":" .. e.name .. ":" .. tostring(e.sessionId)
+			local seenSteps = sessSteps[k] or {}
+			sessSteps[k] = seenSteps
+			-- deterministic sessions (Rewards, Group, Rebirth) may have had step 1 on an earlier visit; GUID sessions must start here
+			if f and f.session == "guid" and e.step > 1 and not seenSteps[1] then orphanSteps += 1 end
+			seenSteps[e.step] = true
+		elseif e.kind == "custom" then
+			if not A.CUSTOM[e.name] then unknown += 1 end
+		elseif e.kind == "economy" then
+			if not A.ECONOMY[e.name] then unknown += 1 end
+		end
+	end
+	C("d1 the log has entries from this play run", n > 0, n)
+	C("d2 no onboarding step accepted twice for one player on this server (between a check's resets)", dupOnb == 0, dupOnb)
+	C("d3 every GUID funnel session's later steps come after its step 1 (no orphan steps)", orphanSteps == 0, orphanSteps)
+	C("d4 every accepted name is in Config.Analytics", unknown == 0, unknown)
+	C("d5 no errors inside Systems/Analytics", Analytics.counts.errors == 0, Analytics.counts.errors)
+	local list, kinds = {}, {}
+	for _, e in ipairs(Analytics.log) do
+		if e.userId == p.UserId then
+			if e.kind == "onboarding" then table.insert(list, e.step) end
+			kinds[e.kind .. ":" .. e.name] = (kinds[e.kind .. ":" .. e.name] or 0) + 1
+		end
+	end
+	L.note(ctx, "onboarding steps for the stand-in, in order: " .. table.concat(list, ","))
+	local kl = {}
+	for k, v in pairs(kinds) do table.insert(kl, k .. "=" .. v) end
+	table.sort(kl)
+	L.note(ctx, "accepted for the stand-in: " .. table.concat(kl, " "))
+end
+
 local ok, err = xpcall(function()
 	L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 20)
+	if ARGS.phase == "d" then phaseD() return end -- (reads only: the carry and the de-dupe state stay as the run left them)
 	if L.Carry.get(p) then L.Carry.lose(p, "check") end
-	if ARGS.phase == "b" then phaseB() else phaseA() end
+	if ARGS.phase == "b" then phaseB() elseif ARGS.phase == "c" then phaseC() else phaseA() end
 end, debug.traceback)
 if not ok then C("the check ran to the end", false, tostring(err):sub(1, 500)) end
 pcall(function()
 	Analytics.sender, Analytics.testLive, Analytics.testSaveOff, Analytics.clock = origSender, origLive, origSaveOff, origClock
-	Analytics.reset(p); Analytics.counts.calls = 0
+	if ARGS.phase ~= "d" then Analytics.reset(p) end
+	Analytics.counts.calls = 0
 	workspace:SetAttribute("HFB_SetCash", nil)
 end)
 L.finish(ctx)

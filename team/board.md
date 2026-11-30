@@ -133,6 +133,6 @@ Evidence `verification/release-carry-fixes.md`. Run in Studio 2026-11-30 (second
 Evidence `verification/release-analytics.md`; TEAM CALL REL-AN-1..4. `tools/check_analytics.py` 0 problems.
 | Id | Task | Status | Evidence |
 |---|---|---|---|
-| REL-AN-1 | Orphan funnel steps (Trip, Upgrade, Rebirth) and a pass counted twice | FIXED in source; Studio rows: see evidence section 5 | `release-analytics.md` |
-| REL-AN-2 | FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue | ADDED in source; Studio rows: see evidence section 5 | `release-analytics.md` |
+| REL-AN-1 | Orphan funnel steps (Trip, Upgrade, Rebirth) and a pass counted twice | DONE Function (Analytics a 31/0, b 14/0, c 15/0, d 7/0; E2EG3 22/0; FirstSession 13/0) | `release-analytics.md` |
+| REL-AN-2 | FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue | DONE Function (Analytics c 15/0; Tutorial b-e 49/0; ContractM5 56/0) | `release-analytics.md` |
 | REL-AN-P | Events reach the Creator Hub (published only) | BLOCKED: manager (after publishing, before ads: `manager-todo.md`, two-device row 38b) | |

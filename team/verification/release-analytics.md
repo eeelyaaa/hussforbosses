@@ -124,8 +124,8 @@ ServerIssue is once per player per server visit per (kind, where), so an exploit
 ### Counts
 | Status | Before | Now |
 |---|---|---|
-| WIRED | 19 onboarding + 15 funnel steps + 35 SKUs + 10 custom = 79 | 19 + 23 + 35 + 15 custom (incl. 12 FirstTime marks) = 92 |
-| WIRED BUT WRONG | 8 funnel steps (Trip x5, Shop.Purchased, Upgrade.Bought, Rebirth.Eligible/Opened counted as 2) | 0 |
+| WIRED | 19 onboarding + 14 funnel steps + 35 SKUs + 10 custom = 78 | 19 + 23 + 35 + 15 custom = 92, plus the 12 FirstTime marks |
+| WIRED BUT WRONG | 9 funnel steps (Trip EnteredZone, FightStarted, FightWon, PastHazard, BossPlaced; Shop.Purchased; Upgrade.Bought; Rebirth.Eligible, Rebirth.Opened) | 0 |
 | DEFINED NOT FIRED | 3 (StarterPackShown, FirstPerfectLanded, FirstStrengthBought: printed, never sent) | 0 |
 | MISSING (from the brief's list) | 9 (first fight lost, zone 2 entry, first rebirth, item per prompt, item per purchase, session start, save failures, refused remotes, first spin) | 0 (day number since first join: by design, see 1f) |
 Known, documented, not changed: note A/B (skippers and out-of-order steps fill tutorial-only steps).
@@ -142,10 +142,44 @@ Known, documented, not changed: note A/B (skippers and out-of-order steps fill t
 - Checks: `studio/checks/Analytics.lua` (a15-a17 re-pinned 10 -> 15 names, b1/b5 open the screen / trip first, b8/b8b/b9, new
   phases c and d), `studio/checks/ContractM5.lua` D12 (10 -> 15), `studio/checks/E2EG3.lua` N11 (Upgrade.Bought and Trip rows to
   the new rule), `tools/check_analytics.py` (shopPrompt, the helpers' custom events, every FirstTime name has a site).
+- Also: `Analytics.reset` (checks only) writes a "reset" marker in `Analytics.log`; `studio/checks/GateData.lua` gained `Analytics/c`
+  and `Analytics/d`; `studio/checks/FirstSession.lua` row 10 expects the one FirstRebirth mark.
 - Note: the orchestrator's commits 63572fa and 9f7646a picked up part of these source edits while they were in progress.
 
-## 3. Check rows
-RESULTS: see section 5 (filled after the Studio run).
+## 3. Check rows (RUN in Studio 2026-11-30, holding `studio` as scripter-funnel; play on the stand-in: `HFB_SaveOff` + `HFB_AgentGuard`,
+GateRun's StandIn, "agent guard on: temp profile, the HFB_Studio_Players store is not read or written"; the manager's profile never loaded)
+| Check | Before (rows) | After: result |
+|---|---|---|
+| `Analytics/a` (API, limits, no-op paths) | 31 rows (a15-a17 pinned to 10 names) | **31/0** (a15-a17 re-pinned to 15 names, every new name sampled) |
+| `Analytics/b` (call sites, handlers) | 13 rows | **14/0** (b1 opens the Upgrades screen first, b5 starts a trip first, b8b SessionStart added, b9 counts ReturnedNextDay only) |
+| `Analytics/c` (NEW: REL-AN-1 and -2) | none | **15/0**: c1 orphan Trip steps not sent (4 counted); c2 BossPlaced needs FightWon; c3 Upgrade.Bought needs Opened, boss level no step; c4 Rebirth Opened before Eligible dropped, Rebirthed logs Eligible first; c5 a pass twice = 1 ShopPurchase, 2 receipts = 2; c6 ShopPrompt item/kind/source; c7 ServerIssue once per pair, Net.onDropped wired; c8-c10 FirstTime once, saved flag, none for an un-enrolled player; c11 SessionStart first visit; c12 Shop.prompt with the real product id 3736423996 and a stub dialog sends one ShopPrompt; c13 no errors |
+| `Analytics/d` (NEW: audit of the run's log) | none | **7/0** after the real tutorial run and after the skip run (no step twice between resets, no orphan GUID step, every name known, 0 errors) |
+| `Tutorial/b,c,d` (the real first minutes, scripted client) | 40 rows | **12/0, 9/0, 19/0**; d13 onboarding 1..15 each once, in order |
+| `Tutorial/e` (skip at T5) | 9 rows | **9/0**; TutorialSkipped value 5 once; no later step logged |
+| `FirstSession/all` | 13 rows | **13/0** (row 10 now expects exactly one FirstRebirth mark at the first rebirth, nothing else) |
+| `E2EG3/all` (the loop after the tutorial) | 22 rows | **22/0** (N11 Upgrade and Trip rows to the new rule) |
+| `ContractM5` (edit) | 56 rows | **56/0** (D12 at 15 names) |
+| `tools/check_analytics.py`, `tools/check_guard.py` | 0 problems | 0 problems; 260 studio scripts guarded |
+First runs that failed and why: `Analytics/c` c12 assumed a stand-in id 0 (the product ids are real now) and c13 read the cumulative
+error count (phase a's throwing sender); both rows corrected to test the real case. `Analytics/d` d2 counted Joined twice across a
+check's own `Analytics.reset` (a harness artifact); `Analytics.reset` now writes a "reset" marker the audit honours. `FirstSession` 10
+failed on the new FirstRebirth mark (expected behaviour; row updated, not loosened). Rows that failed only on `HFB_WorldLog`,
+`HFB_BuildPlotsLog`, `HFB_BuildHubLog` (build logs already in the place's Workspace when this run started) passed after those were cleared.
+
+### The real first minutes, as the server log printed them (`[HFB-Analytics]`, Tutorial/b-d in one play session)
+`SessionStart` (first) -> onboarding Joined 1 -> OnBagPad 2 -> FirstHuss 3 -> FirstGoodRelease 4 -> `FirstTime` FirstPerfectLanded ->
+ReachedFirstBossPower 5 -> Trip LeftBase -> EnteredZone1 6 -> Trip EnteredZone -> FirstFightStarted 7 -> Trip FightStarted ->
+FirstCounter 8 -> FirstBossBeaten 9 -> FightEnd, Trip FightWon, BossCaptured -> Trip PastHazard -> CarriedHome 10 ->
+tutorial_pad_cash -> FirstBossPlaced 11 -> Trip BossPlaced (one session, steps 1-6) -> pad_collect -> FirstCashCollected 12 ->
+FirstBossUpgraded 13 + boss_upgrade -> OpenedUpgrades 14 -> tutorial_reward -> TutorialComplete 15.
+After the tutorial (E2EG3): FirstTrackUpgradeBought 17 (Upgrade.Bought not logged: no screen opened, orphan), daily_d1 +
+Rewards.DailyClaimed + DailyClaimed + FirstDailyClaimed 16, FirstTime EnteredZone2 / EnteredZone3, a second trip, Rebirth Eligible ->
+Rebirthed (session r0) + rebirth_reset + FirstTime FirstRebirth, SessionEnd at the leave.
+Seen in the E2EG3 run: one Trip.EnteredZone was an orphan because the script teleports across a gate before the 0.5 s LeftBase poll
+sees the plot left. A walking player crosses 10 studs of margin long before a gate, so this is a teleport artifact; if real trips
+show many LeftBase without EnteredZone on the dashboard, look here first.
+
+End state: Gate cleanup (TmpChecks and probes removed), Workspace attributes `HussForBosses` only, place not saved, lock released.
 
 ## 4. Only a published game can confirm (added to `two-device-checklist.md` F38b and `manager-todo.md` "After publishing, before ads")
 - That any event reaches Roblox at all (Studio sends nothing; the module's live path is `not RunService:IsStudio()` and no SaveOff).

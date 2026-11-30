@@ -54,7 +54,7 @@ return {
 		percent = "percent",
 		tiles = { rebirth = "rebirth", settings = "settings", bag = "bag", shop = "shop", upgrades = "upgrades", pets = "pets", rewards = "rewards" },
 		robuxPrefix = "robuxPrefix",
-		baseActions = { sell = "sell", swap = "swap", pickUp = "pickUp", boss = "boss", bag = "bag", crate = "crate", take = "take" },
+		baseActions = { sell = "sell", swap = "swap", pickUp = "pickUp", boss = "boss", bag = "bag", crate = "crate", take = "take", drop = "drop" }, -- REL-CARRY-2
 		boss = {
 			zone = "zone",
 			level = "level",
@@ -156,6 +156,11 @@ return {
 			sell = "sell",
 			swap = "swap",
 			cancel = "cancel",
+			dropTitle = "dropTitle", -- REL-CARRY-2: the DROP card
+			dropText = "dropText",
+			dropBoughtLine = "dropBoughtLine",
+			dropTitanLine = "dropTitanLine",
+			holdDrop = "holdDrop",
 		},
 		notices = {
 			notSaving = "notSaving",

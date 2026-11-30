@@ -240,20 +240,34 @@ local function cardButton(key: string, b, f)
 	end)
 end
 
-local function boughtCashWell(parent: Instance, x: number, y: number, w: number, h: number)
+-- REL-PT-4 (the new-user playtest, 2026-11-30: "BOUGHT CASH $0" floated alone beside the Huge Cash Pack with a large empty area to its right and
+-- below): the bought-cash box is a full-width info strip under the cash packs, as tall as its content: the cash icon, the title and the amount on
+-- the left, the explanation wrapped beside them. Returns the strip and its height.
+local BOUGHT_LEFT = 230 -- the icon + title + amount block
+local function boughtCashH(w: number): number
+	local bodyW = w - BOUGHT_LEFT - 10 - 10
+	local bh = math.ceil(Kit.measure(N.ui.shop.boughtCashBody or "", TY.small, bodyW - 4, true).Y)
+	local lh = 6 + math.max(Kit.textSize(TY.name), 22) + math.max(Kit.textSize(TY.title), 28) + 6
+	return math.max(60, lh, bh + 12)
+end
+local function boughtCashWell(parent: Instance, x: number, y: number, w: number)
+	local h = boughtCashH(w)
 	local f = Kit.Bare(parent, { name = "BoughtCash", fill = C.white, size = UDim2.fromOffset(w, h), position = UDim2.fromOffset(x, y), quiet = true })
 	f.ZIndex = 3
-	local icon = Kit.Icon(f, "cash", { size = 44, position = UDim2.fromOffset(10, 8), standIn = C.cashGreen })
+	local icon = Kit.Icon(f, "cash", { size = 44, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), standIn = C.cashGreen })
 	icon.ZIndex = 4
-	local t = Kit.Text(f, { name = "Title", text = N.ui.shop.boughtCash, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(64, 6), sizeU = UDim2.new(1, -72, 0, 22) })
+	local th = math.max(Kit.textSize(TY.name), 22)
+	local vh = math.max(Kit.textSize(TY.title), 28)
+	local top = math.floor((h - th - vh) / 2)
+	local t = Kit.Text(f, { name = "Title", text = N.ui.shop.boughtCash, size = TY.name, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(64, top), sizeU = UDim2.fromOffset(BOUGHT_LEFT - 64, th) })
 	t.ZIndex = 4
-	local v = Kit.Text(f, { name = "Value", text = N.ui.cashPrefix .. Kit.commas(own.boughtCash), size = TY.title, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(64, 28), sizeU = UDim2.new(1, -72, 0, 28) })
+	local v = Kit.Text(f, { name = "Value", text = N.ui.cashPrefix .. Kit.commas(own.boughtCash), size = TY.title, color = C.ink, plain = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(64, top + th), sizeU = UDim2.fromOffset(BOUGHT_LEFT - 64, vh) })
 	v.ZIndex = 4
-	local d = Kit.Text(f, { name = "Body", text = N.ui.shop.boughtCashBody, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(10, 62), sizeU = UDim2.new(1, -20, 1, -70) })
+	local d = Kit.Text(f, { name = "Body", text = N.ui.shop.boughtCashBody, size = TY.small, color = C.ink, plain = true, body = true, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(BOUGHT_LEFT + 10, 0), sizeU = UDim2.new(1, -(BOUGHT_LEFT + 20), 1, 0) })
 	d.TextWrapped = true
-	d.TextYAlignment = Enum.TextYAlignment.Top
+	d.TextYAlignment = Enum.TextYAlignment.Center
 	d.ZIndex = 4
-	return f
+	return f, h
 end
 
 -- Lay the sections out in a ScrollingFrame; returns the total height and the first button's face.
@@ -311,20 +325,27 @@ local function layout(scroll: ScrollingFrame, W: number)
 		Kit.strongStroke(h) -- M5 P4: a heading on the panel's studs gets the strong stroke
 		y += 32 + SC.ICON_OVER
 	end
+	-- REL-PT-4: a row with fewer cards than columns (the last pack, the one Lucky Boss Spin card, a short passes row) is centred, so no card
+	-- sits alone in the first column with an empty area beside it
 	local function grid(list)
-		local col = 0
+		local rowsOf, row = {}, {}
 		for _, it in ipairs(list) do
-			local span = it.span or 1
-			if col + span > cols then
-				col = 0
-				y += ch + gap
+			if #row >= cols then
+				table.insert(rowsOf, row)
+				row = {}
 			end
-			local x = col * (cw + gap)
-			local w = cw * span + gap * (span - 1)
-			if it.well then
-				boughtCashWell(scroll, x, y, w, ch)
-			else
-				local cf, b = card(scroll, it.key, x, y, w, ch)
+			table.insert(row, it)
+		end
+		if #row > 0 then
+			table.insert(rowsOf, row)
+		end
+		for ri, r in ipairs(rowsOf) do
+			local used = #r * cw + (#r - 1) * gap
+			local x0 = math.floor((W - used) / 2)
+			for ci, it in ipairs(r) do
+				local x = x0 + (ci - 1) * (cw + gap)
+				local cf, b = card(scroll, it.key, x, y, cw, ch)
+				cf:SetAttribute("ShopRow", ri)
 				cardButton(it.key, b, cf)
 				if table.find(CARDS_PACKS, it.key) then
 					amountSticker(cf, it.key)
@@ -332,9 +353,8 @@ local function layout(scroll: ScrollingFrame, W: number)
 				table.insert(items, cf)
 				first = first or b.face
 			end
-			col += span
+			y += ch + gap
 		end
-		y += ch + gap
 	end
 	-- passes: Perfect Auto Punch only for an owner of Auto Punch (or of Perfect itself)
 	local passes = {}
@@ -350,8 +370,11 @@ local function layout(scroll: ScrollingFrame, W: number)
 	for _, k in ipairs(CARDS_PACKS) do
 		table.insert(packs, { key = k })
 	end
-	table.insert(packs, { well = true, span = 2 })
 	grid(packs)
+	do
+		local _, bh = boughtCashWell(scroll, 0, y, W)
+		y += bh + gap
+	end
 	if not ctl().restricted() then
 		header(N.ui.shop.spinSection)
 		local sp = {}

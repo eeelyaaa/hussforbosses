@@ -97,11 +97,14 @@ local ok, err = xpcall(function()
 	L.hook(ctx, "SetPower", Config.Rebirth.REQUIRED[1] + 1)
 	task.wait(0.3)
 	ctx.expect = nil
+	local hadFR = prof().flags.FirstRebirth == true -- REL-AN-2: a player's first rebirth is itself a first-time mark (FirstRebirth, once ever)
+	local fr0 = count(names(), "FirstRebirth")
 	local rr = Rebirth.request(p, { confirmed = true })
 	task.wait(0.5)
 	local kept2 = true
 	for _, n in ipairs(ONB) do if prof().flags[n] ~= true then kept2 = false end end
-	C("10 the flags survive a rebirth and nothing fires again", rr and rr.ok and kept2 and #names() == n0 and #onboardingSince(t0) == a0, rr and tostring(rr.reason))
+	local frNew = count(names(), "FirstRebirth") - fr0
+	C("10 the flags survive a rebirth and nothing fires again (only FirstRebirth, the first time ever: REL-AN-2)", rr and rr.ok and kept2 and frNew == (if hadFR then 0 else 1) and #names() == n0 + frNew and #onboardingSince(t0) == a0, rr and tostring(rr.reason) .. " frNew " .. frNew)
 	-- a profile that is not enrolled (a save from before M5): its later marks log no onboarding step
 	ctx.expect = "hook"
 	L.hook(ctx, "Wipe", true)

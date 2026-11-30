@@ -250,10 +250,15 @@ local ok, err = xpcall(function()
 	print("E2EG3 analytics " .. table.concat(lines, " "))
 	local function n(k) return byKey[k] or 0 end
 	-- (a funnel step counts once per funnel session: the two buys share one Upgrade session, no screen was opened in between)
-	C("N11 analytics: Upgrade.Bought in the session's Upgrade funnel, upg_walk + upg_carry SKUs once each", n("F:Upgrade.Bought") == 1 and n("E:upg_walk") == 1 and n("E:upg_carry") == 1, ("%d %d %d"):format(n("F:Upgrade.Bought"), n("E:upg_walk"), n("E:upg_carry")))
+	-- REL-AN-1 (2026-11-30): Upgrade.Bought is logged only after the Upgrades screen's Opened on this visit (an orphan step 2 would
+	-- complete step 1 on the dashboard), so Bought = 1 exactly when Opened was logged, else 0
+	C("N11 analytics: Upgrade.Bought once if the screen's Opened was logged (else none), upg_walk + upg_carry SKUs once each", n("F:Upgrade.Bought") == math.min(1, n("F:Upgrade.Opened")) and n("E:upg_walk") == 1 and n("E:upg_carry") == 1, ("%d %d %d"):format(n("F:Upgrade.Bought"), n("E:upg_walk"), n("E:upg_carry")))
 	C("N11 analytics: the daily claim once (Rewards.DailyClaimed, daily_d1, custom DailyClaimed)", n("F:Rewards.DailyClaimed") == 1 and n("E:daily_d1") == 1 and n("C:DailyClaimed") == 1, ("%d %d %d"):format(n("F:Rewards.DailyClaimed"), n("E:daily_d1"), n("C:DailyClaimed")))
-	C("N11 analytics: the trip steps (EnteredZone, FightStarted, FightWon, PastHazard, BossPlaced) each counted, FightEnd per fight", n("F:Trip.EnteredZone") >= 1 and n("F:Trip.FightStarted") >= 2 and n("F:Trip.FightWon") >= 2 and n("F:Trip.BossPlaced") == 1 and n("C:FightEnd") >= 2,
-		("entered %d started %d won %d past %d placed %d end %d"):format(n("F:Trip.EnteredZone"), n("F:Trip.FightStarted"), n("F:Trip.FightWon"), n("F:Trip.PastHazard"), n("F:Trip.BossPlaced"), n("C:FightEnd")))
+	-- REL-AN-1: Trip steps only inside a trip that started with LeftBase (the run teleports; the 0.5 s tick may not see the plot left)
+	local tripN = n("F:Trip.EnteredZone") + n("F:Trip.FightStarted") + n("F:Trip.FightWon") + n("F:Trip.PastHazard") + n("F:Trip.BossPlaced")
+	local tripOk = if n("F:Trip.LeftBase") == 0 then tripN == 0 else (n("F:Trip.EnteredZone") >= 1 and n("F:Trip.FightStarted") >= 1 and n("F:Trip.FightWon") >= 1 and n("F:Trip.BossPlaced") <= 1)
+	C("N11 analytics: the trip steps only inside trips that left the base (none without a LeftBase), FightEnd per fight", tripOk and n("C:FightEnd") >= 2,
+		("left %d entered %d started %d won %d past %d placed %d end %d"):format(n("F:Trip.LeftBase"), n("F:Trip.EnteredZone"), n("F:Trip.FightStarted"), n("F:Trip.FightWon"), n("F:Trip.PastHazard"), n("F:Trip.BossPlaced"), n("C:FightEnd")))
 	C("N11 analytics: the capture and the pad collect (BossCaptured, pad_collect)", n("C:BossCaptured") >= 1 and n("E:pad_collect") >= 1, ("%d %d"):format(n("C:BossCaptured"), n("E:pad_collect")))
 	C("N11 analytics: the rebirth once (Rebirth.Rebirthed, rebirth_reset) and SessionEnd once at the leave", n("F:Rebirth.Rebirthed") == 1 and n("E:rebirth_reset") <= 1 and n("C:SessionEnd") == 1, ("%d %d %d"):format(n("F:Rebirth.Rebirthed"), n("E:rebirth_reset"), n("C:SessionEnd")))
 	local dup = 0

@@ -248,11 +248,36 @@ local function x0(): number
 	return math.max(X0, Kit.edgePad() + 4)
 end
 
+-- REL-PT-5 (the new-user playtest, 2026-11-30: each card's hanging stat badge, "2x POWER", "1.25x SPEED", "1.5x DAMAGE", covered the left end of the
+-- FOLLOWING / FOLLOW ME button): the badge hangs centred on the portrait's bottom edge, inside the card's left column, and the right column
+-- (name, description, button) starts after that column with the kit's gap (U.gap) plus the outline. The left column is as wide as the portrait or
+-- the widest badge at this scale (the text floor makes the badge wider on a phone), whichever is wider.
+local STICKER_TEXT = 20
+local function outlineD(): number
+	return math.ceil(U.outlinePx / math.max(Kit.scale(), 0.01))
+end
+local function leftW(): number
+	local S = SECTION()
+	local w = PICW
+	for _, petId in ipairs(Config.Pets.ORDER) do
+		local t = S.benefit and S.benefit[petId]
+		if t and t ~= "" then
+			-- the badge: its words, the chip's padding each side, its outline each side, and the -6 degree tilt's corner room
+			local bw = math.ceil(Kit.measure(t, STICKER_TEXT, 1000).X) + 2 * U.chipPadX + 2 * math.ceil(U.wellOutlinePx / math.max(Kit.scale(), 0.01)) + 4
+			w = math.max(w, bw)
+		end
+	end
+	return w
+end
+local function colX(): number
+	return 8 + leftW() + U.gap + outlineD()
+end
+
 -- M5 G0 (M5-P45 TextFit fail): the DescWell's height for the widest description of every pet at this card width,
 -- measured with Kit.measure at the text floor (the Desc label is the well minus 10 x 4), so no description is cut.
 local function descWellH(cardW: number): number
 	local S = SECTION()
-	local cw = cardW - (8 + PICW + 8) - 8
+	local cw = cardW - colX() - 8
 	local h = DESC_WELL_MIN
 	for _, petId in ipairs(Config.Pets.ORDER) do
 		local text = S.desc[petId]
@@ -305,8 +330,10 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 		straight(false)
 	end)
 	local pname = N.pets[petId] or petId
-	local cx = 8 + PICW + 8
+	local LW = leftW()
+	local cx = colX()
 	local cw = w - cx - 8
+	local px = 8 + math.floor((LW - PICW) / 2) -- the portrait, centred in the left column
 	local nm = Kit.Text(f, { name = "Name", text = string.upper(pname), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(cx, 4), sizeU = UDim2.fromOffset(cw, NAME_H) })
 	nm.TextTruncate = Enum.TextTruncate.AtEnd
 	Kit.strongStroke(nm)
@@ -314,7 +341,7 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 
 	-- the picture: the petCard ground, 128 square, hanging 10 px over the card's top edge; the pet 120 px standing on a blue shelf
 	local ground = C.petCard or Kit.lighten(C.panelGrey, 0.5)
-	local portrait = Kit.Plate(f, { name = "Portrait", fill = ground, size = UDim2.fromOffset(PICW, PICW), position = UDim2.fromOffset(8, -SC.PIC_OVER), quiet = true, outline = U.wellOutlinePx })
+	local portrait = Kit.Plate(f, { name = "Portrait", fill = ground, size = UDim2.fromOffset(PICW, PICW), position = UDim2.fromOffset(px, -SC.PIC_OVER), quiet = true, outline = U.wellOutlinePx })
 	portrait.ZIndex = 4
 	local shelfY = PICW - SC.SHELF_H - SC.SHELF_LIP - 8
 	local shelf = Kit.Plate(portrait, { name = "Shelf", fill = C.plateBlue, size = UDim2.fromOffset(SC.SHELF_W, SC.SHELF_H), position = UDim2.fromOffset((PICW - SC.SHELF_W) / 2, shelfY), outline = 2 })
@@ -338,8 +365,8 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 		t.ZIndex = 6
 		pic = t
 	end
-	-- the benefit sticker on the picture's bottom-right corner, 8 px outside it, tilted
-	local sticker = ScreenFun.sticker(f, { name = "Benefit", text = S.benefit[petId] or "", fill = ScreenFun.color(SC.BENEFIT[petId]), height = SC.STICKER_H, size = 20, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + PICW + SC.STICKER_OVER, -SC.PIC_OVER + PICW + SC.STICKER_OVER), anchor = Vector2.new(1, 1) })
+	-- the benefit sticker hangs centred on the picture's bottom edge, tilted, inside the left column (REL-PT-5: it covered the button before)
+	local sticker = ScreenFun.sticker(f, { name = "Benefit", text = S.benefit[petId] or "", fill = ScreenFun.color(SC.BENEFIT[petId]), height = SC.STICKER_H, size = STICKER_TEXT, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + LW / 2, -SC.PIC_OVER + PICW), anchor = Vector2.new(0.5, 0.5) })
 	sticker.ZIndex = 7
 	for _, d in ipairs(sticker:GetDescendants()) do
 		if d:IsA("GuiObject") then
