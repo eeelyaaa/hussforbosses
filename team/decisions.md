@@ -1848,3 +1848,22 @@ for a later review; its guard still deletes it on a live server. Plots8 no longe
 
 ### The manager's picks from the 21-idea brainstorm (2026-11-30)
 Verbatim, with the orchestrator's reading, in `requirements/roadmap/manager-picks-2026-11-30.md`. Zones are not locked ("ok don't block, keep going").
+
+### M6-HP: the hills from studded Block Parts (builder-m6hills, 2026-11-30; `verification/m6-hills-parts.md`)
+The manager (2026-11-30): "it's using the wrong stud type for the hills." Replaces M6-ORC-STUD2 for the hills, mounds and dunes.
+- TEAM CALL M6-HP-1 **Hills are stacked Block Parts through `F.box` (the walls' path).** `FillKit.F.stepHill` / `F.stepMound` take the mesh call's arguments
+  (same positions, boxes, yaws, colours) and build a Folder (`HFB_StepHill`) of `<name>_T1..Tn` with legacy Studs on top and sides; the top tier is centred,
+  at the box top, >= 39% of the base footprint (props stand there). Whole-stud X / Z edges; a tier whose face would share a plane with a part already there
+  slides 0.5 (only the three dunes did). Nothing collides, ray-hits, touches or casts a shadow. Reverse: put the `F.mesh(..., "Hill_Step" / "Mound_Step")`
+  calls back (git `849df85`), the kit ids in Dressing / stub and KIT_TRIS, and the old SeatOnHills.
+- TEAM CALL M6-HP-2 **Tier counts by the loaded-part budget (6,000 a zone).** Band 1 hub hills 3 tiers; band 2 and the lane's end 2; zone mountains 2
+  (**cut from 3**: zone 3 mid read 6,011 with 3, 5,969 with 2); zone wall-top mounds 2; hub mounds 1 block (hub <= 2,450 had 4 spare); dunes 1 block.
+  84 hills = 165 parts (were 84 meshes). Loaded parts before -> after: hub gate 5,419 -> 5,458, zone 1 mid 5,890 -> 5,934, zone 3 mid 5,896 -> 5,969 (31 spare).
+  Next cuts if zone 3 goes over: zone mounds to one block (-15 there), band 1 to 2 tiers (-8). No other decoration was touched.
+- TEAM CALL M6-HP-3 **SeatOnHills checks against the flat top, no ray cast.** Each prop group's base must be 0.3..0.7 inside the top tier, centred over it;
+  outside that it is moved to 0.5 (up or down). The 12 zone props stood 1.0 in and moved up 0.5; band 1 trunks stand 0.3 in. A second run moves nothing.
+- TEAM CALL M6-HP-4 **Check rows rewritten to the new truth, no budget loosened.** WorldZ "Mountains <= 14 parts" -> hills <= 6, tiers 2 each, props <= 8;
+  the kit rows count stepped-hill folders where they counted Hill_Step + Mound_Step (same minimums); WorldHub counts mound folders; WorldSky / BuildSky
+  parts 84 -> 110 from the tier counts, kit meshes >= 60 -> >= 42 (the 18 hills left the kit), and the stud audit now also requires 0 cut studs.
+  Hill_Step, Hill_Step_W, Mound_Step left Dressing kit.meshes, the stub and KIT_TRIS (unused); assets.md rows marked unused; SetupHillStuds /
+  ProbeHillStuds retired. Hill_Mound untouched. Applied: playbook builder "Keep part counts in check", quality-bar Look (one stud), memory "check z-fighting".

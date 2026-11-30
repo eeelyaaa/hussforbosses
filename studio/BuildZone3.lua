@@ -451,7 +451,7 @@ do
 				local bx0, bx1 = MX0, MX1
 				if sk == "R" then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 				local cx, cz = (bx0 + bx1) / 2, g + m[1] + m[2] / 2
-				F.stepHill(Mo, ("Hill%d%s"):format(mi, sk), cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, { tiers = 3, vis = 32, top = { 0.6, 0.7 }, family = "zone" }) -- M6-HP-1: studded Block tiers; the 29-high wall hides all under ~Y 32
+				F.stepHill(Mo, ("Hill%d%s"):format(mi, sk), cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, { tiers = 2, vis = 32, top = { 0.6, 0.7 }, family = "zone" }) -- M6-HP-1: two studded Block tiers (the zones' loaded-part budget: 3 put zone 3 mid over 6,000); the 29-high wall hides all under ~Y 32
 				if mi == 2 then
 					F.mesh(Mo, ("Hill%d%s_Trunk"):format(mi, sk), "Trunk_Curve", cx, m[3] - 0.7, cz, 6, 24, 10.5, 0, Dz.palm, ZN, {})
 					F.mesh(Mo, ("Hill%d%s_Frond"):format(mi, sk), "Frond_Fan", cx, m[3] + 22.9, cz + 2.625, 30, 9, 30, 0, Dz.frond, ZN, { double = true }) -- static (behind the wall; the tagged-mover cap)

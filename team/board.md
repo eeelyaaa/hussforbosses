@@ -67,6 +67,7 @@ Quality passes: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's playtest. Pa
 | M6-AU-2 | Point sounds for the new map life; newt fizz, boar snort, gorilla eruption, jelly tick | TODO |
 | M6-AF-8..12 | controls.md rows, carrier height pull-back, predicted stalls, P2 batch, world inputs | TODO / not recorded as done |
 | M6-CASH | Cash pile model on the pads (S/M/B by stacks, pop, slab fallback) | scripter sonnet | CHECK (Function done: CashPile 102/0, Base a/b, Offline a/b, ContractM6, CheckSkin, scans, play run; Friction/Feel/Look on screen UNVERIFIED, list in `verification/m6-kit-e.md`) |
+| M6-HP | Hills, wall-top mounds and dunes as studded Block Parts (the manager: "wrong stud type for the hills"); builder-m6hills | CHECK (Function done: all builds 0 failed, WorldHub 25/0, World 39/0, WorldSky 14/0, WorldZ1-6 0 failed, HazardWay 32/0, Plots8 20/0, SeatOnHills PASS, ZFIGHT 0; loaded parts hub 5,458 / z1 5,934 / z3 5,969 <= 6,000; zone mountains cut to 2 tiers for the budget). UNVERIFIED: nothing looked at on screen (on-screen list in the file); Look pass not run | `verification/m6-hills-parts.md` |
 
 ### BLOCKED: manager
 - The M6 playtest (pass 5), with the script in `handoff-m6.md` section 2.

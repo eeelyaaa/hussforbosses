@@ -808,7 +808,8 @@ function FK.new(o)
 	-- <name>_T1 .. _Tn bottom to top (attribute HFB_HillTier). The top tier is centred on the box, at the box top (Ybase + sy), and carries HFB_HillTop: props
 	-- stand there. Every X / Z edge is a whole world stud, so no top face shows a cut stud. Nothing collides, answers a ray, touches or casts a shadow.
 	-- Before a tier is placed its faces are tested against the visible axis-aligned Block parts already standing there (WallKit.zfight's rule, 0.1 studs): a
-	-- face that would lie in another part's plane, same facing, moves 1 stud inward (X / Z) or 0.5 down (a bottom; a top tier's top 0.5 up). F.hillStats.nudges
+	-- face that would lie in another part's plane, same facing, makes the tier slide 0.5 away from it (X / Z; the size stays whole studs) or moves 0.5 (a bottom down, a top
+	-- tier's top up; a middle top down). F.hillStats.nudges
 	-- lists each move. Tier counts are the caller's (opts.tiers): the loaded-part budget of 6,000 per zone sets them (team/verification/m6-hills-parts.md).
 	local hs = { hills = 0, parts = 0, byFamily = {}, partsByFamily = {}, nudged = 0, nudges = {} }
 	F.hillStats = hs
@@ -863,13 +864,14 @@ function FK.new(o)
 						local ov1 = math.min(A.hi[o1], b.hi[o1]) - math.max(A.lo[o1], b.lo[o1])
 						local ov2 = math.min(A.hi[o2], b.hi[o2]) - math.max(A.lo[o2], b.lo[o2])
 						if ov1 > 0.01 and ov2 > 0.01 then
+							-- X / Z: the whole tier slides 0.5 away from the shared plane (its size stays whole studs); Y: the bottom sinks 0.5, a top rises 0.5
 							if math.abs(A.lo[a] - b.lo[a]) < 0.1 and not (a == 2 and fixBottom) then
-								if a == 2 then b.lo[2] -= 0.5 else b.lo[a] += 1 end
+								if a == 2 then b.lo[2] -= 0.5 else b.lo[a] += 0.5; b.hi[a] += 0.5 end
 								moved = true
 								table.insert(hs.nudges, ("%s -%s off %s"):format(who, AX[a], A.part:GetFullName()))
 							end
 							if math.abs(A.hi[a] - b.hi[a]) < 0.1 then
-								if a == 2 then b.hi[2] += (isTop and 0.5 or -0.5) else b.hi[a] -= 1 end
+								if a == 2 then b.hi[2] += (isTop and 0.5 or -0.5) else b.lo[a] -= 0.5; b.hi[a] -= 0.5 end
 								moved = true
 								table.insert(hs.nudges, ("%s +%s off %s"):format(who, AX[a], A.part:GetFullName()))
 							end

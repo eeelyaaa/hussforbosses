@@ -70,9 +70,9 @@ do
 	local scat, oldItems = 0, 0
 	for _, d in ipairs(R.FloorFill:GetChildren()) do if d.Name:find("^Scat") then scat += 1 end end
 	local mtH, mtT = stepHills(R.Mountains, "zone")
-	check(("M5 fill removed: Props %d, Toppers %d, Hangers %d (all 0), scatter plates %d (0), Niches %d parts (4 niches x (4 shell + 2 pane / sill) = 24), HeroB %d parts (trunk + 2 blobs = 3), Mountains %d stepped hills (<= 6) of %d tier parts (3 each) + %d prop parts (<= 8) (M6-HP-1; while each hill was one mesh the row read <= 14 parts)"):format(
+	check(("M5 fill removed: Props %d, Toppers %d, Hangers %d (all 0), scatter plates %d (0), Niches %d parts (4 niches x (4 shell + 2 pane / sill) = 24), HeroB %d parts (trunk + 2 blobs = 3), Mountains %d stepped hills (<= 6) of %d tier parts (2 each: the loaded-part budget) + %d prop parts (<= 8) (M6-HP-1; while each hill was one mesh the row read <= 14 parts)"):format(
 		partsOf(R.Props), partsOf(R.Toppers), partsOf(R.Hangers), scat, partsOf(R.Niches), partsOf(R.HeroB), mtH, mtT, partsOf(R.Mountains) - mtT),
-		partsOf(R.Props) == 0 and partsOf(R.Toppers) == 0 and partsOf(R.Hangers) == 0 and scat == 0 and partsOf(R.Niches) == 24 and partsOf(R.HeroB) == 3 and (mtH <= 6 and mtH >= 1 and mtT == 3 * mtH and partsOf(R.Mountains) - mtT <= 8))
+		partsOf(R.Props) == 0 and partsOf(R.Toppers) == 0 and partsOf(R.Hangers) == 0 and scat == 0 and partsOf(R.Niches) == 24 and partsOf(R.HeroB) == 3 and (mtH <= 6 and mtH >= 1 and mtT == 2 * mtH and partsOf(R.Mountains) - mtT <= 8))
 	local lm = {}
 	for _, d in ipairs(R.Landmark:GetChildren()) do table.insert(lm, d.Name) end
 	local rotorOld = 0
