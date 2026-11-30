@@ -43,6 +43,20 @@ C("the server helper reports ready for the shot", ready, ("%.1f s"):format(os.cl
 if not ready then
 	print(("PhotoMode/%s pass=%d fail=%d"):format(shot, pass, fail)) conn:Disconnect() return
 end
+-- the boy: the applied description carries the verified Roblox-made hair, shirt and pants and white body colours
+do
+	local MPS = game:GetService("MarketplaceService")
+	local want = { hair = { 63690008, "pal hair" }, shirt = { 144076358, "motorcycle" }, pants = { 144076760, "dark green jeans" } }
+	local got = tostring(p:GetAttribute("HFB_PhotoAvatar") or "")
+	local function field(k) return got:match(k .. "=([%w]+)") end
+	for k, w in pairs(want) do
+		local ok, info = pcall(function() return MPS:GetProductInfo(w[1], Enum.InfoType.Asset) end)
+		local real = ok and tostring(info.Name):lower():find(w[2], 1, true) ~= nil and info.Creator.Id == 1
+		print(("PhotoMode %s id %d: %s by %s"):format(k, w[1], ok and tostring(info.Name) or "not found", ok and tostring(info.Creator.Name) or "?"))
+		C(("the applied %s is the verified Roblox-made item %d (GetProductInfo: name and creator Roblox)"):format(k, w[1]), real and field(k) == tostring(w[1]), got)
+	end
+	C("the body colours are white (head, torso, arms, legs f8f8f8)", field("head") == "f8f8f8" and field("torso") == "f8f8f8" and field("larm") == "f8f8f8" and field("lleg") == "f8f8f8", got)
+end
 task.wait(1.5)
 
 local rows = {}

@@ -25,15 +25,32 @@ local Fight = require(Systems:WaitForChild("Fight"))
 local Zones = require(Systems:WaitForChild("Zones"))
 local Carry = require(Systems:WaitForChild("Carry"))
 
--- ---------------------------------------------------------------- the plain boy (HumanoidDescription; body colours only, the game's gloves stay)
-local SKIN = Color3.fromRGB(234, 184, 146)
-local SHIRT = Color3.fromRGB(46, 108, 196) -- a plain blue torso
-local ARMS = SKIN -- bare arms: the gloves are the red
-local PANTS = Color3.fromRGB(38, 40, 48) -- dark trousers
-local FACE_ID = 144075659 -- Roblox's default smile (a classic free face)
--- A free Roblox-made hair is NOT referenced: no id was verifiable offline, so hair stays OFF. To try one, set HAIR_ID to an accessory asset id that the
--- Creator Store lists as Roblox-made and free, look at it, and keep it only if it reads as plain.
-local HAIR_ID: number? = nil
+-- ---------------------------------------------------------------- the boy (the manager, 2026-11-30: Roblox's classic default boy; HumanoidDescription, the game's gloves stay)
+-- White body colours all over, the default smile, and three Roblox-made default items. Each id is checked with MarketplaceService:GetProductInfo before use:
+-- the name must match and the creator must be Roblox (id 1); an item that fails is left OFF and the line says so. Studio-only: players' own avatars are untouched.
+local WHITE = Color3.fromRGB(248, 248, 248) -- Institutional white
+local FACE_ID = 144075659 -- Roblox's default smile
+local ITEMS = {
+	{ key = "hair", id = 63690008, want = "pal hair" },
+	{ key = "shirt", id = 144076358, want = "motorcycle" },
+	{ key = "pants", id = 144076760, want = "dark green jeans" },
+}
+local verified: { [string]: number } = {}
+local function verifyItems()
+	local MPS = game:GetService("MarketplaceService")
+	for _, it in ipairs(ITEMS) do
+		local ok, info = pcall(function() return MPS:GetProductInfo(it.id, Enum.InfoType.Asset) end)
+		if not ok then
+			warn(("Photo: item %s %d not checked (%s): left OFF"):format(it.key, it.id, tostring(info)))
+		else
+			local name = tostring(info.Name)
+			local creator = info.Creator and info.Creator.Id
+			local good = name:lower():find(it.want, 1, true) ~= nil and creator == 1
+			print(("Photo: item %s %d = '%s' by creator %s (%s): %s"):format(it.key, it.id, name, tostring(creator), tostring(info.Creator and info.Creator.Name), good and "VERIFIED, used" or "REJECTED, left OFF"))
+			if good then verified[it.key] = it.id end
+		end
+	end
+end
 
 -- ---------------------------------------------------------------- the shots (team/requirements/release-art.md section 2)
 local BASE_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z2_t6", "z6_t6" } -- spots 1..7, small to big, Star Golem last (the manager: yes)
@@ -115,14 +132,29 @@ local function applyPlain(char: Model)
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
 	local d = Instance.new("HumanoidDescription")
-	d.HeadColor, d.TorsoColor = SKIN, SHIRT
-	d.LeftArmColor, d.RightArmColor = ARMS, ARMS
-	d.LeftLegColor, d.RightLegColor = PANTS, PANTS
+	if next(verified) == nil and not verified._done then verifyItems() verified._done = 0 end
+	d.HeadColor, d.TorsoColor = WHITE, WHITE
+	d.LeftArmColor, d.RightArmColor = WHITE, WHITE
+	d.LeftLegColor, d.RightLegColor = WHITE, WHITE
 	d.Face = FACE_ID
-	if HAIR_ID then d.HairAccessory = tostring(HAIR_ID) end
+	if verified.hair then d.HairAccessory = tostring(verified.hair) end
+	if verified.shirt then d.Shirt = verified.shirt end
+	if verified.pants then d.Pants = verified.pants end
 	local ok, err = pcall(function() hum:ApplyDescription(d) end)
 	d:Destroy()
-	if not ok then warn("Photo: ApplyDescription failed: " .. tostring(err)) else say("plain avatar applied") end
+	local p = Players:GetPlayerFromCharacter(char)
+	if p and ok then
+		-- read back what the humanoid has, for the check row
+		local okA, a = pcall(function() return hum:GetAppliedDescription() end)
+		if okA and a then
+			local hair = a:GetAccessories(false)
+			local hairId = 0
+			for _, ac in ipairs(hair) do if ac.AccessoryType == Enum.AccessoryType.Hair then hairId = ac.AssetId end end
+			p:SetAttribute("HFB_PhotoAvatar", ("hair=%d,shirt=%d,pants=%d,head=%s,torso=%s,larm=%s,lleg=%s"):format(hairId, a.Shirt, a.Pants, a.HeadColor:ToHex(), a.TorsoColor:ToHex(), a.LeftArmColor:ToHex(), a.LeftLegColor:ToHex()))
+			a:Destroy()
+		end
+	end
+	if not ok then warn("Photo: ApplyDescription failed: " .. tostring(err)) else say("the boy applied") end
 end
 
 local function rootHeight(char: Model, hrp: BasePart): number

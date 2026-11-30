@@ -1928,3 +1928,11 @@ yea. let's target publishing by tomorrow at the latest. target today."
 (With a picture: Roblox's classic default boy: brown Pal Hair, white skin, black jacket over a blue motorcycle T-shirt, dark green jeans.)
 Settled: option A. Publish M6 as it stands (target today, tomorrow at the latest); M7 starts as the event right after release and is advertised on the game page.
 Players keep their own avatars in the game (nothing changes there); the release-art screenshots use the default boy in the picture.
+
+### The manager, 2026-11-30: release grouping, flags, publishing (verbatim)
+"m7-9 should be included in the first update. m10 should be second update along with anything else we find along the way. also any bug fixes we are okay to
+publish/deploy at any point. we just won't wire in things for players unless we are in dev mode in studio to test it out."
+"okay. and not everything needs to be an event I guess. so we can release any point right? just prepare for me to publish. I'll handle publishing, you can save.
+yea I guess we can release it in parts. like a lot of the m8 features I don't think need an event. we can just release those as small QOL improvements."
+Settled: features from M7 on sit behind switches (on in Studio, off for players on Live until released). Update 1 (M7-M9 + the boxing ring) goes live in parts,
+some as events, some as quiet releases. The manager publishes; the main session saves and prepares builds.

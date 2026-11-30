@@ -246,7 +246,7 @@ local ok, err = pcall(function()
 		end
 		Config.Data.LIMITS.zones = saved.zones
 		local a = z7()
-		check("Z4 zone 7 NOT in Config (LIMITS.zones 6): a z7_* id refused in crate, bosses and book.seen; 7 refused in zonesBeaten and zonesSeen",
+		check("Z4 zone 7 NOT in Config (LIMITS.zones 6): a z7_* id refused in crate, bosses and the book; 7 refused in zonesBeaten and zonesSeen",
 			saved.zones == 6 and not a.crate and not a.boss and not a.book and not a.beaten and not a.seen, j(a))
 		Config.Data.LIMITS.zones = 7
 		local b = z7()
@@ -512,8 +512,8 @@ Config.Data.LOAD_TRIES, Config.Data.LOAD_GAP_S, Config.Data.LOCK_LEASE_S = saved
 local okClean = Config.Data.STORE_BASE == "SaveV6Check"
 for _, id in ipairs(ids) do
 	pcall(T.rawRemove, id)
-	local okR, r = pcall(T.rawRead, id)
-	if not okR or r ~= nil then okClean = false end
+	local okR, okRead, r = pcall(T.rawRead, id) -- rawRead itself returns (ok, record)
+	if not okR or not okRead or r ~= nil then okClean = false end
 end
 Config.Data.STORE_BASE = saved.base
 check("C1 cleanup: every stand-in key removed, STORE_BASE, LIMITS.zones, the load timers and Schema.VERSION back",

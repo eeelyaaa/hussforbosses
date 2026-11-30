@@ -215,6 +215,7 @@ Failing or open, plainly:
 | Review line | Studio only; must be removed before publishing (`studio/RemoveReviewLine.lua`). All Studio counts carry its 373 parts, 156 draw calls and 255-325 shadow calls. | `m6-perf-f.md` |
 | Not run | G3 gate, Friction (device and flow), Feel review, Look review, M6 security review, 300 s walk at render, Fairness (no fight file changed), PlayStop (standing rule), AF-8 to AF-12. | `board.md` |
 | Group inventory | Mesh ownership read by `GetProductInfo` only (206/206); the group inventory page not re-read after the re-imports. | `m6-g1-gate.md` |
+| Save version 6 | The release build saves v6 (M7-R0, 2026-11-30): `specials`, `events`, `offers`, `powerBest`, `book.captured` / `book.beaten`, `stats`; silent writers fill powerBest, book and stats from day one. A v5 server answers 'newer' to a v6 record (temp profile, nothing written): use "migrate to latest update" after publishing. Published rows UNVERIFIED. | `m7-r0-save-v6.md` |
 | Paid items vs stand-ins | Audit A7: nothing paid may be on sale while a stand-in can come out. CR-S3 reports 0 stand-ins, so the risk should be closed; the release rule is on the checklist. | `audits/m6-audit.md` |
 
 On-screen items nobody looked at (collected from each record's own list; the bracket is the record):

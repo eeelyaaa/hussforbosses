@@ -301,3 +301,5 @@ In a 15-20 minute first session no event happens (first Titan >= 15 min; Rare Ru
   Say "upload tier C" and the main session does.
 - **Mesh ownership (decision 2)** now covers about 65 ids (the Bag Brute and arrow added); see "Asset ownership finding".
 - Q-M5-1 to Q-M5-10, Q-M5-R1, the six bosses (Q8), commits, group join setting, Titan Hour, review line: as listed above.
+
+- **Before publishing: run `studio/RemovePhotoMode.lua`** (the Studio-only release-art photo helper, `verification/m6-photo-mode.md`; it also deletes itself on a live server, but take it out of the place anyway) (scripter, 2026-11-30).

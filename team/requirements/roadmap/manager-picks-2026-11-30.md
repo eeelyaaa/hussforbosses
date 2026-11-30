@@ -90,3 +90,17 @@ What these settle (the producer's reading):
 - Prices: the suggested ranges, with the figure inside each range chosen by "kids, not crazy, not free". The figures are in `manager-todo.md`, "Prices" (provisional defaults the build uses; Robux prices are set on the dashboard).
 - Release order: the manager wants M7 "at a minimum" before release, and also wants to publish today and run ads for 3 to 4 days. These pull apart: the team does not decide it. Two honest options with dates: `release-readiness.md`.
 - Ads: about 16 a day, 10 on engagement and 5 on plays (the manager's numbers as written), for 3 to 4 days, watching the event funnels and traffic. Notes in `manager-todo.md`, "Ads".
+
+## A new idea from the manager (2026-11-30): the Huss Boxing Ring
+
+Verbatim: "you know what else we can add here. have like a 'huss boxing ring' in the middle. where players fight each other. and of course we somehow take their
+power into account. it would have to work a little different than the fighting of bosses to work, but I think it would be good idea. I'd like to have this in with
+first major update/event."
+
+## The manager on how updates are grouped and released (2026-11-30)
+
+Verbatim: "m7-9 should be included in the first update.
+
+m10 should be second update along with anything else we find along the way.
+
+also any bug fixes we are okay to publish/deploy at any point. we just won't wire in things for players unless we are in dev mode in studio to test it out."

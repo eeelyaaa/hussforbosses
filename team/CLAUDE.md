@@ -132,6 +132,22 @@ docs/controls.md                     the action x input table
 - **Saving** (B3): our own save module to the `roblox-data` skill (one record per player, session lock inside the
   record, one `UpdateAsync` per write), built by the data-engineer at M2. Studio API access is on (M0).
 - **Ids from the manager** (passes, products): stand-in 0 means no call; the ids go in `Config.Shop` when pasted.
+- **Feature flags: nothing new reaches players until its release (the manager, 2026-11-30: "we just won't wire in things for players
+  unless we are in dev mode in studio to test it out").** Every feature of M7 and later is behind a named flag in one config module
+  (`Shared/Config/Features.lua`; spec in `requirements/m7-plan.md`, task W0-FLAGS). A flag is **off for players on Live and on in
+  Studio** (it reads `Config.Env`). It is turned on for Live by changing one value, at its release and only then. A test hook can force
+  a flag either way in Studio. The server enforces it: a client can never turn a flag on, and the remotes of an off feature refuse. Nothing
+  of an off feature is visible to players (no HUD tile; world pieces such as the cracked wall or the ring stay hidden or absent). Saved
+  fields may exist while the feature is off. A check fails if a flag is on for Live without its milestone's gate passed. **Purpose:** bug
+  fixes can be published at any time from the same code line without leaking unfinished features.
+- **Updates and releases.** Update 1 = R0, M7, M8, M8b, M9 and the Huss Boxing Ring; Update 2 = M10 plus what we find along the way
+  (`requirements/roadmap/roadmap.md`, section 1a). M7 to M10 stay the build milestones. How Update 1 reaches players (one release or in
+  parts) is the manager's call (`manager-todo.md`, top).
+- **Bug-fix builds (the manager, 2026-11-30: "any bug fixes we are okay to publish/deploy at any point").** A bug fix may be published at
+  any time. Who presses publish: the standing rule stands (publishing is the manager's) until the manager says otherwise; the question is
+  at the top of `manager-todo.md`. A bug-fix build must pass before it is offered: the regression gate's play and edit lists, the save
+  checks (v6 and later load, no old code over a newer save), every flag off on Live (the flag check), the place saved, and a local commit.
+  Details: `release-readiness.md`, "Bug-fix builds".
 - Every action works on keyboard and mouse, gamepad and touch (`docs/controls.md`). Mobile first.
 - Studio: never launch it; use the open window. Hold the lock (`scripts/lock.sh`) for the MCP and computer use;
   only the main session has computer use.

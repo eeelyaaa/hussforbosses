@@ -43,3 +43,21 @@ Features not in M7 (M8 onward): "if we don't we can frame them like updates/even
 
 ## 4. What is deliberately NOT needed before release
 M7 (a wish, see section 3), M8 (Book, Stars, perks, bag upgrades, fusion), M8b (the bigger base: the hub must stay as released), M9 (quests, gloves, likes, the boss rush), M10 (the season pass); Zone 7; the red panda and the new creature; the Huss Meter and the calendar; any new pass or product; Event cards beyond the first; the Referral Rewards banner (after the game has been live a day); the group reward on Live; the season pass; the plot editor; tag-team fights.
+
+## 5. Bug-fix builds: publish at any point (the manager, 2026-11-30)
+The manager: "any bug fixes we are okay to publish/deploy at any point. we just won't wire in things for players unless we are in dev mode in studio to test it out." So the code line carries unfinished features behind flags (`Shared/Config/Features.lua`, `requirements/m7-plan.md` task W0-FLAGS), off for players on Live, and a fix can go out whenever it is ready. Before M7's flag module exists, there is nothing unfinished to leak: M6 is the code line.
+
+**Who publishes.** Publishing is the manager's under the team's standing rule. **OPEN QUESTION for the manager (in `manager-todo.md`): "Should the main session publish bug-fix builds itself, or prepare them for you to publish?"** Until the manager answers, the team prepares the build and the manager presses publish.
+
+**What a bug-fix build must pass before it is offered**
+| # | Check | Evidence |
+|---|---|---|
+| 1 | The regression gate's play list and edit list (the M6 and later checks the milestone gates name) run and show 0 FAIL, or each FAIL is named as already known | `verification/` file for the build |
+| 2 | The save checks: records of the current version and the one before load; no old code is published over a newer save version (v6 rule) | `SaveV6.lua` and the later save checks |
+| 3 | Every feature flag is off for Live (the flag check) | The check's output |
+| 4 | The fix itself has a check that fails before and passes after | The same file |
+| 5 | Nothing from `BaseExamples`, the photo helper or `HFB_` attributes is left in the place (`two-device-checklist.md`) | The cleanup lines |
+| 6 | The place is saved to Roblox | The orchestrator's note |
+| 7 | A local commit in the game repo (never pushed without the manager) | The commit id on the board |
+
+**After a publish.** A published update reaches servers that start after it; servers already running keep the old code until they shut down. "Migrate to latest update" (or shutting servers down) restarts old servers. Sources: own-game procedure in `projects/deja-kill/team/two-player-test.md` row 9.1, and the old-server behaviour recorded in `requirements/roadmap/m7-spec.md` (an old server reads a newer save as a temporary profile). **UNVERIFIED against the official docs: no digest in `vault/roblox-docs/` covers publish and server restart.** The live-ops role writes the digest before the first live bug-fix publish; until then, treat the line as the team's working belief.

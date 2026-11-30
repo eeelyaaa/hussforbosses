@@ -257,3 +257,5 @@ Plans updated: `m7-plan.md` (Book "captured" writer, Book count left open, no ma
 The data-engineer has been told the Book's record is written when a creature is first placed in the base (R0-1, save v6, in progress and uncommitted: Schema, Migrations, Session, History).
 OPEN with the manager: the release order (publish M6 now with M7 as the first update, or hold for M7): the team does not decide it (`release-readiness.md`). Ads plan noted in `manager-todo.md`.
 Next action unchanged: finish R0 (save v6), then M7 W0.
+
+## 2026-11-30, photo helper installed (scripter): `studio/BuildPhotoMode.lua` is INSTALLED for the release-art captures (`verification/m6-photo-mode.md`); run `studio/RemovePhotoMode.lua` before publishing.

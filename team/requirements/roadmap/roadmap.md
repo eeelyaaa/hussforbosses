@@ -18,17 +18,56 @@ the first update. Zones are not locked. F8 stands: nothing is taken from another
 
 ## 1. The roadmap in one table
 
-| Milestone | Run with | Contents (the manager's numbers) | Size | Ships |
-|---|---|---|---|---|
-| **R0, the save step** | first task of M7 | Save version 6: every new field M7 needs, plus three silent counters that are worth starting on day one (section 4) | data-engineer half a day, tech-lead 2 hours | Before release if the release can wait half a day; otherwise with M7 part one |
-| **M7 part one**, "The Giant + Boss Hours", an ongoing event | `/build huss-for-bosses until M7` | #7 the giant and Boss Hours; #8 the calendar chip and list; zone goals (chip, READY, TOO STRONG); #15 Underdog; #12 Server Huss Meter; #16 pet prompts and "see what you paid for"; #9 the weekly rotation rule with the red panda shown as next week's silhouette | 4 days, 9 roles | Saturday 2026-12-05, 14:00 UTC |
-| **M7 part two**, "The wall cracks" (same event) | same line; the build goes on after part one's gate | #6 Zone 7 with ten new creatures, its hazard and its carry mechanic; #9 the red panda special, live | 4 to 5 days, 8 roles | Target Wednesday 2026-12-09; latest Saturday 2026-12-12 |
-| **M8**, "The Boss Book" | `/build huss-for-bosses until M8` | #1 Boss Book; #2 Star bosses; #3 rebirth perks; #5 bag upgrades; #4 the fusion machine. Side task, look only: #21 two example bases built off to the side | 9 to 11 days, 8 roles | Saturday 2026-12-19 for the Book, Stars and perks; bag upgrades and fusion the Saturday after if they are not ready (section 3) |
-| **M9**, "Champions" | `/build huss-for-bosses until M9` | #10 daily quests and the weekly chain; #11 weekly boss rush with a best-time board; #13 visit and like bases, like boards; #19 glove skins and punch effects; #17 event-only pet and boss skins | 10 to 12 days, 9 roles | January, two Saturdays (2027-01-09 and 01-16) |
-| **M8b**, "The Bigger Base" | `/build huss-for-bosses until M8b` | #21 the expanded base (example B: 27 spots, terraced, 126 deep): locked until rebirth 1, then a very large cash price, or Robux at once; needs the hub enlarged (`m8-plan.md`, M8b) | tech-lead 1, builder 3, scripter (opus) 2, gui 1, designer 0.5, perf and qa 1.5 (producer paper guess; the hub spec resets it) | Target Saturday 2027-01-02, after the fusion drop; never before release |
-| **M10**, "Season 1" | `/build huss-for-bosses until M10` | #20 the season pass, shape B (Stamp Card, five stamps, a free glove first, a gold row of paid cosmetics, a season creature); needs M9's Locker and gloves (`m10-plan.md`) | Designer sizes it; paper guess 4 to 5 days | Spec week of 2027-01-18; ships Saturday 2027-02-06 |
-| **Plan notes, 2026-11-30 (second round)** | | The Boss Book: a creature enters when first PLACED in the base ("captured"); one Book that grows (46 with Zone 7); zone rewards give spin tickets AND a permanent bonus. Gloves: all ideas accepted; the group-join reward becomes a free glove (M9). No mantis: the art-director proposes another new creature (M7 part two) | | |
-| **Future, noted** | | #18 "customize your layout": a plot editor that shows only on your own land, camera above the plot, changes shown as you scroll, paid plot changes (holders, bags, designs). #14 tag-team fights | | After M9 |
+| Milestone | Update | Run with | Contents (the manager's numbers) | Size | Ships |
+|---|---|---|---|---|---|
+| **R0, the save step** | Update 1 | first task of M7 | Save version 6: every new field M7 needs, plus three silent counters that are worth starting on day one (section 4) | data-engineer half a day, tech-lead 2 hours | Before release if the release can wait half a day; otherwise with M7 part one |
+| **M7 part one**, "The Giant + Boss Hours", an ongoing event | Update 1 | `/build huss-for-bosses until M7` | #7 the giant and Boss Hours; #8 the calendar chip and list; zone goals (chip, READY, TOO STRONG); #15 Underdog; #12 Server Huss Meter; #16 pet prompts and "see what you paid for"; #9 the weekly rotation rule with the red panda shown as next week's silhouette | 4 days, 9 roles | Saturday 2026-12-05, 14:00 UTC |
+| **M7 part two**, "The wall cracks" (same event) | Update 1 | same line; the build goes on after part one's gate | #6 Zone 7 with ten new creatures, its hazard and its carry mechanic; #9 the red panda special, live | 4 to 5 days, 8 roles | Target Wednesday 2026-12-09; latest Saturday 2026-12-12 |
+| **M8**, "The Boss Book" | Update 1 | `/build huss-for-bosses until M8` | #1 Boss Book; #2 Star bosses; #3 rebirth perks; #5 bag upgrades; #4 the fusion machine. Side task, look only: #21 two example bases built off to the side | 9 to 11 days, 8 roles | Saturday 2026-12-19 for the Book, Stars and perks; bag upgrades and fusion the Saturday after if they are not ready (section 3) |
+| **M9**, "Champions" | Update 1 | `/build huss-for-bosses until M9` | #10 daily quests and the weekly chain; #11 weekly boss rush with a best-time board; #13 visit and like bases, like boards; #19 glove skins and punch effects; #17 event-only pet and boss skins | 10 to 12 days, 9 roles | January, two Saturdays (2027-01-09 and 01-16) |
+| **M8b**, "The Bigger Base" | Update 1 | `/build huss-for-bosses until M8b` | #21 the expanded base (example B: 27 spots, terraced, 126 deep): locked until rebirth 1, then a very large cash price, or Robux at once; needs the hub enlarged (`m8-plan.md`, M8b) | tech-lead 1, builder 3, scripter (opus) 2, gui 1, designer 0.5, perf and qa 1.5 (producer paper guess; the hub spec resets it) | Target Saturday 2027-01-02, after the fusion drop; never before release |
+| **M10**, "Season 1" | Update 2 | `/build huss-for-bosses until M10` | #20 the season pass, shape B (Stamp Card, five stamps, a free glove first, a gold row of paid cosmetics, a season creature); needs M9's Locker and gloves (`m10-plan.md`) | Designer sizes it; paper guess 4 to 5 days | Spec week of 2027-01-18; ships Saturday 2027-02-06 |
+| **Plan notes, 2026-11-30 (second round)** | - | | The Boss Book: a creature enters when first PLACED in the base ("captured"); one Book that grows (46 with Zone 7); zone rewards give spin tickets AND a permanent bonus. Gloves: all ideas accepted; the group-join reward becomes a free glove (M9). No mantis: the art-director proposes another new creature (M7 part two) | | |
+| **Future, noted** | Update 2 (running list) | | #18 "customize your layout": a plot editor that shows only on your own land, camera above the plot, changes shown as you scroll, paid plot changes (holders, bags, designs). #14 tag-team fights | | After M9 |
+
+**Regrouped 2026-11-30 (the manager: "m7-9 should be included in the first update. m10 should be second update along with anything else we find along the way.").** The milestones M7 to M10 stay the build units (`/build huss-for-bosses until M<n>`). The **update** is the release grouping on top: Update 1 = R0, M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring; Update 2 = M10 plus what we find along the way. No feature changed. The Saturday dates in the "Ships" column are each milestone's own pacing; when the update reaches players is the manager's choice (section 1a). Everything from M7 on is built behind feature flags, off for players on Live, so bug fixes can be published at any time (`../m7-plan.md`, task W0-FLAGS).
+
+## 1a. Update 1 and Update 2
+
+### Update 1: "the first big update / event"
+| What | Where | Size (role-days from the plans; the designer's work is already counted inside the plan rows) |
+|---|---|---|
+| R0 save v6, M7 part one (giant, Boss Hours, calendar, zone goals, Underdog, Huss Meter, pet prompts, day-7 rule) and part two (Zone 7 with ten creatures, red panda) | `../m7-plan.md` | 0.5 + 9.25 + 10 = **19.75** |
+| M8: Boss Book, Star bosses, rebirth perks, bag upgrades, fusion machine | `../m8-plan.md` | 4.5 + 2.5 + 4 + 5 + 7.5 = **23.5** |
+| M8b: the expanded base (hub enlarged) | `../m8-plan.md` | 1 + 3 + 2 + 1 + 0.5 + 1.5 = **9** (paper guess; the hub spec resets it) |
+| M9: quests, gloves and the Locker, event skins, likes, boss rush, the group glove | `../m9-plan.md` | 4.5 + 7 + 3.5 + 5 + 6.5 = **26.5** |
+| **The Huss Boxing Ring** (players fight each other; power counts; works unlike a boss fight) | `boxing-ring-spec.md` (the game-designer is writing it; **not designed here**) | **Not sized yet.** Slot kept: the spec sizes it; the total below grows by that number |
+| **Total** | | **78.75 role-days without the ring**, plus the specs and contracts the plans list (not summed in the plans), plus the ring. About 31 to 37 working days end to end in the plans' own calendar sizes (M7 8 to 9, M8 9 to 11, M8b about 5, M9 10 to 12), because the milestones run in order |
+
+**Earliest honest date for all of it built and gated at the plans' own sizes: Saturday 2027-01-16** (the plans' last Update 1 date: M9's second drop), **plus the ring's size** (each ring week moves it a week unless the ring is built beside M9 by roles that are free). That is **six weeks after** Saturday 2026-12-05, the date the Giant was planned for. It assumes launch-week faults do not take the team from the build and the holiday week costs nothing; both are guesses. The plans do not run the M6 formal gate; it stays unrun in these numbers.
+
+### Update 2: "Season 1 and what we find along the way"
+| What | State |
+|---|---|
+| M10 Season 1 (season pass, shape B; free glove first, gold row, season creature) | `../m10-plan.md`; paper guess 4 to 5 days; spec after Update 1 has real numbers (the plan's own date: Saturday 2027-02-06; moves with Update 1) |
+| **Running list: what we find along the way** (add to it; nothing here is built until planned into M10 or a later milestone) | |
+| #14 Tag-team fights | The manager: "maybe in a future update. not for now. but keep note." |
+| #18 "customize your layout" (plot editor, paid plot changes) | `../m8-plan.md`; the like boards (M9) come first |
+| Daily quests, if cut from M9 | Not cut now. Listed only if the M9 gate cuts them |
+| Shape A season pass (ten tiers, paid track), shape C | `../m10-plan.md` "Future notes": a later decision with numbers; C not planned |
+| A returning-season sale (past rewards in a stated shop sale) | `../m10-plan.md`: the first sale is not part of Season 1 |
+| A sold limited-time event item | `../m9-plan.md`: Update 1's first event item is earned; selling one needs the manager's yes, a price and a real end |
+| Cross-server Titan Hour and callouts | Deferred (decision 24, `board.md`) |
+| The two extra pet prompts (`fightTimeout`, `longCarry`); the Lucky Spin gaining Zone 7 | `../m7-plan.md`: not built, defaults |
+| Whatever the ads, the funnels and the first live days show | Added here as found, dated |
+
+### 1b. The date, said once (for the orchestrator to put to the manager; the producer does not decide)
+Update 1 has six weeks of work in it. Two ways to hold that:
+| | **(a) One release** | **(b) One named event that goes live in parts** |
+|---|---|---|
+| What happens | Everything (M7 to M9 and the ring) is built and gated first; the flags are switched on together; one publish. The game page's Event card advertises Saturday **2027-01-16 or later** (the ring may move it) | The event has one name and one card. Each milestone passes its gate, is published with its flag on, and goes live on its Saturday: the Giant (12-05), Zone 7 (12-09 to 12-12), the Book set (12-19, fusion and bag upgrades 12-26), the expanded base (2027-01-02), the Champions set (01-09, likes and rush 01-16), the ring with the last part. The manager's "frame them like updates/events and have it release like that" fits this, and the studied game ships weekly |
+| Players see | Nothing new for about six weeks | Something new most Saturdays |
+| Costs | The M6 game stands alone for six weeks while ads run, so retention and ad returns rest on the launch game. The Event card's end date and the "ongoing event" framing decided on 2026-11-30 change. One big integration at the end: more can break at once, and a bad find late moves the whole date. No live data about the new features until Jan | Every part needs its own gate, its own publish by the manager and its own flag flip (about a day each on top of the build). The event card's end date must stay real (it would need to run for six weeks, or be re-dated honestly). Weekly cadence is a burnout risk the vault flags (`vault/patterns/visible-live-ops-event-cadence.md`: official guidance is two weeks to a month). A bug in part one reaches live players while part two is being built |
 
 ---
 
