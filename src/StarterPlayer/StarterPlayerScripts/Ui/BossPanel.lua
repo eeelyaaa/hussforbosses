@@ -154,16 +154,18 @@ local function build(body: Frame)
 	bar.Size = UDim2.new(1, -116, 0, 12)
 	bar.ZIndex = 4
 	bar.Parent = right
-	local bl = Instance.new("UIListLayout")
-	bl.FillDirection = Enum.FillDirection.Horizontal
-	bl.Padding = UDim.new(0, 2)
-	bl.Parent = bar
+	-- TEAM CALL REL-UI-7 (the manager: "the little green indicators ... seem to start like halfway through"): the cells sat in a UIListLayout
+	-- with no SortOrder and every LayoutOrder 0, so the engine ordered the ties by Name: Cell1, Cell10..Cell19, Cell2, Cell20, Cell3..Cell9
+	-- (level 5 lit the 1st, 12th, 14th, 15th, 16th slots). Each cell is now placed by its index (no layout, nothing to sort): cell i is the
+	-- i-th from the left, and cells 1..level are green.
 	local cells = {}
 	for i = 1, maxL do
 		local cell = Instance.new("Frame")
 		cell.Name = "Cell" .. i
+		cell.LayoutOrder = i
 		cell.BorderSizePixel = 0
 		cell.BackgroundColor3 = i <= info.level and C.cashGreen or C.pipEmpty
+		cell.Position = UDim2.fromScale((i - 1) / maxL, 0)
 		cell.Size = UDim2.new(1 / maxL, -2, 1, 0)
 		cell.ZIndex = 4
 		cell.Parent = bar

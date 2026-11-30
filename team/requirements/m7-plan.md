@@ -158,3 +158,6 @@ The manager, 2026-11-30: "have like a 'huss boxing ring' in the middle. where pl
 
 ## After M7
 The rest of the roadmap is in `roadmap/roadmap.md` sections 1 and 3: M8 `requirements/m8-plan.md`, M9 `requirements/m9-plan.md`.
+
+## The Huss Boxing Ring (spec ready 2026-11-30)
+Spec: `requirements/roadmap/boxing-ring-spec.md` (section 5 has the exact plan edits; not yet merged into the tables above). Two steps, each behind its own switch: A `ring` (the ring moved beside the lane, a sparring partner at your own Power, three belts; about 5 role-days; beside part two, with an Event card) and B `ringDuels` (player matches, extra hearts by Power ratio capped at +3, a per-server RING CHAMP crown, streaks, a capped daily boost; about 4 role-days plus a two-device run; one part later, quiet). Step B needs a saved `ring` key in a published save version before its switch goes on. Defaults the build uses until the manager says otherwise: paid pets do nothing in the ring; the ring swaps places with the pond; the sparring partner is Champ Roo; no weekly ring board; 2x Power for the day's first three matches.
