@@ -172,3 +172,9 @@ G2 (scripter opus): all edit checks 0 FAIL, play regression all pass (order-depe
 Open for PERF-F: join hitch (Fight.idleAll animates 38 hidden templates; review line's 38 copies), placed/carried bosses not warmed, hub triangles in view,
 zone loaded parts, skyline 22,730 tris, Ambient deadline, BossMoves:HB. CoreLoop/a authority row is order-dependent.
 Next action: PERF-F (performance-optimizer, opus), then M6 gate reviews and the handoff package.
+
+## 2026-11-30 07:00, PERF-F accepted, review plates fixed, saved 06:58:50
+PERF-F (opus): pad templates and review copies no longer animate unseen, BossMoves 0.88 -> 0.01-0.07 ms, zone loaded parts under 6,000 (radius 384),
+Ambient deadline held. Still failing: hub centre full view 81-88k tris vs 70k (zone 1 seen through gate 1), skyline modelled tris 22,730 vs 9,000 (rendered 0.4-4.5k).
+Open: z5_t5 defeat flop -0.14 in busy sessions; FightBack c/c2/d/e and CoreLoop/a order effects; remove the review line before publishing.
+Next action: W3: security review of M6's new server paths (opus), handoff package + two-device checklist (producer), then tell the manager.

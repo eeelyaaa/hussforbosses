@@ -15,6 +15,10 @@ D.WINDUP_S = 0.6
 D.HOLD_BREAK = 0.4 -- the break between two plays of a held move
 D.CLIPS = { "jab3", "bigThird", "flinch", "carryHold", "knockdown", "stun" }
 D.CLIP_LOOP_HOLD = 2.0 -- carryHold loops: show two turns
+D.NEAR_MARGIN = Vector3.new(20, 40, 20) -- M6 PERF-F: the line runs while the player is within the Floor's box + this (Tutorial's review-place margin)
+D.AWAY_POLL = 0.5
+D.AWAY_TEXT = "- paused: nobody at the line -"
+D.WARM_TEXT = "- getting ready -"
 
 function D.start(root, opts)
 	opts = opts or {}
@@ -30,6 +34,12 @@ function D.start(root, opts)
 		if l then l.Text = text end
 	end
 	local function plateOf(name) return root.Plates:FindFirstChild("Plate_" .. name) end
+	-- M6-ORC-REV: the plates are built in edit mode, where WorldLabel's step may have left Size at 0; put the stud size back (studs, so it shrinks with distance)
+	for _, g in ipairs(root.Plates:GetDescendants()) do
+		if g:IsA("BillboardGui") and g:GetAttribute("StudsW") then
+			g.Size = UDim2.new(g:GetAttribute("StudsW"), 0, g:GetAttribute("StudsH"), 0)
+		end
+	end
 	local function row(who, move, t0, t1, extra)
 		if log then table.insert(log, { who = who, move = move, t0 = t0, t1 = t1, note = extra }) end
 	end
@@ -44,6 +54,52 @@ function D.start(root, opts)
 		end
 		return list
 	end
+	-- M6 PERF-F (TEAM CALL M6-PERFF-3): the line runs only while this player stands at it (the Floor box + D.NEAR_MARGIN, as
+	-- Controllers/Tutorial's review-place test). Before, every Studio client built all 38 creatures' moves at join (listFor) and ran 38
+	-- fight moves every frame wherever the player was. Away, each boss is stopped (rest pose) and its plate reads D.AWAY_TEXT; a boss's
+	-- move list is built the first time the player arrives, warmed one move a frame (Moves.warm) before its first move.
+	local floorBox
+	local function atLine()
+		local floor = root:FindFirstChild("Floor")
+		if not floorBox and floor and floor:IsA("BasePart") then
+			local half = floor.Size / 2 + D.NEAR_MARGIN
+			floorBox = { lo = floor.Position - half, hi = floor.Position + half }
+		end
+		local lp = game:GetService("Players").LocalPlayer
+		local ch = lp and lp.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (floorBox and hrp) then return false end
+		local p = hrp.Position
+		return p.X >= floorBox.lo.X and p.X <= floorBox.hi.X and p.Y >= floorBox.lo.Y and p.Y <= floorBox.hi.Y and p.Z >= floorBox.lo.Z and p.Z <= floorBox.hi.Z
+	end
+	handle.atLine = atLine
+	-- the warm queue: ONE creature's moves built at a time (38 in parallel would be 38 moves a frame), the boss nearest the player first
+	local warmWaiting, warmBusy = {}, false
+	local function warmTurn(boss, bt, id)
+		local me = { boss = boss, done = false }
+		table.insert(warmWaiting, me)
+		if not warmBusy then
+			warmBusy = true
+			task.spawn(function()
+				while #warmWaiting > 0 and handle.running do
+					local lp = game:GetService("Players").LocalPlayer
+					local hrp = lp and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+					local best, bi = math.huge, 1
+					for i, w in ipairs(warmWaiting) do
+						local d = hrp and (w.boss:GetPivot().Position - hrp.Position).Magnitude or i
+						if d < best then best, bi = d, i end
+					end
+					local w = table.remove(warmWaiting, bi)
+					pcall(Moves.warm, w.boss:GetAttribute("BodyType"), w.boss:GetAttribute("CreatureId"))
+					w.done = true
+				end
+				for _, w in ipairs(warmWaiting) do w.done = true end
+				table.clear(warmWaiting)
+				warmBusy = false
+			end)
+		end
+		while not me.done do task.wait(0.1) end
+	end
 	-- M6-CR-S2: the review clones carry no tags, so BossFx gives them only the creature glow (Aurora Owl's aurora tips, Cannon Turtle's fuse blink)
 	local okFx, BossFx = pcall(require, ctl.BossFx)
 	for _, boss in ipairs(root.Bosses:GetChildren()) do
@@ -55,8 +111,21 @@ function D.start(root, opts)
 		task.spawn(function()
 			local plate = plateOf(boss.Name)
 			local bt, id = boss:GetAttribute("BodyType"), boss:GetAttribute("CreatureId")
-			local list = listFor(bt, id)
+			local list
 			local st = { idx = 0, skip = false }
+			local function waitAtLine()
+				if atLine() then return end
+				BossMoves.stop(boss)
+				setNow(plate, D.AWAY_TEXT)
+				while handle.running and not atLine() do task.wait(D.AWAY_POLL) end
+			end
+			waitAtLine()
+			if not handle.running then return end
+			if Moves.warm and not (Moves.isWarm and Moves.isWarm(bt, id)) then
+				setNow(plate, D.WARM_TEXT)
+				warmTurn(boss, bt, id) -- one creature at a time, nearest the player first, one move a frame
+			end
+			list = listFor(bt, id)
 			local stand = root:FindFirstChild("Stands") and root.Stands:FindFirstChild("Stand_" .. boss.Name)
 			if stand then
 				local hp, np = stand:FindFirstChild("HoldPrompt"), stand:FindFirstChild("NextPrompt")
@@ -86,6 +155,8 @@ function D.start(root, opts)
 				st.skip = false
 			end
 			while handle.running do
+				waitAtLine()
+				if not handle.running then break end
 				local name
 				local held = boss:GetAttribute("ReviewHold")
 				if held and table.find(list, held) then

@@ -72,6 +72,8 @@ local tNow = 0
 local winFrames, winMs, winBreaks, cleanWindows = 0, 0, 0, 0
 local squeeze = 0
 local avgMs, peakMs, frames, totalBreaks = 0, 0, 0, 0
+local overFrames, pollPeakMs = 0, 0 -- M6 PERF-F: frames over BUDGET_MS, and the slowest slow pass (poll), for the probe
+local pieceMax, pieceMaxKind = 0, 0 -- M6 PERF-F: the slowest single piece (seconds) and its kind (K_*), for the probe
 local rejected = {}
 local warned = {}
 
@@ -820,6 +822,9 @@ local function runBucket(b, t, deadline)
 	if n == 0 then
 		return false
 	end
+	if clock() > deadline then -- M6 PERF-F: the slow pass or an earlier bucket used the frame's budget: nothing more this frame
+		return true
+	end
 	local cur = cursors[b]
 	if cur >= n then
 		cur = 0
@@ -834,11 +839,26 @@ local function runBucket(b, t, deadline)
 		end
 		local r = arr[idx]
 		if t >= r.nextAt then
+			-- M6 PERF-F (TEAM CALL M6-PERFF-4): the deadline is kept per piece. Each piece carries what it cost the last times (r.cost, a
+			-- running average); one that would not finish before the deadline waits for the next frame, where it goes first (a piece never
+			-- starves: the first piece of a bucket in a frame always runs). Before, the clock was read every 8th piece and up to 7 pieces,
+			-- a heavy model's PivotTo among them, ran past it: PERF-H's peaks 0.36-0.44 ms against 0.32.
+			local c1 = clock()
+			if movedFrame > 0 and c1 + (r.cost or 0) > deadline and t - r.nextAt < iv then -- (late by a whole interval: it runs anyway)
+				cursors[b] = idx - 1
+				return true
+			end
 			r.nextAt = t + iv
 			stepRec(r, t)
+			local c2 = clock()
+			local cost = c2 - c1
+			r.cost = if r.cost then r.cost * 0.75 + cost * 0.25 else cost
+			if cost > pieceMax then
+				pieceMax, pieceMaxKind = cost, r.k
+			end
 			movedFrame += 1
 			done += 1
-			if movedFrame >= maxFrame or (done % 8 == 0 and clock() > deadline) then
+			if movedFrame >= maxFrame or c2 > deadline then
 				cursors[b] = idx
 				return true
 			end
@@ -866,6 +886,9 @@ local function endFrame(c0, broke)
 	winMs += ms
 	if ms > peakMs then
 		peakMs = ms
+	end
+	if ms > C.BUDGET_MS then
+		overFrames += 1
 	end
 	if broke then
 		winBreaks += 1
@@ -913,7 +936,12 @@ function Ambient.step(dt)
 	pollT += dt
 	if pollT >= C.POLL_S then
 		pollT = 0
+		local p0 = clock()
 		poll(camPos)
+		local pms = (clock() - p0) * 1000
+		if pms > pollPeakMs then
+			pollPeakMs = pms
+		end
 	end
 	if not on then
 		endFrame(c0, false)
@@ -968,11 +996,12 @@ function Ambient.stats()
 		on = on, lightsAllowed = lightsAllowed, movers = #all, near = #buckets[1], mid = #buckets[2], far = #buckets[3],
 		out = out[1] or 0, emits = #emits, emitsOn = emitsOn, lights = #lights, lightsOn = lightsOn, squeeze = squeeze,
 		avgMs = avgMs, peakMs = peakMs, frames = frames, breaks = totalBreaks, movedLastFrame = movedFrame, rejected = rej,
+		overFrames = overFrames, pollPeakMs = pollPeakMs, pieceMaxMs = pieceMax * 1000, pieceMaxKind = pieceMaxKind,
 	}
 end
 
 function Ambient._resetPeak()
-	peakMs = 0
+	peakMs, overFrames, pollPeakMs, pieceMax, pieceMaxKind = 0, 0, 0, 0, 0
 end
 
 function Ambient._setCamera(v: Vector3?)
@@ -1013,6 +1042,7 @@ function Ambient._reset()
 	refreshCursor, pollT, movedFrame = 0, 0, 0
 	winFrames, winMs, winBreaks, cleanWindows, squeeze = 0, 0, 0, 0, 0
 	avgMs, peakMs, frames, totalBreaks = 0, 0, 0, 0
+	overFrames, pollPeakMs, pieceMax, pieceMaxKind = 0, 0, 0, 0
 	haveCam, needFull, on, lightsAllowed = false, true, true, false
 	camOverride, tOverride = nil, nil
 	Ambient._override = {}

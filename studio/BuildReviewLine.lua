@@ -90,6 +90,10 @@ local function makePlate(name, title, x, z, width, y)
 	textLabel(g1, "Title", title, C.plateBlue, C.white)
 	local g2 = WorldLabel.new({ adornee = a, name = "Now", studsW = width, studsH = 1.8, offset = Vector3.new(0, -1.1, 0) })
 	textLabel(g2, "NowBox", "starting...", C.ink, C.flashYellow)
+	-- M6-ORC-REV: WorldLabel.new in edit mode binds its per-frame step to the EDIT camera, which writes Size 0 when the camera looks away; that
+	-- zero was then saved and played (labels gone, seen 2026-11-30). The stud size is kept on the gui and the driver restores it at start.
+	g1:SetAttribute("StudsW", width) g1:SetAttribute("StudsH", 2.6)
+	g2:SetAttribute("StudsW", width) g2:SetAttribute("StudsH", 1.8)
 	return a
 end
 

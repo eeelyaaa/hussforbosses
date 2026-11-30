@@ -37,6 +37,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Fight = {}
 Fight.log = {} :: { any }
 Fight.lastGlyph = nil :: string?
+Fight.PAD_IDLE = false -- M6 PERF-F: the retired pads' hidden Boss_* templates are not animated (see Fight.init)
 
 local views: any = {}
 local moves: any = nil -- Controllers/BossMoves (M1-09), or a no-op
@@ -904,18 +905,28 @@ function Fight.init(v: any, deps: any?)
 			call(views.Prompts, "show", "start", kind)
 		end
 	end)
+	-- M6 PERF-F (TEAM CALL M6-PERFF-1): the pads are retired (M3, Systems/Zones) and BossVisuals.hidePads keeps every pad and its Boss_*
+	-- templates out of sight on this client, so idling them only cost: every client built all 38 creatures' moves at join (worst frame
+	-- 139-150 ms in Studio) and BossMoves kept them in its per-frame set. The pad idle runs only while Fight.PAD_IDLE is true (a check
+	-- that shows a pad sets it, then calls Fight._idleAll); the path itself is unchanged.
 	local function idleAll()
+		if not Fight.PAD_IDLE then
+			return
+		end
 		for _, pad in ipairs(pads()) do
 			playIdle(bossOf(pad))
 		end
 	end
+	Fight._idleAll = idleAll
 	task.defer(idleAll)
 	CollectionService:GetInstanceAddedSignal("HFB_BossPad"):Connect(function(pad)
-		task.defer(playIdle, bossOf(pad))
+		if Fight.PAD_IDLE then
+			task.defer(playIdle, bossOf(pad))
+		end
 	end)
 	-- M2-34 streaming: the pad's boss can arrive after the pad (or stream back in): idle it when it shows up
 	CollectionService:GetInstanceAddedSignal("HFB_Boss"):Connect(function(boss)
-		if boss:IsA("Model") and not boss:GetAttribute("PadBoss") then
+		if Fight.PAD_IDLE and boss:IsA("Model") and not boss:GetAttribute("PadBoss") then
 			for _, pad in ipairs(pads()) do
 				if boss:IsDescendantOf(pad) then
 					task.defer(playIdle, boss)

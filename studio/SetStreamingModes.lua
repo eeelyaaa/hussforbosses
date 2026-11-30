@@ -50,7 +50,11 @@ check("every Boss_* model outside the review line is Persistent", bad == 0)
 -- M5 G5 (TEAM CALL M5-G5-2, W5-FIX-A's named lever): measured at 512 with Nonatomic Regions + Opportunistic, the hub centre held 6,119
 -- and the hub gate 6,336 (budget 6,000); at every gate the next zone was already whole (no pop-in). Radius 448: zone 3 leaves the
 -- hub centre's reach and only its first studs stay in the gate's; a zone (200 long) still loads whole before its gate is reached.
-workspace.StreamingTargetRadius = 448
-if workspace.StreamingMinRadius > 448 then workspace.StreamingMinRadius = 64 end
-check("StreamingTargetRadius 448 (M5 G5: hub 6,119 / hub gate 6,336 > 6,000 at 512)", workspace.StreamingTargetRadius == 448)
+-- M6 PERF-F (TEAM CALL M6-PERFF-5): 448 -> 384. Measured after a real walk (review line excluded, it never ships): zone 1 mid 6,138 -> 5,920, zone 3 mid
+-- 7,016 -> 5,919 (the far hub and plots stream out: hub 2,006 -> 1,592, plots 1,016 -> 508), hub gate 5,725 -> 5,454. The next zone is still whole at each
+-- gate and from the hub gate (zone 2 765/765). 320 was measured too (zone 1 5,727, zone 3 3,562) but leaves zone 2's far half unloaded from the hub
+-- gate, where it shows through the gate openings: not taken without a look.
+workspace.StreamingTargetRadius = 384
+if workspace.StreamingMinRadius > 384 then workspace.StreamingMinRadius = 64 end
+check("StreamingTargetRadius 384 (M6 PERF-F: zone 1 mid 6,138 / zone 3 mid 7,016 > 6,000 at 448)", workspace.StreamingTargetRadius == 384)
 print(("SetStreamingModes: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

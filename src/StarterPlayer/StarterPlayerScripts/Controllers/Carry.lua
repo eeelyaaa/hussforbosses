@@ -161,10 +161,17 @@ local function attach(creatureId: string)
 	markTitan(model, S.variant)
 	carried = { model = model, uid = S.uid, rp = model:GetPivot(), raw = nil, written = nil }
 	carried.label = addLevelLabel(model)
-	call(moves, "loop", model, "carryRock", { phase = 0 })
-	if typeof(S.speed) == "number" then
-		call(moves, "setSpeed", model, S.speed / CFG.CARRY)
-	end
+	-- M6 PERF-F: a carried boss starts rocking once its moves are warm (at once when it was just fought, the usual case; after a rejoin
+	-- mid-carry it rests on the head for about a second while they are built over frames)
+	BossVisuals.whenWarm(model, function()
+		if not (carried and carried.model == model) then
+			return
+		end
+		call(moves, "loop", model, "carryRock", { phase = 0 })
+		if typeof(S.speed) == "number" then
+			call(moves, "setSpeed", model, S.speed / CFG.CARRY)
+		end
+	end)
 	call(avatar, "carryHold", true)
 end
 

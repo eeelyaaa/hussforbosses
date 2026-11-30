@@ -60,12 +60,34 @@ local Moves = require(Shared:WaitForChild("Moves"))
 local warmQueued: { [string]: boolean } = {}
 local warmList: { string } = {}
 local warmBusy = false
-local function warmCreature(cid: string?)
-	if type(cid) ~= "string" or warmQueued[cid] then
+-- M6 PERF-F: `first` puts the id at the head of the queue (a placed or carried boss is on screen now; a roamer is still on its way).
+-- The queue entry carries the body type to warm: the model's own BodyType attribute when the caller has the model, else the skin row's.
+local warmBt: { [string]: number } = {}
+local warmDone: { [string]: { () -> () } } = {} -- creature id -> callbacks waiting for its warm to finish
+local warmingNow: string? = nil
+local function warmCreature(cid: string?, first: boolean?, bt: number?)
+	if type(cid) ~= "string" then
+		return
+	end
+	if type(bt) == "number" then
+		warmBt[cid] = warmBt[cid] or bt
+	end
+	if warmQueued[cid] then
+		if first then -- still waiting in the queue: move it to the head
+			local i = table.find(warmList, cid)
+			if i and i > 1 then
+				table.remove(warmList, i)
+				table.insert(warmList, 1, cid)
+			end
+		end
 		return
 	end
 	warmQueued[cid] = true
-	table.insert(warmList, cid)
+	if first then
+		table.insert(warmList, 1, cid)
+	else
+		table.insert(warmList, cid)
+	end
 	if warmBusy then
 		return
 	end
@@ -74,17 +96,53 @@ local function warmCreature(cid: string?)
 		while #warmList > 0 do
 			local id = table.remove(warmList, 1)
 			local row = Skin.creature(id)
-			local bt = row and row.bodyType
-			if type(bt) == "number" then
-				local ok, err = pcall(Moves.warm, bt, id)
+			local btw = warmBt[id] or (row and row.bodyType)
+			warmingNow = id
+			if type(btw) == "number" then
+				local ok, err = pcall(Moves.warm, btw, id)
 				if not ok then
 					warn("BossVisuals: Moves.warm " .. id .. ": " .. tostring(err))
 				end
+			end
+			warmingNow = nil
+			local waiting = warmDone[id]
+			warmDone[id] = nil
+			for _, fn in ipairs(waiting or {}) do
+				task.spawn(fn)
 			end
 			task.wait()
 		end
 		warmBusy = false
 	end)
+end
+
+-- M6 PERF-F (TEAM CALL M6-PERFF-2): a placed or carried boss is warmed the way a roamer is (G2's queue), and its first loop waits for it, so
+-- its moves are built over frames instead of in the frame it appears (one plain first resolve was 115-290 ms in Studio for batch B/C;
+-- a plot of placed bosses at join was several of those in one frame). `fn` runs at once when the creature's moves are already built,
+-- else when the warm ends (the model stands in its rest pose meanwhile, about one second). Never yields.
+local function whenWarm(model: Model, fn: () -> ())
+	local cid = model:GetAttribute("CreatureId")
+	local bt = model:GetAttribute("BodyType")
+	if type(cid) ~= "string" or type(bt) ~= "number" or Moves.isWarm(bt, cid) then
+		fn()
+		return
+	end
+	local list = warmDone[cid]
+	if not list then
+		list = {}
+		warmDone[cid] = list
+	end
+	table.insert(list, function()
+		if model.Parent then
+			fn()
+		end
+	end)
+	if warmQueued[cid] and not table.find(warmList, cid) and warmingNow ~= cid then
+		-- warmed before, but not under this body type (or the warm failed): warm it again under the model's
+		warmQueued[cid] = nil
+		warmBt[cid] = bt
+	end
+	warmCreature(cid, true, bt)
 end
 local LEAVE_S = ROAM.LEAVE_S or 0.5
 local TAG_W, TAG_H = 10, 4.4 -- studs (art director's look review F2, 2026-11-28)
@@ -105,6 +163,7 @@ local TAG_OVERLAP_IN, TAG_OVERLAP_OUT = 0.8, 1.15 -- screen distance / tag heigh
 local TweenService = game:GetService("TweenService")
 
 local V = {}
+V.whenWarm = whenWarm -- M6 PERF-F: Base (placed) and Carry (carried) start their first loop through this
 
 -- ------------------------------------------------------------------------------------------------------ visibility budget
 -- The strip is hub | gate 1 | zone 1 | gate 2 | zone 2 ... along the lane axis; each gate is a 40-tall wall with an opening.

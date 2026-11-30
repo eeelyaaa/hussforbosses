@@ -42,7 +42,8 @@ local function checkFixed(tag)
 		if b and BossMoves.isPlaying(b) then playing += 1 end
 	end
 	check(tag .. ": all 6 Fixed pad bosses present and whole", ok == 6, ok .. "/6")
-	check(tag .. ": BossMoves is playing on all 6", playing == 6, playing .. "/6")
+	-- M6 PERF-F (TEAM CALL M6-PERFF-1): the pads are retired and their templates hidden, so Fight no longer idles them (was: playing on all 6)
+	check(tag .. ": BossMoves plays none of the 6 hidden pad templates", playing == 0, playing .. "/6")
 end
 local function goto_(cf) hrp().CFrame = cf end
 local function waitLoaded()

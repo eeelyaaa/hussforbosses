@@ -1625,3 +1625,32 @@ for nothing generic, so CR-S2 (moves incl. the new floater set) and CR-M3 (batch
   Studio, fresh profile, review line off) and keeps animating 38 invisible models (PERF-H's biggest client cost, BossMoves:HB 0.45-0.72 ms). The review line's
   client driver does the same for its 38 clones while it is in the place. Fixing it touches the M2 pad path the M2/M3 checks drive, so it waits for PERF-F with a
   re-run of MovesM2Real, FrogMoves, FightBack and FightBackFx.
+
+## M6 PERF-F (performance-optimizer `perf-m6f`, opus, 2026-11-30; evidence `verification/m6-perf-f.md`)
+- `TEAM CALL` M6-PERFF-1 **The retired pads' templates are not animated.** `Controllers/Fight` idles a pad's boss only while `Fight.PAD_IDLE` is true (false;
+  a check that shows a pad sets it and calls `Fight._idleAll`). The 38 `Zones.Z<n>.Pads.Fixed.Boss_*` are hidden by `BossVisuals.hidePads` and never drawn
+  (M3-F5-3), so the idle only built 38 move sets at join and kept them in BossMoves' per-frame set. Measured: templates playing 35 -> 0, `BossMoves:HB` at the hub
+  0.878 -> 0.010-0.074 ms a frame. Closes M6-G2-11's first half. The M2 StreamingProbe row that expected all 6 Fixed bosses playing now expects 0.
+- `TEAM CALL` M6-PERFF-2 **Placed and carried bosses are warmed like roamers.** `BossVisuals.whenWarm(model, fn)` puts the creature at the head of G2's warm queue
+  (M6-G2-1) and runs the first loop when its moves are built; Base's placed `halfIdle` and Carry's `carryRock` start through it. Cost: a placed boss stands in
+  its rest pose for about a second the first time its creature appears in a session (not a visible downgrade: it then sways as before).
+- `TEAM CALL` M6-PERFF-3 **The review line runs only while the player stands at it** (Studio only, the manager's review tool): away, every copy is stopped and
+  its plate says so; on arrival each creature is warmed one at a time, nearest first, then cycles its moves as before. Moves the 38 builds from every Studio
+  join to the first visit of the line (a light stutter there for about 40 s, Studio only).
+- `TEAM CALL` M6-PERFF-4 **Ambient keeps its deadline per piece**, with a running cost per piece (a piece that would not finish waits and goes first next frame;
+  one late by a whole interval runs anyway). Peaks 0.33-0.56 -> 0.300-0.329 ms against 0.32, 0-1 frame over in 240-360. The budget (0.32) is unchanged.
+- `TEAM CALL` M6-PERFF-5 **StreamingTargetRadius 448 -> 384** (`SetStreamingModes.lua`). After a real walk, review line excluded: zone 1 mid 6,138 -> 5,920,
+  zone 3 mid 7,016 -> 5,919, hub gate 5,725 -> 5,454 (all <= 6,000); the next zone is still whole at each gate and zone 2 whole from the hub gate. 320 was
+  measured (zone 1 5,727, zone 3 3,562) and not taken: zone 2's far half unloads from the hub gate, where it shows through the gate. Zone 1 has 80 parts to spare:
+  anything added in the hub, plots or zones 1-3 is measured against it.
+- `TEAM CALL` M6-PERFF-6 **Skyline meshes left as built** (M6-BS-2 stands): hiding the skyline lowers the triangles in view by 0.4k-4.5k at the hub gate, hub
+  centre and zone 3 (the engine draws the far hills at a low level of detail), so what is rendered is under the spec's 9,000 although the modelled sum is 22,730.
+  No lighter meshes prepared. `LIGHTS_ON_TOUCH` stays false (M6-PH-1): on the phone profile the controller's quality rule keeps all 25 lights off with the flag
+  either way.
+- Finding, not changed: the hub's in-view triangles at the hub centre by PERF-H's method (everything in view) are 81-88k against the hub's 70k because zone 1's new
+  dressing shows through gate 1; the hub's own world measures 60.4-61.0k (PASS). The **review line must be removed before publishing** (`RemoveReviewLine.lua`):
+  every Studio count above carries its 373 parts, 156 draw calls and 255-325 shadow calls at the line.
+
+### TEAM CALL M6-ORC-REV (orchestrator, 2026-11-30)
+Review line plates keep their stud size in attributes (StudsW, StudsH) and `studio/review/Driver.lua` restores `Size` at start. Reason: a label built in
+edit mode by `WorldLabel.new` is resized by the edit camera's step and can be saved at Size 0. Studio-only code; the game's own labels are created at runtime.

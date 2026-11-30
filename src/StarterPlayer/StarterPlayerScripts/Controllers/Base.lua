@@ -211,9 +211,13 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 	end)
 	if not landing then
 		model:PivotTo(rest)
-		call(moves, "loop", model, "halfIdle")
+		-- M6 PERF-F: the first loop waits for the creature's moves to be warmed over frames (a plot of bosses at join built each in one frame)
+		BossVisuals.whenWarm(model, function()
+			call(moves, "loop", model, "halfIdle")
+		end)
 		return
 	end
+	BossVisuals.whenWarm(model, function() end) -- (it was carried, so usually warm already: this only queues it if not)
 	-- lands: a short fall, then the thump
 	local from = rest + Vector3.new(0, DROP_FROM, 0)
 	model:PivotTo(from)
