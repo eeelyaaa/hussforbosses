@@ -233,8 +233,15 @@ local function reachRow(tag: string, name: string, sf: ScrollingFrame?, lastPatt
 		local wy0 = sf.AbsolutePosition.Y
 		local wy1 = wy0 + sf.AbsoluteWindowSize.Y
 		local seen, whole = 0, 0
+		-- the LAST row only (the elements whose bottom is the lowest of the pattern): the earlier rows are scrolled out of view on purpose
+		local maxB = -math.huge
 		for _, d in ipairs(sf:GetDescendants()) do
 			if d:IsA("GuiObject") and string.find(d.Name, lastPattern) and drawn(d, sf) then
+				maxB = math.max(maxB, d.AbsolutePosition.Y + d.AbsoluteSize.Y)
+			end
+		end
+		for _, d in ipairs(sf:GetDescendants()) do
+			if d:IsA("GuiObject") and string.find(d.Name, lastPattern) and drawn(d, sf) and d.AbsolutePosition.Y + d.AbsoluteSize.Y >= maxB - 1 then
 				seen += 1
 				local st = d:FindFirstChildWhichIsA("UIStroke")
 				local t = st and st.Thickness or 0
@@ -493,7 +500,7 @@ local ok, err = pcall(function()
 			local scroll = sf:FindFirstChild("Scroll", true)
 			local a = outlineAudit(sf)
 			check(#a.bad == 0, tag .. ": U3 Shop every card outline inside its scroller (" .. a.checked .. ")", a.bad[1] and (a.bad[1] .. " (+" .. (#a.bad - 1) .. ")"))
-			reachRow(tag, "Shop", scroll, "^Card_product_spin_")
+			reachRow(tag, "Shop", scroll, "^Card_spin_card$")
 		end
 		ShopCtl.close()
 		frames(2)

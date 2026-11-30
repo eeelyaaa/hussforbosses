@@ -442,11 +442,12 @@ local function layout(scroll: ScrollingFrame, W: number)
 		local col = (i - 1) % cols
 		local row = (i - 1) // cols
 		rows = math.max(rows, row + 1)
-		local cardF, face = card(scroll, petId, x0() + col * (cw + gap), SC.PIC_OVER + row * (ch + gap), cw, ch, wellH, i + row)
+		local cardF, face = card(scroll, petId, x0() + col * (cw + gap), Kit.edgePad() + SC.PIC_OVER + row * (ch + gap), -- REL-UI-3: the hanging portrait's outline stays inside the canvas top
+			 cw, ch, wellH, i + row)
 		table.insert(cards, cardF)
 		first = first or face
 	end
-	return SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad() + U.gap), first, cards -- REL-UI-6: the last row's outline and a gap stay inside the canvas
+	return Kit.edgePad() + SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad() + U.gap), first, cards -- REL-UI-6: the last row's outline and a gap stay inside the canvas
 end
 
 local function build(body: Frame, m)

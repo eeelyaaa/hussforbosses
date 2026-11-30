@@ -17,3 +17,11 @@ How a capture is made (worked out on the first session, 09:55-09:58):
 |---|---|---|
 | `S4_base_b.png` | S4 the base: seven bosses on their pads with LV plates, cash piles and amounts, plain avatar at the front | usable source, 995 x 560; the right-hand boss is cut by the frame |
 | (none yet) | S1 icon, S2 punch, S3 Titan fight, S5 teaser | not captured |
+
+## 2026-11-30 14:10-14:20: captures with the photo helper, and generation
+Captured with `HFB_Photo` (the default boy): `picked/base.png` (base v1, closer and higher), `picked/punch.png` (punch v1, closer), `picked/fight.png` (fight v3),
+`picked/icon_src.png` (square crop of the fight). The helper's `icon` shot did not frame (variants 1-2 show the avatar alone, 3 the frog from behind): the icon
+comes from the Titan fight instead. The mouse cursor is in the raw captures (removed in generation).
+Higgsfield, `gpt_image_2_6`, image-to-image, medium: fight 2k 1.75, punch 2k 1.75, base 2k 1.75, icon 1k from the improved fight 1.00 = 6.25 credits.
+Balance 10.24 -> 3.99. Results in `../generated/`, sized exports in `../export/` (thumbnails 1920 x 1080 PNG, icon 512 and 1024, no text yet).
+Known flaws: a blurred pet under the avatar in the fight thumbnail; the frog on the punch thumbnail is simplified; the base thumbnail's avatar is cut at the bottom.

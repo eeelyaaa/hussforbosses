@@ -412,6 +412,10 @@ function Kit.Text(parent: Instance?, p): TextLabel
 	if parent then
 		if p.plain and Kit.onBare(l) then
 			Kit.unplain(l, p.color) -- REL-UI-1: plain ink words in a box that lost its fill stand on the studs: white (or their colour) with the ink outline
+		elseif not p.plain and Kit.onBare(l) then
+			-- REL-UI-1: a coloured number that sat on a white well (NEXT in the group accent, the bag's x-number in Huss red) now stands on the
+			-- grey studs: its colour is lightened toward white until it reads 4.5:1 against its ink outline (same hue, the meaning stays)
+			l.TextColor3 = Kit.readableOnInk(l.TextColor3)
 		end
 		Kit.clearUnder(l) -- REL-UI-1: a no-op now (no patch behind any glyph)
 	end
@@ -434,12 +438,25 @@ function Kit.onBare(label: Instance): boolean
 	return false
 end
 
+-- REL-UI-1: the colour lightened toward white in small steps until it is 4.5:1 against the ink (unchanged when it already is)
+function Kit.readableOnInk(col: Color3): Color3
+	local c = col
+	local i = 0
+	while Kit.contrast(c, C.ink) < 4.5 and i < 20 do
+		i += 1
+		c = col:Lerp(C.white, i * 0.05)
+	end
+	return c
+end
+
 -- REL-UI-1: turn a plain label (ink, no outline, maybe the body face) into the kit's outlined words: the heavy face (TextFit T3: no body
 -- face on studs), white for ink or any dark colour (a colour that carries meaning, such as cash green, keeps it), the ink outline.
 function Kit.unplain(l: TextLabel, color: Color3?)
 	local col = color or C.ink
-	if Kit.contrast(col, C.ink) < 4.5 then
-		col = C.white
+	if Kit.contrast(col, C.ink) < 3 then
+		col = C.white -- ink or a dark colour: white
+	else
+		col = Kit.readableOnInk(col) -- a colour with a meaning: kept, lightened to read 4.5:1 on its outline
 	end
 	l.TextColor3 = col
 	l.FontFace = Kit.fontHeavy
@@ -1726,6 +1743,21 @@ function Kit.Button(parent: Instance?, p)
 		top.BackgroundColor3 = Kit.lighten(base, U.topLineLighten)
 		top.Visible = b.enabled
 		label.TextColor3 = b.enabled and textCol or C.disabledText
+		-- REL-UI-1: with no patch behind the words, the pale disabled text on the studded grey needs the kit's ink outline (an ink-text button
+		-- has none of its own: one is added, shown only while disabled)
+		local ol = label:FindFirstChild("Outline")
+		if not b.enabled and not ol then
+			ol = Instance.new("UIStroke")
+			ol.Name = "Outline"
+			ol.Color = C.ink
+			ol.Thickness = U.textOutlinePx
+			ol.LineJoinMode = Enum.LineJoinMode.Round
+			ol:SetAttribute("DisabledOnly", true)
+			ol.Parent = label
+		end
+		if ol and ol:GetAttribute("DisabledOnly") then
+			ol.Enabled = not b.enabled
+		end
 		label.TextTransparency = b.spent and U.spentTextAlpha or 0
 		if b.down and b.enabled and not b.spent then
 			setPose("press")

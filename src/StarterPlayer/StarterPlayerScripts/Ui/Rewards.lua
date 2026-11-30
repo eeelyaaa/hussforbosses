@@ -488,7 +488,8 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 				return
 			end
 			-- the reward icon rises 34 px out of the chest and its amount counts up above it
-			local rise = (if card.kind == "special" or card.kind == "boss" then Kit.Portrait else Kit.Icon)(tile, -- REL-UI-2: a boss rises as its real model too if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" or card.kind == "special" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
+			-- REL-UI-2: a boss rises as its real model too (Kit.Portrait), as the special does
+			local rise = (if card.kind == "special" or card.kind == "boss" then Kit.Portrait else Kit.Icon)(tile, if card.kind == "boost" then iconFor(card) elseif card.kind == "boss" or card.kind == "special" then portraitFor(res.creatureId) else "cash", { name = "Reward", size = 36, position = UDim2.new(0.5, -18, 0, 22) })
 			rise.ZIndex = 9
 			Kit.tween(rise, { Position = UDim2.new(0.5, -18, 0, 22 - 34) }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			Kit.popScale(rise, 1.25, 0.1, 0.1)
