@@ -91,7 +91,7 @@ def cap_punch(f):
     for i, s in enumerate(("HUSS", "HUSS", "HUSS!")):
         title(f, s, 64, 24 + i * 150, 150, 12, 9, name="Caption/%s %d" % (s, i + 1))
 def cap_fight(f): title(f, "HUSS HUSS HUSS!", 64, 28, 150, 12, 9, name="Caption/HUSS HUSS HUSS!")
-def cap_base(f): title(f, "36 BOSSES", (1920 - tw("36 BOSSES", 200)) / 2, 40, 200, 14, 10, name="Caption/36 BOSSES")
+def cap_base(f): title(f, "HUSS", (1920 - tw("HUSS", 200)) / 2, 40, 200, 14, 10, name="Caption/HUSS")  # the manager, 2026-11-30: "instead of the base thumbnail saying 36 bosses, maybe it should just say Huss."
 thumb("thumb-1-punch", T1, None); thumb("thumb-1-punch-caption", T1, cap_punch)
 thumb("thumb-2-fight", T2, None); thumb("thumb-2-fight-caption", T2, cap_fight)
 thumb("thumb-3-base", T3, None); thumb("thumb-3-base-caption", T3, cap_base)

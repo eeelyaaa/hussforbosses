@@ -187,7 +187,7 @@ Nothing saved, no commit, no upload, no play run. Workspace attributes not touch
 | ScreensPets | | 434 / 0 |
 | ScreensEvent | | 392 / 0 |
 | ScreensFight | | 506 / 0 |
-| ScreensTutorial | | see below |
+| ScreensTutorial | | 6065 / 0 |
 | UiFun | 113 / 1 (accent row) | 114 / 0 (1 known UNVERIFIED: the Upgrades open pop) |
 | ContractM6 | | 42 / 0 |
 | ScreensA | 3060 / 82 (X face, title) | 2935 / 0 (fewer rows: Bag and Rebirth scroll at 640 x 300 and labels in a scroll are not counted) |
@@ -206,3 +206,6 @@ scroller each, with its bar; TextFit T5 (panel on screen) passes. 874 x 402 and 
 - Upgrades rows and Rebirth columns are no longer grouped by a white block; rows read as icon block + text + button only.
 - NEXT numbers and the bag's Huss-red number are lighter than the token colour (lightened to read on the ink outline).
 - Disabled buttons' words now carry an ink outline.
+
+Workspace attributes at the end: `HussForBosses` only (cleared `HFB_AgentGuard` and a leftover `ScreensFightRun` = 2). No HussHud left in StarterGui.
+Nothing saved, no play run, no upload. Repo scans after: guard, skin, assets, streaming 0 problems.

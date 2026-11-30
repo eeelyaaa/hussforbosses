@@ -1983,3 +1983,8 @@ constraints, and a phone check" (stroke px on a phone), "A text floor, outline r
   the shop in the modal's scroll; the drag could not reach the spin cards). Pets capped to the room too.
 - **REL-UI-7** Boss panel level cells are placed by index (cause: a UIListLayout with no SortOrder ordered "Cell10" before "Cell2").
 - Hud.lua edits are in `Hud.modal` only (layout, build, `Hud.closeGap`); nothing in the sell / drop / carry part.
+- **REL-UI-5b** (gui-relfix, checks run): on touch the modal header grows (`Hud.headerH`) so the X keeps a full 44 px face AND the gap under its lip
+  (ScreensA/B/C's touch-target rows on the face are the rule; shrinking the face failed them). Cost: at 640 x 300 Bag, Settings and Spin scroll in
+  their panel (about 13 design px less room). Mouse: header unchanged, the face shrinks (Hit area 44).
+- **REL-UI-1b** Coloured numbers that lost their white well (NEXT accent, the bag's Huss red) are lightened toward white just enough for 4.5:1 on their
+  ink outline (`Kit.readableOnInk`); disabled button words get the ink outline. UiFun's accent row expects the readable accent.
