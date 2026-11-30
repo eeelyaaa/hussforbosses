@@ -554,7 +554,7 @@ FK.NEON_CAP = 40
 -- ---------------------------------------------------------------------------------------------------- the kit
 -- triangles of one piece as modelled (KIT-1b report, verification/m6-kit1b-meshes.md): the budgets are read against these, not the spec's caps
 FK.KIT_TRIS = { Blob_A = 294, Blob_B = 294, Cone_Tier = 540, Frond_Fan = 608, Trunk_Curve = 392, Tuft = 128, Flower_Heads = 290, Cactus = 519, Dead_Tree = 519,
-	Vine_Hang = 522, Rock_A = 130, Rock_B = 190, Crystal = 90, Hill_Mound = 519, Hill_Step = 138, Hill_Step_W = 138, Mound_Step = 56, Mountain_Flat = 574, Arch = 256, Bunting_Run = 218, Rope_Swag = 400,
+	Vine_Hang = 522, Rock_A = 130, Rock_B = 190, Crystal = 90, Hill_Mound = 519, Mountain_Flat = 574, Arch = 256, Bunting_Run = 218, Rope_Swag = 400,
 	Cloth_Banner = 108, Awning_Round = 840, Tyre = 224, Boat = 240, Skull_Panel = 136, Critter_Bird = 186, Critter_Butterfly = 134, Critter_Crab = 356, Critter_Fish = 148 }
 function FK.new(o)
 	local K, P, C, fill, StudLook, CS = o.K, o.P, o.C, o.fill, o.StudLook, o.CollectionService
@@ -672,11 +672,8 @@ function FK.new(o)
 		local col, tr, roleNeon = resolve(zn, colourName)
 		p.Color = col
 		local neon = fl.N or (fl.R and roleNeon)
-		-- M6-ORC-STUD2 (the manager, 2026-11-30: "it's using the wrong stud type for the hills"): the stepped hill pieces take the SAME stud as the walls,
-		-- the `Stud` MaterialVariant StudLook gives a mesh (raised, lit studs at the world's pitch), not the flat baked SurfaceAppearance tried first.
-		local studPiece = piece == "Hill_Step" or piece == "Hill_Step_W" or piece == "Mound_Step"
-		if studPiece then for _, sa in ipairs(p:GetChildren()) do if sa:IsA("SurfaceAppearance") then sa:Destroy() end end end
-		StudLook.apply(p, neon and { neon = true } or (studPiece and {} or { smooth = true }))
+		-- (M6-HP-1: the stepped hills are no longer meshes; F.stepHill / F.stepMound below build them from studded Block Parts)
+		StudLook.apply(p, neon and { neon = true } or { smooth = true })
 		if neon then ks.neon += 1 end
 		local t = fl.T or tr
 		if t then p.Transparency = t end
@@ -802,6 +799,197 @@ function FK.new(o)
 		local a = F.mesh(parent, name .. "_A", "Awning_Round", cx, ybase, cz, sx, sy, sz, yaw, colA, zn)
 		local b = F.mesh(parent, name .. "_B", "Awning_Round", cx + sh.X, ybase, cz + sh.Z, sx, sy, sz, yaw, colB, zn)
 		return a, b
+	end
+
+	-- ======================================================================================================== M6-HP: stepped hills from studded Parts
+	-- TEAM CALL M6-HP-1 (builder-m6hills, 2026-11-30; the manager: "it's using the wrong stud type for the hills"): the background hills, the wall-top mounds and
+	-- the zone 2 dunes are stacked Block Parts made through F.box, so they carry the walls' own stud (StudLook: Plastic, legacy Studs on the top and the four
+	-- sides, as a wall block). One hill = a Folder named as the mesh was (Hill3, Mid2, Hill2L, Mound4, Dune1), attribute HFB_StepHill = its family, holding
+	-- <name>_T1 .. _Tn bottom to top (attribute HFB_HillTier). The top tier is centred on the box, at the box top (Ybase + sy), and carries HFB_HillTop: props
+	-- stand there. Every X / Z edge is a whole world stud, so no top face shows a cut stud. Nothing collides, answers a ray, touches or casts a shadow.
+	-- Before a tier is placed its faces are tested against the visible axis-aligned Block parts already standing there (WallKit.zfight's rule, 0.1 studs): a
+	-- face that would lie in another part's plane, same facing, moves 1 stud inward (X / Z) or 0.5 down (a bottom; a top tier's top 0.5 up). F.hillStats.nudges
+	-- lists each move. Tier counts are the caller's (opts.tiers): the loaded-part budget of 6,000 per zone sets them (team/verification/m6-hills-parts.md).
+	local hs = { hills = 0, parts = 0, byFamily = {}, partsByFamily = {}, nudged = 0, nudges = {} }
+	F.hillStats = hs
+	local function even(x) return 2 * math.ceil(x / 2 - 1e-6) end
+	local function r2(v) return math.floor(v * 2 + 0.5) / 2 end
+	-- a local rectangle (u along the piece's X, w along its Z, round 0) turned by a yaw that is a multiple of 90, as world X0, X1, Z0, Z1 round cx, cz
+	local function worldRect(cx, cz, yaw, u0, u1, w0, w1)
+		local cf = CFrame.Angles(0, math.rad(yaw or 0), 0)
+		local a, b = cf * Vector3.new(u0, 0, w0), cf * Vector3.new(u1, 0, w1)
+		return r2(cx + math.min(a.X, b.X)), r2(cx + math.max(a.X, b.X)), r2(cz + math.min(a.Z, b.Z)), r2(cz + math.max(a.Z, b.Z))
+	end
+	-- the visible axis-aligned Block parts whose box comes within 1 stud of lo..hi (WallKit.zfight's filter)
+	local function boxesNear(lo, hi)
+		local out = {}
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if d:IsA("Part") and d.Shape == Enum.PartType.Block and d.Transparency < 1 then
+				local p, s = d.Position, d.Size
+				local r = math.max(s.X, s.Y, s.Z)
+				if p.X + r > lo[1] - 1 and p.X - r < hi[1] + 1 and p.Y + r > lo[2] - 1 and p.Y - r < hi[2] + 1 and p.Z + r > lo[3] - 1 and p.Z - r < hi[3] + 1 then
+					local cf = d.CFrame
+					local ax, ok = {}, true
+					for i, v in ipairs({ cf.RightVector, cf.UpVector, cf.LookVector }) do
+						local k
+						for a, c in ipairs({ v.X, v.Y, v.Z }) do if math.abs(math.abs(c) - 1) < 1e-3 then k = a end end
+						if not k then ok = false break end
+						ax[i] = k
+					end
+					if ok then
+						local sz = {}
+						sz[ax[1]] = s.X; sz[ax[2]] = s.Y; sz[ax[3]] = s.Z
+						local pos = { p.X, p.Y, p.Z }
+						local blo, bhi = {}, {}
+						for a = 1, 3 do blo[a] = pos[a] - sz[a] / 2; bhi[a] = pos[a] + sz[a] / 2 end
+						table.insert(out, { part = d, lo = blo, hi = bhi })
+					end
+				end
+			end
+		end
+		return out
+	end
+	local AX = { "X", "Y", "Z" }
+	-- move b's faces off every same-facing plane of `list` they would share (overlapping in the other two axes). fixBottom: the bottom sits on the tier below
+	local function clearBox(b, list, isTop, fixBottom, who)
+		for _ = 1, 4 do
+			local moved = false
+			for _, A in ipairs(list) do
+				local near = true
+				for a = 1, 3 do if A.lo[a] > b.hi[a] + 0.1 or b.lo[a] > A.hi[a] + 0.1 then near = false break end end
+				if near then
+					for a = 1, 3 do
+						local o1, o2 = a % 3 + 1, (a + 1) % 3 + 1
+						local ov1 = math.min(A.hi[o1], b.hi[o1]) - math.max(A.lo[o1], b.lo[o1])
+						local ov2 = math.min(A.hi[o2], b.hi[o2]) - math.max(A.lo[o2], b.lo[o2])
+						if ov1 > 0.01 and ov2 > 0.01 then
+							if math.abs(A.lo[a] - b.lo[a]) < 0.1 and not (a == 2 and fixBottom) then
+								if a == 2 then b.lo[2] -= 0.5 else b.lo[a] += 1 end
+								moved = true
+								table.insert(hs.nudges, ("%s -%s off %s"):format(who, AX[a], A.part:GetFullName()))
+							end
+							if math.abs(A.hi[a] - b.hi[a]) < 0.1 then
+								if a == 2 then b.hi[2] += (isTop and 0.5 or -0.5) else b.hi[a] -= 1 end
+								moved = true
+								table.insert(hs.nudges, ("%s +%s off %s"):format(who, AX[a], A.part:GetFullName()))
+							end
+						end
+					end
+				end
+			end
+			if not moved then break end
+			hs.nudged += 1
+		end
+		return b
+	end
+	-- tiers = { { lo = {x, y, z}, hi = {x, y, z} }, ... } bottom to top, in world studs; builds the folder
+	local function buildTiers(parent, name, family, tiers, colourName, zn, fl)
+		local folder = Instance.new("Folder")
+		folder.Name = name
+		folder:SetAttribute("HFB_StepHill", family)
+		folder:SetAttribute("Tiers", #tiers)
+		folder.Parent = parent
+		local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
+		for _, t in ipairs(tiers) do for a = 1, 3 do lo[a] = math.min(lo[a], t.lo[a]); hi[a] = math.max(hi[a], t.hi[a]) end end
+		local list = boxesNear(lo, hi)
+		local prev
+		for k, t in ipairs(tiers) do
+			local b = { lo = { t.lo[1], t.lo[2], t.lo[3] }, hi = { t.hi[1], t.hi[2], t.hi[3] } }
+			if prev then
+				b.lo[2] = prev.hi[2]
+				for a = 1, 3, 2 do b.lo[a] = math.max(b.lo[a], prev.lo[a]); b.hi[a] = math.min(b.hi[a], prev.hi[a]) end -- never overhangs the tier below
+			end
+			clearBox(b, list, k == #tiers, prev ~= nil, name .. "_T" .. k)
+			if prev then for a = 1, 3, 2 do b.lo[a] = math.max(b.lo[a], prev.lo[a]); b.hi[a] = math.min(b.hi[a], prev.hi[a]) end end
+			local p = F.box(folder, name .. "_T" .. k, b.lo[1], b.hi[1], b.lo[2], b.hi[2], b.lo[3], b.hi[3], colourName, zn, fl or {})
+			p:SetAttribute("HFB_HillTier", k)
+			if k == #tiers then p:SetAttribute("HFB_HillTop", true) end
+			prev = b
+		end
+		hs.hills += 1
+		hs.parts += #tiers
+		hs.byFamily[family] = (hs.byFamily[family] or 0) + 1
+		hs.partsByFamily[family] = (hs.partsByFamily[family] or 0) + #tiers
+		return folder
+	end
+	local function seedOf(name, cx, cz)
+		local s = math.floor(cx) * 7 + math.floor(cz) * 13
+		for i = 1, #name do s += name:byte(i) * i end
+		return math.abs(s)
+	end
+	-- insets of a rectangle's four sides (u-, u+, w-, w+) as fractions of the margins m1 (u) / m2 (w), the pattern turned by the seed: one side stays flush
+	local function insets(m1, m2, seed, pat)
+		local out = {}
+		for i = 1, 4 do out[i] = math.floor(((i <= 2) and m1 or m2) * pat[((i + seed) % 4) + 1]) end
+		return out
+	end
+
+	-- F.stepHill: one hill inside the box the Hill_Step mesh had (centre cx, cz; Ybase .. Ybase + sy; local sx x sz turned by yawDeg, a multiple of 90).
+	-- opts: tiers (2 or 3), vis (the Y below which no camera sees it: the zone wall or hub wall top seen from the floor; nothing under it is stepped),
+	-- top = { fu, fw } (the top tier's share of each side, default 0.6: >= 36% of the footprint), family (for the counts), fl (F.box flags)
+	-- 3 tiers: the base (the whole footprint, Ybase .. y1), a middle tier flush with the base on one side and set in on the others (by the seed), the top.
+	-- 2 tiers: the base set in on two sides, then the top. The middle heights split what shows above `vis` at about a third and two thirds (+-1 by the seed).
+	function F.stepHill(parent, name, cx, ybase, cz, sx, sy, sz, yawDeg, colourName, zn, opts)
+		opts = opts or {}
+		local n = opts.tiers or 3
+		local H = ybase + sy
+		local seed = seedOf(name, cx, cz)
+		local vis = math.max(ybase + 3, math.min(opts.vis or (ybase + 0.4 * sy), H - 4 * n))
+		local tf = opts.top or { 0.6, 0.6 }
+		local tw, td = even(sx * tf[1]), even(sz * tf[2])
+		local mu, mw = (sx - tw) / 2, (sz - td) / 2
+		local frac = (n >= 3) and { 0.32, 0.66 } or { 0.5 }
+		local ys = { [0] = ybase }
+		for k = 1, n - 1 do
+			ys[k] = math.floor(vis + (H - vis) * frac[k] + 0.5) + ((seed // (3 * k)) % 3) - 1
+			ys[k] = math.max(ys[k], ys[k - 1] + 3)
+		end
+		ys[n] = H
+		for k = n - 1, 1, -1 do ys[k] = math.min(ys[k], ys[k + 1] - 3) end
+		local rects = {}
+		local function inset(r) return { -sx / 2 + r[1], sx / 2 - r[2], -sz / 2 + r[3], sz / 2 - r[4] } end
+		if n >= 3 then
+			rects[1] = inset({ 0, 0, 0, 0 })
+			rects[2] = inset(insets(mu, mw, seed, { 0, 0.3, 0.8, 0.55 }))
+		else
+			rects[1] = inset(insets(mu, mw, seed, { 0, 0.45, 0, 0.3 }))
+		end
+		rects[n] = { -tw / 2, tw / 2, -td / 2, td / 2 }
+		local tiers = {}
+		for k = 1, n do
+			local r = rects[k]
+			local X0, X1, Z0, Z1 = worldRect(cx, cz, yawDeg, r[1], r[2], r[3], r[4])
+			X0, X1, Z0, Z1 = math.ceil(X0 - 1e-6), math.floor(X1 + 1e-6), math.ceil(Z0 - 1e-6), math.floor(Z1 + 1e-6)
+			tiers[k] = { lo = { X0, ys[k - 1], Z0 }, hi = { X1, ys[k], Z1 } }
+		end
+		return buildTiers(parent, name, opts.family or "hill", tiers, colourName, zn, opts.fl)
+	end
+
+	-- F.stepMound: the wall-top mounds (12 x 3.5 x 6 on a cap, Ybase 0.5 under the cap top) and the zone 2 dunes (14 x 2.5 x 5 on the floor), same call as the mesh.
+	-- 2 tiers (a mound): T1 the long side less 1 stud each end, the short side 1 over each edge, Ybase .. +2; T2 4 long (the gap between two merlons), the short
+	-- side less 1 each edge, +2 .. +4. opts.single = "lump" (one block: T1's footprint, Ybase .. +4) or "dune" (one block: the nominal footprint, 0.5 into the
+	-- ground, to Ybase + sy). Edges snap inward to whole studs (a cap centred on a half stud gives an odd width).
+	function F.stepMound(parent, name, cx, ybase, cz, sx, sy, sz, yawDeg, colourName, zn, opts)
+		opts = opts or {}
+		local X0, X1, Z0, Z1 = worldRect(cx, cz, yawDeg, -sx / 2, sx / 2, -sz / 2, sz / 2)
+		local alongX = (X1 - X0) >= (Z1 - Z0)
+		local L, S = math.max(X1 - X0, Z1 - Z0), math.min(X1 - X0, Z1 - Z0)
+		local cl, cs = alongX and cx or cz, alongX and cz or cx
+		local function span(c, half) return { math.ceil(c - half - 1e-6), math.floor(c + half + 1e-6) } end
+		local spec
+		if opts.single == "dune" then
+			spec = { { span(cl, L / 2), span(cs, S / 2), ybase - 0.5, ybase + sy } }
+		elseif opts.single == "lump" then
+			spec = { { span(cl, L / 2 - 1), span(cs, S / 2 + 1), ybase, ybase + 4 } }
+		else
+			spec = { { span(cl, L / 2 - 1), span(cs, S / 2 + 1), ybase, ybase + 2 }, { span(cl, 2), span(cs, S / 2 - 1), ybase + 2, ybase + 4 } }
+		end
+		local tiers = {}
+		for k, s in ipairs(spec) do
+			local xs, zs = alongX and s[1] or s[2], alongX and s[2] or s[1]
+			tiers[k] = { lo = { xs[1], s[3], zs[1] }, hi = { xs[2], s[4], zs[2] } }
+		end
+		return buildTiers(parent, name, opts.family or ((opts.single == "dune") and "dune" or "mound"), tiers, colourName, zn, opts.fl)
 	end
 	return F
 end

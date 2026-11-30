@@ -1,7 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- WorldSky (M6-B-SKY, builder, 2026-11-30): the skyline after BuildSky.lua, to requirements/m6-map-build-spec.md 3.9, 4.2 and 5. Edit mode, after BuildZones.lua and BuildSky.lua:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/WorldSky.lua")
--- Rows: one Persistent Model of 84 parts (<= 150), the bands by folder, no collision / ray / touch / shadow, anchored, no GUI, the two Atomic Models and their tags, the bands lighter and bluer
+-- Rows: one Persistent Model of 110 parts (<= 150; 84 before the hills became Parts, M6-HP-1), the bands by folder, no collision / ray / touch / shadow, anchored, no GUI, the two Atomic Models and their tags, the bands lighter and bluer
 -- with distance, the old M5 boxes gone, nothing over the lane's end wall or inside a zone Region, and how many pieces of each band project into the frame of the hub gate view and each zone's
 -- entry view (the projection only: walls in front are not tested; the orchestrator looks). Result in Workspace attribute HFB_WorldSkyLog.
 local CollectionService = game:GetService("CollectionService")
@@ -32,8 +32,15 @@ if not Sky then workspace:SetAttribute("HFB_WorldSkyLog", table.concat(LOG, "\n"
 local total = partsOf(Sky)
 local f = function(n) return Sky:FindFirstChild(n) end
 local n1, n1z, n2, n3, nb, nl = partsOf(f("Band1Hub") or Sky), partsOf(f("Band1Zones") or Sky), partsOf(f("Band2") or Sky), partsOf(f("Band3") or Sky), partsOf(f("BigBag") or Sky), partsOf(f("Life") or Sky)
-check(("parts %d = 84 (<= 150; M5 was 139): band 1 hub %d + zones %d, band 2 %d, band 3 %d, lane's end %d, life %d"):format(total, n1, n1z, n2, n3, nb, nl),
-	total == 84 and total <= 150 and n1 == 20 and n1z == 24 and n2 == 8 and n3 == 9 and nb == 16 and nl == 7)
+-- M6-HP-1 (builder-m6hills, 2026-11-30): the 18 hills are stepped Block Parts now, 3 tiers on band 1 and 2 on band 2 and the lane's end, instead of one mesh
+-- each; the counts below are those, nothing else changed (84 with meshes: band 1 hub 20, band 2 8, lane's end 16)
+local T1, T2 = 3, 2
+local w1, w2, wb = 8 * T1 + 12, 8 * T2, 13 + 2 * T2 + 1
+local wAll = w1 + 24 + w2 + 9 + wb + 7
+local hillsF = 0
+for _, d in ipairs(Sky:GetDescendants()) do if d:IsA("Folder") and d:GetAttribute("HFB_StepHill") then hillsF += 1 end end
+check(("parts %d = %d (<= 150; 84 with the hills as meshes; M5 was 139): band 1 hub %d (8 x %d + 12), zones %d, band 2 %d (8 x %d), band 3 %d, lane's end %d (13 + 2 x %d + 1), life %d; stepped hill folders %d = 18"):format(total, wAll, n1, T1, n1z, n2, T2, n3, nb, T2, nl, hillsF),
+	total == wAll and total <= 150 and n1 == w1 and n1z == 24 and n2 == w2 and n3 == 9 and nb == wb and nl == 7 and hillsF == 18)
 local oldBoxes = 0
 for _, d in ipairs(Sky:GetDescendants()) do if d:IsA("BasePart") and (d.Name:find("_T%d_Body") or d.Name:find("_T%d_Top") or d.Name:find("^Spire%d+_%d+_[ABC]$") or d.Name:find("_Pop$")) then oldBoxes += 1 end end
 check(("the M5 stepped hills and spires are gone (%d boxes of those names left)"):format(oldBoxes), oldBoxes == 0)
@@ -55,7 +62,8 @@ for _, d in ipairs(Sky:GetDescendants()) do if d:IsA("MeshPart") then local k = 
 local plist, ndist = {}, 0
 for k, v in pairs(pieces) do table.insert(plist, k .. " " .. v); ndist += 1 end
 table.sort(plist)
-check(("kit: %d meshes, %d distinct ids (<= 10), triangles %d as modelled (<= 25,000): %s"):format(kit, ndist, tris, table.concat(plist, ", ")), ndist <= 10 and tris <= 25000 and kit >= 60)
+check(("kit: %d meshes (>= 42: the 60 of M6-B-SKY less the 18 hills that are Parts since M6-HP-1; no Hill_Step left: %s), %d distinct ids (<= 10), triangles %d as modelled (<= 25,000): %s"):format(kit, tostring(pieces.Hill_Step == nil and pieces.Hill_Step_W == nil), ndist, tris, table.concat(plist, ", ")),
+	ndist <= 10 and tris <= 25000 and kit >= 42 and pieces.Hill_Step == nil and pieces.Hill_Step_W == nil)
 
 -- the two Atomic Models and their tags
 local flock, balloon = Sky.Life:FindFirstChild("Flock"), Sky.Life:FindFirstChild("Balloon")
@@ -130,7 +138,10 @@ end
 -- stud audit and ZFIGHT
 do
 	local a = StudLook.audit(Sky, { skip = function(d) return d.Material == Enum.Material.Neon or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true or (d:IsA("Part") and d.Shape ~= Enum.PartType.Block) end })
-	check(("stud audit of the skyline (%d parts, %d studded, %d bad; kit meshes and round Parts by design)"):format(a.parts, a.studded, #a.bad), #a.bad == 0)
+	local hillParts = 0
+	for _, d in ipairs(Sky:GetDescendants()) do if d:IsA("BasePart") and d:GetAttribute("HFB_HillTier") then hillParts += 1 end end
+	check(("stud audit of the skyline (%d parts, %d studded, %d bad, %d with a cut stud on top; kit meshes and round Parts by design); the %d hill tiers are counted as studded Blocks"):format(a.parts, a.studded, #a.bad, #a.fractional, hillParts),
+		#a.bad == 0 and #a.fractional == 0 and hillParts == 8 * T1 + 10 * T2)
 	local zf, nboxes, nskip = WK.zfight(0.1)
 	for i, pr in ipairs(zf) do if i <= 20 then print(("WorldSky: ZFIGHT %s <-> %s (%s)"):format(pr[1]:GetFullName(), pr[2]:GetFullName(), pr[3])) end end
 	check(("ZFIGHT (%d visible boxes scanned, %d rotated skipped): %d pairs within 0.1 studs, same plane, same facing"):format(nboxes, nskip, #zf), #zf == 0)

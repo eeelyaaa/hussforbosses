@@ -677,7 +677,8 @@ do
 				if a >= c0 + 1 and a + 4 <= c1 - 1 and nMound < 10 then
 					nMound += 1
 					local cxw, czw = (axis == "x") and (a + 2) or f, (axis == "x") and f or (a + 2)
-					F.mesh(Mo, "Mound" .. nMound, "Mound_Step", cxw, 36.5, czw, 12, 3.5, 6, (axis == "x") and 0 or 90, "z.capA", 1, {})
+					-- M6-HP-1: one studded block over the cap gap (it swallows the two merlons beside it), not two tiers: the hub's part budget (WorldHub <= 2,450) had 4 spare
+					F.stepMound(Mo, "Mound" .. nMound, cxw, 36.5, czw, 12, 3.5, 6, (axis == "x") and 0 or 90, "z.capA", 1, { single = "lump" })
 				end
 			end
 		end

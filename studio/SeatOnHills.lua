@@ -1,80 +1,61 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- SeatOnHills (the manager, 2026-11-30: "trees and stuff on the 'hills' look like they're floating ... lower them").
--- The builds stand a hill's tree / cactus / palm / pine / crystal on the hill's NOMINAL top (its bounding box), but Hill_Mound is a rounded
--- mesh whose surface under the prop is several studs lower, so the prop hung in the air. This pass measures the real surface and lowers each
--- prop until its whole base is SINK studs inside the hill. It only ever lowers, and a second run moves nothing.
+-- M6-HP-1 (builder-m6hills, 2026-11-30): the hills are stepped Block Parts now (FillKit F.stepHill: a Folder with HFB_StepHill, its top tier HFB_HillTop,
+-- flat, centred on the box, at the box top). So no ray cast on meshes: a prop stands right when its lowest part's base is SINK_MIN..SINK_MAX studs inside
+-- the top tier and its centre is over that tier. This pass moves each prop group (parts of the hill folder's parent, named <prefix>_<part>, standing over
+-- the top tier) up or down by whole amounts so its base is SINK studs inside, only when it is outside the window; a second run moves nothing.
 -- Run after BuildSky.lua and after any BuildZone<n>.lua:   require(game.ServerStorage.DevSync:Clone()).run("SeatOnHills.lua")
--- How the surface is read: a throwaway clone of the hill with CollisionFidelity = PreciseConvexDecomposition (plugin-only property) is ray cast
--- from above at the prop base's centre and four points round it; the lowest hit is the surface the base must reach.
-local SINK = 0.6 -- studs of the base inside the hill
-local fails, moved, seen = 0, 0, 0
+local SINK, SINK_MIN, SINK_MAX = 0.5, 0.3, 0.7 -- studs of the base inside the top tier
+local fails, moved, seen, hillsN = 0, 0, 0, 0
 local function check(l, ok, x) print(("SeatOnHills: %s %s%s"):format(ok and "PASS" or "FAIL", l, x and (" (" .. x .. ")") or "")) if not ok then fails += 1 end end
-local function isHillName(n) return n:match("^Hill%d+[LR]?$") ~= nil or n:match("^Mid%d+$") ~= nil end
-
-local hills = {}
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("MeshPart") and isHillName(d.Name) then table.insert(hills, d) end
-end
-local scratch = Instance.new("Folder") scratch.Name = "HFB_SeatScratch" scratch.Parent = workspace
-local rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Include
-
 local function prefixOf(name) return name:match("^(.*)_[^_]+$") or name end
+
 local report = {}
-for _, h in ipairs(hills) do
-	local top = h.Position.Y + h.Size.Y / 2
-	-- the props on this hill: parts of the same parent whose centre is over the hill's middle and whose base is near its nominal top
-	local groups = {}
-	for _, p in ipairs(h.Parent:GetChildren()) do
-		if p:IsA("BasePart") and p ~= h and not isHillName(p.Name) then
-			local l = h.CFrame:PointToObjectSpace(p.Position)
-			local bot = p.Position.Y - p.Size.Y / 2
-			if math.abs(l.X) < h.Size.X * 0.4 and math.abs(l.Z) < h.Size.Z * 0.4 and bot > top - 20 and bot < top + 8 then
-				groups[prefixOf(p.Name)] = true
-			end
-		end
-	end
-	if next(groups) then
-		local c = h:Clone()
-		c.Anchored = true c.CanQuery = true c.CanCollide = false
-		c.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
-		c.Parent = scratch
-		task.wait(1.0) -- the precise collision of a freshly imported mesh is not ready after 0.3 s (4 of 5 rays hit on kit_e, 2026-11-30)
-		rp.FilterDescendantsInstances = { c }
-		for pre in pairs(groups) do
-			local parts, base = {}, nil
+for _, h in ipairs(workspace:GetDescendants()) do
+	if h:IsA("Folder") and h:GetAttribute("HFB_StepHill") ~= nil and h.Parent then
+		local topP
+		for _, c in ipairs(h:GetChildren()) do if c:IsA("BasePart") and c:GetAttribute("HFB_HillTop") then topP = c end end
+		if topP then
+			hillsN += 1
+			local top = topP.Position.Y + topP.Size.Y / 2
+			local x0, x1 = topP.Position.X - topP.Size.X / 2, topP.Position.X + topP.Size.X / 2
+			local z0, z1 = topP.Position.Z - topP.Size.Z / 2, topP.Position.Z + topP.Size.Z / 2
+			-- the props on this hill: parts beside the hill folder whose centre is over the top tier and whose base is near its top
+			local groups = {}
 			for _, p in ipairs(h.Parent:GetChildren()) do
-				if p:IsA("BasePart") and p ~= h and not isHillName(p.Name) and prefixOf(p.Name) == pre then
-					table.insert(parts, p)
-					if not base or (p.Position.Y - p.Size.Y / 2) < (base.Position.Y - base.Size.Y / 2) then base = p end
+				if p:IsA("BasePart") then
+					local bot = p.Position.Y - p.Size.Y / 2
+					if p.Position.X > x0 and p.Position.X < x1 and p.Position.Z > z0 and p.Position.Z < z1 and bot > top - 20 and bot < top + 8 then
+						groups[prefixOf(p.Name)] = true
+					end
 				end
 			end
-			seen += 1
-			local bot = base.Position.Y - base.Size.Y / 2
-			local rx, rz = math.min(base.Size.X, 8) * 0.4, math.min(base.Size.Z, 8) * 0.4
-			local low, hits = math.huge, 0
-			for _, o in ipairs({ Vector3.new(0, 0, 0), Vector3.new(rx, 0, rz), Vector3.new(-rx, 0, rz), Vector3.new(rx, 0, -rz), Vector3.new(-rx, 0, -rz) }) do
-				local from = Vector3.new(base.Position.X, top + 30, base.Position.Z) + o
-				local r = workspace:Raycast(from, Vector3.new(0, -(h.Size.Y + 60), 0), rp)
-				if not r then task.wait(0.5) r = workspace:Raycast(from, Vector3.new(0, -(h.Size.Y + 60), 0), rp) end
-				if r then hits += 1 low = math.min(low, r.Position.Y) end
-			end
-			if hits < 3 then -- kit_e hills have hidden faces removed, so the precise collision has a gap under one corner sample; three of five is enough to read the top
-				check(("%s.%s: the surface was read under the whole base"):format(h.Parent.Name, pre), false, hits .. " of 5 rays hit, 3 needed")
-			else
-				local dy = (low - SINK) - bot
-				if dy < -0.05 then
+			for pre in pairs(groups) do
+				local parts, base = {}, nil
+				for _, p in ipairs(h.Parent:GetChildren()) do
+					if p:IsA("BasePart") and prefixOf(p.Name) == pre then
+						table.insert(parts, p)
+						if not base or (p.Position.Y - p.Size.Y / 2) < (base.Position.Y - base.Size.Y / 2) then base = p end
+					end
+				end
+				seen += 1
+				local bot = base.Position.Y - base.Size.Y / 2
+				local depth = top - bot
+				if depth < SINK_MIN - 1e-3 or depth > SINK_MAX + 1e-3 then
+					local dy = (top - SINK) - bot
 					for _, p in ipairs(parts) do p.CFrame = p.CFrame + Vector3.new(0, dy, 0) end
 					moved += 1
+					table.insert(report, ("%s/%s %s: base was %.2f inside the top tier, moved %+.2f"):format(h.Parent.Name, h.Name, pre, depth, dy))
 				end
-				table.insert(report, ("%s.%s %s: base was %.2f over the surface, lowered %.2f"):format(h.Parent.Parent and h.Parent.Parent.Parent and h.Parent.Parent.Parent.Name or "?", h.Parent.Name, pre, bot - low, math.min(dy, 0)))
 				local nb = base.Position.Y - base.Size.Y / 2
-				if nb > low - SINK + 0.06 then check(pre .. " base inside the hill", false, ("%.2f over"):format(nb - low)) end
+				local over = base.Position.X > x0 and base.Position.X < x1 and base.Position.Z > z0 and base.Position.Z < z1
+				if not (top - nb >= SINK_MIN - 1e-3 and top - nb <= SINK_MAX + 1e-3 and over) then
+					check(("%s.%s %s: base %.2f inside the flat top (%.1f..%.1f), centre over it"):format(h.Parent.Name, h.Name, pre, top - nb, SINK_MIN, SINK_MAX), false)
+				end
 			end
 		end
-		c:Destroy()
 	end
 end
-scratch:Destroy()
 for _, l in ipairs(report) do print("SeatOnHills: " .. l) end
-check(("every prop on a hill has its whole base inside the hill (%d hills, %d props, %d lowered this run)"):format(#hills, seen, moved), fails == 0 and seen > 0)
+check(("every prop on a stepped hill has its base %.1f..%.1f studs inside the flat top tier, centred over it (%d hills, %d props, %d moved this run)"):format(SINK_MIN, SINK_MAX, hillsN, seen, moved), fails == 0 and seen > 0)
 print(("SeatOnHills: %d failed"):format(fails))

@@ -39,6 +39,15 @@ local function aabb(p)
 	return lo, hi
 end
 local function isKit(p) return p:GetAttribute("HFB_Kit") == true end
+-- M6-HP-1 (builder-m6hills, 2026-11-30): the mountains, wall-top mounds and dunes are stepped Block Parts in Folders tagged HFB_StepHill (family zone / mound / dune),
+-- no longer Hill_Step / Mound_Step meshes; these count them where the rows counted the meshes
+local function stepHills(root, fam)
+	local h, t = 0, 0
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("Folder") and d:GetAttribute("HFB_StepHill") ~= nil and (fam == nil or d:GetAttribute("HFB_StepHill") == fam) then h += 1; t += #d:GetChildren() end
+	end
+	return h, t
+end
 
 local R = workspace:FindFirstChild("Zones") and workspace.Zones:FindFirstChild("Z2") and workspace.Zones.Z2:FindFirstChild("Region")
 local Dress = R and R:FindFirstChild("Dress")
@@ -60,9 +69,10 @@ end
 do
 	local scat = 0
 	for _, d in ipairs(R.FloorFill:GetChildren()) do if d.Name:find("^Scat") then scat += 1 end end
-	check(("M5 fill removed: Props %d, Toppers %d, Hangers %d (all 0), scatter plates %d (0), Niches %d parts (4 niches x (4 shell + 2 pane / sill) = 24), Mountains %d parts (<= 14); the heroes stay: pyramid %d parts and twin obelisks %d parts (both > 0)"):format(
-		partsOf(R.Props), partsOf(R.Toppers), partsOf(R.Hangers), scat, partsOf(R.Niches), partsOf(R.Mountains), partsOf(R.Landmark), partsOf(R.HeroB)),
-		partsOf(R.Props) == 0 and partsOf(R.Toppers) == 0 and partsOf(R.Hangers) == 0 and scat == 0 and partsOf(R.Niches) == 24 and partsOf(R.Mountains) <= 14 and partsOf(R.Landmark) > 0 and partsOf(R.HeroB) > 0
+	local mtH, mtT = stepHills(R.Mountains, "zone")
+	check(("M5 fill removed: Props %d, Toppers %d, Hangers %d (all 0), scatter plates %d (0), Niches %d parts (4 niches x (4 shell + 2 pane / sill) = 24), Mountains %d stepped hills (<= 6) of %d tier parts (3 each) + %d prop parts (<= 8) (M6-HP-1; while each hill was one mesh the row read <= 14 parts); the heroes stay: pyramid %d parts and twin obelisks %d parts (both > 0)"):format(
+		partsOf(R.Props), partsOf(R.Toppers), partsOf(R.Hangers), scat, partsOf(R.Niches), mtH, mtT, partsOf(R.Mountains) - mtT, partsOf(R.Landmark), partsOf(R.HeroB)),
+		partsOf(R.Props) == 0 and partsOf(R.Toppers) == 0 and partsOf(R.Hangers) == 0 and scat == 0 and partsOf(R.Niches) == 24 and (mtH <= 6 and mtH >= 1 and mtT == 3 * mtH and partsOf(R.Mountains) - mtT <= 8) and partsOf(R.Landmark) > 0 and partsOf(R.HeroB) > 0
 		and R.Landmark:GetAttribute("Kind") == "pyramid" and R.HeroB:GetAttribute("Kind") == "twin obelisks")
 	local oldCrown, newCrown, brackets, lanterns = 0, 0, 0, 0
 	for _, d in ipairs(R.Gate:GetChildren()) do
@@ -85,10 +95,11 @@ do
 	local diff = {}
 	for k, v in pairs(okRec and rec or {}) do if byPiece[k] ~= v then table.insert(diff, ("%s %s/%s"):format(k, tostring(byPiece[k]), tostring(v))) end end
 	local ok = #diff == 0 and (byPiece.Frond_Fan or 0) >= 6 and (byPiece.Trunk_Curve or 0) >= 6 and (byPiece.Cactus or 0) >= 10 and byPiece.Awning_Round == 2 and byPiece.Arch == 1
-		and ((byPiece.Hill_Step or 0) + (byPiece.Mound_Step or 0)) >= 10 and (byPiece.Cloth_Banner or 0) >= 6 and byPiece.Bunting_Run == 14 and (byPiece.Flower_Heads or 0) >= 15 and (byPiece.Tuft or 0) >= 15
+		and (stepHills(R)) >= 10 and (byPiece.Cloth_Banner or 0) >= 6 and byPiece.Bunting_Run == 14 and (byPiece.Flower_Heads or 0) >= 15 and (byPiece.Tuft or 0) >= 15
 		and byPiece.Rock_B == 3 and (byPiece.Rock_A or 0) >= 8 and byPiece.Critter_Bird == 4 and byPiece.Critter_Butterfly == 2 and byPiece.Blob_B == nil and byPiece.Vine_Hang == nil
 	local parts = {}
 	for k, v in pairs(byPiece) do table.insert(parts, k .. " " .. v) end
+	table.insert(parts, ("stepped hills + mounds + dunes as Parts (M6-HP-1) %d"):format((stepHills(R))))
 	table.sort(parts)
 	check(("kit pieces per recipe, equal to the build's record (%s): %s"):format(#diff == 0 and "no drift" or table.concat(diff, ","), table.concat(parts, ", ")), ok)
 	-- no cube tree or bush left: no box named like a canopy in the dressing, and no M5 recipe boxes (HFB_Sway tag is the M5 sway)

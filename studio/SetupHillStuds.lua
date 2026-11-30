@@ -1,4 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- RETIRED (M6-HP-1, builder-m6hills, 2026-11-30): the hills and mounds are no longer meshes; FillKit F.stepHill / F.stepMound build them from studded Block Parts
+-- (the walls' own legacy stud), so the Hill_Step / Hill_Step_W / Mound_Step templates and their stud textures are unused. Kept for the record; it refuses to run.
+error("RETIRED: SetupHillStuds.lua (M6-HP-1: the hills are studded Block Parts now; see team/verification/m6-hills-parts.md)", 0)
 -- M6-KE (verification/m6-kit-e.md): gives the kit_e hill templates their stud texture, ONCE, after the kit_e import and BEFORE the
 -- builds run. Each template MeshPart in ServerStorage.KitScratch (Hill_Step, Hill_Step_W, Mound_Step) gets one child
 -- SurfaceAppearance "Studs" with the world stud maps from Tokens.stud (the same three group-owned images the `Stud` MaterialVariant

@@ -1845,3 +1845,6 @@ The AmountWell is `1,-6` wide (was `1,-12`) and its label fills it, because outl
 The plots' five invisible fence blockers are no longer built (BuildPlots; 0 in the place, hub keeps its 16). The review line is removed from the place
 (`RemoveReviewLine.lua`: Workspace.ReviewLine, both client scripts and the guard script gone; `HFB_StartAtReviewLine` cleared). `BuildReviewLine.lua` puts it back
 for a later review; its guard still deletes it on a live server. Plots8 no longer assumes the review line exists.
+
+### The manager's picks from the 21-idea brainstorm (2026-11-30)
+Verbatim, with the orchestrator's reading, in `requirements/roadmap/manager-picks-2026-11-30.md`. Zones are not locked ("ok don't block, keep going").

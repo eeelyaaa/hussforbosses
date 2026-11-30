@@ -224,3 +224,11 @@ Workspace attributes: HussForBosses only. Hills: the `Stud` MaterialVariant on t
 the walls' legacy studs: the manager's "wrong stud type" is NOT fixed yet. Next: builder (opus) rebuilds hills and mounds from real stud Parts (StudLook legacy
 studs), within the zone part budget (zone 1 has 80 spare). Jumping a fence in play NOT tried. Unlooked on screen: text changes, Rewards button gap, zone strip,
 pets totals, cash piles. Release art answers: plain boy avatar, Star Golem yes, other defaults.
+
+## 2026-11-30 10:05, the manager picked from 21 ideas; four agents running
+Picks, verbatim: `requirements/roadmap/manager-picks-2026-11-30.md`. Zones not locked. Running: builder opus (hills from stud Parts, `verification/m6-hills-parts.md`),
+game-designer fable (roadmap.md, m7-spec.md, season-pass-brainstorm.md, glove-skins-ideas.md in `requirements/roadmap/`), gui-designer opus (Boss Book draft,
+`requirements/boss-book/`), builder opus (two example bases, `Workspace.BaseExamples`, `verification/m6-base-examples.md`; remove before publishing).
+Then: producer rewrites m7-plan.md from the roadmap (M7 now also carries the red panda weekly special and Zone 7); data-engineer adds the new saved fields in one
+schema step, ideally before release. Release art starts when the hills are in and looked at (plain boy avatar, Star Golem yes).
+Higgsfield: 10.24 credits, all planned for release art; the Book icon and the M7 teaser need more: tell the manager.

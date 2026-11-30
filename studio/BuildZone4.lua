@@ -371,7 +371,7 @@ do
 							local zm = z + 16 + 2
 							if zm + 6 <= g + 190 and not (sd.hasBay and zm - g + 6 > 93 and zm - g - 6 < 137) then
 								nM += 1
-								F.mesh(Tp, ("Mound%d"):format(nM), "Mound_Step", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
+								F.stepMound(Tp, ("Mound%d"):format(nM), sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {}) -- M6-HP-1: two studded tiers on the cap, the top one between two merlons
 							end
 						end
 					end
@@ -425,7 +425,7 @@ do
 				local bx0, bx1 = MX0, MX1
 				if sk == "R" then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 				local cx, cz = (bx0 + bx1) / 2, g + m[1] + m[2] / 2
-				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Step", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
+				F.stepHill(Mo, ("Hill%d%s"):format(mi, sk), cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, { tiers = 3, vis = 32, top = { 0.6, 0.7 }, family = "zone" }) -- M6-HP-1: studded Block tiers; the 29-high wall hides all under ~Y 32
 				if mi == 2 then
 					F.mesh(Mo, ("Hill%d%s_Pine"):format(mi, sk), "Cone_Tier", cx, m[3] - 0.7, cz, 21, 30, 21, 0, Dz.pine, ZN, {}) -- static (behind the wall; the tagged-mover cap)
 				end

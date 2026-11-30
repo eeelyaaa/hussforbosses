@@ -2,8 +2,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- M6-B-SKY (builder, 2026-11-30): the skyline behind the walls to requirements/m6-map-build-spec.md 3.9 (direction A). Workspace.Skyline, one Model, ModelStreamingMode Persistent (what shows over the
 -- walls from afar must never pop in), no collision, no shadow, nothing moves except the flock and the balloon (two Atomic Models tagged for Controllers/Ambient). It REPLACES the M5 Skyline of
 -- BuildSkyline.lua (139 stepped boxes) with 84 parts: round kit meshes in four bands, each lighter and bluer than the one in front (haze does the rest).
---   band 1  right behind the hub walls: 8 Hill_Mound on the M5 footprints + 6 trees; behind each zone: the three spires a zone, one or two kit pieces each (24 parts)
---   band 2  mid hills round the hub: 8 Hill_Mound 90 x 50 x 60 in kit.shared.band2
+--   band 1  right behind the hub walls: 8 stepped hills of 3 studded Block tiers (M6-HP-1) on the M5 footprints + 6 trees; behind each zone: the three spires a zone, one or two kit pieces each (24 parts)
+--   band 2  mid hills round the hub: 8 stepped hills of 2 studded Block tiers (M6-HP-1) 90 x 50 x 60 in kit.shared.band2
 --   band 3  far silhouettes: 6 Mountain_Flat 160 x 90 x 6 in kit.shared.band3 + the volcano tease (Mountain_Flat in band3b with two Blob_B clouds)
 --   the lane's end: the Big Bag as built (13 parts), two band 2 hills and one band 3 silhouette behind it
 --   sky life: a flock of five birds (one Atomic Model, circle) and a balloon (one Atomic Model, bob)
@@ -61,11 +61,13 @@ local function main()
 	local FA = ZC.M5.FALLBACK_AREA
 	local function gateZ(n) return FA.GATE_FIRST + FA.GATE_STEP * (n - 1) end
 
-	-- ---- band 1, behind the hub walls: eight Hill_Mound on the M5 footprints (36 x h x 28), capA / capB alternating; six trees (trunk 6 x 15 x 6 + Blob_A or Blob_B on the hill's top) ----
+	local B1_TIERS, B2_TIERS = 3, 2 -- M6-HP-1: parts a hill (band 1 hub hills; band 2 and the lane's end)
+	-- ---- band 1, behind the hub walls: eight stepped hills (Parts, M6-HP-1; were Hill_Mound, then Hill_Step meshes) on the M5 footprints (36 x h x 28), capA / capB alternating; six trees (trunk 6 x 15 x 6 + Blob_A or Blob_B on the hill's top) ----
 	local nh = 0
 	local function hill(cx, cz, h, alongZ)
 		nh += 1
-		F.mesh(B1, "Hill" .. nh, "Hill_Step", cx, -1, cz, alongZ and 28 or 36, h + 1, alongZ and 36 or 28, 0, (nh % 2 == 1) and "z.capA" or "z.capB", 1, {})
+		-- M6-HP-1: three studded Block tiers in the mesh's box; the hub wall (top 37, merlons 40) hides everything under Y 40 from the hub floor
+		F.stepHill(B1, "Hill" .. nh, cx, -1, cz, alongZ and 28 or 36, h + 1, alongZ and 36 or 28, 0, (nh % 2 == 1) and "z.capA" or "z.capB", 1, { tiers = B1_TIERS, vis = 40, family = "band1" })
 	end
 	local nt = 0
 	local function tree(cx, cz, y0)
@@ -107,11 +109,12 @@ local function main()
 		end
 	end
 
-	-- ---- band 2: eight mid hills Hill_Mound 90 x 50 x 60 in kit.shared.band2, base Y -1 (the side ones turned 90 so the long side faces the hub) ----
+	-- ---- band 2: eight mid stepped hills (Parts, M6-HP-1) 90 x 50 x 60 in kit.shared.band2, base Y -1 (the side ones turned 90 so the long side faces the hub) ----
 	local n2 = 0
 	local function hill2(parent, X, Z, yaw)
 		n2 += 1
-		F.mesh(parent, "Mid" .. n2, "Hill_Step", X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, {})
+		-- M6-HP-1: two studded Block tiers (far, hazy; the loaded-part budget of the zones sets two)
+		F.stepHill(parent, "Mid" .. n2, X, -1, Z, 90, 50, 60, yaw, "kit.shared.band2", 1, { tiers = B2_TIERS, vis = 30, family = (parent == Big) and "laneEnd" or "band2" })
 	end
 	for _, x in ipairs({ 20, 150, 290, 400 }) do hill2(B2, x, -110, 0) end
 	for _, z in ipairs({ 60, 180 }) do hill2(B2, -120, z, 90) end
@@ -182,9 +185,12 @@ local function main()
 	-- ---- checks ----
 	local function cnt(f) local c = 0 for _, d in ipairs(f:GetDescendants()) do if d:IsA("BasePart") then c += 1 end end return c end
 	local total = cnt(Sky)
-	check(("band 1: hub %d (8 hills + 6 x 2 = 20), zones %d (24); band 2 %d (8); band 3 %d (9); lane's end %d (13 + 3 = 16); life %d (7)"):format(cnt(B1), cnt(B1Z), cnt(B2), cnt(B3), cnt(Big), cnt(Life)),
-		cnt(B1) == 20 and cnt(B1Z) == 24 and cnt(B2) == 8 and cnt(B3) == 9 and cnt(Big) == 16 and cnt(Life) == 7)
-	check(("skyline %d parts = 84 (was 139; budget 150)"):format(total), total == 84)
+	-- M6-HP-1: each stepped hill is now B1_TIERS / B2_TIERS Block parts instead of one mesh, so the folder counts grow by that and nothing else
+	local w1, w2, wBig = 8 * B1_TIERS + 12, 8 * B2_TIERS, 13 + 2 * B2_TIERS + 1
+	local wAll = w1 + 24 + w2 + 9 + wBig + 7
+	check(("band 1: hub %d (8 hills x %d tiers + 6 trees x 2 = %d), zones %d (24); band 2 %d (8 x %d = %d); band 3 %d (9); lane's end %d (13 + 2 hills x %d + 1 = %d); life %d (7)"):format(cnt(B1), B1_TIERS, w1, cnt(B1Z), cnt(B2), B2_TIERS, w2, cnt(B3), cnt(Big), B2_TIERS, wBig, cnt(Life)),
+		cnt(B1) == w1 and cnt(B1Z) == 24 and cnt(B2) == w2 and cnt(B3) == 9 and cnt(Big) == wBig and cnt(Life) == 7)
+	check(("skyline %d parts = %d (84 with the hills as meshes; was 139; budget 150)"):format(total, wAll), total == wAll and total <= 150)
 	check("Skyline is one Persistent Model; no part collides, queries, touches or casts a shadow; every part anchored", (function()
 		if Sky.ModelStreamingMode ~= Enum.ModelStreamingMode.Persistent then return false end
 		for _, d in ipairs(Sky:GetDescendants()) do
@@ -198,13 +204,16 @@ local function main()
 	local tags = {}
 	for k, v in pairs(ks.tags) do table.insert(tags, ("%s %d"):format(k, v)) end
 	table.sort(tags)
-	check(("kit meshes %d (the spec lists 70 or fewer) (%s); triangles %d <= 25,000 (spec 4.2 says 9,000, which 18 Hill_Mound alone exceed: TEAM CALL M6-BS-2)"):format(ks.inst, table.concat(byPiece, ", "), ks.tris), ks.inst <= 100 and ks.tris <= 25000, ("tags: %s"):format(table.concat(tags, ", ")))
+	check(("kit meshes %d (the spec lists 70 or fewer) (%s); triangles %d <= 25,000 (spec 4.2 says 9,000; TEAM CALL M6-BS-2; the 18 hills are Parts since M6-HP-1, not counted here)"):format(ks.inst, table.concat(byPiece, ", "), ks.tris), ks.inst <= 100 and ks.tris <= 25000, ("tags: %s"):format(table.concat(tags, ", ")))
 	local nmesh = 0
 	for _ in pairs(ks.byPiece) do nmesh += 1 end
 	check(("distinct mesh ids %d <= 10 (spec says 9; the spec's own list names ten: TEAM CALL M6-BS-2)"):format(nmesh), nmesh <= 10)
 	check(("Big Bag offset %d (Z %d..%d, plinth; the lane's end wall inner face is at Z %g)"):format(zOff, z0, z0 + 40, ZC.M5.LANE_END_Z - 2), true)
 	local a = StudLook.audit(Sky, { skip = function(d) return d.Material == Enum.Material.Neon or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true or (d:IsA("Part") and d.Shape ~= Enum.PartType.Block) end })
-	check(("stud look audit over the skyline (%d parts, %d studded, %d bad; kit meshes and round Parts by design)"):format(a.parts, a.studded, #a.bad), #a.bad == 0)
+	local hsx = F.hillStats
+	check(("stud look audit over the skyline (%d parts, %d studded, %d bad, %d with a cut stud on top; kit meshes and round Parts by design); the %d hill tiers are audited as studded Blocks (M6-HP-1)"):format(a.parts, a.studded, #a.bad, #a.fractional, hsx.parts),
+		#a.bad == 0 and #a.fractional == 0 and a.studded >= hsx.parts and hsx.parts == 8 * B1_TIERS + 10 * B2_TIERS)
+	for _, l in ipairs(hsx.nudges) do log("BuildSky: hill face moved off a shared plane: " .. l) end
 	local zf, nboxes, nskip = WK.zfight(0.1)
 	for i, pr in ipairs(zf) do if i <= 20 then log(("BuildSky: ZFIGHT %s <-> %s (%s)"):format(pr[1]:GetFullName(), pr[2]:GetFullName(), pr[3])) end end
 	check(("ZFIGHT (%d visible boxes scanned, %d rotated skipped): %d pairs"):format(nboxes, nskip, #zf), #zf == 0)

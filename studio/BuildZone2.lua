@@ -314,7 +314,8 @@ do
 	for i, e in ipairs({ { "R", 88 }, { "L", 86 }, { "L", 121 } }) do
 		local c = ctx(e[1], e[2], 0, false)
 		local depth = (e[2] == 121) and 3 or 5 -- the one in front of the arch's wall stays behind the arch (d 0..3)
-		cmesh(c, Ex, "Dune" .. i, "Mound_Step", 0, depth / 2, 0, 14, 2.5, depth, 90, Dz.dune, { dz = 0 }) -- M6-KE: stood the long way (same footprint) so the studs are not squeezed
+		-- M6-HP-1: one studded Block in the mesh's footprint (cmesh's placement with dz 0: X = c.X(d), Z = c.Z(a)), 0.5 into the floor, 2.5 above it
+		F.stepMound(Ex, "Dune" .. i, c.X(depth / 2), 0, c.Z(0), 14, 2.5, depth, 90, Dz.dune, ZN, { single = "dune" })
 	end
 end
 
@@ -389,7 +390,7 @@ do
 							local zm = z + 16 + 2
 							if zm + 6 <= g + 190 and not (sd.hasBay and zm - g + 6 > 93 and zm - g - 6 < 137) then
 								nM += 1
-								F.mesh(Tp, ("Mound%d"):format(nM), "Mound_Step", sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {})
+								F.stepMound(Tp, ("Mound%d"):format(nM), sd.roomF + sd.sg * 0.5, 28.5, zm, 12, 3.5, 6, 90, Dz.mound, ZN, {}) -- M6-HP-1: two studded tiers on the cap, the top one between two merlons
 							end
 						end
 					end
@@ -443,7 +444,7 @@ do
 				local bx0, bx1 = MX0, MX1
 				if sk == "R" then bx0, bx1 = FLIP - MX1, FLIP - MX0 end
 				local cx, cz = (bx0 + bx1) / 2, g + m[1] + m[2] / 2
-				F.mesh(Mo, ("Hill%d%s"):format(mi, sk), "Hill_Step", cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, {})
+				F.stepHill(Mo, ("Hill%d%s"):format(mi, sk), cx, -1, cz, 40, m[3] + 1, m[2], (sk == "L") and 0 or 180, (mi % 2 == 1) and "z.capA" or "z.capB", ZN, { tiers = 3, vis = 32, top = { 0.6, 0.7 }, family = "zone" }) -- M6-HP-1: studded Block tiers; the 29-high wall hides all under ~Y 32
 				if mi == 2 then
 					F.mesh(Mo, ("Hill%d%s_Cactus"):format(mi, sk), "Cactus", cx, m[3] - 0.7, cz, 15, 27, 9, 90, Dz.cactus, ZN, {}) -- static (behind the wall; the tagged-mover cap)
 				end

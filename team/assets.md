@@ -621,9 +621,9 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 ## M6 kit_e (stud-textured hills with UVs, cash piles, 2026-11-30; group-owned, checked by GetProductInfo)
 | Id | What | Used by |
 |---|---|---|
-| 80747186811478 | Hill_Step | Skins/brickbrawl/Dressing.lua:51 |
-| 93449025465359 | Hill_Step_W | Skins/brickbrawl/Dressing.lua:51 |
-| 110676821688203 | Mound_Step | Skins/brickbrawl/Dressing.lua:51 |
+| 80747186811478 | Hill_Step (unused since M6-HP-1: the hills are studded Block Parts) | - |
+| 93449025465359 | Hill_Step_W (unused since M6-HP-1) | - |
+| 110676821688203 | Mound_Step (unused since M6-HP-1) | - |
 | 108300744517076 | CashPile_S | Skins/brickbrawl/Models.lua (cashPile) |
 | 95367516286614 | CashPile_M | Skins/brickbrawl/Models.lua (cashPile) |
 | 121316088414700 | CashPile_B | Skins/brickbrawl/Models.lua (cashPile) |

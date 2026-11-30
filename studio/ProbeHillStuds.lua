@@ -1,4 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- RETIRED (M6-HP-1, builder-m6hills, 2026-11-30): the hills and mounds are no longer meshes; FillKit F.stepHill / F.stepMound build them from studded Block Parts
+-- (the walls' own legacy stud), so the Hill_Step / Hill_Step_W / Mound_Step templates and their stud textures are unused. Kept for the record; it refuses to run.
+error("RETIRED: ProbeHillStuds.lua (M6-HP-1: the hills are studded Block Parts now; see team/verification/m6-hills-parts.md)", 0)
 -- M6-KE probe (verification/m6-kit-e.md): which way of putting the stud texture on the kit_e hills draws evenly sized, tinted studs.
 -- Run it once to BUILD Workspace.HFB_ProbeHillStuds (a platform at Y 400 over the origin, out of everyone's way), look at it with the
 -- camera, then run it again to DELETE it (the folder's presence is the toggle; no attribute is touched). Never save the place with it.
