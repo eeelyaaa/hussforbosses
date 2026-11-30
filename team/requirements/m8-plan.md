@@ -1,6 +1,8 @@
 # M8: "The Boss Book" (ships Saturday 2026-12-19), and M8b: "The Bigger Base" (the expanded base, target Saturday 2027-01-02)
 Bag upgrades and the fusion machine ship the Saturday after (2026-12-26) if they are not ready on 19 December. M8b is its own drop after them.
 
+**Update 1 (regrouped 2026-11-30).** M8 and M8b are build milestones of **Update 1**, with M7, M9 and the Huss Boxing Ring (`roadmap/roadmap.md`, section 1a). The Saturdays above are each milestone's own pacing; Update 1 goes live in parts, each feature when its flag is switched on; the Book is an event, most other M8 features are quiet QOL releases ("not everything needs to be an event"; `roadmap/roadmap.md`, 1b). Everything is built behind its feature flag (`m7-plan.md`, W0-FLAGS): off for players on Live until its release. The save fields M8 adds may exist while the flags are off.
+
 Planned by the producer on 2026-11-30 from `roadmap/roadmap.md` (sections 3 and 4); **updated the same day with the manager's second round of answers**
 (`roadmap/manager-picks-2026-11-30.md`, last section). **None of M8 is specced to build level yet.** Each feature needs its own spec first (section
 "Specs needed first"). Run it with `/build huss-for-bosses until M8` once M7 is done; M8b with `/build huss-for-bosses until M8b`.
@@ -145,3 +147,6 @@ Facts from `pack/base-layout/base-layout.md`: the hub is a walled yard 412 x 234
 - #18 "customize your layout": the manager: "yea like I said in the answer 13 ... as you enter the editor (only shows up when standing inside your own land) it brings camera above the plot and you can see all changes as you scroll through the options... etc." and, in #13, "allow people to purchase changes to their plots. like different holders, bags, designs, etc." A future update after M9.
 - The two-floor example (A): not chosen. Its script, `studio/BuildBaseExamples.lua`, is kept for reference.
 - #20 the season pass: now M10, `m10-plan.md`.
+
+## Added 2026-11-30: the capture reward
+The manager: "also maybe capturing something to your book gives you a small cash reward. so you can claim it from the book you know?" Each newly captured creature carries a small cash reward claimed from inside the Book (the draft's per-page claim). The game-designer sizes it by zone and tier in the Book spec; save v7 holds a per-creature claimed mark; the server pays on the claim, once.

@@ -141,11 +141,14 @@ docs/controls.md                     the action x input table
   fields may exist while the feature is off. A check fails if a flag is on for Live without its milestone's gate passed. **Purpose:** bug
   fixes can be published at any time from the same code line without leaking unfinished features.
 - **Updates and releases.** Update 1 = R0, M7, M8, M8b, M9 and the Huss Boxing Ring; Update 2 = M10 plus what we find along the way
-  (`requirements/roadmap/roadmap.md`, section 1a). M7 to M10 stay the build milestones. How Update 1 reaches players (one release or in
-  parts) is the manager's call (`manager-todo.md`, top).
+  (`requirements/roadmap/roadmap.md`, section 1a). M7 to M10 stay the build milestones. **Update 1 goes live in parts** (the manager,
+  2026-11-30): each feature is switched on for players when it has passed its gate. Not everything is an event: only pieces that suit one
+  (the Giant + Boss Hours, Zone 7, the Boss Book, the ring, the boss rush, a season) get an Event card and a Saturday; the rest ship quiet,
+  at any point, with at most a line in the update note. The proposal per piece is the "How it is released" column in the roadmap.
 - **Bug-fix builds (the manager, 2026-11-30: "any bug fixes we are okay to publish/deploy at any point").** A bug fix may be published at
-  any time. Who presses publish: the standing rule stands (publishing is the manager's) until the manager says otherwise; the question is
-  at the top of `manager-todo.md`. A bug-fix build must pass before it is offered: the regression gate's play and edit lists, the save
+  any time. **Publishing is the manager's, always** ("I'll handle publishing, you can save"). The main session saves the place to Roblox,
+  prepares the build (checks passed, flags right, committed locally) and tells the manager it is ready. This holds for every release, quiet
+  or event. A bug-fix build must pass before it is offered: the regression gate's play and edit lists, the save
   checks (v6 and later load, no old code over a newer save), every flag off on Live (the flag check), the place saved, and a local commit.
   Details: `release-readiness.md`, "Bug-fix builds".
 - Every action works on keyboard and mouse, gamepad and touch (`docs/controls.md`). Mobile first.

@@ -585,6 +585,8 @@ devices after they publish privately.
 
 ### M7, M8, M8b, M9 and M10: the updates after release (added by the manager, 2026-11-30)
 
+**Grouping (the manager, 2026-11-30):** **Update 1** = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (spec: `team/requirements/roadmap/boxing-ring-spec.md`, being written); **Update 2** = M10 plus what we find along the way. M7 to M10 stay the build milestones. Update 1 goes live in parts, each feature behind a flag (`m7-plan.md`, W0-FLAGS) switched on when it passes its gate; only some parts are events (`roadmap/roadmap.md`, 1b). The manager publishes; bug fixes may go out at any time (`team/release-readiness.md`, section 5).
+
 Not part of the pack approved on 2026-11-25. The manager added them on 2026-11-30: "add it as a milestone I can run in another chat with build command",
 and picked from a list of 21 ideas (`team/requirements/roadmap/manager-picks-2026-11-30.md`). The roadmap is `team/requirements/roadmap/roadmap.md`.
 The approval's limits are unchanged (no publishing, no Robux, no pushing; Event cards, new passes and products, and any price need the manager's yes).

@@ -1,5 +1,7 @@
 # M9: "Champions" (two Saturdays in January: 2027-01-09 and 2027-01-16)
 
+**Update 1 (regrouped 2026-11-30).** M9 is the last build milestone of **Update 1** (with M7, M8, M8b and the Huss Boxing Ring; `roadmap/roadmap.md`, section 1a). The Saturdays are its own pacing; Update 1 goes live in parts: the boss rush is an event; quests, gloves, likes and the group glove are quiet releases (`roadmap/roadmap.md`, 1b). Built behind its feature flags (`m7-plan.md`, W0-FLAGS). The group-join glove stays OFF on Live until M9's glove is released (already this plan's rule).
+
 Planned by the producer on 2026-11-30 from `roadmap/roadmap.md` (sections 3 and 4); **updated the same day with the manager's second round of answers**. **None of M9 is specced to build level yet.** Run it with
 `/build huss-for-bosses until M9` once M8 is done (M8b may ship before or after M9's first drop; M9's first drop does not wait for it). The designer sized it at 10 to 12 days and 9 roles.
 

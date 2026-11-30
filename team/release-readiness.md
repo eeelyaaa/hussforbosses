@@ -2,6 +2,8 @@
 
 Producer, 2026-11-30, from the records. For the orchestrator to relay. Updated the same day after the manager's third round of answers: the release order is now a question the team does **not** decide (options in section 3).
 
+**Update, same day (the manager's newest words; `requirements/roadmap/manager-picks-2026-11-30.md`):** M7 to M9 are **Update 1** and M10 is **Update 2**; Update 1 goes **live in parts**, each feature switched on when it passes its gate, not all of them as events; bug fixes can be published at any point; the manager always publishes and the main session saves the place and prepares the build (section 5). Section 3's two options are about M6 and M7 timing and stand as the record.
+
 The manager asked: "do I need to finish m7 m8 and m9 before release the project?"
 
 ## 1. The team's position
@@ -47,7 +49,7 @@ M7 (a wish, see section 3), M8 (Book, Stars, perks, bag upgrades, fusion), M8b (
 ## 5. Bug-fix builds: publish at any point (the manager, 2026-11-30)
 The manager: "any bug fixes we are okay to publish/deploy at any point. we just won't wire in things for players unless we are in dev mode in studio to test it out." So the code line carries unfinished features behind flags (`Shared/Config/Features.lua`, `requirements/m7-plan.md` task W0-FLAGS), off for players on Live, and a fix can go out whenever it is ready. Before M7's flag module exists, there is nothing unfinished to leak: M6 is the code line.
 
-**Who publishes.** Publishing is the manager's under the team's standing rule. **OPEN QUESTION for the manager (in `manager-todo.md`): "Should the main session publish bug-fix builds itself, or prepare them for you to publish?"** Until the manager answers, the team prepares the build and the manager presses publish.
+**Who publishes: the manager, always (answered 2026-11-30: "just prepare for me to publish. I'll handle publishing, you can save.").** The main session saves the place to Roblox, prepares the build (the table below) and tells the manager it is ready. This is a rule for every release, quiet or event, not a question. Releases need not be events: "we can release any point"; a quiet release is a flag switched on in a prepared build, with at most a line in the update note.
 
 **What a bug-fix build must pass before it is offered**
 | # | Check | Evidence |

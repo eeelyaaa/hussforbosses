@@ -3,6 +3,11 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## Answered 2026-11-30, release: nothing to decide
+- Update 1 (M7 to M9 and the Huss Boxing Ring) goes live **in parts**; not everything is an event. The "How it is released" column in `requirements/roadmap/roadmap.md` is the team's proposal: change any row by saying so.
+- **You publish; the team saves the place and prepares the build** and tells you when it is ready (flags right, checks passed, committed locally). Bug fixes can go out at any time the same way.
+- Still yours: the Event cards (only for the event parts), Roblox's own steps, and the ads note below.
+
 ## Roadmap questions 1-6 (producer, 2026-11-30): nothing waits on them, the build uses each default
 The plans are `requirements/m7-plan.md`, `m8-plan.md`, `m9-plan.md`. Reply with the number and your answer only where you want something other than the default.
 1. **Zone 7's theme.** Three options (`roadmap/m7-spec.md` 3.1): A Dino Studs (a lost valley behind the wall), B Candy Tiles, C Neon Grid. Default: **A**.

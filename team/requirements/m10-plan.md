@@ -1,5 +1,7 @@
 # M10: "Season 1" (the season pass, shape B: the Stamp Card with a gold row and a season creature)
 
+**Update 2 (regrouped 2026-11-30; the manager: "m10 should be second update along with anything else we find along the way").** M10 is the first build milestone of **Update 2**. Update 2 also carries a running list of what we find along the way, started in `roadmap/roadmap.md`, section 1a. M10 needs Update 1 (M9's Locker and gloves) built first and four weeks of real numbers (see below), so its date moves with Update 1. Built behind the `SEASON` flag (`m7-plan.md`, W0-FLAGS).
+
 Planned by the producer on 2026-11-30 from `roadmap/season-pass-brainstorm.md` and the manager's second and third rounds of answers (`roadmap/manager-picks-2026-11-30.md`). **Not specced to build level.** Target: spec in the week of 18 January 2027, ships **Saturday 2027-02-06** (four weeks after M9's first drop, so real numbers exist). Run it with `/build huss-for-bosses until M10` once M9 is done.
 
 ## The manager's words (verbatim, 2026-11-30)

@@ -82,6 +82,7 @@ Quality passes per feature: 1 Function, 2 Friction, 3 Feel, 4 Look, 5 manager's 
 ### W0, ready to hand out now (R0 first; the rest in one message beside it where files do not overlap)
 | Id | Task | Role | Model | Files | Done when |
 |---|---|---|---|---|---|
+| W0-FLAGS | **First W0 task (new, 2026-11-30):** the feature-flag module. Spec `requirements/m7-flags.md` (tech-lead), build (scripter), read of the server enforcement (qa-exploit-reviewer). Every feature of M7 and later behind a named flag, off on Live, on in Studio; a hook; refusing remotes; nothing visible; a check that fails if a flag is on for Live without its gate. Full text: `requirements/m7-plan.md` | tech-lead, scripter, qa-exploit-reviewer | opus | `Shared/Config/Features.lua`, `studio/checks/Features.lua`, `test-hooks.md` | The task's "Done when" in `m7-plan.md` |
 | R0-1 | DONE 2026-11-30 (data-m7v6): save v6 built and checked on stand-in stores: `specials`, `events`, `offers`, `powerBest`, `book.captured` (the manager's "captured" rule) + `book.beaten`, `stats`; SaveV6 49/0, Saving a-e, SaveFix 32/0, ContractM6 42/0, Rebirth, Rewards, Offline pass (only `HFB_Photo` leftovers fail). Not saved, not committed. Published-only rows UNVERIFIED. Evidence `verification/m7-r0-save-v6.md` | data-engineer | opus | `Data/Schema.lua`, `Data/*`, `Config.Rebirth.KEPT`, `Shared/Ids.lua`, a check in `studio/checks/` | A v5 record and a v5 record holding Champ Roo load as v6; keys in `Schema.PROTECTED` and `CLAIMS`; before/after check rows pass; evidence `verification/m7-r0-save-v6.md` |
 | R0-2 | The contract: new Config keys (Events, Meter, Calendar, Offers), confirm no new remote, name the red panda's id, id parser case for second creatures | tech-lead | opus | `requirements/m7-contract.md`, `Shared/Config/*` stubs (after R0-1 lands the ids) | Contract written; every later brief quotes it |
 | W0-GD | Final numbers and edge cases; a paper re-run of Titan Hours, the meter and the giant's income | game-designer | opus | `requirements/m7-numbers.md` | Every number in the spec is confirmed or corrected; edge-case list matches spec 1.5 |
@@ -102,6 +103,9 @@ W3 Fri 4 Dec: looks, part one's gate (14 items), handoff, save, commit. Part two
 - DEFERRED (defaults, decision 24): cross-server Titan Hour and callouts.
 - Moved: M5 PERF-2 was done in M6 (PERF-H, PERF-F).
 - M6-BX example bases (builder, 2026-11-30): BUILT in the open place, edit rows 0 FAIL, UNVERIFIED on screen (camera lines in `verification/m6-base-examples.md`); not saved; remove with `studio/RemoveBaseExamples.lua` before publishing.
+
+## Update 1 and Update 2 (the manager, 2026-11-30)
+Update 1 = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (slot: spec `requirements/roadmap/boxing-ring-spec.md` by the game-designer; not designed by the producer; size unknown). Update 2 = M10 plus the running list in `roadmap/roadmap.md` 1a. Update 1 goes live in parts behind flags; events vs quiet releases per the roadmap's proposal column. The manager publishes; the main session saves and prepares the build. Bug fixes: any time (`release-readiness.md` section 5).
 
 ## M8 to M10 (planned 2026-11-30; updated with the manager's second and third rounds; not on the board until run)
 | Plan | Contents now | Where |

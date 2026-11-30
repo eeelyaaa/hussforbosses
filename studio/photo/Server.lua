@@ -147,9 +147,7 @@ local function applyPlain(char: Model)
 		-- read back what the humanoid has, for the check row
 		local okA, a = pcall(function() return hum:GetAppliedDescription() end)
 		if okA and a then
-			local hair = a:GetAccessories(false)
-			local hairId = 0
-			for _, ac in ipairs(hair) do if ac.AccessoryType == Enum.AccessoryType.Hair then hairId = ac.AssetId end end
+			local hairId = tonumber((tostring(a.HairAccessory):match("%d+"))) or 0
 			p:SetAttribute("HFB_PhotoAvatar", ("hair=%d,shirt=%d,pants=%d,head=%s,torso=%s,larm=%s,lleg=%s"):format(hairId, a.Shirt, a.Pants, a.HeadColor:ToHex(), a.TorsoColor:ToHex(), a.LeftArmColor:ToHex(), a.LeftLegColor:ToHex()))
 			a:Destroy()
 		end

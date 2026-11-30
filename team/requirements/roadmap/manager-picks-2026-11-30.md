@@ -104,3 +104,14 @@ Verbatim: "m7-9 should be included in the first update.
 m10 should be second update along with anything else we find along the way.
 
 also any bug fixes we are okay to publish/deploy at any point. we just won't wire in things for players unless we are in dev mode in studio to test it out."
+
+## The manager's answers on release (2026-11-30, relayed by the orchestrator)
+
+Verbatim: "okay. and not everything needs to be an event I guess. so we can release any point right? just prepare for me to publish. I'll handle publishing, you can save. yea I guess we can release it in parts. like a lot of the m8 features I don't think need an event. we can just release those as small QOL improvements."
+
+What this settles (the producer's reading): Update 1 goes live **in parts**, each feature switched on for players when it has passed its gate. Not every part is an event: only pieces that suit one get an Event card and a Saturday; many ship as quiet quality-of-life releases at any point. The manager always publishes; the main session saves the place and prepares the build.
+
+## The manager on the Book's capture reward (2026-11-30)
+Verbatim: "also maybe capturing something to your book gives you a small cash reward. so you can claim it from the book you know?"
+Reading: each newly captured creature has a small cash reward that the player claims from inside the Book (the draft already has a per-page claim with a little
+cash: this confirms it and ties it to the capture). M8: the game-designer sizes it per zone and tier; the save needs a per-creature "claimed" mark (v7).

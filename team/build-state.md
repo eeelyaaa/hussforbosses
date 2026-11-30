@@ -14,6 +14,7 @@ defaults", "the general layout of the map is good, just the decorations ... supe
 | M0-M4 | done | `verification/m0-setup.md` ... `m4-gate-run.md` | 96bbb68 .. 8eaeaa3 |
 | M5 | done, played by the manager | `verification/m5-gate-run.md` (28/2/2), `review-m5.md` | 6b0e748, 1d70f36 |
 | M6 | built; G1, G2, PERF-F, security review done; formal gate G3 and the four quality reviews NOT run; handoff `handoff-m6.md` | `verification/m6-*.md`, `audits/m6-security.md` | 9e634bc .. 9adff57 and later |
+| (grouping) | **Update 1** = R0, M7 (both parts), M8, M8b, M9, the Huss Boxing Ring (spec by the game-designer, in progress); **Update 2** = M10 + a running list. Update 1 goes live in parts behind flags | `requirements/roadmap/roadmap.md` 1a, 1b | - |
 | M7 part one | planned: "The Giant + Boss Hours" (ongoing event), R0 save v6 first; ships Sat 2026-12-05 14:00 UTC | `requirements/m7-plan.md` (waves, part one gate 1-14) | - |
 | M7 part two | planned: "The wall cracks" (Zone 7, ten creatures, the red panda); target Wed 2026-12-09, latest Sat 12-12; starts after part one's gate | `requirements/m7-plan.md` (part two gate 1-9) | - |
 | M8 | planned, not specced to build: "The Boss Book"; Sat 2026-12-19 (bag upgrades and fusion 12-26) | `requirements/m8-plan.md` | - |
@@ -259,3 +260,10 @@ OPEN with the manager: the release order (publish M6 now with M7 as the first up
 Next action unchanged: finish R0 (save v6), then M7 W0.
 
 ## 2026-11-30, photo helper installed (scripter): `studio/BuildPhotoMode.lua` is INSTALLED for the release-art captures (`verification/m6-photo-mode.md`); run `studio/RemovePhotoMode.lua` before publishing.
+
+## 2026-11-30, the roadmap is regrouped into two updates (producer)
+The manager: M7 to M9 are Update 1 (with the Huss Boxing Ring), M10 is Update 2 "along with anything else we find along the way"; Update 1 goes live in parts; not everything is an event; bug fixes can be published at any time; the manager publishes, the main session saves. Written: `roadmap/roadmap.md` (Update column, "How it is released" column as the team's proposal, sections 1a and 1b), the plan headers, `team/CLAUDE.md` (flag rule, bug-fix rule, publishing rule), `release-readiness.md` section 5.
+Update 1 size: 78.75 role-days without the ring (M7 19.75, M8 23.5, M8b 9, M9 26.5); earliest all of it built and gated: Sat 2027-01-16 plus the ring (unsized; slot in `m7-plan.md`). Parts go live from the first Saturday each is ready.
+**New first task of W0: W0-FLAGS** (`m7-plan.md`): the feature-flag module `Shared/Config/Features.lua`, off for Live, on in Studio, with a check. No feature code of M7 or later starts before it.
+Next action unchanged: finish R0 (save v6), then W0-FLAGS beside R0-2, then M7 W0.
+
