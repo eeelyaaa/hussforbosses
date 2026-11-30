@@ -80,7 +80,8 @@ end
 
 -- M6-CR-S2: a creature's own copy of a set (or a signature table) with every move pad-safe. Functions and non-move fields are carried over.
 local SAFE_SKIP = { carryRock = true }
-function Moves.safeSet(set, geo)
+-- M6-CR-S3: `under` (optional) = the guard the fight overlays play on; default the set's own guard (its copy): Lib.padSafeSet makes them safe on top of it.
+function Moves.safeSet(set, geo, under)
 	local out, copies = {}, {}
 	for name, mv in pairs(set) do
 		if type(mv) == "table" and mv.keys then
@@ -94,7 +95,7 @@ function Moves.safeSet(set, geo)
 			out[name] = mv
 		end
 	end
-	return Lib.padSafeSet(out, geo, SAFE_SKIP)
+	return Lib.padSafeSet(out, geo, SAFE_SKIP, out.guard or under)
 end
 
 -- The group that lands the blow of an attack move (the move's `strike` field; default FistR). BossFx finds the Part by name.
@@ -104,7 +105,7 @@ function Moves.strikeOf(bodyType: number, creatureId: string?, name: string): st
 end
 
 local safeSigs = {}
-function Moves.sig(creatureId: string)
+function Moves.sig(creatureId: string, bodyType: number?)
 	local folder = script:FindFirstChild("sig")
 	local m = folder and creatureId and folder:FindFirstChild(creatureId)
 	local s = m and require(m) or nil
@@ -113,7 +114,13 @@ function Moves.sig(creatureId: string)
 	if geo and geo.boxes then
 		local safe = safeSigs[s]
 		if not safe then
-			safe = Moves.safeSet(s, geo)
+			-- M6-CR-S3: a signature without its own guard plays its fight moves on the set's guard (known only with the body type: a call without it, a schema
+			-- check, gets an uncached copy made safe on its own guard or none)
+			if not s.guard and not bodyType then
+				return Moves.safeSet(s, geo)
+			end
+			local setGuard = (not s.guard) and Moves.get(bodyType, creatureId)
+			safe = Moves.safeSet(s, geo, setGuard and setGuard.guard or nil)
 			safeSigs[s] = safe
 		end
 		return safe
@@ -226,17 +233,45 @@ local function deriveUnwind(mv)
 	return { length = Moves.UNWIND_S, keys = { Lib.K(0, "Quad", from), Lib.K(Moves.UNWIND_S, "Quad", to) } }
 end
 
+local onSigGuard = {} -- creatureId -> name -> a set move made safe on the signature's own guard
 local DERIVE = { windup = { "attack", deriveWindup }, strike = { "attack", deriveStrike }, unwind = { "attack", deriveUnwind },
 	strikeLast = { "lastHeart", deriveStrike } }
 Moves.DERIVED = { "windup", "strike", "strikeLast", "unwind" }
 
+local prebuilt = {}
 function Moves.resolve(bodyType: number, creatureId: string?, name: string)
-	local sig = creatureId and Moves.sig(creatureId)
+	-- M6-CR-S3: the first move asked of a creature (its spawn: a base loop) also builds its derived fight moves, so a fight's FIRST wind-up never pays for building
+	-- them (the corner rule on the guard: 20-40 ms; Void Mantis's first 0.6 s wind-up ended 0.085 s late in play, FightBackFx 2026-11-30)
+	local pk = creatureId and (tostring(bodyType) .. ":" .. creatureId)
+	if pk and not prebuilt[pk] and Geo.creatures[creatureId] and Geo.creatures[creatureId].boxes then
+		prebuilt[pk] = true
+		for _, d in ipairs(Moves.DERIVED) do
+			Moves.resolve(bodyType, creatureId, d)
+		end
+	end
+	local sig = creatureId and Moves.sig(creatureId, bodyType)
 	if sig and sig[name] then
 		return sig[name]
 	end
 	local set = Moves.get(bodyType, creatureId)
 	if set and set[name] then
+		-- M6-CR-S3: a set's fight overlay on a creature whose signature brings its OWN guard (the hound's wag, the boar's snort, the mantis's tilt) is made safe on
+		-- that guard, a copy per creature (the set's copy was made safe on the set's guard)
+		local geo = sig and sig.guard and Lib.FIGHT_OVERLAYS[name] and Geo.creatures[creatureId]
+		if geo and geo.boxes and not set[name].suppressBase then
+			local per = onSigGuard[creatureId]
+			if not per then
+				per = {}
+				onSigGuard[creatureId] = per
+			end
+			local c = per[name]
+			if not c then
+				c = Lib.copyMove(set[name])
+				Lib.padSafe(c, geo, 0, sig.guard)
+				per[name] = c
+			end
+			return c
+		end
 		return set[name]
 	end
 	local d = DERIVE[name]
@@ -256,13 +291,29 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 			-- M6-CR-S2: the derived wind-up's shake rolls the Body 3 degrees: the corner rule applies to it too
 			local geo = creatureId and Geo.creatures[creatureId]
 			if geo and geo.boxes then
-				Lib.padSafe(mv, geo, 0)
+				-- M6-CR-S3: on top of the guard it plays on (the wind-up is held on it)
+				local under = Moves.resolve(bodyType, creatureId, "guard")
+				Lib.padSafe(mv, geo, 0, under)
 			end
 			per[name] = mv
 		end
 		return mv
 	end
 	return nil
+end
+
+-- M6-CR-S3: build a creature's moves ahead of need, ONE MOVE PER FRAME (task.wait between): the first build of a creature with measured boxes runs the corner rule
+-- on every move, on its guard (115-290 ms in Studio for batch B and C), which as one call is a hitch on a phone. A client can call this when a creature id first
+-- appears (a roam leg, a placed boss) so the fight and the walk find the moves built. Yields; call it in task.spawn.
+function Moves.warm(bodyType: number, creatureId: string)
+	for _, n in ipairs(Moves.NAMES) do
+		Moves.resolve(bodyType, creatureId, n)
+		task.wait()
+	end
+	for _, n in ipairs(Moves.DERIVED) do
+		Moves.resolve(bodyType, creatureId, n)
+		task.wait()
+	end
 end
 
 -- Quad eases out, QuadIn eases in (a landing), Sine eases in and out, Back overshoots, Linear is for sampled curves.

@@ -40,6 +40,17 @@ return {
 			main = tierFx[6].main, accent = tierFx[6].accent, puff = { C.zone4.ground, C.zone4.ground2 }, puffN = 8, -- the owl's gust of snow
 			aurora = { Color3.fromHex("#2EE88A"), Color3.fromHex("#FF4FC8"), C.zone4.accent }, -- green, pink, violet (#B58CFF, the zone accent)
 		},
+		-- M6-CR-S3 (m6-creatures-c.md): batch C's effect colours, the sheet's hexes. `fuse` = Cinder Newt's ember row { lit, dim } (BossFx steps its five untextured
+		-- pieces, Config.BossFx.FUSE_RUN); `snort` / `smoke` = a loop puff from the head (the boar's snort from the snout, the gorilla's crest smoke: Config.BossFx.LOOP_PUFF);
+		-- `erupt` = the gorilla's crater eruption (Config.BossFx.ERUPT). `puff` as batch B's (the signature's impact).
+		z5_t1 = { puff = { Color3.fromHex("#FFC21A"), Color3.fromHex("#FF8A1F") }, puffN = 6, fuse = { Color3.fromHex("#FFC21A"), Color3.fromHex("#8A2E1A") } },
+		z5_t3 = { snort = { Color3.fromHex("#8C7B80"), Color3.fromHex("#B8AEB2") }, snortN = 3 },
+		z5_t4 = {
+			puff = { Color3.fromHex("#FF8A1F"), Color3.fromHex("#8C7B80") }, puffN = 10, -- the slam: 6 lava and 4 ash cubes on the pad
+			smoke = { Color3.fromHex("#8C7B80"), Color3.fromHex("#9C8C91") }, smokeN = 1, -- one ash cube from the crater every 2 s
+			erupt = { Color3.fromHex("#FFC21A"), Color3.fromHex("#FF8A1F") }, eruptN = 4, -- the crater erupts: 4 ember cubes up
+		},
+		z6_t3 = { puff = { Color3.fromHex("#FFE36E"), Color3.fromHex("#F3F5FA") }, puffN = 4 }, -- the pounce's star cubes
 	},
 	-- M4-F10-3 the Titan: gold-white (own colours, not a tier colour); tint is what the model's parts move toward
 	titan = { main = C.arrowYellow, accent = C.white, tint = C.arrowYellow },

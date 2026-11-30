@@ -49,6 +49,13 @@ do
 		local okE, E = pcall(function() return require(ReplicatedStorage.Skins.brickbrawl.Effects) end)
 		if okE and type(E) == "table" and E.creatureFx then
 			for id, row in pairs(E.creatureFx) do if row.aurora then skinAurora[id] = row.aurora end end
+			-- M6-CR-S3: Cinder Newt's fuse pieces (untextured like the owl's bands) start dim: every numbered piece takes the row's `fuse` dim colour
+			for id, row in pairs(E.creatureFx) do
+				if row.fuse and not row.aurora then
+					local dim = row.fuse[#row.fuse]
+					skinAurora[id] = setmetatable({}, { __index = function() return dim end })
+				end
+			end
 		end
 	else
 		say("SetupBosses: INFO Skins/brickbrawl/Models not loadable (sync src/ first); using the importer's textures")
@@ -232,7 +239,8 @@ local function setup(B)
 					("%.2f, %.2f, %.2f"):format(rel.X, rel.Y, rel.Z))
 				c.PivotOffset = CFrame.identity
 				c.Anchored = false; c.CanCollide = false; c.CanTouch = false; c.CanQuery = false; c.Massless = true; c.CastShadow = false
-				local band = tonumber(pieceName:match("_Neon(%d)$"))
+				-- M6-CR-S3: a numbered piece is untextured only on a row with band colours (the owl's aurora, the newt's fuse)
+				local band = skinAurora[ID] and tonumber(pieceName:match("_Neon(%d)$")) or nil
 				if c:IsA("MeshPart") then
 					if band then
 						-- M6-CR-S2: an aurora band is UNTEXTURED (BossFx steps its Color); it starts in its band's colour (the skin's Effects.creatureFx.<id>.aurora)

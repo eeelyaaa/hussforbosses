@@ -35,8 +35,12 @@ local Stub = require(RS.Skins.stub.Models).creatures
 
 local BATCH = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6", "sp_champ",
 	-- M6-CR-S2: batch B (zones 3 and 4)
-	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
-local BATCH_B = { "z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6",
+	-- M6-CR-S3: batch C (zones 5 and 6)
+	"z5_t1", "z5_t2", "z5_t3", "z5_t4", "z5_t6", "z6_t1", "z6_t2", "z6_t3", "z6_t4", "z6_t5" }
+local BATCH_B = { "z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6",
+	-- M6-CR-S3: batch C gets the same corner rule rows (E6, E7)
+	"z5_t1", "z5_t2", "z5_t3", "z5_t4", "z5_t6", "z6_t1", "z6_t2", "z6_t3", "z6_t4", "z6_t5" }
 local SHEET = { -- body type, height (studs), groups, neon groups (the sheet / the import)
 	z1_t2 = { 1, 5.3, "Body,FistL,FistR,Head,LegL,LegR,Sig" },
 	z1_t3 = { 6, 6.8, "Body,FistL,FistR,Head,WingL,WingR" },
@@ -60,6 +64,17 @@ local SHEET = { -- body type, height (studs), groups, neon groups (the sheet / t
 	z4_t3 = { 3, 6.8, "Body,FistL,FistR,Head,TailA,TailB" },
 	z4_t5 = { 1, 10.9, "Body,FistL,FistR,Head,LegL,LegR,Sig", "Sig" },
 	z4_t6 = { 6, 14, "Body,FistL,FistR,Head,WingL,WingR", "WingL_Neon1,WingL_Neon2,WingL_Neon3,WingR_Neon1,WingR_Neon2,WingR_Neon3" },
+	-- M6-CR-S3: batch C (m6-creatures-c.md, verification/m6-model-import.md "Batch C")
+	z5_t1 = { 3, 4, "Body,FistL,FistR,Head,TailA,TailB", "Body_Neon1,Body_Neon2,Body_Neon3,TailB_Neon1,TailB_Neon2" },
+	z5_t2 = { 6, 5.3, "Body,FistL,FistR,Head,Sig,WingL,WingR", "Body" },
+	z5_t3 = { 4, 6.8, "Body,FistL,FistR,Head,LegL,LegR,Sig", "Body" },
+	z5_t4 = { 1, 8.3, "Body,FistL,FistR,Head", "Body,FistL,FistR,Head" },
+	z5_t6 = { 5, 14, "Body,FistL,FistR,Head,Upper", "Body,FistL,FistR,Head" },
+	z6_t1 = { 2, 4, "Body,FistL,FistR,Head,Sig", "Sig" },
+	z6_t2 = { 7, 5.3, "Body,FistL,FistR,Head,Legs,Sig", "Head" },
+	z6_t3 = { 3, 6.8, "Body,FistL,FistR,Head,TailA,TailB", "Body,TailA,TailB" },
+	z6_t4 = { 5, 8.3, "Body,FistL,FistR,Head,Upper", "Upper" },
+	z6_t5 = { 1, 10.9, "Body,FistL,FistR,Head,LegL,LegR,Sig", "Body,Head" },
 }
 local function keysOf(t)
 	local o = {}
@@ -261,6 +276,7 @@ local FOOT_LEGS = {
 	z1_t2 = { "LegL", "LegR" }, z1_t5 = { "LegL", "LegR" }, z1_t6 = { "LegL", "LegR" }, z2_t4 = { "LegL", "LegR" },
 	z1_t4 = { "FistL", "FistR", "LegL", "LegR" }, z2_t6 = { "FistL", "FistR", "LegL", "LegR" },
 	z4_t5 = { "LegL", "LegR" }, -- M6-CR-S2: Glacier Mammoth
+	z5_t3 = { "FistL", "FistR", "LegL", "LegR" }, z6_t5 = { "LegL", "LegR" }, -- M6-CR-S3: Coal Boar (the ram's rig), Void Mantis
 }
 -- M6-MO-FIX-1 (G1 FAIL 3: E1/E2 measured the foot CENTRE and passed while every legged walker put a toe or heel 0.3 to 0.8 studs into the pad in play).
 -- Now E poses the REAL imported template (Boss_<id>, the first in Workspace.Zones) the way BossMoves does (Body = pivot x T(p) x R(r); each group =
@@ -391,8 +407,8 @@ try("E", function()
 		end
 		return lo / rg.H, loG
 	end
-	local FLOAT = { z3_t4 = true, z3_t6 = true }
-	local FLY = { z3_t2 = true, z4_t6 = true }
+	local FLOAT = { z3_t4 = true, z3_t6 = true, z6_t2 = true }
+	local FLY = { z3_t2 = true, z4_t6 = true, z5_t2 = true }
 	for _, id in ipairs(BATCH_B) do
 		local m = templateOf(id)
 		if not m then
@@ -430,7 +446,7 @@ try("E", function()
 		end
 	end
 	-- the snake, the gecko and the beetle: the body never goes below the pad in the walk
-	for _, id in ipairs({ "z2_t5", "z2_t3", "z2_t1" }) do
+	for _, id in ipairs({ "z2_t5", "z2_t3", "z2_t1", "z5_t6", "z6_t4" }) do
 		local mv = Moves.resolve(Brick[id].bodyType, id, "walk")
 		local lo = 1e9
 		for _, k in ipairs(mv.keys) do
@@ -485,7 +501,12 @@ try("G", function()
 	for id, row in pairs(Brick) do
 		if row.standIn == false then real += 1 end
 	end
-	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1, batch B 10 = 28): the review line builds one slot per row", real == 28, real)
+	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1, batch B 10, batch C 10 = 38): the review line builds one slot per row", real == 38, real)
+	local stand = 0
+	for id, row in pairs(Brick) do
+		if id:match("^z%d+_t[1-6]$") and row.standIn ~= false then stand += 1 end
+	end
+	C("G2 after batch C no zone row needs a stand-in (" .. stand .. " remain)", stand == 0, stand)
 end)
 
 print(("MovesM6: SUMMARY %d PASS, %d FAIL"):format(passed, failed))

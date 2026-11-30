@@ -26,7 +26,9 @@ local function info(l) say("INFO " .. l) end
 
 local IDS = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6",
 	-- M6-CR-S2: batch B (the crab walks sideways: its Body turns 90, the model pivot still follows the leg)
-	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6",
+	-- M6-CR-S3: batch C
+	"z5_t1", "z5_t2", "z5_t3", "z5_t4", "z5_t6", "z6_t1", "z6_t2", "z6_t3", "z6_t4", "z6_t5" }
 -- M6-CR-S2: the installer may cut the list to one batch (it rewrites this line): "A", "B" or "all"
 local ONLY = "all"
 if ONLY == "A" then
@@ -37,9 +39,15 @@ elseif ONLY == "B1" then -- halves: one MCP play call times out near 100 s
 	IDS = table.move(IDS, 11, 15, 1, {})
 elseif ONLY == "B2" then
 	IDS = table.move(IDS, 16, 20, 1, {})
+elseif ONLY == "C" then -- M6-CR-S3
+	IDS = table.move(IDS, 21, 30, 1, {})
+elseif ONLY == "C1" then
+	IDS = table.move(IDS, 21, 25, 1, {})
+elseif ONLY == "C2" then
+	IDS = table.move(IDS, 26, 30, 1, {})
 end
-local FLYER = { z1_t3 = true, z3_t2 = true, z4_t6 = true }
-local FLOATER = { z3_t4 = true, z3_t6 = true } -- M6-CR-S2: 0.06 to 0.10 H (box corners; 0.05 to 0.12 H allowed in play)
+local FLYER = { z1_t3 = true, z3_t2 = true, z4_t6 = true, z5_t2 = true }
+local FLOATER = { z3_t4 = true, z3_t6 = true, z6_t2 = true } -- M6-CR-S2: 0.06 to 0.10 H (box corners; 0.05 to 0.12 H allowed in play)
 local WINDOW, SPEED, LEN = 6, 6, 36
 
 local function main()

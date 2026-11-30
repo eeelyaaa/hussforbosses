@@ -98,6 +98,8 @@ function F.build(geo)
 	local gBob = (geo and geo.guardBob) or 0.02
 	local idleStep = (geo and geo.flapStep) and math.max(geo.flapStep, 0.12) or 0.12
 	local trail = geo and geo.Sig and geo.trail
+	-- M6-CR-S3: geo.flapAmp, the base loops' wing beat (Ash Bat's long wings: 20, so a down-beat never takes a wing tip below its feet and the hover stays level)
+	local flapA = (geo and geo.flapAmp) or FLAP
 	-- M6-CR-S2: a flyer with measured boxes hovers by its lowest CORNER (Lib.settle: the walk's 8 degree pitch dropped the owl's front to 0.064 H); the others
 	-- by the Body (Bumble Brute, as before)
 	local function hover(mv)
@@ -119,7 +121,7 @@ function F.build(geo)
 			K(0.5, "Sine", { Body = { p = { 0, gBob, 0 } }, Head = { p = { 0, -gBob / 2, 0 } } }), -- M6-CR-S2: geo.guardBob (the owl's heavier 0.01 H)
 			K(1.0, "Sine", { Body = rest(), Head = rest() }),
 		}
-		flapKeys(keys, 0, 1.0, guardStep, FLAP)
+		flapKeys(keys, 0, 1.0, guardStep, flapA)
 		if trail then -- the tail sways once a loop, behind the bob
 			table.insert(keys, K(0, "Sine", { Sig = rest() }))
 			table.insert(keys, K(0.25 + trail.lag, "Sine", { Sig = trailR(0.6) }))
@@ -142,8 +144,8 @@ function F.build(geo)
 		end
 		return hover({ length = 3.6, loop = true, keys = sorted(keys) })
 	end
-	S.idle = idle(0.03, FLAP)
-	S.halfIdle = idle(0.015, 22)
+	S.idle = idle(0.03, flapA)
+	S.halfIdle = idle(0.015, math.min(22, flapA))
 	S.carryRock = Lib.carryRock()
 
 	local function allRest()
@@ -207,7 +209,7 @@ function F.build(geo)
 				FistL = { r = { 12 * sn, 0, 0 } },
 				FistR = { r = { -12 * sn, 0, 0 } },
 			}
-			pose.WingL, pose.WingR = wings(v, FLAP).WingL, wings(v, FLAP).WingR
+			pose.WingL, pose.WingR = wings(v, flapA).WingL, wings(v, flapA).WingR
 			if trail then -- the tail wags against the body's yaw and lags it
 				pose.Sig = trailR(Lib.sin(ph, 1, trail.lag))
 			end
@@ -278,7 +280,26 @@ function F.build(geo)
 			K(0.80, "Back", merge({ Body = rest(), FistL = rest(), FistR = rest() }, wingRest())),
 		}),
 	}
+	-- M6-CR-S3: a trailing Sig that rides the HEAD (Ash Bat's ears, _geo.lua trail.rides = "Head"): every key that poses the Head gives the ears its turn, and the
+	-- ears' own sway keys follow the head's pose at their time (flat joints). The parrot's tail rides the Body and needs nothing.
+	F.finish(S, geo)
 	return S
+end
+
+-- A signature file's finish for a flyer whose trailing Sig rides the Head (the bat): the same follow on its own moves. Run once per table.
+function F.finish(moves, geo)
+	if geo and geo.Sig and geo.trail and geo.trail.rides == "Head" then
+		-- the trail's own keys share times with the head's (0, the loop's end): fold them first, or the follow would key the ears twice at one time
+		local seen = {}
+		for _, mv in pairs(moves) do
+			if type(mv) == "table" and mv.keys and not seen[mv] then
+				seen[mv] = true
+				mv.keys = Lib.sorted(Lib.mergeSameTime(mv.keys))
+			end
+		end
+		Lib.followAll(moves, geo, "Head", "Sig", true)
+	end
+	return moves
 end
 
 return F

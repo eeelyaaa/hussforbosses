@@ -35,9 +35,12 @@ end
 
 local BODY = { z1_t0 = 5, z1_t1 = 2, z2_t2 = 3, z3_t3 = 5, z4_t4 = 1, z5_t5 = 3, z6_t6 = 1,
 	-- M6-CR-S2: creature batch B (zones 3 and 4; 7 = the tentacled floater). The play part's z3z4 run: _G.FB_ONLY = Z3Z4 below
-	z3_t1 = 2, z3_t2 = 6, z3_t4 = 7, z3_t5 = 2, z3_t6 = 7, z4_t1 = 2, z4_t2 = 2, z4_t3 = 3, z4_t5 = 1, z4_t6 = 6 }
+	z3_t1 = 2, z3_t2 = 6, z3_t4 = 7, z3_t5 = 2, z3_t6 = 7, z4_t1 = 2, z4_t2 = 2, z4_t3 = 3, z4_t5 = 1, z4_t6 = 6,
+	-- M6-CR-S3: creature batch C (zones 5 and 6)
+	z5_t1 = 3, z5_t2 = 6, z5_t3 = 4, z5_t4 = 1, z5_t6 = 5, z6_t1 = 2, z6_t2 = 7, z6_t3 = 3, z6_t4 = 5, z6_t5 = 1 }
 local ORDER = { "z1_t0", "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z6_t6",
-	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6",
+	"z5_t1", "z5_t2", "z5_t3", "z5_t4", "z5_t6", "z6_t1", "z6_t2", "z6_t3", "z6_t4", "z6_t5" }
 -- the z3z4 batch: zones 3 and 4, the two built bosses and batch B (split in two plays of about 75 s: { "z3_t1", ... "z3_t6" } and { "z4_t1", ... "z4_t6" })
 local FRAME = 1 / 30 -- the tolerance: a frame at the phone's floor
 
@@ -408,7 +411,7 @@ if RunService:IsRunning() then
 			-- M6-CR-S2: a flyer's wings and trailing tail never stop (they beat in the hover, the base loop a held wind-up must not pause): the pose is the rest
 			-- (the floater's tentacle skirt `Legs` likewise: its curl is the hover's)
 			local bt = m:GetAttribute("BodyType")
-			if d:IsA("Motor6D") and not (bt == 6 and (d.Name == "WingL" or d.Name == "WingR" or d.Name == "Sig")) and not (bt == 7 and d.Name == "Legs") then
+			if d:IsA("Motor6D") and not (bt == 6 and (d.Name == "WingL" or d.Name == "WingR" or d.Name == "Sig")) and not (bt == 7 and (d.Name == "Legs" or d.Name == "Sig")) then
 				for _, c in ipairs({ d.Transform:GetComponents() }) do
 					table.insert(v, c)
 				end
@@ -448,8 +451,36 @@ if RunService:IsRunning() then
 			end
 			-- the guard's blend in (M6-CR-S2: a hovering body type rises from the pad first: 0.6 s, or the reference reads the rise, 0.008 studs for the parrot)
 			task.wait(if (m:GetAttribute("BodyType") == 6 or m:GetAttribute("BodyType") == 7) then 0.6 else 0.3)
+			-- M6-CR-S3: the FIRST creature of a play call waits 2 s more: the play session's start hitches (roamers spawning), and a hovering creature's reference was
+			-- read before its rise was drawn (squid 0.042 / parrot 0.015 studs first in a call, 0.53+ second; the "stands where it did" row then failed)
+			if x == 40 then
+				task.wait(2)
+			end
 			local restLow, restHigh = guardRange(1.2)
 			P("INFO", ("FightBackFx: %s: the guard's lowest point over 1.2 s runs %.3f..%.3f studs from the pad (H %.1f)"):format(id, restLow, restHigh, H))
+			-- M6-CR-S3 (the open CR-S2 row, Glacier Mammoth's 1.0 s wind-up 0.133 > 0.098): the held wind-up rides the guard (an overlay is ADDED to the base loop,
+			-- BossMoves `combined`), so a read 0.32 s after the strike read saw the guard's own bounce between two phases, not the wind-up: the row passed or failed by
+			-- where the guard happened to be (0.6 and 1.4 s passed, 1.0 s failed, on the same move). The held pose is now read at the SAME GUARD PHASE as the read it is
+			-- compared with: a whole guard loop later (Moves' guard length; the loop runs at speed 1 here), the nearest frame within +-0.05 s of that time (a frame's
+			-- jitter on a stepped guard: the hound's wag, the mantis's head tilt). The old reading is printed beside it as INFO.
+			local guardMv = Moves.resolve(m:GetAttribute("BodyType") or 1, id, "guard")
+			local LG = (guardMv and guardMv.length) or 1.0
+			-- every frame until both windows (+-0.05 s around each target time) have passed: the smallest distance to each reference inside its window
+			local function nearestBoth(tA, refA, tB, refB)
+				local bestA, bestB = 1e9, 1e9
+				local tEnd = math.max(tA, tB) + 0.05
+				while os.clock() <= tEnd do
+					local now = os.clock()
+					local inA, inB = math.abs(now - tA) <= 0.05, math.abs(now - tB) <= 0.05
+					if inA or inB then
+						local sg = signature(m)
+						if inA then bestA = math.min(bestA, dist(sg, refA)) end
+						if inB then bestB = math.min(bestB, dist(sg, refB)) end
+					end
+					RunService.Heartbeat:Wait()
+				end
+				return bestA, bestB
+			end
 			for _, W in ipairs({ 0.6, 1.0, 1.4 }) do
 				local ended
 				local c = BM.onMove:Connect(function(b, name, phase)
@@ -460,15 +491,20 @@ if RunService:IsRunning() then
 				local t0 = os.clock()
 				BM.windup(m, W)
 				task.wait(0.3 * W)
+				local tE = os.clock()
 				local early = signature(m)
 				task.wait(0.7 * W - 0.02)
+				local tS = os.clock()
 				local atStrike = signature(m)
 				task.wait(0.3)
-				local held = signature(m)
+				local heldOld = signature(m)
+				-- the held pose one (or more) guard loops after each read: the wind-up is held by then and the guard is at the same phase
+				local nE = math.max(1, math.ceil(((t0 + W + 0.1) - tE) / LG))
+				local dEarly, dStrike = nearestBoth(tE + nE * LG, early, tS + LG, atStrike)
 				c:Disconnect()
-				local dEarly, dStrike = dist(early, held), dist(atStrike, held)
+				P("INFO", ("FightBackFx: %s: %.1f s wind-up, the old reading (0.32 s after the strike read): early %.3f, at strike %.3f"):format(id, W, dist(early, heldOld), dist(atStrike, heldOld)))
 				check(ended ~= nil and math.abs((ended - t0) - W) <= FRAME + 0.03, ("%s: a %.1f s wind-up ends %.3f s after it starts (the strike time)"):format(id, W, ended and (ended - t0) or -1))
-				check(dEarly > 0.02 and dStrike <= 0.35 * dEarly + 0.01, ("%s: %.1f s wind-up: at the strike the pose is within a frame of its peak (early %.3f, at strike %.3f from the held pose)"):format(id, W, dEarly, dStrike))
+				check(dEarly > 0.02 and dStrike <= 0.35 * dEarly + 0.01, ("%s: %.1f s wind-up: at the strike the pose is within a frame of its peak (early %.3f, at strike %.3f from the held pose at the same guard phase, guard %.2f s)"):format(id, W, dEarly, dStrike, LG))
 				check(BM.isPlaying(m, "windup"), id .. ": the wind-up is held (still the overlay) after its end")
 				BM.play(m, "unwind")
 				task.wait(0.5)

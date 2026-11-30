@@ -113,4 +113,25 @@ BossFx.FUSE_BLINK = { every = 1.5, on = 0.1, pieces = { z3_t5 = "Sig_Neon" } } -
 BossFx.PUFF = { life = 0.5, speed = { 4, 8 }, size = 0.4, gravity = 12 }
 BossFx.GLOW_RANGE = 150
 
+-- M6-CR-S3 (m6-creatures-c.md s1, s3, s4): batch C's creature effects, driven from what BossMoves is playing on the model (BossMoves.current / baseInfo), so they
+-- run the same on a fight boss, a roamer, a placed boss and the review line's clones.
+-- FUSE_RUN: Cinder Newt's ember row. Every `every` s the pieces (neck to tail tip, in this order) light one after another `step` s apart, each holding `hold` s, then
+-- drop to dim (Effects.creatureFx.<id>.fuse = { lit, dim }). When an attack, last heart or wind-up starts, a run plays at `fast` s a step; a gloat or cheer lights the
+-- whole row at once `flash.n` times (`flash.on` s lit, `flash.off` s dim).
+BossFx.FUSE_RUN = {
+	every = 2, step = 0.1, hold = 0.3, fast = 0.03, flash = { n = 2, on = 0.08, off = 0.07 },
+	pieces = { z5_t1 = { "Body_Neon1", "Body_Neon2", "Body_Neon3", "TailB_Neon1", "TailB_Neon2" } },
+}
+-- LOOP_PUFF: a small puff from the head while a base loop plays. `loops[name]` = the loop times (seconds into that loop) of a puff (the boar's snort lands on its
+-- guard's paw: sig/z5_t3 keys the head jerk at 0.3 s and 1.8 s), or `every` = seconds between puffs in any base loop (the gorilla's crest). `onAttack`: also a puff
+-- when an attack, last heart or wind-up starts. `at`: "front" (the snout: the Head part's front face) or "top" (the crater: its top face). Colours and counts are
+-- Effects.creatureFx.<id>[key] / [key .. "N"]; `rise` = studs a second up (the crest smoke drifts up 0.1 H and fades), `life` seconds.
+BossFx.LOOP_PUFF = {
+	z5_t3 = { key = "snort", loops = { guard = { 0.3, 1.8 } }, onAttack = true, at = "front", speed = { 3, 6 }, rise = 1, life = 0.5, size = 0.45 },
+	z5_t4 = { key = "smoke", every = 2, at = "top", speed = { 0.2, 0.4 }, rise = 0.45, life = 1.6, size = 0.5 },
+}
+-- ERUPT: Molten Gorilla's crater: the `erupt` cubes (Effects.creatureFx.<id>.erupt / eruptN) burst up out of the top of the Head at the slam's impact (the attack's,
+-- the last heart's and the strike's impactAt) and when a gloat or cheer starts. Phone: half.
+BossFx.ERUPT = { ids = { z5_t4 = true }, speed = { 8, 13 }, gravity = 30, life = 0.7, size = 0.5 }
+
 return BossFx

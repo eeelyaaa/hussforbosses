@@ -587,14 +587,55 @@ end
 -- largest lift it made.
 -- M6-CR-S2 (first run: the defeat's 85 degree flop dipped 0.03-0.07 H BETWEEN its keys, a turn interpolated as a chord): every pass samples the keys and
 -- three points between each pair of key times; a low point between keys gets a Body key of its own. Up to four passes, until nothing is low.
+-- M6-CR-S3: `under` (optional) = the base loop the move is ADDED to in play (BossMoves `combined`: p and r add, s multiplies), the fight guard: the lowest corner is
+-- then the lowest over UNDER_PHASES phases of that loop with the move on top, so a hit that tips a tail down on top of the guard's raised tail never sums under the pad
+-- (Cinder Newt's paddle 0.10 H, Comet Hound's streak 0.11 H, Flurry Fox's brush 0.04 H under it on hitPerfect / the wind-up before this).
+Lib.UNDER_PHASES = 8 -- 8 phases: 4 left Orbit Jelly's last heart 0.032 H under the pad on a 16-phase check (8: every boxed creature within 0.006 H). Cost: a creature's first full build 115-290 ms in Studio (1 phase: up to 96 ms); Moves.warm spreads it
+local function addPose(a, b)
+	local out = {}
+	for g, pa in pairs(a) do
+		out[g] = pa
+	end
+	for g, pb in pairs(b) do
+		local pa = out[g]
+		if not pa then
+			out[g] = pb
+		else
+			local ap, ar, as = pa.p or { 0, 0, 0 }, pa.r or { 0, 0, 0 }, svec(pa.s)
+			local bp, br, bs = pb.p or { 0, 0, 0 }, pb.r or { 0, 0, 0 }, svec(pb.s)
+			out[g] = { p = { ap[1] + bp[1], ap[2] + bp[2], ap[3] + bp[3] }, r = { ar[1] + br[1], ar[2] + br[2], ar[3] + br[3] }, s = { as.X * bs.X, as.Y * bs.Y, as.Z * bs.Z } }
+		end
+	end
+	return out
+end
+Lib.addPose = addPose
+-- `under` here is the list of the guard's poses at its UNDER_PHASES phases (sampled once per padSafe call). The move ALONE counts too (a fight move also plays on
+-- the idle or with no base, and a hovering type's overlay must not lean on the guard's hover: MovesM6 E6 poses it alone)
+local function lowWith(geo, pose, under)
+	if not under then
+		return Lib.lowAt(geo, pose)
+	end
+	local lo = Lib.lowAt(geo, pose)
+	for _, up in ipairs(under) do
+		lo = math.min(lo, Lib.lowAt(geo, addPose(pose, up)))
+	end
+	return lo
+end
 local padPass
-function Lib.padSafe(mv, geo, floor)
+function Lib.padSafe(mv, geo, floor, under)
 	if not (geo and geo.boxes and mv and mv.keys) then
 		return mv, 0
 	end
 	local total = 0
+	local poses
+	if under and under.keys then
+		poses = {}
+		for i = 0, Lib.UNDER_PHASES - 1 do
+			table.insert(poses, Lib.poseAt(under, under.length * i / Lib.UNDER_PHASES))
+		end
+	end
 	for _ = 1, 4 do
-		local _, w = padPass(mv, geo, floor or 0)
+		local _, w = padPass(mv, geo, floor or 0, poses)
 		total = math.max(total, w)
 		if w == 0 then
 			break
@@ -602,7 +643,7 @@ function Lib.padSafe(mv, geo, floor)
 	end
 	return mv, total
 end
-padPass = function(mv, geo, floor)
+padPass = function(mv, geo, floor, under)
 	local times, at, keyT = {}, {}, {}
 	for _, k in ipairs(mv.keys) do
 		local tk = string.format("%.6f", k.t)
@@ -623,7 +664,7 @@ padPass = function(mv, geo, floor)
 	end
 	local lifts, worst = {}, 0
 	for _, t in ipairs(times) do
-		local lo = Lib.lowAt(geo, Lib.poseAt(mv, t))
+		local lo = lowWith(geo, Lib.poseAt(mv, t), under)
 		if lo < floor - 1e-4 then
 			lifts[t] = { d = floor - lo, body = Lib.sampleAt(mv, "Body", t) }
 			worst = math.max(worst, floor - lo)
@@ -700,12 +741,21 @@ function Lib.settle(mv, geo, base)
 end
 
 -- Every move of a set made pad-safe (each table once; names sharing a table share the result). `skip`: names left alone (carryRock: on the player's head).
-function Lib.padSafeSet(set, geo, skip)
+-- M6-CR-S3: `under` = the guard the fight overlays (Lib.FIGHT_OVERLAYS) are added to: those are made safe on top of it. A move named in both lists is done the stricter
+-- way. The guard itself (and every other loop) is made safe on its own.
+Lib.FIGHT_OVERLAYS = { hitGood = true, hitPerfect = true, hitBig = true, staggered = true, attack = true, lastHeart = true, enrageRoar = true,
+	windup = true, strike = true, strikeLast = true, unwind = true }
+function Lib.padSafeSet(set, geo, skip, under)
 	local done = {}
+	if under and under.keys then -- the guard first, on its own: the overlays are then made safe on the guard as it will play
+		Lib.padSafe(under, geo, 0)
+		done[under] = true
+	end
 	for name, mv in pairs(set) do
-		if type(mv) == "table" and mv.keys and not (skip and skip[name]) then
-			if done[mv] == nil then
-				done[mv] = Lib.padSafe(mv, geo, 0)
+		if type(mv) == "table" and mv.keys and not (skip and skip[name]) and mv ~= under then
+			if done[mv] == nil or (under and Lib.FIGHT_OVERLAYS[name] and done[mv] ~= "under") then
+				Lib.padSafe(mv, geo, 0, (under and Lib.FIGHT_OVERLAYS[name] and not mv.suppressBase) and under or nil)
+				done[mv] = (under and Lib.FIGHT_OVERLAYS[name]) and "under" or true
 			end
 		end
 	end

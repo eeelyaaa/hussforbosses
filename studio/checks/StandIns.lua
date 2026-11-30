@@ -70,7 +70,7 @@ for _, id in ipairs({ "brickbrawl", "stub" }) do
 		end
 	end
 	result(#bad == 0 and count == 36, id .. ": all 36 ids resolve to a model, groups and body type; names present", table.concat(bad, "; "))
-	-- M6-G1 (MO-1's patch): the zone stand-in count is 36 minus the real zone rows (the six + batch A's ten + batch B's ten = 26 real: 10 stand-ins; M6-CR-S2)
+	-- M6-G1 (MO-1's patch): the zone stand-in count is 36 minus the real zone rows (the six + batch A's ten + batch B's ten + batch C's ten = 36 real: 0 stand-ins; M6-CR-S3)
 	result(standCount == 30 - realCount and standCount + realCount == 30, id .. (": %d flagged standIn = 36 - %d real zone rows"):format(30 - realCount, 6 + realCount), tostring(standCount))
 	realZone[id] = realCount
 end

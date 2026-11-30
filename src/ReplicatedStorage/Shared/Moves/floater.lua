@@ -40,9 +40,66 @@ F.fists = fists
 local function head(r)
 	return { r = { r, 0, 0 } }
 end
+-- the mantle top (the squid's Sig); a floater whose Sig is a RING (geo.ring, Orbit Jelly) has no mantle: its ring ticks instead (F.ringKeys)
 local function hasSig(geo)
-	return geo.Sig ~= nil
+	return geo.Sig ~= nil and geo.ring == nil
 end
+
+-- M6-CR-S3: THE RING (Orbit Jelly's Sig, m6-creatures-c.md s7). A ring of 8 blocks on a tilted circle turns about its OWN normal in stepped ticks: each tick is an
+-- instant jump (two keys 1 ms apart: the stepped-motion rule, so a tick never sweeps backwards through an Euler wrap). The 8 blocks alternate two colours, so the
+-- picture repeats every 90 degrees: the angle is kept in 0..90 and a loop closes on the same picture when its tick count is a multiple of 90 / step.
+-- The ring's rest tilt is geo.ring.tilt degrees about x (default -15: higher at the back, +x tips the front up); a turn of a about the ring's normal is
+-- Rx(tilt) Ry(a) Rx(-tilt), written as the XYZ angles BossMoves composes.
+F.RING_SNAP = 0.001
+local function ringR(geo, a)
+	local tilt = math.rad((geo.ring and geo.ring.tilt) or -15)
+	local cf = CFrame.Angles(tilt, 0, 0) * CFrame.Angles(0, math.rad(a % 90), 0) * CFrame.Angles(-tilt, 0, 0)
+	local x, y, z = cf:ToEulerAnglesXYZ()
+	return { r = { math.deg(x), math.deg(y), math.deg(z) } }
+end
+F.ringR = ringR
+-- The ring's ticks into `keys`: ticks = { {t, angle after}, ... } (ascending). Each tick is a hold key 1 ms before it and the tick key. Then every key that poses the
+-- Head (or the Body) and not the ring gets the ring's value at its time, so Lib.followAll (the ring rides the Head) never writes the rest angle over a tick.
+-- Tick times are kept off the 0.05 s grids the loops sample on (an offset of 0.013 s), so no key poses the ring twice at one time.
+function F.ringTicks(keys, geo, ticks, a0)
+	a0 = a0 or 0
+	for i, tk in ipairs(ticks) do
+		local before = (i == 1) and a0 or ticks[i - 1][2]
+		table.insert(keys, K(tk[1] - F.RING_SNAP, "Linear", { Sig = ringR(geo, before) }))
+		table.insert(keys, K(tk[1], "Linear", { Sig = ringR(geo, tk[2]) }))
+	end
+	local function at(t)
+		local a = a0
+		for _, tk in ipairs(ticks) do
+			if tk[1] <= t + 1e-9 then
+				a = tk[2]
+			end
+		end
+		return a
+	end
+	for _, k in ipairs(keys) do
+		if (k.pose.Head or k.pose.Body) and not k.pose.Sig then
+			k.pose.Sig = ringR(geo, at(k.t))
+		end
+	end
+	return sorted(keys)
+end
+F.RING_OFFSET = 0.013
+-- A base loop's ring: the tick count rounded UP to a multiple of 90 / step, so the loop wraps on the same picture (guard 1.2 s: 12 ticks of 0.1 s; idle 3.6 s: 30 of
+-- 0.12 s; walk 1.0 s: 12 of 0.083 s at walk speed 1). The last tick (n x step, a multiple of 90) is the rest picture the loop starts from.
+local function ringLoop(mv, geo)
+	local R = geo.ring
+	local per = math.floor(90 / R.step + 0.5)
+	local n = math.max(per, per * math.ceil((mv.length / R.every) / per - 1e-6))
+	local every = mv.length / n
+	local ticks = {}
+	for i = 0, n - 1 do
+		table.insert(ticks, { F.RING_OFFSET + i * every, (i + 1) * R.step })
+	end
+	F.ringTicks(mv.keys, geo, ticks, 0)
+	return mv
+end
+F.ringLoop = ringLoop
 
 -- A loop sampled at n points over `length` seconds (Linear between, as the walks are): fn(t) -> pose.
 local function cyc(n, length, fn)
@@ -319,6 +376,12 @@ function F.build(geo)
 		}),
 	}
 
+	-- M6-CR-S3: a ring (Orbit Jelly) ticks in every base loop (always: overlays add to it, the defeat alone pauses it)
+	if geo.ring then
+		for _, n in ipairs({ "guard", "idle", "halfIdle", "walk" }) do
+			ringLoop(S[n], geo)
+		end
+	end
 	-- the mantle top rides the head (flat joints): every key that poses Head gives Sig the head's turn
 	F.finish(S, geo)
 	-- the hover last, on the final poses

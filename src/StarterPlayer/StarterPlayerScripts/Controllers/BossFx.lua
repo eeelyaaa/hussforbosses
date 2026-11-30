@@ -624,6 +624,7 @@ local STRIKE_POOL = 4 -- strike emitters in turn (Color is per emitter and appli
 local dust -- { part, e, liveUntil }
 local strikes = {} -- { part, e, liveUntil }
 local puffs = {} -- M6-CR-S2: { part, e, liveUntil }, in turn (a signature's puff of cubes)
+local headPuffs = {} -- M6-CR-S3: kind -> { list = { unit }, nxt } (the boar's snort, the gorilla's crest smoke and eruption)
 local strikeNext = 1
 BossFx.smallCounts = { dust = 0, strike = 0 } -- particles emitted (for the check)
 
@@ -645,6 +646,13 @@ local function parkSmall(now: number)
 	for _, u in ipairs(puffs) do
 		if u.part.Parent and now >= u.liveUntil then
 			u.part.Parent = nil
+		end
+	end
+	for _, pool in pairs(headPuffs) do
+		for _, u in ipairs(pool.list) do
+			if u.part.Parent and now >= u.liveUntil then
+				u.part.Parent = nil
+			end
 		end
 	end
 end
@@ -717,6 +725,96 @@ end
 -- band n offset n steps; a hard step) and a blinking fuse (Config.BossFx.FUSE_BLINK.pieces[id]: Neon on `on` s every `every` s). Written only when the value
 -- changes, only within GLOW_RANGE of the camera. puff: a signature's impact bursts the row's `puff` colours at the striking part (any tier).
 local glowOnly = {} -- model -> rec: models that get only the glow (the review line's clones: BossFx.watchGlow)
+
+-- M6-CR-S3 (Config.BossFx FUSE_RUN, LOOP_PUFF, ERUPT): batch C's creature effects read what BossMoves plays on the model (its base loop's name and phase, the overlay's
+-- name), so a fight boss, a roamer, a placed boss and the review line's clones all get them. BossMoves and Shared/Moves are fetched lazily (no load-order tie).
+local glowBM: any = nil
+local function bmMod()
+	if glowBM == nil then
+		local m = script.Parent:FindFirstChild("BossMoves")
+		local ok, r = pcall(function()
+			return require(m :: any)
+		end)
+		glowBM = if ok and type(r) == "table" then r else false
+	end
+	return glowBM or nil
+end
+local glowMoves: any = nil
+local function movesMod()
+	if glowMoves == nil then
+		local ok, r = pcall(function()
+			return require(Shared:FindFirstChild("Moves") :: any)
+		end)
+		glowMoves = if ok and type(r) == "table" then r else false
+	end
+	return glowMoves or nil
+end
+-- a burst of `n` cubes in `cols` at `cf` (Front or Top of that frame), from a pool of two units per kind; phone (level 1): half
+local function headBurst(kind: string, o, cf: CFrame, dir, cols, n: number)
+	if level <= 0 or not cols or n <= 0 then
+		return
+	end
+	local pool = headPuffs[kind]
+	if not pool then
+		pool = { list = {}, nxt = 1 }
+		headPuffs[kind] = pool
+	end
+	local u = pool.list[pool.nxt]
+	if not u then
+		u = smallUnit("Fx" .. kind, {
+			life = NumberRange.new(o.life * 0.7, o.life), speed = NumberRange.new(o.speed[1], o.speed[2]), accel = Vector3.new(0, o.accel or 0, 0),
+			shape = Enum.ParticleEmitterShape.Box, dir = dir, size = seq(kp(0, o.size), kp(1, 0)),
+		})
+		u.e.SpreadAngle = Vector2.new(25, 25)
+		pool.list[pool.nxt] = u
+	end
+	pool.nxt = pool.nxt % 2 + 1
+	u.e.Color = ColorSequence.new(cols[1], cols[#cols])
+	u.e.Texture = texture()
+	u.part.Size = Vector3.one * 0.4
+	u.part.CFrame = cf
+	u.part.Parent = folder()
+	if level <= 1 then
+		n = math.ceil(n / 2)
+	end
+	u.e:Emit(n)
+	u.liveUntil = clock() + o.life + 0.2
+	BossFx.puffCount += n
+end
+-- the head's snout (its front face, a little low) or its top (the crater), facing the way the model faces
+local function headPoint(model: Model, at: string): CFrame?
+	local h = model:FindFirstChild("Head")
+	if not (h and h:IsA("BasePart")) then
+		return nil
+	end
+	local cf, s = h.CFrame, h.Size
+	if at == "top" then
+		return cf * CFrame.new(0, s.Y / 2, 0)
+	end
+	return cf * CFrame.new(0, -0.15 * s.Y, -s.Z / 2)
+end
+local function eruptNow(rec)
+	local row = Skin.get("Effects.creatureFx." .. rec.id)
+	local E = CFG.ERUPT
+	local cf = headPoint(rec.model, "top")
+	if row and row.erupt and E and cf then
+		headBurst("Erupt", { life = E.life, speed = E.speed, accel = -E.gravity, size = E.size }, cf, Enum.NormalId.Top, row.erupt, row.eruptN or 4)
+		BossFx.eruptCount = (BossFx.eruptCount or 0) + 1
+	end
+end
+BossFx.eruptCount = 0
+BossFx.snortCount = 0
+local function loopPuff(rec, lp)
+	local row = Skin.get("Effects.creatureFx." .. rec.id)
+	local cf = headPoint(rec.model, lp.at)
+	if row and row[lp.key] and cf then
+		headBurst("Head" .. lp.key, { life = lp.life, speed = lp.speed, accel = lp.rise, size = lp.size }, cf, if lp.at == "top" then Enum.NormalId.Top else Enum.NormalId.Front,
+			row[lp.key], row[lp.key .. "N"] or 2)
+		BossFx.snortCount += 1
+	end
+end
+local ATTACKISH = { attack = true, lastHeart = true, windup = true }
+
 local function scanGlow(model: Model, id: string)
 	local g = { bands = {}, fuse = nil, idx = {}, fuseOn = nil }
 	local aurora = Skin.get("Effects.creatureFx." .. id .. ".aurora")
@@ -731,12 +829,129 @@ local function scanGlow(model: Model, id: string)
 			end
 		end
 	end
-	if #g.bands == 0 and not g.fuse then
+	-- M6-CR-S3: the fuse run (its pieces in order, all present), the loop puff, the eruption
+	local fr = CFG.FUSE_RUN and CFG.FUSE_RUN.pieces and CFG.FUSE_RUN.pieces[id]
+	local fcols = Skin.get("Effects.creatureFx." .. id .. ".fuse")
+	if fr and fcols then
+		local parts = {}
+		for _, name in ipairs(fr) do
+			local p = model:FindFirstChild(name, true)
+			if p and p:IsA("BasePart") then
+				table.insert(parts, p)
+			end
+		end
+		if #parts == #fr then
+			g.run = { parts = parts, lit = fcols[1], dim = fcols[#fcols], state = {}, runT0 = nil, runStep = CFG.FUSE_RUN.step, nextRun = 0, flashT0 = nil }
+		end
+	end
+	g.loopPuff = CFG.LOOP_PUFF and CFG.LOOP_PUFF[id] or nil
+	g.erupt = CFG.ERUPT and CFG.ERUPT.ids and CFG.ERUPT.ids[id] or nil
+	if #g.bands == 0 and not g.fuse and not g.run and not g.loopPuff and not g.erupt then
 		return nil
 	end
 	g.aurora = aurora
 	return g
 end
+-- M6-CR-S3: the move-driven part of the glow: overlay starts (a fast fuse run, a snort, an eruption at the impact, a flash or eruption on a gloat), the base loop's
+-- puffs, and the fuse run's colours
+local function stepMoveFx(rec, g, now: number)
+	local BM = bmMod()
+	local model = rec.model
+	local base, ov
+	if BM and BM.current then
+		base, ov = BM.current(model)
+	end
+	if ov ~= g.lastOv then
+		g.lastOv = ov
+		if ov then
+			if ATTACKISH[ov] then
+				if g.run then
+					g.run.runT0, g.run.runStep, g.run.nextRun = now, CFG.FUSE_RUN.fast, now + CFG.FUSE_RUN.every
+				end
+				if g.loopPuff and g.loopPuff.onAttack then
+					loopPuff(rec, g.loopPuff)
+				end
+			end
+			if (ov == "gloat" or ov == "cheer") then
+				if g.run then
+					g.run.flashT0 = now
+				end
+				if g.erupt then
+					eruptNow(rec)
+				end
+			end
+			if g.erupt and (ov == "attack" or ov == "lastHeart" or ov == "strike" or ov == "strikeLast") then
+				local M = movesMod()
+				local mv = M and M.resolve(model:GetAttribute("BodyType") or 1, rec.id, ov)
+				g.eruptAt = now + ((mv and mv.impactAt) or 0.21)
+			end
+		end
+	end
+	if g.eruptAt and now >= g.eruptAt then
+		g.eruptAt = nil
+		eruptNow(rec)
+	end
+	-- the base loop's puffs: at loop times (crossed since the last step) or every N seconds while any base loop plays
+	local lp = g.loopPuff
+	if lp and BM and BM.baseInfo then
+		local name, _, cull, _, phase = BM.baseInfo(model)
+		if name and not cull then
+			if lp.every then
+				-- the first puff a random part of the period in (a row of gorillas does not smoke in step), then one every `every` s
+				if not g.lpNext then
+					g.lpNext = now + lp.every * (0.3 + 0.7 * math.random())
+				elseif now >= g.lpNext then
+					g.lpNext = now + lp.every
+					loopPuff(rec, lp)
+				end
+			elseif lp.loops and lp.loops[name] and phase then
+				if g.lpName == name and g.lpPhase then
+					local a, b = g.lpPhase, phase
+					for _, T in ipairs(lp.loops[name]) do
+						if (b >= a and T > a and T <= b) or (b < a and (T > a or T <= b)) then
+							loopPuff(rec, lp)
+						end
+					end
+				end
+				g.lpName, g.lpPhase = name, phase
+			else
+				g.lpName, g.lpPhase = name, nil
+			end
+		end
+	end
+	-- the fuse run
+	local r = g.run
+	if r then
+		local F = CFG.FUSE_RUN
+		if now >= r.nextRun then
+			r.runT0, r.runStep, r.nextRun = now, F.step, now + F.every
+		end
+		local flashOn = nil
+		if r.flashT0 then
+			local per = F.flash.on + F.flash.off
+			local e = now - r.flashT0
+			if e < per * F.flash.n then
+				flashOn = (e % per) < F.flash.on
+			else
+				r.flashT0 = nil
+			end
+		end
+		for i, part in ipairs(r.parts) do
+			local on
+			if flashOn ~= nil then
+				on = flashOn
+			else
+				local e = r.runT0 and (now - r.runT0 - (i - 1) * r.runStep) or -1
+				on = e >= 0 and e < F.hold
+			end
+			if r.state[i] ~= on then
+				r.state[i] = on
+				part.Color = if on then r.lit else r.dim
+			end
+		end
+	end
+end
+
 local function stepGlow(rec, now: number, camPos: Vector3?)
 	local g = rec.glow
 	if not g or not rec.model.Parent then
@@ -744,6 +959,9 @@ local function stepGlow(rec, now: number, camPos: Vector3?)
 	end
 	if camPos and (rec.model:GetPivot().Position - camPos).Magnitude > (CFG.GLOW_RANGE or 150) then
 		return
+	end
+	if g.run or g.loopPuff or g.erupt then
+		stepMoveFx(rec, g, now)
 	end
 	if #g.bands > 0 and g.aurora then
 		local step = math.floor(now / (CFG.AURORA_STEP_S or 0.667))
@@ -779,6 +997,9 @@ function BossFx.watchGlow(model: Model)
 	return g ~= nil
 end
 BossFx._stepGlow = stepGlow
+BossFx._glowRec = function(model: Model) -- for checks: the glow record watchGlow made for a model (nil if none)
+	return glowOnly[model]
+end
 
 local puffNext = 1 -- (the pool `puffs` is declared with the strike pool, parkSmall reads it)
 BossFx.puffCount = 0

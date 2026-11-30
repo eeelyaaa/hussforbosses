@@ -203,6 +203,104 @@ do
 	}
 end
 
+-- M6-CR-S3 batch C (assets-src/models/m6/c/<id>.groups.json "pivot_fraction_of_tier_height_roblox"; `boxes` measured from the FBX in headless Blender 2026-11-30,
+-- each group's box UNIONED with its welded Neon pieces, so a Neon part hanging out of its group's mesh counts for the corner rule). Fields as batch B's, plus:
+--   trail.rides = "Head" on a flyer (the bat's ears: flyer.lua makes them flat with Lib.followAll); a charger's `trail` (the boar's mane, riding Body)
+--   ring = { step, every }: a floater's Sig is a RING that ticks `step` degrees of yaw every `every` seconds in every base loop (Orbit Jelly), not the mantle flop
+--   feet on the charger and the legged mantis = their measured foot boxes (Lib.plantFeet)
+do
+	local C = Geo.creatures
+	C.z5_t1 = { -- Cinder Newt, H 4 (tailed, the scorpion's rig: pivots the scorpion's x 20/28 within 0.02 H, the scorpion's guard); the ember row is Body_Neon1..3 + TailB_Neon1..2
+		Head = { 0, 0.355, -0.035 }, FistL = { -0.18, 0.32, -0.035 }, FistR = { 0.18, 0.32, -0.035 }, TailA = { 0, 0.395, 0.285 }, TailB = { 0, 0.715, 0.445 },
+		lie = 0.5, back = 1.0, guard = { A = { 8, 0, 0 }, B = { 6, 0, 0 } }, -- back: the paddle reaches 1.0 H behind the feet (measured); the big hit's lift
+		boxes = {
+			Body = { -0.55, 0.55, 0, 0.4, -0.2, 0.5 }, Head = { -0.4, 0.4, -0.205, 0.245, -0.615, -0.065 },
+			FistL = { -0.37, -0.02, -0.12, 0.13, -0.515, -0.015 }, FistR = { 0.02, 0.37, -0.12, 0.13, -0.515, -0.015 },
+			TailA = { -0.1, 0.15, -0.145, 0.105, 0.115, 0.365 }, TailB = { -0.05, 0.35, -0.315, 0.285, 0.055, 0.555 },
+		},
+	}
+	C.z5_t2 = { -- Ash Bat, H 5.3 (flyer); Sig = the ears, ride Head (the flyer trail on the Head: yaw +-8, lag 0.12); big wings beat slower (a pose every 0.08 s)
+		Head = { 0, 0.581, -0.083 }, Sig = { 0, 0.83, -0.083 }, WingL = { -0.249, 0.623, 0.249 }, WingR = { 0.249, 0.623, 0.249 },
+		FistL = { -0.249, 0.498, -0.042 }, FistR = { 0.249, 0.498, -0.042 }, lie = 0.34, back = 0.332, flapStep = 0.08, flapAmp = 20,
+		trail = { rides = "Head", axis = 2, amp = 8, lag = 0.12 },
+		boxes = {
+			Body = { -0.291, 0.291, 0, 0.706, -0.249, 0.332 }, Head = { -0.249, 0.249, -0.166, 0.208, -0.332, 0.208 }, Sig = { -0.249, 0.291, -0.083, 0.166, -0.042, 0.042 },
+			WingL = { -0.623, 0, -0.374, 0.291, -0.042, 0.083 }, WingR = { 0, 0.623, -0.374, 0.291, -0.042, 0.083 },
+			FistL = { -0.249, 0, -0.208, 0.125, -0.374, 0.083 }, FistR = { 0, 0.249, -0.208, 0.125, -0.374, 0.083 },
+		},
+	}
+	C.z5_t3 = { -- Coal Boar, H 6.8 (charger, the ram's rig); Sig = the bristle mane, rides Body (pitch +-6 against the body, lag 0.12)
+		Head = { 0, 0.535, -0.229 }, Sig = { 0, 0.765, 0.076 }, FistL = { -0.191, 0.612, -0.153 }, FistR = { 0.191, 0.612, -0.153 },
+		LegL = { -0.191, 0.459, 0.382 }, LegR = { 0.191, 0.459, 0.382 }, hind = 0.382, lie = 0.33, back = 0.612,
+		trail = { rides = "Body", axis = 1, amp = 6, lag = 0.12 },
+		feet = {
+			FistL = { -0.115, 0.115, -0.612, 0, -0.153, 0.076 }, FistR = { -0.115, 0.115, -0.612, 0, -0.153, 0.076 },
+			LegL = { -0.076, 0.115, -0.459, 0, -0.115, 0.076 }, LegR = { -0.115, 0.076, -0.459, 0, -0.115, 0.076 },
+		},
+		boxes = {
+			Body = { -0.268, 0.268, 0.268, 0.879, -0.306, 0.612 }, Head = { -0.306, 0.306, -0.344, 0.229, -0.574, 0 }, Sig = { -0.038, 0.038, -0.038, 0.229, -0.306, 0.382 },
+			FistL = { -0.115, 0.115, -0.612, 0, -0.153, 0.076 }, FistR = { -0.115, 0.115, -0.612, 0, -0.153, 0.076 },
+			LegL = { -0.076, 0.115, -0.459, 0, -0.115, 0.076 }, LegR = { -0.115, 0.076, -0.459, 0, -0.115, 0.076 },
+		},
+	}
+	C.z5_t4 = { -- Molten Gorilla, H 8.3 (biped, Frost Byte's set; no leg groups)
+		Head = { 0, 0.752, -0.094 }, FistL = { -0.345, 0.814, 0 }, FistR = { 0.345, 0.814, 0 }, lie = 0.2, back = 0.188,
+		boxes = {
+			Body = { -0.376, 0.376, 0, 0.877, -0.219, 0.188 }, Head = { -0.188, 0.188, -0.094, 0.251, -0.282, 0.094 },
+			FistL = { -0.313, 0, -0.533, 0.063, -0.313, 0 }, FistR = { 0, 0.313, -0.533, 0.063, -0.313, 0 },
+		},
+	}
+	C.z5_t6 = { -- Magma Hydra, H 14 (swayer); FistL (orange) / FistR (gold) are the OUTER HEADS riding Upper; Head = the middle (red) head
+		Upper = { 0, 0.257, -0.057 }, Head = { 0, 0.686, -0.029 }, FistL = { -0.229, 0.629, -0.029 }, FistR = { 0.229, 0.629, -0.029 }, lie = 0.5, back = 0.486,
+		boxes = {
+			Body = { -0.314, 0.371, 0, 0.257, -0.286, 0.486 }, Upper = { -0.143, 0.143, -0.057, 0.343, -0.2, 0.143 }, Head = { -0.171, 0.171, -0.143, 0.314, -0.343, 0.114 },
+			FistL = { -0.314, 0.114, -0.2, 0.2, -0.4, 0.057 }, FistR = { -0.114, 0.314, -0.2, 0.229, -0.4, 0.057 },
+		},
+	}
+	C.z6_t1 = { -- Moon Mite, H 4 (squat); Sig = the antennae, share the Head's hinge (squat.lua keys them with the Head)
+		Head = { 0, 0.4, 0.05 }, Sig = { 0, 0.75, -0.1 }, FistL = { -0.35, 0.4, -0.1 }, FistR = { 0.35, 0.4, -0.1 }, lie = 0.41, back = 0.4,
+		boxes = {
+			Body = { -0.45, 0.45, 0, 0.75, -0.05, 0.4 }, Head = { -0.35, 0.35, -0.3, 0.4, -0.5, 0 }, Sig = { -0.3, 0.3, -0.05, 0.25, -0.15, 0.05 },
+			FistL = { -0.35, 0, -0.25, 0.05, -0.35, 0.05 }, FistR = { 0, 0.35, -0.25, 0.05, -0.35, 0.05 },
+		},
+	}
+	C.z6_t2 = { -- Orbit Jelly, H 5.3 (tentacled floater); Legs = the fringe; Sig = the cube RING (rides Head, ticks 15 degrees every 0.12 s, never trails)
+		Legs = { 0, 0.457, 0 }, Head = { 0, 0.54, 0 }, Sig = { 0, 0.706, 0 }, FistL = { -0.249, 0.457, -0.208 }, FistR = { 0.249, 0.457, -0.208 },
+		lie = 0.59, back = 0.581, ring = { step = 15, every = 0.12 },
+		boxes = {
+			Legs = { -0.332, 0.374, -0.457, 0, -0.332, 0.374 }, Body = { -0.457, 0.457, 0.415, 0.54, -0.457, 0.498 }, Head = { -0.415, 0.415, 0, 0.457, -0.415, 0.457 },
+			Sig = { -0.581, 0.581, -0.208, 0.208, -0.581, 0.581 }, FistL = { -0.374, 0, -0.166, 0.166, -0.332, 0.042 }, FistR = { 0, 0.374, -0.166, 0.166, -0.332, 0.042 },
+		},
+	}
+	C.z6_t3 = { -- Comet Hound, H 6.8 (tailed, the scorpion's rig: the fox's pivots, the scorpion's guard); the comet tail leans to -x (TEAM CALL M6-CR-M3-2)
+		Head = { 0, 0.344, -0.038 }, FistL = { -0.191, 0.306, -0.038 }, FistR = { 0.191, 0.306, -0.038 }, TailA = { 0, 0.382, 0.268 }, TailB = { 0, 0.726, 0.459 },
+		lie = 0.6, back = 0.96, guard = { A = { 8, 0, 0 }, B = { 6, 0, 0 } }, -- back: the comet tail reaches 0.96 H behind the feet (measured)
+		boxes = {
+			Body = { -0.306, 0.306, 0, 0.459, -0.191, 0.382 }, Head = { -0.229, 0.497, -0.115, 0.497, -0.574, 0 },
+			FistL = { -0.268, 0, -0.076, 0.115, -0.421, 0 }, FistR = { 0, 0.268, -0.076, 0.115, -0.421, 0 },
+			TailA = { -0.153, 0.115, -0.153, 0.229, 0, 0.306 }, TailB = { -0.535, 0.038, -0.268, 0.268, -0.076, 0.497 },
+		},
+	}
+	C.z6_t4 = { -- Nebula Ray, H 8.3 (swayer); Body = the coiled spring tail, Upper = the disc; FistL / FistR = the outer wings, riding Upper
+		Upper = { 0, 0.345, -0.031 }, Head = { 0, 0.627, -0.094 }, FistL = { -0.313, 0.627, -0.031 }, FistR = { 0.313, 0.627, -0.031 }, lie = 0.39, back = 0.376,
+		boxes = {
+			Body = { -0.219, 0.251, 0, 0.407, -0.188, 0.376 }, Upper = { -0.313, 0.313, 0, 0.595, -0.063, 0.063 }, Head = { -0.188, 0.188, -0.063, 0.376, -0.125, 0.031 },
+			FistL = { -0.345, 0, -0.157, 0.188, -0.219, 0.031 }, FistR = { 0, 0.345, -0.157, 0.188, -0.219, 0.031 },
+		},
+	}
+	C.z6_t5 = { -- Void Mantis, H 10.9 (biped with legs: legged); Sig = the abdomen, rides Body (pitch +-5, lag 0.15)
+		LegL = { -0.11, 0.413, 0 }, LegR = { 0.11, 0.413, 0 }, Head = { 0, 0.853, -0.055 }, Sig = { 0, 0.413, 0.083 },
+		FistL = { -0.165, 0.771, -0.028 }, FistR = { 0.165, 0.771, -0.028 }, lie = 0.53, back = 0.523,
+		trail = { rides = "Body", axis = 1, amp = 5, lag = 0.15 },
+		feet = { LegL = { -0.055, 0.083, -0.413, 0, -0.138, 0.083 }, LegR = { -0.083, 0.055, -0.413, 0, -0.138, 0.083 } },
+		boxes = {
+			Body = { -0.138, 0.138, 0.385, 0.881, -0.11, 0.385 }, LegL = { -0.055, 0.083, -0.413, 0, -0.138, 0.083 }, LegR = { -0.083, 0.055, -0.413, 0, -0.138, 0.083 },
+			Head = { -0.22, 0.22, -0.083, 0.248, -0.138, 0.11 }, Sig = { -0.138, 0.138, -0.193, 0.138, 0, 0.44 },
+			FistL = { -0.248, 0.028, -0.44, 0, -0.33, 0.028 }, FistR = { -0.028, 0.248, -0.44, 0, -0.33, 0.028 },
+		},
+	}
+end
+
 Geo.types = { [1] = "z4_t4", [3] = "z2_t2", [4] = "z1_t4", [5] = "z3_t3", [6] = "z1_t3", [7] = "z3_t4" }
 
 function Geo.of(creatureId: string?, bodyType: number?)

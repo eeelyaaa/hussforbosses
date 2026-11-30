@@ -93,7 +93,9 @@ function C.build(geo)
 	local S = {}
 	local lie = geo.lie or 0.4
 	local lift = ((geo and geo.back) or 0.4) * math.sin(math.rad(12)) -- the 12 degree tilt of the big hit must not sink the rear
-	local hasSig = geo.Sig ~= nil
+	-- M6-CR-S3: a Sig with a `trail` (Coal Boar's mane, riding Body) is a trailing part, not the sphinx's ticking disc
+	local trail = (geo.Sig ~= nil and geo.trail) or nil
+	local hasSig = geo.Sig ~= nil and trail == nil
 	local Af = swingDeg((geo.FistL and geo.FistL[2]) or 0.5)
 	local Ah = swingDeg((geo.LegL and geo.LegL[2]) or 0.4)
 
@@ -213,6 +215,10 @@ function C.build(geo)
 			end
 			if hasSig then
 				pose.Sig = { r = { 0, 0, 3 * Lib.sin(ph, 1, 0.12) } }
+			elseif trail then -- the mane pitches against the body's two bobs a cycle and lags them
+				local r = { 0, 0, 0 }
+				r[trail.axis] = trail.amp * Lib.sin(ph, 2, trail.lag)
+				pose.Sig = { r = r }
 			end
 			return pose
 		end),
@@ -288,6 +294,24 @@ function C.build(geo)
 		}),
 	}
 	-- The sphinx's disc is detached (nothing touches the head): it is keyed in the Body's frame and ticks on its own, never following the head's nod.
+	-- M6-CR-S3: a trailing mane settles late after each bounce of the guard and the idles (pitched against the bob at the bounce's peak, at rest on the loop's ends)
+	if trail then
+		for _, n in ipairs({ "guard", "idle", "halfIdle" }) do
+			local mv = S[n]
+			local i = 0
+			for _, key in ipairs(mv.keys) do
+				local b = key.pose.Body
+				if b and b.p and b.p[2] > 0 and key.t < mv.length - 1e-6 then
+					i = i + 1
+					local r = { 0, 0, 0 }
+					r[trail.axis] = -trail.amp * ((i % 2 == 1) and 0.6 or 0.4)
+					key.pose.Sig = { r = r }
+				elseif b and key.t >= mv.length - 1e-6 then
+					key.pose.Sig = rest()
+				end
+			end
+		end
+	end
 	return S
 end
 

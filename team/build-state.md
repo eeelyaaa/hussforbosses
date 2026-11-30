@@ -161,3 +161,8 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - Patches wanted for G2: `Ids.GROUPS_M6` (Legs, FistL2, FistR2), PlacedLod neon name match (owl wing tips), Audio wind-up cue for the floater body type.
 - CR-M3 (opus): 10 of 10 accepted from the sheet. Imported, ids in verification/m6-model-import.md.
 - Next: CR-S3 (animator opus, lock id animator-m6crs3), then my look at batches B and C in the review place, G2 (opus), PERF-F (opus), M6 gate.
+
+## 2026-11-30 04:20, batch C in the game, 38 in the review place, saved 04:19:10
+CR-S3 accepted (MovesM6 438/0, FightBackFx 0 failures, 0 stand-ins; mammoth row was a check fault, fixed). Orchestrator looked at all 38 in play (stills): see
+`team/verification/m6-cr-s3-batch-c.md`. Motion and effects of batch B and C still unjudged on screen: the manager's review.
+Next action: G2 (scripter, opus) and PERF-F (performance-optimizer, opus) one after the other (both need Studio), then the M6 gate.

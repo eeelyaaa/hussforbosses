@@ -1562,3 +1562,33 @@ for nothing generic, so CR-S2 (moves incl. the new floater set) and CR-M3 (batch
   the held pose still. FightBackFx waits 0.6 s (not 0.3) for a hovering body type to rise before reading the guard's lowest point. Its "held wind-up is still"
   row still FAILS for every flyer (Bumble Brute of batch A too, run 2026-11-30): left failing and reported, not loosened (open item for the gate).
 - 2026-11-30 TEAM CALL (M6-CR-M3-1..5, modeler-3d): batch C models (`verification/m6-cr-m3-models.md`). (1) Cinder Newt's paddle plane turned 35 deg toward -x so its flat side faces the 3/4 and play cameras (as the fox's M6-CR-M2b-1). (2) Comet Hound's comet tail leans to +x so the flopped -x ear shows at 64 px. (3) Magma Hydra: outer necks branch diagonally from the column top, outer heads raised 2 cubes (z 20..28), coils one round tube winding 1.5 turns (two stacked rings read as a cake). (4) Nebula Ray: a pointed wingtip flicks up past each curled fist; disc and wings follow one diamond outline; the spring is an open flat spiral. (5) Orbit Jelly: the spec's fallback, strands 1 wide below a 2 x 2 root on a radius-7.5 ring turned 10 deg. Pivots unchanged everywhere. Applied: batch B's lessons (anatomy first, fists hidden), `vault/playbooks/modeler-3d.md` (scripted headless builders).
+
+## TEAM CALLs M6-CRS3 (animator-vfx, CR-S3 batch C, 2026-11-30)
+- **CRS3-1 Fight overlays are pad-safe ON THE GUARD.** `Lib.padSafe(mv, geo, floor, under)`: the corner rule now also poses each fight overlay (hits, stagger, attack,
+  last heart, roar, the derived wind-up / strike / unwind) ADDED to the guard at 8 phases, as BossMoves plays it (`combined`), and alone. A set move on a creature whose
+  signature brings its own guard is made safe on that guard (a copy per creature). Found on Cinder Newt's paddle (0.10 H under) and Comet Hound's streak (0.11 H);
+  also fixed the fox's 0.04 H. Every boxed creature (batch B + C) now within 0.005 H on a 16-phase check. Cost: a creature's first full build 115-290 ms in Studio (was up
+  to 96 ms); the derived moves are built with the creature's first move (its spawn), never on the first wind-up. Applies `quality-bar.md` (no clipping), CRS2-1.
+- **CRS3-2 Moon Mite's squint is a head tip, not a head squash.** The sheet (s6) asks for a Head squash 1.04 x 0.85; the pack's style guide s5 says "the head is never
+  scaled" (and Moves.check holds the Head at 1). The squint: the head tips 9 forward (the one brow comes down over the eye) while the dome squashes (Body 1.04 / 0.92) and
+  the antennae flatten 20, 0.12 s, every 2.5 s in the idle and on every wind-up.
+- **CRS3-3 Orbit Jelly's ring ticks are instant and loop-closed.** 15 degrees a tick about the ring's own tilted axis (tilt -15), each tick a 1 ms jump (stepped rule),
+  the angle kept mod 90 (8 blocks of two colours repeat every 90). Ticks per loop rounded up to a multiple of 6 so a loop wraps on the same picture: guard 1.2 s = 12
+  ticks of 0.1 s, idle 3.6 s = 30 of 0.12 s, walk 1.0 s = 12 of 0.083 s (the sheet's 0.12 s exactly in the idle). Signature: 12 fast ticks of 0.03 s (18 on the last
+  heart). Its gloat spins the bell 360 in 45 steps every 0.04 s (the sheet's 0.06 s does not fit the brief's 0.35 s gloat).
+- **CRS3-4 Ash Bat's base-loop wing beat is 20 degrees (geo.flapAmp), not the flyer's 35:** its wings are 0.62 H long, and a 35 down-beat took the tips below its feet,
+  so the hover jumped 0.07-0.17 H with each beat (MovesM6 E7); at 20 the feet stay lowest and the hover holds 0.100-0.130 H. Overlays keep their bigger beats.
+- **CRS3-5 Coal Boar's guard is 3.0 s** (three of the charger's 1.0 s rings, so the hop still lands on each ring) with the snort every 1.5 s (0.30 s, 1.80 s); Void
+  Mantis's guard is 1.5 s (one tilt each way, the bounce twice). FightBackFx reads the held wind-up a whole guard length later.
+- **CRS3-6 Cinder Newt and Comet Hound fling the tail UP on the big hit** (TailA -12, TailB -10) and recover with Quad, a 0.04 H hold lift (their own hitBig and
+  staggered): the set's tail swing down on top of the guard sank them while reeling (FightBackFx play -0.30 / -0.15 studs). `back` set to the measured reach (1.0 /
+  0.96 H).
+- **CRS3-7 The open CR-S2 row (Glacier Mammoth's 1.0 s wind-up, 0.133 > 0.098) was the check, not the move.** The held wind-up rides the guard, and the row read the held
+  pose 0.32 s after the strike read: the guard's half-bounce between two phases. Evidence: the same mammoth read 0.127 / 0.096 / 0.105 (0.6 s failed, 1.0 s passed) in
+  one run and 0.129 / 0.136 / 0.137 in the next; with the held pose read at the same guard phase (one guard length later, nearest frame within 0.05 s) it reads 0.000 /
+  0.000 / 0.001 every run, with early 0.25-0.28. FightBackFx now reads it that way (the old reading printed as INFO). The limit was not changed. The floater's ring joins
+  the wings and skirt as base-loop motion the row skips.
+- **CRS3-8 FightBackFx waits 2 s before the first creature of a play call** (the session-start hitch: hovering creatures read their reference before the rise was drawn
+  and failed only when first; the mantis's first 0.6 s wind-up ended 0.085 s late).
+- **CRS3-9 Batch C studio/data/<id>.groups.lua hold the pivots only** (as CRS2-9), written from the groups.json; `tools/sync_group_data.py` not run.
+- Applied: `vault/playbooks/animator-vfx.md` (stepped, short, cheap effects; the feedback list), `quality-bar.md` (Feel pass; no clipping), CRS2-1..10.

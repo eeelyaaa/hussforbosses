@@ -19,6 +19,11 @@ return {
 		z4_t3 = { main = grey, accent = light, puff = { light, grey }, puffN = 6 },
 		z4_t5 = { main = grey, accent = light, puff = { light, grey }, puffN = 4 },
 		z4_t6 = { main = grey, accent = light, puff = { light, grey }, puffN = 8, aurora = { light, grey, light } },
+		-- M6-CR-S3: batch C's rows, same keys as brickbrawl's
+		z5_t1 = { puff = { light, grey }, puffN = 6, fuse = { light, grey } },
+		z5_t3 = { snort = { light, grey }, snortN = 3 },
+		z5_t4 = { puff = { light, grey }, puffN = 10, smoke = { light, grey }, smokeN = 1, erupt = { light, grey }, eruptN = 4 },
+		z6_t3 = { puff = { light, grey }, puffN = 4 },
 	},
 	titan = { main = grey, accent = light, tint = grey },
 	dust = grey,

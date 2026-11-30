@@ -22,8 +22,9 @@ else
 	local ev = Instance.new("RemoteEvent") ev.Name = "MovesM6Probe" ev.Parent = RS
 	local text = HttpService:GetAsync("http://127.0.0.1:34874/studio/checks/MovesM6Real.client.lua", true)
 	local nl = text:find("\n", 1, true)
-	-- M6-CR-S2: which batch the probe walks: set ONLY_BATCH here ("A", "B" or "all"; 20 creatures take about 4 minutes)
-	local ONLY_BATCH = "B"
+	-- M6-CR-S2: which batch the probe walks: set ONLY_BATCH here ("A", "B", "B1", "B2", "C", "C1", "C2" or "all"; 20 creatures take about 4 minutes).
+	-- (M6-CR-S3: the halves C1 / C2 fit one MCP play call each; the installer is fetched fresh on every run, so edit this line between two installs)
+	local ONLY_BATCH = "C2"
 	local body = text:sub(nl + 1):gsub('local ONLY = "all"', 'local ONLY = "' .. ONLY_BATCH .. '"', 1)
 	local ls = Instance.new("LocalScript") ls.Name = "HFB_MovesM6Probe" ls.Source = body ls.Parent = SPS
 	local srv = Instance.new("Script") srv.Name = "HFB_MovesM6ProbeSrv"

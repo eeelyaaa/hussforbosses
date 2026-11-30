@@ -116,6 +116,33 @@ do
 	real("z4_t6", 6, 14, { "Body", "FistL", "FistR", "Head", "WingL", "WingR" },
 		{ "WingL_Neon1", "WingL_Neon2", "WingL_Neon3", "WingR_Neon1", "WingR_Neon2", "WingR_Neon3" })
 end
+-- M6-CR-S3: batch C as REAL rows with brickbrawl's keys, ids 0 (Orbit Jelly bodyType 7; Cinder Newt's neon keys are its five fuse piece names).
+do
+	local C = M.creatures
+	local function real(id, bodyType, height, groupNames, neonNames)
+		local groups, neon = {}, nil
+		for _, g in ipairs(groupNames) do
+			groups[g] = 0
+		end
+		if neonNames then
+			neon = {}
+			for _, g in ipairs(neonNames) do
+				neon[g] = 0
+			end
+		end
+		C[id] = { model = "Boss_" .. id .. "_stub", bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = 0, neon = neon }
+	end
+	real("z5_t1", 3, 4, { "Body", "FistL", "FistR", "Head", "TailA", "TailB" }, { "Body_Neon1", "Body_Neon2", "Body_Neon3", "TailB_Neon1", "TailB_Neon2" })
+	real("z5_t2", 6, 5.3, { "Body", "FistL", "FistR", "Head", "Sig", "WingL", "WingR" }, { "Body" })
+	real("z5_t3", 4, 6.8, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Body" })
+	real("z5_t4", 1, 8.3, { "Body", "FistL", "FistR", "Head" }, { "Body", "FistL", "FistR", "Head" })
+	real("z5_t6", 5, 14, { "Body", "FistL", "FistR", "Head", "Upper" }, { "Body", "FistL", "FistR", "Head" })
+	real("z6_t1", 2, 4, { "Body", "FistL", "FistR", "Head", "Sig" }, { "Sig" })
+	real("z6_t2", 7, 5.3, { "Body", "FistL", "FistR", "Head", "Legs", "Sig" }, { "Head" })
+	real("z6_t3", 3, 6.8, { "Body", "FistL", "FistR", "Head", "TailA", "TailB" }, { "Body", "TailA", "TailB" })
+	real("z6_t4", 5, 8.3, { "Body", "FistL", "FistR", "Head", "Upper" }, { "Upper" })
+	real("z6_t5", 1, 10.9, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Body", "Head" })
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }
 

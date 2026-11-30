@@ -92,7 +92,7 @@ Quality passes: Function in W1/W2; Friction FR-M6 + FL-M6, Feel FE-1 + FE-M6, Lo
 ### Wave 3: last creatures, final perf, quality passes, the M6 gate
 | Id | Task | Owner | Model | Studio | Depends on | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| M6-CR-A3/M3/S3 | Creature batch C (zones 5-6) | art-director / modeler-3d / animator-vfx | opus / sonnet / sonnet | own (S3) | CR-S2 | A3 DONE (`requirements/m6-creatures-c.md`; no new body type, Orbit Jelly needs CR-S2's floater); M3, S3 TODO | `verification/m6-cr-s3-batch-c.md` |
+| M6-CR-A3/M3/S3 | Creature batch C (zones 5-6) | art-director / modeler-3d / animator-vfx | opus / sonnet / sonnet | own (S3) | CR-S2 | A3 DONE (`requirements/m6-creatures-c.md`; no new body type, Orbit Jelly needs CR-S2's floater); M3 DONE; S3 DONE (code + Studio checks, 0 stand-ins left; CR-S2's mammoth row closed: the check, not the move; on-screen look UNVERIFIED) | `verification/m6-cr-s3-batch-c.md` |
 | M6-PERF-F L | Final performance, style guide s13 (closes M5 H32) | performance-optimizer | opus | own | G2, CR-S3 | TODO | `verification/m6-perf-f.md` |
 | M6-FR-M6 | Friction, device half (new HUD) | gui-designer | sonnet | gate | G2 | TODO | `audits/m6-fr-devices.md` |
 | M6-FL-M6 | Friction, flow half | game-designer | opus | none | G2, OS2 | TODO | `audits/m6-friction.md` |

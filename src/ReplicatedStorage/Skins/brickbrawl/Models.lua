@@ -215,6 +215,39 @@ do
 	real("z4_t6", 6, 14, { Body = 97996582203983, FistL = 81344549069936, FistR = 113693992494319, Head = 115771331239816, WingL = 118401832144654, WingR = 124422084768142 },
 		{ WingL_Neon1 = 135395884970596, WingL_Neon2 = 124609247615574, WingL_Neon3 = 100084934277980, WingR_Neon1 = 72345042490262, WingR_Neon2 = 127899827871034, WingR_Neon3 = 135791011948300 })
 end
+-- M6-CR-S3 (verification/m6-model-import.md "Batch C", the group's imports 2026-11-30 03:14; requirements/m6-creatures-c.md): creature batch C, zones 5 and 6, as
+-- REAL rows (standIn = false), replacing their stand-in rows: after it no zone row is a stand-in. ONE texture for the batch (m6c-atlas.png, uploaded more than once by
+-- the importer: this id). bodyType 7 = Orbit Jelly on the floater. `neon` as batch B's: `<Group>_Neon` (welded to that group, Material Neon, atlas) and Cinder Newt's
+-- fuse pieces `Body_Neon1..3`, `TailB_Neon1..2` (welded to Body / TailB, UNTEXTURED: BossFx steps their colour, Effects.creatureFx.z5_t1.fuse).
+do
+	local C = M.creatures
+	local ATLAS = 110086974207422
+	local function real(id, bodyType, height, groups, neon)
+		C[id] = {
+			model = "Boss_" .. id, bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = ATLAS, neon = neon,
+		}
+	end
+	real("z5_t1", 3, 4, { Body = 117388154499656, FistL = 113606926093832, FistR = 121509382670288, Head = 124837622509050, TailA = 99257662861388, TailB = 120590617371061 },
+		{ Body_Neon1 = 101298125679004, Body_Neon2 = 75589839903496, Body_Neon3 = 121947179715163, TailB_Neon1 = 101461495085380, TailB_Neon2 = 136909673913827 })
+	real("z5_t2", 6, 5.3, { Body = 103013811772664, FistL = 96412378678465, FistR = 93961849130942, Head = 134990177056952, Sig = 96816815843012, WingL = 77272984550021, WingR = 122559300124489 },
+		{ Body = 135025143449038 })
+	real("z5_t3", 4, 6.8, { Body = 127222537779196, FistL = 134428304852493, FistR = 95815281565542, Head = 109897862437458, LegL = 120619710280786, LegR = 125182107683587, Sig = 136881213848335 },
+		{ Body = 101421071121126 })
+	real("z5_t4", 1, 8.3, { Body = 82224648991507, FistL = 79047595408948, FistR = 140696146029439, Head = 104852687209412 },
+		{ Body = 101770561497567, FistL = 120223265098594, FistR = 100225212027024, Head = 140589876693928 })
+	real("z5_t6", 5, 14, { Body = 90620133072130, FistL = 125424423020844, FistR = 133317350606388, Head = 130724967217680, Upper = 129411637529889 },
+		{ Body = 116104010695621, FistL = 111874399602083, FistR = 115402149026799, Head = 110754017785272 })
+	real("z6_t1", 2, 4, { Body = 129922502463919, FistL = 100457287172034, FistR = 78794742746613, Head = 93383202811213, Sig = 110961610532663 },
+		{ Sig = 133811880057720 })
+	real("z6_t2", 7, 5.3, { Body = 84472635337750, FistL = 99021873753822, FistR = 83769455481487, Head = 93375835068907, Legs = 112495950639712, Sig = 114086203161059 },
+		{ Head = 77954139406700 })
+	real("z6_t3", 3, 6.8, { Body = 90373738305154, FistL = 82848635730400, FistR = 79473566143390, Head = 122411776177789, TailA = 84369527089149, TailB = 123278424470198 },
+		{ Body = 118995305252377, TailA = 130522502068881, TailB = 75563066164577 })
+	real("z6_t4", 5, 8.3, { Body = 107295347089218, FistL = 77531104099266, FistR = 79389359748527, Head = 71351416741660, Upper = 102671441682063 },
+		{ Upper = 96956470572582 })
+	real("z6_t5", 1, 10.9, { Body = 103136247501881, FistL = 106233632191834, FistR = 78037307601170, Head = 114179974934949, LegL = 106695423247951, LegR = 84507923080879, Sig = 91151113761354 },
+		{ Body = 111975625689850, Head = 117984139129743 })
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:
 -- arrow_voxel; M6: re-imported under the group, the ids below)
 M.arrow = { meshId = 98812445471240, textureId = 122945619682059 } -- M6 re-import under the GROUP (verification/m6-model-import.md arrow_voxel)
