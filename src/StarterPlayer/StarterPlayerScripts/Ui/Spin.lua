@@ -64,7 +64,7 @@ local function build(body: Frame, m)
 	local hh = Hud.headerH() -- REL-UI-5
 	-- the outcome columns take what the screen has left (110 to 150)
 	local fixed = th + gap + gap + 34 + gap + th + 6
-	local colH = math.clamp(dh - hh - 2 * U.panelPad - 24 - fixed, 110, 150)
+	local colH = math.clamp(math.min(dh - hh - 2 * U.panelPad - 24, Hud.modalRoom()) - fixed, 110, 150) -- REL-UI-5: never more than the modal's own room (the touch header grew)
 	local y = 0
 	local first = nil
 

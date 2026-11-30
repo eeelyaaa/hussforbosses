@@ -428,7 +428,7 @@ else
 			local sf = modalFrame("Spin")
 			check(sf ~= nil and Spin.isOpen(), tag .. ": Spin screen opens")
 			if sf then
-				local body = sf.Panel.Body
+				local body = sf.Panel:FindFirstChild("Body", true) -- REL-UI-5: at 640 x 300 the taller touch header moves the body into the modal's BodyScroll: found wherever it is
 				local kids = body:GetChildren()
 				local idx = {}
 				for i, o in ipairs(kids) do
@@ -481,7 +481,7 @@ else
 				SpinCtl.selectZone(2)
 				task.wait()
 				sf = modalFrame("Spin")
-				body = sf.Panel.Body
+				body = sf.Panel:FindFirstChild("Body", true)
 				for _, o in ipairs(SpinTable.ODDS) do
 					local col = body["Outcome" .. o.tier]
 					check(col:FindFirstChild("Name").Text == string.upper(N.creatures[Ids.creature(2, o.tier)]) and col.Percent.Text == o.percent .. "%", tag .. ": zone 2 outcome " .. o.tier)
@@ -491,7 +491,7 @@ else
 				SpinCtl._onResult({ ok = true, zone = 2, creatureId = "z2_t3", tier = 3, uid = "u1" })
 				task.wait()
 				sf = modalFrame("Spin")
-				body = sf.Panel.Body
+				body = sf.Panel:FindFirstChild("Body", true)
 				check(body.Note.Text.Text == "You won Prickle Gecko! It is in your crate.", tag .. ": result line", body.Note.Text.Text)
 				check(body.Outcome3.Outline.Color == C.flashYellow and body.Outcome1.Outline.Color ~= C.flashYellow, tag .. ": the won outcome is marked")
 				audit(tag .. " spin result", root, sf, touch)
@@ -509,12 +509,12 @@ else
 				task.wait()
 				sf = modalFrame("Spin")
 				check(disabled(sf, "Spin") and not disabled(sf, "Buy1"), tag .. ": no tickets: SPIN greyed, Buy still there")
-				check(Spin.oddsListed() and sf.Panel.Body:FindFirstChild("Outcome6") ~= nil, tag .. ": no tickets: the odds are still listed")
+				check(Spin.oddsListed() and sf.Panel:FindFirstChild("Body", true):FindFirstChild("Outcome6") ~= nil, tag .. ": no tickets: the odds are still listed")
 				-- nothing beaten: "Beat a boss first", zone 1 greyed, odds listed, SPIN greyed
 				PR({ spinTickets = 2, zonesBeaten = {} })
 				task.wait()
 				sf = modalFrame("Spin")
-				body = sf.Panel.Body
+				body = sf.Panel:FindFirstChild("Body", true)
 				check(body.Note.Text.Text == "Beat a boss first", tag .. ": no zone beaten: 'Beat a boss first'", body.Note.Text.Text)
 				check(disabled(sf, "Zone1") and disabled(sf, "Spin"), tag .. ": no zone beaten: zone 1 locked, SPIN greyed")
 				check(body:FindFirstChild("Outcome1") ~= nil and body:FindFirstChild("Outcome6") ~= nil, tag .. ": no zone beaten: the six outcomes are shown")

@@ -184,10 +184,22 @@ local function headerCashRow(tag: string, name: string)
 	local cash = 12345
 	Counters.setCash(cash)
 	frames(3)
+	-- a cash change can rebuild the screen (a new header, a new plate): read the plate again
+	local function again()
+		f = modalFrame(name)
+		head = f and f:FindFirstChild("Header", true)
+		plate = head and head:FindFirstChild("HeaderCash") or plate
+		val = plate and plate:FindFirstChild("Value")
+		icon = plate and plate:FindFirstChild("Icon")
+		x = head and head:FindFirstChild("Close")
+		title = head and head:FindFirstChild("Title")
+	end
+	again()
 	local want = N.ui.cashPrefix .. Counters.short(cash)
 	check(val ~= nil and val.Text == want, tag .. ": U4 " .. name .. " header cash reads " .. want .. " and follows setCash", val and val.Text)
 	Counters.setCash(1240)
 	frames(3)
+	again()
 	check(val ~= nil and val.Text == N.ui.cashPrefix .. Counters.short(1240), tag .. ": U4 " .. name .. " header cash follows a spend", val and val.Text)
 	local l0 = math.min(plate.AbsolutePosition.X, icon and icon.AbsolutePosition.X or math.huge)
 	local r0 = plate.AbsolutePosition.X + plate.AbsoluteSize.X
