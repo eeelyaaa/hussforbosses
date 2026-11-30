@@ -25,7 +25,9 @@ the first update. Zones are not locked. F8 stands: nothing is taken from another
 | **M7 part two**, "The wall cracks" (same event) | same line; the build goes on after part one's gate | #6 Zone 7 with ten new creatures, its hazard and its carry mechanic; #9 the red panda special, live | 4 to 5 days, 8 roles | Target Wednesday 2026-12-09; latest Saturday 2026-12-12 |
 | **M8**, "The Boss Book" | `/build huss-for-bosses until M8` | #1 Boss Book; #2 Star bosses; #3 rebirth perks; #5 bag upgrades; #4 the fusion machine. Side task, look only: #21 two example bases built off to the side | 9 to 11 days, 8 roles | Saturday 2026-12-19 for the Book, Stars and perks; bag upgrades and fusion the Saturday after if they are not ready (section 3) |
 | **M9**, "Champions" | `/build huss-for-bosses until M9` | #10 daily quests and the weekly chain; #11 weekly boss rush with a best-time board; #13 visit and like bases, like boards; #19 glove skins and punch effects; #17 event-only pet and boss skins | 10 to 12 days, 9 roles | January, two Saturdays (2027-01-09 and 01-16) |
-| **Needs the manager's look first** | not a build line yet | #20 season pass (`season-pass-brainstorm.md`: approve, change or strike). #21 extra floor or spots (the example build in M8; the feature only after the manager's feedback) | | |
+| **M8b**, "The Bigger Base" | `/build huss-for-bosses until M8b` | #21 the expanded base (example B: 27 spots, terraced, 126 deep): locked until rebirth 1, then a very large cash price, or Robux at once; needs the hub enlarged (`m8-plan.md`, M8b) | tech-lead 1, builder 3, scripter (opus) 2, gui 1, designer 0.5, perf and qa 1.5 (producer paper guess; the hub spec resets it) | Target Saturday 2027-01-02, after the fusion drop; never before release |
+| **M10**, "Season 1" | `/build huss-for-bosses until M10` | #20 the season pass, shape B (Stamp Card, five stamps, a free glove first, a gold row of paid cosmetics, a season creature); needs M9's Locker and gloves (`m10-plan.md`) | Designer sizes it; paper guess 4 to 5 days | Spec week of 2027-01-18; ships Saturday 2027-02-06 |
+| **Plan notes, 2026-11-30 (second round)** | | The Boss Book: a creature enters when first PLACED in the base ("captured"); one Book that grows (46 with Zone 7); zone rewards give spin tickets AND a permanent bonus. Gloves: all ideas accepted; the group-join reward becomes a free glove (M9). No mantis: the art-director proposes another new creature (M7 part two) | | |
 | **Future, noted** | | #18 "customize your layout": a plot editor that shows only on your own land, camera above the plot, changes shown as you scroll, paid plot changes (holders, bags, designs). #14 tag-team fights | | After M9 |
 
 ---
@@ -173,7 +175,7 @@ days of the three silent counters (the fallback column says how they are filled 
 | `zonesBeaten`, `zonesSeen` (exist) | accept 7 | Fight, Zones | kept | **M7 part two** | a validator range, and a version bump because records may now hold `z7_*` ids and the new specials (as v5 did for Champ Roo) | - |
 | creature ids | `sp_giant`, `sp_scrap` (the red panda; the string is the tech-lead's), `z7_t1` .. `z7_t6` and four second creatures | - | - | **M7** | v6 if the ids are declared before release; otherwise a no-op bump with part two | - |
 | `powerBest` | number, default 0: the highest Power ever held | Bag | kept | M8 (#5 bag milestones). **Silent writer from v6** so milestones count from day one | v6 | `max(power, Rebirth.REQUIRED[rebirths])` |
-| `book` | `{ seen = { [creatureId] = wins }, star = { [creatureId] = true }, fused = { [creatureId] = true }, claimed = { [pageKey] = true } }`, default four empty tables | Fight (at each win), Book | kept | M8 (#1, #2, #4). **Silent `seen` writer from v6** so nobody's first week is lost | v6 | `seen` gets 1 for every creature now placed or in the crate; earlier wins are gone |
+| `book` (captured rule, 2026-11-30) | `{ seen = { [creatureId] = wins }, star = { [creatureId] = true }, fused = { [creatureId] = true }, claimed = { [pageKey] = true } }`, default four empty tables | Fight (at each win), Book | kept | M8 (#1, #2, #4). **Silent `seen` writer from v6** so nobody's first week is lost | v6 | `seen` gets 1 for every creature now placed or in the crate; earlier wins are gone |
 | `stats` | `{ wins, perfects, counters, carries, titans, underdogs, meterFills, giantWins }`, all 0: lifetime counts | Fight, Bag, Carry, Events | kept | M9 (quests read deltas; glove unlocks read totals). **Silent writers from v6** | v6 | All 0 |
 | boss entry `variant` (exists) | new value `star` in `Ids.VARIANTS` | Fight | as the boss | M8 (#2) | v7, no migration | - |
 | boss entry `fused` | optional number 1 or 2 on a placed or crated boss | Fusion | as the boss | M8 (#4) | v7, no migration | - |
@@ -183,11 +185,13 @@ days of the three silent counters (the fallback column says how they are filled 
 | `equipped` | `{ glove = "", fx = "", skins = {} }`; `skins` maps a creature id to a skin id | Locker | kept | M9 (#17, #19) | v7 | Default |
 | `likes` | `{ total = 0, weekId = 0, week = 0, gaveDay = 0, gaveTo = {} }`; `gaveTo` holds at most 10 user ids for today | Likes | kept | M9 (#13) | v7 | Default |
 | `rush` | `{ weekId = 0, bestMs = 0, tries = 0 }` | Rush | kept | M9 (#11) | v7 | Default |
-| `season` | not designed until #20 is approved | - | - | - | later | - |
-| `plot` (themes, holders, floors) | not designed until #18 and #21 are decided | - | - | - | later | - |
+| `season` | `{ id, stamps, claimed, gold }` (the data-engineer's shape; the creature goes in `specials`, cosmetics in `owned`) | Season | kept | M10 (#20, approved 2026-11-30) | **v8** | Default |
+| `baseExpanded` | boolean, default false; spots 18 to 27 accepted by the validator and used only when true | Shop, Base (cash or pass) | kept (default; designer confirms) | M8b (#21, example B chosen) | **v7 reserved** (or v8 with M8b) | Default false |
+| Book `captured` | the Book's record is written on the place path ("captured"), not at a win | Base (place) | kept | M7 R0 writer, M8 Book | v6 | A v5 record's placed bosses are marked captured on first load |
+| `plot` (themes, holders) | not designed until #18 is decided (#21 is `baseExpanded`) | - | - | - | later | - |
 
-So: **two versions for the whole roadmap.** v6 (release or M7) and v7 (M8, carrying M9's tables too, since an
-empty default is free). Every new field goes in `Schema.PROTECTED` with one owner in `Schema.CLAIMS`, and in
+So (updated 2026-11-30): **three versions for the whole roadmap**: v6 (release or M7), v7 (M8, carrying M9's tables and the reserved `baseExpanded` flag), v8 (M10's `season`). An
+empty default is free. Every new field goes in `Schema.PROTECTED` with one owner in `Schema.CLAIMS`, and in
 `Config.Rebirth.KEPT`. The data-engineer follows the `roblox-data` skill; the shapes above are the designer's needs,
 and the data-engineer may reshape them as long as each "needed by" still holds.
 
@@ -296,3 +300,15 @@ Exact edits. I have not touched the file.
 - Only live data settles: whether hourly-for-ten-minutes is the right beat for the giant; whether the meter makes
   full servers stickier; whether Zone 7 before the first rebirth is a real choice or ignored; whether the pet
   prompts lift the Shop funnel without lifting quits after a loss.
+
+---
+
+## 9. Updated 2026-11-30 (the manager's second and third rounds; producer)
+The numbers in this file are the designer's paper from the morning; where they differ from the plans, the plans win (`../m7-plan.md`, `../m8-plan.md` with M8b, `../m9-plan.md`, `../m10-plan.md`).
+- **Boss Book:** approved as drafted; a creature enters when first placed in the player's own base ("captured"); BOOK takes a HUD tile and SETTINGS goes to the corner gear; a finished zone gives the spin tickets and a permanent bonus that survives rebirth (+5% income for that zone is the draft's example; the designer confirms); one Book that grows (36, 46 with Zone 7), reading its list from the skin and config.
+- **Season pass:** approved as shape B: M10 (not M9: it needs M9's Locker and gloves).
+- **Expanded base:** example B chosen; M8b after the Book and the fusion drop; the hub is enlarged; the risky part is the hub.
+- **Gloves:** every idea accepted; pass rewards allowed; the free-track first stamp is a free glove; the join-the-group reward becomes a free glove in M9.
+- **Creature idea:** the mantis was dropped; the art-director proposes a different new creature (M7 part two).
+- **Prices:** the suggested ranges, figures in `../../manager-todo.md`.
+- **Release order:** the manager wants M7 in "at a minimum" before release and also to publish today: not decided by the team; `../../release-readiness.md`.

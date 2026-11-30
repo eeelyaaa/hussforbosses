@@ -66,3 +66,21 @@ Higgsfield, in board 04's style (style guide section 6, Icons): a thick closed b
 - Looked at every export. Book touch targets are 44 px or more at 874 x 402 and, as drawn in real pixels, at 640 x 300.
 - Found at 640 x 300: the HUD tiles are 36 real px at UIScale 0.732 (the live HUD's own scaling, not changed here), and the floored 14 px labels UPGRADES and REWARDS reach the screen edge. Check both in the emulator.
 - Not checked, because nothing is built: anything in Studio or on a real phone; whether a gear in the top-right corner clears Roblox's top bar on newer phones and the player list on desktop; motion and sound (the animator-vfx and audio-specialist's Feel pass: the stamp pop, the fly-to-tile, the claim count-up and a page-turn sound).
+
+## Approved 2026-11-30
+
+The manager looked at the draft: "boss book mockups look good! bosses should only be added into it when placed inside the base. "captured"". The three questions above were answered by number:
+
+| Question | The manager said | What it settles |
+|---|---|---|
+| 1. HUD | "1. yea move it" | SETTINGS becomes the small gear plate in the top-right corner (as drawn); BOOK takes the top of the right column |
+| 2. Rewards | "2. yea - we can give both of those." | Finishing a zone gives the spin tickets **and** a permanent bonus that survives rebirth. The draft's example is +5% income for that zone: a number for the game-designer to confirm on the economy sheet |
+| 3. Specials and Zone 7 | "3. book should grow as we add creatures." | One Book that grows: 36 now, 46 with Zone 7, more later. Specials stay in their own row, not counted. The Book reads its creature list from the skin and config, never a fixed 36; Zone 7's page has ten cells |
+
+**New rule from the same message: "captured".** A creature enters the Book when it is first **placed in the player's own base**, not when it is beaten. Beaten but not placed stays a silhouette. Changes to this draft before the build (the gui-designer, wording only plus one frame):
+- Every "found" and "beaten" label becomes "captured" ("NOT CAPTURED", "FIRST CAPTURED", "CAPTURED n / N"). The beaten count may stay as a stat line on a captured entry.
+- Frame 05, the NEW ENTRY moment, now fires when the creature is placed on a spot, not after the win; it must not show during a fight or a carry.
+- The silhouette cells' hint text stays (rarity chip and "TIER n"); it can add "place it in your base to capture it".
+- The "n / 36" and "13 TO GO" texts become "n / N" from the creature list.
+- The facts table's row "Per creature: found or not" becomes "captured or not", written on the place path. **The data-engineer has been told** (save v6 records captures on the place path; the key's name and shape are theirs).
+Plans: `requirements/m8-plan.md`, `requirements/m7-plan.md` ("Changed by the manager's second round").

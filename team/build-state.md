@@ -17,7 +17,9 @@ defaults", "the general layout of the map is good, just the decorations ... supe
 | M7 part one | planned: "The Giant + Boss Hours" (ongoing event), R0 save v6 first; ships Sat 2026-12-05 14:00 UTC | `requirements/m7-plan.md` (waves, part one gate 1-14) | - |
 | M7 part two | planned: "The wall cracks" (Zone 7, ten creatures, the red panda); target Wed 2026-12-09, latest Sat 12-12; starts after part one's gate | `requirements/m7-plan.md` (part two gate 1-9) | - |
 | M8 | planned, not specced to build: "The Boss Book"; Sat 2026-12-19 (bag upgrades and fusion 12-26) | `requirements/m8-plan.md` | - |
+| M8b | planned, not specced: "The Bigger Base" (expanded base, example B; the hub is enlarged); target Sat 2027-01-02, after M8, never before release | `requirements/m8-plan.md` (M8b) | - |
 | M9 | planned, not specced to build: "Champions"; Sat 2027-01-09 and 01-16 | `requirements/m9-plan.md` | - |
+| M10 | planned, not specced: "Season 1" (season pass, shape B); spec week of 2027-01-18, ships Sat 2027-02-06 | `requirements/m10-plan.md` | - |
 
 ## M6 in one breath
 Layout stays; decoration redone from mockups the manager picks (the ONE stop, R1). Meanwhile: free Creator Store music
@@ -249,3 +251,9 @@ Build lines: `/build huss-for-bosses until M7` runs both parts; add "stop after 
 Still running when this was written: the Boss Book draft (gui-designer, `requirements/boss-book/`) and the example bases (builder, `Workspace.BaseExamples`, remove before publishing). Neither is looked at by the manager yet.
 Waiting on the manager: the "Roadmap questions" and the "before M7 part two / M8" items in `manager-todo.md`. Higgsfield: 10.24 credits, all planned for release art.
 - M6-BX: two example bases built off the hub (`Workspace.BaseExamples`, unlooked, not saved): remove BaseExamples before publishing (`studio/RemoveBaseExamples.lua`).
+
+## 2026-11-30, the manager's second and third rounds are in the plans (producer)
+Plans updated: `m7-plan.md` (Book "captured" writer, Book count left open, no mantis: the art-director proposes another new creature, P2-ART2), `m8-plan.md` (Book approved as drafted and "captured"; M8b "The Bigger Base"), `m9-plan.md` (all glove ideas, the group reward becomes a glove), new `m10-plan.md` (season pass, shape B), `roadmap/roadmap.md` (table, fields: `baseExpanded` v7 reserved, `season` v8), `roadmap/manager-picks-2026-11-30.md` (third round), `boss-book/README.md` ("Approved 2026-11-30"), `manager-todo.md` (answered list, open list, prices, ads), `release-readiness.md` (new).
+The data-engineer has been told the Book's record is written when a creature is first placed in the base (R0-1, save v6, in progress and uncommitted: Schema, Migrations, Session, History).
+OPEN with the manager: the release order (publish M6 now with M7 as the first update, or hold for M7): the team does not decide it (`release-readiness.md`). Ads plan noted in `manager-todo.md`.
+Next action unchanged: finish R0 (save v6), then M7 W0.

@@ -3,7 +3,7 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
-## Roadmap questions (producer, 2026-11-30): nothing waits on them, the build uses each default
+## Roadmap questions 1-6 (producer, 2026-11-30): nothing waits on them, the build uses each default
 The plans are `requirements/m7-plan.md`, `m8-plan.md`, `m9-plan.md`. Reply with the number and your answer only where you want something other than the default.
 1. **Zone 7's theme.** Three options (`roadmap/m7-spec.md` 3.1): A Dino Studs (a lost valley behind the wall), B Candy Tiles, C Neon Grid. Default: **A**.
 2. **The red panda's name.** Rascal Ringtail, Scrappy Red or Maple Mitts ("Panda" is avoided: the pet Zen Panda exists). Default: **Rascal Ringtail**.
@@ -12,16 +12,56 @@ The plans are `requirements/m7-plan.md`, `m8-plan.md`, `m9-plan.md`. Reply with 
 5. **The Stampede in Zone 7.** Carrying a boss out of zone 7 with a pack of raptors at x1.25 speed until the first hazard hits (the walk home is about 80 s otherwise). It gives, for zone 7 only, a part of what Rocket Duck sells. Default: **build it** (it is the first thing cut if part two runs short). Say "no Stampede" to drop it.
 6. **Champ Roo's level cap with Zone 7.** Zone 7 opens levels 19 and 20 for every special (`{ 3, 6, 9, 12, 15, 18, 20 }`), shipped in part one so no cap ever goes down. Default: **yes**. Say "keep the cap" to leave zone 7 out of it.
 
-Smaller defaults the build uses (change any): the giant's look is the art-director's first of three (you pick later); Titan Hours at 01:00, 11:00 and 19:00 UTC; no koala (the red panda is the weekly special); the two extra prompts (Brawl Badger, Rocket Duck) are not built; the Lucky Spin does not gain zone 7; the first event item in M9 is earned, not sold; the boss rush has one board.
+Note: the mantis question (old Q7) is closed: "not a mantis". Smaller defaults the build uses (change any): the giant's look is the art-director's first of three (you pick later); Titan Hours at 01:00, 11:00 and 19:00 UTC; no koala (the red panda is the weekly special); the two extra prompts (Brawl Badger, Rocket Duck) are not built; the Lucky Spin does not gain zone 7; the first event item in M9 is earned, not sold; the boss rush has one board.
 
 ### Before M7 part two and M8 can start (yours)
-- [ ] Pick the Zone 7 theme and the red panda's name (questions 1 and 2). Part two's models start on the default if you have not answered by Tuesday.
-- [ ] **Look at the Boss Book draft:** `requirements/boss-book/` (open `README.md`, then the PNGs or `boss-book.figcraft`; three questions in `06-notes.png`). Approve or say what to change. M8's Book and the Book icon wait on this.
-- [ ] **Look at the example bases (#21):** `Workspace.BaseExamples` in the open place (a two-storey plot and a plot with extra spots, bosses on them), `verification/m6-base-examples.md`. Say what you think; a second floor or extra spots is not a feature until you do. Remove before publishing.
+- [ ] Pick the Zone 7 theme and the red panda's name (questions 1 and 2), and the new creature idea once the art-director shows it (question 7). Part two's models start on the default if you have not answered by Tuesday.
+- [x] Boss Book draft: **answered 2026-11-30, approved as drafted** (see "Answered 2026-11-30").
+- [x] Example bases: **answered 2026-11-30, example B chosen** (M8b). Still yours: remove `Workspace.BaseExamples` before publishing (`studio/RemoveBaseExamples.lua`).
 - [ ] **The Roblox Event cards need your yes (or you create them):** part one's card (text and image in `requirements/release-page-text.md` section 5; needs the game public first; created before Saturday 14:00 UTC) and part two's short card ("THE WALL CRACKS: ZONE 7"), created in the launch hour of part one.
 - [ ] **A Higgsfield top-up.** All 10.24 credits are planned for release art (`requirements/release-art.md`). The Book icon and the M7 teaser image need more; each cost is stated before it is spent.
 - [ ] After each publish: "migrate to latest update" in Creator Hub, so old servers do not show a temporary profile to a player with a newer save.
-- [ ] The season pass (#20): `requirements/roadmap/season-pass-brainstorm.md`. The designer recommends "not yet". Say yes, no or later; nothing is built until you approve.
+- [x] Season pass (#20): **answered 2026-11-30, approved as shape B** (M10).
+
+## Answered 2026-11-30 (the manager's words; the plans are updated)
+| Question | The manager's answer, verbatim | Where it landed |
+|---|---|---|
+| The Boss Book draft: HUD (Q1), rewards (Q2), Zone 7 and growth (Q3) | "boss book mockups look good! bosses should only be added into it when placed inside the base. "captured"" / "1. yea move it" / "2. yea - we can give both of those." / "3. book should grow as we add creatures." | `requirements/boss-book/README.md` ("Approved 2026-11-30"), `m8-plan.md`, `m7-plan.md` |
+| Season pass (#20): yes, no or later; may a final reward return; is an earner fine | "for season pass. lets do what you recommend and try shape b. maybe we have a few paid options along the way. yes season final rewards never come back unless we have a sale in shop. yea season creature is fine." | `m10-plan.md` |
+| Example bases (#21): which one, and the feature | "for layout - I like the expanded one. seems like we will have to expand the lobby, but ti should be fine. expanded base should be bought by large sum of cash. like very large requiring at least 1--2 rebirths. it's locked until rebirth 1. and then can be bought with cash. OR WITH ROBUX immediately in shop." | `m8-plan.md` (M8b) |
+| Glove ideas (#19), gloves in passes, the group reward | "glove skins all sound good to me! we can give them in passes too in free pass maybe the very first one should be a free glove. like the shape b let's have a free glove? idk. maybe make the join the group reward a free glove instead of the cash as well." | `m9-plan.md`, `m10-plan.md` |
+| A new creature idea | "new creature idea: praying mantis." then "oh okay if we have a mantis let's think of something else. not a mantis." | `m7-plan.md` (P2-ART2); no mantis |
+| Every price | "use the suggested range for everything. it's kids, they don't want to spend crazy amounts of robux, but I don't want it to feel 'free' if you know what I mean." | "Prices" below |
+| Release order | "I would like to get some of these features though in before release. so I think i'll try to get through m7 at a minimum. ..." | `release-readiness.md` (not decided by the team) |
+
+## Still open (nothing blocks the build; each has a default)
+1-6. Zone 7's theme, the red panda's name, the red panda's job, the pet tile after a lost fight, the Stampede, Champ Roo's cap with Zone 7: as listed under "Roadmap questions 1-6" above.
+7. **The new creature idea (no mantis).** The art-director proposes one idea, not a mantis and not close to any of the 38 existing creatures (M7 part two, P2-ART2). Pick one, or ask for more. Default: the art-director's first takes a Zone 7 slot.
+8. **Release timing and save v6.** Save version 6 is in progress (uncommitted in the game repo). Publish after it lands, or ship it with M7 part one. Default: v6 lands first (half a day), then publish.
+9. **Two-part M7 or all on Saturday.** Default: two parts (part one Sat 5 Dec, part two Wed 9 Dec, latest Sat 12 Dec); the cut order is in `m7-plan.md`.
+10. **The release order itself** (publish today with M7 as the first update, or hold for M7): `release-readiness.md`. The team does not decide it.
+11. **Prices:** the table below. Say "change N" for any.
+12. **The expanded base's Robux route:** "immediately in shop" is read as available **at once, even before rebirth 1** (the cash route needs rebirth 1). Default: yes. Also: the expansion is **kept through rebirth** (default yes).
+13. **Season readings:** "a few paid options" = the gold row of up to five cosmetics; the season creature is on the **free** track's last stamp; season-only items are the creature, the free glove and the gold row's cosmetics (cash and boosts repeat). Defaults as stated; say what to change.
+14. **The group glove:** a 16th glove drawn for it (placeholder "Crew Mitts"), or one of the 15. Default: a 16th. The group reward stays OFF on Live until M9's glove exists (the old "switch the group reward on Live" step: wait for M9).
+
+## Prices (the manager: "use the suggested range for everything ... kids ... not crazy ... not free")
+Provisional defaults the build uses. A figure inside a range the docs give is chosen at the lower-middle of it ("kids, not crazy, not free"). Robux prices are set on the Creator Dashboard; the team may create the approved products at these figures (the dashboard step is the orchestrator's, one line to confirm before the first change), unless the manager changes a figure.
+| # | Item | Range and source | Figure used |
+|---|---|---|---|
+| P1 | Season 1 gold row (one cosmetic per stamp, up to five) | R$99 to R$149 (`season-pass-brainstorm.md`) | **R$129** |
+| P2 | A past season's gold row in a stated shop sale | No number given ("a higher fixed price", brainstorm risk table). **No documented range** | R$179 (producer's proposal) |
+| P3 | A past season creature in a stated shop sale | No range. The game's pets run R$149 to R$349 (`Names.lua` prices) | R$299 (producer's proposal) |
+| P4 | Expanded base, Robux route (new pass) | No range in the designer's documents. For scale: Extra Spots (+2) is R$249 | R$599 (producer's proposal; the range it comes from is R$499 to R$799) |
+| P5 | A single paid glove (Gold Bricks) or effect (Gold Coins), if the manager wants them in M9 | No range in the documents | R$99 each (producer's proposal) |
+| - | The expanded base's cash price | Not Robux: the game-designer sizes it so it takes at least 1 to 2 rebirths of income (M8b) | The designer's number, on the economy sheet |
+Only P1 sits in a range the documents give. P2 to P5 have none: they are the producer's proposals, read as covered by "use the suggested range for everything" only if the manager agrees. They are **not** created on the dashboard before the orchestrator confirms. Existing prices (Rocket Duck 149 against the 199 recommendation, the pets, Auto Punch) are unchanged.
+
+## Ads (the manager's plan, 2026-11-30)
+The manager: "I'm thinking 16/day budget. maybe $10 on engagement $5 on plays. run it for 3-4 days. watch our event funnels and traffic and what players do, what happens, catch any bugs etc. and make improvements from there." (The split as written adds to 15, not 16: say if one of the numbers is meant to change.)
+- **Read before the campaign:** the vault's ad notes (`vault/roblox-docs/discovery-thumbnails-referrals-ads.md`, `vault/patterns/soft-launch-then-grow-ads-never-rescue.md`, `vault/patterns/ad-creatives-compare-different-concepts-judge-by-who-stays.md`) and Roblox's advertising standards page, which **refused automated access and is unread**: the manager reads it, or the orchestrator reads it through Chrome, before any creative goes live. Creatives and targeting are the manager's; the spend is the manager's.
+- **What the funnels give (names from `Config/Analytics.lua`):** onboarding steps `Joined`, `OnBagPad`, `FirstHuss`, `FirstGoodRelease`, `ReachedFirstBossPower`, `EnteredZone1`, `FirstFightStarted`, `FirstCounter`, `FirstBossBeaten`, `CarriedHome`, `FirstBossPlaced`, `FirstCashCollected`, `FirstBossUpgraded`, `OpenedUpgrades`, `TutorialComplete`, `FirstDailyClaimed`, `FirstTrackUpgradeBought`, `Zone2BossPlaced`, `Zone3BossPlaced`. Recurring funnels: Trip (`LeftBase`, `EnteredZone`, `FightStarted`, `FightWon`, `PastHazard`, `BossPlaced`), Shop (`Opened`, `ItemViewed`, `PromptShown`, `Purchased`, split by source tile, offer or pointOfNeed), Upgrade, Rewards, Group, Invite, Rebirth. Custom events: `FightEnd`, `BossCaptured`, `HazardHit`, `EventJoined` (titan, rush), `TutorialSkipped`, `DailyClaimed`, `ReturnedNextDay`, `SessionEnd`, `ReferralCredited`. They show in Creator Hub analytics; Roblox's dashboard benchmarks need about 100 daily users (`vault/playbooks/producer.md`), so with a small budget lean on watching what players do. The M7 event funnels (Boss Hour joins, wins) are not in this list yet: they are added with M7.
+- **After 3 to 4 days:** `/retro` with the numbers (one guess per change).
 
 ## Release page text (live-ops, 2026-11-30): yours to paste and submit
 All text is in `requirements/release-page-text.md` (nothing was pasted or submitted by the team). Field names are from the docs
@@ -54,7 +94,7 @@ The mockup pick (R1) is answered: all A, a couple of B extras (done). M6 is buil
    Also remove BaseExamples before publishing: run `studio/RemoveBaseExamples.lua` (the two example bases, M6-BX; Studio only, `verification/m6-base-examples.md`).
 4. **Publishing and the two-device sitting** (`two-device-checklist.md`): yours; publishing, Robux, sign-ins and pushing are never done by the team.
 5. **After the game has been live a day:** the Referral Rewards banner in Creator Hub (text in `requirements/m5-design.md` 5.3).
-6. **Optional:** group join setting "Anyone can join"; switching the group reward on Live; manager's call on managed pricing for the four new passes (shown Disabled on the dashboard).
+6. **Optional:** group join setting "Anyone can join"; switching the group reward on Live (wait for M9: the reward becomes a free glove then, and it stays Off on Live until it exists); manager's call on managed pricing for the four new passes (shown Disabled on the dashboard).
 7. **Release note (M6 save v5):** if you ever roll the place back to older code after M6 is live, players with v5 saves join on a temporary profile until M6 code is back. Nothing is lost.
 
 Still waiting on the team (not yours): M6 security review, Friction (device and flow), Feel review, Look review, the final gate G3, the button-look list.

@@ -30,7 +30,7 @@ is expensive (server authority, saving, economy numbers, security), sonnet for w
 
 ## Rules for this milestone
 - **Save version 6 is the first task (R0, `roadmap/roadmap.md` section 4).** It holds `specials`, `events`, `offers`, the new ids, and the silent
-  `powerBest`, `book.seen` and `stats` writers. It goes through the `roblox-data` skill with its own check. One win per Boss Hour cannot live in
+  `powerBest`, the Book's record (`book.seen`: written when a creature is first PLACED in the player's own base, not when it is beaten; see "Changed by the manager's second round" below) and `stats` writers. It goes through the `roblox-data` skill with its own check. One win per Boss Hour cannot live in
   true-only flags without one flag per hour, and it must survive a server hop, so the earlier "no new save key" assumption is dropped. Nothing else
   in M7 builds on a record that is not v6 yet.
 - Part one's gate does not wait for part two. Part two starts its server and world work only after part one's gate.
@@ -62,7 +62,7 @@ is expensive (server authority, saving, economy numbers, security), sonnet for w
 | The day-7 rotation (#9) | one | `Config.Rewards.DAY7.ROTATION`; the rule; next week's special shown as a black silhouette ("COMING SOON" until part two). Spec 2.1 |
 | The cracked wall | one | The lane's end wall shows cracks and a glow, three loose bricks, the Big Bag sways; the zone strip shows a seventh slot "???". Built by the builder in about an hour |
 | `SPECIAL_LEVEL_CAP` | one | `{ 3, 6, 9, 12, 15, 18, 20 }`, shipped with part one so no player ever sees a cap go down (proposal, spec 3.3) |
-| Zone 7 (#6) | two | Room, ten creatures in six tiers, Big Stomp hazard, the Stampede carry (proposal), the Big Bag moved 200 studs down the lane, every table 1 to 6 gains a 7. Spec 3 |
+| Zone 7 (#6) | two | Room, ten creatures in six tiers, Big Stomp hazard, the Stampede carry (proposal), the Big Bag moved 200 studs down the lane, every table 1 to 6 gains a 7. Spec 3. **Leaves the Boss Book count open** (see "Changed by the manager's second round") |
 | The red panda special (#9) | two | The runner: earns like a Rare, collects the fullest cash pad every 45 s while its owner is online (proposal). Spec 2.3 |
 | The Event cards | one, two | Part one: "THE GIANT + BOSS HOURS", subtitle "Something huge wakes up on Saturday.", teaser: the real hub wall and zone 1 gate with the giant blacked out, two lit eyes, "???"; the after-launch text adds "And something is cracking the wall at the end of the lane...". Part two: a short card "THE WALL CRACKS: ZONE 7", created in part one's launch hour. Text in `release-page-text.md` section 5 (the producer adds the part-two line and the second card) |
 
@@ -81,7 +81,7 @@ Days are calendar days. Studio work takes turns through the lock; code tasks run
 ### Part two (starts Tue 1 Dec where roles are free; its server and world work after part one's gate)
 | Wave | Work | Roles (suggested model) |
 |---|---|---|
-| **P2-W0**, from Tue 1 Dec, in parallel with part one | The manager picks the theme (default Dino Studs). Creature briefs to models: art-director sheets, modeler-3d builds the eleven creatures (ten and the red panda) and imports by the group route. No file shared with part one | art-director (opus), modeler-3d (opus) |
+| **P2-W0**, from Tue 1 Dec, in parallel with part one | The manager picks the theme (default Dino Studs). **P2-ART2: the art-director also proposes one new creature idea, not a mantis and not close to any of the 38 existing creatures (the manager picks; see "Changed by the manager's second round").** Creature briefs to models: art-director sheets, modeler-3d builds the eleven creatures (ten and the red panda) and imports by the group route. No file shared with part one | art-director (opus), modeler-3d (opus) |
 | **P2-W1**, Sat 5 to Sun 6 Dec, after part one's gate | The tables (`ROLL_ODDS`, `ZONE_MIX`, `POWER`, `INCOME`, the gate formula's end, `specialPriceZone`'s clamp, hazard list, the Titan's and Rare Rush's zone pick, the strip, the id parser's second-creature case). The lane's end rebuilt, the Big Bag moved 200 studs | tech-lead (opus), scripter (opus), builder (sonnet) |
 | **P2-W2**, Mon 7 Dec | Big Stomp, the Stampede, the creatures' moves, sound, the red panda's runner server rule. The economy paper run (zone 6 to the first zone 7 boss; a full zone 7 plot against the track costs; the Titan case) | scripter (opus), animator-vfx (opus), audio-specialist (sonnet), game-designer (opus) |
 | **P2-W3**, Tue 8 to Wed 9 Dec | Full regression, performance on a phone-sized budget, a security read of the new server paths, the orchestrator's looks, part two's gate, `handoff-m7.md` part two. Save, commit | qa-exploit-reviewer (opus), performance-optimizer (opus), orchestrator, producer (sonnet) |
@@ -124,6 +124,15 @@ Nothing here blocks the build unless the manager asked to stop after part one.
 8. The orchestrator has looked at: the zone at phone size, the hazard, one carry home with and without a hit, the red panda on a plot. Fun, pace and sound are the manager's.
 9. The place is saved; the game repo is committed; the manager's steps (publish, migrate, the second card) are in `manager-todo.md`.
 
+## Changed by the manager's second round (2026-11-30; `roadmap/manager-picks-2026-11-30.md`, last section)
+Only what the answers change. Nothing else in M7 moves.
+| Item | What changes in M7 | Where |
+|---|---|---|
+| The Boss Book's "captured" rule | A creature enters the Book when it is first **placed in the player's own base** ("captured"), not when it is beaten. So the silent Book writer in R0 hooks the **place path** (`Systems/Base`), not the win. Wins stay counted (`stats` and the entry's win count), because the Book shows them once a creature is captured. The key's name and shape are the data-engineer's call (today `Data/Schema.lua` has `book.seen[id] = { first, n, r }`, written by `Systems/History` at a win). **The data-engineer has been told** (the orchestrator, at the manager's request). A v5 record that already holds placed bosses gets those ids marked captured on its first load as v6; crated bosses count once placed | R0-1 |
+| One Book that grows | Part two leaves the Book's count open: Zone 7's ten creatures and any later creature go into the same creature list the Book reads (`Config.Zones` and the skin's names), with **no new literal 36 or 46 anywhere**. The Book is 46 with Zone 7 (the specials row is not counted). Zone 7's page has ten cells (four tiers hold two creatures): nothing may assume six cells a zone. The Book's code is M8's; M7 only keeps the door open and names the list in `handoff-m7.md` | Part two, P2-W1 |
+| A praying mantis (new idea), then dropped | The manager: "new creature idea: praying mantis." Zone 6 tier 5 is already Void Mantis, so the orchestrator asked. **The manager answered: "oh okay if we have a mantis let's think of something else. not a mantis."** No mantis. New W0 task in part two (P2-ART2): the art-director proposes **one new creature idea that is not a mantis and not close to any of the 38 existing creatures** (the 36 zone bosses, the Bag Brute and Champ Roo: a different animal or thing, silhouette, colour and setting), with a name and a sheet; the manager picks. It takes one of Zone 7's ten slots (or is held for a later event creature if the manager prefers), so the id table does not grow | P2-ART2 |
+| The group-join reward | Unchanged in M7 (it becomes a free glove with the glove system in M9). M7 does not touch `Config.Rewards.GROUP` | - |
+
 ## Answers (what the manager has said, and what the build still assumes)
 | Question | Status and what the build uses |
 |---|---|
@@ -136,6 +145,8 @@ Nothing here blocks the build unless the manager asked to stop after part one.
 | Does rebirth feel good? Is one hour to zone 6 the pace wanted? | Not answered. M7 changes neither. |
 | Zone 7's theme | The manager picks one of three (spec 3.1). Default **Dino Studs**. |
 | The red panda's name | The manager picks (spec 2.3). Default **Rascal Ringtail**. |
+| A new creature idea (the mantis was dropped) | Answered: "not a mantis". The art-director proposes one new idea, not a mantis and not close to any of the 38 (P2-ART2); the manager picks. Default if unanswered by Tuesday: the art-director's first choice takes a Zone 7 slot. |
+| The Book's count | Answered: one Book that grows (36 now, 46 with Zone 7). M7 leaves it open. |
 | The designer's six open questions | In `manager-todo.md`, "Roadmap questions", each with its default. |
 | Smaller defaults the build uses and logs | Titan Hours at 01:00, 11:00, 19:00 UTC; no koala; the two extra prompts (`fightTimeout`, `longCarry`) are not built; the Lucky Spin does not gain zone 7. |
 

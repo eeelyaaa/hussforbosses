@@ -72,3 +72,21 @@ What these settle (the orchestrator's reading; the numbered answers are to the B
   afford); OR bought with Robux at once in the shop (a new paid item: needs a price from the manager and Roblox's policy checks).
 - Glove skins (#19): all the ideas are fine. Gloves can be pass rewards; the first free-track pass tier is a free glove; the join-the-group reward becomes a free
   glove instead of cash ("maybe": default yes, reversible).
+
+## The manager's third round of answers (2026-11-30, relayed by the orchestrator)
+
+Verbatim:
+
+"oh okay if we have a mantis let's think of something else. not a mantis."
+
+"use the suggested range for everything. it's kids, they don't want to spend crazy amounts of robux, but I don't want it to feel 'free' if you know what I mean."
+
+"I would like to get some of these features though in before release. so I think i'll try to get through m7 at a minimum. and then we can try to get all the other ones as well if we have time. if we don't we can frame them like updates/events and have it release like that."
+
+"I would like to work through the art stuff etc and get it published to the game etc tooday so we can start working on the advertisements and planning them. I'm thinking 16/day budget. maybe $10 on engagement $5 on plays. run it for 3-4 days. watch our event funnels and traffic and what players do, what happens, catch any bugs etc. and make improvements from there."
+
+What these settle (the producer's reading):
+- No mantis. The art-director proposes one new creature idea, not a mantis and not close to any of the 38 existing creatures (M7 part two, P2-ART2); the manager picks.
+- Prices: the suggested ranges, with the figure inside each range chosen by "kids, not crazy, not free". The figures are in `manager-todo.md`, "Prices" (provisional defaults the build uses; Robux prices are set on the dashboard).
+- Release order: the manager wants M7 "at a minimum" before release, and also wants to publish today and run ads for 3 to 4 days. These pull apart: the team does not decide it. Two honest options with dates: `release-readiness.md`.
+- Ads: about 16 a day, 10 on engagement and 5 on plays (the manager's numbers as written), for 3 to 4 days, watching the event funnels and traffic. Notes in `manager-todo.md`, "Ads".

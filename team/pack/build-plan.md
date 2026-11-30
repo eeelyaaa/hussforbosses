@@ -583,7 +583,7 @@ Quality passes: pass 5, **the manager's playtest**, is the handoff itself.
 **The manager sees.** The game, the handoff file, the game page kit and group icon, and one checklist to run on two
 devices after they publish privately.
 
-### M7, M8 and M9: the updates after release (added by the manager, 2026-11-30)
+### M7, M8, M8b, M9 and M10: the updates after release (added by the manager, 2026-11-30)
 
 Not part of the pack approved on 2026-11-25. The manager added them on 2026-11-30: "add it as a milestone I can run in another chat with build command",
 and picked from a list of 21 ideas (`team/requirements/roadmap/manager-picks-2026-11-30.md`). The roadmap is `team/requirements/roadmap/roadmap.md`.
@@ -595,8 +595,10 @@ The approval's limits are unchanged (no publishing, no Robux, no pushing; Event 
 | M7 part two, "The wall cracks" (Zone 7, the red panda) | target Wed 2026-12-09, latest Sat 12-12 | the same line | `team/requirements/m7-plan.md` |
 | M8, "The Boss Book" | Sat 2026-12-19 (bag upgrades and fusion 12-26 if not ready) | `/build huss-for-bosses until M8` | `team/requirements/m8-plan.md` |
 | M9, "Champions" | Sat 2027-01-09 and 01-16 | `/build huss-for-bosses until M9` | `team/requirements/m9-plan.md` |
+| M8b, "The Bigger Base" (the expanded base, example B; the hub is enlarged) | target Sat 2027-01-02, after M8 | `/build huss-for-bosses until M8b` | `team/requirements/m8-plan.md` (section M8b) |
+| M10, "Season 1" (the season pass, shape B) | Sat 2027-02-06 | `/build huss-for-bosses until M10` | `team/requirements/m10-plan.md` |
 
-M8 and M9 are not specced to build level; their plans name the specs to write first. The season pass, the example bases' feature, the plot editor and tag-team
+M8, M8b, M9 and M10 are not specced to build level; their plans name the specs to write first (updated 2026-11-30 with the manager's second and third rounds). The plot editor and tag-team
 fights are not in any milestone (see the plans).
 
 ## Asset list

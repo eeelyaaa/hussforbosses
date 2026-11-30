@@ -102,3 +102,15 @@ W3 Fri 4 Dec: looks, part one's gate (14 items), handoff, save, commit. Part two
 - DEFERRED (defaults, decision 24): cross-server Titan Hour and callouts.
 - Moved: M5 PERF-2 was done in M6 (PERF-H, PERF-F).
 - M6-BX example bases (builder, 2026-11-30): BUILT in the open place, edit rows 0 FAIL, UNVERIFIED on screen (camera lines in `verification/m6-base-examples.md`); not saved; remove with `studio/RemoveBaseExamples.lua` before publishing.
+
+## M8 to M10 (planned 2026-11-30; updated with the manager's second and third rounds; not on the board until run)
+| Plan | Contents now | Where |
+|---|---|---|
+| M7 | Adds: the Book's record is written on the place path ("captured", R0-1; data-engineer told); the Book's count stays open (no 36 or 46 literal); P2-ART2: one new creature idea, not a mantis | `requirements/m7-plan.md` |
+| M8 | Boss Book approved as drafted ("captured"; BOOK tile, corner gear; zone rewards = spin tickets + a permanent bonus; one Book that grows), Stars, perks, bag upgrades, fusion | `requirements/m8-plan.md` |
+| M8b | The Bigger Base: example B (27 spots, 126 deep) as a real feature; hub enlarged (the risky part; invalidates PERF numbers and page art of the hub); spec by the tech-lead first; target Sat 2027-01-02 | `requirements/m8-plan.md` |
+| M9 | Quests, all glove ideas and the Locker, the group reward becomes a free glove, event skins, likes, the boss rush | `requirements/m9-plan.md` |
+| M10 | Season 1: season pass, shape B, a free glove first, a gold row, a season creature; ships Sat 2027-02-06 | `requirements/m10-plan.md` |
+
+### BLOCKED: manager (new)
+- The release order (`release-readiness.md`, section 3); the price table (`manager-todo.md`, "Prices"); the new creature idea once shown; the ads plan.
