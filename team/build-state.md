@@ -155,3 +155,9 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - For G2: WorldHub fails "plots 1,016 > 960" after BuildBags (bags counted: 952 + 64); anchor hazard chain dressing; ZoneWalk and Roam play checks not rerun since the redecoration; flock and balloon move only within 120 studs.
 - CR-M2: 7 of 10 accepted from the sheet; squid, kraken, fox back to modeler on opus (CR-M2b). Import all ten after.
 - Next: CR-A3 batch C looks (opus) now; import batch B; CR-S2; CR-M3; CR-S3; G2 (opus); PERF-F (opus); M6 gate + reviews.
+
+## 2026-11-30 03:17, batch B in the game, batch C imported, saved 03:15:55
+- CR-S2 (opus): MovesM6 297/0, MovesM6Real 50/50, BuildReviewLine 0 failed with 28 creatures, FightBackFx 0 failures except the mammoth's 1.0 s wind-up row (0.133 vs 0.098): open. Squid has 2 fists (spec section and mesh agree). NOT looked at on screen.
+- Patches wanted for G2: `Ids.GROUPS_M6` (Legs, FistL2, FistR2), PlacedLod neon name match (owl wing tips), Audio wind-up cue for the floater body type.
+- CR-M3 (opus): 10 of 10 accepted from the sheet. Imported, ids in verification/m6-model-import.md.
+- Next: CR-S3 (animator opus, lock id animator-m6crs3), then my look at batches B and C in the review place, G2 (opus), PERF-F (opus), M6 gate.

@@ -577,3 +577,20 @@ Source: verification/m6-model-import.md (File > Import, Studio Default preset, c
 | 100258203602094 | Tuft | Skins/brickbrawl/Dressing.lua:51 |
 | 84168193748882 | Tyre | Skins/brickbrawl/Dressing.lua:51 |
 | 98807698224892 | Vine_Hang | Skins/brickbrawl/Dressing.lua:51 |
+
+## M6 creature batch B, zones 3 and 4 (group-owned), wired into Models.lua by M6-CR-S2 (animator-vfx, 2026-11-30)
+Source: verification/m6-model-import.md "Batch B" (imported 2026-11-30 02:26, File > Import, Studio Default preset, creator Huss for Bosses, in
+`ServerStorage.BossScratch`). One texture for the batch: the importer uploaded `m6b-atlas.png` more than once; the one wired is below.
+| Kind | Source | Ids | Where wired |
+|---|---|---|---|
+| Image (atlas) | `m6b-atlas.png` | 107484821578647 | every batch B row's `textureId` (not the owl's wing tips) |
+| Mesh x5 | `z3_t1_atlas.fbx` Pinch Crab | Body 123665137938582, FistL 103889966323524, FistR 91466835000050, Head 139877283553474, Sig 96055983283943 | `creatures.z3_t1.groups` |
+| Mesh x7 | `z3_t2_atlas.fbx` Plunder Parrot | Body 115729901776308, FistL 84929418314711, FistR 132297359477982, Head 105381328115837, Sig 117233383311725, WingL 84973556402931, WingR 128384562733195 | `creatures.z3_t2.groups` |
+| Mesh x6 | `z3_t4_atlas.fbx` Tangle Squid | Body 130577693148627, FistL 71664763270263, FistR 113140536506273, Head 106948273064461, Legs 82330695723981, Sig 130714799705641 | `creatures.z3_t4.groups` |
+| Mesh x5 + 1 | `z3_t5_atlas.fbx`, `z3_t5_neon.fbx` Cannon Turtle | Body 128090164859446, FistL 84648779432190, FistR 136955468155103, Head 117176954099836, Sig 109421268995397; Sig_Neon 74081474024215 | `creatures.z3_t5.groups`, `.neon` |
+| Mesh x7 + 3 | `z3_t6_atlas.fbx`, `z3_t6_neon.fbx` Tidal Kraken | Body 130581833289169, FistL2 130211040712834, FistL 122435881361975, FistR2 71758257403365, FistR 126421415799983, Head 123648589246596, Legs 138516075491594; Body_Neon 71750683390703, FistL_Neon 108007682180282, FistR_Neon 73926798342141 | `creatures.z3_t6.groups`, `.neon` |
+| Mesh x5 | `z4_t1_atlas.fbx` Waddle Penguin | Body 105895134630013, FistL 122698266848599, FistR 91935959047172, Head 70620393026288, Sig 86450110136555 | `creatures.z4_t1.groups` |
+| Mesh x5 | `z4_t2_atlas.fbx` Tusk Walrus | Body 86303718792734, FistL 94884229598571, FistR 128095310032235, Head 108528906986703, Sig 107643683013750 | `creatures.z4_t2.groups` |
+| Mesh x6 | `z4_t3_atlas.fbx` Flurry Fox | Body 85925832594434, FistL 94171004644193, FistR 122295454668610, Head 84939849567647, TailA 103075295311037, TailB 97863835572537 | `creatures.z4_t3.groups` |
+| Mesh x7 + 1 | `z4_t5_atlas.fbx`, `z4_t5_neon.fbx` Glacier Mammoth | Body 104769431816493, FistL 85900952652837, FistR 86642852713273, Head 92697065070219, LegL 71014622335608, LegR 79503258263978, Sig 90235479727593; Sig_Neon 87471263015955 | `creatures.z4_t5.groups`, `.neon` |
+| Mesh x6 + 6 | `z4_t6_atlas.fbx`, `z4_t6_neon.fbx` Aurora Owl | Body 97996582203983, FistL 81344549069936, FistR 113693992494319, Head 115771331239816, WingL 118401832144654, WingR 124422084768142; WingL_Neon1 135395884970596, WingL_Neon2 124609247615574, WingL_Neon3 100084934277980, WingR_Neon1 72345042490262, WingR_Neon2 127899827871034, WingR_Neon3 135791011948300 (untextured) | `creatures.z4_t6.groups`, `.neon` |

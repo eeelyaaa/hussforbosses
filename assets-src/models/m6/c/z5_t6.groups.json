@@ -1,0 +1,185 @@
+{
+ "id": "z5_t6",
+ "name": "Magma Hydra",
+ "cube": 0.4,
+ "cubes": 5533,
+ "bbox_cubes": [
+  -19,
+  -15,
+  0,
+  19,
+  17,
+  35
+ ],
+ "tris": 10632,
+ "tris_main": 10156,
+ "tris_neon": 476,
+ "target": 13000,
+ "hard_cap": 14000,
+ "meshes": [
+  [
+   "Body",
+   3904,
+   4
+  ],
+  [
+   "Upper",
+   1652,
+   1
+  ],
+  [
+   "Head",
+   1828,
+   1
+  ],
+  [
+   "FistL",
+   1380,
+   3
+  ],
+  [
+   "FistR",
+   1392,
+   1
+  ]
+ ],
+ "neon_meshes": [
+  [
+   "Body_Neon",
+   168
+  ],
+  [
+   "Head_Neon",
+   96
+  ],
+  [
+   "FistL_Neon",
+   104
+  ],
+  [
+   "FistR_Neon",
+   108
+  ]
+ ],
+ "size_studs_roblox_xyz": [
+  15.2,
+  14.0,
+  12.8
+ ],
+ "tier_height_studs": 14,
+ "neon_share_of_surface_cubes": 0.05,
+ "glow_cap": 0.15,
+ "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Upper": {
+   "pivot_cubes_blender": [
+    0,
+    -2,
+    9
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.8,
+    3.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    3.6,
+    -0.8
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.257,
+    -0.057
+   ]
+  },
+  "Head": {
+   "pivot_cubes_blender": [
+    0,
+    -1,
+    24
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.4,
+    9.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    9.6,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.686,
+    -0.029
+   ]
+  },
+  "FistL": {
+   "pivot_cubes_blender": [
+    8,
+    -1,
+    22
+   ],
+   "pivot_studs_blender": [
+    3.2,
+    -0.4,
+    8.8
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -3.2,
+    8.8,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.229,
+    0.629,
+    -0.029
+   ]
+  },
+  "FistR": {
+   "pivot_cubes_blender": [
+    -8,
+    -1,
+    22
+   ],
+   "pivot_studs_blender": [
+    -3.2,
+    -0.4,
+    8.8
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    3.2,
+    8.8,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.229,
+    0.629,
+    -0.029
+   ]
+  }
+ }
+}

@@ -88,6 +88,34 @@ do
 	real("z2_t6", 4, 14, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Sig" })
 	real("sp_champ", 1, 9, { "Body", "FistL", "FistR", "Head", "Sig" }, { "Body", "Head" })
 end
+-- M6-CR-S2: batch B as REAL rows with brickbrawl's keys, ids 0 (bodyType 7 = the floater; the owl's neon keys are its piece names).
+do
+	local C = M.creatures
+	local function real(id, bodyType, height, groupNames, neonNames)
+		local groups, neon = {}, nil
+		for _, g in ipairs(groupNames) do
+			groups[g] = 0
+		end
+		if neonNames then
+			neon = {}
+			for _, g in ipairs(neonNames) do
+				neon[g] = 0
+			end
+		end
+		C[id] = { model = "Boss_" .. id .. "_stub", bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = 0, neon = neon }
+	end
+	real("z3_t1", 2, 4, { "Body", "FistL", "FistR", "Head", "Sig" })
+	real("z3_t2", 6, 5.3, { "Body", "FistL", "FistR", "Head", "Sig", "WingL", "WingR" })
+	real("z3_t4", 7, 8.3, { "Body", "FistL", "FistR", "Head", "Legs", "Sig" })
+	real("z3_t5", 2, 10.9, { "Body", "FistL", "FistR", "Head", "Sig" }, { "Sig" })
+	real("z3_t6", 7, 14, { "Body", "FistL", "FistL2", "FistR", "FistR2", "Head", "Legs" }, { "Body", "FistL", "FistR" })
+	real("z4_t1", 2, 4, { "Body", "FistL", "FistR", "Head", "Sig" })
+	real("z4_t2", 2, 5.3, { "Body", "FistL", "FistR", "Head", "Sig" })
+	real("z4_t3", 3, 6.8, { "Body", "FistL", "FistR", "Head", "TailA", "TailB" })
+	real("z4_t5", 1, 10.9, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Sig" })
+	real("z4_t6", 6, 14, { "Body", "FistL", "FistR", "Head", "WingL", "WingR" },
+		{ "WingL_Neon1", "WingL_Neon2", "WingL_Neon3", "WingR_Neon1", "WingR_Neon2", "WingR_Neon3" })
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }
 

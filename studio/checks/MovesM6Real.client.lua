@@ -24,8 +24,22 @@ local function check(label, ok, extra)
 end
 local function info(l) say("INFO " .. l) end
 
-local IDS = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6" }
-local FLYER = { z1_t3 = true }
+local IDS = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6",
+	-- M6-CR-S2: batch B (the crab walks sideways: its Body turns 90, the model pivot still follows the leg)
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+-- M6-CR-S2: the installer may cut the list to one batch (it rewrites this line): "A", "B" or "all"
+local ONLY = "all"
+if ONLY == "A" then
+	IDS = table.move(IDS, 1, 10, 1, {})
+elseif ONLY == "B" then
+	IDS = table.move(IDS, 11, 20, 1, {})
+elseif ONLY == "B1" then -- halves: one MCP play call times out near 100 s
+	IDS = table.move(IDS, 11, 15, 1, {})
+elseif ONLY == "B2" then
+	IDS = table.move(IDS, 16, 20, 1, {})
+end
+local FLYER = { z1_t3 = true, z3_t2 = true, z4_t6 = true }
+local FLOATER = { z3_t4 = true, z3_t6 = true } -- M6-CR-S2: 0.06 to 0.10 H (box corners; 0.05 to 0.12 H allowed in play)
 local WINDOW, SPEED, LEN = 6, 6, 36
 
 local function main()
@@ -134,7 +148,9 @@ local function main()
 			check(cid .. " tag stays attached to the Body in every frame", frames > 60 and tagSeen and tagBad == 0, ("%d bad frames of %d"):format(tagBad, frames))
 			check(cid .. " drawn position within 1 stud of Roam.at in every frame", errMax <= 1, ("%.3f"):format(errMax))
 			check(cid .. " BossMoves keeps the walk loop as the base while it walks", walkBad == 0, walkBad .. " frames")
-			if FLYER[cid] then
+			if FLOATER[cid] then
+				check(cid .. " floats 0.05 to 0.12 H above the ground while it glides", lowMin >= 0.05 * H and lowMax <= 0.12 * H, ("%.3f..%.3f of %.2f"):format(lowMin, lowMax, 0.08 * H))
+			elseif FLYER[cid] then
 				check(cid .. " hovers 0.07 to 0.14 H above the ground while it walks", lowMin >= 0.07 * H and lowMax <= 0.14 * H + 0.35, ("%.3f..%.3f of %.2f"):format(lowMin, lowMax, 0.1 * H))
 			else
 				check(cid .. " never goes below the ground and its planted feet stay within 0.06 H (never floats)", lowMin >= -0.02 * H and lowMax <= 0.06 * H, ("%.3f..%.3f, H %.1f"):format(lowMin, lowMax, H))

@@ -6,7 +6,7 @@ local S = {}
 
 -- Walk cycle: one cycle is two steps and covers STRIDE_H x H studs; T = clamp(STRIDE_H x H / speed, T_MIN, T_MAX).
 -- M6-MO-1: [4] the charger (a quadruped's cycle: its leg angles come from STANCE = this / 2, Moves/charger.lua), [6] the flyer (a hover: no feet)
-S.STRIDE_H = { [1] = 0.55, [2] = 0.45, [3] = 0.60, [4] = 0.80, [5] = 0.80, [6] = 0.60 } -- by body type: biped, squat, tailed, charger, swayer, flyer
+S.STRIDE_H = { [1] = 0.55, [2] = 0.45, [3] = 0.60, [4] = 0.80, [5] = 0.80, [6] = 0.60, [7] = 0.60 } -- by body type: biped, squat, tailed, charger, swayer, flyer, floater (M6-CR-S2: a glide, as the flyer)
 S.T_MIN, S.T_MAX = 0.6, 2.0
 S.STRIDE_TOLERANCE = 0.3 -- |speed x T - STRIDE_H x H| <= this x STRIDE_H x H, unless T was clamped
 S.CROSSFADE = 0.2 -- seconds a base loop takes over from the one it replaces (no pop on start or stop)

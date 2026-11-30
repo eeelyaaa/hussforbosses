@@ -33,7 +33,10 @@ local Config = require(RS.Shared.Config)
 local Brick = require(RS.Skins.brickbrawl.Models).creatures
 local Stub = require(RS.Skins.stub.Models).creatures
 
-local BATCH = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6", "sp_champ" }
+local BATCH = { "z1_t2", "z1_t3", "z1_t4", "z1_t5", "z1_t6", "z2_t1", "z2_t3", "z2_t4", "z2_t5", "z2_t6", "sp_champ",
+	-- M6-CR-S2: batch B (zones 3 and 4)
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+local BATCH_B = { "z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
 local SHEET = { -- body type, height (studs), groups, neon groups (the sheet / the import)
 	z1_t2 = { 1, 5.3, "Body,FistL,FistR,Head,LegL,LegR,Sig" },
 	z1_t3 = { 6, 6.8, "Body,FistL,FistR,Head,WingL,WingR" },
@@ -46,6 +49,17 @@ local SHEET = { -- body type, height (studs), groups, neon groups (the sheet / t
 	z2_t5 = { 5, 10.9, "Body,FistL,FistR,Head,Sig,Upper", "Sig" },
 	z2_t6 = { 4, 14, "Body,FistL,FistR,Head,LegL,LegR,Sig", "Sig" },
 	sp_champ = { 1, 9, "Body,FistL,FistR,Head,Sig", "Body,Head" },
+	-- M6-CR-S2: batch B (m6-creatures-b.md, verification/m6-model-import.md "Batch B")
+	z3_t1 = { 2, 4, "Body,FistL,FistR,Head,Sig" },
+	z3_t2 = { 6, 5.3, "Body,FistL,FistR,Head,Sig,WingL,WingR" },
+	z3_t4 = { 7, 8.3, "Body,FistL,FistR,Head,Legs,Sig" },
+	z3_t5 = { 2, 10.9, "Body,FistL,FistR,Head,Sig", "Sig" },
+	z3_t6 = { 7, 14, "Body,FistL,FistL2,FistR,FistR2,Head,Legs", "Body,FistL,FistR" },
+	z4_t1 = { 2, 4, "Body,FistL,FistR,Head,Sig" },
+	z4_t2 = { 2, 5.3, "Body,FistL,FistR,Head,Sig" },
+	z4_t3 = { 3, 6.8, "Body,FistL,FistR,Head,TailA,TailB" },
+	z4_t5 = { 1, 10.9, "Body,FistL,FistR,Head,LegL,LegR,Sig", "Sig" },
+	z4_t6 = { 6, 14, "Body,FistL,FistR,Head,WingL,WingR", "WingL_Neon1,WingL_Neon2,WingL_Neon3,WingR_Neon1,WingR_Neon2,WingR_Neon3" },
 }
 local function keysOf(t)
 	local o = {}
@@ -109,6 +123,9 @@ try("B", function()
 	local has = {}
 	for _, g in ipairs(Moves.GROUPS) do has[g] = true end
 	C("B5 Moves.GROUPS carries LegL, LegR, WingL and WingR", has.LegL and has.LegR and has.WingL and has.WingR)
+	-- M6-CR-S2: the floater (body type 7) and its groups
+	C("B6 Moves.get(7, ...) is the floater (a guard that hovers, Legs keyed), Moves.GROUPS carries Legs, FistL2 and FistR2", has.Legs and has.FistL2 and has.FistR2
+		and Moves.get(7, "z3_t4") ~= nil and Moves.get(7, "z3_t4").guard.keys[2].pose.Legs ~= nil and Moves.get(7, "z3_t6").walk.keys[2].pose.FistL2 ~= nil)
 end)
 
 -- C. groups -------------------------------------------------------------------------------------------------------------------------------
@@ -243,6 +260,7 @@ local FOOT_LEGS = {
 	-- the groups whose foot touches the pad in the walk, by body type's creature
 	z1_t2 = { "LegL", "LegR" }, z1_t5 = { "LegL", "LegR" }, z1_t6 = { "LegL", "LegR" }, z2_t4 = { "LegL", "LegR" },
 	z1_t4 = { "FistL", "FistR", "LegL", "LegR" }, z2_t6 = { "FistL", "FistR", "LegL", "LegR" },
+	z4_t5 = { "LegL", "LegR" }, -- M6-CR-S2: Glacier Mammoth
 }
 -- M6-MO-FIX-1 (G1 FAIL 3: E1/E2 measured the foot CENTRE and passed while every legged walker put a toe or heel 0.3 to 0.8 studs into the pad in play).
 -- Now E poses the REAL imported template (Boss_<id>, the first in Workspace.Zones) the way BossMoves does (Body = pivot x T(p) x R(r); each group =
@@ -347,6 +365,70 @@ try("E", function()
 		end
 		C(("E4 %s: the strike's dive keeps the hover base + the dive's Body y >= 0.02 H (lowest %.3f H)"):format(id, worst), worst >= 0.02 - 1e-9)
 	end
+	-- M6-CR-S2 (the corner rule on EVERY move of batch B): the real template posed as BossMoves poses it (straight lines between keys, rest before a group's
+	-- first key, each part's box scaled by its own pose's s), 48 samples per move, every move but carryRock (played on the player's head)
+	local MovesLib = require(RS.Shared.Moves._lib)
+	local function lowAll(rg, mv, t)
+		local function pr(g)
+			local q = MovesLib.sampleAt(mv, g, t)
+			if not q then return Vector3.zero, CFrame.identity, Vector3.one end
+			local p, r, sc = q.p, q.r, q.s
+			return Vector3.new(p[1], p[2], p[3]) * rg.H, CFrame.Angles(math.rad(r[1]), math.rad(r[2]), math.rad(r[3])), Vector3.new(sc[1], sc[2], sc[3])
+		end
+		-- a Body scale is about the FEET (BossMoves): the Body part's centre and every group's pivot move with it
+		local bp, br, bs = pr("Body")
+		local feet = CFrame.new(bp) * br
+		local rel = rg.bodyRel
+		local lo = boxLow(feet * CFrame.new(rel.Position * bs) * rel.Rotation, rg.body.Size * bs)
+		local loG = "Body"
+		for g, j in pairs(rg.parts) do
+			local p, r, sc = pr(g)
+			local piv = rel * j.C0
+			-- a group's scale is about its PIVOT (BossMoves: the size scaled, the position corrected)
+			local c1 = CFrame.new(j.C1i.Position * sc) * j.C1i.Rotation
+			local l = boxLow(feet * CFrame.new(piv.Position * bs) * piv.Rotation * (CFrame.new(p) * r) * c1, j.part.Size * sc)
+			if l < lo then lo, loG = l, g end
+		end
+		return lo / rg.H, loG
+	end
+	local FLOAT = { z3_t4 = true, z3_t6 = true }
+	local FLY = { z3_t2 = true, z4_t6 = true }
+	for _, id in ipairs(BATCH_B) do
+		local m = templateOf(id)
+		if not m then
+			C("E6 " .. id .. ": the imported template Boss_" .. id .. " is in Workspace.Zones (SetupBosses)", false)
+			continue
+		end
+		local rg = rig(m)
+		local bt = Brick[id].bodyType
+		local worst, worstAt = 1e9, "-"
+		for _, n in ipairs(ALL) do
+			local mv = n ~= "carryRock" and Moves.resolve(bt, id, n)
+			if mv then
+				for s2 = 0, 48 do
+					local t = mv.length * s2 / 48
+					local lo, g = lowAll(rg, mv, t)
+					if lo < worst then worst, worstAt = lo, ("%s at %.2f s (%s)"):format(n, t, g) end
+				end
+			end
+		end
+		C(("E6 %s: every move (%d names), 48 samples each, on the real template: the lowest CORNER of any part is %.4f H (>= -0.01 H; worst %s)"):format(id, #ALL - 1, worst, worstAt), worst >= -0.01)
+		if FLOAT[id] or FLY[id] then
+			local lo, hi = 1e9, -1e9
+			for _, n in ipairs({ "guard", "idle", "halfIdle", "walk" }) do
+				local mv = Moves.resolve(bt, id, n)
+				for s2 = 0, 96 do
+					local l = lowAll(rg, mv, mv.length * s2 / 96)
+					lo, hi = math.min(lo, l), math.max(hi, l)
+				end
+			end
+			if FLOAT[id] then
+				C(("E7 %s: the floater's lowest point stays %.3f to %.3f H above the pad in every base loop (0.06 to 0.10 H, s0.10)"):format(id, lo, hi), lo >= 0.06 - 0.005 and hi <= 0.10 + 0.005)
+			else
+				C(("E7 %s: the flyer's lowest point stays %.3f to %.3f H above the pad in every base loop (0.07 to 0.14 H)"):format(id, lo, hi), lo >= 0.07 and hi <= 0.14)
+			end
+		end
+	end
 	-- the snake, the gecko and the beetle: the body never goes below the pad in the walk
 	for _, id in ipairs({ "z2_t5", "z2_t3", "z2_t1" }) do
 		local mv = Moves.resolve(Brick[id].bodyType, id, "walk")
@@ -403,7 +485,7 @@ try("G", function()
 	for id, row in pairs(Brick) do
 		if row.standIn == false then real += 1 end
 	end
-	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1 = 18): the review line builds one slot per row", real == 18, real)
+	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1, batch B 10 = 28): the review line builds one slot per row", real == 28, real)
 end)
 
 print(("MovesM6: SUMMARY %d PASS, %d FAIL"):format(passed, failed))

@@ -125,7 +125,7 @@ local function fxColors(rec)
 		return t.main, t.accent
 	end
 	local o = Skin.get("Effects.creatureFx." .. rec.id)
-	local c = o or Skin.need("Effects.tierFx." .. rec.tier)
+	local c = (o and o.main and o.accent) and o or Skin.need("Effects.tierFx." .. rec.tier) -- M6-CR-S2: a row with only puff / aurora keeps the tier's colours
 	return c.main, c.accent
 end
 
@@ -623,6 +623,7 @@ local STRIKE_CUBES = CFG.STRIKE_CUBES or { count = { [0] = 0, 3, 4, 4 }, life = 
 local STRIKE_POOL = 4 -- strike emitters in turn (Color is per emitter and applies to its live particles too)
 local dust -- { part, e, liveUntil }
 local strikes = {} -- { part, e, liveUntil }
+local puffs = {} -- M6-CR-S2: { part, e, liveUntil }, in turn (a signature's puff of cubes)
 local strikeNext = 1
 BossFx.smallCounts = { dust = 0, strike = 0 } -- particles emitted (for the check)
 
@@ -637,6 +638,11 @@ local function parkSmall(now: number)
 		dust.part.Parent = nil
 	end
 	for _, u in ipairs(strikes) do
+		if u.part.Parent and now >= u.liveUntil then
+			u.part.Parent = nil
+		end
+	end
+	for _, u in ipairs(puffs) do
 		if u.part.Parent and now >= u.liveUntil then
 			u.part.Parent = nil
 		end
@@ -704,6 +710,106 @@ local function strikeCubes(rec, info)
 	u.e:Emit(n)
 	u.liveUntil = clock() + STRIKE_CUBES.life + 0.2
 	BossFx.smallCounts.strike += n
+end
+
+-- M6-CR-S2 creature glow and puffs (m6-creatures-b.md s4, s10; Config.BossFx AURORA_*, FUSE_BLINK, PUFF, GLOW_RANGE) ----------------------------------
+-- glow: the model's Neon pieces this module drives: Aurora Owl's wing-tip bands `Wing<L|R>_Neon<n>` (colour stepped through Effects.creatureFx.<id>.aurora,
+-- band n offset n steps; a hard step) and a blinking fuse (Config.BossFx.FUSE_BLINK.pieces[id]: Neon on `on` s every `every` s). Written only when the value
+-- changes, only within GLOW_RANGE of the camera. puff: a signature's impact bursts the row's `puff` colours at the striking part (any tier).
+local glowOnly = {} -- model -> rec: models that get only the glow (the review line's clones: BossFx.watchGlow)
+local function scanGlow(model: Model, id: string)
+	local g = { bands = {}, fuse = nil, idx = {}, fuseOn = nil }
+	local aurora = Skin.get("Effects.creatureFx." .. id .. ".aurora")
+	local fuseName = CFG.FUSE_BLINK and CFG.FUSE_BLINK.pieces and CFG.FUSE_BLINK.pieces[id]
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local n = aurora and tonumber(string.match(d.Name, "^Wing[LR]_Neon(%d)$"))
+			if n then
+				table.insert(g.bands, { part = d, n = n })
+			elseif fuseName and d.Name == fuseName then
+				g.fuse = d
+			end
+		end
+	end
+	if #g.bands == 0 and not g.fuse then
+		return nil
+	end
+	g.aurora = aurora
+	return g
+end
+local function stepGlow(rec, now: number, camPos: Vector3?)
+	local g = rec.glow
+	if not g or not rec.model.Parent then
+		return
+	end
+	if camPos and (rec.model:GetPivot().Position - camPos).Magnitude > (CFG.GLOW_RANGE or 150) then
+		return
+	end
+	if #g.bands > 0 and g.aurora then
+		local step = math.floor(now / (CFG.AURORA_STEP_S or 0.667))
+		local sync = rec.glowSyncUntil and now < rec.glowSyncUntil
+		local nc = #g.aurora
+		for _, b in ipairs(g.bands) do
+			local i = (if sync then step else step + b.n - 1) % nc + 1
+			if g.idx[b.part] ~= i then
+				g.idx[b.part] = i
+				b.part.Color = g.aurora[i]
+			end
+		end
+	end
+	if g.fuse then
+		local fb = CFG.FUSE_BLINK
+		local on = (now % fb.every) < fb.on
+		if g.fuseOn ~= on then
+			g.fuseOn = on
+			g.fuse.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+	end
+end
+-- the review line (studio/review/Driver.lua): its clones carry no tags, so BossFx never tracks them; this gives them the glow only (no aura, no effects)
+function BossFx.watchGlow(model: Model)
+	local id = model:GetAttribute("CreatureId")
+	if type(id) ~= "string" or glowOnly[model] then
+		return glowOnly[model] ~= nil
+	end
+	local g = scanGlow(model, id)
+	if g then
+		glowOnly[model] = { model = model, id = id, glow = g }
+	end
+	return g ~= nil
+end
+BossFx._stepGlow = stepGlow
+
+local puffNext = 1 -- (the pool `puffs` is declared with the strike pool, parkSmall reads it)
+BossFx.puffCount = 0
+local function puff(rec, info)
+	local row = Skin.get("Effects.creatureFx." .. rec.id)
+	if not (row and row.puff and level > 0) then
+		return
+	end
+	local P = CFG.PUFF
+	local u = puffs[puffNext]
+	if not u then
+		u = smallUnit("FxPuff", {
+			life = NumberRange.new(P.life * 0.7, P.life), speed = NumberRange.new(P.speed[1], P.speed[2]), accel = Vector3.new(0, -P.gravity, 0),
+			shape = Enum.ParticleEmitterShape.Sphere, inout = Enum.ParticleEmitterShapeInOut.Outward, size = seq(kp(0, P.size), kp(1, 0)),
+		})
+		puffs[puffNext] = u
+	end
+	puffNext = puffNext % 3 + 1
+	local cols = row.puff
+	u.e.Color = ColorSequence.new(cols[1], cols[#cols])
+	u.e.Texture = texture()
+	u.part.Size = Vector3.one * clamp(0.12 * rec.H, 0.6, 2)
+	u.part.CFrame = CFrame.new(strikePos(rec, info))
+	u.part.Parent = folder()
+	local n = row.puffN or 6
+	if level <= 1 then
+		n = math.ceil(n / 2)
+	end
+	u.e:Emit(n)
+	u.liveUntil = clock() + P.life + 0.2
+	BossFx.puffCount += n
 end
 
 -- tracking -----------------------------------------------------------------------------------------------------
@@ -961,6 +1067,7 @@ function BossFx.add(model: Model)
 			remove(model)
 		end
 	end))
+	rec.glow = scanGlow(model, id) -- M6-CR-S2: the owl's aurora bands, the turtle's fuse
 	tracked[model] = rec
 	nTracked += 1
 	if model:GetAttribute("Variant") == "titan" then
@@ -1212,6 +1319,13 @@ function BossFx.notify(model: Model, name: string, phase: string, info)
 			footDust(rec)
 		end
 		return
+	end
+	-- M6-CR-S2: a signature's impact bursts the creature's own puff (any tier); its wind-up syncs the aurora bands to one colour
+	if (name == "attack" or name == "lastHeart" or name == "strike" or name == "strikeLast") and phase == "impact" then
+		puff(rec, info)
+	end
+	if ((name == "attack" or name == "lastHeart") and phase == "windup") or (name == "windup" and phase == "start") then
+		rec.glowSyncUntil = clock() + (CFG.AURORA_SYNC_S or 0.35)
 	end
 	if rec.tier < CFG.ATTACK_MIN_TIER then
 		if (name == "attack" or name == "lastHeart") and phase == "impact" and rec.tier >= 1 then
@@ -1760,6 +1874,23 @@ function BossFx.step(dt: number)
 		end
 	end
 	parkSmall(now)
+	-- M6-CR-S2: the creature glow (tracked bosses and the review line's clones)
+	do
+		local cam = workspace.CurrentCamera
+		local camPos = (camOverride and camOverride.Position) or (cam and cam.CFrame.Position)
+		for _, rec in pairs(tracked) do
+			if rec.glow then
+				stepGlow(rec, now, camPos)
+			end
+		end
+		for m, rec in pairs(glowOnly) do
+			if not m.Parent then
+				glowOnly[m] = nil
+			else
+				stepGlow(rec, now, camPos)
+			end
+		end
+	end
 	stepFight(now, dt)
 	beamStep(now)
 	if pendingArrive then

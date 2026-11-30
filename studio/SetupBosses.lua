@@ -39,12 +39,17 @@ local function check(label, ok, extra)
 	if not ok then fails += 1 end
 end
 
-local skinTex, skinGroups, skinRows = {}, {}, {}
+local skinTex, skinGroups, skinRows, skinAurora = {}, {}, {}, {}
 do
 	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
 	local ok, M = pcall(function() return require(mod) end)
 	if ok and type(M) == "table" then
 		for id, c in pairs(M.creatures) do skinTex[id] = c.textureId; skinGroups[id] = c.groups; skinRows[id] = c end
+		-- M6-CR-S2: the aurora band colours (Aurora Owl's untextured wing tips start in them)
+		local okE, E = pcall(function() return require(ReplicatedStorage.Skins.brickbrawl.Effects) end)
+		if okE and type(E) == "table" and E.creatureFx then
+			for id, row in pairs(E.creatureFx) do if row.aurora then skinAurora[id] = row.aurora end end
+		end
 	else
 		say("SetupBosses: INFO Skins/brickbrawl/Models not loadable (sync src/ first); using the importer's textures")
 	end
@@ -200,14 +205,17 @@ local function setup(B)
 			if (d:IsA("Model") or d:IsA("Folder")) and d.Name:sub(1, #ID + 5) == ID .. "_neon" and not d.Name:find("_olduser", 1, true) then nsrc = d break end
 		end
 		check(tag .. "BossScratch." .. ID .. "_neon exists", nsrc ~= nil)
-		for g, meshId in pairs(B.neon) do
-			local np = nsrc and nsrc:FindFirstChild(g .. "_Neon", true)
+		for key, meshId in pairs(B.neon) do
+			-- M6-CR-S2: a neon key is a group (its piece is `<Group>_Neon`) or a piece name `<Group>_Neon<n>` (Aurora Owl's wing-tip bands, welded to WingL / WingR)
+			local pieceName = key:find("_Neon", 1, true) and key or (key .. "_Neon")
+			local g = pieceName:match("^(%w-)_Neon")
+			local np = nsrc and nsrc:FindFirstChild(pieceName, true)
 			if not (np and np:IsA("BasePart") and parts[g]) then
-				check(tag .. g .. "_Neon piece found and its group exists", false)
+				check(tag .. pieceName .. " piece found and its group exists", false)
 			else
 				local c = np:Clone()
 				for _, ch in ipairs(c:GetChildren()) do ch:Destroy() end
-				c.Name = g .. "_Neon"
+				c.Name = pieceName
 				-- M6-G1: each FBX import lands at its own stacked height (same X/Z, the file origin = the model's pivot), so the neon piece is
 				-- placed by its offset from ITS import's pivot, carried onto the atlas import's pivot (F:ToObjectSpace(np.CFrame) put it 20-40
 				-- studs off its group: Boss_z2_t6's Sig_Neon 37 studs under the floor)
@@ -217,21 +225,32 @@ local function setup(B)
 				c.CFrame = F:ToObjectSpace(world)
 				local gcf = src[g].CFrame
 				local rel = gcf:PointToObjectSpace(world.Position)
-				local half = src[g].Size / 2 + Vector3.new(0.6, 0.6, 0.6)
-				check(tag .. g .. "_Neon sits on its group (centre inside " .. g .. "'s box + 0.6)", math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z,
+				-- M6-CR-S2: the boxes TOUCH (within 0.6): a piece bigger than its group's own mesh (Glacier Mammoth's Neon tusks hang 1.5 studs out of the
+				-- matte root rings of Sig) is still on it; a misplaced import is 20-40 studs off (F2)
+				local half = src[g].Size / 2 + np.Size / 2 + Vector3.new(0.6, 0.6, 0.6)
+				check(tag .. pieceName .. " sits on its group (its box touches " .. g .. "'s box, + 0.6)", math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z,
 					("%.2f, %.2f, %.2f"):format(rel.X, rel.Y, rel.Z))
 				c.PivotOffset = CFrame.identity
 				c.Anchored = false; c.CanCollide = false; c.CanTouch = false; c.CanQuery = false; c.Massless = true; c.CastShadow = false
+				local band = tonumber(pieceName:match("_Neon(%d)$"))
 				if c:IsA("MeshPart") then
-					if skinTex[ID] then c.TextureID = "rbxassetid://" .. tostring(skinTex[ID]) end
-					c.Color = Color3.new(1, 1, 1)
+					if band then
+						-- M6-CR-S2: an aurora band is UNTEXTURED (BossFx steps its Color); it starts in its band's colour (the skin's Effects.creatureFx.<id>.aurora)
+						c.TextureID = ""
+						c.Color = (skinAurora[ID] and skinAurora[ID][band]) or Color3.new(1, 1, 1)
+					else
+						if skinTex[ID] then c.TextureID = "rbxassetid://" .. tostring(skinTex[ID]) end
+						c.Color = Color3.new(1, 1, 1)
+					end
 					c.Material = Enum.Material.Neon
 					c.Reflectance = 0
 				end
 				local w = Instance.new("WeldConstraint"); w.Name = "Weld"; w.Part0 = parts[g]; w.Part1 = c; w.Parent = c
 				c.Parent = model
 				nNeon += 1
-				check(tag .. g .. "_Neon: Neon material, welded to " .. g .. ", mesh is the row's neon id", c.Material == Enum.Material.Neon and w.Part0 == parts[g] and c.MeshId:find(tostring(meshId), 1, true) ~= nil)
+				check(tag .. pieceName .. ": Neon material, welded to " .. g .. ", mesh is the row's neon id" .. (band and ", untextured, its band's colour" or ""),
+					c.Material == Enum.Material.Neon and w.Part0 == parts[g] and c.MeshId:find(tostring(meshId), 1, true) ~= nil
+					and (not band or (c.TextureID == "" and skinAurora[ID] ~= nil and c.Color == skinAurora[ID][band])))
 			end
 		end
 		check(tag .. "all " .. (function() local n = 0 for _ in pairs(B.neon) do n += 1 end return n end)() .. " neon piece(s) welded", nNeon > 0)

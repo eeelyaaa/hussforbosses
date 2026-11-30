@@ -1,0 +1,349 @@
+{
+ "z5_t1": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "TailA",
+   "TailB"
+  ],
+  "neon_names": [
+   "Body_Neon1",
+   "Body_Neon2",
+   "Body_Neon3",
+   "TailB_Neon1",
+   "TailB_Neon2"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 4418,
+  "tris_neon": 62,
+  "tris": 4480,
+  "cap": 6600,
+  "target": 5000,
+  "under_cap": true,
+  "height_studs": 4.0,
+  "tier_H": 4,
+  "width_x_studs": 4.4,
+  "depth_y_studs": 6.6,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -2.6,
+  "back_y_max": 4.0,
+  "loose_pieces": {},
+  "pivot_problems": []
+ },
+ "z5_t2": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Sig",
+   "WingL",
+   "WingR"
+  ],
+  "neon_names": [
+   "Body_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 6720,
+  "tris_neon": 28,
+  "tris": 6748,
+  "cap": 9600,
+  "target": 6500,
+  "under_cap": true,
+  "height_studs": 5.28,
+  "tier_H": 5.3,
+  "width_x_studs": 9.24,
+  "depth_y_studs": 3.96,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -2.2,
+  "back_y_max": 1.76,
+  "loose_pieces": {
+   "Sig": 2
+  },
+  "pivot_problems": []
+ },
+ "z5_t3": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "Sig"
+  ],
+  "neon_names": [
+   "Body_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 8180,
+  "tris_neon": 192,
+  "tris": 8372,
+  "cap": 11200,
+  "target": 8000,
+  "under_cap": true,
+  "height_studs": 6.76,
+  "tier_H": 6.8,
+  "width_x_studs": 4.16,
+  "depth_y_studs": 9.62,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -5.46,
+  "back_y_max": 4.16,
+  "loose_pieces": {},
+  "pivot_problems": [
+   "Body:pivot outside box by >3 cubes"
+  ]
+ },
+ "z5_t4": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head"
+  ],
+  "neon_names": [
+   "Body_Neon",
+   "FistL_Neon",
+   "FistR_Neon",
+   "Head_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 9566,
+  "tris_neon": 190,
+  "tris": 9756,
+  "cap": 10300,
+  "target": 9500,
+  "under_cap": true,
+  "height_studs": 8.32,
+  "tier_H": 8.3,
+  "width_x_studs": 10.92,
+  "depth_y_studs": 4.68,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -3.12,
+  "back_y_max": 1.56,
+  "loose_pieces": {},
+  "pivot_problems": []
+ },
+ "z5_t6": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Upper"
+  ],
+  "neon_names": [
+   "Body_Neon",
+   "FistL_Neon",
+   "FistR_Neon",
+   "Head_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 10156,
+  "tris_neon": 476,
+  "tris": 10632,
+  "cap": 14000,
+  "target": 13000,
+  "under_cap": true,
+  "height_studs": 14.0,
+  "tier_H": 14,
+  "width_x_studs": 15.2,
+  "depth_y_studs": 12.8,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -6.0,
+  "back_y_max": 6.8,
+  "loose_pieces": {
+   "Body": 4,
+   "FistL": 3
+  },
+  "pivot_problems": []
+ },
+ "z6_t1": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Sig"
+  ],
+  "neon_names": [
+   "Sig_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 4444,
+  "tris_neon": 120,
+  "tris": 4564,
+  "cap": 6600,
+  "target": 5000,
+  "under_cap": true,
+  "height_studs": 4.0,
+  "tier_H": 4,
+  "width_x_studs": 5.6,
+  "depth_y_studs": 3.4,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -1.8,
+  "back_y_max": 1.6,
+  "loose_pieces": {
+   "Sig": 2
+  },
+  "pivot_problems": []
+ },
+ "z6_t2": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Legs",
+   "Sig"
+  ],
+  "neon_names": [
+   "Head_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 8504,
+  "tris_neon": 12,
+  "tris": 8516,
+  "cap": 9600,
+  "target": 6500,
+  "under_cap": true,
+  "height_studs": 5.28,
+  "tier_H": 5.3,
+  "width_x_studs": 6.6,
+  "depth_y_studs": 6.16,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -3.08,
+  "back_y_max": 3.08,
+  "loose_pieces": {
+   "Legs": 8,
+   "Sig": 8
+  },
+  "pivot_problems": [
+   "Body:pivot outside box by >3 cubes"
+  ]
+ },
+ "z6_t3": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "TailA",
+   "TailB"
+  ],
+  "neon_names": [
+   "Body_Neon",
+   "TailA_Neon",
+   "TailB_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 6796,
+  "tris_neon": 44,
+  "tris": 6840,
+  "cap": 11200,
+  "target": 8000,
+  "under_cap": true,
+  "height_studs": 6.76,
+  "tier_H": 6.8,
+  "width_x_studs": 7.02,
+  "depth_y_studs": 10.66,
+  "feet_z_min": -0.0,
+  "centre_x": 0.13,
+  "front_y_min": -4.16,
+  "back_y_max": 6.5,
+  "loose_pieces": {},
+  "pivot_problems": []
+ },
+ "z6_t4": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Upper"
+  ],
+  "neon_names": [
+   "Upper_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 6064,
+  "tris_neon": 24,
+  "tris": 6088,
+  "cap": 10300,
+  "target": 9500,
+  "under_cap": true,
+  "height_studs": 8.32,
+  "tier_H": 8.3,
+  "width_x_studs": 10.92,
+  "depth_y_studs": 5.2,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -2.08,
+  "back_y_max": 3.12,
+  "loose_pieces": {},
+  "pivot_problems": []
+ },
+ "z6_t5": {
+  "names_ok": true,
+  "names": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "Sig"
+  ],
+  "neon_names": [
+   "Body_Neon",
+   "Head_Neon"
+  ],
+  "neon_ok": true,
+  "untextured_neon_ok": true,
+  "tris_main": 8226,
+  "tris_neon": 226,
+  "tris": 8452,
+  "cap": 14000,
+  "target": 11000,
+  "under_cap": true,
+  "height_studs": 12.0,
+  "tier_H": 10.9,
+  "width_x_studs": 9.0,
+  "depth_y_studs": 9.6,
+  "feet_z_min": -0.0,
+  "centre_x": 0.0,
+  "front_y_min": -3.9,
+  "back_y_max": 5.7,
+  "loose_pieces": {},
+  "pivot_problems": [
+   "Body:pivot outside box by >3 cubes"
+  ]
+ }
+}

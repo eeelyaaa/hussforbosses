@@ -107,7 +107,103 @@ Geo.creatures = {
 	},
 }
 
-Geo.types = { [1] = "z4_t4", [3] = "z2_t2", [4] = "z1_t4", [5] = "z3_t3", [6] = "z1_t3" }
+-- M6-CR-S2 batch B (assets-src/models/m6/b/<id>.groups.json "pivot_fraction_of_tier_height_roblox"). `boxes` = each group's mesh box from its pivot (x0, x1, y0, y1, z0,
+-- z1, fractions of H, Roblox axes), measured from the FBX in headless Blender 2026-11-30: with it Moves makes every key of every move pad-safe (Lib.padSafe, the
+-- corner rule), so `lie` / `back` below only shape the moves, they no longer have to be exact. `trail` as batch A's. `flapStep`: seconds per wing pose in the guard.
+do
+	local C = Geo.creatures
+	C.z3_t1 = { -- Pinch Crab, H 4 (squat); Sig = the eye stalks (ride Head); FistR (+x) is the BIG claw
+		Head = { 0, 0.35, -0.3 }, Sig = { 0, 0.55, -0.2 }, FistL = { -0.4, 0.35, -0.15 }, FistR = { 0.4, 0.35, -0.15 }, lie = 0.36, back = 0.35,
+		boxes = {
+			Body = { -0.6, 0.6, 0, 0.55, -0.3, 0.35 }, Head = { -0.3, 0.3, -0.15, 0.15, -0.1, 0 }, Sig = { -0.25, 0.25, -0.05, 0.45, -0.15, 0.1 },
+			FistR = { -0.05, 0.3, -0.15, 0.2, -0.55, -0.1 }, FistL = { -0.25, 0.05, -0.1, 0.2, -0.45, -0.1 },
+		},
+	}
+	C.z3_t2 = { -- Plunder Parrot, H 5.3 (flyer); Sig = the tail, rides Body
+		Head = { 0, 0.623, -0.083 }, WingL = { -0.125, 0.623, 0.249 }, WingR = { 0.125, 0.623, 0.249 }, FistL = { -0.249, 0.54, -0.042 },
+		FistR = { 0.249, 0.54, -0.042 }, Sig = { 0, 0.249, 0.249 }, lie = 0.633, back = 0.623,
+		trail = { rides = "Body", axis = 2, amp = 10, lag = 0.12 },
+		boxes = {
+			Body = { -0.249, 0.249, 0, 0.623, -0.166, 0.249 }, Head = { -0.249, 0.249, -0.083, 0.374, -0.415, 0.208 },
+			WingL = { -0.291, 0, -0.374, 0.125, 0, 0.083 }, WingR = { 0, 0.291, -0.374, 0.125, 0, 0.083 },
+			FistL = { -0.249, 0, -0.249, 0, -0.332, 0 }, FistR = { 0, 0.249, -0.249, 0, -0.332, 0 }, Sig = { -0.125, 0.125, -0.208, 0.083, 0, 0.374 },
+		},
+	}
+	C.z3_t4 = { -- Tangle Squid, H 8.3 (tentacled floater, the type's reference); Legs = the tentacle skirt, Sig = the mantle top (rides Head)
+		Legs = { 0, 0.282, 0 }, Head = { 0, 0.533, 0 }, Sig = { 0, 0.814, 0 }, FistL = { -0.157, 0.407, -0.094 }, FistR = { 0.157, 0.407, -0.094 },
+		lie = 0.26, back = 0.25,
+		boxes = {
+			Legs = { -0.407, 0.407, -0.282, 0.031, -0.188, 0.251 }, Body = { -0.188, 0.188, 0.282, 0.501, -0.157, 0.157 },
+			Head = { -0.188, 0.188, -0.031, 0.282, -0.251, 0.188 }, Sig = { -0.313, 0.313, -0.157, 0.188, -0.125, 0.094 },
+			FistL = { -0.313, -0.031, -0.094, 0.125, -0.282, 0.031 }, FistR = { 0.031, 0.313, -0.094, 0.125, -0.282, 0.031 },
+		},
+	}
+	C.z3_t5 = { -- Cannon Turtle, H 10.9 (squat); Sig = the cannon on its carriage mount (rides Body, it yaws)
+		Head = { 0, 0.358, -0.275 }, Sig = { 0, 0.771, 0.11 }, FistL = { -0.303, 0.33, -0.165 }, FistR = { 0.303, 0.33, -0.165 }, lie = 0.48, back = 0.47,
+		boxes = {
+			Body = { -0.33, 0.33, 0, 0.743, -0.275, 0.468 }, Head = { -0.165, 0.165, -0.11, 0.165, -0.303, 0 }, Sig = { -0.11, 0.11, -0.028, 0.193, -0.11, 0.248 },
+			FistL = { -0.22, 0.028, -0.193, 0, -0.33, 0 }, FistR = { -0.028, 0.22, -0.193, 0, -0.33, 0 },
+		},
+	}
+	C.z3_t6 = { -- Tidal Kraken, H 14 (tentacled floater + the lower arms FistL2 / FistR2)
+		Legs = { 0, 0.229, 0.057 }, Head = { 0, 0.4, -0.257 }, FistL = { -0.314, 0.6, -0.086 }, FistR = { 0.314, 0.6, -0.086 },
+		FistL2 = { -0.286, 0.343, -0.086 }, FistR2 = { 0.286, 0.343, -0.086 }, lie = 0.47, back = 0.457,
+		legsLag = 0.15, -- the skirt is heavy: its curl lags the bob 0.15 of a cycle
+		guardBob = 0.01, weave = 3, -- a Mythic's weight in the guard (half the bob and the fist weave)
+		boxes = {
+			Legs = { -0.657, 0.657, -0.229, 0.057, -0.286, 0.4 }, Body = { -0.314, 0.314, 0.286, 1.086, -0.257, 0.371 },
+			Head = { -0.229, 0.229, -0.114, 0.286, -0.143, 0 }, FistL = { -0.257, 0.029, -0.086, 0.143, -0.314, -0.029 },
+			FistR = { -0.029, 0.257, -0.086, 0.143, -0.314, -0.029 }, FistL2 = { -0.286, 0, -0.171, 0.057, -0.314, -0.029 },
+			FistR2 = { 0, 0.286, -0.171, 0.057, -0.314, -0.029 },
+		},
+	}
+	C.z4_t1 = { -- Waddle Penguin, H 4 (squat); Sig = the cowlick (rides Head)
+		Head = { 0, 0.6, 0.1 }, Sig = { 0, 0.9, -0.05 }, FistL = { -0.4, 0.65, -0.05 }, FistR = { 0.4, 0.65, -0.05 }, lie = 0.46, back = 0.45,
+		boxes = {
+			Body = { -0.4, 0.4, 0, 0.9, -0.35, 0.45 }, Head = { -0.4, 0.4, -0.15, 0.3, -0.65, 0 }, Sig = { -0.05, 0.05, 0, 0.1, -0.15, 0.1 },
+			FistL = { -0.25, 0, -0.45, 0.05, -0.4, 0.05 }, FistR = { 0, 0.25, -0.45, 0.05, -0.4, 0.05 },
+		},
+	}
+	C.z4_t2 = { -- Tusk Walrus, H 5.3 (squat); Sig = the moustache and tusks (ride Head)
+		Head = { 0, 0.581, -0.083 }, Sig = { 0, 0.664, -0.374 }, FistL = { -0.332, 0.415, -0.083 }, FistR = { 0.332, 0.415, -0.083 }, lie = 0.63, back = 0.623,
+		boxes = {
+			Body = { -0.332, 0.332, 0, 0.664, -0.249, 0.623 }, Head = { -0.291, 0.291, -0.083, 0.415, -0.332, 0.208 }, Sig = { -0.332, 0.332, -0.54, 0.125, -0.125, 0 },
+			FistL = { -0.291, 0.042, -0.291, 0, -0.374, 0 }, FistR = { -0.042, 0.291, -0.291, 0, -0.374, 0 },
+		},
+	}
+	C.z4_t3 = { -- Flurry Fox, H 6.8 (tailed, the scorpion's rig: its pivots are the scorpion's x 26/28 within 0.02 H, its guard is the scorpion's)
+		Head = { 0, 0.344, -0.038 }, FistL = { -0.191, 0.306, -0.038 }, FistR = { 0.191, 0.306, -0.038 }, TailA = { 0, 0.382, 0.268 }, TailB = { 0, 0.726, 0.459 },
+		lie = 0.7, back = 0.69, guard = { A = { 8, 0, 0 }, B = { 6, 0, 0 } },
+		boxes = {
+			Body = { -0.268, 0.268, 0, 0.421, -0.191, 0.344 }, Head = { -0.268, 0.268, -0.115, 0.497, -0.612, -0.076 },
+			FistL = { -0.268, 0, -0.076, 0.115, -0.421, -0.076 }, FistR = { 0, 0.268, -0.076, 0.115, -0.421, -0.076 },
+			TailA = { -0.115, 0.153, -0.191, 0.191, 0, 0.344 }, TailB = { -0.038, 0.421, -0.268, 0.268, -0.153, 0.229 },
+		},
+	}
+	C.z4_t5 = { -- Glacier Mammoth, H 10.9 (biped with legs: legged); Sig = the tusks (ride Head, heavy)
+		feet = { LegL = { -0.11, 0.11, -0.303, 0, -0.138, 0.11 }, LegR = { -0.11, 0.11, -0.303, 0, -0.138, 0.11 } },
+		LegL = { -0.138, 0.303, 0 }, LegR = { 0.138, 0.303, 0 }, Head = { 0, 0.743, -0.055 }, Sig = { 0, 0.661, -0.275 },
+		FistL = { -0.303, 0.716, 0 }, FistR = { 0.303, 0.716, 0 }, lie = 0.203, back = 0.193,
+		trail = { rides = "Head", axis = 3, amp = 4, lag = 0.15 },
+		boxes = {
+			Body = { -0.275, 0.275, 0.248, 0.771, -0.193, 0.193 }, LegL = { -0.11, 0.11, -0.303, 0, -0.138, 0.11 }, LegR = { -0.11, 0.11, -0.303, 0, -0.138, 0.11 },
+			Head = { -0.248, 0.248, -0.193, 0.248, -0.385, 0.138 }, Sig = { -0.165, 0.165, -0.083, 0.028, -0.11, 0.028 },
+			FistL = { -0.193, 0.028, -0.358, 0.028, -0.22, 0 }, FistR = { -0.028, 0.193, -0.358, 0.028, -0.22, 0 },
+		},
+	}
+	C.z4_t6 = { -- Aurora Owl, H 14 (flyer); the wings beat slower (a pose every 0.1 s: two poses every 0.2 s)
+		Head = { 0, 0.657, -0.029 }, WingL = { -0.286, 0.686, 0.114 }, WingR = { 0.286, 0.686, 0.114 }, FistL = { -0.286, 0.571, -0.057 },
+		FistR = { 0.286, 0.571, -0.057 }, lie = 0.381, back = 0.371, flapStep = 0.1,
+		guardBob = 0.01, -- a Mythic's weight: half the flyer's guard bob (0.14 studs at H 14; FightBackFx's held wind-up read the 0.28 stud bob)
+		boxes = {
+			Body = { -0.314, 0.314, 0, 0.657, -0.257, 0.371 }, Head = { -0.286, 0.286, -0.029, 0.343, -0.343, 0.229 },
+			WingL = { -0.143, 0.057, -0.4, -0.029, -0.171, 0.114 }, WingR = { -0.057, 0.143, -0.4, -0.029, -0.171, 0.114 },
+			FistL = { -0.229, 0.029, -0.286, 0, -0.314, 0.029 }, FistR = { -0.029, 0.229, -0.286, 0, -0.314, 0.029 },
+		},
+	}
+end
+
+Geo.types = { [1] = "z4_t4", [3] = "z2_t2", [4] = "z1_t4", [5] = "z3_t3", [6] = "z1_t3", [7] = "z3_t4" }
 
 function Geo.of(creatureId: string?, bodyType: number?)
 	local g = creatureId and Geo.creatures[creatureId]

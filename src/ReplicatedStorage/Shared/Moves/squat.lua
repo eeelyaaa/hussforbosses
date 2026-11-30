@@ -336,4 +336,10 @@ do
 end
 S.cheer = S.gloat
 
+-- M6-CR-S2: Moves.get builds a set per creature when the module has `build`; the squat set is one plain table, so build returns it (Moves then gives a creature
+-- with measured boxes its own pad-safe copy).
+function S.build(_geo)
+	return S
+end
+
 return S

@@ -22,7 +22,10 @@ else
 	local ev = Instance.new("RemoteEvent") ev.Name = "MovesM6Probe" ev.Parent = RS
 	local text = HttpService:GetAsync("http://127.0.0.1:34874/studio/checks/MovesM6Real.client.lua", true)
 	local nl = text:find("\n", 1, true)
-	local ls = Instance.new("LocalScript") ls.Name = "HFB_MovesM6Probe" ls.Source = text:sub(nl + 1) ls.Parent = SPS
+	-- M6-CR-S2: which batch the probe walks: set ONLY_BATCH here ("A", "B" or "all"; 20 creatures take about 4 minutes)
+	local ONLY_BATCH = "B"
+	local body = text:sub(nl + 1):gsub('local ONLY = "all"', 'local ONLY = "' .. ONLY_BATCH .. '"', 1)
+	local ls = Instance.new("LocalScript") ls.Name = "HFB_MovesM6Probe" ls.Source = body ls.Parent = SPS
 	local srv = Instance.new("Script") srv.Name = "HFB_MovesM6ProbeSrv"
 	srv.Source = 'game.ReplicatedStorage:WaitForChild("MovesM6Probe").OnServerEvent:Connect(function(_, line) print("M6PROBE " .. tostring(line)) end)'
 	srv.Parent = SSS

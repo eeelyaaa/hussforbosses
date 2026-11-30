@@ -86,13 +86,13 @@ Quality passes: Function in W1/W2; Friction FR-M6 + FL-M6, Feel FE-1 + FE-M6, Lo
 | M6-B-SKY L | Skyline | builder | sonnet | own | B-Z6 | BUILT AND CHECKED IN STUDIO (2026-11-30, not saved, not committed): BuildSky 84 parts PASS, WorldSky 14/0, amb_sky 3/3, hub gate view 5,750 loaded parts (<= 6,000, target 5,700 missed by 50); WorldHub shows plots 1,016 > 960 (not mine); zone 4 trail colour fixed (WorldZ4 19/0) | `verification/m6-b-sky.md` |
 | M6-AU-2 | Point sounds for the new life | audio-specialist | sonnet | gate | A-3, G1 | TODO | `verification/m6-au2-points.md` |
 | M6-CR-A2/M2 | Creature batch B (zones 3-4): looks, models | art-director / modeler-3d | opus / sonnet | none | CR-A1 accepted at G1 | A2 DONE (`requirements/m6-creatures-b.md`; squid + kraken need the new floater type 7); M2 TODO | `verification/m6-cr-m2-models.md` |
-| M6-CR-S2 L | Batch B in the game | animator-vfx | sonnet | own | CR-M2, import | TODO | `verification/m6-cr-s2-batch-b.md` |
+| M6-CR-S2 L | Batch B in the game | animator-vfx | opus | own | CR-M2, import | DONE (code + Studio checks; on-screen look UNVERIFIED; 2 FightBackFx tolerance rows open, see evidence) | `verification/m6-cr-s2-batch-b.md` |
 | G2 L | Wave 2 gate (world rebuild from empty, 300 s walk at render) | integration scripter | opus | own | all W2 | TODO | `verification/m6-g2-gate.md` |
 
 ### Wave 3: last creatures, final perf, quality passes, the M6 gate
 | Id | Task | Owner | Model | Studio | Depends on | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| M6-CR-A3/M3/S3 | Creature batch C (zones 5-6) | art-director / modeler-3d / animator-vfx | opus / sonnet / sonnet | own (S3) | CR-S2 | TODO | `verification/m6-cr-s3-batch-c.md` |
+| M6-CR-A3/M3/S3 | Creature batch C (zones 5-6) | art-director / modeler-3d / animator-vfx | opus / sonnet / sonnet | own (S3) | CR-S2 | A3 DONE (`requirements/m6-creatures-c.md`; no new body type, Orbit Jelly needs CR-S2's floater); M3, S3 TODO | `verification/m6-cr-s3-batch-c.md` |
 | M6-PERF-F L | Final performance, style guide s13 (closes M5 H32) | performance-optimizer | opus | own | G2, CR-S3 | TODO | `verification/m6-perf-f.md` |
 | M6-FR-M6 | Friction, device half (new HUD) | gui-designer | sonnet | gate | G2 | TODO | `audits/m6-fr-devices.md` |
 | M6-FL-M6 | Friction, flow half | game-designer | opus | none | G2, OS2 | TODO | `audits/m6-friction.md` |

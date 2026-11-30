@@ -34,14 +34,15 @@ Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "l
 -- skips it. All joints hang off Body (B11), so a group riding another is made flat in Moves/_lib.lua.
 -- LegL and LegR are optional (M3-F2-1): a boss with separate leg groups gets leg swing keys; none of the built six has them.
 -- M6-MO-1: WingL and WingR (the flyer's wings; CA s0.5, Ids.GROUPS_M6) join them. A boss without a group skips it.
-Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR", "WingL", "WingR" }
+-- M6-CR-S2: Legs (the floater's tentacle skirt), FistL2 and FistR2 (Tidal Kraken's lower arms) join them (m6-creatures-b.md s0.9).
+Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR", "WingL", "WingR", "Legs", "FistL2", "FistR2" }
 -- The brief's lengths (style guide section 5); loops have no brief length.
 Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45, lastHeart = 1.0, gloat = 0.35, defeat = 0.8 }
 
 -- Body types (Skins Models bodyType; build plan "Body types"): 1 biped bruiser, 2 squat stomper, 3 tailed striker,
--- 4 charger, 5 rearing swayer, 6 flyer (M6-MO-1). 7 floater is later. A biped whose Geo row has LegL (Bop Bunny, Timber Bear, Bloom Stag, Thump Camel)
+-- 4 charger, 5 rearing swayer, 6 flyer (M6-MO-1), 7 tentacled floater (M6-CR-S2: Moves/floater.lua, Tangle Squid its reference). A biped whose Geo row has LegL (Bop Bunny, Timber Bear, Bloom Stag, Thump Camel)
 -- uses "legged" (the biped's set with a legged walk and a trailing part).
-local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [4] = "charger", [5] = "swayer", [6] = "flyer" }
+local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [4] = "charger", [5] = "swayer", [6] = "flyer", [7] = "floater" }
 
 local Geo = require(script._geo)
 local Lib = require(script._lib)
@@ -66,10 +67,34 @@ function Moves.get(bodyType: number, creatureId: string?)
 	local key = (creatureId and Geo.creatures[creatureId]) and creatureId or ("type" .. bodyType)
 	local set = built[key]
 	if not set then
-		set = mod.build(Geo.of(creatureId, bodyType))
+		local geo = Geo.of(creatureId, bodyType)
+		set = mod.build(geo)
+		-- M6-CR-S2: a creature whose row has `boxes` gets its own pad-safe copy of the set (the corner rule on every key, Lib.padSafe)
+		if key == creatureId and geo and geo.boxes then
+			set = Moves.safeSet(set, geo)
+		end
 		built[key] = set
 	end
 	return set
+end
+
+-- M6-CR-S2: a creature's own copy of a set (or a signature table) with every move pad-safe. Functions and non-move fields are carried over.
+local SAFE_SKIP = { carryRock = true }
+function Moves.safeSet(set, geo)
+	local out, copies = {}, {}
+	for name, mv in pairs(set) do
+		if type(mv) == "table" and mv.keys then
+			local c = copies[mv]
+			if not c then
+				c = Lib.copyMove(mv)
+				copies[mv] = c
+			end
+			out[name] = c
+		else
+			out[name] = mv
+		end
+	end
+	return Lib.padSafeSet(out, geo, SAFE_SKIP)
 end
 
 -- The group that lands the blow of an attack move (the move's `strike` field; default FistR). BossFx finds the Part by name.
@@ -78,10 +103,22 @@ function Moves.strikeOf(bodyType: number, creatureId: string?, name: string): st
 	return (mv and mv.strike) or "FistR"
 end
 
+local safeSigs = {}
 function Moves.sig(creatureId: string)
 	local folder = script:FindFirstChild("sig")
 	local m = folder and creatureId and folder:FindFirstChild(creatureId)
-	return m and require(m) or nil
+	local s = m and require(m) or nil
+	-- M6-CR-S2: a signature of a creature with measured boxes is made pad-safe once (its own copy)
+	local geo = s and Geo.creatures[creatureId]
+	if geo and geo.boxes then
+		local safe = safeSigs[s]
+		if not safe then
+			safe = Moves.safeSet(s, geo)
+			safeSigs[s] = safe
+		end
+		return safe
+	end
+	return s
 end
 
 -- M5-F-4 (P3): the fight-back moves derived from a creature's own `attack` (or `lastHeart`), so every body type and every signature
@@ -216,6 +253,11 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 		local mv = per[name]
 		if not mv then
 			mv = d[2](src)
+			-- M6-CR-S2: the derived wind-up's shake rolls the Body 3 degrees: the corner rule applies to it too
+			local geo = creatureId and Geo.creatures[creatureId]
+			if geo and geo.boxes then
+				Lib.padSafe(mv, geo, 0)
+			end
 			per[name] = mv
 		end
 		return mv

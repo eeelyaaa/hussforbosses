@@ -1,0 +1,173 @@
+{
+ "id": "z6_t1",
+ "name": "Moon Mite",
+ "cube": 0.2,
+ "cubes": 2390,
+ "bbox_cubes": [
+  -14,
+  -9,
+  0,
+  14,
+  8,
+  20
+ ],
+ "tris": 4564,
+ "tris_main": 4444,
+ "tris_neon": 120,
+ "target": 5000,
+ "hard_cap": 6600,
+ "meshes": [
+  [
+   "Body",
+   1728,
+   1
+  ],
+  [
+   "Head",
+   1564,
+   1
+  ],
+  [
+   "Sig",
+   176,
+   2
+  ],
+  [
+   "FistL",
+   488,
+   1
+  ],
+  [
+   "FistR",
+   488,
+   1
+  ]
+ ],
+ "neon_meshes": [
+  [
+   "Sig_Neon",
+   120
+  ]
+ ],
+ "size_studs_roblox_xyz": [
+  5.6,
+  4.0,
+  3.4
+ ],
+ "tier_height_studs": 4,
+ "neon_share_of_surface_cubes": 0.0228,
+ "glow_cap": 0.03,
+ "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "pivot_cubes_blender": [
+    0,
+    1,
+    8
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.2,
+    1.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    1.6,
+    0.2
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.4,
+    0.05
+   ]
+  },
+  "Sig": {
+   "pivot_cubes_blender": [
+    0,
+    -2,
+    15
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.4,
+    3.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    3.0,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.75,
+    -0.1
+   ]
+  },
+  "FistL": {
+   "pivot_cubes_blender": [
+    7,
+    -2,
+    8
+   ],
+   "pivot_studs_blender": [
+    1.4,
+    -0.4,
+    1.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -1.4,
+    1.6,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.35,
+    0.4,
+    -0.1
+   ]
+  },
+  "FistR": {
+   "pivot_cubes_blender": [
+    -7,
+    -2,
+    8
+   ],
+   "pivot_studs_blender": [
+    -1.4,
+    -0.4,
+    1.6
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    1.4,
+    1.6,
+    -0.4
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.35,
+    0.4,
+    -0.1
+   ]
+  }
+ }
+}

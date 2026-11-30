@@ -1,0 +1,158 @@
+{
+ "id": "z5_t4",
+ "name": "Molten Gorilla",
+ "cube": 0.26,
+ "cubes": 8516,
+ "bbox_cubes": [
+  -21,
+  -12,
+  0,
+  21,
+  6,
+  32
+ ],
+ "tris": 9756,
+ "tris_main": 9566,
+ "tris_neon": 190,
+ "target": 9500,
+ "hard_cap": 10300,
+ "meshes": [
+  [
+   "Body",
+   5142,
+   1
+  ],
+  [
+   "Head",
+   1248,
+   1
+  ],
+  [
+   "FistL",
+   1588,
+   1
+  ],
+  [
+   "FistR",
+   1588,
+   1
+  ]
+ ],
+ "neon_meshes": [
+  [
+   "Body_Neon",
+   78
+  ],
+  [
+   "Head_Neon",
+   24
+  ],
+  [
+   "FistL_Neon",
+   44
+  ],
+  [
+   "FistR_Neon",
+   44
+  ]
+ ],
+ "size_studs_roblox_xyz": [
+  10.92,
+  8.32,
+  4.68
+ ],
+ "tier_height_studs": 8.3,
+ "neon_share_of_surface_cubes": 0.0159,
+ "glow_cap": 0.06,
+ "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
+ "groups": {
+  "Body": {
+   "pivot_cubes_blender": [
+    0,
+    0,
+    0
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "Head": {
+   "pivot_cubes_blender": [
+    0,
+    -3,
+    24
+   ],
+   "pivot_studs_blender": [
+    0.0,
+    -0.78,
+    6.24
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -0.0,
+    6.24,
+    -0.78
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.0,
+    0.752,
+    -0.094
+   ]
+  },
+  "FistL": {
+   "pivot_cubes_blender": [
+    11,
+    0,
+    26
+   ],
+   "pivot_studs_blender": [
+    2.86,
+    0.0,
+    6.76
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    -2.86,
+    6.76,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    -0.345,
+    0.814,
+    0.0
+   ]
+  },
+  "FistR": {
+   "pivot_cubes_blender": [
+    -11,
+    0,
+    26
+   ],
+   "pivot_studs_blender": [
+    -2.86,
+    0.0,
+    6.76
+   ],
+   "pivot_studs_roblox_offset_from_model_pivot": [
+    2.86,
+    6.76,
+    0.0
+   ],
+   "pivot_fraction_of_tier_height_roblox": [
+    0.345,
+    0.814,
+    0.0
+   ]
+  }
+ }
+}

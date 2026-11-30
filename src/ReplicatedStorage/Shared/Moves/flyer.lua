@@ -92,24 +92,55 @@ function F.build(geo)
 	local lie = geo.lie or 0.5
 	local lift = ((geo and geo.back) or 0.5) * math.sin(math.rad(12)) -- the 12 degree tilt of the big hit must not sink the rear
 	local H0 = F.HOVER
+	-- M6-CR-S2: geo.flapStep (the owl's slower beat: seconds per wing pose in the guard; Bumble Brute's 0.0625), and a trailing Sig riding Body (the parrot's tail:
+	-- geo.trail = { axis, amp, lag }, the legged set's recipe: it sways against the body and lags it)
+	local guardStep = (geo and geo.flapStep) or 0.0625
+	local gBob = (geo and geo.guardBob) or 0.02
+	local idleStep = (geo and geo.flapStep) and math.max(geo.flapStep, 0.12) or 0.12
+	local trail = geo and geo.Sig and geo.trail
+	-- M6-CR-S2: a flyer with measured boxes hovers by its lowest CORNER (Lib.settle: the walk's 8 degree pitch dropped the owl's front to 0.064 H); the others
+	-- by the Body (Bumble Brute, as before)
+	local function hover(mv)
+		if geo and geo.boxes then
+			return Lib.settle(mv, geo, H0)
+		end
+		return Lib.hoverBase(mv, H0)
+	end
+	local function trailR(v)
+		local r = { 0, 0, 0 }
+		r[trail.axis] = trail.amp * v
+		return { r = r }
+	end
 
 	-- Guard (1.0 s): hovering, a 0.02 H bob, the wings snap between two poses every 0.125 s (+-35), the fists held forward.
 	do
 		local keys = {
 			K(0, "Sine", { Body = rest(), Head = rest() }),
-			K(0.5, "Sine", { Body = { p = { 0, 0.02, 0 } }, Head = { p = { 0, -0.01, 0 } } }),
+			K(0.5, "Sine", { Body = { p = { 0, gBob, 0 } }, Head = { p = { 0, -gBob / 2, 0 } } }), -- M6-CR-S2: geo.guardBob (the owl's heavier 0.01 H)
 			K(1.0, "Sine", { Body = rest(), Head = rest() }),
 		}
-		flapKeys(keys, 0, 1.0, 0.0625, FLAP)
-		S.guard = Lib.hoverBase({ length = 1.0, loop = true, blendIn = 0.12, keys = sorted(keys) }, H0)
+		flapKeys(keys, 0, 1.0, guardStep, FLAP)
+		if trail then -- the tail sways once a loop, behind the bob
+			table.insert(keys, K(0, "Sine", { Sig = rest() }))
+			table.insert(keys, K(0.25 + trail.lag, "Sine", { Sig = trailR(0.6) }))
+			table.insert(keys, K(0.75 + trail.lag, "Sine", { Sig = trailR(-0.6) }))
+			table.insert(keys, K(1.0, "Sine", { Sig = rest() }))
+		end
+		S.guard = hover({ length = 1.0, loop = true, blendIn = 0.12, keys = sorted(keys) })
 	end
 	-- Idle and half idle (3.6 s: three 1.2 s bobs): hover, the bob (0.03 H), the wings every 0.12 s, a fist triplet once a loop.
 	local function idle(amp, wingAmp)
 		local keys = { K(0, "Sine", { Body = rest(), Head = rest() }) }
 		Lib.bob(keys, amp, 3)
 		Lib.triplet(keys, 1.5)
-		flapKeys(keys, 0, 3.6, 0.12, wingAmp)
-		return Lib.hoverBase({ length = 3.6, loop = true, keys = sorted(keys) }, H0)
+		flapKeys(keys, 0, 3.6, idleStep, wingAmp)
+		if trail then
+			for i = 0, 2 do
+				table.insert(keys, K(i * 1.2 + 0.6 + trail.lag, "Sine", { Sig = trailR((i % 2 == 0) and 0.5 or -0.5) }))
+			end
+			table.insert(keys, K(3.6, "Sine", { Sig = rest() }))
+		end
+		return hover({ length = 3.6, loop = true, keys = sorted(keys) })
 	end
 	S.idle = idle(0.03, FLAP)
 	S.halfIdle = idle(0.015, 22)
@@ -177,10 +208,13 @@ function F.build(geo)
 				FistR = { r = { -12 * sn, 0, 0 } },
 			}
 			pose.WingL, pose.WingR = wings(v, FLAP).WingL, wings(v, FLAP).WingR
+			if trail then -- the tail wags against the body's yaw and lags it
+				pose.Sig = trailR(Lib.sin(ph, 1, trail.lag))
+			end
 			return pose
 		end),
 	}
-	Lib.hoverBase(S.walk, H0)
+	hover(S.walk)
 
 	-- Pad extras (overlays on the half idle, each ending in rest).
 	S.pad1 = { length = 2.4, keys = sorted(Lib.lookKeys({ "Head" })) }

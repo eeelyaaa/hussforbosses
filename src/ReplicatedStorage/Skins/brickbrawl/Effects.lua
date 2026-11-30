@@ -30,6 +30,16 @@ return {
 		z6_t6 = { main = C.shopGold, accent = C.flashYellow },
 		-- M6-G1 (MO-1's patch): the day-7 special's aura, champion teal with the huss red accent (not the Epic tier colour)
 		sp_champ = { main = C.rarity.special, accent = C.hussRed },
+		-- M6-CR-S2 (m6-creatures-b.md): batch B's own effect colours. `puff` = the cubes BossFx bursts at the striking part on a signature's impact (its colours,
+		-- in turn); `aurora` = Aurora Owl's wing-tip colour step (green, pink, violet: the zone 4 aurora hexes of the sheet, s10; Tokens has no aurora row). A row
+		-- with an aura keeps the tier's colours in main / accent (BossFx reads them for the aura). Exact sheet hexes are written here, in the skin.
+		z3_t5 = { main = tierFx[5].main, accent = tierFx[5].accent, puff = { Color3.fromHex("#F2F5F8"), Color3.fromHex("#B8BEC8") }, puffN = 8 }, -- cannon smoke
+		z4_t3 = { main = tierFx[3].main, accent = tierFx[3].accent, puff = { C.zone4.ground, C.zone4.ground2 }, puffN = 6 }, -- the fox's snow (snow, ice)
+		z4_t5 = { main = tierFx[5].main, accent = tierFx[5].accent, puff = { C.zone4.ground2, C.zone4.dark }, puffN = 4 }, -- the mammoth's ice cubes
+		z4_t6 = {
+			main = tierFx[6].main, accent = tierFx[6].accent, puff = { C.zone4.ground, C.zone4.ground2 }, puffN = 8, -- the owl's gust of snow
+			aurora = { Color3.fromHex("#2EE88A"), Color3.fromHex("#FF4FC8"), C.zone4.accent }, -- green, pink, violet (#B58CFF, the zone accent)
+		},
 	},
 	-- M4-F10-3 the Titan: gold-white (own colours, not a tier colour); tint is what the model's parts move toward
 	titan = { main = C.arrowYellow, accent = C.white, tint = C.arrowYellow },

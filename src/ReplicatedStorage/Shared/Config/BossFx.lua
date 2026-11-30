@@ -103,4 +103,14 @@ BossFx.TITAN = {
 	},
 }
 
+-- M6-CR-S2 (m6-creatures-b.md s4, s10): creature glow and puffs. Aurora Owl's wing-tip bands step through Effects.creatureFx.z4_t6.aurora (3 colours), one step every
+-- AURORA_STEP_S, band n offset n steps (a hard step, the stepped-motion rule); a signature wind-up makes all bands one colour for AURORA_SYNC_S. Cannon Turtle's
+-- fuse cube (its Sig_Neon) is Neon for FUSE_BLINK.on seconds every FUSE_BLINK.every (a fizz), plain the rest. PUFF: a signature's impact bursts
+-- Effects.creatureFx.<id>.puffN cubes in the row's `puff` colours at the striking part (phone: half). GLOW_RANGE: beyond it (studs from the camera) nothing steps.
+BossFx.AURORA_STEP_S = 2 / 3
+BossFx.AURORA_SYNC_S = 0.35
+BossFx.FUSE_BLINK = { every = 1.5, on = 0.1, pieces = { z3_t5 = "Sig_Neon" } } -- creature id -> the Neon piece that blinks
+BossFx.PUFF = { life = 0.5, speed = { 4, 8 }, size = 0.4, gravity = 12 }
+BossFx.GLOW_RANGE = 150
+
 return BossFx

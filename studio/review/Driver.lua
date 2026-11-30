@@ -44,6 +44,13 @@ function D.start(root, opts)
 		end
 		return list
 	end
+	-- M6-CR-S2: the review clones carry no tags, so BossFx gives them only the creature glow (Aurora Owl's aurora tips, Cannon Turtle's fuse blink)
+	local okFx, BossFx = pcall(require, ctl.BossFx)
+	for _, boss in ipairs(root.Bosses:GetChildren()) do
+		if okFx and type(BossFx) == "table" and BossFx.watchGlow then
+			pcall(BossFx.watchGlow, boss)
+		end
+	end
 	for _, boss in ipairs(root.Bosses:GetChildren()) do
 		task.spawn(function()
 			local plate = plateOf(boss.Name)

@@ -462,6 +462,256 @@ function Lib.plantFeet(geo, pose, legs, lift)
 	return -by
 end
 
+-- M6-CR-S2: THE CORNER RULE FOR EVERY MOVE (batch B and on). A creature whose _geo.lua row has `boxes` (each group's mesh box from its pivot, fractions of H,
+-- x0 x1 y0 y1 z0 z1, measured from the FBX) is posed the way BossMoves poses it (Body = T(p) R(r) about the feet, its scale carrying the other pivots; a group =
+-- Body x T(pivot) x T(p) R(r), its box scaled by its own s) and every key of every move is checked: where the lowest box corner would go under the pad, the
+-- Body is raised by exactly that much at that key (a Body key is added at that time when the key has none, and a closing one where the move had no later
+-- Body key). So no part sinks into the pad at any key; between keys the tracks interpolate as they did.
+local function vec3(a, d)
+	if a == nil then
+		return d or Vector3.zero
+	end
+	return Vector3.new(a[1], a[2], a[3])
+end
+local function svec(s)
+	if s == nil then
+		return Vector3.one
+	elseif type(s) == "number" then
+		return Vector3.new(s, s, s)
+	end
+	return Vector3.new(s[1], s[2], s[3])
+end
+
+-- A group's pose at time t of a move, as BossMoves samples it but in straight lines (rest before its first key, eased from 0; held after its last).
+function Lib.sampleAt(mv, g, t)
+	local prev, nxt
+	for _, k in ipairs(mv.keys) do
+		local pp = k.pose[g]
+		if pp then
+			if k.t <= t + 1e-6 then
+				prev = k
+			elseif not nxt then
+				nxt = k
+			end
+		end
+	end
+	local function parts(k)
+		local pp = k.pose[g]
+		return vec3(pp.p), vec3(pp.r), svec(pp.s)
+	end
+	if not prev and not nxt then
+		return nil
+	end
+	local p0, r0, s0, t0
+	if prev then
+		p0, r0, s0 = parts(prev)
+		t0 = prev.t
+	else
+		p0, r0, s0, t0 = Vector3.zero, Vector3.zero, Vector3.one, 0
+	end
+	if not nxt then
+		return { p = { p0.X, p0.Y, p0.Z }, r = { r0.X, r0.Y, r0.Z }, s = { s0.X, s0.Y, s0.Z } }
+	end
+	local p1, r1, s1 = parts(nxt)
+	local a = math.clamp((t - t0) / math.max(nxt.t - t0, 1e-6), 0, 1)
+	local p, r, s = p0:Lerp(p1, a), r0:Lerp(r1, a), s0:Lerp(s1, a)
+	return { p = { p.X, p.Y, p.Z }, r = { r.X, r.Y, r.Z }, s = { s.X, s.Y, s.Z } }
+end
+
+function Lib.poseAt(mv, t)
+	local pose = {}
+	local seen = {}
+	for _, k in ipairs(mv.keys) do
+		for g in pairs(k.pose) do
+			if not seen[g] then
+				seen[g] = true
+				pose[g] = Lib.sampleAt(mv, g, t)
+			end
+		end
+	end
+	return pose
+end
+
+local function angles(r)
+	r = r or { 0, 0, 0 }
+	return CFrame.Angles(rad(r[1]), rad(r[2]), rad(r[3]))
+end
+-- The lowest box corner (fractions of H, from the pad) of the whole creature in one flat pose.
+function Lib.lowAt(geo, pose)
+	local B = geo.boxes
+	local bp = pose.Body or {}
+	local bodyCF = CFrame.new(vec3(bp.p)) * angles(bp.r)
+	local bs = svec(bp.s)
+	local lo = math.huge
+	local function box(cf, b, s)
+		for _, x in ipairs({ b[1], b[2] }) do
+			for _, y in ipairs({ b[3], b[4] }) do
+				for _, z in ipairs({ b[5], b[6] }) do
+					local w = cf:PointToWorldSpace(Vector3.new(x * s.X, y * s.Y, z * s.Z)).Y
+					if w < lo then
+						lo = w
+					end
+				end
+			end
+		end
+	end
+	box(bodyCF, B.Body, bs)
+	for g, b in pairs(B) do
+		if g ~= "Body" and geo[g] then
+			local gp = pose[g] or {}
+			local cf = bodyCF * CFrame.new(vec3(geo[g]) * bs) * CFrame.new(vec3(gp.p)) * angles(gp.r)
+			box(cf, b, svec(gp.s))
+		end
+	end
+	return lo
+end
+
+-- A deep copy of a move (keys and pose tables), so a creature's lift never reaches a table another creature shares (the squat set is one table).
+function Lib.copyMove(mv)
+	local out = {}
+	for k, v in pairs(mv) do
+		out[k] = v
+	end
+	out.keys = {}
+	for i, k in ipairs(mv.keys or {}) do
+		local pose = {}
+		for g, p in pairs(k.pose) do
+			pose[g] = { p = p.p, r = p.r, s = p.s }
+		end
+		out.keys[i] = { t = k.t, ease = k.ease, pose = pose }
+	end
+	return out
+end
+
+-- Raise the Body wherever a key puts a corner under `floor` (fractions of H; default 0). Returns the move (edited in place: pass a copy of a shared one) and the
+-- largest lift it made.
+-- M6-CR-S2 (first run: the defeat's 85 degree flop dipped 0.03-0.07 H BETWEEN its keys, a turn interpolated as a chord): every pass samples the keys and
+-- three points between each pair of key times; a low point between keys gets a Body key of its own. Up to four passes, until nothing is low.
+local padPass
+function Lib.padSafe(mv, geo, floor)
+	if not (geo and geo.boxes and mv and mv.keys) then
+		return mv, 0
+	end
+	local total = 0
+	for _ = 1, 4 do
+		local _, w = padPass(mv, geo, floor or 0)
+		total = math.max(total, w)
+		if w == 0 then
+			break
+		end
+	end
+	return mv, total
+end
+padPass = function(mv, geo, floor)
+	local times, at, keyT = {}, {}, {}
+	for _, k in ipairs(mv.keys) do
+		local tk = string.format("%.6f", k.t)
+		if not at[tk] then
+			at[tk] = true
+			table.insert(keyT, k.t)
+		end
+	end
+	table.sort(keyT)
+	for i, t in ipairs(keyT) do
+		table.insert(times, t)
+		local t2 = keyT[i + 1]
+		if t2 and t2 - t > 0.02 then
+			for q = 1, 3 do
+				table.insert(times, t + (t2 - t) * q / 4)
+			end
+		end
+	end
+	local lifts, worst = {}, 0
+	for _, t in ipairs(times) do
+		local lo = Lib.lowAt(geo, Lib.poseAt(mv, t))
+		if lo < floor - 1e-4 then
+			lifts[t] = { d = floor - lo, body = Lib.sampleAt(mv, "Body", t) }
+			worst = math.max(worst, floor - lo)
+		end
+	end
+	if worst == 0 then
+		return mv, 0
+	end
+	local lastBodyT = -1
+	for _, k in ipairs(mv.keys) do
+		if k.pose.Body then
+			lastBodyT = math.max(lastBodyT, k.t)
+		end
+	end
+	local endPose = Lib.sampleAt(mv, "Body", mv.length) or Lib.rest()
+	local added = false
+	for t, L in pairs(lifts) do
+		local host, first
+		for _, k in ipairs(mv.keys) do
+			if math.abs(k.t - t) < 1e-6 then
+				first = first or k
+				if k.pose.Body then
+					host = k
+				end
+			end
+		end
+		local b = (host and host.pose.Body) or L.body or Lib.rest()
+		local p = b.p or { 0, 0, 0 }
+		local nb = { p = { p[1], p[2] + L.d, p[3] }, r = b.r, s = b.s }
+		if host then
+			host.pose.Body = nb
+		elseif first then
+			first.pose.Body = nb
+		else
+			table.insert(mv.keys, Lib.K(t, "Quad", { Body = nb })) -- a point between keys: a Body key of its own
+		end
+		if not host and t > lastBodyT then
+			added = true
+		end
+	end
+	-- a Body key added after the move's last Body key would hold the lift: close it where the move ends
+	if added then
+		local closer
+		for _, k in ipairs(mv.keys) do
+			if math.abs(k.t - mv.length) < 1e-6 then
+				closer = k
+			end
+		end
+		if closer and not closer.pose.Body then
+			closer.pose.Body = endPose
+		elseif not closer then
+			table.insert(mv.keys, Lib.K(mv.length, "Quad", { Body = endPose }))
+		end
+	end
+	Lib.sorted(mv.keys)
+	return mv, worst
+end
+
+-- The floater's (and any hover's) base loop: every key that poses Body gets the Body height that puts the creature's lowest corner exactly `base` above the pad,
+-- plus the bob the key carries (its authored Body y). Exact at the keys (a translation moves every corner alike).
+function Lib.settle(mv, geo, base)
+	for _, k in ipairs(mv.keys) do
+		local b = k.pose.Body
+		if b then
+			local pose = Lib.poseAt(mv, k.t)
+			pose.Body = b
+			local lo = Lib.lowAt(geo, pose)
+			local p = b.p or { 0, 0, 0 }
+			local want = base + p[2]
+			k.pose.Body = { p = { p[1], p[2] + (want - lo), p[3] }, r = b.r, s = b.s }
+		end
+	end
+	return mv
+end
+
+-- Every move of a set made pad-safe (each table once; names sharing a table share the result). `skip`: names left alone (carryRock: on the player's head).
+function Lib.padSafeSet(set, geo, skip)
+	local done = {}
+	for name, mv in pairs(set) do
+		if type(mv) == "table" and mv.keys and not (skip and skip[name]) then
+			if done[mv] == nil then
+				done[mv] = Lib.padSafe(mv, geo, 0)
+			end
+		end
+	end
+	return set
+end
+
 -- Raise every key of a base loop that poses Body by `h` (the flyer's hover): returns the set.
 function Lib.hoverBase(mv, h)
 	for _, k in ipairs(mv.keys) do

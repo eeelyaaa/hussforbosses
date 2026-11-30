@@ -33,8 +33,12 @@ local function check(c, s)
 	P(c and "PASS" or "FAIL", "FightBackFx: " .. s)
 end
 
-local BODY = { z1_t0 = 5, z1_t1 = 2, z2_t2 = 3, z3_t3 = 5, z4_t4 = 1, z5_t5 = 3, z6_t6 = 1 }
-local ORDER = { "z1_t0", "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z6_t6" }
+local BODY = { z1_t0 = 5, z1_t1 = 2, z2_t2 = 3, z3_t3 = 5, z4_t4 = 1, z5_t5 = 3, z6_t6 = 1,
+	-- M6-CR-S2: creature batch B (zones 3 and 4; 7 = the tentacled floater). The play part's z3z4 run: _G.FB_ONLY = Z3Z4 below
+	z3_t1 = 2, z3_t2 = 6, z3_t4 = 7, z3_t5 = 2, z3_t6 = 7, z4_t1 = 2, z4_t2 = 2, z4_t3 = 3, z4_t5 = 1, z4_t6 = 6 }
+local ORDER = { "z1_t0", "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z6_t6",
+	"z3_t1", "z3_t2", "z3_t4", "z3_t5", "z3_t6", "z4_t1", "z4_t2", "z4_t3", "z4_t5", "z4_t6" }
+-- the z3z4 batch: zones 3 and 4, the two built bosses and batch B (split in two plays of about 75 s: { "z3_t1", ... "z3_t6" } and { "z4_t1", ... "z4_t6" })
 local FRAME = 1 / 30 -- the tolerance: a frame at the phone's floor
 
 local function posesAt(mv, wt)
@@ -117,7 +121,8 @@ for _, id in ipairs(ORDER) do
 				shakeKeys += 1
 			end
 		end
-		check(shakeKeys == 3, id .. ": the wind-up shakes (3 Body keys before the pose, got " .. shakeKeys .. ")")
+		-- M6-CR-S2: a creature with measured boxes may have one more Body key there (the corner rule lifting the shaken body, Moves/_lib padSafe)
+		check(shakeKeys == 3 or (Geo.creatures[id] and Geo.creatures[id].boxes and shakeKeys >= 3), id .. ": the wind-up shakes (3 Body keys before the pose, got " .. shakeKeys .. ")")
 		local dups = false
 		for _, g in ipairs(Moves.GROUPS) do
 			local seen = {}
@@ -136,13 +141,15 @@ for _, id in ipairs(ORDER) do
 		local hit = Moves.resolve(bt, id, "hitBig")
 		-- the hold key is the last Body key before the recovery; the recovery is the last key
 		local holdKey
+		-- M6-CR-S2: the corner rule may add Body keys INSIDE the recovery (a tilted body lifted on its way back): the hold key is the last Body key that leaves
+		-- at least 0.15 s to recover
 		for i = #stag.keys, 1, -1 do
-			if stag.keys[i].pose.Body and stag.keys[i].t < stag.length - 1e-6 then
+			if stag.keys[i].pose.Body and stag.keys[i].t <= stag.length - 0.15 + 1e-6 then
 				holdKey = stag.keys[i]
 				break
 			end
 		end
-		check(holdKey ~= nil and holdKey.t - 0.06 >= 0.4 - 1e-6 and stag.length >= holdKey.t + 0.15, ("%s: staggered holds %.2f s after the big hit's peak and recovers by %.2f s"):format(id, holdKey and (holdKey.t - 0.06) or -1, stag.length))
+		check(holdKey ~= nil and holdKey.t - 0.06 >= 0.4 - 1e-6 and stag.length >= holdKey.t + 0.15 - 1e-6, ("%s: staggered holds %.2f s after the big hit's peak and recovers by %.2f s"):format(id, holdKey and (holdKey.t - 0.06) or -1, stag.length))
 		local finals = {}
 		for _, k in ipairs(hit.keys) do
 			for g, p in pairs(k.pose) do
@@ -398,7 +405,10 @@ if RunService:IsRunning() then
 			table.insert(v, c)
 		end
 		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("Motor6D") then
+			-- M6-CR-S2: a flyer's wings and trailing tail never stop (they beat in the hover, the base loop a held wind-up must not pause): the pose is the rest
+			-- (the floater's tentacle skirt `Legs` likewise: its curl is the hover's)
+			local bt = m:GetAttribute("BodyType")
+			if d:IsA("Motor6D") and not (bt == 6 and (d.Name == "WingL" or d.Name == "WingR" or d.Name == "Sig")) and not (bt == 7 and d.Name == "Legs") then
 				for _, c in ipairs({ d.Transform:GetComponents() }) do
 					table.insert(v, c)
 				end
@@ -436,7 +446,8 @@ if RunService:IsRunning() then
 				end
 				return lo, hi
 			end
-			task.wait(0.3) -- the guard's blend in
+			-- the guard's blend in (M6-CR-S2: a hovering body type rises from the pad first: 0.6 s, or the reference reads the rise, 0.008 studs for the parrot)
+			task.wait(if (m:GetAttribute("BodyType") == 6 or m:GetAttribute("BodyType") == 7) then 0.6 else 0.3)
 			local restLow, restHigh = guardRange(1.2)
 			P("INFO", ("FightBackFx: %s: the guard's lowest point over 1.2 s runs %.3f..%.3f studs from the pad (H %.1f)"):format(id, restLow, restHigh, H))
 			for _, W in ipairs({ 0.6, 1.0, 1.4 }) do
