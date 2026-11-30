@@ -129,3 +129,10 @@ Note: the Studio MCP showed "connection closed" to the main session at launch ti
 - Seen at play stop: `Parent property of Tile_rewards is locked` from Hud.placeNow:244 via Kit.apply:281 (viewport change after teardown).
 - Edit camera for looks: set `CameraType = Scriptable` before `CFrame` (Fixed gave a rolled view); set back to Fixed after.
 - Next: gui-designer redo (3+3 on phones), PERF-H (opus), B-Z1 code (sonnet); then look, save, commit; zones 2..6.
+
+## 2026-11-30 01:28, zone 1 + phone HUD looked at, saved 01:27:25
+- B-Z1 PASS (WorldZ1 20/0, 643 parts, 59,951 kit tris, amb_z1 5/5); looked at in edit: windmill, wall windows, bunting, vines, cart, pond. Accepted.
+- Phone HUD (iPhone 17 Pro emulator): 3 left (Shop, Pets / Upgrades), 3 right (Settings, Rewards / Rebirth), symmetric 2+1 blocks. Accepted. Ring over tile at the bag NOT looked at; 640x300 NOT looked at.
+- PERF-H: parts PASS, triangles in view 87k vs 70k FAIL -> KIT-1c (Blob_A/B 294 tris accepted; Flower_Heads sent back for petals, <= 260). NOT imported yet: import the 3 from assets-src/models/m6/kit_c, put new ids in Dressing.kit, rerun BuildHub/BuildPlots/BuildZone1, re-measure with PerfHub.
+- Zone loaded parts (z1 6,254, z3 7,055 after a walk) still over 6,000: PERF-F.
+- Next: B-Z2 (builder sonnet, lock id builder-m6z2), then Z3..Z6, B-SKY, creature batches B/C, G2.

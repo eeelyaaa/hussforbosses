@@ -83,7 +83,8 @@ local function readSize()
 		local r = rectOf(root, hb)
 		if r then
 			ring = r
-			named.hussRing = ring
+			local tp = hb:FindFirstChild("Hit") and rectOf(root, hb.Hit)
+			if tp then named.tap = tp end -- the TAP area: touches no slot (the ring itself may pass over one, it is drawn above)
 		end
 	end
 	local ko = Kit.keepOut(Vector2.new(rootW, rootH))
@@ -96,7 +97,7 @@ local function readSize()
 	for i = 1, #keys do
 		for j = i + 1, #keys do
 			local a, b = keys[i], keys[j]
-			if not ((a == "hussRing" and b == "jump") or (a == "jump" and b == "hussRing")) and hit(named[a], named[b]) then table.insert(hits, a .. "~" .. b) end
+			if not ((a == "tap" and b == "jump") or (a == "jump" and b == "tap")) and hit(named[a], named[b]) then table.insert(hits, a .. "~" .. b) end
 		end
 	end
 	local small, ovf = {}, {}
@@ -107,7 +108,7 @@ local function readSize()
 			if face and (face.AbsoluteSize.X < 43.5 or face.AbsoluteSize.Y < 43.5) then table.insert(small, d.Name) end
 		end
 	end
-	return { vp = ("%dx%d"):format(root.AbsoluteSize.X, root.AbsoluteSize.Y), sc = math.floor(s * 100) / 100, L = L.n, R = R.n, S = S.n, Lr = fmt(Lr), Rr = fmt(Rr), ring = fmt(ring), ringShown = hb ~= nil and visibleChain(hb), ovf = ovf, hit = hits, small = small }
+	return { vp = ("%dx%d"):format(root.AbsoluteSize.X, root.AbsoluteSize.Y), sc = math.floor(s * 100) / 100, L = L.n, R = R.n, S = S.n, Lr = fmt(Lr), Rr = fmt(Rr), ring = fmt(ring), tap = fmt(named.tap), ringShown = hb ~= nil and visibleChain(hb), ovf = ovf, hit = hits, small = small }
 end
 
 local function sizes()

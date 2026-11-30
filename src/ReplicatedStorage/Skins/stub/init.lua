@@ -40,6 +40,12 @@ return {
 			},
 			-- `lamp` is Neon in every zone. The hub uses zones[1].
 		},
+		-- M6-B-Z1: same keys as brickbrawl zone1 (colour roles; stub picks other roles so the skin check sees a different value)
+		zone1 = {
+			swag = { "x1", "mass" }, pane = "x2", flowers = { "x1", "pop", "x2" }, butterflies = { "x2", "pop" },
+			bale = "x2", cart = "trim", wheel = "mass", trunk = "trim", fence = "trim", rail = "mass", rock = "mass", moss = "leaf",
+			bird = "kit.shared.birdDark", reed = "leaf2", fish = "x2", petals = "x1", ledge = "x2", lily = "kit.shared.dirtPath",
+		},
 		-- M6-A-3 the decoration kit (requirements/m6-map-build-spec.md 2.4). meshes: asset id per piece (group-owned, imported 2026-11-29 into ServerStorage.KitScratch;
 		-- 0 = not imported: the build FAILs with KIT MISSING). The build scripts clone the template and never set a MeshId. tex.ripple 0 = no Flow texture is built.
 		kit = {

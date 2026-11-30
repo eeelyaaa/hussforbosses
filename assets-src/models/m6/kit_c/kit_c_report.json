@@ -1,0 +1,191 @@
+[
+ {
+  "piece": "Blob_A",
+  "kit_b": {
+   "piece": "Blob_A",
+   "tris": 678,
+   "size": [
+    8.0,
+    6.0,
+    8.0
+   ],
+   "box": [
+    8,
+    6,
+    8
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 1,
+   "closed_components": 1,
+   "boundary_edges": 0,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 145.44
+  },
+  "kit_c": {
+   "piece": "Blob_A",
+   "tris": 294,
+   "size": [
+    8.0,
+    6.0,
+    8.0
+   ],
+   "box": [
+    8,
+    6,
+    8
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 1,
+   "closed_components": 1,
+   "boundary_edges": 0,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 142.71
+  }
+ },
+ {
+  "piece": "Blob_B",
+  "kit_b": {
+   "piece": "Blob_B",
+   "tris": 698,
+   "size": [
+    10.0,
+    6.0,
+    8.0
+   ],
+   "box": [
+    10,
+    6,
+    8
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 1,
+   "closed_components": 1,
+   "boundary_edges": 0,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 188.68
+  },
+  "kit_c": {
+   "piece": "Blob_B",
+   "tris": 294,
+   "size": [
+    10.0,
+    6.0,
+    8.0
+   ],
+   "box": [
+    10,
+    6,
+    8
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 1,
+   "closed_components": 1,
+   "boundary_edges": 0,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 183.2
+  }
+ },
+ {
+  "piece": "Flower_Heads",
+  "kit_b": {
+   "piece": "Flower_Heads",
+   "tris": 680,
+   "size": [
+    4.0,
+    1.5,
+    3.0
+   ],
+   "box": [
+    4,
+    1.5,
+    3
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 10,
+   "closed_components": 5,
+   "boundary_edges": 40,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 0.39
+  },
+  "kit_c": {
+   "piece": "Flower_Heads",
+   "tris": 240,
+   "size": [
+    4.0,
+    1.5,
+    3.0
+   ],
+   "box": [
+    4,
+    1.5,
+    3
+   ],
+   "centre": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "loose_verts": 0,
+   "loose_edges": 0,
+   "components": 10,
+   "closed_components": 5,
+   "boundary_edges": 40,
+   "edges_gt2": 0,
+   "degenerate": 0,
+   "dup_faces": 0,
+   "inconsistent_edges": 0,
+   "faces_inside_other_parts": 0,
+   "vol": 0.8
+  }
+ }
+]

@@ -2,7 +2,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- M6-UI-1 (gui-designer, 2026-11-29): the M6 screens, edit mode, after a sync. Not run yet (no Studio lock in the task that wrote it).
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensM6.lua")
 -- At phone 874x402, small phone 640x300, tablet 1024x768, desktop 1280x720 (Kit motion is reduced in edit mode: end states are read):
---   M1 HUD columns: Hud reads Config.UiScreens.HUD_COLUMNS (SIDE / RIGHT_ORDER match the built tiles); left column under the counters, right column
+--   M1 (TEAM CALL M6-ORC-HUD: 3 + 3 slots on every size; the Huss TAP area touches no slot; the ring is drawn above them) HUD columns: Hud reads Config.UiScreens.HUD_COLUMNS (SIDE / RIGHT_ORDER match the built tiles); left column under the counters, right column
 --      at the right edge, no two of counters / columns / Sell column / Huss button / jump keep-out overlap, every tile face >= 44 screen px
 --   M2 the Sell slot sits beside the right column and clear of the Huss button
 --   M3 the NOT SAVING chip: hidden by default; Profile.Changed saving=false shows it under the counters, the left column steps below it; saving=true hides it
@@ -89,21 +89,24 @@ local ok, err = pcall(function()
 		check(src ~= nil and H.COL_PAD == 2 and H.RIGHT_PAD == 16, tag .. ": M1 HUD_COLUMNS present (Hud reads it)")
 		local L, R, S = root:FindFirstChild("Tiles"), root:FindFirstChild("TilesR"), root:FindFirstChild("TilesS")
 		check(L and R and S, tag .. ": M1 three columns exist")
+		-- TEAM CALL M6-ORC-HUD: every phone keeps THREE slots in the left column and THREE in the right (the manager's two columns)
+		local nL, nR = 0, 0
 		for slot, side in pairs(H.SIDE) do
 			local holder = root:FindFirstChild("Tile_" .. slot, true)
 			if holder and holder.Visible and slot ~= "sell" then
 				local want = if side == "L" then L elseif side == "R" then R else S
-				-- UI-FIX-1: a slot with no room beside the Huss holder sits at the end of the left column (Overflow attribute), never over the ring
-				check(holder.Parent == want or (holder:GetAttribute("Overflow") == true and holder.Parent == L), tag .. (": M1 slot %s is in its column %s (or the left one as Overflow)"):format(slot, side), holder.Parent and holder.Parent.Name)
+				check(holder.Parent == want, tag .. (": M1 slot %s is in its column %s"):format(slot, side), holder.Parent and holder.Parent.Name)
+				check(holder:GetAttribute("Overflow") == nil, tag .. (": M1 slot %s was not moved to the other side"):format(slot))
+				if side == "L" then nL += 1 elseif side == "R" then nR += 1 end
 			end
 		end
+		check(nL == 3 and nR == 3, tag .. ": M1 three slots left and three right", nL .. "/" .. nR)
 		local counters = require(Ui.Counters).instance()
 		local named = {}
 		if counters then named.counters = rect(root, counters) end
 		if L and L.AbsoluteSize.X > 0 then named.left = rect(root, L) end
 		if R and R.AbsoluteSize.X > 0 then named.right = rect(root, R) end
 		local hb = Hud.huss.instance()
-		if hb and visible(hb) then named.huss = rect(root, hb) end
 		local ko = Kit.keepOut(Vector2.new(root.AbsoluteSize.X / Kit.scale(), root.AbsoluteSize.Y / Kit.scale()))
 		named.jump = ko.jump
 		local keys = {}
@@ -111,11 +114,24 @@ local ok, err = pcall(function()
 		table.sort(keys)
 		for i = 1, #keys do
 			for j = i + 1, #keys do
-				local a, b = keys[i], keys[j]
-				if not ((a == "huss" and b == "jump") or (a == "jump" and b == "huss")) then
-					check(not overlap(named[a], named[b]), tag .. (": M1 %s clear of %s"):format(a, b), fmt(named[a]) .. " vs " .. fmt(named[b]))
-				end
+				check(not overlap(named[keys[i]], named[keys[j]]), tag .. (": M1 %s clear of %s"):format(keys[i], keys[j]), fmt(named[keys[i]]) .. " vs " .. fmt(named[keys[j]]))
 			end
+		end
+		-- the Huss TAP area (the Hit button) touches no slot; the ring's start circle (the holder) MAY cross one, and is drawn above the slots
+		local tap = hb and hb:FindFirstChild("Hit") and rect(root, hb.Hit)
+		local function tileRects(skip)
+			local out = {}
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("Frame") and d.Name:sub(1, 5) == "Tile_" and d.Name ~= skip and visible(d) and d.AbsoluteSize.X > 0 then out[d.Name] = rect(root, d) end
+			end
+			return out
+		end
+		check(tap ~= nil and tap.x1 - tap.x0 >= 95, tag .. ": M1 the Huss tap area was measured", tap and fmt(tap))
+		if tap then
+			for nm, tr in pairs(tileRects()) do check(not overlap(tr, tap), tag .. (": M1 the Huss tap area touches no slot (%s)"):format(nm), fmt(tr) .. " vs tap " .. fmt(tap)) end
+		end
+		if hb and L and R then
+			check(L.ZIndex < hb.ZIndex and R.ZIndex < hb.ZIndex, tag .. ": M1 the ring (Huss holder) is drawn above the slot columns", ("%d %d vs %d"):format(L.ZIndex, R.ZIndex, hb.ZIndex))
 		end
 		for _, d in ipairs(root:GetDescendants()) do
 			if d:IsA("Frame") and d.Name:sub(1, 5) == "Tile_" and visible(d) then
@@ -123,25 +139,18 @@ local ok, err = pcall(function()
 				check(not face or (face.AbsoluteSize.X >= 43.5 and face.AbsoluteSize.Y >= 43.5), tag .. ": M1 " .. d.Name .. " face is at least 44 screen px", face and tostring(face.AbsoluteSize))
 			end
 		end
-		-- M2 the Sell slot
+		-- M2 the Sell slot: left of the right column, touching no slot, no Huss tap area and, as far as the room allows, not the ring's holder
 		Hud.tile("sell", N.ui.tiles.sell or "SELL", 9, function() end)
 		task.wait()
 		local sellHolder = root:FindFirstChild("Tile_sell", true)
 		if sellHolder and R then
-			local sr = rect(root, sellHolder)
-			if sellHolder:GetAttribute("Overflow") == true then
-				-- UI-FIX-1: no room left of the right column without touching the Huss holder: it is the first place of the left column
-				check(sellHolder.Parent == L, tag .. ": M2 an Overflow Sell slot is in the left column", sellHolder.Parent and sellHolder.Parent.Name)
-			else
-				local rr = rect(root, R)
-				check(sr.x1 <= rr.x0 + 0.5, tag .. ": M2 the Sell slot sits left of the right column", fmt(sr) .. " vs " .. fmt(rr))
-			end
-			if hb then check(not overlap(sr, rect(root, hb)), tag .. ": M2 the Sell slot is clear of the Huss holder (the ring's start circle)", fmt(sr) .. " vs " .. fmt(rect(root, hb))) end
-			-- every column again, now that Sell is in
-			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
-				local f = root:FindFirstChild(nm)
-				if hb and f and f.AbsoluteSize.X > 0 then check(not overlap(rect(root, f), rect(root, hb)), tag .. (": M2 column %s is clear of the Huss holder with Sell carried"):format(nm), fmt(rect(root, f)) .. " vs " .. fmt(rect(root, hb))) end
-			end
+			local sr, rr = rect(root, sellHolder), rect(root, R)
+			check(sellHolder.Parent == S, tag .. ": M2 the Sell slot is in its own column", sellHolder.Parent and sellHolder.Parent.Name)
+			check(sr.x1 <= rr.x0 + 0.5, tag .. ": M2 the Sell slot sits left of the right column", fmt(sr) .. " vs " .. fmt(rr))
+			for nm, tr in pairs(tileRects("Tile_sell")) do check(not overlap(sr, tr), tag .. (": M2 the Sell slot touches no slot (%s)"):format(nm), fmt(sr) .. " vs " .. fmt(tr)) end
+			if tap then check(not overlap(sr, tap), tag .. ": M2 the Sell slot is clear of the Huss tap area", fmt(sr) .. " vs " .. fmt(tap)) end
+			if hb then check(not overlap(sr, rect(root, hb)), tag .. ": M2 the Sell slot is clear of the ring's holder", fmt(sr) .. " vs " .. fmt(rect(root, hb))) end
+			check(sr.y1 - sr.y0 >= 44 / Kit.scale(), tag .. ": M2 the Sell slot is at least 44 px tall", fmt(sr))
 		end
 		-- M3 the NOT SAVING chip
 		local chip = root:FindFirstChild("SaveChip")

@@ -16,6 +16,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(ROOT, "assets-src", "models", "m6", "kit_b")
 REN = os.path.join(ROOT, "assets-src", "renders", "m6", "kit_b")
 PI = math.pi
+LIGHT = False   # kit_c: the three repeated pieces re-exported lighter (see kit_c_main at the end); kit_b output is unchanged
+BLOB_A_C = 296; BLOB_B_C = 296
 R2B = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Roblox (x, y, z) -> Blender (-x, z, y); det +1
 
 # ---------------------------------------------------------------- raw mesh helpers (Roblox space)
@@ -232,7 +234,7 @@ def fit(bm, box):
     for v in bm.verts:
         v.co = Vector(tuple((v.co[i] - (lo[i] + hi[i]) / 2) * (box[i] / (hi[i] - lo[i])) for i in range(3)))
 
-def finish(name, bm, box, target=None, cut=None, sharp=60, sheet_axis=None, snap_open=False, keep_largest=None):
+def finish(name, bm, box, target=None, cut=None, sharp=60, sheet_axis=None, snap_open=False, keep_largest=None, relax=0):
     """cut: (y, 'open'|'closed') in the builder's own units before fitting."""
     if keep_largest is None: keep_largest = target is not None
     if cut: cut_bottom(bm, cut[0], cut[1] == "closed")
@@ -240,6 +242,9 @@ def finish(name, bm, box, target=None, cut=None, sharp=60, sheet_axis=None, snap
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=1e-5)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    if relax:   # kit_c: Laplacian relax after the decimator so the few triangles left read as round, not faceted (fit() restores the box)
+        for _ in range(relax):
+            bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     if cut and snap_open:
         for v in bm.verts:
             if v.is_boundary: v.co.y = cut[0]
@@ -278,9 +283,9 @@ def blob_a(nm, box, rng):
         a = 2 * PI * i / 5 + 0.9; r = 1.85 + 0.2 * rng.random()
         balls.append((r * math.sin(a), 3.55 + 0.3 * (i % 2), r * math.cos(a), 2.15))
     balls.append((0.25, 4.35, -0.15, 2.15))
-    bm = meta(balls, 0.1, thresh=0.6)
+    bm = meta(balls, (0.2 if LIGHT else 0.1), thresh=0.6)
     lo, hi = bounds(bm)
-    return finish(nm, bm, box, target=680, cut=(lo[1] + 0.75, "closed"), sharp=75)
+    return finish(nm, bm, box, target=(BLOB_A_C if LIGHT else 680), cut=(lo[1] + 0.75, "closed"), sharp=(160 if LIGHT else 75), relax=(0 if LIGHT else 0))
 
 def blob_b(nm, box, rng):
     balls = []
@@ -290,9 +295,9 @@ def blob_b(nm, box, rng):
             a = 2 * PI * i / 5 + cx
             balls.append((cx + 1.7 * s * math.sin(a), h - 0.45 * s + 0.35 * (i % 2), cz + 1.7 * s * math.cos(a), 2.0 * s))
         balls.append((cx + 0.3, h + 1.35 * s, cz - 0.2, 2.0 * s))
-    bm = meta(balls, 0.11)
+    bm = meta(balls, (0.22 if LIGHT else 0.11))
     lo, hi = bounds(bm)
-    return finish(nm, bm, box, target=700, cut=(lo[1] + 0.5, "closed"), sharp=75)
+    return finish(nm, bm, box, target=(BLOB_B_C if LIGHT else 700), cut=(lo[1] + 0.5, "closed"), sharp=(160 if LIGHT else 75), relax=(0 if LIGHT else 0))
 
 def cone_tier(nm, box, rng):
     prof = [(0, 1.1, 0), (3.6, 0.15, 0.06), (4.0, 0.55, 0.07), (3.7, 1.0, 0.06), (2.9, 2.6, 0.03), (2.15, 4.15, 0.0),
@@ -353,12 +358,29 @@ def flower_heads(nm, box, rng):
     for fi, (x, z, h) in enumerate(pos):
         out = Vector((x * 0.3, 1.0, z * 0.2 - 0.45)).normalized()
         c = Vector((x, h, z)) + Vector((out.x, 0, out.z)) * 0.25
-        m.merge(sweep([(x, 0, z), (x + (c.x - x) * 0.5, h * 0.5, z + (c.z - z) * 0.5), tuple(c - out * 0.12)], lambda i, k: 0.08, 4, cap_end=False))
+        m.merge(sweep([(x, 0, z), tuple(c - out * 0.12)] if LIGHT else [(x, 0, z), (x + (c.x - x) * 0.5, h * 0.5, z + (c.z - z) * 0.5), tuple(c - out * 0.12)], lambda i, k: 0.08, 4, cap_end=False))
         e1 = Vector((1, 0, 0)); e1 = (e1 - out * e1.dot(out)).normalized(); e2 = out.cross(e1)
         S = 20; ro = rng.random() * 2 * PI + PI / 20; R = 0.7
         def lobe(a): return 0.5 + 0.5 * abs(math.cos(2.5 * (a - ro))) ** 0.3       # round lobes, sharp notches
         def P(a, r, up): return c + (e1 * math.cos(a) + e2 * math.sin(a)) * r + out * up
         A = [2 * PI * q / S for q in range(S)]
+        if LIGHT:   # kit_c (KIT-1c redo): flat 5-petal disc, notched (15 rim verts: notch, shoulder, shoulder), a low 5-sided dome centre, closed underneath: 40 tris a head
+            ap = m.vert(c + out * 0.42)
+            A5 = [2 * PI * q / 5 + ro for q in range(5)]; A15 = [2 * PI * q / 15 + ro for q in range(15)]
+            r5 = [m.vert(P(a, 0.20, 0.14)) for a in A5]
+            rr = [(0.58, 0.06), (0.82, 0.13), (0.82, 0.13)]
+            r15 = [m.vert(P(a, rr[q % 3][0], rr[q % 3][1])) for q, a in enumerate(A15)]
+            bo = m.vert(c - out * 0.12)
+            for q in range(5): m.tri(r5[q], r5[(q + 1) % 5], ap)
+            i = j = 0                                                     # stitch the two loops by angle
+            while i < 5 or j < 15:
+                ta = (i + 1) / 5.0 if i < 5 else 9; tb = (j + 1) / 15.0 if j < 15 else 9
+                if i < 5 and ta <= tb:
+                    m.tri(r5[i % 5], r5[(i + 1) % 5], r15[j % 15]); i += 1
+                else:
+                    m.tri(r15[j % 15], r15[(j + 1) % 15], r5[i % 5]); j += 1
+            for q in range(15): m.tri(r15[(q + 1) % 15], r15[q], bo)
+            continue
         ap = m.vert(c + out * 0.3)
         ring_c = [m.vert(P(a, 0.2, 0.22)) for a in A]                  # dome rim
         ring_d = [m.vert(P(a, 0.27, 0.08)) for a in A]                 # dip at the petal roots
@@ -370,7 +392,7 @@ def flower_heads(nm, box, rng):
             m.quad(ring_d[q], ring_d[j], ring_c[j], ring_c[q])
             m.quad(ring_r[q], ring_r[j], ring_d[j], ring_d[q])
             m.tri(ring_r[j], ring_r[q], bo)
-    return finish(nm, mesh_bm(m), box, sharp=50)
+    return finish(nm, mesh_bm(m), box, sharp=(60 if LIGHT else 50))
 
 def cactus(nm, box, rng):
     balls = []
@@ -983,6 +1005,7 @@ def render_sheet(items, path, row_limit, px_w, label_size):
     render(path)
 
 def main():
+    if "kit=c" in sys.argv: return kit_c_main()
     only = None; scenes = True
     for a in sys.argv:
         if a.startswith("only="): only = a[5:].split(",")
@@ -1016,4 +1039,66 @@ def main():
         scene_plot(os.path.join(REN, "scene_2_plot_corner.png"))
         scene_pirate(os.path.join(REN, "scene_3_pirate_beach.png"))
         scene_far(os.path.join(REN, "scene_4_far_shapes.png"))
+# ---------------------------------------------------------------- M6-KIT-1c: Flower_Heads, Blob_A, Blob_B re-exported lighter
+# Run: blender -b --factory-startup --python tools/blender/kit_m6b.py -- kit=c
+# Builds the three pieces twice with the same boxes and seeds: LIGHT=False (the kit_b mesh, for the numeric and visual comparison, not
+# exported) and LIGHT=True (exported to kit_c).  Same box, same fit-to-centre pivot, same R2B orientation, same FBX settings.
+C_NAMES = ("Flower_Heads", "Blob_A", "Blob_B")
+OUT_C = os.path.join(ROOT, "assets-src", "models", "m6", "kit_c")
+REN_C = os.path.join(ROOT, "assets-src", "renders", "m6", "kit_c")
+
+def b_front_label(text, x, z, size):
+    tx = bpy.data.curves.new("t", "FONT"); tx.body = text; tx.size = size; tx.align_x = "CENTER"
+    to = bpy.data.objects.new("t", tx); to.data.materials.append(colmat((0.1, 0.1, 0.12))); link(to)
+    to.rotation_euler = (PI / 2, 0, 0); to.location = (x, -40, z)
+
+def pair_tile(name, dist, path, el_deg=14, lens=28):
+    """kit_b piece on the left, kit_c piece on the right (as seen), same perspective camera, `dist` studs away."""
+    clear_scene(); sc = setup_scene(900, 560, sky=(0.86, 0.90, 0.95), outline=True)
+    bx = BOX[name]; col = [p[5] for p in PIECES if p[0] == name][0]
+    gap = bx[0] * 0.65
+    for (mn, xx) in ((name + "_b", gap), (name, -gap)):
+        ob = bpy.data.objects.new(mn, MESHES[mn]); link(ob)
+        ob.material_slots[0].link = "OBJECT"; ob.material_slots[0].material = colmat(col)
+        ob.location = (-xx, 0, bx[1] / 2); ob.rotation_euler = (0, 0, math.radians(30))
+    rbox(-gap * 2.6, gap * 2.6, -0.4, 0, -bx[2], bx[2], GRASS)
+    el = math.radians(el_deg); frm = (0, bx[1] / 2 + dist * math.sin(el), -dist * math.cos(el))   # Roblox (x, y, z): camera on the -Z side, the lane side the heads tilt toward
+    cam_look((frm[0], frm[1], frm[2]), (0, bx[1] / 2, 0), lens=lens)
+    render(path)
+
+def kit_c_main():
+    global LIGHT
+    os.makedirs(OUT_C, exist_ok=True); os.makedirs(REN_C, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rows = []
+    for (name, fn, box, seed, ds, col) in PIECES:
+        if name not in C_NAMES: continue
+        LIGHT = False; mb = fn(name, box, random.Random(seed * 7919)); mb.name = name + "_b"
+        LIGHT = True; mc = fn(name, box, random.Random(seed * 7919))
+        MESHES[name + "_b"] = mb; MESHES[name] = mc; BOX[name] = box; BOX[name + "_b"] = box
+        rb = check(name, mb, box); rc = check(name, mc, box)
+        ob = bpy.data.objects.new(name, mc); link(ob)
+        export(ob, os.path.join(OUT_C, name + ".fbx")); bpy.data.objects.remove(ob)
+        rows.append((name, rb, rc))
+        print("KITC", json.dumps(dict(piece=name, b=rb, c=rc)))
+    json.dump([dict(piece=n, kit_b=b, kit_c=c) for (n, b, c) in rows], open(os.path.join(OUT_C, "kit_c_report.json"), "w"), indent=1)
+    # comparison tiles: each piece, close and about 20 studs
+    near = {"Flower_Heads": 6.4, "Blob_A": 12.8, "Blob_B": 16.0}
+    pair_tile("Flower_Heads", 6.4, os.path.join(REN_C, "tile_Flower_Heads_high.png"), el_deg=50, lens=24)
+    for (name, _b, _c) in rows:
+        pair_tile(name, near[name], os.path.join(REN_C, "tile_%s_close.png" % name), lens=24)
+        pair_tile(name, 20.0, os.path.join(REN_C, "tile_%s_20.png" % name))
+    # a flower bed row: kit_b row behind, kit_c row in front (same colours, same placements), a stud-wall stand-in and the 5-stud avatar
+    clear_scene(); sc = setup_scene(1600, 700, sky=(0.62, 0.80, 0.97), outline=False)
+    rbox(-18, 18, -0.6, 0, -9, 6, GRASS); rbox(-18, 18, 0, 3, 5.6, 6.6, WALL)
+    cols = [PINK, YEL, WHITE, PINK, YEL, WHITE, PINK]
+    for i, c in enumerate(cols):
+        place("Flower_Heads_b", -12 + i * 4, 0, 1.5, 4, 1.5, 3, 37 * i, c)
+        place("Flower_Heads", -12 + i * 4, 0, -4, 4, 1.5, 3, 37 * i, c)
+    avatar(-15, -7)
+    cam_look((0, 7, -24), (0, 0.5, -1), lens=35); render(os.path.join(REN_C, "flower_bed_row.png"))
+    cam_look((-4, 6, -12), (0, 0.5, -1), lens=35); render(os.path.join(REN_C, "flower_bed_row_20.png"))
+    bpy.context.scene.camera = None
+    print("KITC done")
+
 main()

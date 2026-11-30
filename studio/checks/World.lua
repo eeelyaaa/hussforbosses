@@ -144,7 +144,7 @@ for n = 1, 6 do
 	for _, p in ipairs(lm:GetChildren()) do if p:IsA("BasePart") then tops.lm = math.max(tops.lm, topOf(p)) end end
 	if hb then for _, p in ipairs(hb:GetChildren()) do if p:IsA("BasePart") then tops.hb = math.max(tops.hb, topOf(p)) end end end
 	check(("fill zone %d: %d shoulder prop parts (%s); hero A %s %g and hero B %s %g, both >= 48 (16 over the 32 wall)"):format(n, nProps, table.concat(ids, " "), tostring(lm:GetAttribute("Kind")), tops.lm, hb and tostring(hb:GetAttribute("Kind")) or "?", tops.hb),
-		kindOk and tops.lm >= 48 and tops.hb >= 48 and nProps >= 60)
+		kindOk and tops.lm >= 48 and tops.hb >= 48 and (nProps >= 60 or R:GetAttribute("M6Dressed") == true)) -- M6-B-Z1: a redecorated zone has no M5 shoulder slots (Region.Dress, checks/WorldZ1.lua)
 	-- nothing with height in the roam box or the hazard throat, from any fill folder (and the stand-in props are gone)
 	local inRoam, inThroat, collide, lights, guis, neon, sway, swayBad = 0, 0, 0, 0, 0, 0, 0, 0
 	for _, fname in ipairs({ "Props", "Toppers", "Hangers", "Niches", "Bands", "FloorFill", "Landmark", "HeroB" }) do
@@ -266,7 +266,7 @@ do
 	local nBad = 0
 	for _, root in ipairs({ Zones, Plots }) do
 		local function inBoss(d) local x = d.Parent while x and x ~= workspace do if x.Name:match("^Boss_") then return true end x = x.Parent end return false end -- the voxel bosses are atlas meshes, no stud material by design
-		local a = StudLook.audit(root, { smoothNames = { Sign = true, LavaCore = true, BagSign = true, NameBoard = true }, skip = inBoss })
+		local a = StudLook.audit(root, { smoothNames = { Sign = true, LavaCore = true, BagSign = true, NameBoard = true }, skip = function(d) return inBoss(d) or d:GetAttribute("HFB_Kit") == true or d:GetAttribute("HFB_Smooth") == true end }) -- M6: kit meshes and smooth flat plates are by design (WorldHub skips them too)
 		for _, d in ipairs(a.bad) do
 			if d.Material ~= Enum.Material.Neon and d.Name ~= "Sign" and d.Name:sub(1, 6) ~= "Shadow" and not (d:IsA("Part") and d.Shape == Enum.PartType.Cylinder) then nBad += 1; if nBad <= 5 then print("World: stud audit bad " .. d:GetFullName()) end end
 		end

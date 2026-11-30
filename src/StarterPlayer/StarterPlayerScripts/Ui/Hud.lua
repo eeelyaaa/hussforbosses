@@ -170,9 +170,8 @@ function placeNow()
 		-- M6 UI-0: the two columns. Cell step = one cell + the pad. The left column starts under the counters and stops above the
 		-- resting thumb; the right column stops above the jump button's keep-out rectangle (Kit.keepOut). A column that would be
 		-- taller than its room wraps into a second column toward the centre, so nothing is ever cut or hidden.
-		-- M6 UI-FIX-1 (G1 FAIL 1, TEAM CALL UIFIX1-1): where the Huss button's holder (its ring starts 216 across) reaches under the
-		-- right column, the column never overlaps it: cells as narrow as their labels (beside the holder) when that fits, else only
-		-- what fits above it; a slot that has no room moves to the end of the LEFT column (attribute Overflow on its holder).
+		-- M6 UI-FIX-1 (TEAM CALL M6-ORC-HUD): phones keep THREE slots in each column. The Huss ring's start circle may pass over the bottom right
+		-- slot (the ring is drawn above the slots); only the Huss TAP area and the Sell slot must touch no slot.
 		local rootW, rootH = handle.root.AbsoluteSize.X / s, handle.root.AbsoluteSize.Y / s
 		local ko = Kit.keepOut(Vector2.new(rootW, rootH))
 		local px = facePx()
@@ -190,7 +189,7 @@ function placeNow()
 		end
 		local rightTop = cy
 		local rx = rootW - RIGHT_PAD - math.ceil(deviceRightPx() / s)
-		-- the Huss button's holder rect (design px)
+		-- the Huss button's holder rect (design px): the ring's start circle is drawn across all of it
 		local hb, hd = HussButton.instance(), HussButton.diameter()
 		local hussTop, hussL, hussR = math.huge, math.huge, -math.huge
 		if hb and hd then
@@ -199,94 +198,43 @@ function placeNow()
 			hussTop, hussR = rootH - HUSS_FROM_BOTTOM - D / 2, rootW - fromRight + D / 2
 			hussL = hussR - D
 		end
-		-- the wanted right-column slots, top to bottom, and the widest label among them
-		local rt, needR = {}, px
+		local nRight = 0
 		for name, t in pairs(tiles) do
-			if SIDE[name] == "R" and t.wanted then
-				table.insert(rt, { name = name, t = t })
-				local bx = t.label and t.label.TextBounds.X or 0
-				if bx > 0 then
-					needR = math.max(needR, math.ceil(bx / s) + 4)
-				end
+			if SIDE[name] == "R" and t.wanted and t.holder.Parent then
+				nRight += 1
 			end
 		end
-		table.sort(rt, function(a, b)
-			return (RIGHT_ORDER[a.name] or 9) < (RIGHT_ORDER[b.name] or 9)
-		end)
-		local jumpRoom = ko.jump.y0 - JUMP_CLEAR - rightTop
-		local aboveCap = math.floor((hussTop - JUMP_CLEAR - rightTop + COL_PAD) / step)
-		local reaches = hussR > rx - natCell
-		local cellR, keep, wrap = natCell, #rt, true
 		local rightLimit = ko.jump.y0 - JUMP_CLEAR
-		if reaches and aboveCap < #rt then
-			if needR <= rx - hussR then
-				-- beside the holder: narrow cells, no wrap (a second column would run into the holder)
-				cellR, wrap = needR, false
-				keep = math.min(#rt, math.max(0, math.floor((jumpRoom + COL_PAD) / step)))
-			else
-				-- above the holder only
-				rightLimit, wrap = hussTop - JUMP_CLEAR, false
-				keep = math.max(0, aboveCap)
-			end
-		elseif reaches then
-			rightLimit = hussTop - JUMP_CLEAR -- the whole column fits above the holder (tablet, desktop)
+		local reaches = hussR > rx - natCell
+		-- M6-G1 (F5): where the whole column fits above the holder (tablet, desktop) it stops above it. On a phone it does not fit: the
+		-- column stays three tall at the right edge and the ring's start circle (drawn above the tiles: the columns sit at ZIndex 0) may cross its
+		-- bottom tile; what must stay clear is the Huss TAP area (ScreensM6 M1), which lies well left of the column.
+		if reaches and hussTop - JUMP_CLEAR - rightTop >= nRight * step - COL_PAD then
+			rightLimit = hussTop - JUMP_CLEAR
 		end
-		-- cell width of the right column
-		if gridR.CellSize.X.Offset ~= cellR then
-			gridR.CellSize = UDim2.fromOffset(cellR, cellH)
-		end
-		-- slots with no room go to the end of the left column; the others are home
-		local moved = false
-		for i, e in ipairs(rt) do
-			local home = if i <= keep then tilesRowR else tilesRow
-			local order = if home == tilesRowR then (RIGHT_ORDER[e.name] or 9) else 100 + (RIGHT_ORDER[e.name] or 9)
-			if e.t.holder.Parent ~= home then
-				e.t.holder.Parent = home
-				moved = true
-			end
-			if e.t.holder.LayoutOrder ~= order then
-				e.t.holder.LayoutOrder = order
-			end
-			e.t.holder:SetAttribute("Overflow", if home == tilesRow then true else nil)
-			local w = if home == tilesRowR then cellR else natCell -- a slot in the left column takes that column's cell width
-			if e.t.holder.Size.X.Offset ~= w then
-				e.t.setSize(px, w)
-			end
-		end
-		local colW = cellR
-		local nR = math.max(0, math.min(#rt, keep))
-		local capR = if wrap then math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step)) else math.max(1, nR)
+		local capCols = math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step))
+		local ncols = math.max(1, math.ceil(nRight / capCols)) -- a column taller than its room wraps toward the centre
+		local colW = ncols * natCell + (ncols - 1) * COL_PAD
+		local capR = math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step))
 		gridR.FillDirectionMaxCells = capR
-		local colH = math.max(1, math.min(nR, capR)) * step - COL_PAD
+		local colH = math.max(1, math.min(nRight, capR)) * step - COL_PAD
 		-- centred on a big screen (clear of Roblox's player list at the very top right), pushed up to clear the jump button on a phone
 		local ry = math.clamp(rootH / 2 - colH / 2, rightTop, math.max(rightTop, rightLimit - colH))
 		tilesRowR.Position = UDim2.fromOffset(rx, ry)
-		-- the Sell slot sits left of the right column; where that would put it over the Huss button's holder it takes the first place
-		-- in the left column instead
-		local sell = tiles.sell
-		local sx1 = rx - (if nR > 0 then colW else 0) - SELL_GAP
-		if sell and sell.holder then
-			local sx0 = sx1 - natCell
-			local clash = reaches and sx1 > hussL and sx0 < hussR and ry + cellH > hussTop - 1
-			local home = if clash then tilesRow else tilesRowS
-			if sell.holder.Parent ~= home then
-				sell.holder.Parent = home
-				moved = true
-			end
-			local order = if clash then 0 else (sell.homeOrder or 90)
-			if sell.holder.LayoutOrder ~= order then
-				sell.holder.LayoutOrder = order
-			end
-			sell.holder:SetAttribute("Overflow", if clash then true else nil)
-		end
+		-- the Sell slot: a one-cell column just left of the right column. Its bar room (the 8 px under the label, unused by Sell) is
+		-- trimmed where that is what keeps it off the Huss holder (640 x 300: 3 px).
+		local sx1 = rx - (if nRight > 0 then colW else 0) - SELL_GAP
 		tilesRowS.Position = UDim2.fromOffset(sx1, ry)
+		local touches = tiles.sell ~= nil and sx1 > hussL and (sx1 - natCell) < hussR and ry + cellH > hussTop - 1
+		-- the grid forces its cell size on a child, so the trim is the Sell column's cell height
+		local sh = if touches then cellH - 8 else cellH
+		if gridS.CellSize.Y.Offset ~= sh then
+			gridS.CellSize = UDim2.fromOffset(gridS.CellSize.X.Offset, sh)
+		end
 		local leftLimit = rootH - (U.thumbZonePx / s) * LEFT_THUMB_KEEP
 		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
 		tilesGrid.FillDirectionMaxCells = capL
 		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
-		if moved then
-			Hud.linkPad()
-		end
 	end
 	if eventSlot then
 		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
@@ -914,6 +862,7 @@ function Hud.build(playerGui: Instance, override)
 		f.Name = name
 		f.BackgroundTransparency = 1
 		f.AutomaticSize = Enum.AutomaticSize.XY
+		f.ZIndex = 0 -- M6 UI-FIX-1: below the Huss button (1) so its ring is drawn over a slot, under the hold bar (2)
 		f.Size = UDim2.new()
 		f.AnchorPoint = anchor
 		local g = Instance.new("UIGridLayout")
