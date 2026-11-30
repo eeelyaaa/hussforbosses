@@ -2,13 +2,13 @@
  "id": "z3_t6",
  "name": "Tidal Kraken",
  "cube": 0.4,
- "cubes": 10428,
+ "cubes": 10450,
  "bbox_cubes": [
-  -20,
+  -23,
   -14,
   0,
-  20,
-  18,
+  23,
+  16,
   38
  ],
  "tris": 13968,
@@ -68,12 +68,12 @@
   ]
  ],
  "size_studs_roblox_xyz": [
-  16.0,
+  18.4,
   15.2,
-  12.8
+  12.0
  ],
  "tier_height_studs": 14,
- "neon_share_of_surface_cubes": 0.0274,
+ "neon_share_of_surface_cubes": 0.0273,
  "pivot_rule": "Blender (x,y,z) -> Roblox (-x,z,y); model origin = middle of the feet, front = Blender -y (Roblox -Z); group pivots are numbers here, not in the FBX",
  "groups": {
   "Legs": {

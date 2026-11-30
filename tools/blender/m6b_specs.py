@@ -306,10 +306,10 @@ def tidal_kraken():
             y0 = int(round(yc - w / 2.0))
             c.box("Legs", x + w // 2, y0, z, x + w // 2 + 1, y0 + 1, z + 1, "bch", m=True, paint=True)
     curl(-7, [(2, 7, 3), (4, 4, 3), (5, 2, 3), (7, 0, 3), (10, 1, 3), (12, 3, 2), (11, 5, 2)])               # front pair
-    curl(1, [(5, 6, 4), (7, 3, 3), (10, 0, 3), (13, 0, 3), (16, 1, 3), (18, 4, 2), (18, 6, 2), (16, 7, 2)])  # side
+    curl(2, [(5, 6, 4), (7, 3, 3), (10, 0, 3), (13, 0, 3), (16, 0, 3), (19, 1, 3), (21, 4, 2), (20, 6, 2)])  # side
     curl(8, [(4, 7, 3), (6, 4, 3), (7, 2, 3), (9, 0, 3), (12, 1, 3), (13, 4, 2), (12, 6, 2)])               # back-side
-    for (y, z, w) in ((10, 7, 3), (12, 4, 3), (14, 2, 2), (16, 3, 2)):                                       # rear pair
-        c.box("Legs", 1, y, z, 1 + w, y + w, z + w, "deep" if y >= 14 else teal, m=True)
+    for (y, z, w) in ((10, 7, 3), (12, 4, 3), (14, 2, 2)):                                       # rear pair
+        c.box("Legs", 1, y, z, 1 + w, y + w, z + w, "deep" if w == 2 else teal, m=True)
     # mantle (a huge dome, flat underside where the tentacles meet it) and crown
     fill_cells(c, "Body", [t for t in ball_cells(0, 2, 21, 11.3) if t[2] >= 10], teal)
     c.box("Body", -6, -4, 10, 6, 8, 11, "und", paint=True)
