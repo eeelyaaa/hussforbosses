@@ -1936,3 +1936,17 @@ publish/deploy at any point. we just won't wire in things for players unless we 
 yea I guess we can release it in parts. like a lot of the m8 features I don't think need an event. we can just release those as small QOL improvements."
 Settled: features from M7 on sit behind switches (on in Studio, off for players on Live until released). Update 1 (M7-M9 + the boxing ring) goes live in parts,
 some as events, some as quiet releases. The manager publishes; the main session saves and prepares builds.
+
+### The manager, 2026-11-30: ten fixes for release (verbatim; with screenshots of the shop on a phone, a close button, and the boss panel for Roll Beetle)
+"few things for release:
+
+* i know i said it's fine but let's remove the background color from text boxes. let it be transparent
+* need a drop button when holding a boss that you fought /hussed and are carrying back. to get rid of it.
+* i don't like the walking sound of the bosses. let's just remove it.
+* i captured a bumble brute and there was no picture
+* I think theres a bug where if you beat a boss, drop it from the obstacles on the map, then fight a different boss, it doesn't let you get it actually. since the game probably thinks you're still holding the one you dropped. lets fix that.
+* the border eleements on different UI's like the shop are cut off on the cards. specifically left side of cards. actualy this happens on pc too
+* the upgrade should show cash at the top next to the header. maybe near the x
+* the x buttons on mobile to close UI's are not have a gap on the bottom cleanly.
+* can't scroll down to the bottom of the shop on mobile. lucky boss spins don't show up nice.
+* when upgrading a boss... the little green indicators showing that the upgrade was purchased seem to start like halfway through? leaving a lot of grey. it's a bug should go in order."
