@@ -8,7 +8,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- the centre of the safe 16:9 box (a lens offset, not a roll), and the camera distance is fitted so every required point lies inside the box.
 local PhotoMode = {}
 
-PhotoMode.SAFE = { x0 = 0, x1 = 0.90, y0 = 0.02, y1 = 1 } -- 2026-11-30 HQ capture: Studio maximised, the Claude window covers only the right 9%. Was x1 0.72, y0 0.12 (small window)
+PhotoMode.SAFE = { x0 = 0, x1 = 0.90, y0 = 0.02, y1 = 1 } -- 2026-11-30 HQ capture: Studio maximised, the Claude window covers only the right 9%. Was x1 0.72, y0 0.12 (small window). For the centred bagpower take of video v5 it was x1 0.55, y0 0.09 (HUD and avatar inside one 1216 x 684 box)
 
 -- the shots (plan: team/requirements/release-art.md section 2): base = S4, punch = S2, fight = S3, icon = S1, carry = S6
 PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }
@@ -383,17 +383,23 @@ end
 
 -- the ten of the bosses shot: one or two a zone, zone by zone down the lane (so the streaming follows), small charming ones and the Titan-scale ones.
 -- u = studs inside the zone from its gate, dx = from the lane axis
-PhotoMode.BOSSES = {
-	{ id = "z1_t1", zone = 1, u = 95, dx = 0 }, -- Chomp Frog (small)
-	{ id = "z1_t5", zone = 1, u = 150, dx = 4 }, -- Timber Bear
-	{ id = "z2_t2", zone = 2, u = 95, dx = -3 }, -- Snap Scorpion
-	{ id = "z2_t6", zone = 2, u = 150, dx = 0 }, -- Sun Sphinx (Titan scale)
-	{ id = "z3_t2", zone = 3, u = 95, dx = 3 }, -- Plunder Parrot (small)
-	{ id = "z3_t6", zone = 3, u = 150, dx = 0 }, -- Tidal Kraken (Titan scale)
-	{ id = "z4_t1", zone = 4, u = 95, dx = 0 }, -- Waddle Penguin (small)
-	{ id = "z4_t6", zone = 4, u = 150, dx = 0 }, -- Aurora Owl (Titan scale)
-	{ id = "z5_t6", zone = 5, u = 120, dx = 0 }, -- Magma Hydra (Titan scale)
-	{ id = "z6_t6", zone = 6, u = 120, dx = 0 }, -- Star Golem (Titan scale)
+PhotoMode.BOSSES = { -- 2026-11-30: sixteen for video v5 (the manager: "just show more bosses"); the first ten were the original list
+	{ id = "z1_t1", zone = 1, u = 95, dx = 0 },
+	{ id = "z1_t3", zone = 1, u = 122, dx = -3 },
+	{ id = "z1_t5", zone = 1, u = 150, dx = 4 },
+	{ id = "z2_t2", zone = 2, u = 95, dx = -3 },
+	{ id = "z2_t4", zone = 2, u = 122, dx = 3 },
+	{ id = "z2_t6", zone = 2, u = 150, dx = 0 },
+	{ id = "z3_t2", zone = 3, u = 95, dx = 3 },
+	{ id = "z3_t4", zone = 3, u = 122, dx = -3 },
+	{ id = "z3_t6", zone = 3, u = 150, dx = 0 },
+	{ id = "z4_t1", zone = 4, u = 95, dx = 0 },
+	{ id = "z4_t3", zone = 4, u = 122, dx = 3 },
+	{ id = "z4_t6", zone = 4, u = 150, dx = 0 },
+	{ id = "z5_t3", zone = 5, u = 90, dx = -3 },
+	{ id = "z5_t6", zone = 5, u = 125, dx = 0 },
+	{ id = "z6_t3", zone = 6, u = 90, dx = 3 },
+	{ id = "z6_t6", zone = 6, u = 125, dx = 0 },
 }
 
 return PhotoMode

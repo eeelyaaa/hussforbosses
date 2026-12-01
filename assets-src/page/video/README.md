@@ -58,3 +58,14 @@ Every clip re-recorded with Studio maximised: `clips/hq/` (gitignored), 2016 x 7
 Same cut plan as v3 with the new flythrough (V1 at Y 5 to 7 with pitch and banking, V2 from Y 55 down to 22), the shark fight recorded again from two angles
 (one cut fewer, end card 2.3 s, so the whole video is under 30 s). The bag shot is cut to the avatar, bag and HUSS button; the Power and cash counters are laid back in at the top left.
 The photo helper's framing box (`studio/photo/Rigs.lua` SAFE) is now x 0 to 0.90, y 0.02 to 1 for a maximised Studio.
+
+## Cut v5 (2026-11-30 22:20): `promo-v5-1920x1080-60fps.mp4`, 29.0 s, built by `src/build_v5.sh`
+The manager after v4: "instead of going down the thing twice in the beginning. do it as one long clip. going from lobby area all the way to the punching bag",
+"center him punching it. why is it all the way on the left", "clip of him fighting shark is a little too long. maybe include something else or just show more bosses".
+| Video time | Clip |
+|---|---|
+| 0.00 - 11.54 | ONE flythrough take, lobby to the Big Bag (`hq/fly_v1.mp4`, 12 s played in 11.54) |
+| 11.54 - 15.47 | the bag with the avatar and bag in the middle and the real HUD in frame (`hq/bagpower_c.mp4`: the photo box set to x 0..0.55, y 0.09..1, camera nudged by hand) |
+| 15.47 - 22.94 | sixteen bosses, one per beat (`hq/boss16_v1.mp4`, `boss16_v3.mp4`; the photo helper's list went from ten to sixteen) |
+| 22.94 - 26.65 | the Titan Bit Shark: two beats of the fight, then the win and the capture |
+| 26.65 - 28.98 | end card, music fades |
