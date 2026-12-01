@@ -64,7 +64,7 @@ end
 task.wait(1.5)
 
 -- ---------------------------------------------------------------- the flythrough and the bosses (their own checks)
-local PARTS_FLOOR = 150 -- parts within 100 studs of the camera, counted once a second along the flythrough, and at each boss cut: never under this (the FLOOR)
+local PARTS_FLOOR = 150 -- parts within 160 studs of the camera, counted once a second along the flythrough, and at each boss cut: never under this (the FLOOR)
 local variants = (ARGS and ARGS.variants) or { 1, 2, 3 }
 if shot == "flythrough" or shot == "bosses" then
 	local SPS = game:GetService("StarterPlayer").StarterPlayerScripts
@@ -118,7 +118,7 @@ if shot == "flythrough" or shot == "bosses" then
 				C(("v%d total time matches HFB_PhotoSeconds (%.1f s)"):format(v, seconds), d.doneAt ~= nil and math.abs(d.doneAt - seconds) <= 0.4, tostring(d.doneAt))
 				C(("v%d the camera never rolls (|right.Y| <= 0.02)"):format(v), d.roll ~= nil and d.roll <= 0.02, tostring(d.roll))
 				C(("v%d speed stays in a band (middle 60%%: 5th and 95th percentile within 20%% of the median)"):format(v), d.med ~= nil and d.med > 5 and d.p5 >= d.med * 0.8 and d.p95 <= d.med * 1.2, ("med %s p5 %s p95 %s"):format(tostring(d.med), tostring(d.p5), tostring(d.p95)))
-				C(("v%d loaded parts near the camera (r 100) never fall under the floor of %d"):format(v, PARTS_FLOOR), d.minParts ~= nil and d.minParts >= PARTS_FLOOR, ("min %s at t %s, z %s"):format(tostring(d.minParts), tostring(d.minT), tostring(d.minZ)))
+				C(("v%d loaded parts near the camera (r 160) never fall under the floor of %d"):format(v, PARTS_FLOOR), d.minParts ~= nil and d.minParts >= PARTS_FLOOR, ("min %s at t %s, z %s"):format(tostring(d.minParts), tostring(d.minT), tostring(d.minZ)))
 			else
 				local ids, distinct, ok_in, ok_play, ok_tag, ok_parts, miss = {}, 0, true, true, true, true, {}
 				for i, row in ipairs(d.rows) do

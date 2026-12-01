@@ -157,3 +157,89 @@ existed nowhere, and the new boss placed once.
 
 End state: Gate cleanup run (TmpChecks and probes removed), the walk probe removed, Workspace attributes `HussForBosses` only, place not saved.
 On-screen items 1-7 above are still UNVERIFIED (computer use, the orchestrator).
+
+## The head-carry visual bug (the manager's playtest, 2026-11-30 evening)
+Scripter-carryfx (opus). The manager: "if you drop something, then fight another one and pick it up, it doesn't go on top of your character."
+This morning's RelCarry rows read only the SERVER's carry (uid on the head, places once); nothing watched what the client draws. TEAM CALL
+REL-CARRY-7..9 in `decisions.md`. All runs in play on the stand-in (`HFB_SaveOff` + `HFB_AgentGuard`, GateRun's StandIn; the manager's profile
+never loaded), brickbrawl skin, lock `scripter-carryfx`.
+
+### The client probe (new)
+`studio/checks/CheckProbe.lua` mode `carry:<n>:<secs>:<walk>[:<drop point>]` (the gate's `HFB_CheckProbe` client script): every drawn frame
+for 2 s, while the humanoid walks +X / -X (default controls switched off for the walk, ~18 studs covered), it looks at every boss model in
+`Workspace.HFB_ClientFx` that is not a roamer and counts the ones whose box is over the head (centre flat <= 2.5, bottom 1 below to 4 above the
+head's top) and the ones lying at the drop point. Rows (`studio/checks/RelCarry.lua` phases v1-v4, `GateData` `RelCarry/v1`..`/v4`): after a win
+or pick-up the boss is drawn ONCE over the head on EVERY frame (flat <= 1.6, bottom 0..3 above the head, visible), and after drop / place /
+sell / a run-out window nothing is on the head (and the dropped boss lies on the ground once, and is gone after).
+**When to sample (measured):** with the Studio window in the background there are ~4 Heartbeats per drawn frame; BossMoves poses the carried
+body in its own space on Heartbeat and Controllers/Carry re-bases it onto the head on RenderStepped. Sampling on Stepped or in a
+BindToRenderStep callback (even priority Last + 1) sees the body BEFORE the re-base (12 studs off while walking while Carry's own after-write
+error is 0). The probe samples from a `task.defer` queued in its RenderStepped handler: after the frame's other RenderStepped handlers,
+before the frame is drawn (then the error is 0.0-0.1 and Carry's own write and the probe agree).
+
+### The cases (before = the code at d5017b3, run; after = the fix, run)
+| Case | What | Before | After |
+|---|---|---|---|
+| a | win (rolling roamer), DROP (Base.tryDrop sure), win another rolling roamer | **FAIL** both wins: 0 of 120 frames on the head, client state carrying, `hop` stuck true, `carried` false | PASS 31/31, 30/30 frames |
+| b | win, hazard drop (on the ground, 1 model at the drop point), win the anchor inside the grab window | PASS (the anchor's hop completes) | PASS 30/30; the dropped one gone |
+| c | the same after the grab window ran out, win a rolling roamer | **FAIL** 0/30 | PASS 30/30 |
+| d | hazard drop, GRAB it back (Carry.Grab handler body) | PASS 31/31 (a grab draws the boss without a hop) | PASS 31/31 |
+| e | DROP, win (anchor), DROP, win (rolling roamer) | anchor PASS; rolling **FAIL** 0/124 | PASS 31/31, 30/30 |
+| f | the same creature id twice (z1_t1 anchor, its pooled model) | PASS 30/30 both | PASS 30/30 both |
+| g | DROP, leave + rejoin, win (rolling roamer) | **FAIL** 0/122 | PASS 30/30 |
+| h | win, DROP, take a crate boss within 3 s | **FAIL** 26/30: the first 4 frames empty (a crate carry within 3 s of a win played the defeat hop on a ROAMING z1_t2 and hid it) | PASS 31/31 |
+| i | win, DROP, pick up a placed boss; then sell it | PASS 31/31; sold: nothing on the head | PASS 31/31; nothing after sell |
+| - | after DROP, after place, after sell, after the window: nothing on the head | PASS | PASS |
+Check totals after the fix: RelCarry/v1 12/0, /v2 14/0, /v3 9/0, /v4 10/0. Before, with the final (deferred) probe: v2 13/1, v3 8/1, v4 9/1; v1 was run before only with the earlier Stepped sampling (8/4: Va-0, Va-2, Ve-2 empty on every frame, the real bug; Ve-1 the probe's sampling fault, which passes with the final probe on the same code, as Vf-1/2 and Vb-2 show).
+
+### The cause (stale client state, named)
+- `Controllers/Carry.lua` (d5017b3) lines 307-320, `startCarrying`: after a fight win the head copy was built ONLY inside the defeat hop's
+  `onDone`. `hopping = true` (line 308) and no `carried` model until then.
+- A rolling roamer is CAPTURED at the win (`Systems/Roam.lua` 581-600 `markBeaten` -> `capture` 734-741 -> `leave`): it leaves for everyone at once
+  (leg `x = true`). The client fades it out over `LEAVE_S` 0.5 s (`Controllers/BossVisuals.lua` 851-862, then 1174-1178 `dropRec`) and
+  `destroyBoss` calls `BossMoves.stop` (`BossMoves.lua` 1056-1071), which drops the 0.8 s defeat overlay WITHOUT running its `onDone`
+  (`Moves.LENGTHS.defeat = 0.8`, hop window 0.5-0.8).
+- So every win over a rolling roamer left the client in `S.name = "carrying"`, `hopping = true`, `carried = nil` for the whole carry: the server
+  said carrying, nothing was on the head. Nothing re-tried: only the next `Carry.State` rebuilt it. A hazard drop + GRAB (case d) or a pick-up
+  draws it without a hop, which is why it looked tied to dropping and picking up. Wins over an anchor (not captured) were fine.
+- Second, smaller: `recentWin(id)` ignored the carry's origin, so a crate or spot carry within 3 s of a win played the defeat hop on a world boss
+  of that creature and hid that roamer for the player (case h).
+
+### The fix (client only; server authority unchanged, no payload change needed: the server already sends `uid`)
+`Controllers/Carry.lua`: a `reconcile()` every RenderStepped draws whatever the server's last `Carry.State` says, idempotently: carrying + no head
+copy of that uid -> build one (after the hop, which may hold the first moment only while its source still exists and still plays `defeat`, at most
+1.2 s); a head copy of another uid, or one destroyed -> removed and rebuilt; dropped -> one model on the ground for that uid, nothing on the head;
+none / placed -> nothing. A failed build (no template yet, no head) retries 4 times a second. The hop's `onDone` only draws if nothing is drawn
+for its uid; a new state cancels a waiting hop; a re-sent state for the same carry while its hop runs is ignored (no double model). Only a
+`fight` carry hops. `sources` (roamers the hop hid) drops entries that were pooled or shown again. The head copy carries `CarryUid`.
+
+### Regression runs (after the fix, 2026-11-30)
+| Check | Result |
+|---|---|
+| RelCarry/v1, /v2, /v3, /v4 (new, client) | PASS 12/0, 14/0, 9/0, 10/0 |
+| RelCarry/a, /c | PASS 16/0, 16/0 |
+| RelCarry/b | FAIL 8/2 in one fresh session, PASS 10/0 in the next fresh one. The failing run's R7 found the server carrying (not dropped) before the fight: the walk-in grab took the boss back after `dropHere`'s teleport (server-side timing in the check; my change is client-only and sends no Grab). The R7 setup row now prints why, the carry state and the carry log (detail only, not loosened). Flaky, left for the check owner. |
+| CoreLoop/a, /b | PASS 20/0 (fresh session; 19/1 "character at SpawnPoint" only when it shared a session after RelCarry/b), 36/0 |
+| Hazards/a, /b, /c | PASS 28/0, 26/0, 9/0 |
+| Base/a, /b | PASS 39/0, 15/0 |
+| Roam/a | PASS 30/0 |
+| FightBack/a | PASS 16/0 |
+| HudViews, ScreensM6, ContractM6 (edit) | PASS 287/0, 365/0, 42/0 |
+| `tools/check_guard.py`, `tools/check_skin.py` | PASS (261 scripts guarded; 0 hits) |
+Not rerun: Roam/b-c, FightBack/b-e (server-only, untouched code). End state: Gate cleanup run (TmpChecks and probes removed), Workspace
+attributes `HussForBosses` only, play stopped, place not saved.
+
+### Other things the client attaches by state (looked at, not changed)
+- Placed bosses (`Controllers/Base.lua` 485-523 `onState`): rebuilt per spot by uid from every `Base.State`; a failed build leaves no entry and
+  the next state retries. Same class only if a state never comes again; not the same bug.
+- Cash piles (`refreshPads`, 4 times a second from the last state): idempotent.
+- Pets following (`Controllers/Pets.lua` `pick()` every `PICK_EVERY`): reconciled from `rows` on a timer: idempotent.
+- The roamer the hop hid stays `CarryHidden` until BossVisuals pools it (anchor: its beaten fade; rolling: its leave). Unchanged.
+
+### On-screen list for the orchestrator (computer use; all UNVERIFIED)
+1. Beat a ROLLING boss (not the zone's fixed one): it hops, then sits on your head; walk around 10 s: it stays on the head, no flicker.
+2. Press DROP (hold), beat another rolling boss: it lands on your head (this is the manager's report).
+3. Get hit by a hazard while carrying, beat the fixed zone boss inside the 8 s: the dropped one vanishes, the new one on your head.
+4. Hazard drop, walk back into it or press GRAB: it returns to your head, nothing left on the ground.
+5. Beat a boss, DROP, take a boss from the crate at once: it is on your head at once and no roaming boss nearby vanishes.
+6. Phone size 874x402: the carried boss and its LEVEL label over the head while walking.

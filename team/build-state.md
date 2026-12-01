@@ -305,3 +305,8 @@ Studio: play stopped, Workspace attributes `HussForBosses` only, place NOT saved
 Done and committed since the last block: playtest UI fixes 6dcf253 (ReleasePlaytest 1370/0), analytics 6f8df1a, promo video v1 and v2 (a131d44).
 Next: resume the two agents; then a Sonnet scripted full playthrough; the orchestrator's on-screen pass; record flythrough / bosses / bagpower and the shark
 fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode; save to Roblox; commit; the publish walkthrough.
+
+## 2026-11-30, RESUMED by the manager ("ok. resume everything")
+- Studio open on the place, edit mode, in sync (211 files, 0 changed), Workspace attributes `HussForBosses` only, both locks free, DevSync up.
+- Resumed: head-carry client fix (scripter, opus, `a13d75d3012093faa`, lock id `scripter-carryfx`); cinematic photo mode (scripter, sonnet, `afc76432852390956`, lock id `scripter-cine`).
+- Next action: when the carry fix is back, launch the Sonnet scripted full playthrough; then the orchestrator's on-screen pass; record flythrough / bosses / bagpower / shark fight, cut video v3; RemovePhotoMode; save to Roblox; commit; publish walkthrough.

@@ -130,10 +130,10 @@ end
 -- REL-CARRY-7 (the manager's playtest, 2026-11-30: "if you drop something, then fight another one and pick it up, it doesn't go on top of
 -- your character"): "carry:<n>:<secs>:<walk 0|1>[:<dropX>,<dropY>,<dropZ>]" watches what this client DRAWS for <secs> s, every frame,
 -- independent of Controllers/Carry's own bookkeeping: every boss model in Workspace.HFB_ClientFx (a CreatureId, no RoamerId: not a roamer)
--- whose pivot is over the head (flat <= 2.5 studs, pivot 1 below to 4 above the head's top) counts as ON THE HEAD; one within 4 studs
+-- whose bounding box is over the head (centre flat <= 2.5 studs, bottom 1 below to 4 above the head's top) counts as ON THE HEAD; one within 4 studs
 -- (flat) of the drop point counts as ON THE GROUND. walk 1: the humanoid walks +X 1 s, -X 1 s (and so on) while it watches. Reports
 -- Profile.TestReport "probe" { carry = n, frames, one (frames with exactly one on the head), zero, many, maxFlat, dyMin, dyMax, visible
--- (frames whose head model's Body draws), ground (max models at the drop), st/uid/carried/hop (Controllers/Carry.snapshot at the end) }.
+-- (frames whose head model's Body draws), walked (the farthest the root got from where it started), first (frame of the first one on the head), ground (max models at the drop), st/uid/carried/hop (Controllers/Carry.snapshot at the end) }.
 local function carryWatch(n, secs, walk, dropAt)
 	local Players = game:GetService("Players")
 	local lp = Players.LocalPlayer
@@ -146,7 +146,33 @@ local function carryWatch(n, secs, walk, dropAt)
 	local conn
 	local done = false
 	local startPos
-	conn = RunService.RenderStepped:Connect(function()
+	-- the default control script calls Humanoid:Move every frame with the (empty) input: switch it off while the probe walks
+	local controls = nil
+	if walk then
+		pcall(function()
+			local pm = ps:FindFirstChild("PlayerModule")
+			controls = pm and require(pm):GetControls() or nil
+			if controls then controls:Disable() end
+		end)
+	end
+	t0 = os.clock()
+	nextTurn = t0 + 1
+	-- WHEN to sample (measured 2026-11-30): what is drawn is the state after every RenderStepped handler of the frame. Studio (window in the
+	-- background) runs about 4 Heartbeats per drawn frame and BossMoves poses a carried body in its own space on each one; Controllers/Carry
+	-- re-bases it onto the head on RenderStepped. Stepped and a BindToRenderStep callback (even at priority Last + 1) both see the body
+	-- BEFORE that re-base (12 studs off while walking; Carry's own after-write error 0). So the probe samples from a task.defer queued in
+	-- its RenderStepped handler: it runs after the frame's other RenderStepped handlers, before the frame is drawn.
+	local hb, hbMax = 0, 0
+	local hbConn = RunService.Heartbeat:Connect(function() hb += 1 end)
+	local rsConn
+	conn = { Disconnect = function() rsConn:Disconnect(); hbConn:Disconnect(); r.hbMax = hbMax end }
+	local sample
+	rsConn = RunService.RenderStepped:Connect(function()
+		hbMax = math.max(hbMax, hb)
+		hb = 0
+		task.defer(sample)
+	end)
+	sample = function()
 		if done then return end
 		local ch = lp.Character
 		local head = ch and ch:FindFirstChild("Head")
@@ -164,9 +190,21 @@ local function carryWatch(n, secs, walk, dropAt)
 		if fx then
 			for _, m in ipairs(fx:GetChildren()) do
 				if m:IsA("Model") and m:GetAttribute("CreatureId") ~= nil and m:GetAttribute("RoamerId") == nil then
-					local pv = m:GetPivot().Position
+					-- the model's box: its centre over the head (flat), its bottom against the head's top (dy)
+					local bcf, bsz = m:GetBoundingBox()
+					local pv = bcf.Position
 					local flat = Vector2.new(pv.X - head.Position.X, pv.Z - head.Position.Z).Magnitude
-					local dy = pv.Y - top
+					local dy = pv.Y - bsz.Y / 2 - top
+					if flat <= 8 and dy > -3 and dy < 8 then r.near = math.max(r.near or 0, math.floor(flat * 100 + 0.5) / 100) end
+					if r.frames % 10 == 0 and flat < 30 then
+						r.trace = r.trace or {}
+						local bp = m.PrimaryPart and m.PrimaryPart.Position or pv
+						local hp = m:FindFirstChild("Head") and m.Head.Position or pv
+						local cs = CarryC.snapshot()
+						local cw = (cs.px and cs.pz) and Vector2.new(cs.px - m:GetPivot().Position.X, cs.pz - m:GetPivot().Position.Z).Magnitude or -1
+						if #r.trace < 14 then table.insert(r.trace, ("%.1f,%.1f b%.1f h%.1f e%s w%.1f"):format(flat, dy,
+							Vector2.new(bp.X - head.Position.X, bp.Z - head.Position.Z).Magnitude, Vector2.new(hp.X - head.Position.X, hp.Z - head.Position.Z).Magnitude, tostring(cs.headDist), cw)) end
+					end
 					if flat <= 2.5 and dy >= -1 and dy <= 4 then
 						onHead += 1
 						r.maxFlat = math.max(r.maxFlat, math.floor(flat * 100 + 0.5) / 100)
@@ -181,17 +219,17 @@ local function carryWatch(n, secs, walk, dropAt)
 			end
 		end
 		r.frames += 1
-		if onHead == 1 then r.one += 1 elseif onHead == 0 then r.zero += 1 else r.many += 1 end
+		if onHead == 1 then r.one += 1; r.first = r.first or r.frames elseif onHead == 0 then r.zero += 1 else r.many += 1 end
+		r.walked = math.max(r.walked, math.floor(((root.Position - startPos) * Vector3.new(1, 0, 1)).Magnitude * 10 + 0.5) / 10)
 		r.ground = math.max(r.ground, ground)
-	end)
+	end
 	while os.clock() - t0 < secs do task.wait(0.05) end
 	done = true
 	conn:Disconnect()
 	local ch = lp.Character
 	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 	if hum and walk then hum:Move(Vector3.zero, false) end
-	local root = ch and ch:FindFirstChild("HumanoidRootPart")
-	if root and startPos then r.walked = math.floor(((root.Position - startPos) * Vector3.new(1, 0, 1)).Magnitude * 10 + 0.5) / 10 end
+	if controls then pcall(function() controls:Enable() end) end
 	local s = CarryC.snapshot()
 	r.st, r.uid, r.carried, r.hop, r.dropped = s.st, s.uid, s.carried, s.hop, s.dropped
 	report(r)

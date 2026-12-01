@@ -262,7 +262,7 @@ function PhotoMode.flyPoints(variant: number): ({ Vector3 }, { Vector3 })
 	end
 	if variant == 2 then
 		-- the high establishing sweep: over the back wall, then high down the lane to the Big Bag
-		add(X, 104, -125, X, 10, 190)
+		add(X, 100, -60, X, 10, 190)
 		add(X, 76, 12, X, 8, 200)
 		add(X - 14, 58, 120, X, 6, 270)
 		add(X, 54, 215, X, 6, 340)
@@ -275,8 +275,8 @@ function PhotoMode.flyPoints(variant: number): ({ Vector3 }, { Vector3 })
 		return P, L
 	end
 	-- variant 1: high behind the hub looking down the lane, a low sweep over the hub, then the lane at run height through all six gates
-	add(X, 84, -100, X, 10, 175)
-	add(X, 62, -6, X, 8, 170)
+	add(X, 84, -45, X, 10, 175)
+	add(X, 76, -2, X, 8, 170)
 	add(X - 22, 30, 56, X - 62, 6, 150)
 	add(X - 28, 15, 112, X - 74, 8, 166)
 	add(X, 9, 160, X, 9, 250)

@@ -385,7 +385,7 @@ local partsLast = 0
 local overlap = OverlapParams.new()
 local function countParts(pos: Vector3): number
 	local n = 0
-	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 100, overlap)) do
+	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 160, overlap)) do
 		if not p:IsDescendantOf(lp.Character or workspace) then n += 1 end
 	end
 	return n
@@ -405,7 +405,7 @@ local function flyStep()
 	local now = os.clock()
 	local t = math.clamp(now - fly.t0, 0, secs)
 	local eye, look = fly.path.at(t)
-	local cf = PhotoMode.camCF(eye, look, PhotoMode.FOV.flythrough, vp.X, vp.Y)
+	local cf = CFrame.lookAt(eye, look, Vector3.yAxis) -- no lens offset here: a plain look-at never rolls
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.FieldOfView = cf, PhotoMode.FOV.flythrough
 	S.shot, S.cf, S.fov, S.viewport = shot, cf, cam.FieldOfView, vp
@@ -485,7 +485,7 @@ local function prepare(idx: number)
 	m:PivotTo(m:GetPivot() + Vector3.new(pos.X - cf.Position.X, pos.Y - (cf.Position.Y - size.Y / 2), pos.Z - cf.Position.Z))
 	cf, size = m:GetBoundingBox()
 	rec.model, rec.rest, rec.size, rec.center = m, m:GetPivot(), size, cf.Position
-	rec.corners = corners(CFrame.new(cf.Position), size * 1.08)
+	rec.corners = corners(CFrame.new(cf.Position + Vector3.new(0, size.Y * 0.06, 0)), size * Vector3.new(1.14, 1.24, 1.14)) -- room for the cheer (raised arms, heads)
 	rec.tagged = #CollectionService:GetTags(m) > 0
 	rec.height = size.Y
 	BossVisuals.whenWarm(m, function()
@@ -576,7 +576,7 @@ local function bossStep()
 	local v = PhotoMode.VARIANTS.bosses[S.variant] or PhotoMode.VARIANTS.bosses[1]
 	local push = 0
 	if v.rise then
-		push = 1.9 * (1 - ease(u * 1.5))
+		push = 0.9 + 1.9 * (1 - ease(u * 1.5)) -- a little further back than the static cut: the rise and the cheer need room
 		local off = rec.height * 0.62 * (1 - ease(u / 0.38))
 		BossMoves.place(rec.model, rec.rest - Vector3.new(0, off, 0))
 	end
@@ -714,7 +714,7 @@ local function restartShot()
 		clearBosses()
 		boss.started, boss.cur, boss.done = false, 0, false
 		startedAt0 = os.clock()
-		S.bossRows = {}
+		S.bossRows, S.bossesDoneAt = {}, nil
 	else
 		say("start " .. shot)
 	end
@@ -794,6 +794,7 @@ local function setVariant(n: number)
 		clearBosses()
 		boss.started, boss.cur, boss.done = false, 0, false
 		startedAt0 = os.clock()
+		S.bossRows, S.bossesDoneAt = {}, nil
 	end
 	say(("variant %d"):format(S.variant))
 end

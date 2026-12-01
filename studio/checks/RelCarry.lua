@@ -188,8 +188,12 @@ local function phaseB()
 	local Tutorial = require(game:GetService("ServerScriptService").Systems.Tutorial)
 	local origClock = Tutorial.fightClockOff
 	Tutorial.fightClockOff = function() return false end
-	local f = startFight()
-	L.check(ctx, "R7 setup: the fight started over the dropped boss", f ~= nil)
+	local f, why7 = startFight()
+	L.check(ctx, "R7 setup: the fight started over the dropped boss", f ~= nil, tostring(why7) .. " carry " .. L.carryState(ctx) .. " power " .. tostring(prof() and prof().power) .. " log " .. (function()
+		local t = {}
+		for i = math.max(1, #Carry.stats.log - 5), #Carry.stats.log do local e = Carry.stats.log[i]; table.insert(t, tostring(e.kind) .. "/" .. tostring(e.why)) end
+		return table.concat(t, ",") .. " charOk " .. tostring(p.Character == ctx.char)
+	end)())
 	local e = f and L.waitFor(function()
 		for i = #Fight.stats.log, 1, -1 do local x = Fight.stats.log[i]; if x.fightId == f.fightId and (x.kind == "loss" or x.kind == "win" or x.kind == "run") then return x end end
 	end, 8)
@@ -296,12 +300,12 @@ local function probe(secs, walk, dropAt)
 	return got or { frames = 0, one = 0, zero = 0, many = 0, maxFlat = -1, dyMin = -1, dyMax = -1, visible = 0, ground = 0, none = true }
 end
 local function pf(r)
-	return ("frames %d one %d zero %d many %d flat<=%s dy %s..%s visible %d ground %d walked %s | client st %s carried %s hop %s"):format(
-		r.frames or 0, r.one or 0, r.zero or 0, r.many or 0, L.s(r.maxFlat), L.s(r.dyMin), L.s(r.dyMax), r.visible or 0, r.ground or 0, L.s(r.walked), tostring(r.st), tostring(r.carried), tostring(r.hop))
+	return ("frames %d one %d (first %s) zero %d many %d flat<=%s dy %s..%s visible %d ground %d walked %s near %s | client st %s carried %s hop %s"):format(
+		r.frames or 0, r.one or 0, L.s(r.first), r.zero or 0, r.many or 0, L.s(r.maxFlat), L.s(r.dyMin), L.s(r.dyMax), r.visible or 0, r.ground or 0, L.s(r.walked), L.s(r.near), tostring(r.st), tostring(r.carried), tostring(r.hop))
 end
 -- exactly one boss over the head on every frame, drawn, followed while walking (flat <= 1.6, pivot 0..3 above the head's top)
 local function onHeadOk(r)
-	return (r.frames or 0) >= 20 and r.one == r.frames and r.visible == r.frames and r.maxFlat <= 1.6 and r.dyMin >= -0.2 and r.dyMax <= 3 and r.carried == true
+	return (r.frames or 0) >= 20 and r.one == r.frames and r.visible == r.frames and r.maxFlat <= 1.6 and r.dyMin >= -0.2 and r.dyMax <= 3 and r.carried == true and (r.walked or 0) >= 4
 end
 local function nothingOnHead(r)
 	return (r.frames or 0) >= 10 and r.zero == r.frames and r.carried == false
@@ -345,10 +349,12 @@ local function winOn(id)
 end
 local function winKind(kind, notCreature)
 	local id, cid = pickRoamer(kind, notCreature)
-	if not id then
-		task.wait(1.5) -- PadFastBack / the next roll
+	local t0 = os.clock()
+	while not id and os.clock() - t0 < 8 do -- PadFastBack / the next roll (a captured roll respawns RESPAWN_S later)
+		task.wait(0.5)
 		id, cid = pickRoamer(kind, notCreature)
 	end
+	if not id and notCreature then id, cid = pickRoamer(kind) end
 	if not id then return nil, "no " .. kind .. " roamer" end
 	local c, why = winOn(id)
 	return c, (why or "") .. " " .. id .. " " .. tostring(cid)

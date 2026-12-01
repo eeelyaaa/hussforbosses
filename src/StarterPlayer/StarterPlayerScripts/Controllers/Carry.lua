@@ -36,9 +36,18 @@ local CFG = Config.Carry
 local Carry = {}
 local views, avatar, moves = nil, nil, nil
 local S = { name = "none" } -- the server's last state: name, uid, creatureId, dropPos, graceEnds
-local carried = nil -- { model, rp, raw, written }
-local dropped = nil -- { model, plate, label, bar, anchor }
+local carried = nil -- { model, uid, rp, raw, written }
+local dropped = nil -- { model, uid, plate, label, bar, anchor }
 local hopping = false
+-- REL-CARRY-7 (the manager's playtest, 2026-11-30: "if you drop something, then fight another one and pick it up, it doesn't go on top of
+-- your character"): the head copy used to be built ONLY when the defeat hop's onDone ran. A captured rolling roamer leaves for everyone at
+-- the win (Roam leg x, 0.5 s fade) and BossVisuals.destroyBoss -> BossMoves.stop dropped the 0.8 s defeat overlay with its onDone
+-- unrun, so the carry was never drawn (server: carrying; client: nothing on the head) until the next Carry.State. Now the view follows
+-- the server's last Carry.State every frame (reconcile): a carry whose uid is not drawn is drawn (after the hop, or at its deadline);
+-- a drawn uid the state no longer names is removed; same for the dropped boss.
+local hop = nil -- { uid, deadline, source } while the defeat hop owns the first moment of a carry
+local HOP_MAX_S = 1.2 -- the defeat is 0.8 s (Moves.LENGTHS.defeat); past this the head copy is drawn whatever the hop did
+local nextTry = 0 -- a failed build (no template yet, no head) is tried again at most 4 times a second
 local sources = {} -- hidden pad boss -> deadline (os.clock) before which it stays hidden
 local padDeadline = {} -- padId -> os.clock deadline from Zones.PadBeaten
 local grabShown = false
@@ -159,6 +168,7 @@ local function attach(creatureId: string)
 	end
 	model:PivotTo(target)
 	markTitan(model, S.variant)
+	model:SetAttribute("CarryUid", S.uid) -- REL-CARRY-7: which carry this head copy draws (checks read it)
 	carried = { model = model, uid = S.uid, rp = model:GetPivot(), raw = nil, written = nil }
 	carried.label = addLevelLabel(model)
 	-- M6 PERF-F: a carried boss starts rocking once its moves are warm (at once when it was just fought, the usual case; after a rejoin
@@ -257,7 +267,7 @@ local function makeDropped(p)
 	bar.BackgroundColor3 = C.alarmOrange
 	bar.BorderSizePixel = 0
 	bar.Parent = track
-	dropped = { model = model, plate = plate, label = label, bar = bar, anchor = anchor, total = CFG.GRAB_S }
+	dropped = { model = model, uid = p.uid, plate = plate, label = label, bar = bar, anchor = anchor, total = CFG.GRAB_S }
 end
 
 local function hideSource(source: Model, padId)
@@ -304,16 +314,23 @@ local function startCarrying(p)
 	end
 	local source = BossVisuals.source(id)
 	local target = headTarget()
-	if recentWin(id) and source and target and not sources[source] and S.prev == "none" then
+	-- REL-CARRY-7: only a fight carry hops (a crate or spot carry within 3 s of a win used to hop a world boss too)
+	if p.origin == "fight" and recentWin(id) and source and target and not sources[source] and S.prev == "none" then
 		hopping = true
+		hop = { uid = uid, deadline = os.clock() + HOP_MAX_S, source = source }
 		call(avatar, "carryHold", true)
 		call(moves, "play", source, "defeat", {
 			hopTo = target.Position,
 			onDone = function()
-				hopping = false
-				local padId = source.Parent and source.Parent:GetAttribute("PadId")
-				hideSource(source, padId)
-				if S.name == "carrying" and S.uid == uid then
+				if source.Parent then
+					local padId = source.Parent:GetAttribute("PadId")
+					hideSource(source, padId)
+				end
+				if hop and hop.uid == uid then
+					hop = nil
+					hopping = false
+				end
+				if S.name == "carrying" and S.uid == uid and not (carried and carried.uid == uid and carried.model.Parent) then
 					attach(id)
 				end
 			end,
@@ -343,16 +360,18 @@ local function onState(p)
 		end
 		return
 	end
+	if p.state == "carrying" and S.prev == "carrying" and hop and hop.uid == p.uid then
+		return -- the same carry re-sent while its hop is on the way: the hop (or reconcile at its deadline) draws it
+	end
+	hop, hopping = nil, false -- a new state ends any hop still waiting (its onDone checks the uid before it draws)
 	if p.state == "carrying" then
 		clearCarried()
 		startCarrying(p)
 	elseif p.state == "dropped" then
-		hopping = false
 		clearCarried()
 		call(avatar, "carryHold", false)
 		makeDropped(p)
 	else -- none, placed
-		hopping = false
 		clearCarried()
 		clearDropped()
 		call(avatar, "carryHold", false)
@@ -375,7 +394,49 @@ local function requestGrab()
 	Net.get("Carry", "Grab"):FireServer({ uid = S.uid })
 end
 
+-- REL-CARRY-7: the view is whatever the server's last Carry.State says, every frame, whatever happened to a hop, a build or the character.
+local function reconcile()
+	local now = os.clock()
+	if S.name == "carrying" then
+		if carried and (carried.uid ~= S.uid or not carried.model.Parent) then
+			clearCarried()
+		end
+		if not carried then
+			local src = hop and hop.source
+			local hopAlive = src ~= nil and src.Parent ~= nil and moves ~= nil and type(moves.isPlaying) == "function" and moves.isPlaying(src, "defeat")
+			if hop and hop.uid == S.uid and now < hop.deadline and hopAlive then
+				-- the defeat hop is still on its way to the head (a source that left or was stopped ends the wait at once)
+			elseif now >= nextTry and typeof(S.creatureId) == "string" then
+				hop, hopping = nil, false
+				nextTry = now + 0.25
+				attach(S.creatureId)
+			end
+		end
+	elseif carried then
+		clearCarried()
+	end
+	if S.name == "dropped" then
+		if dropped and (dropped.uid ~= S.uid or not dropped.model.Parent) then
+			clearDropped()
+		end
+		if not dropped and now >= nextTry then
+			nextTry = now + 0.25
+			makeDropped(S)
+		end
+	elseif dropped then
+		clearDropped()
+	end
+	if next(sources) ~= nil then
+		for m in pairs(sources) do
+			if not m.Parent or m:GetAttribute("CarryHidden") ~= true then
+				sources[m] = nil -- pooled or shown again by BossVisuals: no longer ours to hide
+			end
+		end
+	end
+end
+
 local function update()
+	reconcile()
 	followHead()
 	if dropped then
 		local left = (S.graceEnds or 0) - Clock.now()
@@ -448,7 +509,7 @@ function Carry.init(deps)
 	Players.LocalPlayer.CharacterAdded:Connect(function()
 		clearCarried()
 		clearDropped()
-		hopping = false
+		hopping, hop = false, nil -- (reconcile draws the server's state again on the new character)
 	end)
 end
 
