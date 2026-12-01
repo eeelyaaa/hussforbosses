@@ -1511,7 +1511,7 @@ local function startCarrySteps()
 	task.spawn(function()
 		while token == carryLoopToken and carriedCid do
 			local h = humanoid()
-			if h and h.MoveDirection.Magnitude > 0.1 and h.FloorMaterial ~= Enum.Material.Air then
+			if CFG.CARRY_STEPS == true and h and h.MoveDirection.Magnitude > 0.1 and h.FloorMaterial ~= Enum.Material.Air then
 				carryStep(false)
 			end
 			local speed = if h then math.max(h.WalkSpeed, 8) else 24
