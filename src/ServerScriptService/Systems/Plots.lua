@@ -296,4 +296,72 @@ if RunService:IsStudio() then
 	Plots.seam = seam
 end
 
+-- ------------------------------------------------------------------------------------------------ the name board
+-- release-name-board (the manager, 2026-12-01: "should we put the users name on this board?"): the plot's NameBoard part carries the
+-- replicated attribute OwnerName = the owner's Roblox DisplayName (already filtered by Roblox), "" while the plot is free. The server is the
+-- only writer; Controllers/NameBoards draws it on both faces. No remote. Kept in step with the plot's OwnerUserId (set at join by
+-- Data/Session, cleared at release, set and cleared by the stand-in seam), so no caller needs to know about it.
+Plots.NAME_ATTR = "OwnerName"
+local NAME_MAX = 24 -- a Roblox display name is at most 20; this only bounds a stand-in or a surprise
+
+local function ownerNameOf(plot: Model): string
+	local uid = plot:GetAttribute("OwnerUserId")
+	if typeof(uid) ~= "number" or uid == 0 then
+		return ""
+	end
+	local who = Plots.byUserId(uid) :: any
+	if not who then
+		return ""
+	end
+	local n = if typeof(who) == "Instance" then who.DisplayName else who.DisplayName or who.Name
+	if typeof(n) ~= "string" or n == "" then
+		n = who.Name
+	end
+	if typeof(n) ~= "string" then
+		return ""
+	end
+	n = string.gsub(n, "%c", "")
+	return string.sub(n, 1, NAME_MAX)
+end
+
+local function syncBoard(plot: Model)
+	local board = plot:FindFirstChild("NameBoard")
+	if board then
+		local name = ownerNameOf(plot)
+		if board:GetAttribute(Plots.NAME_ATTR) ~= name then
+			board:SetAttribute(Plots.NAME_ATTR, name)
+		end
+	end
+end
+Plots.syncBoard = syncBoard
+
+local started = false
+function Plots.start()
+	if started then
+		return
+	end
+	started = true
+	local function watch(plot: Instance)
+		if not plot:IsA("Model") or typeof(plot:GetAttribute("PlotId")) ~= "number" then
+			return
+		end
+		syncBoard(plot)
+		plot:GetAttributeChangedSignal("OwnerUserId"):Connect(function()
+			syncBoard(plot)
+		end)
+		plot.ChildAdded:Connect(function(c)
+			if c.Name == "NameBoard" then
+				syncBoard(plot)
+			end
+		end)
+	end
+	local root = workspace:FindFirstChild("Plots")
+	if root then
+		for _, plot in ipairs(root:GetChildren()) do
+			watch(plot)
+		end
+		root.ChildAdded:Connect(watch)
+	end
+end
+
 return Plots

@@ -47,6 +47,7 @@ return {
 	-- M2-13 (gui-designer, 2026-11-25). The stub skin has the same keys, each value its own key.
 	ui = {
 		close = "X",
+		plotBoard = "plotBoard", -- mirrors brickbrawl (no {name}: the stub shows its own key)
 		suffix = { "K", "M", "B", "T" }, -- number shortening (B16)
 		events = byKey({ "titanTag", "rushTag", "banner", "endsIn", "rushLine", "cardTitan", "cardRush", "titanWhat", "titanWhere", "titanReward", "titanOnce", "rushWhat", "rushWhere", "rushReward", "cardEnds", "unknownPlayer" }), -- M4-F10-2
 		perSecond = "perSecond",

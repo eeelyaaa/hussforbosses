@@ -109,6 +109,7 @@ return {
 	-- M2-13 (gui-designer, 2026-11-25). The stub skin has the same keys, each value its own key.
 	ui = {
 		close = "X",
+		plotBoard = "{name}", -- the plot's name board (Controllers/NameBoards): the owner's Roblox display name; {name} is filled in. TEAM CALL release-name-board: the name alone, it reads biggest on a 16 x 4 stud board
 		suffix = { "K", "M", "B", "T" }, -- number shortening (B16)
 		-- M4-F10-2 (gui-designer): the event banner (Ui/EventBanner). {tag} {zone} {time} {creature} {power} {income} {top} are filled by the banner from state and Config.
 		events = {
