@@ -387,7 +387,7 @@ function steps.carried(arg)
 	local plotId = ownPlotId()
 	local info = Carry.info()
 	chk(info.state == "carrying" and info.origin == "spot" and info.level == 4, "Carry.State origin 'spot' and level 4 are kept (Carry.info)", ("%s %s %s"):format(tostring(info.state), tostring(info.origin), tostring(info.level)))
-	chk(info.speed == Config.Carry.CARRY, "Carry.State speed CARRY is kept", info.speed)
+	chk(info.speed == (if Config.Carry.SLOWDOWN then Config.Carry.CARRY else Config.Carry.WALK), "Carry.State speed is kept (CARRY, or WALK with REL-CARRY-13 SLOWDOWN off)", info.speed)
 	local snap = Carry.snapshot()
 	chk(snap.carried and snap.lvl == string.gsub(Skin.get("Names.ui.boss.level"), "{n}", "4"), "the carried boss shows its level over its head", snap.lvl)
 	local key = plotId .. ":" .. spot

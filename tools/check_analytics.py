@@ -79,6 +79,10 @@ for k, v in code.items():
         fsites["Upgrade"]["Bought"].append(base)
     for m in re.finditer(r'Analytics\.shopPrompt\(', v):  # REL-AN-2: Shop.PromptShown + the ShopPrompt event
         fsites["Shop"]["PromptShown"].append(base + "(shopPrompt)")
+    # PTR-2: Systems/PlaytimeRewards logs Playtime step i from Config.Analytics.FUNNELS.Playtime.steps[i] at each unlock
+    if "Playtime" in fsites and re.search(r'Analytics\.funnel\(\s*\w+\s*,\s*"Playtime"\s*,', v) and "FUNNELS.Playtime.steps" in v:
+        for st in fsites["Playtime"]:
+            fsites["Playtime"][st].append(base + "(steps[i])")
 # Systems/Analytics itself: the helpers' own steps
 a_src = files["ServerScriptService/Systems/Analytics.lua"]
 if 'Analytics.funnel(player, "Upgrade", Analytics.begin(player, "Upgrade"), "Opened")' in a_src:
@@ -110,6 +114,10 @@ for k, v in code.items():
     for m in re.finditer(r'Analytics\.economy\(\s*[^,]+,\s*"daily_d"\s*\.\.', v):
         for d in range(1, 8):
             used.setdefault(f"daily_d{d}", []).append(base + "(daily_d..index)")
+    # PTR-2: the cash part of playtime gift i ("playtime_g" .. i; only cash gifts reach the call: 1, 3, 5, 7, 8)
+    if re.search(r'Analytics\.economy\(\s*[^,]+,\s*"playtime_g"\s*\.\.', v):
+        for g in (1, 3, 5, 7, 8):
+            used.setdefault(f"playtime_g{g}", []).append(base + "(playtime_g..index)")
     if re.search(r'Analytics\.upgradeBought\(\s*\w+\s*,\s*Config\.Analytics\.TRACK_SKU\[', v):
         for t, sku in track_sku:
             used.setdefault(sku, []).append(base + "(TRACK_SKU)")

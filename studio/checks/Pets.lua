@@ -127,8 +127,9 @@ local ok, err = pcall(function()
 		one("pet_zoom")
 		local zw = Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult
 		L.waitFor(function() return near(ctx.hum.WalkSpeed, zw) end, 2)
+		-- REL-CARRY-13: without the slowdown the carry speed before the pet is WALK, not CARRY
 		C(("a3 pet_zoom: WalkSpeed %s -> %s and carry %s -> %s (= run speed)"):format(s(w0), s(zw), s(c0), s(zw)),
-			near(w0, Config.Carry.WALK) and near(c0, Config.Carry.CARRY) and near(ctx.hum.WalkSpeed, zw) and near(Carry.speed(p), zw), ("%s %s"):format(s(ctx.hum.WalkSpeed), s(Carry.speed(p))))
+			near(w0, Config.Carry.WALK) and near(c0, if Config.Carry.SLOWDOWN then Config.Carry.CARRY else Config.Carry.WALK) and near(ctx.hum.WalkSpeed, zw) and near(Carry.speed(p), zw), ("%s %s"):format(s(ctx.hum.WalkSpeed), s(Carry.speed(p))))
 		C("a3 pet_zoom: the summary attribute Boost_walk replicates the value", p:GetAttribute(Config.Boosts.ATTR_PREFIX .. "walk") == zw, p:GetAttribute(Config.Boosts.ATTR_PREFIX .. "walk"))
 		own({})
 		L.waitFor(function() return near(ctx.hum.WalkSpeed, Config.Carry.WALK) end, 2)

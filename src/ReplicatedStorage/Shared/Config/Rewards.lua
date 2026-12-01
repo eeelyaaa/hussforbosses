@@ -46,7 +46,9 @@ Rewards.GROUP = {
 	-- practice, not confirmed"; the Community Standards page was not reached). Built as the manager asked (G11), ON in
 	-- Studio so it can be tested and seen, OFF on a live server until the manager answers Q-M5-R1 in manager-todo.md (the
 	-- safe side). Off: the card is hidden (Rewards.State group.enabled false) and a GroupClaim answers 'state'.
-	ENABLED = { Studio = true, Live = false } :: { [string]: boolean },
+	-- REL-RWD-3 (the manager, 2026-12-01: "yea turn it on"): ON for Live from the next publish, as cash + the boost. M9 may
+	-- change the reward to a free glove; players who claimed before then keep what they got.
+	ENABLED = { Studio = true, Live = true } :: { [string]: boolean },
 }
 
 -- ---------------------------------------------------------------- invite (D 5.3)

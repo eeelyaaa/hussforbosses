@@ -99,6 +99,10 @@ else
 	local function strip(p: any): any
 		local c = Schema.copy(p)
 		c.spots, c.carry, c.lock, c.leftAt = nil, nil, nil, nil
+		-- PTR-2 (2026-12-01): playtime is a live clock (Systems/PlaytimeRewards, on in Studio): the join moves a day-0 record to today
+		-- and the leave writes the seconds played, so it legitimately differs between these snapshots. Its own round trip (save,
+		-- leave, rejoin, v6 -> v7, newer refused) is checks/SaveV7.lua S4-S7 and checks/PlaytimeRewards.lua G1.
+		c.playtime = nil
 		return c
 	end
 	local function hasUid(r: any, uid: string): number
@@ -810,7 +814,8 @@ else
 			local p = Session.get(P) :: any
 			local _, rF = T.rawRead(uid0)
 			local okF, whyF = Schema.validate(rF)
-			check(Session.state(P) == "live" and Schema.VERSION == 6 and p.version == 6 and rF and rF.version == 6 and okF
+			-- PTR-1 (2026-12-01): version-relative (v7 adds playtime; the v6 keys are what e1 is about)
+			check(Session.state(P) == "live" and Schema.VERSION >= 6 and p.version == Schema.VERSION and rF and rF.version == Schema.VERSION and okF
 				and next(rF.specials) == nil and next(rF.events) == nil and next(rF.offers) == nil and next(rF.book.captured) == nil and next(rF.book.beaten) == nil
 				and rF.stats.wins == 0 and rF.stats.giantWins == 0 and rF.powerBest == rF.power,
 				"e1 fresh profile: v6 in the store, specials/events/offers/book.captured/book.beaten empty, stats 0, powerBest = power", whyF or j({ v = rF and rF.version, pb = rF and rF.powerBest }))
@@ -879,7 +884,7 @@ else
 			-- e5: a v5 record that owns Champ Roo (spot and crate) loads through the real v5 -> v6 step in the load's one write
 			local v5 = Schema.fresh()
 			v5.version = 5
-			for _, k in ipairs({ "specials", "events", "offers", "powerBest", "book", "stats" }) do v5[k] = nil end
+			for _, k in ipairs({ "specials", "events", "offers", "powerBest", "book", "stats", "playtime" }) do v5[k] = nil end -- PTR-1: + playtime (v7)
 			v5.power, v5.rebirths = 50, 2
 			v5.bosses = { { uid = "e5-1", creatureId = "sp_champ", level = 3, spot = 2, padCash = 12, padStamp = 5 }, { uid = "e5-2", creatureId = "z2_t3", level = 4, spot = 1, padCash = 0, padStamp = 5 } }
 			v5.crate = { { uid = "e5-3", creatureId = "sp_champ", level = 1 } }
@@ -890,7 +895,7 @@ else
 			local okV5, whyV5 = Schema.validate(r5)
 			local nRoo = 0
 			for _, list in ipairs({ r5.bosses, r5.crate }) do for _, b in ipairs(list) do if b.creatureId == "sp_champ" then nRoo += 1 end end end
-			check(Session.state(P) == "live" and r5.version == 6 and okV5 and r5.lock and r5.lock.server == T.serverId and nRoo == 2
+			check(Session.state(P) == "live" and r5.version == Schema.VERSION and okV5 and r5.lock and r5.lock.server == T.serverId and nRoo == 2
 				and Schema.equal(r5.specials, { sp_champ = { got = true, stars = 0 } }) and r5.powerBest == 16e6,
 				"e5 a v5 Roo owner: written back as v6 in the load, ONE specials.sp_champ { got = true, stars = 0 }, both Roos where they were, powerBest = REQUIRED[2]", whyV5 or j({ s = r5.specials, pb = r5.powerBest, n = nRoo }))
 			T.leave(P, "check")

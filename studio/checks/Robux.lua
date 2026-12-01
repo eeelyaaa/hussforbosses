@@ -233,7 +233,7 @@ local ok, err = pcall(function()
 		local m1 = Income.mult(p)
 		C("31 pass effects through Boosts: Fast Carry (pet_zoom) WALK x 1.25, 2x Cash x2, Extra Spots unlocks 16 and 17", Carry.speed(p) == Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult and m1 == 2 * Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] == true and Base.unlocked(p)[17] == true, ("%s %s"):format(s(Carry.speed(p)), s(m1)))
 		passes()
-		C("32 and back off: 12, x1, 16 locked", Carry.speed(p) == Config.Carry.CARRY and Income.mult(p) == Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] ~= true)
+		C("32 and back off: carry speed CARRY (WALK with REL-CARRY-13 SLOWDOWN off), x1, 16 locked", Carry.speed(p) == (if Config.Carry.SLOWDOWN then Config.Carry.CARRY else Config.Carry.WALK) and Income.mult(p) == Income.rebirthMult(prof().rebirths) and Base.unlocked(p)[16] ~= true)
 		-- W3 integration: the four new pet passes are in Ids.PASSES with id 0 (stand-in): never asked of Roblox
 		local nReal = 0
 		for _, k in ipairs(Ids.PASSES) do if Shop.id(k) > 0 then nReal += 1 end end

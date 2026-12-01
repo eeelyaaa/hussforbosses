@@ -35,6 +35,12 @@ ALLOWED = [
     ("studio/checks/SaveV6.lua", "transferNote", "loads Saving/c's pre-removal v1 record through every step to v6 (M7-R0)"),
     ("studio/checks/SaveV6.lua", "shieldReadyAt", "loads Saving/c's pre-removal v1 record through every step to v6 (M7-R0)"),
     ("studio/checks/SaveV6.lua", "breakerCharges", "loads Saving/c's pre-removal v1 record through every step to v6 (M7-R0)"),
+    # PTR-1 (2026-12-01): the save v7 check runs the same v1 fixture through every step to v7
+    ("studio/checks/SaveV7.lua", "transferNote", "loads Saving/c's pre-removal v1 record through every step to v7 (PTR-1)"),
+    ("studio/checks/SaveV7.lua", "shieldReadyAt", "loads Saving/c's pre-removal v1 record through every step to v7 (PTR-1)"),
+    ("studio/checks/SaveV7.lua", "breakerCharges", "loads Saving/c's pre-removal v1 record through every step to v7 (PTR-1)"),
+    # M6 (2026-11-30): a comment explaining why the fence blockers are no longer built names the retired mechanic
+    ("studio/BuildPlots.lua", "no stealing since F8", "a comment on why the fence blockers are gone (M6-ORC-FENCE)"),
     ("studio/checks/ShopClient.client.lua", "retired shop key is unknown", "asserts the retired keys are gone"),
     ("studio/checks/Policy.lua", "no trading flag", "asserts the trading flag is gone"),
     ("tools/blender/make_m2_bosses.py", "shield-shaped chest plate", "a boss model's shape, not the mechanic"),

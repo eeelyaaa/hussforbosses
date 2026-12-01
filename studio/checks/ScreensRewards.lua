@@ -69,7 +69,7 @@ local function quote(index, claimable)
 	return { quoteKey = "k" .. index, expiresAt = 1000300, day = 20000, index = index, claimable = claimable, cards = cards, nextDayAt = 1000000 + 5 * 3600 + 12 * 60 }
 end
 local function state(index, claimable, lastDay, groupRewarded, welcome)
-	return { daily = { index = index, claimable = claimable, lastDay = lastDay, weeks = 0, nextDayAt = 1000000 + 5 * 3600 + 12 * 60 }, group = { rewarded = groupRewarded or false, cash = 1500, seconds = 1800 }, invite = { total = 2, today = 1, cap = 5, cash = 1200, welcome = welcome or false } }
+	return { daily = { index = index, claimable = claimable, lastDay = lastDay, weeks = 0, nextDayAt = 1000000 + 5 * 3600 + 12 * 60 }, group = { rewarded = groupRewarded or false, claimable = not groupRewarded, cash = 1500, seconds = 1800 }, invite = { total = 2, today = 1, cap = 5, cash = 1200, welcome = welcome or false, claimable = welcome or false } } -- REL-RWD-2: the badge reads the server's claimable fields
 end
 local function feed(index, claimable, lastDay, groupRewarded)
 	Rewards.onQuote(quote(index, claimable))

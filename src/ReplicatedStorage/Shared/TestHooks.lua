@@ -134,7 +134,16 @@ local HOOKS: { [string]: Hook } = {
 	PhotoTilt = { kind = "config", type = "number", doc = "0..2: how much the photo helper's flythrough tilts (default 1): the bank (roll, 3 to 7 degrees at 1, never over 8) and the downward pitch of the look; 0 = a level camera, 2 = double. Variant 3 is not tilted" },
 	PhotoBeat = { kind = "config", type = "number", doc = "0.3..3: seconds each creature is on screen in the bosses shot (default 0.93, two beats of the music at 129.2 bpm)" },
 	PhotoHud = { kind = "config", type = "boolean", doc = "true: the photo helper keeps the power and cash counters, the Huss button with its hold bar and the fight overlay on screen in any shot (the tiles, tutorial, toasts, screens and CoreGui stay off)" },
+
+	-- PTR (requirements/playtime-rewards.md, scripter-playtime 2026-12-01). Flag_<NAME> is a FAMILY (FLAG_HOOK below), one per
+	-- Config.Features flag, so it is not listed name by name here.
+	PlaytimeSeconds = { kind = "state", type = "number", doc = "0..86400: every real player's playtime seconds TODAY become this (in memory and the profile; gifts at or under it unlock, a State follows) (Systems/PlaytimeRewards)" },
 }
+
+-- PTR-0 (W0-FLAGS): the feature-flag family. HFB_Flag_<NAME> = "on" | "off" forces Config.Features.FLAGS[NAME] either way in
+-- Studio (Config.Features.on / publish). Any other value counts as unset. A name outside the pattern errors like an unlisted hook.
+local FLAG_PREFIX = "Flag_"
+local FLAG_HOOK: Hook = { kind = "config", type = "string", doc = "'on' | 'off': forces the feature flag <NAME> (Config.Features) in Studio; the test clears it" }
 
 local TestHooks = {}
 TestHooks.HOOKS = HOOKS
@@ -144,10 +153,26 @@ TestHooks.PREFIX = PREFIX
 -- (Net's rate limiter counts into _dropped["Family.Name"]). Studio only in practice.
 TestHooks.reports = { _dropped = {} :: { [string]: number } } :: { [string]: any }
 
+TestHooks.FLAG_PREFIX = FLAG_PREFIX
+
 local function check(name: string): Hook
 	local h = HOOKS[name]
+	if not h and type(name) == "string" and #name <= 48 and string.match(name, "^Flag_[A-Z][A-Z0-9_]*$") then
+		h = FLAG_HOOK
+	end
 	assert(h, "TestHooks: unknown hook " .. tostring(name) .. " (add it to HOOKS and team/test-hooks.md)")
-	return h
+	return h :: Hook
+end
+
+-- The HFB_Flag_* attributes set on Workspace now (names without the HFB_ prefix).
+local function flagHooksSet(): { string }
+	local t = {}
+	for attr in pairs(workspace:GetAttributes()) do
+		if string.sub(attr, 1, #PREFIX + #FLAG_PREFIX) == PREFIX .. FLAG_PREFIX then
+			table.insert(t, string.sub(attr, #PREFIX + 1))
+		end
+	end
+	return t
 end
 
 -- The hook's value, or nil (always nil outside Studio).
@@ -232,6 +257,9 @@ function TestHooks.warnIfSetLive()
 			table.insert(set, name)
 		end
 	end
+	for _, name in ipairs(flagHooksSet()) do
+		table.insert(set, name)
+	end
 	if #set > 0 then
 		warn("TestHooks: set in the place (ignored on a live server): " .. table.concat(set, ", "))
 	end
@@ -240,6 +268,9 @@ end
 -- For tests: clears every listed hook (run at the end of a check).
 function TestHooks.clearAll()
 	for name in pairs(HOOKS) do
+		workspace:SetAttribute(PREFIX .. name, nil)
+	end
+	for _, name in ipairs(flagHooksSet()) do
 		workspace:SetAttribute(PREFIX .. name, nil)
 	end
 end

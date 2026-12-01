@@ -34,7 +34,7 @@ local ackSets: { [string]: { [string]: boolean } } = {} -- slot -> what was true
 local openedOnce: { [string]: boolean } = {} -- slots whose screen opened this session (Rebirth's badge stops hopping)
 local pets = { baseline = false, owned = {}, viewed = {} }
 local shop = { starterUnseen = false, seen = false }
-local rw = { daily = false, group = false, welcome = false, opened = false }
+local rw = { daily = false, group = false, welcome = false, playtime = false, opened = false }
 local tutorialActive = false
 local started = false
 
@@ -162,7 +162,7 @@ end
 -- Rewards screen was never opened this session
 local function rewardsCondition()
 	local rule = Config.Alerts.REWARDS or {}
-	local on = (rule.daily and rw.daily) or ((rule.groupUntilOpened and rw.group or rule.invite and rw.welcome) and not rw.opened)
+	local on = (rule.daily and rw.daily) or (rule.playtime and rw.playtime) or ((rule.groupUntilOpened and rw.group or rule.invite and rw.welcome) and not rw.opened)
 	Alerts.set("rewardsReady", on == true)
 end
 
@@ -171,8 +171,20 @@ function Alerts.onRewardsState(p)
 		return
 	end
 	rw.daily = typeof(p.daily) == "table" and p.daily.claimable == true
-	rw.group = typeof(p.group) == "table" and p.group.rewarded ~= true
-	rw.welcome = typeof(p.invite) == "table" and p.invite.welcome == true
+	-- REL-RWD-2: only what the screen lets the player claim now (the server's `claimable`: card on for this environment, not taken, tutorial
+	-- over). It read `rewarded ~= true` before, so a card that is switched off (the group card on Live) or held back (tutorial) lit the badge.
+	rw.group = typeof(p.group) == "table" and p.group.claimable == true
+	rw.welcome = typeof(p.invite) == "table" and p.invite.claimable == true
+	rewardsCondition()
+end
+
+-- PTR-3 (requirements/playtime-rewards.md 2.4): the playtime gifts. Lit only on the server's word: the feature on for this player, tutorial over
+-- (`held` false) and `claimable` > 0 (a gift unlocked and unclaimed). A State that is not a table, says off, or never arrives leaves it dark.
+function Alerts.onPlaytimeState(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	rw.playtime = p.enabled == true and p.held ~= true and (tonumber(p.claimable) or 0) > 0
 	rewardsCondition()
 end
 
@@ -180,7 +192,7 @@ function Alerts.onTutorialState(p)
 	if typeof(p) ~= "table" then
 		return
 	end
-	tutorialActive = p.done ~= true and (tonumber(p.step) or 0) > 0
+	tutorialActive = p.done ~= true -- REL-RWD-2: step 0 (a fresh player before the first step) is still the tutorial; it was `step > 0`
 	Alerts.apply()
 end
 
@@ -211,7 +223,7 @@ function Alerts.reset()
 	cond, acked, openedOnce, members, ackSets = {}, {}, {}, {}, {}
 	pets = { baseline = false, owned = {}, viewed = {} }
 	shop = { starterUnseen = false, seen = false }
-	rw = { daily = false, group = false, welcome = false, opened = false }
+	rw = { daily = false, group = false, welcome = false, playtime = false, opened = false }
 	tutorialActive = false
 	Alerts.apply()
 end
@@ -248,7 +260,7 @@ function Alerts.start()
 	end
 	started = true
 	Alerts.hook()
-	for _, e in ipairs({ { "Shop", "State", Alerts.onShopState }, { "Pets", "State", Alerts.onPetsState }, { "Rewards", "State", Alerts.onRewardsState }, { "Tutorial", "State", Alerts.onTutorialState } }) do
+	for _, e in ipairs({ { "Shop", "State", Alerts.onShopState }, { "Pets", "State", Alerts.onPetsState }, { "Rewards", "State", Alerts.onRewardsState }, { "PlaytimeRewards", "State", Alerts.onPlaytimeState }, { "Tutorial", "State", Alerts.onTutorialState } }) do
 		task.spawn(function()
 			local ok, r = pcall(Net.get, e[1], e[2])
 			if ok and r then

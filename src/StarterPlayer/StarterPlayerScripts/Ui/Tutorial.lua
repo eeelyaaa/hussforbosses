@@ -220,6 +220,10 @@ local function worldDesc(tv)
 	local box = T.WORLD_BOX_PX * s
 	local mx, my = (minX + maxX) / 2, (minY + maxY) / 2
 	local w, h = math.max(maxX - minX, box), math.max(maxY - minY, box)
+	-- TUT-FIX-1: viewport px -> the overlay root's space (the root's origin is the screen's with ScreenInsets None, so this is 0; it keeps the
+	-- hole on its target if an engine ever lays the gui out inside an inset)
+	local o = S.root.AbsolutePosition
+	mx, my = mx - o.X, my - o.Y
 	return { world = true, rect = { x0 = (mx - w / 2) / s, y0 = (my - h / 2) / s, x1 = (mx + w / 2) / s, y1 = (my + h / 2) / s } }
 end
 
@@ -810,6 +814,12 @@ function Tutorial.build(parentGui: Instance?, override)
 	gui.Name = "HFB_Tutorial"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	-- TUT-FIX-1 (the manager's phone playtest: "tutorial left white spaces on the sides"): the dim must reach every screen edge. A ScreenGui on
+	-- a notched phone is otherwise laid out inside the device safe area (ScreenInsets' default), which left an undimmed strip at the left
+	-- and right. None = the whole screen; the plate, arrow, pointer and Skip keep to the safe area themselves through Kit.safeInsets().
+	pcall(function()
+		(gui :: any).ScreenInsets = Enum.ScreenInsets.None
+	end)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 3 -- above the HUD (1) and Feel's overlay (0), under Feel's top layer (5)
 	gui.Parent = parentGui or Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -1410,10 +1420,36 @@ local function targetsNow(now: number, dt: number)
 	return off
 end
 
+-- TUT-FIX-1: Kit.Scale sizes the root in WHOLE design px, which can end up to a design px (1 to 2 screen px) short of the right and bottom
+-- edge (measured: 1178.65 of 1180). For the dim that is a bright sliver on the screen's edge, so this root is one design px larger than the
+-- screen (the ScreenGui clips the excess). Asserted every frame: Kit sets the size again whenever the viewport changes.
+local function coverScreen()
+	local o = S.handle.override
+	local cam = workspace.CurrentCamera
+	-- TUT-FIX-1b (orchestrator, on screen 2026-12-01, phone emulator with a notch): the camera's ViewportSize is the SAFE area there
+	-- (750 x 381 on an 874 x 401 screen), so the dim stopped short on the right and at the bottom. The ScreenGui itself (ScreenInsets None)
+	-- reports the whole screen: size the root from it, and fall back to the camera only if the gui has no size yet.
+	local gui = S.root:FindFirstAncestorWhichIsA("ScreenGui")
+	-- Only in a running game: in edit mode (the checks) an unrendered ScreenGui reports a size that is not the check's viewport, which put the
+	-- hole off its target at 1280 x 720 (ScreensTutorial, gate 2026-12-01); there the camera's size is the right one, as before.
+	local full = game:GetService("RunService"):IsRunning() and gui and gui.AbsoluteSize or nil
+	local vp = (o and o.viewport) or (full and full.X > 0 and full.Y > 0 and full) or (cam and cam.ViewportSize)
+	if not vp then
+		return
+	end
+	local s = Kit.scale()
+	local w, h = math.ceil(vp.X / s - 1e-6) + 1, math.ceil(vp.Y / s - 1e-6) + 1
+	local cur = S.root.Size
+	if cur.X.Offset ~= w or cur.Y.Offset ~= h or cur.X.Scale ~= 0 then
+		S.root.Size = UDim2.fromOffset(w, h)
+	end
+end
+
 function Tutorial._frame(dt: number)
 	if not S or not S.spec then
 		return
 	end
+	coverScreen()
 	local now = os.clock()
 	local spec = S.spec
 	local off = targetsNow(now, dt)

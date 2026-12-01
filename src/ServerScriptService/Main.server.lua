@@ -12,6 +12,8 @@ local Skin = require(Shared.Skin)
 TestHooks.warnIfSetLive()
 Net.serverInit()
 TestHooks.listenReports(Net) -- Profile.TestReport (Studio only)
+-- PTR-0 / W0-FLAGS: the feature flags' read-only copy for clients (ReplicatedStorage.FeatureFlags). Systems read Features.on.
+Config.Features.publish()
 
 local Systems = ServerScriptService:WaitForChild("Systems")
 local Data = ServerScriptService:WaitForChild("Data")
@@ -24,7 +26,9 @@ local ORDER = { Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems
 -- systems (stubs until W3/M4 fill them; each has a safe start()). Roam after Zones, Events after Roam.
 -- M5-C-1 (m5-contract.md section 6): Analytics first (a stub that only prints; everything may call it), then the M3 order,
 -- then Rewards and Tutorial (stubs until M5-R-1 / M5-T-1 fill them; both read Boosts, Session and the systems above).
-local ORDER_AFTER = { "Analytics", "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events", "Rewards", "Tutorial" }
+local ORDER_AFTER = { "Analytics", "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events", "Rewards", "Tutorial", "PlaytimeRewards" }
+-- PTR-2: PlaytimeRewards.start() connects its remotes always (an off flag answers 'off') and runs its clock loop ONLY while
+-- Config.Features.on("PLAYTIME_REWARDS") (Studio: on; Live: off until its release). Nothing else of it runs while off.
 
 local started: { [Instance]: boolean } = {}
 local function startOne(m: Instance)

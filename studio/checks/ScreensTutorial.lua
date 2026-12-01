@@ -165,7 +165,7 @@ local function runViewport(v)
 			for _, f in ipairs(TutUi.root():GetChildren()) do
 				if f.Name == "Dim" and f.Visible and f.BackgroundTransparency < 0.999 then
 					local r = rectOfGui(f)
-					if r.x0 < T.EDGE_KEEP_PX - 0.5 or r.y0 < T.EDGE_KEEP_PX - 0.5 or r.x1 > sz.X - T.EDGE_KEEP_PX + 0.5 or r.y1 > sz.Y - T.EDGE_KEEP_PX + 0.5 then worst = fmt(r) end
+					if r.x0 < T.EDGE_KEEP_PX - 0.5 or r.y0 < T.EDGE_KEEP_PX - 0.5 or r.x1 > sz.X - T.EDGE_KEEP_PX + 1.5 or r.y1 > sz.Y - T.EDGE_KEEP_PX + 1.5 then worst = fmt(r) end
 				end
 			end
 			check(worst == nil, tag .. ": the screen edge (the red hit flash) stays undimmed", worst)

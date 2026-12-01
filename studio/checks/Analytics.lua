@@ -61,7 +61,10 @@ local function phaseA()
 		end
 		nF += #mine
 	end
-	C("a4 recurring funnels: all steps of the 7 funnels sent with funnel, session, step number and name", okF and nF == 6 + 4 + 2 + 2 + 4 + 2 + 3, nF)
+	-- PTR-2 (2026-12-01): the Playtime funnel (8 steps) makes 8 funnels; the count is read from the table (each funnel's steps)
+	local wantF = 0
+	for _, f in pairs(A.FUNNELS) do wantF += #f.steps end
+	C("a4 recurring funnels: all steps of every funnel (7 + Playtime) sent with funnel, session, step number and name", okF and nF == wantF and A.FUNNELS.Playtime ~= nil and #A.FUNNELS.Playtime.steps == 8, nF)
 	local before = #ofKind("funnel")
 	local sidShop = Analytics.session(p, "Shop")
 	Analytics.funnel(p, "Shop", sidShop, "Opened")
@@ -123,6 +126,7 @@ local function phaseA()
 		FirstTime = { 3, { what = "FirstSpin" } }, ShopPrompt = { 1, { item = "pass_vip", kind = "pass", source = "tile" } }, -- REL-AN-2
 		ShopPurchase = { 1, { item = "product_cash_small", kind = "product" } }, SessionStart = { 2, { visit = "return", gap = "2-6", rebirthBucket = "0" } },
 		ServerIssue = { 1, { kind = "saveFailed", where = "autosave" } },
+		PlaytimeClaimed = { 8, { how = "tap", rebirthBucket = "0" } }, -- PTR-2
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -139,12 +143,12 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: all 15 names sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == 15 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed = 16) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 16 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
-	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == 15)
+	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (16 now)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
-	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == 16) -- REL-AN-2: 15 names before it now, + this one
+	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == count(A.CUSTOM) + 1) -- REL-AN-2 / PTR-2: every name before it, + this one
 	table.clear(sent)
 	Analytics.custom(p, "HazardHit", 1, { zone = "a b!c", carryingTier = ("x"):rep(100) })
 	local f = sent[1] and sent[1].args[3]

@@ -4,12 +4,13 @@
 -- M5-C-1: daily, boosts, group, referral, invites, tutorial, zonesSeen, m5-contract.md section 0; v4 -> v5, M6-CT-1: no new key,
 -- the bump marks records that may hold the day-7 special Ids.SPECIAL, m6-contract.md section 0; v5 -> v6, M7-R0: specials,
 -- events, offers, powerBest, book, stats, and creature/zone validators driven by Config.Data.LIMITS.zones and Ids,
--- team/verification/m7-r0-save-v6.md). Pure: no services, no yields.
+-- team/verification/m7-r0-save-v6.md; v6 -> v7, PTR-1: playtime, requirements/playtime-rewards.md 4.3). Pure: no services, no yields.
 --
--- Planned v7 (M8, roadmap section 4; NOT reserved here, nothing below accepts it): perks { [perkId] = level }; quests
+-- v7 is the playtime gifts (PTR-1, 2026-12-01). The M8 keys below move to the NEXT step (v7 -> v8).
+-- Planned v8 (M8, roadmap section 4; NOT reserved here, nothing below accepts it): perks { [perkId] = level }; quests
 -- { day, list, allClaimed, week = { id, step, prog } }; owned { gloves, fx, skins, pets }; equipped { glove, fx, skins };
 -- likes { total, weekId, week, gaveDay, gaveTo (<= 10 ids) }; rush { weekId, bestMs, tries }; book.star, book.fused,
--- book.claimed (maps); the boss entry's `fused` (1 or 2) and the variant value `star` (Ids.VARIANTS). One step, v6 -> v7.
+-- book.claimed (maps); the boss entry's `fused` (1 or 2) and the variant value `star` (Ids.VARIANTS). One step, v7 -> v8.
 -- v3 ids and caps are read at call time from Ids.UPGRADE_TRACKS_NEW, Config.Training.TRACKS[k].max, Ids.PETS,
 -- Config.Pets.FOLLOW_MAX and Ids.VARIANTS (M3-FC-1); no number is copied here.
 -- The runtime profile is the record minus `lock`, plus two runtime-only keys the M1 systems use (`carry`, `spots`),
@@ -24,7 +25,7 @@ local Ids = require(Shared.Ids)
 
 local Schema = {}
 
-Schema.VERSION = 6 -- M7-R0: the v6 keys below; a v5 server answers 'newer' for a v6 record (temp profile, never written)
+Schema.VERSION = 7 -- PTR-1: `playtime`; a v6 server answers 'newer' for a v7 record (temp profile, never written). v6: M7-R0's keys
 
 -- v6 (M7-R0): the lifetime counters in `stats`, in one place (DEFAULTS, reconcile and validate read this list). Writers
 -- (Systems/History): wins, counters, titans, underdogs at a fight's end; perfects (a hand-judged PERFECT release, any context)
@@ -40,7 +41,7 @@ end
 
 -- Every saved key and its default (deep-copied per profile; never share a nested default).
 Schema.DEFAULTS = {
-	version = 6,
+	version = 7,
 	power = 0,
 	cash = 0,
 	boughtCash = 0,
@@ -97,6 +98,10 @@ Schema.DEFAULTS = {
 	-- The number of entries is bounded by the creature ids the save accepts (LIMITS.zones and Ids): never a fixed 36.
 	book = { captured = {}, beaten = {} },
 	stats = zeroStats(), -- lifetime counters, Schema.STATS (History)
+	-- v7 (PTR-1, requirements/playtime-rewards.md 4.3). Protected (owner Systems/PlaytimeRewards), kept through rebirth, not public
+	-- (sent by PlaytimeRewards.State). day = the UTC day the counter belongs to (Rewards.today()); seconds = active seconds played
+	-- that day (int 0..86400); claimed = bitmask of the gifts claimed that day (bit i-1 = gift i of Config.PlaytimeRewards.GIFTS).
+	playtime = { day = 0, seconds = 0, claimed = 0 },
 } :: { [string]: any }
 
 -- Written only by the API that owns them (M2-02 M1). `bought` (on a boss) is checked separately.
@@ -130,6 +135,8 @@ Schema.PROTECTED = {
 	powerBest = true,
 	book = true,
 	stats = true,
+	-- v7 (PTR-1)
+	playtime = true,
 }
 
 -- The owners of the v3 protected keys: Session merges these into its claim table (Session.claim(name) -> token).
@@ -147,6 +154,8 @@ Schema.CLAIMS = {
 	Events = { specials = true, events = true },
 	Offers = { offers = true },
 	History = { book = true, stats = true },
+	-- v7 (PTR-1): the playtime clock and the claimed gifts (Systems/PlaytimeRewards)
+	PlaytimeRewards = { playtime = true },
 }
 
 -- v3 keys a rebirth resets (D 3.3, Q16), as data. Systems/Training applies them with its claim from
@@ -367,8 +376,8 @@ function Schema.reconcile(r: { [string]: any }): { [string]: any }
 	end
 	-- v4 tables with fixed fields: a missing field gets its default (a record written before a field existed). v6 adds
 	-- stats (a counter added later is filled at 0) and book (captured, beaten). Defaults are copied (each is a table).
-	for _, name in ipairs({ "daily", "invites", "stats", "book" }) do
-		if type(r[name]) == "table" then
+	for _, name in ipairs({ "daily", "invites", "stats", "book", "playtime" }) do
+		if type(r[name]) == "table" and type(Schema.DEFAULTS[name]) == "table" then
 			for k, d in pairs(Schema.DEFAULTS[name]) do
 				if r[name][k] == nil then
 					r[name][k] = Schema.copy(d)
@@ -638,6 +647,11 @@ function Schema.validate(r: any): (boolean, string?)
 	if not ok6 then
 		return false, why6
 	end
+	-- v7 (PTR-1)
+	local ok7, why7 = Schema.validateV7(r)
+	if not ok7 then
+		return false, why7
+	end
 	-- Keys outside the v3 rules (a stand-in newer version in the migration check): plain finite values only.
 	for k, v in pairs(r) do
 		if type(v) == "number" and not finite(v) then
@@ -807,6 +821,25 @@ function Schema.validateV6(r: { [string]: any }): (boolean, string?)
 		if not onlyKeys(st, known) then
 			return false, "stats has a key that is not a counter"
 		end
+	end
+	return true
+end
+
+-- v7 key (PTR-1, requirements/playtime-rewards.md 4.3). nil passes (a v6 record is migrated and reconciled on load). Exactly the
+-- three fields; day an int 0..1e7; seconds an int 0..86400; claimed an int 0..0xFFFF (SF-1, PTR security read: a FIXED limit, not
+-- 2^#GIFTS - 1, so a shorter ladder later never makes today's record invalid; readers ignore bits above #GIFTS). A bad value refuses
+-- the record (temp profile, nothing written), as for `daily`.
+local PLAYTIME_FIELDS = { day = true, seconds = true, claimed = true }
+function Schema.validateV7(r: { [string]: any }): (boolean, string?)
+	local pt = r.playtime
+	if pt == nil then
+		return true
+	end
+	if type(pt) ~= "table" or not onlyKeys(pt, PLAYTIME_FIELDS) then
+		return false, "playtime"
+	end
+	if not int(pt.day, 0, 1e7) or not int(pt.seconds, 0, 86400) or not int(pt.claimed, 0, 0xFFFF) then
+		return false, "playtime day/seconds/claimed"
 	end
 	return true
 end

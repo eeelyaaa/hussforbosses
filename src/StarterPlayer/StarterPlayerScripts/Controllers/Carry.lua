@@ -115,7 +115,10 @@ local function levelText(level): string
 end
 
 -- A studs-sized "LEVEL n" over the carried boss (shrinks with distance like the world).
-local function addLevelLabel(model: Model)
+local function addLevelLabel(model: Model, level: any?) -- REL-CARRY-12: level given by CarryOthers; the local carry reads S.level
+	if level == nil then
+		level = S.level
+	end
 	local body = model.PrimaryPart
 	if not body then
 		return
@@ -136,7 +139,7 @@ local function addLevelLabel(model: Model)
 	label.FontFace = Kit.Font()
 	label.TextScaled = true
 	label.TextColor3 = C.white
-	label.Text = levelText(S.level)
+	label.Text = levelText(level)
 	label.Parent = gui
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2
@@ -207,21 +210,20 @@ local function followHead()
 	c.at = at
 end
 
-local function makeDropped(p)
-	clearDropped()
+-- The dropped boss and its timer plate (REL-CARRY-12: shared with CarryOthers, which draws another player's drop the same way).
+-- p: { creatureId, variant?, dropPos, uid }; look: the flat direction the dropper faced. Returns the record or nil.
+local function buildDropped(p, look: Vector3)
 	local dropPos = p.dropPos
 	local model = BossVisuals.make(p.creatureId, CFG.MAX_HEIGHT)
 	if not (model and typeof(dropPos) == "Vector3") then
 		if model then
 			model:Destroy()
 		end
-		return
+		return nil
 	end
 	markTitan(model, p.variant)
 	BossVisuals.outline(model, true)
 	local lift = model:GetExtentsSize().Z / 2
-	local r = root()
-	local look = r and Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z) or Vector3.new(0, 0, -1)
 	if look.Magnitude < 1e-3 then
 		look = Vector3.new(0, 0, -1)
 	end
@@ -269,7 +271,14 @@ local function makeDropped(p)
 	bar.BackgroundColor3 = C.alarmOrange
 	bar.BorderSizePixel = 0
 	bar.Parent = track
-	dropped = { model = model, uid = p.uid, plate = plate, label = label, bar = bar, anchor = anchor, total = CFG.GRAB_S }
+	return { model = model, uid = p.uid, plate = plate, label = label, bar = bar, anchor = anchor, total = CFG.GRAB_S }
+end
+
+local function makeDropped(p)
+	clearDropped()
+	local r = root()
+	local look = r and Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z) or Vector3.new(0, 0, -1)
+	dropped = buildDropped(p, look)
 end
 
 local function hideSource(source: Model, padId)
@@ -488,6 +497,10 @@ function Carry.snapshot()
 		dist = r and S.dropPos and math.floor((r.Position - S.dropPos).Magnitude * 10 + 0.5) / 10 or nil,
 	}
 end
+
+-- REL-CARRY-12: the pieces Controllers/CarryOthers draws another player's carry with, so both views are the same model, size,
+-- label, Titan look and drop plate.
+Carry.build = { levelLabel = addLevelLabel, levelText = levelText, titan = markTitan, dropped = buildDropped }
 
 function Carry.init(deps)
 	views = deps.views or {}

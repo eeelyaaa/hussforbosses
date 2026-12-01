@@ -27,6 +27,9 @@ Analytics.FUNNELS = {
 	Group = { session = "<userId>-group", steps = { "CardShown", "PromptShown", "Joined", "Rewarded" } },
 	Invite = { session = "guid", steps = { "Pressed", "PromptShown" } },
 	Rebirth = { session = "<userId>-r<rebirths>", steps = { "Eligible", "Opened", "Rebirthed" } },
+	-- PTR-2 (requirements/playtime-rewards.md 8; the 8th recurring funnel, 9 of 10 with onboarding): step i = gift i unlocked (seconds
+	-- today reached Config.PlaytimeRewards.GIFTS[i].at), measured by the server; one session per player per UTC day.
+	Playtime = { session = "<userId>-<utcDay>", steps = { "Reached2m", "Reached5m", "Reached10m", "Reached15m", "Reached20m", "Reached30m", "Reached45m", "Reached60m" } },
 }
 Analytics.SHOP_SOURCES = { "tile", "offer", "pointOfNeed" }
 
@@ -68,6 +71,12 @@ Analytics.ECONOMY = {
 	upg_vault = { flow = "Sink", type = "Shop", currency = "Cash" },
 	boss_upgrade = { flow = "Sink", type = "Shop", currency = "Cash" }, -- field: tier
 	rebirth_reset = { flow = "Sink", type = "Gameplay", currency = "Cash" }, -- the cash removed
+	-- PTR-2: the cash part of the playtime gifts (gifts 1, 3, 5, 7 and 8; a tap or the day change's carry-over)
+	playtime_g1 = { flow = "Source", type = "TimedReward", currency = "Cash" },
+	playtime_g3 = { flow = "Source", type = "TimedReward", currency = "Cash" },
+	playtime_g5 = { flow = "Source", type = "TimedReward", currency = "Cash" },
+	playtime_g7 = { flow = "Source", type = "TimedReward", currency = "Cash" },
+	playtime_g8 = { flow = "Source", type = "TimedReward", currency = "Cash" },
 	spin_use = { flow = "Sink", type = "Gameplay", currency = "SpinTickets" },
 }
 -- (D 9.3 says "26 SKUs"; written out, the names its table gives are 35 (daily_d1..d7 and the nine upg_* each count).
@@ -94,12 +103,15 @@ Analytics.CUSTOM = {
 	ShopPurchase = { value = "1", fields = { "item", "kind" } }, -- a purchase confirmed (a product's receipt granted; a pass confirmed by Roblox, once per pass per server visit)
 	SessionStart = { value = "days", fields = { "visit", "gap", "rebirthBucket" } }, -- each join; visit first|return; days (= gap) since the last leave: 0 | 1 | 2-6 | 7+
 	ServerIssue = { value = "1", fields = { "kind", "where" } }, -- once per player per server visit per (kind, where): saveFailed | stopsSaving | tempProfile | remoteRate | remoteShape
+	-- PTR-2 (16 of 100): one per playtime gift granted; value = the gift index 1..8; how tap | carryOver
+	PlaytimeClaimed = { value = "index", fields = { "how", "rebirthBucket" } },
 }
 -- REL-AN: the first-ever marks that go to the FirstTime event (Funnel.mark; never onboarding steps, so the straight-line funnel is not
 -- filled out of order). The first three are the brief's older marks (Ids.FUNNEL) that reached no dashboard before.
 Analytics.FIRST_TIME = {
 	"StarterPackShown", "FirstPerfectLanded", "FirstStrengthBought", "FirstFightLost", "EnteredZone2", "EnteredZone3", "EnteredZone4",
 	"EnteredZone5", "EnteredZone6", "FirstRebirth", "FirstSpin", "FirstPurchase",
+	"FirstPlaytimeClaimed", -- PTR-2: the first playtime gift claimed by a tap
 }
 Analytics.ISSUE_KINDS = { "saveFailed", "stopsSaving", "tempProfile", "remoteRate", "remoteShape" }
 Analytics.GAP_BUCKETS = { { 0, "0" }, { 1, "1" }, { 2, "2-6" }, { 7, "7+" } } -- SessionStart gap (days since the last leave)

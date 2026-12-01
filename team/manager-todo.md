@@ -332,3 +332,10 @@ In a 15-20 minute first session no event happens (first Titan >= 15 min; Rare Ru
 - Q-M5-1 to Q-M5-10, Q-M5-R1, the six bosses (Q8), commits, group join setting, Titan Hour, review line: as listed above.
 
 - **Before publishing: run `studio/RemovePhotoMode.lua`** (the Studio-only release-art photo helper, `verification/m6-photo-mode.md`; it also deletes itself on a live server, but take it out of the place anyway) (scripter, 2026-11-30).
+
+### CLOSED 2026-12-01 (REL-CARRY-14: the manager kept the carry slowdown, so both offers work as their text says; nothing below needs doing). REL-CARRY-13 follow-up: carry-speed offers now promise more than they give (scripter-carry-visible, 2026-12-01). Your call; nothing changed
+With "character should not slow down when carrying a boss" built (`Config.Carry.SLOWDOWN = false`), carrying is already at full run speed, so:
+1. **Fast Carry pass = Rocket Duck pet (pet_zoom, pass id `pass_fast_carry`)**: price 149 R$ in the brief and the shop's display fallback (`Names.ui.shop.prices`), 199 R$ in `Config.Pets` (your Q12). Texts: shop card "Carry at full run speed on the lane."; pet card "Run faster, and carry a boss at full run speed."; badge "1.25x SPEED". It still gives the 1.25x run speed (and so 1.25x carrying); the "carry at full run speed" half is now what everyone gets.
+2. **Carry Speed upgrade track** (Upgrades panel, cash: 500, 2,000, 8,000, 32,000, 130,000): "Carrying runs at {a}% -> {b}% of your speed" / "Carry speed, % of your run". Buying it now changes nothing a player can feel (75% -> 100% of a rule that is off). It is hidden for Rocket Duck owners.
+3. The brief's tables (Carry speed 75%, Fast Carry row) describe the old rule.
+Options: change the texts and hide or retire the Carry Speed track (and say what the duck gives), or turn the slowdown back on (`SLOWDOWN = true`).

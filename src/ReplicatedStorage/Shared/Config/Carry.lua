@@ -7,6 +7,11 @@ Carry.WALK = 24 -- walk speed, 1.5x the Roblox default (M3-08b); set on every sp
 Carry.CARRY = 18 -- 75% while carrying
 Carry.FAST_CARRY = 24 -- with the Fast Carry pass (full run speed)
 Carry.FAST_PASS = "pass_fast_carry"
+-- REL-CARRY-13 (the manager, 2026-12-01: "character should not slow down when carrying a boss. they should maintain their
+-- walkspeed."): false = a carrier keeps their own run speed (Boosts walk: upgrades, pets, passes). true = the old rule, run speed x
+-- carryShare (CARRY / WALK = 75%, the Carry Speed track and Fast Carry raise it). Read only by Systems/Carry Carry.speed.
+-- REL-CARRY-14 (the manager, same day, on learning the Carry Speed track exists: "let's not remove that. sorry."): back to true.
+Carry.SLOWDOWN = true
 Carry.DROP_PUSH = 6 -- a hazard hit while carrying: boss drops, carrier pushed back about 6 studs
 Carry.GRAB_S = 8 -- the dropper has 8 s to grab it again (W5-FIX-A, friction #8 / F9: 5 -> 8, the log passes first)
 Carry.GRAB_RANGE = 12 -- Carry.Grab: within 12 studs of the dropped boss

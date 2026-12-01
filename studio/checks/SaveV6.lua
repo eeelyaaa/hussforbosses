@@ -65,6 +65,7 @@ end
 local function v5of(r)
 	local c = Schema.copy(r)
 	for _, k in ipairs(V6KEYS) do c[k] = nil end
+	c.playtime = nil -- PTR-1: the v7 key is not in a v5 record either
 	c.version = 5
 	return c
 end
@@ -81,7 +82,8 @@ local ok, err = pcall(function()
 	try("V", function()
 		local stepsOk = true
 		for v = 1, Schema.VERSION - 1 do if type(Migrations.steps[v]) ~= "function" then stepsOk = false end end
-		check("V1 Schema.VERSION 6, DEFAULTS.version 6, a step from every older version (steps[5] = v5 -> v6)", Schema.VERSION == 6 and Schema.DEFAULTS.version == 6 and stepsOk and type(Migrations.steps[5]) == "function", Schema.VERSION)
+		-- PTR-1 (2026-12-01): version-relative; v7 (playtime) is checked by checks/SaveV7.lua
+		check("V1 Schema.VERSION 6 or later, DEFAULTS.version = VERSION, a step from every older version (steps[5] = v5 -> v6)", Schema.VERSION >= 6 and Schema.DEFAULTS.version == Schema.VERSION and stepsOk and type(Migrations.steps[5]) == "function", Schema.VERSION)
 		local bad = {}
 		local owners = {}
 		for name, set in pairs(Schema.CLAIMS) do for k in pairs(set) do owners[k] = (owners[k] and (owners[k] .. "+") or "") .. name end end
@@ -106,7 +108,7 @@ local ok, err = pcall(function()
 		local zero = true
 		for _, k in ipairs(Schema.STATS) do if f.stats[k] ~= 0 then zero = false end end
 		check("V5 a fresh profile is v6: specials/events/offers/book.captured/book.beaten empty, the 8 stats 0, powerBest = start Power, valid",
-			okF and f.version == 6 and next(f.specials) == nil and next(f.events) == nil and next(f.offers) == nil and type(f.book.captured) == "table" and next(f.book.captured) == nil
+			okF and f.version == Schema.VERSION and next(f.specials) == nil and next(f.events) == nil and next(f.offers) == nil and type(f.book.captured) == "table" and next(f.book.captured) == nil
 			and type(f.book.beaten) == "table" and next(f.book.beaten) == nil
 			and #Schema.STATS == 8 and zero and f.powerBest == f.power, whyF)
 		local f2 = Schema.fresh()
@@ -139,7 +141,7 @@ local ok, err = pcall(function()
 			if k ~= "version" and not Schema.equal(m[k], v) then table.insert(lost, k) end
 		end
 		check("M1 a typical v5 record -> v6: valid, every v5 value unchanged, the v6 keys at their defaults (powerBest = power 1234.5), book.captured seeded from the placed boss only (z2_t3 { first 0, n 1 }; the crate's z1_t1 not), book.beaten empty",
-			okM and m.version == 6 and #lost == 0 and next(m.specials) == nil and next(m.events) == nil and next(m.offers) == nil and next(m.book.beaten) == nil
+			okM and m.version == Schema.VERSION and #lost == 0 and next(m.specials) == nil and next(m.events) == nil and next(m.offers) == nil and next(m.book.beaten) == nil
 			and Schema.equal(m.book.captured, { z2_t3 = { first = 0, n = 1 } })
 			and m.stats.wins == 0 and m.powerBest == 1234.5, whyM or table.concat(lost, ","))
 		-- M2: a Champ Roo owner (one on spot 2, a second in the crate: two day-7 claims before v6)
@@ -194,14 +196,14 @@ local ok, err = pcall(function()
 		}
 		local m1 = Schema.reconcile(Migrations.run(Schema.copy(v1), Schema.VERSION))
 		local ok1, why1 = Schema.validate(m1)
-		check("M7 a v1 record (Saving/c's) through v1 -> ... -> v6: valid, powerBest = REQUIRED[1] 10,000,000, kept values", ok1 and m1.version == 6 and m1.powerBest == 10e6 and m1.power == 77 and m1.cash == 900 and #m1.bosses == 1 and m1.breakerCharges == nil, why1)
+		check("M7 a v1 record (Saving/c's) through v1 -> ... -> v6: valid, powerBest = REQUIRED[1] 10,000,000, kept values", ok1 and m1.version == Schema.VERSION and m1.powerBest == 10e6 and m1.power == 77 and m1.cash == 900 and #m1.bosses == 1 and m1.breakerCharges == nil, why1)
 		local v2 = v5of(Schema.fresh())
 		v2.version, v2.upgrades, v2.petsShown = 2, nil, nil
 		for _, k in ipairs({ "daily", "boosts", "groupRewarded", "referredBy", "referralWelcomed", "referralDone", "invites", "tutorialStep", "tutorialDone", "welcomePadCash", "zonesSeen" }) do v2[k] = nil end
 		v2.power, v2.bosses = 4321, { { uid = "v2-1", creatureId = "z4_t5", level = 9, spot = 4, padCash = 33, padStamp = 77 } }
 		local m2 = Schema.reconcile(Migrations.run(Schema.copy(v2), Schema.VERSION))
 		local ok2, why2 = Schema.validate(m2)
-		check("M8 a v2 record through v2 -> ... -> v6: valid, the boss kept, powerBest 4321", ok2 and m2.version == 6 and m2.bosses[1].level == 9 and m2.powerBest == 4321, why2)
+		check("M8 a v2 record through v2 -> ... -> v6: valid, the boss kept, powerBest 4321", ok2 and m2.version == Schema.VERSION and m2.bosses[1].level == 9 and m2.powerBest == 4321, why2)
 		local v4 = v5of(Schema.fresh())
 		v4.version, v4.cash = 4, 1234
 		v4.bosses = { { uid = "t-1", creatureId = "z2_t3", level = 3, spot = 1, padCash = 5, padStamp = 10 }, { uid = "t-2", creatureId = "sp_champ", level = 2, spot = 2, padCash = 7, padStamp = 11 } }
@@ -209,7 +211,7 @@ local ok, err = pcall(function()
 		local m4 = Migrations.run(Schema.copy(v4), Schema.VERSION)
 		local ok4, why4 = Schema.validate(m4)
 		check("M9 ContractM6's v4 record (the special on a spot and in the crate) through v4 -> v5 -> v6: valid, one sp_champ entry, both Roos kept",
-			ok4 and m4.version == 6 and Schema.equal(m4.specials, { sp_champ = { got = true, stars = 0 } }) and countId(m4, "sp_champ") == 2 and m4.cash == 1234, why4)
+			ok4 and m4.version == Schema.VERSION and Schema.equal(m4.specials, { sp_champ = { got = true, stars = 0 } }) and countId(m4, "sp_champ") == 2 and m4.cash == 1234, why4)
 		local okNewer = pcall(Migrations.run, Schema.copy(m4), 5)
 		check("M10 v5 code given a v6 record: Migrations.run refuses it as newer (errors)", not okNewer)
 	end)
@@ -275,7 +277,7 @@ local ok, err = pcall(function()
 		local Rebirth = require(SSS.Systems.Rebirth) :: any
 		local A = stand(-9601)
 		local okR0, r0 = T.rawRead(A.UserId)
-		check("S1 a stand-in's fresh profile is v6 and the load wrote it as v6 with the lock", Session.state(A) == "live" and Session.get(A).version == 6 and okR0 and r0 and r0.version == 6 and r0.lock ~= nil, r0 and r0.version)
+		check("S1 a stand-in's fresh profile is v6 and the load wrote it as v6 with the lock", Session.state(A) == "live" and Session.get(A).version == Schema.VERSION and okR0 and r0 and r0.version == Schema.VERSION and r0.lock ~= nil, r0 and r0.version)
 		-- owners only
 		local evTok, offTok, rwTok, hiTok = Session.claim("Events"), Session.claim("Offers"), Session.claim("Rewards"), Session.claim("History")
 		local p = Session.get(A)
@@ -444,7 +446,7 @@ local ok, err = pcall(function()
 		D = Session.standIn(-9603)
 		local _, r5 = T.rawRead(D.UserId)
 		check("S19 a stored v5 Roo owner loads live as v6, written back in the load (version 6, lock, one sp_champ entry)",
-			Session.state(D) == "live" and r5.version == 6 and r5.lock ~= nil and Schema.equal(r5.specials, { sp_champ = { got = true, stars = 0 } }) and countId(r5, "sp_champ") == 1, j(r5 and r5.specials))
+			Session.state(D) == "live" and r5.version == Schema.VERSION and r5.lock ~= nil and Schema.equal(r5.specials, { sp_champ = { got = true, stars = 0 } }) and countId(r5, "sp_champ") == 1, j(r5 and r5.specials))
 		T.leave(D, "check")
 	end)
 

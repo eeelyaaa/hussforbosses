@@ -77,9 +77,12 @@ Tutorial.REQUEST_TRIES = 10
 -- M5 G3 (TEAM CALL M5-G3-c): T4 (powerGoal) never flashes by. With the goal met it completes once it has shown
 -- POWER_GOAL_MIN_S AND the player has walked POWER_GOAL_WALK_STUDS closer to gate 1 (whichever is later); a player who
 -- stands still moves on POWER_GOAL_WALK_CAP_S after the goal was met (T4 has no arrow to the gate, so it never sticks).
-Tutorial.POWER_GOAL_MIN_S = 1.5
+-- TUT-FIX-2 (the manager's phone playtest: "after getting 10 power there is a very brief delay before it says go beat the bag brute. it should
+-- be immediate"): the dwell is gone. MIN_S and WALK_CAP_S are 0, so T4 completes in the evaluation that sees the Power goal met (the server
+-- evaluates on the Power change itself, not only on its POLL_S tick). The names stay so the rule and its checks read the same.
+Tutorial.POWER_GOAL_MIN_S = 0
 Tutorial.POWER_GOAL_WALK_STUDS = 8
-Tutorial.POWER_GOAL_WALK_CAP_S = 2 -- W5-FIX-A (friction #3, F4): 6 -> 2, the 1.5 s minimum above still shows the goal
+Tutorial.POWER_GOAL_WALK_CAP_S = 0
 
 -- M5 G3 (TEAM CALL M5-G3-b): the first fight teaches the counter. While the tutorial is at T5 / T6 and no counter has
 -- landed in the fight, a non-counter beat cannot take the boss below this share of its health; the counter's release

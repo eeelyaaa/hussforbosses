@@ -13,7 +13,7 @@
 --   rebirthReady       Power has reached the next rebirth's requirement and rebirths are not used up (Ui/Rebirth)
 --   shopUnseen         something in the shop is waiting: see SHOP below (Ui/Alerts, from Shop.State)
 --   petUnviewed        a pet is owned that the player has not looked at in the Pets screen yet (Ui/Alerts, from Pets.State)
---   rewardsReady       today's daily is unclaimed, or (screen never opened this session) the group reward is unclaimed / an invite gift waits (Ui/Alerts, from Rewards.State)
+--   rewardsReady       today's daily is unclaimed, or a playtime gift is ready (Ui/Alerts, from PlaytimeRewards.State), or (screen never opened this session) the group reward is unclaimed / an invite gift waits (Ui/Alerts, from Rewards.State)
 local Alerts = {}
 
 Alerts.RULES = {
@@ -35,7 +35,9 @@ Alerts.SHOP = {
 
 -- Rewards (m5-design section 6): daily = the badge stays while today's card is unclaimed; groupUntilOpened = the unclaimed group reward lights it
 -- until the screen is first opened; invite = an invitee's waiting gift does the same.
-Alerts.REWARDS = { daily = true, groupUntilOpened = true, invite = true }
+-- PTR-3: playtime = a playtime gift is unlocked and unclaimed (the server's PlaytimeRewards.State `claimable` > 0: flag on, tutorial done, a gift
+-- reached and not taken). It never lights for a gift still counting down, stays lit while the screen is open (clearOnOpen is false for Rewards).
+Alerts.REWARDS = { daily = true, groupUntilOpened = true, invite = true, playtime = true }
 
 -- No badge shows during the tutorial (it points at things itself; m5-design section 6).
 Alerts.QUIET_IN_TUTORIAL = true

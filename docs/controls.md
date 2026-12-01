@@ -19,6 +19,9 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
 | Reach the HUD slots (Upgrades, Pets, Rewards, Bag... every slot) (REL-CONSOLE, TEAM CALL CONSOLE-1) | Click the slot | L1: the selection goes to the top slot; D-pad or stick walks the slots (and up to the event banner and the tutorial's Skip), A opens one, B or L1 leaves | Tap the slot |
+| Open the Playtime gifts (PTR-3; shown only while the server's PlaytimeRewards.State says the feature is on): the PLAYTIME tab of the Rewards screen | Click the Rewards slot, then the PLAYTIME tab; or click the countdown chip beside the Rewards slot (it opens straight on that tab) | L1, D-pad to Rewards, A; then D-pad left or right to PLAYTIME (the tab bar is the first row), A. The chip is not a stop: the Rewards slot is the way in | Tap the Rewards slot then the PLAYTIME tab, or tap the countdown chip |
+| Move between the 8 gifts (PTR-3) | Mouse over a tile (the kit's hover) | D-pad or stick: down from the tab bar enters the grid (2 rows of 4, no wrap), left and right along a row, up from the top row returns to the tab | Tap a tile |
+| Claim a playtime gift (PTR-3; a locked tile shakes and says when it opens, a claimed one does nothing) | Click the green tile | A on the green tile | Tap the green tile |
 | Move in a menu and choose | Mouse | D-pad or left stick, A to choose. Every screen opens with a button selected (the kit's yellow ring), a list scrolls to follow it, and the stick can't leave the screen | Tap |
 | Close a menu | Click X, or the key that opened it | B (the selection clears, so the D-pad shortcuts work again; "While you were away" has no close: Collect) | Tap X |
 

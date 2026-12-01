@@ -64,4 +64,8 @@ return {
 	SAVE_CHIP = { H = 24, GAP = 4, PAD_X = 8 },
 	-- M6-UI-1 (day-7 card): the "<name> in N days" line under the Rewards track
 	DAY7 = { DAYS_H = 22 },
+	-- PTR-3 (requirements/playtime-rewards.md section 6; Ui/Rewards PLAYTIME tab, Ui/Hud countdown chip): design px in the 874 x 402 frame.
+	-- The gift grid is COLS x 2 tiles of TILE_W x TILE_H with GAP between; ready tiles stand RAISE px higher (the daily's today tile); the top
+	-- line is LINE_H tall over a TRACK_H progress track. CHIP_GAP: the chip's right edge to the Rewards slot's face. TICK_S: the countdown's step.
+	PLAYTIME = { COLS = 4, TILE_W = 132, TILE_H = 92, GAP = 8, ROW_GAP = 6, RAISE = 8, LINE_H = 26, TRACK_H = 6, ICON = 44, SMALL_ICON = 20, TAB_ICON = 28, CHIP_GAP = 4, TICK_S = 1, PENDING_S = 6, STALE_ASK_S = 6, SECONDS_PER_BAR = 3600 },
 }

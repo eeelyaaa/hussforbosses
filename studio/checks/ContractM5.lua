@@ -51,7 +51,8 @@ try("A", function()
 	C("A1 every M5 remote is in Net.FAMILIES with a payload, every c2s one with a rate", #bad == 0, table.concat(bad, "; "))
 	local n = 0
 	for _ in pairs(Net.FAMILIES) do n += 1 end
-	C("A2 Net.FAMILY_COUNT = 17 = the families listed", Net.FAMILY_COUNT == 17 and n == 17, n)
+	-- PTR-2 (2026-12-01): + PlaytimeRewards = 18; the M5 17 are all still there (version-relative: >= 17, equal to the count)
+	C("A2 Net.FAMILY_COUNT = the families listed (17 at M5, 18 with PTR-2's PlaytimeRewards)", Net.FAMILY_COUNT == n and n >= 17, n)
 	C("A3 Rewards.Quote is 'both' (c2s ask, s2c quote); Fight.Attack and Zones.Entered are s2c only (nothing c2s for them)",
 		Net.FAMILIES.Rewards.Quote.dir == "both" and Net.FAMILIES.Fight.Attack.dir == "s2c" and Net.FAMILIES.Zones.Entered.dir == "s2c")
 	C("A4 no Analytics family (server only)", Net.FAMILIES.Analytics == nil)
@@ -149,8 +150,9 @@ try("D", function()
 	local nF, nC = 0, 0
 	for _ in pairs(An.FUNNELS) do nF += 1 end
 	for _ in pairs(An.CUSTOM) do nC += 1 end
-	C("D12 Analytics: onboarding 19 (Joined .. Zone3BossPlaced), 7 recurring funnels, 15 custom events (REL-CARRY-2: BossDropped; REL-AN-2: FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue), 2 currencies", #An.ONBOARDING == 19 and An.ONBOARDING[1] == "Joined"
-		and An.ONBOARDING[15] == "TutorialComplete" and An.ONBOARDING[19] == "Zone3BossPlaced" and nF == 7 and nC == 15 and #An.CURRENCIES == 2)
+	-- PTR-2 (2026-12-01): + the Playtime funnel (8) and PlaytimeClaimed (16)
+	C("D12 Analytics: onboarding 19 (Joined .. Zone3BossPlaced), 8 recurring funnels (7 + PTR-2's Playtime), 16 custom events (REL-CARRY-2: BossDropped; REL-AN-2: FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue; PTR-2: PlaytimeClaimed), 2 currencies", #An.ONBOARDING == 19 and An.ONBOARDING[1] == "Joined"
+		and An.ONBOARDING[15] == "TutorialComplete" and An.ONBOARDING[19] == "Zone3BossPlaced" and nF == 8 and An.FUNNELS.Playtime ~= nil and nC == 16 and An.CUSTOM.PlaytimeClaimed ~= nil and #An.CURRENCIES == 2)
 	local badSku = {}
 	for sku, e in pairs(An.ECONOMY) do
 		if (e.flow ~= "Source" and e.flow ~= "Sink") or not table.find({ "IAP", "Shop", "Gameplay", "TimedReward", "Onboarding" }, e.type) or not table.find(An.CURRENCIES, e.currency) then table.insert(badSku, sku) end

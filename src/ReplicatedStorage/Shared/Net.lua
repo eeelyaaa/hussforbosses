@@ -218,6 +218,11 @@ Net.FAMILIES = {
 		Result = s2c("{ uid: string, ok: boolean, reason: string?, level: number?, nextCost: number? }", "M2-11"),
 	},
 	Carry = {
+		-- REL-CARRY-12 (not a remote; noted here so the carry's whole client contract is in one place): every client also sees every
+		-- player's carry as attributes on the Player, written only by Systems/Carry (publish, from Carry.send), drawn for the OTHER
+		-- players by Controllers/CarryOthers: CarryState 'carrying'|'dropped'|nil, CarryCreature string, CarryUid string, CarryLevel
+		-- number, CarryVariant 'titan'?, CarrySpeed number, CarryDropPos Vector3? and CarryGraceEnds number? (dropped only). All nil
+		-- with no carry. No client value is read back by the server.
 		-- s2c to owner. graceEnds = server time the dropped boss is gone (Config.Carry.GRAB_S).
 		-- M2: speed = the server's carry cap.
 		-- M4-F10-1 (comment added by M4-05): a Titan carries `variant?: 'titan'` (a field of the payload); absent on every other boss.
@@ -463,6 +468,76 @@ do
 	local R = Net.FAMILIES.Rewards
 	R.Quote.payload ..= " | M6-D7-1: once Config.Rewards.DAY7.LIVE, cards[7] = { kind: 'special', creatureId: Ids.SPECIAL, cash: number } (no tier; the client shows Names.creatures[creatureId], the SPECIAL chip and Ids.portraitKey(creatureId))"
 	R.Result.payload ..= " | M6-D7-1: a day-7 claim has creatureId = Ids.SPECIAL and uid (the crate entry), plus cash"
+end
+
+-- ================================================================================================================
+-- PTR-2 (requirements/playtime-rewards.md 4.2; scripter-playtime, 2026-12-01): the playtime gifts. Family PlaytimeRewards, behind
+-- Config.Features PLAYTIME_REWARDS. Handled and sent by Systems/PlaytimeRewards; drawn by Ui/Rewards (PLAYTIME tab), Ui/Hud (chip),
+-- Ui/Alerts (the "!"). Appended as its own block so it stays apart from other tasks' edits to the table above.
+-- The client NEVER sends a time, an amount or an activity flag. Flag off: State c2s answers nothing, Claim answers Result 'off'.
+-- Reasons (Result.reason): 'bad' (shape) | 'off' (flag) | 'state' (no profile, tutorial not done, in a fight, a claim already in
+-- progress) | 'stale' (quote key unknown, expired, or of another day: a fresh State follows) | 'notYet' (seconds today < at) |
+-- 'claimed' (already taken today) | 'save' (the write failed: nothing granted, nothing set).
+-- ================================================================================================================
+do
+	local PT = (Config :: any).PlaytimeRewards
+	local claimRate = if PT and typeof(PT.CLAIM_RATE) == "number" then PT.CLAIM_RATE else 2
+	local stateRate = if PT and typeof(PT.STATE_RATE) == "number" then PT.STATE_RATE else 2
+	Net.FAMILIES.PlaytimeRewards = {
+		-- both. c2s {} (rate STATE_RATE): "the tab opened, send me a fresh one"; extra keys ignored; flag off: nothing sent.
+		-- s2c to owner: on join, on an unlock, on a claim, on an active change, on the day change, on a c2s request (debounced
+		-- STATE_DEBOUNCE_S except the request and the claim). Amounts are the server's, from the income NOW
+		-- (Rewards.cashFor(Rewards.incomePerSecond, minutes x CASH_SCALE, min)), and a Claim with this quoteKey before expiresAt
+		-- grants exactly them (shown = granted). held = the tutorial is not done (claimable is then 0). day / nextDayAt / expiresAt /
+		-- nowUnix are unix seconds (os.time). gifts has #Config.PlaytimeRewards.GIFTS entries (8), in order.
+		State = { kind = "event", dir = "both", rate = stateRate, owner = "PTR-2", payload = "c2s {} | s2c { enabled: boolean, day: number, seconds: number, active: boolean, held: boolean, claimable: number, gifts: { { index: number, at: number, kind: 'cash'|'boost'|'both', cash: number?, boost: string?, seconds: number?, state: 'locked'|'ready'|'claimed', big: boolean? } }, quoteKey: string, expiresAt: number, nextDayAt: number, nowUnix: number }" },
+		-- c2s. index = an int 1..#GIFTS (Net.isInt), quoteKey = a string 1..64 (Net.isShortString). Refusals in this order, each
+		-- answered on Result: bad, off, state, stale, notYet, claimed. Grant: ONE Session.mutate (claim "PlaytimeRewards") that
+		-- re-checks the day and the bit on the record copy, sets the bit, adds the cash (earned, Session.ops.addCash(x, cash, false))
+		-- and flushes the seconds; then Boosts.addTimed with no yield in between. A failed write: 'save', nothing granted.
+		Claim = c2s("{ index: number, quoteKey: string }", claimRate, "PTR-2"),
+		-- s2c to owner. The client's only source for the claim moment. action 'claim' (after each Claim) | 'carryOver' (the
+		-- UTC day turned with unlocked, unclaimed gifts: granted at the turn, or at the next join; ok = true; index absent).
+		-- cash = the cash granted (absent when 0); boost / seconds = the boost granted (a carry-over with two boost kinds: the
+		-- longest here, and every one in `boosts`); boosts = { [Config.Boosts.TIMED key] = seconds } and indices = the gifts granted
+		-- (carryOver only; both added by PTR-S-4, the rest is plan 4.2 as written).
+		Result = s2c("{ action: 'claim'|'carryOver', ok: boolean, index: number?, reason: string?, cash: number?, boost: string?, seconds: number?, boosts: { [string]: number }?, indices: { number }? }", "PTR-2"),
+	}
+	Net.FAMILY_COUNT = 18 -- PTR-2: + PlaytimeRewards
+end
+
+-- PTR-2 (requirements/playtime-rewards.md 4.1): Net.onActivity(fn(player, family, name)), SERVER only. fn runs whenever any c2s
+-- remote of the contract (every c2s / both entry; not the Studio-only TestReport) is received from that player with a table
+-- payload (the shape check). Activity is "this player is at the keyboard", for the playtime clock's idle pause; nothing else may
+-- read it. TEAM CALL PTR-S-1: it listens on the remotes itself instead of a line inside Net.onServerEvent (that function was not
+-- edited while other agents work in this file), so a call the rate limiter drops still counts as activity (harmless: the player
+-- is pressing things). Errors in fn never reach the remote's connection.
+local activityFns: { (Player, string, string) -> () } = {}
+local activityHooked = false
+function Net.onActivity(fn: (Player, string, string) -> ())
+	assert(RunService:IsServer(), "Net.onActivity is server only")
+	table.insert(activityFns, fn)
+	if activityHooked then
+		return
+	end
+	activityHooked = true
+	for family, specs in pairs(Net.FAMILIES) do
+		for name, s in pairs(specs) do
+			if (s.dir == "c2s" or s.dir == "both") and s.kind ~= "function" and not s.studioOnly then
+				local ok, r = pcall(Net.get, family, name)
+				if ok and r then
+					r.OnServerEvent:Connect(function(player: Player, payload: any)
+						if typeof(payload) ~= "table" then
+							return
+						end
+						for _, f in ipairs(activityFns) do
+							pcall(f, player, family, name)
+						end
+					end)
+				end
+			end
+		end
+	end
 end
 
 local CLASS = { event = "RemoteEvent", unreliable = "UnreliableRemoteEvent", ["function"] = "RemoteFunction" }

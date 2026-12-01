@@ -244,7 +244,8 @@ if phase == "b" then
 	local st = Rewards.state(p)
 	L.check(ctx, "switch off: 'state', no reward, State group.enabled false", r.reason == "state" and prof().groupRewarded == false and st.group.enabled == false, r.reason)
 	Config.Rewards.GROUP.ENABLED[Config.Env] = en
-	L.check(ctx, "defaults: on in Studio, OFF live until the manager answers", Config.Rewards.GROUP.ENABLED.Studio == true and Config.Rewards.GROUP.ENABLED.Live == false)
+	-- REL-RWD-3 (the manager, 2026-12-01: "yea turn it on"): the group reward is on for Live too.
+	L.check(ctx, "defaults: on in Studio and on Live (REL-RWD-3)", Config.Rewards.GROUP.ENABLED.Studio == true and Config.Rewards.GROUP.ENABLED.Live == true)
 	-- reports
 	T.reportCount[p] = 0
 	if T.reportsSeen then T.reportsSeen[p] = nil end -- M5 G2: the real client already reported cardShown when its screen opened

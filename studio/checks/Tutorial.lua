@@ -250,8 +250,8 @@ local function phaseB()
 		if e.userId == p.UserId and e.step == 5 and t4in then t4out = e.at end
 	end
 	local t4 = (t4in and t4out) and (t4out - t4in) or -1
-	C("b9 T4 held with the goal met until the walk toward gate 1, then done (FirstGoodRelease and ReachedFirstBossPower marked); T4 shown >= 1.5 s",
-		b3 ~= nil and held and done5 and t4 >= Config.Tutorial.POWER_GOAL_MIN_S and Funnel.has(p, "FirstGoodRelease") and Funnel.has(p, "ReachedFirstBossPower"),
+	C("b9 T4 passes at once with the goal already met (TUT-FIX-2: no dwell, no walk needed), then T5 (FirstGoodRelease and ReachedFirstBossPower marked)",
+		b3 ~= nil and done5 and t4 >= Config.Tutorial.POWER_GOAL_MIN_S and Funnel.has(p, "FirstGoodRelease") and Funnel.has(p, "ReachedFirstBossPower"),
 		("power %s held %s T4 %.2f s, done %.2f s after the walk began"):format(s(L.power(ctx)), tostring(held), t4, os.clock() - tWalk))
 	print(("TUT time T4 shown %.2f s"):format(t4))
 	local st5 = lastState()
@@ -516,11 +516,11 @@ local function phaseJ()
 	local res = f and fightResult(f, flog0, 40)
 	workspace:SetAttribute("HFB_AutoRelease", nil)
 	local st = lastState()
-	C("j6 lost with Power 30 >= the Brute's 10 (a missed counter): back to T4 with sub 'counterLost', not 'winLost' (F2)",
-		res ~= nil and res.kind == "loss" and res.reason ~= "time" and waitStep(STEP.powerGoal, 3) ~= nil and (lastState() or {}).sub == "counterLost",
+	C("j6 lost with Power 30 >= the Brute's 10 (a missed counter): T4 passes at once to T5 with sub 'counterLost', not 'winLost' (F2)",
+		res ~= nil and res.kind == "loss" and res.reason ~= "time" and (step() == STEP.goToBoss or waitStep(STEP.goToBoss, 3) ~= nil) and (lastState() or {}).sub == "counterLost", -- TUT-FIX-2: Power 30 already meets the T4 goal, so T4 passes at once and T5 carries the sub
 		("%s step %d sub %s"):format(res and res.kind or "-", step(), tostring(st and st.sub)))
 	C("j7 ... and T5 keeps 'counterLost' until a fight starts", waitStep(STEP.goToBoss, 2 + Config.Tutorial.POWER_GOAL_WALK_CAP_S + 1) ~= nil and (lastState() or {}).sub == "counterLost", tostring((lastState() or {}).sub))
-	C("j8 POWER_GOAL_WALK_CAP_S is 2 (friction #3)", Config.Tutorial.POWER_GOAL_WALK_CAP_S == 2)
+	C("j8 POWER_GOAL_WALK_CAP_S is 0 (TUT-FIX-2: T4 ends the moment the goal is met)", Config.Tutorial.POWER_GOAL_WALK_CAP_S == 0 and Config.Tutorial.POWER_GOAL_MIN_S == 0)
 	cleanup()
 	L.hook(ctx, "Wipe", true)
 	L.waitFor(function() return workspace:GetAttribute("HFB_Wipe") == nil end, 3)

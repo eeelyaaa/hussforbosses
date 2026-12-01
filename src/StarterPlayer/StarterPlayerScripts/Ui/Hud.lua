@@ -42,6 +42,7 @@ local HussButton = require(script.Parent.HussButton)
 local Counters = require(script.Parent.Counters)
 local FightOverlay = require(script.Parent.FightOverlay)
 local Prompts = require(script.Parent.Prompts)
+local Playtime = require(script.Parent.Playtime)
 
 local Hud = {}
 Hud.huss = HussButton
@@ -882,6 +883,9 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	t.setSize = ib.setSize
 	t.press = press -- REL-UI-SMALL-3: an open screen's tile catcher presses the tile through here (the same path as a tap on it)
 	tiles[name] = t
+	if name == "rewards" then
+		task.defer(Hud.playtimeChip) -- PTR-3: the countdown chip hangs on the Rewards slot (hidden until the server's State says the feature is on)
+	end
 	Hud.sizeTiles()
 	for _, fn in ipairs(tileAddedFns) do
 		task.defer(fn, name)
@@ -1189,6 +1193,168 @@ function Hud.badge(name: string, text: string?, fill: Color3?, still: boolean?)
 	end
 end
 
+-- ---------------------------------------------------------------- PTR-3: the playtime countdown chip beside the Rewards slot
+-- (requirements/playtime-rewards.md 6.1) A Kit.Chip hung to the LEFT of the Rewards tile, vertically centred on its face, its right edge CHIP_GAP
+-- from the face: the stopwatch and the time to the next gift (3:12; 1h 5m from an hour); when a gift is ready it is cash green, reads GIFT! and
+-- hops on the shared 3.0 s beat; while the clock is paused the icon and time are greyed and frozen. Everything comes from Ui/Playtime (the
+-- server's State): no State, a State that says off, the tutorial, a fight, all 8 claimed, or another slot in the chip's place (the Sell / DROP
+-- column, a wrapped column) hide it; with the feature off it is never built visible. A tap opens Rewards on the PLAYTIME tab (the touch floor
+-- is the Hit area's, as every Kit button; the chip is not a gamepad stop: L1 reaches Rewards as today).
+local chipGen, chipUnsub = 0, nil
+local PTCFG = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.PLAYTIME
+
+function Hud.playtimeChip()
+	local t = tiles.rewards
+	if not t or not t.holder.Parent then
+		return nil
+	end
+	for _, nm in ipairs({ "PlaytimeChipAnchor", "PlaytimeChipHit" }) do
+		local old = t.holder:FindFirstChild(nm)
+		if old then
+			old:Destroy()
+		end
+	end
+	if chipUnsub then
+		chipUnsub()
+		chipUnsub = nil
+	end
+	chipGen += 1
+	local gen = chipGen
+	local CH = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.CHIP
+	local anchor = Instance.new("Frame")
+	anchor.Name = "PlaytimeChipAnchor"
+	anchor.BackgroundTransparency = 1
+	anchor.Size = UDim2.fromOffset(0, 0)
+	anchor.ZIndex = 6
+	anchor.Visible = false
+	anchor.Parent = t.holder
+	local chip, label = Kit.Chip(anchor, { name = "PlaytimeChip", fill = C.white, text = "", height = CH.H, size = TY.small, textColor = C.ink, anchor = Vector2.new(1, 0.5), position = UDim2.fromOffset(0, 0) })
+	chip.ZIndex = 6
+	label.ZIndex = 8
+	local pad = label:FindFirstChildOfClass("UIPadding")
+	if pad then
+		pad.PaddingLeft = UDim.new(0, 4 + CH.ICON + 2)
+	end
+	local icon = Kit.Icon(chip, "timer", { name = "Icon", size = CH.ICON, position = UDim2.fromOffset(4, (CH.H - CH.ICON) / 2) })
+	icon.ZIndex = 9
+	local hit = Instance.new("TextButton")
+	hit.Name = "PlaytimeChipHit"
+	hit.Text = ""
+	hit.AutoButtonColor = false
+	hit.BackgroundTransparency = 1
+	hit.BorderSizePixel = 0
+	hit.Selectable = false
+	hit.AnchorPoint = Vector2.new(1, 0.5)
+	hit.ZIndex = 10
+	hit.Visible = false
+	hit.Parent = t.holder
+	local ready, shown = false, false
+	local function dimIcon(on: boolean)
+		if icon:IsA("ImageLabel") then
+			icon.ImageTransparency = if on then 0.55 else 0
+		else
+			icon.BackgroundTransparency = if on then 0.55 else 0
+		end
+	end
+	local function overlapsTile(): boolean
+		local a0 = chip.AbsolutePosition
+		local a1 = a0 + chip.AbsoluteSize
+		for _, ot in pairs(tiles) do
+			if ot ~= t and ot.holder.Parent and ot.holder.Visible then
+				local b0 = ot.holder.AbsolutePosition
+				local b1 = b0 + ot.holder.AbsoluteSize
+				if a0.X < b1.X and a1.X > b0.X and a0.Y < b1.Y and a1.Y > b0.Y then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local function layout()
+		if not anchor.Parent then
+			return
+		end
+		local r = t.button.root
+		local px = r.Position.X.Offset - PTCFG.CHIP_GAP
+		local py = r.Position.Y.Offset + r.Size.Y.Offset / 2
+		anchor.Position = UDim2.fromOffset(px, py)
+		local s = math.max(Kit.scale(), 0.01)
+		local w, h = chip.AbsoluteSize.X / s, chip.AbsoluteSize.Y / s
+		local want = Kit.minDesign(U.touchMin)
+		hit.Size = UDim2.fromOffset(math.max(w, want) + 2, math.max(h, want))
+		hit.Position = UDim2.fromOffset(px + 2, py)
+	end
+	local function refresh()
+		if gen ~= chipGen or not anchor.Parent then
+			return
+		end
+		local v = Playtime.view()
+		local words = N.ui.playtime or {}
+		local want = v.enabled and not v.held and not v.allClaimed
+		local isReady = want and v.readyCount > 0
+		if want then
+			label.Text = if isReady then (words.chipReady or "") else Playtime.fmt.countdown(v.nextIn or 0)
+			local fillC = if isReady then C.cashGreen else C.white
+			chip.BackgroundColor3 = fillC
+			local inset = chip:FindFirstChild("Inset")
+			local edge = inset and inset:FindFirstChild("Edge")
+			if edge then
+				edge.Color = Kit.shade(fillC, U.insetShade or 0.82)
+			end
+			label.TextColor3 = if isReady then C.white else C.ink
+			label.TextTransparency = if not isReady and not v.active then 0.45 else 0
+			local ol = label:FindFirstChild("Outline")
+			if isReady and not ol then
+				Kit.outlineLabel(label)
+			elseif ol then
+				ol.Enabled = isReady
+			end
+			dimIcon(not isReady and not v.active)
+		end
+		layout()
+		local visible = want and not Hud.fightShowing() and not overlapsTile()
+		anchor.Visible = visible
+		hit.Visible = visible
+		if visible and isReady and not ready then
+			Kit.badgeAppear(chip)
+		end
+		if visible and isReady then
+			if not Kit.badgeHopping(chip) then
+				Kit.badgeHop(chip)
+			end
+		else
+			Kit.badgeStop(chip)
+		end
+		ready, shown = isReady == true, visible
+	end
+	hit.Activated:Connect(function()
+		if not shown then
+			return
+		end
+		Kit.emitSound("press", hit)
+		Playtime.wantTab = "playtime"
+		Hud.open("rewards")
+	end)
+	chip:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	t.button.root:GetPropertyChangedSignal("Position"):Connect(layout)
+	t.button.root:GetPropertyChangedSignal("Size"):Connect(layout)
+	t.holder:GetPropertyChangedSignal("Visible"):Connect(refresh)
+	chipUnsub = Playtime.onChange(refresh)
+	refresh()
+	task.spawn(function()
+		while gen == chipGen and anchor.Parent do
+			task.wait(PTCFG.TICK_S)
+			if gen ~= chipGen or not anchor.Parent then
+				break
+			end
+			Playtime.poll()
+			refresh()
+		end
+	end)
+	Hud._chip = { anchor = anchor, chip = chip, label = label, icon = icon, hit = hit, refresh = refresh } -- for the checks
+	return chip
+end
+
 function Hud.eventSlot()
 	return eventSlot
 end
@@ -1459,6 +1625,12 @@ function Hud.destroy()
 		end
 	end
 	modalStack, tiles, layer, tilesRow, eventSlot, tilesGrid = {}, {}, nil, nil, nil, nil
+	chipGen += 1 -- PTR-3: the chip's loop and its State subscription end with the HUD
+	if chipUnsub then
+		chipUnsub()
+		chipUnsub = nil
+	end
+	Hud._chip = nil
 	tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
 	saveChip = nil
 	saveGen += 1 -- M6-G1: a connect still in flight for the torn-down build is dropped

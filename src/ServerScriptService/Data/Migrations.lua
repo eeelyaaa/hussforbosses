@@ -230,6 +230,19 @@ Migrations.steps[5] = function(rec: { [string]: any }): { [string]: any }
 	return rec
 end
 
+-- v6 -> v7 (PTR-1, requirements/playtime-rewards.md 4.3; scripter-playtime 2026-12-01). Adds `playtime` at its default (frozen
+-- here as it was at v7: a step is history). Nothing deleted, nothing renamed, no other value touched. day = 0 means "no day yet":
+-- the first tick of Systems/PlaytimeRewards moves it to today with nothing to carry over. Idempotent (a record that already has
+-- `playtime` keeps it). Why a bump and not reconcile: Schema.reconcile drops unknown keys, so a v6 server would delete `playtime`;
+-- with v7 a v6 server answers 'newer' for the record (temp profile, never written). Rollback note for manager-todo: a place rolled
+-- back to v6 code after this ships puts every v7 player on a temp profile until v7 code is back (nothing lost or overwritten).
+Migrations.steps[6] = function(rec: { [string]: any }): { [string]: any }
+	if rec.playtime == nil then
+		rec.playtime = { day = 0, seconds = 0, claimed = 0 }
+	end
+	return rec
+end
+
 -- Runs every step from the record's version up to `target`. Errors (the load then keeps a temp profile and writes
 -- nothing) when a step is missing or the record is newer than `target`.
 function Migrations.run(rec: { [string]: any }, target: number): { [string]: any }

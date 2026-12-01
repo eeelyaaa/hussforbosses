@@ -224,7 +224,8 @@ local function phaseB()
 	local c = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 2)
 	L.check(ctx, "6 Carry.State carrying z1_t1 after the win", c ~= nil and c.creatureId == "z1_t1", c and c.creatureId)
 	task.wait(0.2)
-	L.check(ctx, ("6 carry speed %s (server WalkSpeed)"):format(s(Config.Carry.CARRY)), hum.WalkSpeed == Config.Carry.CARRY, hum.WalkSpeed)
+	local expCarry = if Config.Carry.SLOWDOWN then Config.Carry.CARRY else Config.Carry.WALK -- REL-CARRY-13
+	L.check(ctx, ("6 carry speed %s (server WalkSpeed; REL-CARRY-13 SLOWDOWN=%s)"):format(s(expCarry), tostring(Config.Carry.SLOWDOWN)), hum.WalkSpeed == expCarry, hum.WalkSpeed)
 	local cr = L.waitFor(function() local d = lastReport("carry"); return d and d.st == "carrying" and d.carried and d end, 3)
 	L.check(ctx, "6 the client shows the boss carried", cr ~= nil, cr and cr.st)
 	local track = Hazards.track(1)
@@ -255,7 +256,7 @@ local function phaseB()
 			local toGo = onLine - hrp.Position
 			local flatGo = Vector3.new(toGo.X, 0, toGo.Z)
 			if flatGo.Magnitude > 0.2 then
-				local stepLen = math.min(flatGo.Magnitude, Config.Carry.CARRY * dt)
+				local stepLen = math.min(flatGo.Magnitude, Config.Carry.CARRY * dt) -- (18: under any carry speed, slowdown or not)
 				ctx.char:PivotTo(CFrame.new(hrp.Position + flatGo.Unit * stepLen))
 			end
 			task.wait()

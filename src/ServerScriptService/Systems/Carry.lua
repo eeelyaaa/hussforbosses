@@ -37,6 +37,7 @@
 -- window is over-speed. Either pulls the carrier back to its last good position (TEAM CALL M2-11-4).
 --
 -- c2s: Carry.Grab { uid }; Carry.Drop { sure } (handled by Systems/Base, REL-CARRY-2 / 10). s2c: Carry.State (owner).
+-- Everyone: the Carry* attributes on the Player (REL-CARRY-12, Carry.send -> publish).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -111,8 +112,14 @@ function Carry.isCarrying(player: Player): boolean
 end
 
 -- The walk speed the server holds a carrier to (Fast Carry from the pass cache; never yields).
+-- REL-CARRY-13: with Config.Carry.SLOWDOWN off (the manager, 2026-12-01: "they should maintain their walkspeed") a carrier keeps
+-- exactly the walk speed they have when not carrying; on, the old walk x carryShare. The movement check, the hazard tolerance and the
+-- client's rock all follow this one number.
 function Carry.speed(player: Player): number
-	return Boosts.carrySpeed(player)
+	if Config.Carry.SLOWDOWN == true then
+		return Boosts.carrySpeed(player)
+	end
+	return Boosts.get(player, "walk")
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -217,10 +224,39 @@ function Carry.refreshSpeed(player: Player)
 	end
 end
 
+-- REL-CARRY-12 (the manager's two-device playtest, 2026-12-01: "other players don't see you carrying a boss home... they should be
+-- able to"): Carry.State goes to the owner only, so no other client knew a carry existed. The server now also publishes who carries
+-- (or dropped) what as attributes on the Player (Players replicate to every client always, whatever streaming does, and a late
+-- joiner gets them with the Player): CarryCreature, CarryUid, CarryLevel, CarryVariant, CarrySpeed, CarryDropPos, CarryGraceEnds,
+-- and CarryState ('carrying' | 'dropped', nil otherwise). Only this function writes them. Controllers/CarryOthers draws them for
+-- every player but the local one (whose own view stays Carry.State's). Not a remote: Shared/Net.lua's Carry entry notes it.
+local PUB = { "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds", "CarryState" }
+local function publish(player: Player, state: string, c: CarryT?)
+	local on = c ~= nil and (state == "carrying" or state == "dropped")
+	local cc = c :: CarryT
+	local v = {
+		CarryCreature = on and cc.creatureId or nil,
+		CarryUid = on and cc.uid or nil,
+		CarryLevel = on and cc.level or nil,
+		CarryVariant = on and cc.variant or nil,
+		CarrySpeed = on and Carry.speed(player) or nil,
+		CarryDropPos = if on and state == "dropped" then cc.dropPos else nil,
+		CarryGraceEnds = if on and state == "dropped" then cc.graceEnds else nil,
+		CarryState = on and state or nil,
+	}
+	for _, k in ipairs(PUB) do -- CarryState last (the client re-reads all of them a frame later anyway)
+		if player:GetAttribute(k) ~= v[k] then
+			player:SetAttribute(k, v[k])
+		end
+	end
+end
+Carry.publish = publish
+
 function Carry.send(player: Player, state: string, c: CarryT?)
 	if player.Parent ~= Players then
 		return
 	end
+	publish(player, state, c)
 	Net.get("Carry", "State"):FireClient(player, {
 		state = state,
 		uid = c and c.uid,

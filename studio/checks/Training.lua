@@ -236,8 +236,9 @@ else
 		L.check(ctx, "Run Speed bought 8 times: WalkSpeed 25.5, 27, ... 36 (measured on the Humanoid each time)", okW, table.concat(speeds, ","))
 		-- Carry Speed: walk x share while carrying, measured on the Humanoid
 		grant("z1_t1")
-		local c1 = L.waitFor(function() return near(hum.WalkSpeed, 36 * 0.75) end, 2)
-		L.check(ctx, "carrying at Run 36, Carry level 1: WalkSpeed 27 (75%)", c1 == true, hum.WalkSpeed)
+		local share1 = if Config.Carry.SLOWDOWN then 0.75 else 1 -- REL-CARRY-13: SLOWDOWN off = the carrier keeps the run speed
+		local c1 = L.waitFor(function() return near(hum.WalkSpeed, 36 * share1) end, 2)
+		L.check(ctx, ("carrying at Run 36, Carry level 1: WalkSpeed %s (SLOWDOWN=%s)"):format(tostring(36 * share1), tostring(Config.Carry.SLOWDOWN)), c1 == true, hum.WalkSpeed)
 		clearCarry()
 		task.wait(0.2)
 		for _ = 1, 5 do buy("carry") end

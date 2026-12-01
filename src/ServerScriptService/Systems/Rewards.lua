@@ -322,6 +322,8 @@ function Rewards.state(player: Player): any?
 			boost = R.GROUP.boost,
 			seconds = R.GROUP.seconds,
 			enabled = Rewards.enabled("group"),
+			-- REL-RWD-2: what the "!" badge reads: the card is on, not yet taken, and the tutorial is over (display only; claimGroup decides)
+			claimable = Rewards.enabled("group") and p.groupRewarded ~= true and p.tutorialDone == true,
 		},
 		invite = {
 			total = inv.total,
@@ -332,6 +334,8 @@ function Rewards.state(player: Player): any?
 			seconds = R.INVITE.INVITER_SECONDS,
 			welcome = p.referredBy ~= 0 and p.referralWelcomed ~= true,
 			enabled = Rewards.enabled("invite"),
+			-- REL-RWD-2: a gift waiting, only once the tutorial is over and the card is on (the badge reads this)
+			claimable = Rewards.enabled("invite") and p.referredBy ~= 0 and p.referralWelcomed ~= true and p.tutorialDone == true,
 			-- M6 N6 (the manager: "verify it actually gives cash"): the card says what each side gets and what is on the way
 			friendCash = R.INVITE.INVITEE_CASH, -- the invited friend's gift (at the end of their tutorial)
 			friendBoost = R.INVITE.INVITEE_BOOST,

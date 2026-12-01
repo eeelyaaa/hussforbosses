@@ -14,7 +14,12 @@
 -- SocialService:CanSendGameInviteAsync / PromptGameInvite, each in a pcall. The group claim after a Joined result is the player's, the
 -- server asks IsInGroupAsync only then.
 --   Rewards.start(ctx)  Rewards.open()  Rewards.close()  Rewards.isOpen()
---   Check seams: Rewards.onQuote(q) / onState(s) / onResult(r) (what the remotes call), Rewards._fire(family, name, payload) (replaces the
+-- PTR-3 (requirements/playtime-rewards.md section 6): when the server's PlaytimeRewards.State says the feature is on, a tab bar (DAILY | PLAYTIME)
+-- tops the screen and the PLAYTIME tab shows the 8 gift tiles (locked with a live countdown, ready, claimed); the claim moment is the daily's
+-- (claimMoment, below). With the feature off, or no State, the screen is exactly the daily screen (no tab bar). What it knows of the gifts
+-- comes from Ui/Playtime (the model: State, the derived countdown); the claim sends PlaytimeRewards.Claim { index, quoteKey } and the server's
+-- PlaytimeRewards.Result is the only source of the moment.
+--   Check seams: Rewards.onQuote(q) / onState(s) / onResult(r) (what the remotes call), Rewards.onPlaytimeResult(r), Rewards._fire(family, name, payload) (replaces the
 --   remote), Rewards._svc ({ joinPrompt(groupId) -> status, isMember() -> bool, canInvite() -> bool, invite(message) }), Rewards._now() (server
 --   time), Rewards.snapshot(), Rewards.reset().
 local Players = game:GetService("Players")
@@ -23,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
 local Counters = require(script.Parent.Counters)
+local Playtime = require(script.Parent.Playtime)
 local Toasts = require(script.Parent.Toasts)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
@@ -34,6 +40,7 @@ local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.N
 
 local Rewards = {}
 Rewards.AUTO_START = false
+local PT = Config.UiScreens.PLAYTIME
 
 -- design px layout of the screen (874 x 402 frame); the amounts, texts and timings are the server's, the skin's and Config's.
 local L = {
@@ -60,6 +67,10 @@ local S = {
 	inviteCan = nil, -- true / false / nil (not asked yet)
 	inviteMsg = nil,
 	pendingDaily = false,
+	tab = "daily", -- PTR-3: the tab the screen shows ("daily" | "playtime"); chosen again at each open (Rewards.open)
+	pendingPT = false, -- PTR-3: the index of the playtime gift whose claim is out, false when none
+	retryPT = nil, -- PTR-3: a gift whose claim came back stale: claimed once more with the fresh State's key
+	retriedPT = nil, -- PTR-3: the gift of that one retry (a second stale answer is a toast, never a loop)
 	anim = nil, -- { skip = function, done = boolean } while the claim moment plays
 	dirty = false,
 	reported = {},
@@ -100,6 +111,11 @@ local function fire(family: string, name: string, payload)
 			remote:FireServer(payload)
 		end
 	end)
+end
+
+-- PTR-3: the model's requests (the State ask) go out through this module's seam, so one check seam covers both
+Playtime._fire = function(family: string, name: string, payload)
+	fire(family, name, payload)
 end
 
 local function cashText(n: number?): string
@@ -428,13 +444,22 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 		end
 		local to
 		local parts = Counters.parts()
-		if card.kind == "cash" or card.kind == "boss" or card.kind == "special" then
+		if card.kind == "cash" or card.kind == "boss" or card.kind == "special" or card.kind == "both" then
 			to = parts and parts.cashPlate
 		end
 		local from = Kit.toDesign(layer, tile)
 		from = from + Vector2.new(tile.AbsoluteSize.X / Kit.scale() / 2, tile.AbsoluteSize.Y / Kit.scale() / 2)
 		if to then
 			Kit.fly(layer, { icon = "cash", from = from, to = to, count = 6 })
+		end
+		-- PTR-3 (playtime gifts only: info.flyBoost): the boost icon flies to the boost's chip under its plate (the chip appears with the grant, so
+		-- the plate it hangs under is the target until then): 2x Power under the Power plate, 2x Cash under the cash plate
+		if info.flyBoost and (card.kind == "boost" or card.kind == "both") and parts then
+			local ch = parts.chips and parts.chips[card.boost]
+			local bto = if ch and ch.frame and ch.frame.Parent then ch.frame elseif card.boost == "income2x" then parts.cashPlate else parts.powerPlate
+			if bto then
+				Kit.fly(layer, { icon = if card.boost == "income2x" then "cash2x" else "power2x", from = from, to = bto, count = 3 })
+			end
 		end
 	end
 	local function revealBoss()
@@ -458,6 +483,9 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 	local function done()
 		stampIt()
 		revealBoss()
+		if info.afterStamp then
+			info.afterStamp(res, card) -- PTR-3: the big gift's celebrate card
+		end
 		task.delay(0.1, finishAnim)
 	end
 	if reduced() then
@@ -502,7 +530,7 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 		open.ZIndex = 8
 		Kit.slam(open)
 		Kit.emitSound("chest_open", open)
-		local colours = if card.kind == "cash" then { C.cashGreen, C.white } else { C.plateBlue, C.white }
+		local colours = if card.kind == "cash" or card.kind == "both" then { C.cashGreen, C.white } else { C.plateBlue, C.white }
 		Kit.burst(layer, centre, { count = "big", colors = colours, spread = 90 })
 		task.delay(0.10, function()
 			if not alive() or a.skipped then
@@ -516,7 +544,7 @@ local function claimMoment(res, info, card, fromScreen: Vector2?)
 			Kit.popScale(rise, 1.25, 0.1, 0.1)
 			local amtLab = text(tile, "", TY.big, { name = "RiseAmount", position = UDim2.new(0, -20, 0, -12), sizeU = UDim2.new(1, 40, 0, 28), z = 10 })
 			Kit.outlineLabel(amtLab)
-			if card.kind == "cash" or card.kind == "boss" or card.kind == "special" then
+			if card.kind == "cash" or card.kind == "boss" or card.kind == "special" or card.kind == "both" then
 				local n = res.cash or card.cash or 0
 				Kit.countTo(amtLab, 0, n, { dur = 0.5, tick = true, fmt = function(v: number): string
 					return cashText(v)
@@ -839,17 +867,9 @@ end
 
 -- ---------------------------------------------------------------- the screen
 
-local function build(body, m)
-	S.clock += 1
-	refs = { claimTapped = refs.claimTapped }
-	local W = L.WIDTH - 2 * U.panelPad
+-- the daily tab: the screen as it was before PTR-3 (drawn straight into the body, or into the tab's content frame)
+local function buildDaily(body, m, W: number)
 	local d = dailyView()
-	-- the gift on the header's corner, the title moved clear of it
-	local ci = Kit.cornerIcon(m.panel, "rewards", { size = 72, position = UDim2.fromOffset(-22, -26), deg = -8, zindex = 6 })
-	if m.title then
-		m.title.Position = UDim2.fromOffset(58, 0)
-	end
-	refs.cornerIcon = ci
 	local strip, tiles, band = buildStrip(body, W, d)
 	refs.strip, refs.tiles = strip, tiles
 	-- today bounces; nothing else on the screen moves (priority 80)
@@ -908,6 +928,375 @@ local function build(body, m)
 	return y + cardH + U.lipPx + 6
 end
 
+-- ---------------------------------------------------------------- PTR-3: the PLAYTIME tab (requirements/playtime-rewards.md section 6)
+
+local function PTT(): any
+	return N.ui.playtime
+end
+
+-- the icon of a gift tile: the big gift (the last, kind 'both') is the gift box, a boost its own boost icon, cash the cash icon
+local function giftIcon(g): string
+	if g.big then
+		return "rewards"
+	elseif g.kind == "boost" then
+		return if g.boost == "income2x" then "cash2x" else "power2x"
+	end
+	return "cash"
+end
+
+local function boostLine(boost: string?, seconds: number?, plus: boolean?): string
+	local t = PTT()
+	local k = if boost == "income2x" then (if plus then "plusBoostCash" else "boostCash") else "boostPower"
+	return fill(t[k] or "", { n = Playtime.fmt.minutes(seconds) })
+end
+
+-- the amount line of a tile: the server's quote for today ("+$1.2K", "2x Power 5m"); compact cash when the full number would not fit
+local function giftAmount(g, w: number): string
+	if g.kind == "boost" then
+		local str = boostLine(g.boost, g.seconds)
+		if Kit.measure(str, TY.small, 400).X > w - 18 and N.ui.rewards.boostTile then
+			str = fill(N.ui.rewards.boostTile, { n = Playtime.fmt.minutes(g.seconds) }) -- "2x 10m": the icon says which boost
+		end
+		return str
+	end
+	if typeof(g.cash) ~= "number" then
+		return "..."
+	end
+	local str = fill(PTT().cash, { cash = cashText(g.cash) })
+	if Kit.measure(str, TY.small, 400).X > w - 18 then
+		str = fill(PTT().cash, { cash = compactCash(g.cash) })
+	end
+	return str
+end
+
+-- the top line's two texts: "Played today: 12m" and, on the right, what matters now (the tutorial hold, the day-end countdown, a paused
+-- clock, or the time to the next gift; nothing when every gift is ready or taken)
+local function topLine(v): (string, string)
+	local t = PTT()
+	local left = fill(t.played, { time = Playtime.fmt.played(v.played) })
+	local right
+	if v.held then
+		right = t.held
+	elseif v.allClaimed then
+		right = fill(t.allDone, { time = Playtime.fmt.countdown(v.dayIn or 0) })
+	elseif v.next == nil then
+		right = ""
+	elseif not v.active then
+		right = t.paused
+	else
+		right = fill(t.nextIn, { time = Playtime.fmt.countdown(v.nextIn or 0) })
+	end
+	return left, right
+end
+
+local function claimGift(i: number)
+	if S.pendingPT then
+		return
+	end
+	local v = Playtime.view()
+	if not (v.enabled and v.quoteKey) then
+		return
+	end
+	S.pendingPT = i
+	refs.ptTapped = (refs.ptTapped or 0) + 1
+	fire("PlaytimeRewards", "Claim", { index = i, quoteKey = v.quoteKey })
+	task.delay(PT.PENDING_S, function()
+		if S.pendingPT == i then
+			S.pendingPT = false -- no answer: the tiles answer again
+			S.dirty = false
+			Rewards.refresh()
+		end
+	end)
+end
+
+local function ptPressed(i: number)
+	local v = Playtime.view()
+	local g = v.enabled and v.gifts[i] or nil
+	if not g then
+		return
+	end
+	local info = refs.pt and refs.pt.tiles[i]
+	if g.state == "ready" then
+		claimGift(i)
+	elseif g.state == "locked" then
+		-- never silence: the tile shakes and the toast says when (or that the tutorial comes first)
+		if info and info.tile.Parent then
+			Kit.shake(info.tile, 4, 3)
+			Kit.emitSound("refuse", info.tile)
+		end
+		if v.held then
+			Toasts.show(PTT().held, "info")
+		else
+			Toasts.show(fill(PTT().readyIn, { time = Playtime.fmt.countdown(g.remaining or g.at) }), "info")
+		end
+	end
+end
+
+-- one gift tile (a Kit.Button: the A button, the tap and the hover are the kit's), 132 x 92: the time label, the reward icon, the amount.
+-- Ready: cash green and raised; locked: panel grey, the icon half faded with the padlock, the next one outlined plate blue with the live
+-- countdown; claimed: dimmed, the done tick and the CLAIMED stamp; the big gift (the last) has a gold outline in every state.
+local function giftTile(parent, g, x: number, y: number, isNext: boolean)
+	local ready, locked, claimed = g.state == "ready", g.state == "locked", g.state == "claimed"
+	local fillC = if claimed then Kit.shade(C.panelGrey, 0.9) elseif ready then C.cashGreen else C.panelGrey
+	local b = Kit.Button(parent, { name = "Gift" .. g.index, text = "", fill = fillC, size = UDim2.fromOffset(PT.TILE_W, PT.TILE_H), position = UDim2.fromOffset(x, if ready then y else y + PT.RAISE), sound = if ready then nil else false })
+	b.root.ZIndex = 3
+	local stroke = b.face:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		if g.big then
+			stroke.Color = C.shopGold
+		elseif locked and isNext then
+			stroke.Color = C.plateBlue
+		end
+	end
+	local face = b.face
+	b.face:SetAttribute("Status", g.state)
+	b.face:SetAttribute("Gift", g.index)
+	local labelText, lx = nil, 0
+	if ready then
+		labelText = PTT().claim -- PTR-UI-1: the time is moot once unlocked, so the word CLAIM takes the label's place (the tile stays 92 tall at the text floor)
+	elseif locked and isNext then
+		labelText = Playtime.fmt.countdown(g.remaining or g.at)
+		local ti = Kit.Icon(face, "timer", { name = "TimerIcon", size = PT.SMALL_ICON, position = UDim2.fromOffset(8, 1) })
+		ti.ZIndex = 6
+		lx = PT.SMALL_ICON / 2 + 4
+	else
+		labelText = fill(PTT().at, { m = math.floor(g.at / 60 + 0.5) })
+	end
+	local lab = text(face, labelText, TY.small, { name = "TimeLabel", position = UDim2.fromOffset(lx, 1), sizeU = UDim2.new(1, -lx, 0, 21) })
+	local function dim(o: GuiObject)
+		if o:IsA("ImageLabel") then
+			o.ImageTransparency = 0.5
+		else
+			o.BackgroundTransparency = 0.5
+		end
+	end
+	local icon
+	if claimed then
+		icon = Kit.Icon(face, "done", { name = "Icon", size = PT.ICON, position = UDim2.new(0.5, -PT.ICON / 2, 0, 22) })
+	else
+		icon = Kit.Icon(face, giftIcon(g), { name = "Icon", size = PT.ICON, position = UDim2.new(0.5, -PT.ICON / 2, 0, 22) })
+		if locked then
+			dim(icon)
+		end
+		if g.kind == "both" then
+			-- the big gift's boost (+2x Cash): a small badge-sized icon on the gift's top corner, so the amount line stays one line
+			local bi = Kit.Icon(face, "cash2x", { name = "BoostIcon", size = 24, position = UDim2.new(0.5, 14, 0, 16) })
+			bi.ZIndex = 7
+			if locked then
+				dim(bi)
+			end
+		end
+		if locked then
+			local lk = Kit.Icon(face, "locked", { name = "Locked", size = PT.SMALL_ICON, position = UDim2.new(0.5, -PT.ICON / 2 - 6, 0, 22 + PT.ICON - PT.SMALL_ICON + 2) })
+			lk.ZIndex = 7
+		end
+	end
+	icon.ZIndex = 6
+	local amt
+	if claimed then
+		local tag = stampTag(face, PTT().claimed)
+		tag.AnchorPoint = Vector2.new(0.5, 1)
+		tag.Position = UDim2.new(0.5, 0, 1, -4)
+		tag.ZIndex = 8
+	else
+		local well = Kit.Well(face, { name = "AmountWell", bare = true, size = UDim2.new(1, -6, 0, 22), position = UDim2.new(0, 3, 1, -26) })
+		well.ZIndex = 5
+		amt = bareText(well, giftAmount(g, PT.TILE_W), TY.small, { name = "Amount", sizeU = UDim2.new(1, 0, 1, 0) })
+	end
+	b.onActivated(function()
+		ptPressed(g.index)
+	end)
+	return { tile = face, icon = icon, button = b, root = b.root, gift = g, index = g.index, label = lab, amount = amt }
+end
+
+-- the PLAYTIME tab's content: the top line, the progress track, the 2 x 4 grid. Returns its height and the lowest-numbered ready tile's face
+-- (the gamepad's first stop on this tab).
+local function buildPlaytime(content, W: number, v, tabs)
+	local pt = { tiles = {}, nextIdx = v.next }
+	refs.pt = pt
+	local left, right = topLine(v)
+	local lm, rm = Kit.measure(left, TY.small, 600), Kit.measure(right, TY.small, 600)
+	local lw, rw = math.ceil(lm.X) + 16, math.ceil(rm.X) + 16
+	local lh = math.max(PT.LINE_H, math.ceil(lm.Y) + 2)
+	-- on one line when both fit the body; else the right text drops to a second line (a long one at the 640 x 300 text floor)
+	local stacked = lw + rw + 8 > W
+	local lineBlock = if stacked then lh * 2 else lh
+	local leftLab = bareText(content, left, TY.small, { name = "Played", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(2, 0), sizeU = UDim2.fromOffset(lw, lh) })
+	local rightLab
+	if stacked then
+		rightLab = bareText(content, right, TY.small, { name = "NextGift", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(2, lh), sizeU = UDim2.new(1, -4, 0, lh) })
+	else
+		rightLab = bareText(content, right, TY.small, { name = "NextGift", align = Enum.TextXAlignment.Right, position = UDim2.fromOffset(lw + 8, 0), sizeU = UDim2.new(1, -(lw + 10), 0, lh) })
+	end
+	pt.leftLab, pt.rightLab = leftLab, rightLab
+	-- the progress track: the daily strip's look (done part plate blue, the rest pip empty), filled to played / an hour
+	local trackY = lineBlock + 4
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.BackgroundColor3 = C.pipEmpty
+	track.BorderSizePixel = 0
+	track.Size = UDim2.fromOffset(W, PT.TRACK_H)
+	track.Position = UDim2.fromOffset(0, trackY)
+	track.Parent = content
+	local trackDone = Instance.new("Frame")
+	trackDone.Name = "TrackDone"
+	trackDone.BackgroundColor3 = C.plateBlue
+	trackDone.BorderSizePixel = 0
+	trackDone.Size = UDim2.fromOffset(math.floor(W * math.clamp(v.played / PT.SECONDS_PER_BAR, 0, 1)), PT.TRACK_H)
+	trackDone.Parent = track
+	pt.trackDone = trackDone
+	-- the grid
+	local n = #v.gifts
+	local cols = PT.COLS
+	local gx0 = math.floor((W - (cols * PT.TILE_W + (cols - 1) * PT.GAP)) / 2)
+	local y0 = trackY + PT.TRACK_H + 6
+	local rowStep = PT.RAISE + PT.TILE_H + U.lipPx + PT.ROW_GAP
+	local firstReady = nil
+	for i, g in ipairs(v.gifts) do
+		local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+		local info = giftTile(content, g, gx0 + c * (PT.TILE_W + PT.GAP), y0 + r * rowStep, v.next == i)
+		pt.tiles[i] = info
+		if g.state == "ready" and not firstReady then
+			firstReady = info
+		end
+		if v.next == i then
+			pt.nextLabel = info.label
+		end
+	end
+	-- only the lowest-numbered ready tile hops (priority 80, the daily's numbers); the other ready ones stand still
+	if firstReady then
+		Kit.attention(firstReady.root, 80, { mode = "hop", px = L.HOP_PX, t = L.HOP_T, period = L.HOP_PERIOD })
+		pt.hopping = firstReady.root
+	end
+	-- the gamepad: the tab bar is the first row (D-pad left / right between DAILY and PLAYTIME), down enters the grid, the grid is 2 x 4 with
+	-- no wrap (a missing link is a stop); up from the top row returns to the PLAYTIME tab; B closes (Hud.padBack)
+	for i, info in ipairs(pt.tiles) do
+		local f = info.tile
+		local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+		f.NextSelectionLeft = if c > 0 then pt.tiles[i - 1].tile else nil
+		f.NextSelectionRight = if c < cols - 1 and pt.tiles[i + 1] then pt.tiles[i + 1].tile else nil
+		f.NextSelectionUp = if r > 0 then pt.tiles[i - cols].tile else (tabs and tabs.buttons.playtime.face or nil)
+		f.NextSelectionDown = if pt.tiles[i + cols] then pt.tiles[i + cols].tile else nil
+	end
+	if tabs and pt.tiles[1] then
+		tabs.buttons.playtime.face.NextSelectionDown = pt.tiles[1].tile
+		tabs.buttons.daily.face.NextSelectionDown = pt.tiles[1].tile
+	end
+	-- the live part: the texts, the track and the next tile's countdown tick once a second from the State (no rebuild, so a claim moment is
+	-- never disturbed); a rebuild bumps S.clock and ends this loop
+	local mine = S.clock
+	local function live()
+		local v2 = Playtime.view()
+		if not v2.enabled then
+			return
+		end
+		local l, rr = topLine(v2)
+		leftLab.Text, rightLab.Text = l, rr
+		trackDone.Size = UDim2.fromOffset(math.floor(W * math.clamp(v2.played / PT.SECONDS_PER_BAR, 0, 1)), PT.TRACK_H)
+		if pt.nextLabel and pt.nextLabel.Parent and v2.next == pt.nextIdx and v2.gifts[v2.next] then
+			pt.nextLabel.Text = Playtime.fmt.countdown(v2.gifts[v2.next].remaining)
+		end
+	end
+	pt.live = live
+	task.spawn(function()
+		while S.clock == mine and content.Parent do
+			task.wait(PT.TICK_S)
+			if S.clock ~= mine or not content.Parent then
+				break
+			end
+			Playtime.poll()
+			live()
+		end
+	end)
+	local rows = math.ceil(n / cols)
+	return y0 + rows * rowStep, firstReady and firstReady.tile or nil
+end
+
+-- a small red "!" on a tab (the HUD badge's red): the tab has something to claim
+local function tabBadge(btn)
+	local FB = Config.UiFun.BADGE
+	local b = Kit.Badge(btn.root, { name = "TabBadge", text = N.ui.alerts.badge, px = FB.PX, textSize = FB.TEXT, position = UDim2.new(1, -4, 0, -8), anchor = Vector2.new(1, 0) })
+	b.ZIndex = 8
+	for _, d in ipairs(b:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 9
+		end
+	end
+	b.Rotation = FB.APPEAR_DEG
+	return b
+end
+
+local function dailyHasClaim(): boolean
+	local d = dailyView()
+	local st = S.state or {}
+	return d.claimable or (st.group ~= nil and st.group.claimable == true) or (st.invite ~= nil and st.invite.claimable == true)
+end
+
+-- the screen: with the feature off (or no State) exactly the daily screen; on, a tab bar over the daily or the playtime content
+local function build(body, m)
+	S.clock += 1
+	refs = { claimTapped = refs.claimTapped, ptTapped = refs.ptTapped }
+	local W = L.WIDTH - 2 * U.panelPad
+	-- the gift on the header's corner, the title moved clear of it
+	local ci = Kit.cornerIcon(m.panel, "rewards", { size = 72, position = UDim2.fromOffset(-22, -26), deg = -8, zindex = 6 })
+	if m.title then
+		m.title.Position = UDim2.fromOffset(58, 0)
+	end
+	refs.cornerIcon = ci
+	if not Playtime.enabled() then
+		return buildDaily(body, m, W)
+	end
+	local v = Playtime.view()
+	local t = PTT()
+	local tabs = Kit.TabBar(body, { name = "Tabs", tabs = { { key = "daily", text = t.tabDaily }, { key = "playtime", text = t.tabPlaytime } }, selected = S.tab })
+	refs.tabs = tabs
+	tabs.buttons.daily.face.NextSelectionRight = tabs.buttons.playtime.face -- the gamepad: D-pad left / right between the tabs
+	tabs.buttons.playtime.face.NextSelectionLeft = tabs.buttons.daily.face
+	tabs.onSelect(function(k: string)
+		if k ~= S.tab then
+			S.tab = k
+			if k == "playtime" then
+				Playtime.request()
+			end
+			Rewards.refresh()
+		end
+	end)
+	-- the stopwatch on the PLAYTIME tab, beside its word
+	local pb = tabs.buttons.playtime
+	local tabW = (W - U.gap) / 2
+	local textW = Kit.measure(t.tabPlaytime, TY.name, 400).X
+	pb.label.Position = UDim2.fromOffset(PT.TAB_ICON / 2 + 2, 0)
+	local tix = math.max(6, tabW / 2 + PT.TAB_ICON / 2 + 2 - textW / 2 - PT.TAB_ICON - 4)
+	local ticon = Kit.Icon(pb.face, "timer", { name = "TabIcon", size = PT.TAB_ICON, position = UDim2.fromOffset(tix, (U.tabH - PT.TAB_ICON) / 2) })
+	ticon.ZIndex = 6
+	if dailyHasClaim() then
+		tabBadge(tabs.buttons.daily)
+	end
+	if v.claimable > 0 then
+		tabBadge(pb)
+	end
+	local top = U.tabH + U.lipPx + U.gap
+	local content = Instance.new("Frame")
+	content.Name = if S.tab == "playtime" then "PlaytimeContent" else "DailyContent"
+	content.BackgroundTransparency = 1
+	content.Position = UDim2.fromOffset(0, top)
+	content.Size = UDim2.new(1, 0, 0, 10)
+	content.Parent = body
+	local h, focus
+	if S.tab == "playtime" then
+		h, focus = buildPlaytime(content, W, v, tabs)
+	else
+		h = buildDaily(content, m, W)
+		local cb = refs.claim
+		if cb then
+			tabs.buttons.daily.face.NextSelectionDown = cb.face
+			tabs.buttons.playtime.face.NextSelectionDown = cb.face
+		end
+	end
+	content.Size = UDim2.new(1, 0, 0, h)
+	return top + h, focus
+end
+
 function Rewards.refresh(force: boolean?)
 	if not modal or not modal.isOpen() then
 		return
@@ -932,6 +1321,24 @@ function Rewards.open()
 	end
 	fire("Rewards", "Quote", {}) -- ask for a fresh quote (rate 2 a second)
 	S.pendingDaily = false
+	-- PTR-3: which tab opens: the chip's tap says PLAYTIME; else DAILY when today's daily is claimable, else PLAYTIME when a gift is ready,
+	-- else the tab used last in this session. Feature off: the daily screen as it was.
+	if Playtime.enabled() then
+		if Playtime.wantTab == "playtime" then
+			S.tab = "playtime"
+		else
+			local pv = Playtime.view()
+			if dailyView().claimable then
+				S.tab = "daily"
+			elseif pv.claimable > 0 then
+				S.tab = "playtime"
+			end
+		end
+		Playtime.request() -- a fresh State (rate 2 a second on the server)
+	else
+		S.tab = "daily"
+	end
+	Playtime.wantTab = nil
 	modal.open(build)
 	if S.day7Force == "claim" then
 		task.delay(0.4, function()
@@ -1093,14 +1500,117 @@ function Rewards.onResult(r)
 	end
 end
 
+-- PTR-3: the big gift's card after its stamp (the rarity reveal's celebrate, the group claim's wording): the cash it paid and its boost
+local function bigGiftCard(res, card)
+	Kit.celebrate({
+		ribbon = PTT().bigGift,
+		icon = "rewards",
+		fill = C.white,
+		big = cashText(res.cash or card.cash or 0),
+		bigColor = C.cashGreen,
+		sub = boostLine(card.boost, res.seconds or card.seconds),
+		burst = { colors = { C.cashGreen, C.white } },
+	})
+end
+
+-- PlaytimeRewards.Result: the claim answered (the claim moment's only source) or a day-change carry-over (a plain good toast)
+function Rewards.onPlaytimeResult(r)
+	if typeof(r) ~= "table" or type(r.action) ~= "string" then
+		return
+	end
+	local t = PTT()
+	if not t then
+		return
+	end
+	if r.action == "claim" then
+		local was = S.pendingPT
+		S.pendingPT = false
+		if r.ok then
+			S.retriedPT = nil
+			local idx = if type(r.index) == "number" then r.index else was
+			local info = refs.pt and idx and refs.pt.tiles[idx]
+			if info and info.tile.Parent and Rewards.isOpen() and S.tab == "playtime" then
+				local g = info.gift
+				local card = { kind = g.kind, boost = r.boost or g.boost, cash = r.cash or g.cash, seconds = r.seconds or g.seconds }
+				info.flyBoost = true
+				if g.big then
+					info.afterStamp = bigGiftCard
+				end
+				claimMoment(r, info, card)
+			else
+				Rewards.refresh(true)
+			end
+		else
+			local reasons = { notYet = t.reasonNotYet, claimed = t.reasonClaimed, state = t.reasonState, save = t.reasonSave }
+			local idx = if type(r.index) == "number" then r.index else was
+			if r.reason == "stale" and idx and S.retriedPT ~= idx then
+				-- the quote ran out or the day turned: ask for a fresh State and claim once more with its key (once)
+				S.retryPT = idx
+				Playtime.request()
+			else
+				S.retriedPT = nil
+				Toasts.show(reasons[r.reason or ""] or t.reasonError, "warn")
+			end
+			S.dirty = false
+			Rewards.refresh()
+		end
+	elseif r.action == "carryOver" and r.ok then
+		local text
+		-- every boost kind granted (`boosts`, seconds per kind), else the one in `boost` / `seconds`
+		local lines = {}
+		if typeof(r.boosts) == "table" then
+			for _, k in ipairs({ "power2x", "income2x" }) do
+				if type(r.boosts[k]) == "number" then
+					table.insert(lines, boostLine(k, r.boosts[k]))
+				end
+			end
+		elseif r.boost then
+			table.insert(lines, boostLine(r.boost, r.seconds))
+		end
+		if (r.cash or 0) > 0 then
+			text = fill(t.carryOver, { cash = cashText(r.cash) })
+			if #lines > 0 then
+				text ..= ", " .. table.concat(lines, ", ")
+			end
+		elseif #lines > 0 then
+			text = fill(t.carryOverBoost, { boost = table.concat(lines, ", ") })
+		end
+		if text then
+			Toasts.show(text, "good")
+		end
+	end
+end
+
+-- the model changed (a State arrived): redraw the open screen. While a claim is out the redraw waits for its Result, so the claimed tile is
+-- still there for the moment (the Result handler, or the 6 s safety, redraws); a stale claim is tried once more with the new key.
+local function ptChanged()
+	if S.retryPT then
+		local i = S.retryPT
+		S.retryPT = nil
+		S.retriedPT = i
+		local v = Playtime.view()
+		local g = v.enabled and v.gifts[i] or nil
+		if g and g.state == "ready" then
+			claimGift(i)
+		end
+	end
+	if S.pendingPT then
+		S.dirty = true
+		return
+	end
+	Rewards.refresh()
+end
+
 function Rewards.snapshot()
-	return { quote = S.quote, state = S.state, member = S.member, groupPhase = S.groupPhase, pendingDaily = S.pendingDaily, anim = S.anim ~= nil, refs = refs, claimTapped = refs.claimTapped or 0 }
+	return { quote = S.quote, state = S.state, member = S.member, groupPhase = S.groupPhase, pendingDaily = S.pendingDaily, anim = S.anim ~= nil, refs = refs, claimTapped = refs.claimTapped or 0, tab = S.tab, pendingPT = S.pendingPT, ptTapped = refs.ptTapped or 0 }
 end
 
 -- test seam: clear what the screen has seen
 function Rewards.reset()
 	S.quote, S.state, S.member, S.groupPhase, S.groupMsg, S.inviteCan, S.inviteMsg = nil, nil, nil, nil, nil, nil, nil
 	S.pendingDaily, S.anim, S.dirty, S.reported = false, nil, false, {}
+	S.tab, S.pendingPT, S.retryPT, S.retriedPT = "daily", false, nil, nil -- PTR-3
+	Playtime.reset()
 	refs = {}
 	if modal and modal.isOpen() then
 		modal.close()
@@ -1117,14 +1627,15 @@ function Rewards.start(ctx: any)
 		return
 	end
 	started = true
-	for _, e in ipairs({ { "Quote", Rewards.onQuote }, { "State", Rewards.onState }, { "Result", Rewards.onResult } }) do
+	for _, e in ipairs({ { "Rewards", "Quote", Rewards.onQuote }, { "Rewards", "State", Rewards.onState }, { "Rewards", "Result", Rewards.onResult }, { "PlaytimeRewards", "Result", Rewards.onPlaytimeResult } }) do
 		task.spawn(function()
-			local ok, remote = pcall(Net.get, "Rewards", e[1])
+			local ok, remote = pcall(Net.get, e[1], e[2])
 			if ok and remote then
-				remote.OnClientEvent:Connect(e[2])
+				remote.OnClientEvent:Connect(e[3])
 			end
 		end)
 	end
+	Playtime.onChange(ptChanged) -- PTR-3: PlaytimeRewards.State itself is connected by Ui/Playtime
 	pcall(function()
 		local Ev = Players.LocalPlayer and game:GetService("SocialService")
 		if Ev then

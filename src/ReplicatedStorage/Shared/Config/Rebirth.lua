@@ -41,6 +41,8 @@ Rebirth.KEPT = {
 	-- v6 (M7-R0, roadmap section 4: every new field is kept): what the player owns of specials and events, the offer caps,
 	-- and the silent history (powerBest is the highest Power EVER, so a rebirth's reset of power never lowers it)
 	"specials", "events", "offers", "powerBest", "book", "stats",
+	-- v7 (PTR-1): a rebirth never resets today's playtime clock or the gifts claimed today
+	"playtime",
 }
 
 return Rebirth

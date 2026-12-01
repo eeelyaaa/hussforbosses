@@ -345,3 +345,11 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 ## 2026-12-01 11:30, three small UI fixes verified on screen and saved (orchestrator)
 - Seen on screen: one click on another HUD tile switches screens (Pets -> Rewards -> Shop, desktop); phone Rebirth card (iPhone 17 Pro emulator) fits with the "Reach 10M Power" line pinned and the columns scrolling inside; tablet (iPad Air) tutorial banner clear of the cash counter. Not seen: Rebirth with the button ready, 640x300, the gamepad L1 path.
 - Saved to Roblox 11:29 (not published). Committed and pushed at the manager's request ("push and commit everything from all repos").
+
+## 2026-12-01 14:41, bug fixes + playtime rewards, saved to Roblox (not published), ready for the manager's publish
+- In this build: TUT-FIX-1/1b/2, REL-CARRY-12 (others see a carried or dropped boss), REL-NB-3 (long names on the board), REL-RWD-2 (the "!"), REL-RWD-3 (group reward on for Live), playtime rewards (PTR-*, flag PLAYTIME_REWARDS on for Live), Features.lua (22 other flags off for Live), **save v7**. The carry slowdown is unchanged (REL-CARRY-14).
+- Gate: `team/verification/playtime-rewards.md` (GATE: PASS with unverified items), `team/verification/release-2026-12-01-gate.md` (regression), `team/audits/playtime-rewards-security.md` (PASS), decisions.md "on-screen gate".
+- Known, not blocking: ScreensTutorial 6062/3 (a strip about 6 px high at the bottom edge dimmed at step 6 on desktop sizes); UiFun A6; ScreensUp's 5 order-dependent rows; the playtime chip hides on the iPhone emulator's two-column HUD; controller not seen on screen.
+- After the publish: the manager restarts servers ("Restart Servers for Updates"); never publish older code over v7. Ads are paused by the manager until the publish.
+- Next action: wait for the manager. Evening check in a new chat: `team/handoffs/2026-12-01-evening-check.md`. M7 in its own chat; it must build on save v7 and the existing Features.lua.
+- Studio end state: Workspace attributes HussForBosses only; device view "Current device"; both locks released.

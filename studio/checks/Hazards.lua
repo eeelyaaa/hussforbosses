@@ -215,7 +215,8 @@ elseif ctx.phase == "c" then
 	clearCarry()
 	Carry.begin(p, "z1_t1")
 	task.wait(0.2)
-	L.check(ctx, "carry speed Config.Carry.CARRY (18) without Fast Carry (server WalkSpeed, Carry.speed)", ctx.hum.WalkSpeed == Config.Carry.CARRY and Carry.speed(p) == Config.Carry.CARRY, ctx.hum.WalkSpeed)
+	local expCarry = if Config.Carry.SLOWDOWN then Config.Carry.CARRY else Config.Carry.WALK -- REL-CARRY-13: no slowdown while SLOWDOWN is off
+	L.check(ctx, ("carry speed %s without Fast Carry (server WalkSpeed, Carry.speed; REL-CARRY-13 SLOWDOWN=%s)"):format(tostring(expCarry), tostring(Config.Carry.SLOWDOWN)), ctx.hum.WalkSpeed == expCarry and Carry.speed(p) == expCarry, ctx.hum.WalkSpeed)
 	passesOff({ pass_fast_carry = "on" })
 	task.wait(0.2)
 	local zoom = Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult -- M3-FC-1: pet_zoom = Fast Carry, x1.25 at full run speed
@@ -234,16 +235,19 @@ elseif ctx.phase == "c" then
 	L.tp(ctx, yard)
 	task.wait(0.5)
 	local os0 = Carry.stats.overSpeed
+	-- REL-CARRY-13: the rate follows the carry speed (30 was over 18 x 1.25 + 2; with no slowdown the carrier runs at WALK = 24)
+	local limit = Carry.speed(p) * Config.Carry.WINDOW_MULT + Config.Carry.WINDOW_PAD
+	local rate = limit + 8
 	start = ctx.hrp.Position
 	local t0 = os.clock()
 	local maxDist = 0
 	while os.clock() - t0 < 1.2 do
 		local dt = RunService.Heartbeat:Wait()
-		ctx.char:PivotTo(ctx.hrp.CFrame + Vector3.new(0, 0, 30 * dt))
+		ctx.char:PivotTo(ctx.hrp.CFrame + Vector3.new(0, 0, rate * dt))
 		maxDist = math.max(maxDist, L.flat(ctx.hrp.Position, start))
 	end
 	task.wait(0.1)
-	L.check(ctx, "30 studs/s in small steps: over the 1 s window (CARRY x 1.25 + 2 = 24.5), pulled back", Carry.stats.overSpeed > os0 and maxDist < 30, ("got %s studs at most"):format(s(maxDist)))
+	L.check(ctx, ("%s studs/s in small steps: over the 1 s window (carry speed x 1.25 + 2 = %s), pulled back"):format(s(rate), s(limit)), Carry.stats.overSpeed > os0 and maxDist < limit + 6, ("got %s studs at most"):format(s(maxDist)))
 	-- a real walk at carry speed: never pulled back
 	L.tp(ctx, yard)
 	task.wait(0.5)
