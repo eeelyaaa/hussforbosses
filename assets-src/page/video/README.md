@@ -75,3 +75,7 @@ The manager: "can we try adding a black outline to all the bosses ... maybe we c
 The v5 cut with every clip recorded again (`clips/hq2/`, gitignored) with `BOSS_OUTLINE` on. Exported at 2560 x 1440, 60 fps. The monitor is 1080 pixels tall and
 Studio's viewport gives 744 lines, so the picture is 1322 x 744 scaled 1.94x: a 1440p file, not 1440p detail. The end card is still the 1080p one from v2.
 `captures/outline-off-vs-on.png`: the same boss without and with the outline.
+
+## Roblox's page video limits (read from the upload form by the manager, 2026-12-01)
+3 uploads a month; .mp4 or .mov; at most 100 MB, 60 seconds, 1920 x 1080, at least 640 x 360; 16:9; recommended 15 Mbps. The 2560 x 1440 file was refused
+("Video resolution exceeds maximum limit of 1920x1080"). Upload `promo-v6-1920x1080-60fps.mp4` (`src/build_v6_1080.sh`: the same cut, 13.7 Mbps, 51 MB, 29.0 s).
