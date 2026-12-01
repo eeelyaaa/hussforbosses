@@ -41,10 +41,27 @@ P.CAM_LINE = 2.4 -- own pets closer than this to the camera-to-avatar line fade 
 P.CAM_LINE_FADE = 0.75
 P.FADE_RATE = 10
 
--- Plot pets stand in a row beside the bag (the plot's Bag model's bounding box): gap from its side, then between pets.
-P.PLOT_SIDE_GAP = 3.5
-P.PLOT_STEP = 3.8
+-- Plot pets (owned, not following) sit ON TOP of the owner's own plot fence (the manager, 2026-12-01: "just have the pets sitting on the fence
+-- itself"; facing: "face people walking past (towards the pathways I guess so facing out)"). The seats are worked out at runtime from the real parts of
+-- the plot's Fence folder (studio/BuildPlots.lua: posts 2 x 2 x 4, two 1 x 1 rails between them, the top rail's top at 3.5). Sections = the free runs of the
+-- TOP rail between posts, front fence first, nearest the bag first; pets fill a section in the owner's order and are spread evenly along it (equal gaps at both ends).
 P.PLOT_MAX = 4
+P.PLOT_FACE = "out" -- "out": away from the plot's centre, toward the path outside that fence section; "in": into the yard
+P.PLOT_SEAT_GAP = 0.5 -- the least clear gap between two pets on one section, and between a pet and either end of its section
+P.PLOT_MIN_SECTION = 2.5 -- a free run of rail shorter than this takes no pet
+P.PLOT_END_CLEAR = 0.75 -- a rail end that does not meet a post is pulled in this far
+P.PLOT_OBSTACLE_MARGIN = 0.75 -- clear space along the rail either side of the name board, its posts and the entrance
+P.PLOT_OBSTACLE_CROSS = 2.5 -- a plot piece counts as in a rail's way when it lies within this of the rail line (a pet is up to 4 deep)
+P.PLOT_FRONT_TOL = 3 -- a rail on the same line as the Entrance (within this) is the front fence: its sections are used first, side and back fences only when it is full
+P.PLOT_RAIL_TOL = 0.05 -- rails whose tops are within this of the highest rail top are the top rail
+P.PLOT_HOVER_FLOAT = 0.25 -- hover pets (Penny Pig, Rocket Duck, Zen Panda) float this far above the rail; hop pets sit on it
+-- Part names in the plot built by studio/BuildPlots.lua (structure, so not in the skin)
+P.PLOT_FENCE_RAIL = "Rail"
+P.PLOT_FENCE_POSTS = { Post = true, Corner = true }
+P.PLOT_OBSTACLES = { NameBoard = true, NameBoardPostA = true, NameBoardPostB = true, Entrance = true } -- children of the plot model, not of Fence
+-- The old row beside the bag, kept only as the fallback: no Fence part streamed in (warns once), or no room on the fence
+P.PLOT_FALLBACK_SIDE_GAP = 3.5
+P.PLOT_FALLBACK_STEP = 3.8
 
 -- Per pet (structure, so not in the skin). mode: hop or hover. hopH: hop height (studs). leanMove: lean into the direction of travel
 -- while moving; leanAlways: lean all the time (the duck). leanDeg: forward lean. tell: the idle part (Controllers/Pets TELLS).

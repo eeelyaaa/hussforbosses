@@ -89,6 +89,7 @@ stored as `TestHooks.reports[name] = { userId, json, at }` (json at most 1 KB) a
 | `HFB_PlayStopValue` | `studio/checks/PlayStop.lua` | a fresh random Power the PlayStop play copy sets and the next edit-mode run reads back (M2-09; the script clears it) |
 | `HFB_M207Phase` | `studio/checks/ClientPunch.client.lua` | `bag` / `fight`: which half of the M2-07 client probe runs (the runner clears it) |
 | `HFB_CA_Step`, `HFB_CA_Arg` | `studio/checks/ClientA.client.lua` | `<step>:<n>` and its argument: the M2-12 client probe's step switch (the driver clears them) |
+| `HFB_PetFencePlots` | `StarterPlayerScripts.HFB_PetFenceProbe` (installed by `studio/checks/PetFence.lua`, removed with `HFB_PetFenceRemove = true`) | optional `7` or `1,7`: which plots (1 left, 3 back, 7 right) the parked-pets-on-the-fence probe runs (a full run takes about 45 s; the MCP returns nothing past about 60 s, so run a plot at a time if slow) |
 | `HFB_CheckProbe` | `StarterPlayerScripts.HFB_CheckProbe` (installed by CheckAll from `studio/checks/CheckProbe.lua`, removed by `cleanup`) | `fuzz` / `rate` / `moves` / `buy:<track>:<expect>` (one valid Upgrades.Buy, `checks/E2E.lua`) / `carry:<n>:<secs>:<walk>[:<drop>]` (what the client draws, REL-CARRY-7) / `walkto:<n>:<x>,<z>:<secs>` (the client's humanoid walks there, MoveTo, no PivotTo: REL-CARRY-10 / REL-HAZ-1, RelCarry d1, s5, s6): the client probe of Refusals phase b, NoDelay, E2E and RelCarry (the checks clear it) |
 
 ## Reports kept on the server (Studio)
@@ -108,7 +109,7 @@ Seams in `Ui/Pets` (no workspace attribute): `Pets._setBuyFn(fn)` (replaces the 
 ## M3-F9-5 Pet follow visuals (`Controllers/Pets`)
 | Hook | Attribute | Kind | Type | What it does | Honoured by |
 |---|---|---|---|---|---|
-| PetForce | `HFB_PetForce` | client | string | Comma list of pet ids (e.g. `pet_zoom`, or all seven): the LOCAL player shows exactly these (first 3 follow, the rest stand beside the plot bag) whatever the server says. Pure visuals. Clear it to return to the server's list | `Controllers/Pets` |
+| PetForce | `HFB_PetForce` | client | string | Comma list of pet ids (e.g. `pet_zoom`, or all seven): the LOCAL player shows exactly these (first 3 follow, the rest sit on top of the owner's plot fence, facing out; the row beside the bag only if no fence part is streamed in) whatever the server says. Pure visuals. Clear it to return to the server's list | `Controllers/Pets` |
 Seams in `Controllers/Pets` (no workspace attribute): `Pets.seam.setRows / registerRoot / unregisterRoot / setPhone / pick / step / records / stats / clear / removeOwner` (used by `studio/checks/PetsClient.client.lua`).
 
 ## M3 Feel layer (`Controllers/Feel`, animator-vfx; `requirements/m3-feel.md`)

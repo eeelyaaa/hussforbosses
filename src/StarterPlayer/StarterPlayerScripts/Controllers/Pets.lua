@@ -8,8 +8,10 @@
 --     right, level with the owner, 3 out on the right; none on the camera-to-avatar line; drawn at PetsLook.FOLLOW_SCALE), smoothed, facing the owner's heading, teleporting with the owner. Hover pets float
 --     (a Sine bob, a lean into the direction of travel); hop pets hop while the owner moves. The tell part idles (TELLS) within
 --     Config.PetsLook.TELL_DIST of the camera only.
---   * Plot pets: owned and not shown stand still in a row beside the owner's plot bag (found by the plot's OwnerUserId attribute).
---     No plot or no Bag streamed in: skipped (TODO M3-13: a named plot anchor, if the plot gets one).
+--   * Plot pets: owned and not shown sit still ON TOP of the owner's own plot fence (the manager, 2026-12-01), on the top rail between two posts,
+--     facing OUT toward the path. Seats come from the real parts of plot.Fence at runtime (fenceSections / layoutPlots; recomputed when parts stream
+--     in), nearest the bag first, in the owner's order. No Fence part streamed in: the old row beside the Bag (warns once). The plot is found by
+--     its OwnerUserId attribute. No plot or no Bag streamed in: skipped (TODO M3-13: a named plot anchor, if the plot gets one).
 --   * Limits: own first, then by distance to the camera; Config.PetsLook budgets (phones: fewer); the far ones go first.
 --   * Out of the way: a pet near the camera, or on the camera-to-avatar line (own), fades with LocalTransparencyModifier.
 --   Test seam (Studio checks): Pets.seam. Test hook: PetForce (client; a comma list of pet ids shown on the local player).
@@ -37,6 +39,7 @@ local rows = {} -- userId -> { shown = { id }, owned = { id } }   (the server's 
 local active = {} -- key -> rec
 local seamRoots = {} -- userId -> BasePart (checks: fake owners)
 local plotCache = {} -- userId -> Model
+local fenceCache = {} -- Fence folder -> { n = child count, secs = sections } (recomputed when parts stream in)
 local templates = {} -- pet id -> template Model
 local warned = {}
 local fxFolder = nil
@@ -125,6 +128,118 @@ local function plotStand(userId: number): (CFrame?, Vector3?)
 	return cf, size
 end
 
+-- The fence seats of a plot: the free runs of its TOP rail between posts (and clear of the name board, its posts and the entrance).
+-- Returns { { axis = "X"|"Z" (the rail runs along), lo, hi (along coordinates), cross (rail line), top (rail top Y), dir (outward unit), mid } }, nil
+-- when no rail of the plot's Fence is streamed in. Only this plot's own Fence folder is read.
+local function fenceSections(plot: Model): { any }?
+	local fence = plot:FindFirstChild("Fence")
+	if not fence then
+		return nil
+	end
+	local kids = fence:GetChildren()
+	local cached = fenceCache[fence]
+	if cached and cached.n == #kids then
+		return cached.secs
+	end
+	local rails, posts = {}, {}
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, d in ipairs(kids) do
+		if d:IsA("BasePart") then
+			local isRail = d.Name == L.PLOT_FENCE_RAIL
+			if isRail or L.PLOT_FENCE_POSTS[d.Name] then
+				table.insert(if isRail then rails else posts, d)
+				local p, sz = d.Position, d.Size
+				minX, maxX = math.min(minX, p.X - sz.X / 2), math.max(maxX, p.X + sz.X / 2)
+				minZ, maxZ = math.min(minZ, p.Z - sz.Z / 2), math.max(maxZ, p.Z + sz.Z / 2)
+			end
+		end
+	end
+	if #rails == 0 then
+		fenceCache[fence] = { n = #kids, secs = nil }
+		return nil
+	end
+	local centre = Vector3.new((minX + maxX) / 2, 0, (minZ + maxZ) / 2)
+	local topY = -math.huge
+	for _, r in ipairs(rails) do
+		topY = math.max(topY, r.Position.Y + r.Size.Y / 2)
+	end
+	local obstacles = {}
+	for _, d in ipairs(plot:GetChildren()) do
+		if d:IsA("BasePart") and L.PLOT_OBSTACLES[d.Name] then
+			table.insert(obstacles, d)
+		end
+	end
+	local entrance = plot:FindFirstChild("Entrance") -- the plot's front: the fence line the entrance gap is in
+	local secs = {}
+	for _, r in ipairs(rails) do
+		local rp, rs = r.Position, r.Size
+		if rp.Y + rs.Y / 2 >= topY - L.PLOT_RAIL_TOL then
+			local alongX = rs.X >= rs.Z
+			local ac, hl = if alongX then rp.X else rp.Z, (if alongX then rs.X else rs.Z) / 2
+			local cc, ch = if alongX then rp.Z else rp.X, (if alongX then rs.Z else rs.X) / 2
+			local runs = { { lo = ac - hl, hi = ac + hl, loOpen = true, hiOpen = true } }
+			local function cut(b0: number, b1: number)
+				local out = {}
+				for _, run in ipairs(runs) do
+					if b1 <= run.lo or b0 >= run.hi then
+						table.insert(out, run)
+					else
+						if b0 > run.lo then
+							table.insert(out, { lo = run.lo, hi = b0, loOpen = run.loOpen, hiOpen = false })
+						end
+						if b1 < run.hi then
+							table.insert(out, { lo = b1, hi = run.hi, loOpen = false, hiOpen = run.hiOpen })
+						end
+					end
+				end
+				runs = out
+			end
+			local function blocker(d: BasePart, crossReach: number, margin: number)
+				local p, sz = d.Position, d.Size
+				local dc, dch = if alongX then p.Z else p.X, (if alongX then sz.Z else sz.X) / 2
+				local da, dah = if alongX then p.X else p.Z, (if alongX then sz.X else sz.Z) / 2
+				if math.abs(dc - cc) < ch + dch + crossReach then
+					cut(da - dah - margin, da + dah + margin)
+				end
+			end
+			for _, po in ipairs(posts) do
+				blocker(po, 0, 0)
+			end
+			for _, ob in ipairs(obstacles) do
+				blocker(ob, L.PLOT_OBSTACLE_CROSS, L.PLOT_OBSTACLE_MARGIN)
+			end
+			local dir
+			if alongX then
+				dir = Vector3.new(0, 0, if cc >= centre.Z then 1 else -1)
+			else
+				dir = Vector3.new(if cc >= centre.X then 1 else -1, 0, 0)
+			end
+			local front = false
+			if entrance and entrance:IsA("BasePart") then
+				local ep, es = entrance.Position, entrance.Size
+				local eAlongX = es.X >= es.Z
+				front = eAlongX == alongX and math.abs((if alongX then ep.Z else ep.X) - cc) <= L.PLOT_FRONT_TOL
+			end
+			for _, run in ipairs(runs) do
+				local lo = run.lo + (if run.loOpen then L.PLOT_END_CLEAR else 0)
+				local hi = run.hi - (if run.hiOpen then L.PLOT_END_CLEAR else 0)
+				if hi - lo >= L.PLOT_MIN_SECTION then
+					local mid = (lo + hi) / 2
+					table.insert(secs, {
+						axis = if alongX then "X" else "Z", lo = lo, hi = hi, front = front, cross = cc, top = rp.Y + rs.Y / 2, dir = dir,
+						mid = if alongX then Vector3.new(mid, rp.Y, cc) else Vector3.new(cc, rp.Y, mid),
+					})
+				end
+			end
+		end
+	end
+	if #secs == 0 then
+		secs = nil
+	end
+	fenceCache[fence] = { n = #kids, secs = secs }
+	return secs
+end
+
 -- ------------------------------------------------------------------------------------------------ templates and records
 local function templateFor(id: string): Model?
 	local t = templates[id]
@@ -187,7 +302,13 @@ local function newRec(key: string, id: string, kind: string, owner: number, slot
 		end
 	end
 	local look = L.PETS[id] or { mode = "hop", tell = "none" }
+	local dims = nil
+	if kind == "plot" then -- the model's own box at rest (plot pets are drawn at the template's size): width, height, and where the box sits against the pivot
+		local bcf, bsize = m:GetBoundingBox()
+		dims = { w = bsize.X, h = bsize.Y, d = bsize.Z, rel = m:GetPivot():PointToObjectSpace(bcf.Position) }
+	end
 	local rec = {
+		dims = dims, seat = nil,
 		key = key, id = id, kind = kind, owner = owner, slot = slot, model = m, body = body, parts = parts, joints = jointsOf(m, body),
 		look = look, hidden = true, fade = 0, fadeTo = 0, yaw = nil, pos = nil, y = nil, hopPhase = 0, lean = 0, moving = false,
 		t0 = math.random() * 10, tell = false, nextJab = 0, nextDoor = 0, doorAt = -100, jabAt = nil,
@@ -208,6 +329,91 @@ local function destroyRec(rec)
 	end
 	active[rec.key] = nil
 	stats.removed += 1
+end
+
+-- Seats for one owner's plot pets (rec.slot order = the owner's order): front-fence sections first, nearest the bag first; a pet goes on the first section
+-- with room for its width at PLOT_SEAT_GAP (first fit), and the pets of one section are spread evenly. A pet that fits nowhere gets no seat (the fallback row).
+local function layoutPlots()
+	local byOwner = {}
+	for _, rec in pairs(active) do
+		if rec.kind == "plot" and rec.stand and rec.dims then
+			local t = byOwner[rec.owner]
+			if not t then
+				t = {}
+				byOwner[rec.owner] = t
+			end
+			table.insert(t, rec)
+		end
+	end
+	for uid, list in pairs(byOwner) do
+		table.sort(list, function(a, b)
+			return a.slot < b.slot
+		end)
+		local plot = plotOf(uid)
+		local secs = plot and fenceSections(plot)
+		if plot and not secs then
+			warnOnce("nofence" .. plot.Name, "plot " .. plot.Name .. " has no Fence rail streamed in: its pets stand in the row beside the bag until it does")
+		end
+		for _, rec in ipairs(list) do
+			rec.seat = nil
+		end
+		if secs then
+			local anchor = list[1].stand.cf.Position
+			local order = table.clone(secs)
+			table.sort(order, function(a, b)
+				if a.front ~= b.front then
+					return a.front -- the front fence (the path side, the entrance's line) first; side and back fences only when it is full
+				end
+				local da, db = (a.mid - anchor).Magnitude, (b.mid - anchor).Magnitude
+				if da ~= db then
+					return da < db
+				end
+				return a.lo < b.lo
+			end)
+			local secRank = {}
+			for i, sec in ipairs(order) do
+				secRank[sec] = i
+			end
+			local groups = {}
+			local load = {} -- section -> { sumW, count }
+			for _, rec in ipairs(list) do -- first fit, in the owner's order: the nearest section with room for this pet's width
+				local w = rec.dims.w
+				for _, sec in ipairs(order) do
+					local ld = load[sec]
+					if not ld then
+						ld = { sumW = 0, count = 0 }
+						load[sec] = ld
+					end
+					if ld.sumW + w + (ld.count + 2) * L.PLOT_SEAT_GAP <= sec.hi - sec.lo then
+						ld.sumW += w
+						ld.count += 1
+						groups[sec] = groups[sec] or {}
+						table.insert(groups[sec], rec)
+						break
+					end
+				end
+			end
+			for sec, pets in pairs(groups) do
+				local total = 0
+				for _, rec in ipairs(pets) do
+					total += rec.dims.w
+				end
+				local gap = (sec.hi - sec.lo - total) / (#pets + 1)
+				local cursor = sec.lo + gap
+				local dir = if L.PLOT_FACE == "in" then -sec.dir else sec.dir
+				for _, rec in ipairs(pets) do
+					local c = cursor + rec.dims.w / 2
+					cursor += rec.dims.w + gap
+					rec.seat = {
+						pos = if sec.axis == "X" then Vector3.new(c, sec.top, sec.cross) else Vector3.new(sec.cross, sec.top, c),
+						dir = dir,
+						out = sec.dir,
+						sec = secRank[sec], -- 1 = the section nearest the bag (checks read it)
+					}
+				end
+			end
+		end
+	end
 end
 
 -- ------------------------------------------------------------------------------------------------ choosing who exists
@@ -347,6 +553,7 @@ local function pick()
 		end
 	end
 	stats.follow, stats.plot = nF, nP
+	layoutPlots()
 end
 
 -- ------------------------------------------------------------------------------------------------ per-frame motion
@@ -601,12 +808,22 @@ local function placePlot(rec, dt: number, cam: Vector3)
 	if not rec.placed then
 		rec.placed = true
 		local cf, size = st.cf, st.size
-		local right = cf.RightVector
-		local pos = cf.Position + right * (size.X / 2 + L.PLOT_SIDE_GAP + (rec.slot - 1) * L.PLOT_STEP)
-		pos = Vector3.new(pos.X, cf.Position.Y - size.Y / 2, pos.Z)
-		local look = cf.LookVector
-		rec.model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0))
-		rec.pos = pos
+		local seat = rec.seat
+		if seat and rec.dims then
+			-- on the rail: the model's box bottom-centre on the seat, hover pets a small float above it, front (-Z) along seat.dir
+			local d = rec.dims
+			local float = if rec.look.mode == "hover" then L.PLOT_HOVER_FLOAT else 0
+			local yaw = CFrame.Angles(0, math.atan2(-seat.dir.X, -seat.dir.Z), 0)
+			rec.model:PivotTo(CFrame.new(seat.pos + Vector3.new(0, float, 0)) * yaw * CFrame.new(-d.rel.X, -(d.rel.Y - d.h / 2), -d.rel.Z))
+			rec.pos = seat.pos
+		else
+			local right = cf.RightVector
+			local pos = cf.Position + right * (size.X / 2 + L.PLOT_FALLBACK_SIDE_GAP + (rec.slot - 1) * L.PLOT_FALLBACK_STEP)
+			pos = Vector3.new(pos.X, cf.Position.Y - size.Y / 2, pos.Z)
+			local look = cf.LookVector
+			rec.model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0))
+			rec.pos = pos
+		end
 		if not rec.model.Parent then
 			rec.model.Parent = folder()
 		end
@@ -747,6 +964,7 @@ Pets.seam = {
 		seamRoots = {}
 		phoneForced = nil
 		plotCache = {}
+		fenceCache = {}
 	end,
 	removeOwner = clearOwner,
 	manual = function(v)
