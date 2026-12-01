@@ -37,3 +37,17 @@ What is in the recording: 0-30 s Bag Brute fight, carry home, place, boss panel;
 Known mismatch: the manager's avatar is in the first 15 s, the default boy in the shark fight. The shark clips are upscaled from 984 x 554.
 Next (the manager's ask): cinematic camera moves through the whole map, ten bosses shown fast, the bag from a better angle with the power effects on screen:
 a `flythrough`, `bosses` and `bagpower` mode is being added to the photo helper; then re-record and cut v3.
+
+## Cut v3 (2026-11-30 20:11): `promo-v3-1920x1080.mp4`, 31.2 s, built by `src/build_v3.sh`
+The manager's ask after v1: a cinematic camera through the whole map, ten bosses shown fast, the bag from a better angle with the power effects on screen, the shark fight as it was.
+New captures (photo helper's cinematic shots, the default boy, cursor parked off the viewport): `clips/fly_v1.mp4` (down the lane through all six zones), `fly_v2.mp4` (high sweep),
+`fly_v3.mp4` (hub orbit, not used), `boss_v1.mp4` / `boss_v3.mp4` (ten bosses, 0.93 s each, two sides), `bagpower_v2.mp4` (bag side view, HUD on, distance and height nudged by hand).
+| Video time | Clip | Music |
+|---|---|---|
+| 0.00 - 4.16 | high sweep from the hub (fly_v2, 1.5x) | first hit |
+| 4.16 - 11.54 | down the lane through zones 1 to 6 to the Big Bag (fly_v1, 1.37x) | second and third hits |
+| 11.54 - 15.47 | the bag: Power 612 -> 637, hold bar, PERFECT (the Studio-only NOT SAVING label removed with delogo) | fourth hit, the build |
+| 15.47 - 20.14 | ten bosses, one per beat (14 frames each, alternating sides) | the drop |
+| 20.14 - 31.20 | the Titan Bit Shark fight, the win and the end card, as v2 from 15.47 | fade out over the last 2.5 s |
+Known: the bagpower shot's scripted framing was too wide on screen (the whole bag stand must fit), so the avatar is small; the shark clips are upscaled and carry a small cursor.
+The whole video is the default boy now; nothing from the manager's recording is in v3.
