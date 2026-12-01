@@ -319,3 +319,11 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - Video v3 built (`assets-src/page/video/promo-v3-1920x1080.mp4`).
 - Photo helper removed from the place (`RemovePhotoMode.lua`, 0 instances left). Workspace attributes `HussForBosses` only. **Saved to Roblox at 20:22** (not published). Both locks released.
 - Next action: the publish walkthrough with the manager (`team/manager-todo.md`, `team/requirements/release-page-text.md`, `ad-campaign-1.md`).
+
+## 2026-11-30 23:10, release build prepared again after the manager's playthrough answers (orchestrator)
+- In: REL-FIGHT-1 (damage x (1/r)^2.5 above the boss's Power; 30 vs 250 loses on the clock; tutorial exempt), REL-CARRY-10/11 (DROP = the hazard drop, 8 s on the ground, one tap confirm, Titans hold), REL-HAZ-1 (hit cooldown 2 s), fight camera DIST_MULT 1.12 and AZ_DEG 20 (orchestrator looked on screen at 10 and 25 and kept 20; the agent's framing rows were measured at 10, not rerun at 20), flythrough V1/V2 lower with tilt.
+- Checks (agents, in play): fight 185/0, carry and hazards all 0 fail, playthrough zone2 a 8/0, b 7/0, drop 13/0. Not rerun after the last sync: the full regression gate, ReleasePlaytest, FightClock, E2EG5, Fairness. On screen by the orchestrator: the fight camera only. UNVERIFIED by eye: DROP on the ground, the lost zone-2 fight, standing in a hazard.
+- Video v4 (`assets-src/page/video/promo-v4-1920x1080-60fps.mp4`). Publish walkthrough page: `team/publish-walkthrough.html` (artifact).
+- Photo helper and FightLook removed, 0 leftovers, Workspace attributes `HussForBosses` only, CheckSkin 13/0. **Saved to Roblox 23:07** (not published). Locks released.
+- ro-team repo (uncommitted): the map-mockup-before-building rule (manager, 2026-11-30) across /pitch, /build, /new-project, playbooks, templates, CLAUDE.md.
+- Next action: the manager publishes with the walkthrough; then the two-device check and analytics; M7 after release (`/build huss-for-bosses until M7`).

@@ -51,3 +51,10 @@ New captures (photo helper's cinematic shots, the default boy, cursor parked off
 | 20.14 - 31.20 | the Titan Bit Shark fight, the win and the end card, as v2 from 15.47 | fade out over the last 2.5 s |
 Known: the bagpower shot's scripted framing was too wide on screen (the whole bag stand must fit), so the avatar is small; the shark clips are upscaled and carry a small cursor.
 The whole video is the default boy now; nothing from the manager's recording is in v3.
+
+## Cut v4 (2026-11-30 22:11): `promo-v4-1920x1080-60fps.mp4`, 29.9 s, built by `src/build_v4.sh`
+The manager after v3: "the map flythrough it should be a little lower closer to the road. add camera tilt too." and "the video was low quality. if you can make it higher somehow."
+Every clip re-recorded with Studio maximised: `clips/hq/` (gitignored), 2016 x 744 at 60 fps, cropped to 1322 x 744 and scaled 1.45x to 1080p (v3 was 984 x 554 at 30 fps, scaled 1.95x).
+Same cut plan as v3 with the new flythrough (V1 at Y 5 to 7 with pitch and banking, V2 from Y 55 down to 22), the shark fight recorded again from two angles
+(one cut fewer, end card 2.3 s, so the whole video is under 30 s). The bag shot is cut to the avatar, bag and HUSS button; the Power and cash counters are laid back in at the top left.
+The photo helper's framing box (`studio/photo/Rigs.lua` SAFE) is now x 0 to 0.90, y 0.02 to 1 for a maximised Studio.

@@ -41,7 +41,7 @@ FightCamera.CAMERA = {
 	DIST_MULT = 1.12,
 	-- AZ_DEG turns the camera from SIDE_DEG toward the line behind the player (0 = straight behind the avatar, seeing the boss's
 	-- front). The side actually used is max(SIDE_DEG - AZ_DEG, 0); the avatar-overlap turn (AVOID_OVERLAP) still adds its steps on top. OLD 0.
-	AZ_DEG = 10,
+	AZ_DEG = 20, -- orchestrator on screen 2026-11-30: at 10 the boss was still seen side-on; 25 showed its face; 20 kept ("a tad")
 	-- Test hooks (Studio only, client, read live): HFB_FightCamDist multiplies DIST_MULT; HFB_FightCamAz is added to AZ_DEG.
 	-- Both unset = the numbers above. Old look = DIST_MULT 1, AZ_DEG 0.
 }

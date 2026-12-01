@@ -8,7 +8,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- the centre of the safe 16:9 box (a lens offset, not a roll), and the camera distance is fitted so every required point lies inside the box.
 local PhotoMode = {}
 
-PhotoMode.SAFE = { x0 = 0, x1 = 0.72, y0 = 0.12, y1 = 1 }
+PhotoMode.SAFE = { x0 = 0, x1 = 0.90, y0 = 0.02, y1 = 1 } -- 2026-11-30 HQ capture: Studio maximised, the Claude window covers only the right 9%. Was x1 0.72, y0 0.12 (small window)
 
 -- the shots (plan: team/requirements/release-art.md section 2): base = S4, punch = S2, fight = S3, icon = S1, carry = S6
 PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }
