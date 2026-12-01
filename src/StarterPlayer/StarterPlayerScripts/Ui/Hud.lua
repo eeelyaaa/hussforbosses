@@ -552,9 +552,17 @@ function Hud.modal(name: string, p)
 				end
 				local s = math.max(Kit.scale(), 0.01)
 				local vis = t.wanted and t.holder.Visible and t.holder.AbsoluteSize.X > 0
-				c.Visible = vis
-				c.Position = UDim2.fromOffset((t.holder.AbsolutePosition.X - frame.AbsolutePosition.X) / s, (t.holder.AbsolutePosition.Y - frame.AbsolutePosition.Y) / s)
-				c.Size = UDim2.fromOffset(t.holder.AbsoluteSize.X / s, t.holder.AbsoluteSize.Y / s)
+				local px, py = (t.holder.AbsolutePosition.X - frame.AbsolutePosition.X) / s, (t.holder.AbsolutePosition.Y - frame.AbsolutePosition.Y) / s
+				local w, h = t.holder.AbsoluteSize.X / s, t.holder.AbsoluteSize.Y / s
+				if c.Visible ~= vis then
+					c.Visible = vis
+				end
+				if c.Position.X.Offset ~= px or c.Position.Y.Offset ~= py then
+					c.Position = UDim2.fromOffset(px, py)
+				end
+				if c.Size.X.Offset ~= w or c.Size.Y.Offset ~= h then
+					c.Size = UDim2.fromOffset(w, h)
+				end
 			end
 			for tname, t in pairs(tiles) do
 				if SCREEN_SLOT[tname] then
@@ -579,6 +587,12 @@ function Hud.modal(name: string, p)
 					end
 				end
 			end
+			-- the tiles move on their own (hops, a resize when a screen opens): follow them every frame while this screen is up (6 tiles, writes only on change)
+			table.insert(m.catchConns, RunService.Heartbeat:Connect(function()
+				for tname, t in pairs(tiles) do
+					placeCatcher(tname, t)
+				end
+			end))
 			table.insert(m.catchConns, frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
 				for tname, t in pairs(tiles) do
 					placeCatcher(tname, t)

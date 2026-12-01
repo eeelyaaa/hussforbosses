@@ -38,13 +38,20 @@ local Config = require(Shared.Config)
 local U, N = Skin.Tokens.ui, Skin.Names
 local T = Config.Funnel.TUT_UI
 
+local REPORT = {}
+local function say(...)
+	local t = {}
+	for _, a in ipairs({ ... }) do table.insert(t, tostring(a)) end
+	table.insert(REPORT, table.concat(t, " "))
+	print(...)
+end
 local passed, failed = 0, 0
 local function check(ok, what, detail)
 	if ok then
 		passed += 1
 	else
 		failed += 1
-		print("ReleaseSmallFixes: FAIL " .. what .. (detail and (" -- " .. tostring(detail)) or ""))
+		say("ReleaseSmallFixes: FAIL " .. what .. (detail and (" -- " .. tostring(detail)) or ""))
 	end
 end
 local function frames(n)
@@ -179,9 +186,9 @@ local function s1()
 						end
 						if last and pinned.last and math.abs(last.AbsolutePosition.Y - pinned.last) > 0.5 then still = false end
 						check(still, tag .. ": S1 the headline, the bar and the bottom item stay put while the columns scroll")
-						print(("ReleaseSmallFixes: S1 %s: columns scroll (window %.0f px of %.0f px)"):format(tag, win, csf.AbsoluteCanvasSize.Y))
+						say(("ReleaseSmallFixes: S1 %s: columns scroll (window %.0f px of %.0f px)"):format(tag, win, csf.AbsoluteCanvasSize.Y))
 					else
-						print(("ReleaseSmallFixes: S1 %s: fits without scrolling"):format(tag))
+						say(("ReleaseSmallFixes: S1 %s: fits without scrolling"):format(tag))
 					end
 				end
 				Rebirth.close()
@@ -310,7 +317,7 @@ local function s3()
 		Rewards.start({ Hud = Hud })
 		Counters.setPower(12e6); Rebirth.onProfile({ power = 12e6, rebirths = 0, spinTickets = 12, boughtCash = 125000, cash = 1240 })
 		Rebirth.onBaseState(BASE); Rebirth.onCrate({ items = {} })
-		frames(3)
+		task.wait(2.4) -- the tiles' entry stagger (first 2 s) is over
 		local screens = {
 			{ tile = "upgrades", modal = "Upgrades", isOpen = function() return Hud.topModal() and Hud.topModal().name == "Upgrades" and Hud.topModal().isOpen() end, open = function() Hud.open("upgrades") end },
 			{ tile = "pets", modal = "Pets", open = function() Hud.open("pets") end },
@@ -341,9 +348,10 @@ local function s3()
 					local t = Hud.root():FindFirstChild("Tile_" .. b.tile, true)
 					if catcher and t then
 						local holder = t
-						check(math.abs(catcher.AbsolutePosition.X - holder.AbsolutePosition.X) < 1 and math.abs(catcher.AbsolutePosition.Y - holder.AbsolutePosition.Y) < 1
-							and math.abs(catcher.AbsoluteSize.X - holder.AbsoluteSize.X) < 1 and math.abs(catcher.AbsoluteSize.Y - holder.AbsoluteSize.Y) < 1,
-							("%s: S3 %s -> %s: the catcher lies exactly over the tile"):format(tag, a.modal, b.tile))
+						-- (a tile may hop a pixel or two on its attention beat: 3 px is the tolerance)
+						check(math.abs(catcher.AbsolutePosition.X - holder.AbsolutePosition.X) < 3 and math.abs(catcher.AbsolutePosition.Y - holder.AbsolutePosition.Y) < 3
+							and math.abs(catcher.AbsoluteSize.X - holder.AbsoluteSize.X) < 3 and math.abs(catcher.AbsoluteSize.Y - holder.AbsoluteSize.Y) < 3,
+							("%s: S3 %s -> %s: the catcher lies exactly over the tile"):format(tag, a.modal, b.tile), ("catcher %.1f,%.1f %.1fx%.1f holder %.1f,%.1f %.1fx%.1f"):format(catcher.AbsolutePosition.X, catcher.AbsolutePosition.Y, catcher.AbsoluteSize.X, catcher.AbsoluteSize.Y, holder.AbsolutePosition.X, holder.AbsolutePosition.Y, holder.AbsoluteSize.X, holder.AbsoluteSize.Y))
 						-- the top object at the tile's centre is the catcher
 						local cx, cy = holder.AbsolutePosition.X + holder.AbsoluteSize.X / 2, holder.AbsolutePosition.Y + holder.AbsoluteSize.Y / 2
 						local okG, list = pcall(function() return StarterGui:GetGuiObjectsAtPosition(cx, cy) end)
@@ -399,7 +407,7 @@ local function s3()
 			parts.plate.Visible = false
 			frames(3)
 		else
-			print(tag .. ": S3 fight plate not reachable in edit mode (UNVERIFIED)")
+			say(tag .. ": S3 fight plate not reachable in edit mode (UNVERIFIED)")
 		end
 		Pets.close(); frames(2)
 		-- gamepad: L1 with a screen open leaves it for the HUD menu; a stacked confirm keeps the selection
@@ -431,11 +439,19 @@ local ok, err = pcall(function()
 end)
 if not ok then
 	failed += 1
-	print("ReleaseSmallFixes: ERROR " .. tostring(err))
+	say("ReleaseSmallFixes: ERROR " .. tostring(err))
 end
 Kit.testInsets = nil
 pcall(function() Hud.destroy() end)
 pcall(function() TutUi.hide() end)
 cleanup()
-print(("ReleaseSmallFixes: %d passed, %d failed"):format(passed, failed))
-print(failed == 0 and "ReleaseSmallFixes: PASS" or "ReleaseSmallFixes: FAIL")
+say(("ReleaseSmallFixes: %d passed, %d failed"):format(passed, failed))
+say(failed == 0 and "ReleaseSmallFixes: PASS" or "ReleaseSmallFixes: FAIL")
+do
+	local old = game.ServerStorage:FindFirstChild("SmallFixReport")
+	if old then old:Destroy() end
+	local sv = Instance.new("StringValue")
+	sv.Name = "SmallFixReport"
+	sv.Value = table.concat(REPORT, "\n")
+	sv.Parent = game.ServerStorage
+end

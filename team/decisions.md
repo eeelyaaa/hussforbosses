@@ -2135,3 +2135,24 @@ Evidence and the audit table: `verification/release-console-controls.md`. Docs d
   subscribed to an Input action nothing fired. `Input.BINDINGS.shop` now holds them.
 - Vault patterns applied: `vault/patterns/studio-test-mode-facts.md` (no VirtualInputManager: stand-in InputObjects through `Input._began`,
   reachability instead of real D-pad presses, the emulator on the on-screen list).
+
+## TEAM CALL release-ui-small-fixes (gui-designer gui-smallfix, 2026-12-01): the three small things
+The manager, verbatim (2026-12-01): "fix the three small things". Evidence: `verification/release-ui-small-fixes.md`; check `studio/checks/ReleaseSmallFixes.lua`.
+- **TEAM CALL SMALL-1 (the Rebirth card fits the safe area; only the columns scroll).** `Ui/Rebirth.build` sizes the card against `Hud.modalRoom()`.
+  Roomy screens (tablet, desktop) are laid out as before. When the natural card is taller (the phones): a shorter headline band (44 design px
+  or the hero text + 10), gaps 6, the REBIRTH button at the touch minimum (not 56); if that still does not fit, only the three columns scroll
+  inside the card (`ColumnScroll`, 8 px bar) while the headline, the power bar and the bottom line or REBIRTH button stay pinned and whole.
+  The card's width also stays inside the left and right safe insets plus the corner icon's overhang (a notch). Seam: `Kit.testInsets` (screen
+  px) replaces the device's insets in `Kit.safeInsets` (checks only). Not done, outside the brief: other screens' widths still ignore the
+  horizontal insets (Shop, Upgrades and the rest are 600 to 820 design px wide); on a real notch phone check them too.
+- **TEAM CALL SMALL-2 (the tutorial banner keeps the kit gap to the counters).** The glove hangs 20 px left of the plate and is tilted 10
+  degrees, so the plate now starts GLOVE_OVERLAP + the tilt's few px + 1 further right of the counters than the old bare 8, and the gap is the
+  skin's `ui.gap`. If that leaves the plate not roomy the glove sits inside it as before. The banner also stops short of the right-hand
+  tile columns where they reach into its band (the 640x300 phone with a very long cash number overlapped the Rewards tile before).
+- **TEAM CALL SMALL-3 (one tap switches screens).** The dim covers the HUD tiles, so a tap on a tile only reached the dim and closed the
+  screen. Each dismissible, non-stacked screen from the screen slots (Shop, Upgrades, Pets, Rebirth, Settings, Rewards, Spin, Bag, Boss) now
+  carries an invisible `TileCatcher_<tile>` over each visible screen tile, above the dim and under the panel; a tap closes the screen and
+  presses the tile through `Hud.tile`'s own press (its tutorial restriction, shake and toast included). The screen's own tile only closes.
+  A stacked confirm card, the Offline summary, the promo cards and a hidden tile (a fight) have no live catcher, so a tile never acts through
+  them. Gamepad: with a screen open the stick is held inside it (CONSOLE-2), so L1 now leaves the open screen for the HUD menu and A on a
+  slot opens that one (L1 then A; B still closes). Alternative not taken: let the stick leave a screen onto the HUD.
