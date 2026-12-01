@@ -31,8 +31,7 @@ clear()
 if workspace:GetAttribute("HFB_PtRemove") == true then
 	workspace:SetAttribute("HFB_PtRemove", nil)
 	print("PlaythroughInstall: PASS removed (TmpChecks, HFB_CheckProbe, HFB_PtProbe)")
-	return
-end
+else
 local folder = Instance.new("Folder")
 folder.Name = "TmpChecks"
 for _, name in ipairs({ "CheckLib", "Playthrough" }) do
@@ -49,3 +48,4 @@ for _, p in ipairs({ { "HFB_CheckProbe", "CheckProbe" }, { "HFB_PtProbe", "Playt
 	ls.Parent = sps
 end
 print("PlaythroughInstall: PASS installed TmpChecks.CheckLib, TmpChecks.Playthrough, HFB_CheckProbe, HFB_PtProbe")
+end

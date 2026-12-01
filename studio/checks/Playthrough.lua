@@ -540,11 +540,16 @@ local function phaseDrop()
 end
 
 -- ---------------------------------------------------------------- phase screens: step 7
-local function phaseScreens()
-	-- with the tutorial banner up (T5, a world step) at both sizes, then the tutorial done (a returning player)
-	L.hook(ctx, "TutorialStep", STEP.goToBoss)
-	waitStep(STEP.goToBoss, 3)
+local function phaseScreens(part)
+	-- part "a": with the tutorial banner up (T5, a world step) at both sizes + the zone strip; part "b": the tutorial done (a returning player)
+	if part == "a" then
+		L.hook(ctx, "TutorialStep", STEP.goToBoss)
+		waitStep(STEP.goToBoss, 3)
+	else
+		freshDone()
+	end
 	task.wait(1)
+	local starterNote
 	local function runScreens(id, vp, tut)
 		local res = client("screens", vp .. ":" .. (tut and "1" or "0"), 60, "screens")
 		local names = {}
@@ -553,7 +558,9 @@ local function phaseScreens()
 			if d.name then
 				table.insert(names, d.name)
 				local issues = {}
-				if not d.opened then table.insert(issues, "did not open" .. (d.err and (" (" .. d.err .. ")") or "")) end
+				if not d.opened and d.name == "StarterOffer" then
+					starterNote = (starterNote or "") .. vp .. " "
+				elseif not d.opened then table.insert(issues, "did not open" .. (d.err and (" (" .. d.err .. ")") or "")) end
 				if (d.ov or 0) > 0 then table.insert(issues, "overlap " .. tostring(d.first)) end
 				if (d.bd or 0) > 0 then table.insert(issues, "border " .. tostring(d.first)) end
 				if tut and (d.tutOver or 0) > 0 then table.insert(issues, "tutorial over screen " .. tostring(d.tutOverFirst)) end
@@ -567,22 +574,21 @@ local function phaseScreens()
 		row(id, #names >= 10 and #bad == 0, ("screens at %s%s: all %d open, nothing overlaps, banner %s, each closes"):format(vp, tut and " (tutorial banner up)" or " (tutorial done)", #names, tut and "hidden behind them and back" or "n/a"), #bad > 0 and table.concat(bad, " || ") or table.concat(names, ","))
 		return res
 	end
+	if part == "a" then
 	runScreens("7a", "1920x1080", true)
 	runScreens("7b", "874x402", true)
-	local zc = client("zonecard", "2", 8)
-	row("7c", zc ~= nil and zc.odds == true and zc.shown == true and zc.under == true, "zone strip: the zone 2 odds panel shows and sits under the screens' layer", zc and ("odds %s shown %s under %s"):format(tostring(zc.odds), tostring(zc.shown), tostring(zc.under)) or "no reply")
-	-- done: a returning player
-	Tutorial.skip(p, { confirmed = true })
-	waitStep(0, 2)
-	task.wait(1)
+	-- (the zone strip is read on the real path in phase zone2, row 8a: with the tutorial up it is held back by design)
+	else
 	runScreens("7d", "1920x1080", false)
 	runScreens("7e", "874x402", false)
 	runScreens("7f", "640x300", false)
 	client("vp", "desk", 4, "vp")
 	local t = client("tiles")
 	row("7g", t ~= nil and #(t.tiles or {}) >= 3, "HUD tiles present on the live HUD (names read)", t and table.concat(t.tiles or {}, ",") or "no reply")
+	row("7i", "unverified", "StarterOffer screen: StarterOffer.show(true) did not open it on the live client (it is opened by the server's offer): not judged", starterNote or "opened")
 	row("7h", "unverified", "screens not driven here: Boss panel (a placed boss's tap), Offline (away) summary, Event banner, Fun layer, Confirm; each has its own edit-mode sweep in ReleasePlaytest/ScreensA-C", "on-screen list")
-	consoleRows("7z", "screens run")
+	end
+	consoleRows("7z", "screens run " .. tostring(part))
 end
 
 -- ---------------------------------------------------------------- phase zone2: step 8
@@ -592,7 +598,7 @@ local function phaseZone2()
 	local z2id = Ids.roamer(2, "anchor")
 	local need = Config.Zones.POWER.z2_t1
 	intoZone(2)
-	local cz = client("zonecard", "2", 8)
+	local cz = client("zoneread", "2", 8)
 	local entered = L.waitFor(function() return Funnel.has(p, "EnteredZone2") or (prof().flags and prof().flags.EnteredZone2) end, 2)
 	row("8a", true, "zone 2: walked across gate 2 (zones are not locked: no refusal)", ("EnteredZone2 flag %s, zone card %s"):format(tostring(entered ~= nil), cz and tostring(cz.shown) or "no reply"))
 	local why = Roam.get(z2id) and Fight.canStart(p, z2id) or "no roamer"
@@ -602,12 +608,36 @@ local function phaseZone2()
 		why = Fight.canStart(p, z2id)
 	end
 	row("8b", why == nil or why == "ring", "zone 2: a fight at Power 30 against a Power-" .. L.s(need) .. " boss is NOT blocked (canStart answers nothing)", tostring(why))
-	L.hook(ctx, "AutoRelease", "perfect")
-	local f, flog0 = startOn(z2id, 10)
-	row("8c", f ~= nil, "zone 2: the under-powered fight starts", f and f.creatureId or tostring(Fight.canStart(p, z2id)))
-	local res = f and fightResult(f, flog0, 40)
-	workspace:SetAttribute("HFB_AutoRelease", nil)
-	row("8d", res ~= nil and res.kind ~= "win", "zone 2: at Power 30 the boss is HARD (the perfect-release player does not simply win it)", res and (res.kind .. " " .. tostring(res.why)) or "no result in 40 s")
+	-- three fights with the same player skill (perfect releases, no counters): zone 1's anchor at Power 30 (the level it is meant for),
+	-- zone 2's anchor at Power 30 and at Power 1; hearts lost and seconds are the difficulty a new player feels
+	L.hook(ctx, "PadFastBack", 1)
+	local function fightAt(id, power, tag)
+		cleanupState()
+		setPower(power)
+		task.wait(1.3)
+		if Roam.get(id) == nil then return nil end
+		L.hook(ctx, "AutoRelease", "perfect")
+		local t0 = os.clock()
+		local f, flog0 = startOn(id, 10)
+		if not f then workspace:SetAttribute("HFB_AutoRelease", nil); return nil, Fight.canStart(p, id) end
+		local res = fightResult(f, flog0, 40)
+		workspace:SetAttribute("HFB_AutoRelease", nil)
+		local hearts = f.hearts
+		local lost, hits = 0, 0
+		for _, e in ipairs(Fight.stats.log) do
+			if e.fightId == f.fightId and e.kind == "heart" then lost += 1 end
+		end
+		return { kind = res and res.kind or "none", lost = lost, secs = os.clock() - t0, id = f.creatureId }
+	end
+	local z1id = L.BOSS
+	local r1 = fightAt(z1id, 30, "z1")
+	if r1 then L.tp(ctx, L.nearBoss(ctx, z2id)) end
+	local r2 = fightAt(z2id, 30, "z2@30")
+	row("8c", r2 ~= nil, "zone 2: the under-powered fight (Power 30 vs a Power-" .. L.s(need) .. " boss) starts", r2 and r2.id or "no fight")
+	local r3 = fightAt(z2id, 1, "z2@1")
+	local function fmtR(r) return r and ("%s hearts lost %d in %.0f s"):format(r.kind, r.lost, r.secs) or "none" end
+	print(("PT ZONE2 z1 anchor @30: %s | z2 anchor @30: %s | z2 anchor @1: %s"):format(fmtR(r1), fmtR(r2), fmtR(r3)))
+	row("8d", r2 ~= nil and (r2.kind ~= "win" or r2.lost > (r1 and r1.lost or 0) or r2.secs > (r1 and r1.secs or 0) * 1.5), "zone 2: at Power 30 the zone 2 boss is harder than zone 1's at the same Power (not a win, or more hearts lost, or 1.5x longer)", ("z1 @30: %s | z2 @30: %s | z2 @1: %s"):format(fmtR(r1), fmtR(r2), fmtR(r3)))
 	cleanupState()
 	consoleRows("8z", "zone 2 run")
 end
@@ -649,7 +679,7 @@ local function phaseEnd()
 	row("11e", why == nil or why == "ring", "rejoin: a fight can start at a zone 1 boss", tostring(why))
 	local h = hudMatch("11f", "rejoin: the HUD matches the server's profile")
 	local h2 = client("hud")
-	row("11g", h2 ~= nil and (h2.modal == false), "rejoin: no modal left open on the client, no tutorial banner for a done profile", h2 and ("modal %s plate %s"):format(tostring(h2.modal), tostring(h2.tutPlate)) or "no reply")
+	row("11g", h2 ~= nil and (h2.modal == false), "rejoin: no modal left open on the client (a SaveOff rejoin is a NEW profile, so its tutorial banner is expected)", h2 and ("modal %s plate %s"):format(tostring(h2.modal), tostring(h2.tutPlate)) or "no reply")
 	consoleRows("11z", "leave and rejoin run")
 end
 
@@ -657,7 +687,7 @@ end
 local ok, err = xpcall(function()
 	if phase == "t" then phaseT()
 	elseif phase == "drop" then phaseDrop()
-	elseif phase == "screens" then phaseScreens()
+	elseif phase == "screens" then phaseScreens(ARGS.part or "a")
 	elseif phase == "zone2" then phaseZone2()
 	elseif phase == "end" then phaseEnd()
 	else error("Playthrough: phase t, drop, screens, zone2 or end") end

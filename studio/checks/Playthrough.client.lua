@@ -226,7 +226,10 @@ local function doScreens(n, vp, tut)
 			r.vpSize = ("%dx%d"):format(cam.ViewportSize.X, cam.ViewportSize.Y)
 			-- on screen: the panel inside the viewport
 			if pr then
-				r.onScreen = pr.x0 >= -1 and pr.y0 >= -1 and pr.x1 <= cam.ViewportSize.X + 1 and pr.y1 <= cam.ViewportSize.Y + 60
+				local vw, vh = cam.ViewportSize.X, cam.ViewportSize.Y
+				local ow, oh = vp:match("^(%d+)x(%d+)$")
+				if ow then vw, vh = tonumber(ow), tonumber(oh) end -- the override size the HUD was laid out for (the play window itself may be smaller)
+				r.onScreen = pr.x0 >= -1 and pr.y0 >= -1 and pr.x1 <= vw + 1 and pr.y1 <= vh + 60
 				r.panel = fmt(pr)
 			end
 		end
@@ -309,7 +312,9 @@ local function tilesInfo(n)
 	local root = Hud and Hud.root()
 	if root then
 		for _, d in ipairs(root:GetDescendants()) do
-			if d:IsA("Frame") and d.Parent and d.Parent.Name == "Tiles" and d.Visible then table.insert(out, d.Name) end
+			if d:IsA("GuiObject") and string.match(d.Name, "^Tile_") and not d:FindFirstAncestorWhichIsA("GuiButton") then
+				table.insert(out, d.Name .. (drawn(d, nil) and "" or "(hidden)") .. (d.AbsoluteSize.X > 0 and "" or "(0px)"))
+			end
 		end
 	end
 	report({ n = n, tiles = out })
@@ -330,16 +335,27 @@ local function onCmd()
 				local vp, tut = arg:match("^([^:]+):(%d)$")
 				doScreens(n, vp or "keep", tut == "1")
 			elseif cmd == "vp" then setVp(arg); report({ n = n, done = "vp", vp = arg })
-			elseif cmd == "zonecard" then
-				workspace:SetAttribute("HFB_ZoneCardShow", tostring(arg) .. ":first")
-				task.wait(1.2)
+			elseif cmd == "zonecard" or cmd == "zoneread" then
+				local z = tonumber(arg) or 2
+				if cmd == "zonecard" then
+					local ZC = req(U, "ZoneCard")
+					pcall(function()
+						ZC.reset()
+						ZC._reduced = true
+						ZC.show({ zone = z, first = true, power = Config.Zones.POWER["z" .. z .. "_t1"], odds = table.clone(Config.Zones.ROLL_ODDS[z]), homeShare = Config.Zones.ZONE_MIX[z][z] })
+					end)
+					task.wait(1.0)
+				end
 				local root = Hud.root()
 				local odds = root and root:FindFirstChild("ZoneOdds", true)
 				local layer = Hud.layer()
 				local top = odds
 				while top and top.Parent and top.Parent ~= root do top = top.Parent end
 				report({ n = n, odds = odds ~= nil, shown = odds ~= nil and drawn(odds, nil), under = (top and layer) and top.ZIndex < layer.ZIndex or nil })
-				workspace:SetAttribute("HFB_ZoneCardShow", nil)
+				if cmd == "zonecard" then
+					local ZC = req(U, "ZoneCard")
+					pcall(function() ZC.dismiss(true); ZC.reset() end)
+				end
 			elseif cmd == "drop" then
 				Net.get("Carry", "Drop"):FireServer({ sure = true })
 				report({ n = n, done = "drop" })

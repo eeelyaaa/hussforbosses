@@ -310,3 +310,12 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - Studio open on the place, edit mode, in sync (211 files, 0 changed), Workspace attributes `HussForBosses` only, both locks free, DevSync up.
 - Resumed: head-carry client fix (scripter, opus, `a13d75d3012093faa`, lock id `scripter-carryfx`); cinematic photo mode (scripter, sonnet, `afc76432852390956`, lock id `scripter-cine`).
 - Next action: when the carry fix is back, launch the Sonnet scripted full playthrough; then the orchestrator's on-screen pass; record flythrough / bosses / bagpower / shark fight, cut video v3; RemovePhotoMode; save to Roblox; commit; publish walkthrough.
+
+## 2026-11-30 20:25, release build prepared (orchestrator)
+- Head-carry client fix in (RelCarry v1-v4 pass on the client probe; NOT looked at by eye: the manager's one-minute check is beat a roaming boss, DROP, beat another, see it on the head).
+- Scripted first-session playthrough (qa, sonnet): 77 pass / 0 fail / 4 UNVERIFIED, 0 console errors, 0 store calls. Record: `team/verification/release-playthrough.md`. Its findings 1 (zone 2's first boss easy with perfect timing), 3 (cash rounds down on the HUD), 4 (standing in a log path) are open, none blocks.
+- Orchestrator's on-screen look (1367x628 play window, fresh join): spotlight and banner, Upgrades (cash chip by the x), Shop (scrolls to the end), Rewards, Rebirth tile opens during the tutorial. Not looked at: a fight, carry and DROP by hand, phone emulator.
+- TEAM CALL REL-PT-9: the Rewards screen told a new player "Next reward in 19h" during the tutorial (day 1 is held until it ends). It now says "Finish the tutorial to claim Day 1" (`Ui/Rewards.lua`, `Names.rewards.afterTutorial`, stub mirrored). Seen on screen. CheckSkin 13/0, check_guard and check_skin pass. ReleasePlaytest not rerun after this text change.
+- Video v3 built (`assets-src/page/video/promo-v3-1920x1080.mp4`).
+- Photo helper removed from the place (`RemovePhotoMode.lua`, 0 instances left). Workspace attributes `HussForBosses` only. **Saved to Roblox at 20:22** (not published). Both locks released.
+- Next action: the publish walkthrough with the manager (`team/manager-todo.md`, `team/requirements/release-page-text.md`, `ad-campaign-1.md`).

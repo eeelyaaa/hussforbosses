@@ -190,7 +190,7 @@ local function dailyView()
 		through = if index == 1 then #rows else index - 1
 	end
 	local nextAt = (st and st.nextDayAt) or (q and q.nextDayAt)
-	return { index = index, claimable = claimable, through = math.clamp(through, 0, #rows), cards = cards, nextAt = nextAt, known = q ~= nil or st ~= nil }
+	return { index = index, claimable = claimable, through = math.clamp(through, 0, #rows), cards = cards, nextAt = nextAt, known = q ~= nil or st ~= nil, never = lastDay == 0 and (st == nil or st.enabled ~= false) }
 end
 
 local function amountText(card): string
@@ -581,6 +581,10 @@ local function buildClaimRow(body, W: number, y: number, d)
 	local well = Kit.Well(body, { name = "NextWell", bare = true, size = UDim2.fromOffset(300, th - 8), position = UDim2.fromOffset(math.floor((W - 300) / 2), y + 4) })
 	well.ZIndex = 4
 	local function line(): string
+		-- REL-PT-9: a player who has never claimed and cannot claim yet is in the tutorial (the server holds day 1 until it ends): say so, not a countdown
+		if d.never and T().afterTutorial then
+			return T().afterTutorial
+		end
 		if d.nextAt then
 			return fill(T().nextIn, { time = durationText(d.nextAt - serverNow()) })
 		end
