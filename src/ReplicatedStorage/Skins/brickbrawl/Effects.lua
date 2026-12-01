@@ -57,6 +57,8 @@ return {
 	dust = C.padStone:Lerp(C.ink, 0.35),
 	cash = C.cashGreen,
 	enrage = { main = C.alarmOrange, accent = C.alarmOrange:Lerp(WHITE, 0.6) },
+	-- 2026-12-01 boss outline experiment: the Highlight on a boss model (Controllers/BossVisuals.outline): pure black line, no fill
+	bossOutline = { color = Color3.fromHex("#000000"), outlineAlpha = 0, fillAlpha = 1 },
 	-- M3 Feel layer (animator-vfx, requirements/m3-feel.md): screen-edge colours, number pops, shards, confetti.
 	feel = {
 		hit = C.hussRed, -- the player is hit: the red edge pulse, the last-heart heartbeat

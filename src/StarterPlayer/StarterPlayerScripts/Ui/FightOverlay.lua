@@ -186,6 +186,95 @@ function FightOverlay.startBeat(i: number)
 	end)
 end
 
+local POWER_ICON_PX = 22
+
+-- the shortest form of a number for the header: the one rule every screen uses (Counters.short: 99.9K, 15M); the commas below 10,000
+local function shortNum(n: number): string
+	local ok, Counters = pcall(function()
+		return require(script.Parent.Counters)
+	end)
+	if ok and type(Counters) == "table" and type(Counters.short) == "function" then
+		return Counters.short(n)
+	end
+	return Kit.commas(n)
+end
+
+-- REL-FIGHT-HDR: lay the header's words out. Row 1 (name, the boss's Power, rarity chip, difficulty word): the name and the difficulty word shrink
+-- 18 -> 16 -> 14 (the kit's size ladder; the 14 px on-screen floor still applies), then the Power drops to its short form (1.5M), then the gaps close.
+-- Row 3: "HP 99,995 / 100,000" right-aligned in what the hearts leave; the full commas first, the short form (99.9K / 100K) only when they do not fit.
+-- Nothing is cut: a label is never truncated here.
+function FightOverlay.fit()
+	if not S or not S.row then
+		return
+	end
+	-- row 1
+	local pFull = if S.bossPower then Kit.commas(S.bossPower) else ""
+	local pShort = if S.bossPower then shortNum(S.bossPower) else ""
+	local chipW = Kit.measure(S.chipText.Text, TY.small, 100000).X + 16
+	local nameT, bandT = S.name.Text, S.bandWord.Text
+	local function total(d: number, ptext: string, gap: number)
+		local w = Kit.measure(nameT, d, 100000).X + chipW + 3 * gap
+		if bandT ~= "" then
+			w += Kit.measure(bandT, d, 100000).X
+		end
+		if ptext ~= "" then
+			w += POWER_ICON_PX + 3 + Kit.measure(ptext, TY.small, 100000).X
+		end
+		return w
+	end
+	local pickD, pickP, pickGap = TY.small, pShort, 4
+	local found = false
+	local pickW = PLATE_W
+	-- the plate keeps its width (385) unless the words cannot fit even at the ladder's end; then it widens in steps (never taller)
+	-- the full number ("1,500,000", the one the world label shows) is tried at every width before the short form ("1.5M") is
+	for _, ptext in ipairs({ pFull, pShort }) do
+		for _, W in ipairs({ PLATE_W, 430, 480, 540, 600 }) do
+			local inner = W - 2 * U.panelPad
+			for _, gap in ipairs({ U.gap, 4 }) do
+				for _, d in ipairs({ TY.button, 16, TY.small }) do
+					if not found and total(d, ptext, gap) <= inner then
+						pickD, pickP, pickGap, pickW, found = d, ptext, gap, W, true
+					end
+				end
+			end
+		end
+	end
+	if not found then
+		pickW = 600
+	end
+	local inner = pickW - 2 * U.panelPad
+	if S.plateW ~= pickW then
+		S.plateW = pickW
+		S.plate.Size = UDim2.fromOffset(pickW, PLATE_H)
+		if S.placeArgs then
+			FightOverlay.place(table.unpack(S.placeArgs, 1, 5)) -- the plate is centred: a new width needs the push-right rule again
+		end
+	end
+	S.name.TextSize = Kit.textSize(pickD)
+	S.bandWord.TextSize = Kit.textSize(pickD)
+	S.powerText.Text = pickP
+	S.powerTag.Visible = pickP ~= ""
+	S.row:FindFirstChildOfClass("UIListLayout").Padding = UDim.new(0, pickGap)
+	S.rowFit = { plateW = pickW, size = pickD, power = pickP, gap = pickGap, fits = found, width = total(pickD, pickP, pickGap), inner = inner }
+	-- row 3
+	local right = U.panelPad
+	for _, h in ipairs(S.hearts) do
+		right = math.max(right, h.holder.Position.X.Offset + h.holder.Size.X.Offset)
+	end
+	local avail = inner + U.panelPad - right - 8
+	local hp = (N.hudWords and N.hudWords.hp) or "HP"
+	local h, m = math.max(0, S.health or 0), S.max or 1
+	local full = hp .. " " .. Kit.commas(h) .. " / " .. Kit.commas(m)
+	local short = hp .. " " .. shortNum(h) .. " / " .. shortNum(m)
+	local text = full
+	if Kit.measure(full, TY.small, 100000).X > avail then
+		text = short
+	end
+	S.healthText.Text = text
+	S.healthText.Size = UDim2.fromOffset(math.max(40, avail), math.max(20, Kit.textSize(TY.small) + 4))
+	S.healthFit = { text = text, avail = avail, short = text == short and text ~= full }
+end
+
 function FightOverlay.build(parent: Instance)
 	FightOverlay.destroy()
 	S = { runCallbacks = {}, hearts = 3, health = 0, max = 1, conns = {}, beatGen = 0, edgeGen = 0 }
@@ -225,9 +314,35 @@ function FightOverlay.build(parent: Instance)
 	S.name.AutomaticSize = Enum.AutomaticSize.X
 	S.name.LayoutOrder = 1
 
+	-- REL-FIGHT-HDR (the manager, 2026-12-01: "some bosses show different amounts than what they actually are"): the world label is the boss's POWER, the
+	-- health number is 10 x it. The header names both: the boss's Power (the fist, the same number the world label shows) after the name, "HP" before the health.
+	local powerTag = Instance.new("Frame")
+	powerTag.Name = "PowerTag"
+	powerTag.BackgroundTransparency = 1
+	powerTag.Size = UDim2.fromOffset(0, 28)
+	powerTag.AutomaticSize = Enum.AutomaticSize.X
+	powerTag.LayoutOrder = 2
+	powerTag.ZIndex = 3
+	powerTag.Parent = row
+	local pl = Instance.new("UIListLayout")
+	pl.FillDirection = Enum.FillDirection.Horizontal
+	pl.VerticalAlignment = Enum.VerticalAlignment.Center
+	pl.Padding = UDim.new(0, 3)
+	pl.SortOrder = Enum.SortOrder.LayoutOrder
+	pl.Parent = powerTag
+	local fist = Kit.Icon(powerTag, "power", { name = "Fist", size = POWER_ICON_PX, standIn = C.flashYellow })
+	fist.LayoutOrder = 1
+	fist.ZIndex = 4
+	S.powerTag, S.powerIcon = powerTag, fist
+	S.powerText = Kit.Text(powerTag, { name = "PowerNumber", text = "", size = TY.small, sizeU = UDim2.fromOffset(0, 28) })
+	S.powerText.AutomaticSize = Enum.AutomaticSize.X
+	S.powerText.LayoutOrder = 2
+	S.powerText.ZIndex = 4
+	S.row = row
+
 	local chip = Kit.Plate(row, { name = "TierChip", fill = C.tier[1], size = UDim2.fromOffset(0, U.tierChipH), outline = U.wellOutlinePx })
 	chip.AutomaticSize = Enum.AutomaticSize.X
-	chip.LayoutOrder = 2
+	chip.LayoutOrder = 3
 	S.chip = chip
 	S.chipText = Kit.Text(chip, { name = "Word", text = "", size = TY.small, sizeU = UDim2.fromOffset(0, U.tierChipH) })
 	S.chipText.AutomaticSize = Enum.AutomaticSize.X
@@ -238,7 +353,7 @@ function FightOverlay.build(parent: Instance)
 
 	S.bandWord = Kit.Text(row, { name = "BandWord", text = "", size = TY.button, sizeU = UDim2.fromOffset(0, 28) })
 	S.bandWord.AutomaticSize = Enum.AutomaticSize.X
-	S.bandWord.LayoutOrder = 3
+	S.bandWord.LayoutOrder = 4
 
 	-- row 2: health bar on an ink track
 	local track = Instance.new("Frame")
@@ -284,6 +399,11 @@ function FightOverlay.build(parent: Instance)
 		sizeU = UDim2.fromOffset(150, 20),
 	})
 	S.healthText.ZIndex = 3
+	S.scaleFitConn = Kit.onScale(function()
+		if S then
+			FightOverlay.fit()
+		end
+	end)
 
 	-- Run (white), top left, touch target never under 44 px on screen
 	local run = Kit.Button(group, {
@@ -453,6 +573,9 @@ function FightOverlay.destroy()
 		if S.scaleConn then
 			S.scaleConn.Disconnect()
 		end
+		if S.scaleFitConn then
+			S.scaleFitConn.Disconnect()
+		end
 		if S.clock then
 			S.clock.gen += 1
 		end
@@ -483,7 +606,7 @@ function FightOverlay.setHealth(h: number, max: number)
 	if before - frac >= 0.10 and not reduced() then
 		Kit.popScale(S.track, 1.06, 0.04, 0.08) -- a hit of 10 percent or more: the bar bumps
 	end
-	S.healthText.Text = Kit.commas(math.max(0, h)) .. " / " .. Kit.commas(max)
+	FightOverlay.fit()
 end
 
 -- n = hearts left. The row holds as many hearts as the fight started with (show's info.hearts, 3..8); a count above that
@@ -526,6 +649,7 @@ function FightOverlay.setBand(band: string)
 	S.band = band
 	S.bandWord.Text = string.upper(N.bands[band] or band)
 	S.bandWord.TextColor3 = C.band[band] or C.white
+	FightOverlay.fit()
 end
 
 function FightOverlay.show(info)
@@ -546,8 +670,10 @@ function FightOverlay.show(info)
 	if info.health and info.maxHealth then
 		S.fill.Size = UDim2.fromScale(math.clamp(info.health / math.max(info.maxHealth, 1), 0, 1), 1)
 		S.health, S.max = info.health, info.maxHealth
-		S.healthText.Text = Kit.commas(info.health) .. " / " .. Kit.commas(info.maxHealth)
 	end
+	-- the boss's Power: the server's bossPower when the payload has it, else health / HEALTH_PER_POWER (health is exactly that x Power)
+	local hpp = (Config.Fight and Config.Fight.HEALTH_PER_POWER) or 10
+	S.bossPower = if type(info.bossPower) == "number" and info.bossPower > 0 then info.bossPower elseif info.maxHealth then info.maxHealth / hpp else nil
 	local total = math.clamp(math.floor(info.hearts or 3), 3, 8) -- never fewer than the base three slots
 	if total ~= #S.hearts then
 		S.heartN = nil
@@ -556,6 +682,7 @@ function FightOverlay.show(info)
 	S.heartN = nil -- a fresh fight: no lost-heart shake for the first count
 	S.beatAt = nil
 	FightOverlay.setHearts(info.hearts or 3)
+	FightOverlay.fit()
 	local wasHidden = not S.plate.Visible
 	S.plate.Visible = true
 	S.run.root.Visible = true
@@ -586,11 +713,12 @@ function FightOverlay.place(runX: number, runY: number, plateTop: number?, plate
 	if not S then
 		return
 	end
+	S.placeArgs = { runX, runY, plateTop, plateMinLeft, rootW }
 	S.run.root.Position = UDim2.fromOffset(runX, runY)
 	-- the plate stays centred, but is pushed right when the counter row (plateMinLeft, design px) would reach it
 	local dx = 0
 	if plateMinLeft and rootW then
-		dx = math.max(0, plateMinLeft - (rootW / 2 - PLATE_W / 2))
+		dx = math.max(0, plateMinLeft - (rootW / 2 - (S.plateW or PLATE_W) / 2))
 	end
 	S.plateTarget = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0))
 	S.plate.Position = S.plateTarget

@@ -202,6 +202,7 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 			pcall(Fx.add, model)
 		end
 	end
+	BossVisuals.outline(model, true) -- by distance to the camera, within the outline budget
 	local rest = standOn(spot, partOf(plotId, "CashPad_", i))
 	placed[key] = { model = model, uid = data.uid, level = data.level }
 	-- M6 N5 (the manager: "show the level of each boss when it's in base above it"): a small world label over the boss, LV n and its

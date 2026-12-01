@@ -25,6 +25,7 @@ local Net = require(Shared.Net)
 local Skin = require(Shared.Skin)
 local TestHooks = require(Shared.TestHooks)
 
+local BossVisuals = require(script.Parent.BossVisuals)
 local Pets = {}
 Pets.AUTO_START = false
 
@@ -192,6 +193,9 @@ local function newRec(key: string, id: string, kind: string, owner: number, slot
 		t0 = math.random() * 10, tell = false, nextJab = 0, nextDoor = 0, doorAt = -100, jabAt = nil,
 		bobPhase = math.random() * math.pi * 2, lastPos = nil, speed = 0, ownerSpeed = 0,
 	}
+	if kind == "follow" then -- the black outline experiment (BossVisuals.outline): followers only, own pets rank first among pets
+		BossVisuals.outline(m, true, { pet = true, own = owner == Players.LocalPlayer.UserId })
+	end
 	m:SetAttribute("PetKey", key) -- parented at its first placement (no flash at the template's position)
 	stats.spawned += 1
 	return rec
@@ -199,6 +203,7 @@ end
 
 local function destroyRec(rec)
 	if rec.model then
+		BossVisuals.outline(rec.model, false)
 		rec.model:Destroy()
 	end
 	active[rec.key] = nil

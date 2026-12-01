@@ -64,6 +64,21 @@ function Toasts.place()
 		clockRoom = fo.CLOCK_H + fo.CLOCK_GAP + 4
 	end
 	local y = top + (if Hud.fightShowing() then 90 + clockRoom else 0) + (if banner then U.eventBannerH + 6 else 0)
+	-- REL-FIGHT-HDR (the manager, 2026-12-01: an orange toast sat exactly over the fight header's name): a toast that was already up when the plate
+	-- arrived stayed at the top (place() ran only when a toast was shown), and the fixed 90 fell short of a plate pushed down by the top bar. While the
+	-- plate shows, the toasts start under its REAL bottom (its resting place, not mid-drop) and under the clock plate when that shows.
+	if Hud.fightShowing() and fo and type(fo.parts) == "function" then
+		local okF, fp = pcall(fo.parts)
+		local pl = okF and fp and fp.plate
+		if pl and pl.Visible then
+			local tgt = fp.plateTarget or pl.Position
+			local bottom = tgt.Y.Offset + pl.Size.Y.Offset
+			if clockRoom > 0 then
+				bottom += fo.CLOCK_GAP + fo.CLOCK_H
+			end
+			y = math.max(y, math.ceil(bottom + 8) + (if banner then U.eventBannerH + 6 else 0))
+		end
+	end
 	-- M5 G5: the fixed 90 + clock room fell 24 px short of the clock's real bottom (plate 132..164 vs toasts at 140, ScreensFight F11):
 	-- read the drawn clock plate and start below it
 	if clockRoom > 0 and type(fo.parts) == "function" then
@@ -119,7 +134,33 @@ function Toasts.place()
 		return
 	end
 	holder:SetAttribute("OverScreen", nil)
-	holder.Position = if x then UDim2.new(0, x, 0, y) else UDim2.new(0.5, 0, 0, y)
+	-- REL-FIGHT-HDR: during a fight the hold bar (a tall strip right of centre on a small phone) runs up under the toasts' row: the toasts narrow and
+	-- slide left to end short of it (never past the counter stack's right edge); wide screens keep the full width
+	local width, cx = TOAST_W, x or (root and root.AbsoluteSize.X / Kit.scale() / 2) or 0
+	if Hud.fightShowing() and root then
+		local okB, bp = pcall(function()
+			return require(script.Parent.HussBar).parts()
+		end)
+		local bar = okB and bp and bp.root
+		if bar and bar.AbsoluteSize.X > 0 then
+			local s = Kit.scale()
+			local bx0 = (bar.AbsolutePosition.X - root.AbsolutePosition.X) / s
+			local by0 = (bar.AbsolutePosition.Y - root.AbsolutePosition.Y) / s
+			local bx1 = bx0 + bar.AbsoluteSize.X / s
+			local rows = Toasts.height()
+			if y + rows > by0 - 4 and cx + width / 2 > bx0 - 6 and cx - width / 2 < bx1 + 6 then
+				local leftLimit = 8
+				if tiles and tiles.Visible and tiles.AbsoluteSize.X > 0 then
+					leftLimit = (tiles.AbsolutePosition.X - root.AbsolutePosition.X + tiles.AbsoluteSize.X) / s + 8
+				end
+				local right = bx0 - 6
+				width = math.max(150, math.min(TOAST_W, right - leftLimit))
+				cx = math.clamp(cx, leftLimit + width / 2, right - width / 2)
+			end
+		end
+	end
+	holder.Size = UDim2.fromOffset(width, holder.Size.Y.Offset)
+	holder.Position = UDim2.new(0, cx, 0, y)
 end
 
 -- the height the shown toasts take (design px), at least one line's plate
@@ -158,7 +199,7 @@ function Toasts.show(text: string, kind: string?, life: number?)
 	local fill = (kind == "warn" and C.alarmOrange) or (kind == "good" and C.cashGreen) or C.white
 	local dark = kind == "info" or kind == nil
 	order += 1
-	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.fromOffset(TOAST_W, 0), quiet = dark, outline = U.wellOutlinePx }) -- studded (UI look pass: quiet only under ink text; full on green and orange), kit board 03
+	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.new(1, 0, 0, 0), quiet = dark, outline = U.wellOutlinePx }) -- studded (UI look pass: quiet only under ink text; full on green and orange), kit board 03
 	plate.AutomaticSize = Enum.AutomaticSize.Y
 	plate.LayoutOrder = order
 	plate.ZIndex = 61
@@ -229,6 +270,12 @@ function Toasts.start(ctx)
 	end
 	-- M6 N8: a banner that arrives (or leaves) while a toast is up moves the toasts at once; place() ran only when a toast was shown, so
 	-- a banner dropping in afterwards could sit over a two-line toast (one candidate for the manager's cut-off line; not reproduced)
+	-- REL-FIGHT-HDR: the fight plate and its clock come and go on their own; while a toast is up the holder follows them every frame
+	game:GetService("RunService").Heartbeat:Connect(function()
+		if holder and holder.Parent and holder:FindFirstChild("Toast") then
+			Toasts.place()
+		end
+	end)
 	task.spawn(function()
 		local slot = nil
 		for _ = 1, 20 do
@@ -283,7 +330,18 @@ function Toasts.start(ctx)
 					Toasts.show(N.ui.toasts.fightLost, "warn")
 				end
 			elseif p.state == "refused" and (p.reason == "cooldown" or p.reason == "closed" or p.reason == "beaten") then
-				Toasts.reason("cooldown")
+				-- REL-FIGHT-HDR: a refusal that lands while a fight is running or showing (a second FIGHT tap, the HUSS tap that starts it) is noise:
+				-- the fight IS on. Only a refusal with no fight up says "Wait a moment."
+				local active = false
+				local okA, F = pcall(function()
+					return require(script.Parent.Parent.Controllers.Fight)
+				end)
+				if okA and type(F) == "table" and type(F.active) == "function" and F.active() ~= nil then
+					active = true
+				end
+				if not active and not Hud.fightShowing() then
+					Toasts.reason("cooldown")
+				end
 			end
 		end)
 		listen("Rebirth", "Result", function(p)

@@ -55,7 +55,7 @@ return {
 	grades = { good = "GOOD", perfect = "PERFECT" },
 
 	-- The words the HUD and prompts print (style guide 6: caps on buttons and labels)
-	hudWords = { huss = "HUSS!", run = "RUN", place = "PLACE", grab = "GRAB", power = "POWER", cash = "CASH", fight = "FIGHT" }, -- fight: the Huss button inside a roaming boss's range (M3-F5-3)
+	hudWords = { huss = "HUSS!", run = "RUN", place = "PLACE", grab = "GRAB", power = "POWER", cash = "CASH", fight = "FIGHT", hp = "HP" }, -- hp: the fight header's health mark (REL-FIGHT-HDR); fight: the Huss button inside a roaming boss's range (M3-F5-3)
 
 	-- Shop products by Ids.PASSES / Ids.PRODUCTS key (brief, system 13). M2 uses them; declared now so nothing is added later.
 	products = {

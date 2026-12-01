@@ -31,7 +31,7 @@ return {
 	bags = byIndex("bag", 6),
 	bands = byKey(Ids.BANDS),
 	grades = { good = "good", perfect = "perfect" },
-	hudWords = byKey({ "huss", "run", "place", "grab", "power", "cash", "fight" }),
+	hudWords = byKey({ "huss", "run", "place", "grab", "power", "cash", "fight", "hp" }),
 	products = products,
 	pets = byKey(Ids.PETS), -- M3-F9-6
 	rarity = { starter = "starter", special = "special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1 special

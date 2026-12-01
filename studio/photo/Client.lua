@@ -474,6 +474,7 @@ local function prepare(idx: number)
 		boss.folder.Parent = workspace
 	end
 	m.Parent = boss.folder
+	BossVisuals.outline(m, true, { always = true }) -- the promo video is recorded with outlines (Config.Perf.BOSS_OUTLINE / HFB_BossOutline)
 	m:SetAttribute("PadBoss", nil)
 	m.Name = "PhotoBoss_" .. e.id
 	for _, t in ipairs(CollectionService:GetTags(m)) do CollectionService:RemoveTag(m, t) end

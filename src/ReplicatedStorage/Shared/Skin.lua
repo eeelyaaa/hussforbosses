@@ -79,7 +79,7 @@ add({ "Names:table", "Tokens:table", "Models:table", "Icons:table", "Sounds:tabl
 add({ "Names.game:string", "Names.zones.1:string", "Names.creatures.z1_t1:string", "Names.hazards.1:string", "Names.bags.1:string" })
 add(list("Names.bands.", BANDS, "string"))
 add(list("Names.grades.", { "good", "perfect" }, "string"))
-add(list("Names.hudWords.", { "huss", "run", "place", "grab", "power", "cash", "fight" }, "string"))
+add(list("Names.hudWords.", { "huss", "run", "place", "grab", "power", "cash", "fight", "hp" }, "string"))
 add(list("Names.tiers.", { "1", "2", "3", "4", "5", "6" }, "string"))
 -- Tokens
 add(list("Tokens.colors.", {
@@ -119,7 +119,7 @@ add({
 	"Sounds.m4.music.ids:table", "Sounds.m4.bed_hub.ids:table",
 })
 -- Effects (declared, empty at M1)
-add({ "Effects.stars:table", "Effects.cubeBurst:table" })
+add({ "Effects.stars:table", "Effects.cubeBurst:table", "Effects.bossOutline:table" })
 Skin.SCHEMA = SCHEMA
 
 local function typeOk(v: any, ty: string): boolean

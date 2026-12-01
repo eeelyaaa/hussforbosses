@@ -15,6 +15,13 @@
 --   BossVisuals.inRange(rootPos) -> id?  the roamer whose fight range holds `rootPos` (the Huss button reads FIGHT)
 --   BossVisuals.roamBoss(id) -> Model?   the drawn model of a roamer     BossVisuals.roamState(id) / roamIds() / roamStats()  for checks
 --   BossVisuals.hidePads()               the old pad squares and the world's own pad bosses are not drawn (this client only)
+-- Outline (2026-12-01 experiment, the manager: "a black outline on all the bosses"; Config.Perf.BOSS_OUTLINE, hook HFB_BossOutline):
+--   BossVisuals.outline(model, on, opts?)  register a BOSS or a following PET model as a candidate for the black Highlight (opts.always =
+--                                       never dropped for distance: the carried boss; opts.rec is the roamer's record, the fought boss is
+--                                       always; opts.pet / opts.own = a pet, the local player's own pets rank right after the always ones).
+--                                       Nothing else is outlined (the manager, 2026-12-01: "only ... bosses and pets"). NOT for
+--                                       ViewportFrame portraits (Highlights do not render there). Only the picked models hold one.
+--   BossVisuals.outlineState() -> table  for checks: enabled, budget, count, held models, candidates     BossVisuals._outlineTick()  pick now
 -- Position and heading come from the server's leg and the server clock (Shared/Roam.at), each frame, locally. A boss is drawn
 -- only within CREATE_DIST of the camera (destroyed past DESTROY_DIST), at most WALK_BUDGET are animated (nearest first, the rest
 -- slide in their rest pose), the ground ring shows within ROAM.RING_SHOW studs, a label sized in studs hangs over the head.
@@ -29,6 +36,7 @@ local Net = require(Shared.Net)
 local Ids = require(Shared.Ids)
 local Skin = require(Shared.Skin)
 local Roam = require(Shared.Roam)
+local TestHooks = require(Shared.TestHooks)
 local Clock = require(script.Parent.Clock)
 local BossMoves = require(script.Parent.BossMoves)
 local Kit = require(script.Parent.Parent.Ui.Kit)
@@ -163,6 +171,7 @@ local TAG_OVERLAP_IN, TAG_OVERLAP_OUT = 0.8, 1.15 -- screen distance / tag heigh
 local TweenService = game:GetService("TweenService")
 
 local V = {}
+local outlineRemove -- defined with the outline manager below
 V.whenWarm = whenWarm -- M6 PERF-F: Base (placed) and Carry (carried) start their first loop through this
 
 -- ------------------------------------------------------------------------------------------------------ visibility budget
@@ -467,6 +476,164 @@ function V.show(model: Instance)
 	setHidden(model, false) -- (a beaten roamer's fade is put back by the next slow tick)
 end
 
+-- ------------------------------------------------------------------------------------------------------ boss outline
+-- A black Highlight (fill clear, Skin.Effects.bossOutline) on the bosses that matter most on screen, never more than Config.Perf.OUTLINE_BUDGET.
+-- Every boss model asks through V.outline(); the pick runs OUTLINE_TICK_S apart (not per frame): the fought and the carried boss first,
+-- then the rest by distance to the camera with hysteresis (a holder keeps its outline unless another is OUTLINE_STICKY studs nearer, and
+-- is held at least OUTLINE_MIN_HOLD_S). A model that is faded, hidden (the carry's hop, a beaten ghost, the placed LOD's block) or
+-- unparented loses it: the test is the body's LocalTransparencyModifier. Highlights are created and destroyed only when the pick changes.
+local PERF = Config.Perf
+local OUTFX = Skin.Effects.bossOutline
+local outCands = setmetatable({}, { __mode = "k" }) -- model -> { always = bool, rec = roamer record? }
+local outHeld = {} -- model -> { hl = Highlight, at = os.clock() }
+local outHeldN = 0
+local outAcc = 0
+
+local function outlineEnabled(): boolean
+	local h = TestHooks.get("BossOutline")
+	if h ~= nil then
+		return h == true
+	end
+	return PERF.BOSS_OUTLINE == true
+end
+
+local function outlineRelease(model: Instance)
+	local h = outHeld[model]
+	if h then
+		outHeld[model] = nil
+		outHeldN -= 1
+		if h.hl.Parent then
+			h.hl:Destroy()
+		end
+	end
+end
+
+local function outlineEligible(model: Model): boolean
+	if not (model.Parent and model:IsDescendantOf(workspace)) or model:GetAttribute("CarryHidden") == true then
+		return false
+	end
+	local body = model.PrimaryPart
+	return body ~= nil and body.LocalTransparencyModifier < 0.5
+end
+
+function V.outline(model: Model, on: boolean, opts)
+	if typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return
+	end
+	if on then
+		local c = outCands[model]
+		if not c then
+			c = {}
+			outCands[model] = c
+		end
+		c.always = opts ~= nil and opts.always == true
+		c.own = opts ~= nil and opts.own == true
+		c.pet = opts ~= nil and opts.pet == true
+		c.rec = opts ~= nil and opts.rec or nil
+	else
+		outCands[model] = nil
+		outlineRelease(model)
+	end
+end
+outlineRemove = function(model: Instance)
+	outCands[model] = nil
+	outlineRelease(model)
+end
+
+function V._outlineTick()
+	local clk = os.clock()
+	if not outlineEnabled() then
+		for m in pairs(table.clone(outHeld)) do
+			outlineRelease(m)
+		end
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position
+	local look = cam and cam.CFrame.LookVector
+	local forced, rest, mine = {}, {}, {}
+	for m, c in pairs(table.clone(outCands)) do
+		if outlineEligible(m) then -- (a pet model is parented at its first placement: not eligible before that, not dropped either)
+			if c.always or (c.rec and c.rec.mine == true) then
+				table.insert(forced, m)
+			elseif c.own then
+				table.insert(mine, m) -- the local player's own pets: right after the fought and carried boss (still behind the budget)
+			else
+				local pos = m:GetPivot().Position
+				local d = if camPos then (pos - camPos).Magnitude else 0
+				if d <= PERF.OUTLINE_MAX_DIST then
+					local held = outHeld[m]
+					local score = d
+					if camPos and look and (pos - camPos):Dot(look) < 0 then
+						score += 1000 -- behind the camera: after everything in front
+					end
+					if held then
+						score -= PERF.OUTLINE_STICKY
+						if clk - held.at < PERF.OUTLINE_MIN_HOLD_S then
+							score = -1 -- a fresh holder keeps it a moment
+						end
+					end
+					table.insert(rest, { m = m, s = score })
+				end
+			end
+		end
+	end
+	table.sort(rest, function(a, b)
+		return a.s < b.s
+	end)
+	local want, n = {}, 0
+	for _, m in ipairs(forced) do
+		if n < PERF.OUTLINE_BUDGET then
+			want[m] = true
+			n += 1
+		end
+	end
+	for _, m in ipairs(mine) do
+		if n < PERF.OUTLINE_BUDGET then
+			want[m] = true
+			n += 1
+		end
+	end
+	for _, e in ipairs(rest) do
+		if n >= PERF.OUTLINE_BUDGET then
+			break
+		end
+		want[e.m] = true
+		n += 1
+	end
+	for m in pairs(table.clone(outHeld)) do
+		if not want[m] or not m.Parent then
+			outlineRelease(m)
+		end
+	end
+	for m in pairs(want) do
+		if not outHeld[m] then
+			local hl = Instance.new("Highlight")
+			hl.Name = "HFB_BossOutline"
+			hl.FillColor = OUTFX.color
+			hl.FillTransparency = OUTFX.fillAlpha
+			hl.OutlineColor = OUTFX.color
+			hl.OutlineTransparency = OUTFX.outlineAlpha
+			hl.DepthMode = Enum.HighlightDepthMode.Occluded -- walls hide it
+			hl.Adornee = m
+			hl.Parent = m
+			outHeld[m] = { hl = hl, at = clk }
+			outHeldN += 1
+		end
+	end
+end
+
+function V.outlineState()
+	local held, cands = {}, 0
+	for m in pairs(outHeld) do
+		table.insert(held, m)
+	end
+	for _ in pairs(outCands) do
+		cands += 1
+	end
+	return { enabled = outlineEnabled(), budget = PERF.OUTLINE_BUDGET, count = outHeldN, held = held, candidates = cands }
+end
+
 -- ------------------------------------------------------------------------------------------------------ pads, not drawn
 -- The pads stay in the world until the server retires them (TEAM CALL M3-F15-1), but their squares, labels and the world's own
 -- pad bosses are not drawn on this client. A Boss_* template is left alone until its template is taken.
@@ -520,6 +687,34 @@ local function bandOf(creatureId: string, variant: string?): string
 	return Config.Fight.band(r).id
 end
 
+-- 2026-12-01 (the manager's playtest: the world label's number read as the boss's health): the Power row is "[fist] 10,000". The Power
+-- fist is the HUD counter's own icon (Skin.Icons.power via Kit.Icon). The row's group (icon, gap, number) is centred and laid out in STUDS from
+-- the digit count, so a 7-digit value (1,500,000) shrinks its number (TextScaled) instead of pushing it off the label.
+local POWER_ROW_H = TAG_H * 0.4 -- studs: the row's height (matches its 0.4 share of the label)
+local POWER_ICON = POWER_ROW_H * 0.85 -- studs: the fist is about the digits' height
+local POWER_GAP = 0.2 -- studs between the fist and the number
+local function layoutPower(rec)
+	local label, icon = rec.power, rec.powerIcon
+	if not (label and icon) then
+		return
+	end
+	local text = label.Text
+	local digits = #string.gsub(text, "%D", "")
+	local commas = #text - digits
+	local want = (digits * 0.58 + commas * 0.3) * POWER_ROW_H -- studs a number of this length draws about
+	local avail = TAG_W * 0.96 - POWER_ICON - POWER_GAP
+	local textW = math.min(want * 1.06, avail)
+	local x0 = (TAG_W - (POWER_ICON + POWER_GAP + textW)) / 2
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Size = UDim2.fromScale(POWER_ICON / TAG_W, POWER_ICON / TAG_H)
+	icon.Position = UDim2.fromScale(x0 / TAG_W, 0.8)
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.Size = UDim2.fromScale(textW / TAG_W, 0.4)
+	label.Position = UDim2.fromScale((x0 + POWER_ICON + POWER_GAP) / TAG_W, 0.6)
+end
+
+V._layoutPower = layoutPower -- for checks
+
 local function applyColours(rec)
 	if not rec.c then
 		return
@@ -532,6 +727,7 @@ local function applyColours(rec)
 	if rec.power then
 		rec.power.Text = Kit.commas(powerOf(rec.c, rec.v))
 		rec.power.TextColor3 = col
+		layoutPower(rec)
 	end
 	rec.band = band
 end
@@ -606,7 +802,8 @@ local function buildTag(rec, body: BasePart, lift: number)
 	local top = chip
 	textLabel(gui, "Name", UDim2.fromScale(1, 0.36), UDim2.fromScale(0, 0.24), C.white).Text = nameText
 	rec.power = textLabel(gui, "Power", UDim2.fromScale(1, 0.4), UDim2.fromScale(0, 0.6), C.white)
-	rec.texts = { top, gui:FindFirstChild("Name"), rec.power }
+	rec.powerIcon = Kit.Icon(gui, "power", { name = "PowerIcon", size = 32 }) -- the HUD Power counter's fist; sized by layoutPower
+	rec.texts = { top, gui:FindFirstChild("Name"), rec.power, rec.powerIcon }
 	-- the rarity dot: what a far roamer shows instead of the text
 	local dot = Instance.new("Frame")
 	dot.Name = "Dot"
@@ -636,6 +833,8 @@ local function fadeObj(o: GuiObject, alpha: number, instant: boolean)
 	local props = {}
 	if o:IsA("TextLabel") then
 		props.TextTransparency = alpha
+	elseif o:IsA("ImageLabel") then
+		props.ImageTransparency = alpha
 	end
 	if o.Name == "Rarity" or o.Name == "Dot" then
 		props.BackgroundTransparency = alpha
@@ -667,6 +866,9 @@ function V._tagFade(rec, mode: string, instant: boolean?)
 	fadeObj(t[1], if mode == "full" then 0 else 1, instant == true)
 	fadeObj(t[2], if mode == "full" then 0 else 1, instant == true)
 	fadeObj(t[3], if mode == "dot" then 1 else 0, instant == true)
+	if t[4] then
+		fadeObj(t[4], if mode == "dot" then 1 else 0, instant == true)
+	end
 	fadeObj(rec.dot, if mode == "dot" then 0 else 1, instant == true)
 	rec.dot.Visible = true
 end
@@ -710,6 +912,7 @@ end
 
 local function destroyBoss(rec)
 	if rec.boss then
+		outlineRemove(rec.boss)
 		pcall(BossMoves.stop, rec.boss)
 		local fxm = optionalBossFx()
 		if fxm and type(fxm.remove) == "function" then
@@ -747,7 +950,7 @@ local function destroyBoss(rec)
 	if rec.ring then
 		rec.ring:Destroy()
 	end
-	rec.boss, rec.ring, rec.gui, rec.power, rec.anim, rec.faded = nil, nil, nil, nil, nil, nil
+	rec.boss, rec.ring, rec.gui, rec.power, rec.powerIcon, rec.anim, rec.faded = nil, nil, nil, nil, nil, nil, nil
 end
 
 local function createBoss(rec, pos: Vector3, arrive: boolean)
@@ -776,6 +979,7 @@ local function createBoss(rec, pos: Vector3, arrive: boolean)
 	rec.range = Roam.range(Roam.groundHalf(size.X, size.Z), ROAM.FIGHT_RANGE_PAD)
 	rec.H = m:GetAttribute("H") or size.Y
 	rec.boss = m
+	V.outline(m, true, { rec = rec }) -- the fought one (rec.mine) always holds its outline
 	rec.born = if arrive then os.clock() else nil
 	rec.anim = false
 	local body = m.PrimaryPart
@@ -1255,6 +1459,11 @@ initRoam = function()
 		end
 		if slow then
 			slowTick(camPos, now)
+		end
+		outAcc += dt
+		if outAcc >= PERF.OUTLINE_TICK_S then
+			outAcc = 0
+			V._outlineTick()
 		end
 	end)
 end

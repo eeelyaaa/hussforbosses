@@ -25,6 +25,7 @@ return {
 		z5_t4 = { puff = { light, grey }, puffN = 10, smoke = { light, grey }, smokeN = 1, erupt = { light, grey }, eruptN = 4 },
 		z6_t3 = { puff = { light, grey }, puffN = 4 },
 	},
+	bossOutline = { color = grey, outlineAlpha = 0, fillAlpha = 1 },
 	titan = { main = grey, accent = light, tint = grey },
 	dust = grey,
 	cash = grey,

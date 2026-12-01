@@ -98,6 +98,8 @@ local HOOKS: { [string]: Hook } = {
 	AudioDry = { kind = "client", type = "boolean", doc = "true: Controllers/Audio plays nothing for real: every key request runs its normal voice, group-cap, variation and ducking logic and counts (Audio.counts / dropped / log), but no Sound:Play() is called (M4-05; the check reads the counts because nothing can be heard)" },
 	AudioShow = { kind = "client", type = "string", doc = "an M4 sound key (e.g. 'hit_small', 'boss_defeat', 'ui_open'; a bed follows the zone: use ZoneLightForce): Audio plays it once, 2D, and clears the attribute; a key with no wired id plays nothing (M4-05)" },
 	FeelOptions = { kind = "client", type = "string", doc = "'shake=on|off,reduced=on|off' (either part alone is fine): Feel.setOptions while set; the test clears it (clearing does not reset the options)" },
+	-- 2026-12-01 boss outline experiment (Controllers/BossVisuals)
+	BossOutline = { kind = "client", type = "boolean", doc = "true/false: overrides Config.Perf.BOSS_OUTLINE live (the black Highlight outline on the bosses that matter most on screen, at most Config.Perf.OUTLINE_BUDGET); read by BossVisuals every pick (4 a second), so flip it during play for a side-by-side look; the test clears it" },
 	-- M3-21 (Controllers/ZoneLighting)
 	ZoneLightForce = { kind = "client", type = "number", doc = "0..6: ZoneLighting eases to that zone's lighting row (0 = hub = the base) whatever the avatar's position; clear it to follow the position again" },
 	ZoneLightPhone = { kind = "client", type = "boolean", doc = "true applies the phone fallback (DepthOfField off, Bloom and SunRays per Skin.Lighting.phone), false restores what was there; the test clears it" },

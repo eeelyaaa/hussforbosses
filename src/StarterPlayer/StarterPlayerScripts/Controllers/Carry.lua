@@ -167,6 +167,7 @@ local function attach(creatureId: string)
 		return
 	end
 	model:PivotTo(target)
+	BossVisuals.outline(model, true, { always = true }) -- the carried boss always holds its outline (the experiment: Config.Perf.BOSS_OUTLINE)
 	markTitan(model, S.variant)
 	model:SetAttribute("CarryUid", S.uid) -- REL-CARRY-7: which carry this head copy draws (checks read it)
 	carried = { model = model, uid = S.uid, rp = model:GetPivot(), raw = nil, written = nil }
@@ -217,6 +218,7 @@ local function makeDropped(p)
 		return
 	end
 	markTitan(model, p.variant)
+	BossVisuals.outline(model, true)
 	local lift = model:GetExtentsSize().Z / 2
 	local r = root()
 	local look = r and Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z) or Vector3.new(0, 0, -1)
