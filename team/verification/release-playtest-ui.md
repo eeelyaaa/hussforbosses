@@ -65,11 +65,16 @@ this task was committed by me.
 ### 5. Pets: the stat badge over the FOLLOW button
 - **Cause:** the sticker hung on the portrait's bottom-right corner 8 px outside it, into the right column where the button starts; with the
   text floor on a phone it is wider than the portrait.
-- **Fix (`Ui/Pets.lua`):** the badge hangs centred on the portrait's bottom edge inside a left column as wide as the portrait or the widest badge
-  at this scale; the right column (name, description, button) starts after it with the kit gap + outline. Card bottom: lip + outline + 1 under
-  the button (the button crossed the card's bottom by 1 px at 640 x 300); the canvas keeps the outline room under the last card.
+- **Fix (`Ui/Pets.lua`):** the badge hangs centred on the portrait's bottom edge, inside the portrait's column. Where its words on one line are
+  wider than the portrait allows (the text floor makes them wider on a phone; at the badge's size 20 most are), they break at the first space
+  onto two lines ("1.5x" over "DAMAGE"), the badge sits 10 px higher and the column stays the portrait's width (a first version widened the
+  column instead: the pet names were then cut at 640 x 300, TextFit T1, and the last card no longer fitted the short window, ReleaseUi U6).
+  The column gap is the old 8 px while the badge fits the portrait, the kit gap + outline if one ever widens it. Card bottom: lip + outline + 1
+  under the button (the button crossed the card's bottom by 1 px at 640 x 300); the canvas keeps the outline room under the last card.
+- **Check row changed (same words, not loosened):** ScreensPets "benefit in plain words, on a tilted sticker" now compares the words with the
+  line break read as a space.
 - **Rows:** P5 (owned/following and none owned): no badge over a button of its card; badge inside its card and the scroller. Before 0 / 20,
-  after 20 / 0. Cost: the right column is narrower, so descriptions wrap one line more on a phone (TextFit T1 and ReleaseUi U6 re-checked).
+  after 20 / 0. Say so to the manager: the badges are now two-line stamps on the picture's bottom edge.
 
 ### 6. The REBIRTH tile "does nothing" during the tutorial
 - **Not reproduced in code.** A play probe (fresh profile, SaveOff, AgentGuard, TutorialReset, then TutorialStep 5, removed after): at T5 the
@@ -98,17 +103,21 @@ lip and outline, the X, toggles, slider tracks with their knob) overlap; no butt
 P7: before 312 / 8, after 320 / 0.
 
 ## Check results (edit mode, after a sync each time; lock `gui-playfix`)
+Repo scans after: check_guard 261 / 0 without the guard, check_skin 0 hits, check_labels 0, check_assets 0 missing, check_streaming 0,
+check_analytics 0 problems, check_nosteal 1 hit (the known comment line `studio/BuildPlots.lua:197`, not this task's).
+Workspace attributes at the end: `HussForBosses` only (cleared others' leftovers: HFB_SaveOff, HFB_AgentGuard, ScreensFightRun, HFB_WorldHubLog).
+The play probe and the throwaway Rewards module were removed. Nothing saved, committed, pushed or uploaded.
 | Check | Before | After |
 |---|---|---|
-| ReleasePlaytest (new, P1..P7) | 1101 / 269 (partly new code: Rewards was already synced) | RESULT_RP |
-| ReleaseUi | | RESULT_RU |
+| ReleasePlaytest (new, P1..P7) | 1101 / 269 (partly new code: Rewards was already synced) | **1370 / 0** (P1 395/0, P2 210/0, P3 365/0, P4 45/0, P5 20/0, P6 15/0, P7 320/0) |
+| ReleaseUi | | 430 / 0 (a mid-run 429 / 1, U6 Pets at 640 x 300: the last card did not fit the short window whole; fixed, see item 5) |
 | ScreensRewards | | 250 / 0 |
-| ScreensPets | | RESULT_SP |
-| ScreensTutorial | | RESULT_ST |
-| TextFit | | RESULT_TF |
+| ScreensPets | | 434 / 0 (one row changed, see item 5) |
+| ScreensTutorial | | 6075 / 0 (mid-run: "hide clears every frame" failed on the new PlateWrap holder; hide() now hides it) |
+| TextFit | | 1121 / 0 (mid-run: pet names cut at 640 x 300 while the badge widened the column; fixed, see item 5) |
 | UiLook | | 376 / 0 |
 | UiKit | | 505 / 0 |
-| ScreensA | | RESULT_SA |
+| ScreensA | | 2935 / 0 (one run had 1 FAIL in N12 "a short hold (0.3 s) sells nothing", a timing row in Confirm, untouched here; passed on the rerun) |
 | ScreensB | | 990 / 0 |
 | ScreensC | | 5175 / 0 |
 | ScreensM6 | | 365 / 0 |
@@ -118,8 +127,8 @@ P7: before 312 / 8, after 320 / 0.
 | ScreensW5 | | 126 / 0 |
 | HudViews | | 287 / 0 |
 | ContractM6 | | 42 / 0 |
-| UiFun | | RESULT_UF |
-| ScreensUp (alone) | | RESULT_SU |
+| UiFun | | 114 / 0 (1 known UNVERIFIED) |
+| ScreensUp (alone) | | 5 FAIL "HUD slot shows the affordable badge" at 5 viewports: the known order-dependent row (`m6-text-transparent.md`, `release-ui-fixes.md`), run after a sync but in the same Studio session as the others |
 
 ## On-screen list for the orchestrator (UNVERIFIED until looked at)
 1. Fresh profile at 839 x 390 and 640 x 300: at T2 and at T5 ("GO BEAT THE BAG BRUTE!") open Rewards, Shop, Upgrades, Pets, Settings, Rebirth:

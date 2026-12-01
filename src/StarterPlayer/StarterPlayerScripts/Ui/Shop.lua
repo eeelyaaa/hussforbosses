@@ -274,7 +274,7 @@ end
 local function layout(scroll: ScrollingFrame, W: number)
 	local gap = 8
 	local cols = 3
-	local cw = (W - gap * (cols - 1)) / cols
+	local cw = math.floor((W - gap * (cols - 1)) / cols) -- REL-PT-4: whole px, so a centred row is centred to the pixel
 	-- M5 P4: the description well is as tall as the longest description measured at this width (66 at least): no text is cut
 	DESC_H = 66
 	for _, text in pairs(N.ui.shop.desc) do

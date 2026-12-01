@@ -39,7 +39,7 @@ local ZoneCard = { AUTO_START = false }
 local L = {
 	PAD_X = 8, PAD_Y = 5, ICON = 40, ICON_OUT = 10, TEXT_X = 36, GAP = 8, ROW_GAP = 3, TAG_H = 22, EDGE = 8,
 	ODDS_PAD = 5, CHIP_GAP = 3, ODDS_EDGE = 6, ODDS_STEP = 4,
-	Z_STRIP = 60, Z_ODDS = 55,
+	Z_STRIP = 60, Z_ODDS = 45, -- REL-PT-1: the odds panel lives on the HUD root: 45 keeps it under the screens' layer (50), so an open screen covers it
 }
 
 local cur = nil -- { e, kind, zone, frame, odds, shownAt, holdS, oddsHoldS, leaving, ... }

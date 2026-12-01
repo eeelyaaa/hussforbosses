@@ -129,6 +129,18 @@ Evidence `verification/release-carry-fixes.md`. Run in Studio 2026-11-30 (second
 | REL-AUDIO-1 | "remove the walking sound of the bosses": walk steps and the Titan step silent, ids out of the skin, out of tier A, assets marked unused | DONE (AudioM4 62/0, AudioM6 59/0; 12 s live: 145 steps, 0 sounds) | Function done | `release-carry-fixes.md` |
 - UNVERIFIED on screen (orchestrator, computer use): the DROP tile and card at 874x402 and 640x300, the card on a bought boss, G and Y; list in the evidence file.
 
+## Release: the new-user playtest's UI findings (gui-designer gui-playfix, 2026-11-30)
+Evidence `verification/release-playtest-ui.md`; TEAM CALL REL-PT-1..7. Check `ReleasePlaytest` 1370 / 0 (P1..P7, 5 viewports).
+| Id | Task | Status | Evidence |
+|---|---|---|---|
+| REL-PT-1 | Tutorial overlay steps aside over every open screen (own-step screens keep hole + arrow); toasts and zone odds never over a screen's header | DONE Function (P1 395/0; ScreensTutorial 6075/0) | `release-playtest-ui.md` |
+| REL-PT-2/3 | Rewards: SPECIAL tag above DAY 7; CLAIM DAY and card buttons keep the kit gap from their outline (was overlapping the cards) | DONE Function (P2 210/0, P3 365/0 in 14 states; ScreensRewards 250/0) | `release-playtest-ui.md` |
+| REL-PT-4 | Shop: centred short rows, full-width bought-cash strip | DONE Function (P4 45/0) | `release-playtest-ui.md` |
+| REL-PT-5 | Pets badges on the picture, clear of the buttons (two-line where wide) | DONE Function (P5 20/0; ScreensPets 434/0; TextFit 1121/0; ReleaseUi 430/0) | `release-playtest-ui.md` |
+| REL-PT-6 | REBIRTH tile silent in the tutorial: not reproduced; silent-tap shake + toast added | DONE Function (P6 15/0); cause UNVERIFIED on screen | `release-playtest-ui.md` |
+| REL-PT-7 | Generic no-overlap row: Settings knob, Boss UPGRADE row gap, Pets card bottom fixed | DONE Function (P7 320/0) | `release-playtest-ui.md` |
+- UNVERIFIED on screen (orchestrator, computer use): the 8-item list in the evidence file (REBIRTH at T1..T13 included). Friction/Feel/Look passes not run. Not committed.
+
 ## Release: analytics before the ads (scripter-funnel, opus, 2026-11-30)
 Evidence `verification/release-analytics.md`; TEAM CALL REL-AN-1..4. `tools/check_analytics.py` 0 problems.
 | Id | Task | Status | Evidence |

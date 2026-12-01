@@ -215,20 +215,25 @@ local function build(body: Frame)
 			capText = Hud.fill(N.ui.boss.capLevel, { a = info.level, b = info.levelCap })
 		end
 	end
-	local capH = if capText then 24 else 0
+	-- REL-PT-7 (the generic overlap row, 640 x 300: UPGRADE's lip and outline reached PICK UP / SELL by 1 px): the row gap is the lip and both
+	-- outlines (screen px, so more design px on a phone) plus 4, never under the old 12; the cap line starts under UPGRADE's lip and outline
+	local o = math.ceil(U.outlinePx / math.max(Kit.scale(), 0.01))
+	local rowGap = math.max(12, U.lipPx + 2 * o + 4)
+	local capTop = th + U.lipPx + o + 2
+	local capH = if capText then math.max(0, capTop + 20 + 4 - th - rowGap) else 0
 	local up = Kit.Button(right, { name = "Upgrade", text = text, fill = C.cashGreen, textSize = TY.button, size = UDim2.new(1, 0, 0, th), position = UDim2.fromOffset(0, 134) })
 	up.root.ZIndex = 3
 	up.setEnabled(cost ~= nil and cash >= cost)
 	BossPanel._capLine = nil
 	if capText then
-		local cl = Kit.Text(right, { name = "CapLine", text = capText, size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(0, 134 + th + 2), sizeU = UDim2.new(1, 0, 0, 20) })
+		local cl = Kit.Text(right, { name = "CapLine", text = capText, size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(0, 134 + capTop), sizeU = UDim2.new(1, 0, 0, 20) })
 		cl.ZIndex = 4
 		BossPanel._capLine = cl
 	end
 	up.onActivated(function()
 		send("Boss", "Upgrade", { uid = info.uid })
 	end)
-	local pick = Kit.Button(right, { name = "PickUp", text = N.ui.boss.pickUp, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(170, th), position = UDim2.fromOffset(0, 134 + th + 12 + capH) })
+	local pick = Kit.Button(right, { name = "PickUp", text = N.ui.boss.pickUp, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(170, th), position = UDim2.fromOffset(0, 134 + th + rowGap + capH) })
 	pick.root.ZIndex = 3
 	pick.onActivated(function()
 		send("Base", "PickUp", { spotIndex = info.spot })
@@ -249,7 +254,7 @@ local function build(body: Frame)
 		local amount = if typeof(info.sell) == "number" then info.sell elseif okC then Confirm.estimate(info.income) else info.income * 20
 		local sellText = Hud.fill(N.ui.boss.sell or N.ui.confirm.sell, { amount = Counters.short(amount) })
 		local sx = 170 + 12
-		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + 12 + capH) })
+		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + rowGap + capH) })
 		sell.root.ZIndex = 3
 		-- the game designer's confirm rule (requirements/m6-design.md section 4): an ordinary boss = two taps (SELL turns into
 		-- "SELL FOR $X?" for Config.Base.SELL_CONFIRM_S); a precious one (info.precious: bought, Titan, the special, level 5+, the
@@ -341,7 +346,7 @@ local function build(body: Frame)
 			end)
 		end)
 	end
-	return math.max(2 * th + 96, 134 + 2 * th + 12 + capH) + 4, up.face
+	return math.max(2 * th + 96, 134 + 2 * th + rowGap + capH + U.lipPx) + 4, up.face
 end
 
 local function open()

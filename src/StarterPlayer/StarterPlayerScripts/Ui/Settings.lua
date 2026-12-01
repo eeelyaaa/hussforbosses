@@ -106,13 +106,16 @@ local function slider(body: Frame, y: number, h: number, key: string, iconKey: s
 	hit.Size = UDim2.new(1, -(trackX0 + trackX1), 1, 0)
 	hit.ZIndex = 4
 	hit.Parent = r
+	-- REL-PT-7 (the generic overlap row: at 0 % and 100 % the knob, 26 wide with its outline, hung over the "-" / "+" buttons): the track is
+	-- inset in its row by half the knob and its outline, so the knob's ends stay inside the touch row and clear of both buttons
+	local kin = 13 + math.ceil(U.outlinePx / math.max(Kit.scale(), 0.01))
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	track.BackgroundColor3 = C.pipEmpty
 	track.BorderSizePixel = 0
 	track.AnchorPoint = Vector2.new(0, 0.5)
-	track.Position = UDim2.new(0, 0, 0.5, 0)
-	track.Size = UDim2.new(1, 0, 0, 14)
+	track.Position = UDim2.new(0, kin, 0.5, 0)
+	track.Size = UDim2.new(1, -2 * kin, 0, 14)
 	track.ZIndex = 4
 	track.Parent = hit
 	local fillBar = Instance.new("Frame")
@@ -141,7 +144,7 @@ local function slider(body: Frame, y: number, h: number, key: string, iconKey: s
 	pct.Text = string.format("%d", math.floor(vals[key] * 100 + 0.5)) .. N.ui.percent
 
 	local function setFrom(x: number)
-		local f = snap((x - hit.AbsolutePosition.X) / math.max(hit.AbsoluteSize.X, 1))
+		local f = snap((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)) -- REL-PT-7: the inset track is the 0..1 range
 		vals[key] = f
 		fillBar.Size = UDim2.fromScale(f, 1)
 		knob.Position = UDim2.new(f, 0, 0.5, 0)

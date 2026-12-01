@@ -2010,3 +2010,25 @@ Applied: `vault/playbooks/scripter.md` "Log funnel steps from the server" (incl.
   TutorialComplete includes skippers who went on. Read with TutorialSkipped. Days since the FIRST join would need a save field; not added on
   release day (the dashboard's retention page covers D1/D7).
 - **REL-AN-4** Re-pinned counts (not loosened): Analytics a15-a17 and ContractM5 D12 10 -> 15 custom names with samples for every new one.
+
+### TEAM CALLs REL-PT-1..7: the new-user playtest's UI findings (gui-designer gui-playfix, 2026-11-30; `verification/release-playtest-ui.md`)
+The manager, 2026-11-30: "do a full playtest as a 'new user'. Look for issues in UI layouts ... make sure no buttons overlay like the 'claim day 1
+button'. make sure everything looks and works good." Check: `studio/checks/ReleasePlaytest.lua` P1..P7 (1370 / 0 after; 1101 / 269 before).
+- **REL-PT-1** While a screen that is not the tutorial step's own is open, the whole tutorial overlay steps aside (plate, progress bar, goal chip,
+  rims, arrow, edge pointer, dim, Skip) and comes back on close. This replaces M5 W5's "the plate stays" (the manager's rule now: every screen fully
+  readable). The step's own screen (T11 boss panel, T12 Upgrades) keeps hole, rims and arrow; the arrow stays under its header; the plate goes
+  above / below the panel or hides. "Own" = the hole's GUI target lives in that modal (`Modal_<name>` ancestor). Toasts never cross an open
+  screen's header (above the panel, else below, else under the header). Zone odds panel ZIndex 55 -> 45 (under the screens' layer).
+  `Ui/Tutorial.lua`, `Ui/Hud.lua` (`Hud.openPanels`), `Ui/Toasts.lua`, `Ui/ZoneCard.lua`; `Controllers/Tutorial.lua` not touched.
+- **REL-PT-2** The day-7 SPECIAL tag sits wholly above the tile in a band of its own at the top of the strip (`Ui/Rewards.lua`).
+- **REL-PT-3** Gaps around buttons are measured from the button's OUTLINE and lip, not its face (outlines are screen px: 4 design px on a phone):
+  CLAIM DAY n now keeps the kit gap above the cards (it overlapped them by 1-4 px: the manager's "claim day 1 button"); card buttons keep U.gap +
+  outline from the card's right and bottom and from the sticker row (`Ui/Rewards.lua`, `cardGeom`).
+- **REL-PT-4** Shop: short rows are centred; bought cash is a full-width info strip under the packs (`Ui/Shop.lua`).
+- **REL-PT-5** Pets: the benefit badge hangs centred on the portrait's bottom edge; wider than the portrait, it breaks onto two lines rather
+  than widening the column (which cut pet names on a phone). ScreensPets' badge-words row reads the line break as a space (same words).
+- **REL-PT-6** The REBIRTH tile's silence was not reproduced (play probe at T5: nothing Active over the tile, `Rebirth.toggle` opens). Safety net:
+  a screen tile whose press leaves no screen open after 0.35 s shakes and toasts `Names.ui.reasons.restricted` (`Hud.silentTaps` counts it).
+- **REL-PT-7** The generic no-overlap row (P7) found and fixed: the Settings slider knob over "-" / "+" (track inset by half the knob + outline),
+  the boss panel's UPGRADE lip on PICK UP / SELL at 640 x 300 (row gap = lip + both outlines + 4, never under 12), Pets' button crossing its
+  card's bottom at 640 x 300 (card bottom = lip + outline + 1).

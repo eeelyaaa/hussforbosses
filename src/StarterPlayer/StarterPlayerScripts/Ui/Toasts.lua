@@ -89,7 +89,52 @@ function Toasts.place()
 			x = math.min(want, rootW - TOAST_W / 2 - 8)
 		end
 	end
+	-- REL-PT-1 (the new-user playtest: every screen must stay readable): the toasts sit above the screens' layer, so while a screen is open
+	-- they never cross its header (title, cash plate, X). Above the panel where they fit (the top bar's free middle counts); else below it;
+	-- else just under the header, over the top of the body (never over the header).
+	local panels = if type(Hud.openPanels) == "function" then Hud.openPanels() else {}
+	local top = panels[#panels]
+	if top and root and top.panel.AbsoluteSize.Y > 0 then
+		local s = Kit.scale()
+		local p0 = (top.panel.AbsolutePosition - root.AbsolutePosition) / s
+		local o = U.outlinePx / math.max(s, 0.01)
+		local py0, py1 = p0.Y - o, p0.Y + top.panel.AbsoluteSize.Y / s + o
+		local rootH = root.AbsoluteSize.Y / s
+		local need = Toasts.height()
+		local hb = py0
+		if top.header and top.header.AbsoluteSize.Y > 0 then
+			hb = (top.header.AbsolutePosition.Y - root.AbsolutePosition.Y + top.header.AbsoluteSize.Y) / s
+		end
+		local ty
+		if py0 - 4 - need >= 4 then
+			ty = math.max(4, py0 - 4 - need)
+		elseif py1 + 4 + need <= rootH - 4 then
+			ty = py1 + 4
+		else
+			ty = hb + 6 + 2 * math.ceil(U.outlinePx / math.max(s, 0.01)) -- clear of the header's outline and its own
+		end
+		local cx = (top.panel.AbsolutePosition.X - root.AbsolutePosition.X + top.panel.AbsoluteSize.X / 2) / s
+		holder.Position = UDim2.new(0, cx, 0, ty)
+		holder:SetAttribute("OverScreen", top.name)
+		return
+	end
+	holder:SetAttribute("OverScreen", nil)
 	holder.Position = if x then UDim2.new(0, x, 0, y) else UDim2.new(0.5, 0, 0, y)
+end
+
+-- the height the shown toasts take (design px), at least one line's plate
+function Toasts.height(): number
+	local h, n = 0, 0
+	if holder then
+		local s = Kit.scale()
+		for _, c in ipairs(holder:GetChildren()) do
+			if c:IsA("GuiObject") and c.AbsoluteSize.Y > 0 then
+				h += c.AbsoluteSize.Y / s
+				n += 1
+			end
+		end
+	end
+	return math.max(h + math.max(0, n - 1) * 4, Kit.textSize(TY.small) + 12) + 2 * math.ceil(U.wellOutlinePx / math.max(Kit.scale(), 0.01))
 end
 
 local order = 0
@@ -125,6 +170,8 @@ function Toasts.show(text: string, kind: string?, life: number?)
 	label.TextWrapped = true
 	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.ZIndex = 62
+	Toasts.place() -- REL-PT-1: again with this toast's height (above an open screen's panel it needs its room)
+	task.defer(Toasts.place)
 	for _, d in ipairs(plate:GetChildren()) do
 		if d.Name == "Studs" then
 			d.ZIndex = 61
@@ -175,6 +222,11 @@ function Toasts.start(ctx)
 		return
 	end
 	Toasts.build(root)
+	if type(Hud.onModalOpened) == "function" then
+		Hud.onModalOpened(function()
+			task.defer(Toasts.place) -- REL-PT-1: a screen opening under a shown toast moves it off the header
+		end)
+	end
 	-- M6 N8: a banner that arrives (or leaves) while a toast is up moves the toasts at once; place() ran only when a toast was shown, so
 	-- a banner dropping in afterwards could sit over a two-line toast (one candidate for the manager's cut-off line; not reproduced)
 	task.spawn(function()

@@ -61,6 +61,7 @@ local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth 
 -- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
 -- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
 local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen", drop = "white" }
+local SCREEN_SLOT = { shop = true, upgrades = true, pets = true, rebirth = true, settings = true, rewards = true } -- REL-PT-6: slots that open a screen
 local function slotColour(name: string?): Color3
 	if name == "tierMythic" then
 		return C.tier[6]
@@ -626,7 +627,27 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 		task.defer(Hud.sizeTiles)
 	end)
 	ib.button.onActivated(function()
+		-- REL-PT-6 (the new-user playtest, 2026-11-30: the REBIRTH tile "does nothing visible" during the tutorial; not reproduced in code): a
+		-- screen tile never answers with silence. When nothing was open before the press and no screen is open 0.35 s after it, the tile shakes
+		-- and a toast says why in the skin's words (Names.ui.reasons.restricted, "Not right now.")
+		local wasOpen = Hud.modalShowing()
 		task.spawn(fn)
+		if SCREEN_SLOT[name] and not wasOpen then
+			task.delay(0.35, function()
+				if tiles[name] == nil or tiles[name].holder ~= ib.holder or not ib.holder.Parent or Hud.modalShowing() then
+					return
+				end
+				Hud.silentTaps = (Hud.silentTaps or 0) + 1
+				Kit.shake(ib.button.face, 6, 2)
+				local okT, Toasts = pcall(function()
+					return require(script.Parent.Toasts)
+				end)
+				local why = (N.ui.reasons and (N.ui.reasons.restricted or N.ui.reasons.generic)) or ""
+				if okT and type(Toasts) == "table" and type(Toasts.show) == "function" and why ~= "" then
+					Toasts.show(why, "warn")
+				end
+			end)
+		end
 	end)
 	if ib.icon then
 		-- A-2 3.1: each tile's icon tilts -4 degrees at rest and goes to 0 while pressed

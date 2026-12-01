@@ -249,12 +249,27 @@ local function x0(): number
 end
 
 -- REL-PT-5 (the new-user playtest, 2026-11-30: each card's hanging stat badge, "2x POWER", "1.25x SPEED", "1.5x DAMAGE", covered the left end of the
--- FOLLOWING / FOLLOW ME button): the badge hangs centred on the portrait's bottom edge, inside the card's left column, and the right column
--- (name, description, button) starts after that column with the kit's gap (U.gap) plus the outline. The left column is as wide as the portrait or
--- the widest badge at this scale (the text floor makes the badge wider on a phone), whichever is wider.
+-- FOLLOWING / FOLLOW ME button): the badge hangs centred on the portrait's bottom edge, inside the portrait's column, clear of the right column
+-- (name, description, button). Where its words on one line are wider than the portrait allows (the text floor makes them wider on a phone), they
+-- break at the first space onto two lines ("1.5x" over "DAMAGE") instead of widening the column (a wider column cut the pet names on a phone).
 local STICKER_TEXT = 20
 local function outlineD(): number
 	return math.ceil(U.outlinePx / math.max(Kit.scale(), 0.01))
+end
+local function badgePad(): number
+	return 2 * U.chipPadX + 2 * math.ceil(U.wellOutlinePx / math.max(Kit.scale(), 0.01)) + 4 -- padding, outline, the tilt's corners
+end
+-- the badge's words as drawn (one line, or two) and its line count
+local function badgeText(t: string): (string, number)
+	local room = PICW - badgePad()
+	if Kit.measure(t, STICKER_TEXT, 1000).X <= room then
+		return t, 1
+	end
+	local a, b = string.match(t, "^(%S+)%s+(.+)$")
+	if a and b then
+		return a .. "\n" .. b, 2
+	end
+	return t, 1
 end
 local function leftW(): number
 	local S = SECTION()
@@ -262,15 +277,20 @@ local function leftW(): number
 	for _, petId in ipairs(Config.Pets.ORDER) do
 		local t = S.benefit and S.benefit[petId]
 		if t and t ~= "" then
-			-- the badge: its words, the chip's padding each side, its outline each side, and the -6 degree tilt's corner room
-			local bw = math.ceil(Kit.measure(t, STICKER_TEXT, 1000).X) + 2 * U.chipPadX + 2 * math.ceil(U.wellOutlinePx / math.max(Kit.scale(), 0.01)) + 4
-			w = math.max(w, bw)
+			local shown = badgeText(t)
+			local widest = 0
+			for line in string.gmatch(shown, "[^\n]+") do
+				widest = math.max(widest, Kit.measure(line, STICKER_TEXT, 1000).X)
+			end
+			w = math.max(w, math.ceil(widest) + badgePad())
 		end
 	end
 	return w
 end
 local function colX(): number
-	return 8 + leftW() + U.gap + outlineD()
+	local lw = leftW()
+	-- the old 8 px gap while the badge stays inside the portrait's width; the kit gap + outline once a badge widens the column
+	return if lw <= PICW then 8 + PICW + 8 else 8 + lw + U.gap + outlineD()
 end
 
 -- M5 G0 (M5-P45 TextFit fail): the DescWell's height for the widest description of every pet at this card width,
@@ -291,7 +311,8 @@ end
 -- the right column: name, description well, the button row; the card is never shorter than the picture and its sticker (A-2 3.3: 150)
 local NAME_H = 22
 local function cardH(wellH: number?): number
-	return math.max(150, 4 + NAME_H + 4 + (wellH or DESC_WELL_MIN) + 6 + math.max(SC.BTN_H, thH()) + 8, PICW - SC.PIC_OVER + SC.STICKER_H + 6)
+	-- REL-PT-7: under the button its lip and outline (screen px: more design px on a phone) and 1 more, so the button never crosses the card's bottom
+	return math.max(150, 4 + NAME_H + 4 + (wellH or DESC_WELL_MIN) + 6 + math.max(SC.BTN_H, thH()) + math.max(8, U.lipPx + outlineD() + 1), PICW - SC.PIC_OVER + SC.STICKER_H + 6)
 end
 
 local STRIP_H = 30
@@ -366,7 +387,9 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 		pic = t
 	end
 	-- the benefit sticker hangs centred on the picture's bottom edge, tilted, inside the left column (REL-PT-5: it covered the button before)
-	local sticker = ScreenFun.sticker(f, { name = "Benefit", text = S.benefit[petId] or "", fill = ScreenFun.color(SC.BENEFIT[petId]), height = SC.STICKER_H, size = STICKER_TEXT, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + LW / 2, -SC.PIC_OVER + PICW), anchor = Vector2.new(0.5, 0.5) })
+	local bText, bLines = badgeText(S.benefit[petId] or "")
+	local bH = if bLines > 1 then SC.STICKER_H + math.ceil(Kit.measure("X", STICKER_TEXT, 1000).Y) - 6 else SC.STICKER_H
+	local sticker = ScreenFun.sticker(f, { name = "Benefit", text = bText, fill = ScreenFun.color(SC.BENEFIT[petId]), height = bH, size = STICKER_TEXT, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + LW / 2, -SC.PIC_OVER + PICW - (if bLines > 1 then 10 else 0)), anchor = Vector2.new(0.5, 0.5) })
 	sticker.ZIndex = 7
 	for _, d in ipairs(sticker:GetDescendants()) do
 		if d:IsA("GuiObject") then
@@ -474,7 +497,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 		table.insert(cards, cardF)
 		first = first or face
 	end
-	return Kit.edgePad() + SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad() + U.gap), first, cards -- REL-UI-6: the last row's outline and a gap stay inside the canvas
+	return Kit.edgePad() + SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad()), first, cards -- REL-UI-6: the last row's outline stays inside the canvas (REL-PT-5: the button's lip is inside the card now, so no extra gap: on a 640 x 300 phone the last card must fit the short window whole)
 end
 
 local function build(body: Frame, m)

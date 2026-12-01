@@ -1121,6 +1121,7 @@ function Tutorial.hide()
 	S.holes = {}
 	S.lineText = ""
 	S.group.Visible = false
+	S.plateWrap.Visible = false -- REL-PT-1: the holder goes too (layoutPlate shows it again with the next line)
 	S.plateRect = nil
 	S.skipOn = false
 	S.skip.root.Visible = false
