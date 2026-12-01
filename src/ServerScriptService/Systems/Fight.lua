@@ -12,6 +12,8 @@
 -- Fight.State); Punch's Heartbeat calls Fight.clockTick, and at endsAt the boss wins (loss, reason 'time'). SF1: attackRelease
 -- judges on the receipt when the claimed lag passes Config.Fight.lagAllow(measured ping) (Punch passes it). The newcomer ramp
 -- (the first three non-tutorial fights of an M5 profile) lengthens the wind-up by Config.Fight.ATTACK.NEWCOMER_EXTRA_S.
+-- REL-FIGHT-1 (2026-11-30): every punch's damage x f.dmgMult = Config.Fight.overPowerMult(r) (1 at or above the boss's Power and
+-- in the tutorial's fight; (1 / r) ^ 2.5 under it), so perfect timing alone cannot beat a boss far above the player's Power.
 -- Other systems: Fight.onStart(fn(player, fight)), Fight.onEnd(fn(player, fight, state)) (M1-11's Carry
 -- listens for state == "win" to put the boss on the player's head).
 local Players = game:GetService("Players")
@@ -52,6 +54,7 @@ export type FightT = {
 	timeLimitS: number?, -- the limit it was started with (Config.Fight.TIME.LIMIT_S or HFB_FightTimeS)
 	clockHint: boolean?, -- the profile's first clocked fight (the client's "Hurry!" line at WARN_S shows only then)
 	newcomer: number?, -- the newcomer ramp's fight number (1..3) when its extra wind-up applies, else nil
+	dmgMult: number, -- REL-FIGHT-1: Config.Fight.overPowerMult(ratio) at start (1 at or above the boss's Power, and in the tutorial's fight)
 }
 
 -- M5-F-1: one attack (Fight.Attack). Times on the server clock.
@@ -351,7 +354,7 @@ function Fight.applyBeat(player: Player, fightId: number, burstSeq: number, grad
 	end
 	local gv = Config.Punch.HUSS_VALUE[grade] or 0
 	local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
-	local damage = f.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Boosts.get(player, "damage") * cm
+	local damage = f.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * Boosts.get(player, "damage") * cm * (f.dmgMult or 1) -- REL-FIGHT-1
 	-- M5 G3 (TEAM CALL M5-G3-b): the tutorial's first fight cannot be won before one counter (Tutorial.fightFloor)
 	if not counter and (((f :: any).counters or 0) == 0) then
 		local floor = tutorialFloor(player)
@@ -966,11 +969,14 @@ local function beginRoamer(player: Player, id: string): FightT?
 		hearts = Boosts.get(player, "hearts"),
 		startedAt = workspace:GetServerTimeNow(),
 		over = false,
+		dmgMult = 1,
 	}
 	;(f :: any).roamerId = id
 	;(f :: any).variant = info.variant
 	-- M5-GD-11 + the newcomer ramp: the tutorial's fight (T5 / T6) has no clock, no ramp and is not counted
 	local inTutorial = tutorialFight(player)
+	-- REL-FIGHT-1: an under-powered fight's punches are weaker (Config.Fight.OVERPOWER); never in the tutorial's fight
+	f.dmgMult = if inTutorial and Config.Fight.OVERPOWER.TUTORIAL ~= true then 1 else Config.Fight.overPowerMult(ratio)
 	local nc = if inTutorial then nil else newcomerFight(player)
 	f.newcomer = nc
 	f.attack = newAttackState(player, band.id, if nc then Config.Fight.newcomerExtra(nc) else 0) -- M5-F-1 (Systems/Punch opens the first slot from Fight.onStart)
@@ -986,7 +992,7 @@ local function beginRoamer(player: Player, id: string): FightT?
 	f.bossPos = Roam.positionAt(id, Zones.now())
 	f.spot = if f.bossPos then standAtRoamSpot(player, id, f.bossPos :: Vector3) else nil
 	Funnel.mark(player, "FirstFightStarted")
-	logEvent({ kind = "started", fightId = f.fightId, roamerId = id, ratio = ratio, band = band.id, health = health, at = f.startedAt })
+	logEvent({ kind = "started", fightId = f.fightId, roamerId = id, ratio = ratio, band = band.id, health = health, dmgMult = f.dmgMult, at = f.startedAt })
 	Net.get("Fight", "State"):FireClient(player, statePayload(f, "started"))
 	for _, fn in ipairs(startFns) do
 		task.spawn(fn, player, f)

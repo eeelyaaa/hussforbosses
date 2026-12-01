@@ -196,9 +196,17 @@ local function vel(t: number, T: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- Path = { P (eye points), L (look points), T, length, at(t) -> eye, look, progress }.
--- Arc-length on the eye spline; the look spline is read at the same parameter, so the two tracks stay together; no roll (the up vector is Y).
-function PhotoMode.makePath(P: { Vector3 }, L: { Vector3 }, T: number): any
+-- Path = { P (eye points), L (look points), T, length, at(t) -> eye, look, progress, roll }.
+-- Arc-length on the eye spline; the look spline is read at the same parameter, so the two tracks stay together.
+-- TILT (the manager, 2026-11-30: "add camera tilt too"; HFB_PhotoTilt, default 1, 0 = none, 2 = double): opts = { tilt = number, rollMax = degrees at tilt 1 }.
+--   pitch: the look point's height is blended toward the eye's height (0 = a level look, 1 = as designed, 2 = double the designed pitch);
+--   roll: a bank (radians, + = the camera's up tips to the right, into a right turn) from the camera's yaw rate along the path, box-blurred over
+--   ROLL_BLUR studs, squashed with tanh (gain set by the median yaw rate) so it never passes rollMax * tilt, slew-limited to ROLL_SLEW degrees per second,
+--   blurred again, eased in and out over the first and last 4% of the length.
+--   With no opts (variant 3) the look is exactly the designed one and there is no roll.
+local ROLL_BLUR = 70
+local ROLL_SLEW = 10 -- degrees per second, on average
+function PhotoMode.makePath(P: { Vector3 }, L: { Vector3 }, T: number, opts: any?): any
 	local STEPS = 40
 	local tauT, lenT = { 1 }, { 0 }
 	local prev = splineAt(P, 1)
@@ -234,13 +242,76 @@ function PhotoMode.makePath(P: { Vector3 }, L: { Vector3 }, T: number): any
 		local span = lenT[hi] - lenT[lo]
 		return tauT[lo] + (tauT[hi] - tauT[lo]) * (if span > 1e-6 then (d - lenT[lo]) / span else 0)
 	end
+	local tilt = opts and opts.tilt or nil
+	local rolls: { number }? = nil
+	local M = 600
+	if tilt and tilt > 0 and opts.rollMax and total > 1 then
+		local ds = total / M
+		local hd = {}
+		for i = 0, M do
+			local tau = tauAt(total * i / M)
+			local e, l = splineAt(P, tau), splineAt(L, tau)
+			local h = Vector3.new(l.X - e.X, 0, l.Z - e.Z)
+			hd[i] = if h.Magnitude > 1e-3 then h.Unit else (hd[i - 1] or Vector3.zAxis)
+		end
+		local rate = { [0] = 0 }
+		for i = 1, M do
+			rate[i] = -(hd[i - 1]:Cross(hd[i])).Y / ds -- radians per stud, + = turning right
+		end
+		local r = math.max(1, math.floor(ROLL_BLUR / ds + 0.5))
+		for _ = 1, 2 do
+			local out = {}
+			for i = 0, M do
+				local a, n = 0, 0
+				for j = math.max(0, i - r), math.min(M, i + r) do a += rate[j] n += 1 end
+				out[i] = a / n
+			end
+			rate = out
+		end
+		-- the gain is set by the typical (median) yaw rate, so the lane's gentle lateral moves reach a visible bank; the hub sweep's sharper turns saturate (tanh)
+		local mags = {}
+		for i = 0, M do mags[i + 1] = math.abs(rate[i]) end
+		table.sort(mags)
+		local ref = math.max(mags[(M + 1) // 2] * 1.0, 1e-9)
+		local raw = {}
+		for i = 0, M do raw[i] = math.rad(opts.rollMax) * math.tanh(rate[i] / ref) end
+		-- slew limit (forward and backward) to ROLL_SLEW degrees per second at the path's mean speed, then one more blur: no snap, no step in the rate
+		local step = math.rad(ROLL_SLEW) * ds * T / total
+		for i = 1, M do raw[i] = math.clamp(raw[i], raw[i - 1] - step, raw[i - 1] + step) end
+		for i = M - 1, 0, -1 do raw[i] = math.clamp(raw[i], raw[i + 1] - step, raw[i + 1] + step) end
+		local r2 = math.max(1, math.floor(ROLL_BLUR / 2 / ds + 0.5))
+		rolls = {}
+		for i = 0, M do
+			local acc, n = 0, 0
+			for j = math.max(0, i - r2), math.min(M, i + r2) do acc += raw[j] n += 1 end
+			local x = math.clamp(math.min(i / M, 1 - i / M) / 0.04, 0, 1)
+			rolls[i] = acc / n * x * x * (3 - 2 * x)
+		end
+	end
 	local path = { P = P, L = L, T = T, length = total }
-	function path.at(t: number): (Vector3, Vector3, number)
+	function path.at(t: number): (Vector3, Vector3, number, number)
 		local f = frac(t)
 		local tau = tauAt(f * total)
-		return splineAt(P, tau), splineAt(L, tau), f
+		local eye, look = splineAt(P, tau), splineAt(L, tau)
+		local roll = 0
+		if tilt then
+			look = Vector3.new(look.X, eye.Y + tilt * (look.Y - eye.Y), look.Z)
+			if rolls then
+				local x = math.clamp(f, 0, 1) * M
+				local i = math.min(math.floor(x), M - 1)
+				roll = (rolls[i] + (rolls[i + 1] - rolls[i]) * (x - i)) * tilt
+			end
+		end
+		return eye, look, f, roll
 	end
 	return path
+end
+
+-- The camera CFrame for a path sample: a plain look-at, with the up vector tipped toward the right by `roll` radians (a bank into a right turn).
+function PhotoMode.flyCF(eye: Vector3, look: Vector3, roll: number?): CFrame
+	local base = CFrame.lookAt(eye, look, Vector3.yAxis)
+	if not roll or roll == 0 then return base end
+	return CFrame.lookAt(eye, look, base.UpVector * math.cos(roll) + base.RightVector * math.sin(roll))
 end
 
 -- The control points of the three flythrough variants. Returns P, L (Vector3 lists). Heights are chosen against the measured geometry (see above).
@@ -261,45 +332,53 @@ function PhotoMode.flyPoints(variant: number): ({ Vector3 }, { Vector3 })
 		return P, L
 	end
 	if variant == 2 then
-		-- the high establishing sweep: over the back wall, then high down the lane to the Big Bag
-		add(X, 100, -60, X, 10, 190)
-		add(X, 76, 12, X, 8, 200)
-		add(X - 14, 58, 120, X, 6, 270)
-		add(X, 54, 215, X, 6, 340)
+		-- the opening sweep (2026-11-30, the manager: lower): Y 55 over the back wall, a slow arc down to Y 22 at the end of the hub (it hands over to V1),
+		-- then down the lane just over the gate lintels (they hang Y 11..17, so Y 22+ clears them with the 1.5 sphere), ends at Y 30 on the Big Bag.
+		-- The look track starts about 10 degrees down and levels out toward the lane.
+		add(X, 55, -60, X, 14, 180)
+		add(X - 10, 53, 14, X, 10, 200)
+		add(X - 24, 38, 100, X, 8, 260)
+		add(X - 6, 28, 170, X, 8, 300)
+		add(X + 10, 22, 235, X, 10, 340)
 		for n = 1, 6 do
-			add(X + (if n % 2 == 0 then 10 else -10), 50, G(n) + 60, X, 6, G(n) + 210)
-			add(X, 52, G(n) + 160, X, 6, G(n) + 310)
+			add(X + (if n % 2 == 0 then -14 else 14), 23, G(n) + 60, X, 10, G(n) + 210)
+			add(X, 24, G(n) + 160, X, 10, G(n) + 310)
 		end
-		P[#P] = Vector3.new(X, 56, 1385)
+		P[#P] = Vector3.new(X, 30, 1385)
 		L[#L] = Vector3.new(X, 66, 1476)
 		return P, L
 	end
-	-- variant 1: high behind the hub looking down the lane, a low sweep over the hub, then the lane at run height through all six gates
+	-- variant 1 (2026-11-30, the manager: lower, closer to the road): high behind the hub looking down the lane, a sweep over the hub that comes down to
+	-- road height, then the lane at Y 5.2 to 5.8 (the floor is Y 0.4) through all six gates (the lintels' underside is about Y 11), the look about 2.5 degrees down
 	add(X, 84, -45, X, 10, 175)
 	add(X, 76, -2, X, 8, 170)
 	add(X - 22, 30, 56, X - 62, 6, 150)
-	add(X - 28, 15, 112, X - 74, 8, 166)
-	add(X, 9, 160, X, 9, 250)
-	add(X, 8, 205, X, 9, 330)
+	add(X - 26, 15.5, 112, X - 74, 4, 166)
+	add(X, 6.5, 160, X, 2, 250)
+	add(X, 5.2, 205, X, 1.5, 330)
 	for n = 1, 6 do
 		local g = G(n)
 		local sx = if n % 2 == 0 then 9 else -9
-		add(X, 8, g + 2, X, 9, g + 120)
-		add(X + sx, 12.5, g + 100, X, 9.5, g + 215)
+		add(X, 5.2, g + 2, X, 0, g + 120)
+		add(X + sx, 5.8, g + 100, X, 0.5, g + 215)
 	end
 	-- the last zone ends on the Big Bag: lift over the end of the lane, look up at it
-	P[#P - 1] = Vector3.new(X, 8, G(6) + 2)
-	P[#P] = Vector3.new(X + 9, 14, G(6) + 100)
+	P[#P - 1] = Vector3.new(X, 5.2, G(6) + 2)
+	P[#P] = Vector3.new(X + 8, 7, G(6) + 100)
 	L[#L - 1] = Vector3.new(X, 22, 1440)
 	L[#L] = Vector3.new(X, 50, 1476)
-	add(X, 24, 1395, X, 70, 1476)
-	add(X, 30, 1412, X, 76, 1476)
+	add(X, 11, 1395, X, 70, 1476)
+	add(X, 15, 1412, X, 76, 1476)
 	return P, L
 end
 
-function PhotoMode.flyPath(variant: number, seconds: number): any
+-- tilt: HFB_PhotoTilt (default 1). Variant 3 is left as it was (no tilt, no roll).
+PhotoMode.ROLL_MAX = { [1] = 6.5, [2] = 5 } -- degrees at tilt 1; the real bank stays under it
+function PhotoMode.flyPath(variant: number, seconds: number, tilt: number?): any
 	local P, L = PhotoMode.flyPoints(variant)
-	return PhotoMode.makePath(P, L, seconds)
+	local opts = nil
+	if variant ~= 3 then opts = { tilt = tilt or 1, rollMax = PhotoMode.ROLL_MAX[variant] } end
+	return PhotoMode.makePath(P, L, seconds, opts)
 end
 
 -- the ten of the bosses shot: one or two a zone, zone by zone down the lane (so the streaming follows), small charming ones and the Titan-scale ones.

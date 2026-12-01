@@ -164,6 +164,28 @@ Fight.TIME = {
 	HOOK_MAX_S = 120,
 }
 
+-- REL-FIGHT-1 (TEAM CALL, 2026-11-30; the manager: "should definitely be harder..."; team/verification/release-fight-difficulty.md):
+-- a boss above your Power takes less from every punch. damage x overPowerMult(r), r = boss Power / your Power at fight start:
+-- 1 while r <= FROM_RATIO (every fight at or above the boss's Power is exactly as before), (FROM_RATIO / r) ^ EXP above it.
+-- Health (10 x boss Power), hearts, bands, wind-ups and the clock are unchanged; only the damage of an under-powered fight drops,
+-- so perfect timing alone runs out of clock from about r 2.5 (40% of the boss's Power) at Speed 1 and r 3 at Speed 10.
+-- TUTORIAL = false: the tutorial's fight (Tutorial.fightClockOff) always deals full damage. Systems/Fight applies it per beat.
+Fight.OVERPOWER = {
+	FROM_RATIO = 1.0,
+	EXP = 2.5,
+	TUTORIAL = false,
+}
+
+-- The damage multiplier for a fight started at ratio r (pure; Systems/Fight and the checks use it). 1 for r <= FROM_RATIO or a bad r.
+function Fight.overPowerMult(ratio: number?): number
+	local O = Fight.OVERPOWER
+	local r = tonumber(ratio)
+	if r == nil or r ~= r or r <= O.FROM_RATIO then
+		return 1
+	end
+	return (O.FROM_RATIO / r) ^ O.EXP
+end
+
 -- The wind-up length for a band and a rebirth count (both sides use this; the tutorial override is applied by the
 -- caller: Tutorial.windupOverride(player) on the server, Fight.Attack's own windupAt/strikeAt on the client).
 function Fight.windupS(bandId: string, rebirths: number?): number

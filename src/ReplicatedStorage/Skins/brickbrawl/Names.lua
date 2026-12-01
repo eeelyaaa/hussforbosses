@@ -135,7 +135,7 @@ return {
 		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS" }, -- rewards: M5 (D 10, the BAG tile's slot)
 		robuxPrefix = "R$ ", -- Kit.Price (the Robux glyph stand-in, kit board 02)
 		-- M2-12 (scripter, TEAM CALL M2-12-3): the plain words of the base and bag interact prompts and the Sell button.
-		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE", drop = "DROP" }, -- REL-CARRY-2: drop = the carried boss thrown away
+		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE", drop = "DROP" }, -- REL-CARRY-2 / 10: drop = the carried boss put on the ground
 		boss = {
 			zone = "ZONE {n}  {name}",
 			level = "LEVEL {n}",
@@ -297,12 +297,16 @@ return {
 			sell = "SELL ${amount}",
 			swap = "SWAP",
 			cancel = "CANCEL",
-			-- REL-CARRY-2: the DROP card (Ui/DropConfirm): the carried boss is thrown away for nothing
+			-- REL-CARRY-2 / 10: the DROP card (Ui/DropConfirm). A fight boss lies on the ground for {seconds} (Config.Carry.GRAB_S), as
+			-- after a hazard hit; a crate or spot boss goes back where it was
 			dropTitle = "DROP THIS BOSS?",
-			dropText = "{boss}, level {n}, is thrown away.\nYou get no cash for it.\n\nYou can't get it back.",
-			dropBoughtLine = "\n\nThis boss was bought with Robux.\nDropping it is for good.",
-			dropTitanLine = "\n\nThis boss is a Titan.\nDropping it is for good.",
+			dropText = "{boss}, level {n}, goes on the ground.\n\nWalk into it or press GRAB within {seconds} seconds to pick it up again.\nAfter that it is gone.",
+			dropCrateText = "{boss}, level {n}, goes back in your crate.",
+			dropSpotText = "{boss}, level {n}, goes back on its spot.",
+			dropBoughtLine = "\n\nThis boss was bought with Robux.\nIt stays yours.",
+			dropTitanLine = "\n\nThis boss is a Titan.\nIf you don't pick it up in {seconds} seconds, it is gone for good.",
 			holdDrop = "HOLD TO DROP",
+			confirmDrop = "DROP",
 		},
 		notices = {
 			notSaving = "Your progress is not being saved right now.",

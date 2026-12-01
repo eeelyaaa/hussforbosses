@@ -32,6 +32,18 @@ FightCamera.CAMERA = {
 	KEEP_PERIOD_S = 0.2, -- while a fight runs, how often the boss box is tested against the real viewport
 	KEEP_MARGIN = 0.01, -- a box corner this far (of the screen) beyond an edge, or behind the camera, starts a re-frame
 	KEEP_FOLLOW_S = 0.8, -- how long a re-frame eases the camera (SETTLE_LERP a frame), then it holds still again
+
+	-- === FIGHT-CAM-TWEAK (scripter-fightcam, 2026-11-30; the manager: "a little bit more zoomed out, just a touch" and "angle it a bit
+	-- more from the perspective of the character, so looking more at the front of the boss"). Added block; nothing above changed. ===
+	-- The distance is SOLVED (bisection on the band above), so it has no number of its own: DIST_MULT multiplies the distance
+	-- solved at the ORIGINAL side angle (SIDE_DEG); the camera uses the farther of that and the fit at the swung angle (AZ_DEG), and
+	-- backs off along its own view line (the aim does not move). Never closer than the fit. OLD 1.0.
+	DIST_MULT = 1.12,
+	-- AZ_DEG turns the camera from SIDE_DEG toward the line behind the player (0 = straight behind the avatar, seeing the boss's
+	-- front). The side actually used is max(SIDE_DEG - AZ_DEG, 0); the avatar-overlap turn (AVOID_OVERLAP) still adds its steps on top. OLD 0.
+	AZ_DEG = 10,
+	-- Test hooks (Studio only, client, read live): HFB_FightCamDist multiplies DIST_MULT; HFB_FightCamAz is added to AZ_DEG.
+	-- Both unset = the numbers above. Old look = DIST_MULT 1, AZ_DEG 0.
 }
 
 return FightCamera

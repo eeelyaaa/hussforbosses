@@ -14,7 +14,7 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Interact: place, pick up from crate, grab a dropped boss, open boss panel, open bag panel | E | X | The prompt button on the object |
 | Run from a fight | Backspace, or click Run | B | Run button |
 | Sell the carried boss (inside your base) | Click Sell | D-pad down (bound in `Controllers/Input` since REL-CARRY-2; it was documented but nothing fired it) | Sell button |
-| Drop the carried boss: thrown away for nothing, anywhere (REL-CARRY-2, the manager 2026-11-30). Opens the DROP card; hold HOLD TO DROP to confirm | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
+| Drop the carried boss, anywhere (REL-CARRY-2; REL-CARRY-10, the manager 2026-11-30: it stays on the ground as after a hazard hit). Opens the DROP card; tap DROP to confirm (a Titan: hold HOLD TO DROP). A beaten boss lies at your feet for `Config.Carry.GRAB_S` (8 s): walk into it or press GRAB, or it is gone; a crate or spot boss goes back to the crate or its spot | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
 | Open or close the shop | B, or click Shop | D-pad up | Shop button |
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
@@ -40,7 +40,7 @@ keys themselves.
 | Run from a fight | `Fight.Run` |
 | Place / pick up / swap / sell / take from the crate | `Base.Place` / `Base.PickUp` / `Base.Swap` / `Base.Sell` / `Base.TakeCrate` |
 | Grab a dropped boss | `Carry.Grab` |
-| Drop the carried boss (after the hold on the DROP card) | `Carry.Drop { sure = true }` (rate 1 a second; answered by `Base.Result { action = "drop" }`) |
+| Drop the carried boss (after the DROP card's confirm) | `Carry.Drop { sure = true }` (rate 1 a second; answered by `Base.Result { action = "drop" }` and `Carry.State` dropped) |
 | Upgrade a boss (boss panel) | `Boss.Upgrade` |
 | Buy Strength / Speed, Auto Punch toggles (bag panel) | `Bag.BuyStrength` / `Bag.BuySpeed` / `Bag.AutoToggle` / `Bag.PerfectToggle` |
 | Open the shop / buy / spin | `Shop.Open` / `Shop.Buy` / `Shop.Spin` |
@@ -54,5 +54,11 @@ In use: keyboard W A S D, Space, F, E, B, N, M, G, Backspace, Enter (menus), lef
 from what is left (keyboard Q, R, T, Z, C, V, H; gamepad L1, R1, L2) and is added here and to `Input.BINDINGS` in the same change.
 
 ## A dropped boss and a new fight (REL-CARRY-1, the manager 2026-11-30)
-A boss knocked off your head by a hazard lies on the ground for 8 s (grab it back, or walk into it). Starting a fight with another boss
-while it lies there is allowed: the dropped boss is gone at the fight's start, and the boss you beat goes on your head.
+A boss knocked off your head by a hazard, or put down with DROP (REL-CARRY-10), lies on the ground for 8 s (grab it back, or walk into
+it; after a DROP, walking in counts once you have stepped away from it). Starting a fight with another boss while it lies there is allowed:
+the dropped boss is gone at the fight's start, and the boss you beat goes on your head. Taking a boss from your crate or picking one up from
+a spot while it lies there is allowed too (REL-CARRY-11): the dropped boss is gone, the new one goes on your head.
+
+## Standing in a hazard (REL-HAZ-1, 2026-11-30)
+One pass of a hazard is one hit: after any hit (a carrier's drop, or a small push) a player is not hit again for
+`Config.Hazards.HIT_COOLDOWN_S` (2 s).

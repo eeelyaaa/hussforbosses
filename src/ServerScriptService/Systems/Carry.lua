@@ -24,7 +24,11 @@
 -- boss lies on the ground clears it (Carry.lose "fight": it is gone, as when its timer runs out), so the win's boss goes on
 -- the head. One carried-or-dropped boss per player, always; nothing is duplicated (the old uid is never placed) and nothing
 -- is granted without a win. A grab is refused while a fight runs.
--- REL-CARRY-2: Carry.discard (Base.tryDrop, the DROP button) ends a carry with nothing paid for the boss.
+-- REL-CARRY-10 (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle"): the
+-- DROP button (Base.tryDrop) calls Carry.drop, the same function a hazard hit calls: a fight boss lies at the player's feet for
+-- GRAB_S (grab back, timer, fight start: all as a hazard drop); a crate or spot boss goes back where the profile has it.
+-- The walk-in grab waits until the dropper has once been more than WALK_IN_GRAB away from the boss (`armed`): a hazard pushes the
+-- carrier 6 studs off at once, a DROP leaves the boss at the feet, and without this the next step would take it straight back.
 --
 -- Speed (M3-FC-1): walking = Boosts walk, carrying = Boosts.carrySpeed (walk x carryShare; pet_zoom is the Fast Carry
 -- pass), never yields, put
@@ -32,7 +36,7 @@
 -- speed x dt x STEP_MULT + STEP_PAD is a teleport; more than speed x WINDOW_MULT + WINDOW_PAD over any WINDOW_S
 -- window is over-speed. Either pulls the carrier back to its last good position (TEAM CALL M2-11-4).
 --
--- c2s: Carry.Grab { uid }; Carry.Drop { sure } (handled by Systems/Base, REL-CARRY-2). s2c: Carry.State (owner).
+-- c2s: Carry.Grab { uid }; Carry.Drop { sure } (handled by Systems/Base, REL-CARRY-2 / 10). s2c: Carry.State (owner).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +50,7 @@ local Fight = require(script.Parent.Fight)
 local Bag = require(script.Parent.Bag)
 local Boosts = require(script.Parent.Boosts) -- M3-FC-1: walk, carryShare (walk/carry tracks, pet_zoom = Fast Carry)
 local Ids = require(Shared.Ids) -- M4-F10-1: Ids.VARIANTS
+local SharedHazards = require(Shared.Hazards) -- REL-CARRY-10: ROOT_TO_FEET, the hazard drop's ground point
 
 export type CarryT = {
 	state: "carrying" | "dropped",
@@ -58,6 +63,7 @@ export type CarryT = {
 	variant: string?, -- M4-F10-1: nil or one of Ids.VARIANTS ('titan'); Base saves it on the boss
 	dropPos: Vector3?,
 	graceEnds: number?,
+	armed: boolean?, -- REL-CARRY-10: dropped and the dropper has stepped clear once: walking in grabs it
 }
 
 local Carry = {}
@@ -297,9 +303,9 @@ function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }
 	return c
 end
 
--- A hazard hit while carrying. A fight carry's boss lies where it fell for GRAB_S; any other carry ends at once
--- ([M2-02 M8]: crate and spot bosses stay where the profile has them).
--- Systems/Hazards pushes the carrier. Returns true when the carry was affected.
+-- A hazard hit (why "hazard") or the DROP button (why "button", REL-CARRY-10) while carrying. A fight carry's boss lies where it
+-- fell for GRAB_S; any other carry ends at once ([M2-02 M8]: crate and spot bosses stay where the profile has them).
+-- Systems/Hazards pushes the carrier; the button does not. Returns true when the carry was affected.
 function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 	local c = carries[player]
 	if not c or c.state ~= "carrying" then
@@ -313,8 +319,19 @@ function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 	d.state = "dropped"
 	d.dropPos = at
 	d.graceEnds = Zones.now() + Config.Carry.GRAB_S
-	set(player, "dropped", d)
+	d.armed = false
+	set(player, "dropped", d, why)
 	return true
+end
+
+-- The ground under the player's feet, the point a hazard drop uses (Systems/Hazards: root - Shared/Hazards.ROOT_TO_FEET), or nil
+-- without a character.
+function Carry.feet(player: Player): Vector3?
+	local r = Bag.root(player)
+	if not r then
+		return nil
+	end
+	return r.Position - Vector3.new(0, SharedHazards.ROOT_TO_FEET, 0)
 end
 
 -- The carry ends without placing: a fight boss is gone; a crate boss is still in the crate; a spot boss is back on its
@@ -339,16 +356,14 @@ function Carry.lose(player: Player, why: string)
 	end
 end
 
--- REL-CARRY-2: Systems/Base (Base.tryDrop) threw the carried boss away; the profile write (crate or spot boss removed) is
--- Base's, done before this. Ends the carry with no put-back and nothing paid. Returns the carry or nil.
-function Carry.discard(player: Player): CarryT?
+-- REL-CARRY-11: a dropped boss does not block a new carry (taking from the crate, picking up a spot boss), as REL-CARRY-1 has it for
+-- a fight: the dropped one is gone (as when its timer ends) before the new carry starts. Systems/Base calls this right before
+-- Carry.begin. A carried boss is never touched here.
+function Carry.clearDropped(player: Player, why: string)
 	local c = carries[player]
-	if not c or c.state ~= "carrying" then
-		return nil
+	if c and c.state == "dropped" then
+		Carry.lose(player, why)
 	end
-	logEvent({ kind = "discarded", userId = player.UserId, origin = c.origin, uid = c.uid })
-	set(player, "none", c, "discard")
-	return c
 end
 
 -- Systems/Base: the carried boss leaves the head for a spot, or is sold. Returns the carry or nil.
@@ -487,9 +502,17 @@ local function step(dt: number)
 				Carry.lose(player, "grace")
 			else
 				local r = Bag.root(player)
-				if r and flatDist(r.Position, c.dropPos :: Vector3) <= Config.Carry.WALK_IN_GRAB
-					and math.abs(r.Position.Y - (c.dropPos :: Vector3).Y) < 6 then
-					Carry.tryGrab(player, c.uid)
+				if r then
+					local near = flatDist(r.Position, c.dropPos :: Vector3) <= Config.Carry.WALK_IN_GRAB
+						and math.abs(r.Position.Y - (c.dropPos :: Vector3).Y) < 6
+					if not c.armed then
+						-- REL-CARRY-10: walking in counts only after the dropper has once stepped clear of the boss
+						if not near then
+							c.armed = true
+						end
+					elseif near then
+						Carry.tryGrab(player, c.uid)
+					end
 				end
 			end
 		else

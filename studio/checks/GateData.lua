@@ -157,6 +157,15 @@ GATE_DATA = {
 		{ est = 45, fresh = true, id = "RelCarry/v2", module = "RelCarry", arg = { phase = "v2" } }, -- REL-CARRY-7: the client draws the carry
 		{ est = 45, fresh = true, id = "RelCarry/v3", module = "RelCarry", arg = { phase = "v3" } }, -- REL-CARRY-7: the client draws the carry
 		{ est = 45, fresh = true, id = "RelCarry/v4", module = "RelCarry", arg = { phase = "v4" } }, -- REL-CARRY-7: the client draws the carry
+		-- REL-CARRY-10 / 11 (DROP = the hazard drop) and REL-HAZ-1 (standing in a hazard), scripter-dropstay 2026-11-30
+		{ est = 45, fresh = true, id = "RelCarry/d1", module = "RelCarry", arg = { phase = "d1" } },
+		{ est = 45, fresh = true, id = "RelCarry/d2", module = "RelCarry", arg = { phase = "d2" } },
+		{ est = 50, fresh = true, id = "RelCarry/s1", module = "RelCarry", arg = { phase = "s1" } },
+		{ est = 50, fresh = true, id = "RelCarry/s2", module = "RelCarry", arg = { phase = "s2" } },
+		{ est = 50, fresh = true, id = "RelCarry/s3", module = "RelCarry", arg = { phase = "s3" } },
+		{ est = 40, fresh = true, id = "RelCarry/s4", module = "RelCarry", arg = { phase = "s4" } },
+		{ est = 50, fresh = true, id = "RelCarry/s5", module = "RelCarry", arg = { phase = "s5" } },
+		{ est = 50, fresh = true, id = "RelCarry/s6", module = "RelCarry", arg = { phase = "s6" } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

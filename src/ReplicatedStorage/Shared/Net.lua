@@ -224,11 +224,11 @@ Net.FAMILIES = {
 		State = ev("s2c", "{ state: 'none'|'carrying'|'dropped'|'placed', uid: string?, creatureId: string?, level: number?, bought: string?, speed: number?, dropPos: Vector3?, graceEnds: number? }"),
 		-- c2s. Only the player who dropped it, within Config.Carry.GRAB_RANGE, before graceEnds.
 		Grab = ev("c2s", "{ uid: string }"),
-		-- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss ... to get rid of it"). c2s. Throw the
-		-- CARRIED boss away for nothing: carrying (not dropped, not in a fight), anywhere; sure must be true (sent only by the
-		-- hold-to-drop confirm, Ui/DropConfirm). A fight boss is gone; a crate or spot boss leaves the profile in one mutate (a
-		-- spot boss's pad cash is paid out as at any pad, no sale value). Answered by Base.Result { action = 'drop' }; only the
-		-- caller's own carry is touched. Handled by Systems/Base (Base.tryDrop).
+		-- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss ... to get rid of it"). c2s. Drop the
+		-- CARRIED boss: carrying (not dropped, not in a fight), anywhere; sure must be true (sent only by the DROP card,
+		-- Ui/DropConfirm). REL-CARRY-10: the hazard drop (Carry.drop) at the player's feet: a fight boss lies there for
+		-- Config.Carry.GRAB_S (Carry.Grab or walking in takes it back), a crate or spot boss goes back to the crate or its spot.
+		-- Answered by Base.Result { action = 'drop' } and Carry.State; only the caller's own carry is touched. Systems/Base (Base.tryDrop).
 		Drop = c2s("{ sure: boolean }", 1, "REL-CARRY"),
 	},
 	Zones = {

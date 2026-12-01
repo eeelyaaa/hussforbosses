@@ -7,6 +7,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   "buy:<track>:<expect>" : one valid Upgrades.Buy { track, expect } (checks/E2E.lua, W3 integration)
 --   "moves" : wraps the client's BossMoves.play and reports every play: the move, the overlay it cut, the overlay after
 --             (NoDelay). The wrapper stays until the play session ends.
+--   "carry:..." (REL-CARRY-7, what the client draws) and "walkto:..." (REL-CARRY-10 / REL-HAZ-1, a real walk): see their functions.
 -- Reports go out as Profile.TestReport "probe" (Studio only, <= 1 KB). Never runs outside Studio.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
@@ -235,8 +236,48 @@ local function carryWatch(n, secs, walk, dropAt)
 	report(r)
 end
 
+-- REL-CARRY-10 / REL-HAZ-1: "walkto:<n>:<x>,<z>:<secs>" makes THIS client's humanoid walk (Humanoid:MoveTo, the default controls off, as a
+-- player holding the stick) to the flat point (x, z) at its own height, for at most <secs> s; then it stands still and the controls come back.
+-- No PivotTo: the server sees a real walk (its walk-in grab and its hazard hit test). Reports { walkto = n, reached, dist, x, z }.
+local function walkTo(n, x, z, secs)
+	local Players = game:GetService("Players")
+	local lp = Players.LocalPlayer
+	local ps = lp:WaitForChild("PlayerScripts")
+	local controls = nil
+	pcall(function()
+		local pm = ps:FindFirstChild("PlayerModule")
+		controls = pm and require(pm):GetControls() or nil
+		if controls then controls:Disable() end
+	end)
+	local t0 = os.clock()
+	local reached, dist = false, -1
+	while os.clock() - t0 < secs do
+		local ch = lp.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if hum and root then
+			local goal = Vector3.new(x, root.Position.Y, z)
+			dist = ((goal - root.Position) * Vector3.new(1, 0, 1)).Magnitude
+			if dist <= 0.8 then reached = true break end
+			hum:MoveTo(goal)
+		end
+		task.wait(0.1)
+	end
+	local ch = lp.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if hum and root then hum:MoveTo(root.Position); hum:Move(Vector3.zero, false) end
+	if controls then pcall(function() controls:Enable() end) end
+	report({ walkto = n, reached = reached, dist = math.floor(dist * 100 + 0.5) / 100, x = root and math.floor(root.Position.X * 10) / 10, z = root and math.floor(root.Position.Z * 10) / 10 })
+end
+
 local function onMode()
 	local m = workspace:GetAttribute("HFB_CheckProbe")
+	if type(m) == "string" and m:sub(1, 7) == "walkto:" then
+		local n, x, z, secs = m:match("^walkto:(%d+):([%-%d%.]+),([%-%d%.]+):([%d%.]+)$")
+		if n then task.spawn(walkTo, tonumber(n), tonumber(x), tonumber(z), tonumber(secs)) end
+		return
+	end
 	if type(m) == "string" and m:sub(1, 6) == "carry:" then
 		local n, secs, walk, rest = m:match("^carry:(%d+):([%d%.]+):(%d)(.*)$")
 		local dropAt = nil

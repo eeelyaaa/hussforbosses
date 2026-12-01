@@ -243,3 +243,95 @@ attributes `HussForBosses` only, play stopped, place not saved.
 4. Hazard drop, walk back into it or press GRAB: it returns to your head, nothing left on the ground.
 5. Beat a boss, DROP, take a boss from the crate at once: it is on your head at once and no roaming boss nearby vanishes.
 6. Phone size 874x402: the carried boss and its LEVEL label over the head while walking.
+
+## DROP stays on the ground (REL-CARRY-10, 10a, 10b, 11; scripter-dropstay, opus, 2026-11-30)
+The manager: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle." TEAM CALLs in `decisions.md`.
+
+### What DROP does now
+- `Base.tryDrop` keeps its checks (live profile, `sure == true`, carrying, no fight; `Carry.Drop` rate 1/s) and calls `Carry.drop(player, Carry.feet(player), "button")`,
+  the function a hazard hit calls. No push. `Carry.discard` is gone; no second drop path.
+- A fight boss lies at the feet for `Config.Carry.GRAB_S` (8 s): GRAB or walking into it takes it back; the timer ends it; a new fight clears it
+  (REL-CARRY-1). The walk-in grab counts once the dropper has stepped more than `WALK_IN_GRAB` (3 studs) away (`armed`); a hazard push arms it at once.
+- A crate boss goes back in the crate, a spot boss back on its spot (as any other end of those carries); nothing leaves the profile, no cash moves.
+- A dropped boss no longer blocks TAKE from the crate, PICK UP or selling a placed boss (REL-CARRY-11); taking or picking up clears it first.
+- Client: no new drawing. `Carry.State` dropped goes through the existing `reconcile()`; the crate's TAKE shows while a boss lies dropped.
+- Analytics: a DROP logs custom `BossDropped` (value tier; origin, zone), never `HazardHit` (N7: 3 drops -> 3 BossDropped, 0 HazardHit).
+- Tutorial (run in play): DROP at T8 carryHome -> sub `carryDropped` ("Pick it up again!") with its arrow, still step 8; after the 8 s step 5
+  (go to the boss) by the existing carry-gone path. Same as a hazard drop; nothing new triggered.
+- Card (`Ui/DropConfirm`, one tap; a Titan fight boss holds): "<boss>, level n, goes on the ground. / Walk into it or press GRAB within 8 seconds to
+  pick it up again. / After that it is gone." Crate: "... goes back in your crate." Spot: "... goes back on its spot." Titan line: "This boss is a
+  Titan. If you don't pick it up in 8 seconds, it is gone for good." Bought line: "This boss was bought with Robux. It stays yours."
+
+### Rows (run in play 2026-11-30, stand-in profile, lock `scripter-dropstay`)
+Changed because the SPEC changed (not loosened; each still checks cash, bosses, crate and where the uid is):
+| Row | Before (REL-CARRY-2) | Now |
+|---|---|---|
+| RelCarry D4 | fight boss gone, uid nowhere | on the ground at the feet (dropped, same uid, dropPos = root - 3, GRAB_S window), uid only in the dropped carry, cash/bosses unchanged |
+| RelCarry D7 | crate boss gone from the crate | back in the crate (count unchanged, uid once), no carry, cash unchanged |
+| RelCarry D8 | bosses -1, pad cash paid | back on spot 1 (bosses unchanged), cash unchanged |
+| RelCarry Va-1 | server carry ends | the boss leaves the head (server dropped); client nothing on the head (unchanged row) |
+| Playthrough 5c, 5d, 5g | DROP ends the carry, A nowhere | A dropped on the ground (server and client: 1 model at the drop point); B's fight start clears A, A nowhere, grab refused |
+New rows: RelCarry d1 (N1 at the feet, no push, standing on it 1 s keeps it dropped, client 1 model on the ground; N2 GRAB back -> on the head 30/30 frames;
+N3 a REAL walk 7 studs away and back in -> on the head 30/30; N4 the timer ends at 8.0 s -> gone everywhere, client clear; N7 analytics),
+RelCarry d2 (N5 DROP A, beat B: B on the head 31/31, A gone, grab refused; N6 DROP then TAKE crate / PICK UP allowed, those go back on DROP),
+`studio/checks/DropCard.lua` (edit mode, 874x402 and 1920x1080: each case's text, the seconds from Config, tap vs hold, BOUGHT tag, no cut, bare box).
+
+| Check | Result |
+|---|---|
+| DropCard (edit) | PASS 122/0 |
+| RelCarry/c (D1-D9) | PASS 16/0 |
+| RelCarry/d1, /d2 (new) | PASS 16/0, 12/0 |
+| RelCarry/a, /b | PASS 16/0, 10/0 |
+| RelCarry/v1, /v4 (client draw) | PASS 12/0, 10/0 |
+| Hazards/a, /b, /c | PASS 28/0, 26/0, 9/0 |
+| CoreLoop/a, /b | PASS 20/0, 36/0 |
+| Base/a, /b | PASS 39/0, 15/0 |
+| Playthrough `drop` | PASS 13/0 (0 server / client warnings, 0 store calls) |
+| Tutorial row (ad hoc, same play) | step carryHome, sub carryHazard -> carryDropped after DROP, step 8 -> 5 after the timer |
+| `tools/check_guard.py`, `check_skin.py`, `check_analytics.py`, `check_labels.py` | PASS (269 guarded; 0 hits; 15 custom events, 0 problems) |
+Not rerun: RelCarry v2, v3 (hazard-drop and same-creature cases, untouched paths), Refusals/b (the Carry.Drop fuzz; validation code unchanged),
+Analytics/a (BossDropped name and fields unchanged).
+
+## Standing in a hazard (REL-HAZ-1; the manager: "test out the standing")
+Method: `RelCarry` phases s1-s6. One teleport into the path while the hazard is away, then nothing moves the character but the server's own pushes
+(no PivotTo walking). Where a walk matters, the client's humanoid walks (CheckProbe `walkto:`, Humanoid:MoveTo). Per Heartbeat: the player's lane
+position, whether the hazard overlaps it (a pass = a run of would-hit frames), the server's hits for this player, pushes, drops, HazardHit events,
+the dropped boss's timer. Spots: log (0,0), cactus (0,-7.5), anchor (0,0), ice (0,0) and its side (13,0), lava tile 3 (-3,0), meteor (14,0).
+
+### Result per hazard (after the fix; HIT_COOLDOWN_S 2)
+| Hazard | No boss, standing still | With a boss, standing still |
+|---|---|---|
+| 1 Rolling Log (9 s) | 3 small pushes at 0.78, 4.78, 8.78 s (one per pass, 4 s apart), 2 studs each, ends 6 studs along: out of reach | 1 drop at 1.06 s, pushed 6 studs, no further hit; 1 HazardHit; timer set once |
+| 2 Tumble Cactus (7 s) | 1 push | 1 drop, 1 HazardHit, timer once |
+| 3 Swinging Anchor (7 s) | 1 push, then clear (2 studs is out of the head) | 1 drop, pushed out of the band |
+| 4 Ice Block, centre (6 s) | 3 pushes, one per pass, min gap 2.01 s | 1 drop, 1 HazardHit, timer once |
+| 5 Lava Row (8 s) | 2 pushes, 3.5 s apart | 1 drop, out of the band |
+| 6 Orbit Meteor (9 s) | 2 pushes, one per lap (4.1 s) | 1 drop at 2.1 s, then 1 small push a lap later (not carrying), 1 HazardHit, timer once |
+Nobody is trapped: a non-carrier is walked out of the path by 2-stud pushes, one per pass; a carrier is hit once, the boss drops, the carrier is
+pushed 6 studs and is not hit again while standing; the dropped boss's timer is never reset by later passes; no analytics spam (HazardHit only on a
+carrier's drop; pushes log nothing).
+
+### Where it was NOT one hit per pass (before the fix, the same rows with HIT_COOLDOWN_S = 0 at runtime)
+| Case | Before | After |
+|---|---|---|
+| Ice block, standing at its side (it waits 1 s there), no boss | 2 pushes in one pass, 1.01 s apart | 1 push |
+| Ice block at its side, a carrier walks straight back into the dropped boss (real walk) | 3 drops in 0.75 s (0.88, 1.25, 1.63 s), 3 HazardHit, the timer reset 3 times, carrier shoved 2.4 studs further each time | 1 drop, 1 HazardHit |
+| Log with `HFB_LogForce = hit` (the playthrough's finding 4), carrier walks back in | a drop every 0.38 s (4 in 1.2 s), 4 HazardHit, 4 timer resets | one every 2.0 s (3 in 5 s) |
+| The real log at its side, carrier walks back in | (after only) | 1 drop in 5 s |
+So the playthrough's "every 0.36 s" was the forced hook plus walking back into the boss; a real player standing still is hit once per pass. The real
+gap was walking back into your own dropped boss while the hazard is still there (and the ice block's 1 s wait): fixed with the per-player cooldown.
+Side effect, accepted: for 2 s after a hit a player who walks back in carries through the hazard (the after row ended carrying).
+
+## On-screen list for the orchestrator (computer use; all UNVERIFIED)
+1. Beat a boss, press DROP (tile / G / Y): the card says "goes on the ground ... within 8 seconds ... After that it is gone."; ONE tap on DROP
+   confirms. The boss lies at your feet with the white timer plate counting 8 -> 0 and the GRAB prompt.
+2. Press GRAB at once: back on the head. Drop again, walk away a few steps, walk back into it: back on the head. Standing on it does nothing.
+3. Drop and walk off: at 0 it vanishes.
+4. Drop A, beat another boss: A vanishes at the fight start, the new one hops on the head.
+5. In the base: carry a crate boss, DROP: card says "goes back in your crate", one tap, it is back in the crate. Same for a picked-up boss
+   ("goes back on its spot"). A bought one shows the BOUGHT tag and "It stays yours."
+6. Drop a fight boss in your base, then TAKE from the crate at once: allowed (the dropped one vanishes).
+7. A Titan: the card says HOLD TO DROP and the Titan line.
+8. Phone 874x402: the card's text fits, no cut words.
+9. Stand still in the Rolling Log's path without a boss: a small shove each time it passes, never two in one pass; with a boss: one drop, then nothing.
+10. Feel pass still owed for the drop (no sound or effect on Base.Result action 'drop').

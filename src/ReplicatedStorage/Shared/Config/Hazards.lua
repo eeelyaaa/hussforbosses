@@ -41,6 +41,11 @@ Hazards.WARN_S = 0.6
 -- fewest seconds between two such pushes on one player (TEAM CALL M1-11d; the brief gives no number).
 Hazards.SMALL_PUSH = 2
 Hazards.PUSH_COOLDOWN_S = 1
+-- REL-HAZ-1 (the manager, 2026-11-30: "test out the standing"): after ANY hit (a carrier's drop or a small push, forced or not) the
+-- same player is not hit again for HIT_COOLDOWN_S seconds, so one pass of a hazard is one hit. Sized from the passes (Shared/Hazards):
+-- the ice block's 1 s wait at a side plus its leave is ~1.5 s at one spot (it pushed twice before), the closest two separate passes
+-- at one spot are the ice block's (2.3 s apart at the lane centre); 2 s sits between. The small push keeps its own PUSH_COOLDOWN_S too.
+Hazards.HIT_COOLDOWN_S = 2
 
 -- The check's "always leaves a way through" rule: at every moment, at every slice of the throat, a stretch of lane at
 -- least this many studs wide is clear of the hazard (a carrier is about 2 to 3 wide: brief system 6).

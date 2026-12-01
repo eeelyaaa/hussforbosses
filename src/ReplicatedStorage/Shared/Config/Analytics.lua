@@ -87,7 +87,7 @@ Analytics.CUSTOM = {
 	ReturnedNextDay = { value = "days", fields = { "rebirthBucket" } }, -- 1, 2, 3+ (capped 7)
 	SessionEnd = { value = "minutes", fields = { "phase", "highestZone", "rebirthBucket" } }, -- phase: a tutorial step id or "loop"
 	ReferralCredited = { value = "1", fields = { "where" } }, -- sameServer | inbox
-	BossDropped = { value = "tier", fields = { "origin", "zone" } }, -- REL-CARRY-2: the DROP button threw a carried boss away; origin fight|crate|spot
+	BossDropped = { value = "tier", fields = { "origin", "zone" } }, -- REL-CARRY-2 / 10: the DROP button (the boss goes on the ground for GRAB_S, or back to the crate / spot); origin fight|crate|spot
 	-- REL-AN (scripter-funnel, 2026-11-30, before the ad test): five more names (15 of 100). Server values only.
 	FirstTime = { value = "minutes", fields = { "what" } }, -- a first-ever action that is not an onboarding step (FIRST_TIME); enrolled players, once ever (Funnel's saved flag); value = minutes into that session
 	ShopPrompt = { value = "1", fields = { "item", "kind", "source" } }, -- a Robux prompt really opened (Shop.prompt); item = the shop key, kind pass|product, source tile|offer|pointOfNeed

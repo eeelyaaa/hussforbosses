@@ -7,6 +7,14 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.TmpChecks.RelCarry)({ phase = "b" })  R2 drop, the timer runs out, win again; R3 drop then leave + rejoin;
 --                                                                    R7 drop, fight, lose on the clock: nothing granted
 --   require(game.ServerStorage.TmpChecks.RelCarry)({ phase = "c" })  D1-D9 the DROP button's server rules (Base.tryDrop, Carry.Drop)
+--     REL-CARRY-10 (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle"): D4, D7 and
+--     D8 asserted "DROP throws the boss away" (gone, out of the crate, out of bosses); the SPEC changed, so they now assert the hazard drop
+--     (a fight boss on the ground at the feet, a crate boss back in the crate, a spot boss back on its spot). Not loosened: each still
+--     checks cash, bosses, crate and where the uid is.
+--   phases "d1", "d2" (REL-CARRY-10 / 11, new): DROP = the hazard drop, server and client: on the ground N s, grab back (GRAB and a real
+--     walk-in), the timer ends, DROP A + beat B, a crate / spot carry after a DROP, the analytics event
+--   phases "s1".."s6" (REL-HAZ-1, new): a player STANDING STILL in each hazard's path (one teleport in, then no PivotTo), with and without a
+--     boss, and walking back into the dropped boss (a real walk): hits, passes, gaps, pushes, drops, HazardHit events, the grab timer
 -- The drops are made with Carry.drop (the one function Systems/Hazards calls on a hit; the hazard's own hit test is Hazards/HazardWay's),
 -- with the player moved away first so the walk-in grab does not take the boss back at once. Wins come from the real client
 -- (AutoRelease perfect at SetPower 100000); the fight is started through Fight.begin (the Fight.Start handler's body).
@@ -221,9 +229,13 @@ local function phaseC()
 	L.tp(ctx, L.nearBoss(ctx, L.BOSS) + Vector3.new(0, 0, 30))
 	task.wait(0.2)
 	local cash0, n0, drops0, log0 = prof().cash, #prof().bosses, Base.drops, Analytics.clock()
+	local feet = hrp.Position - Vector3.new(0, 3, 0)
 	local r4 = Base.tryDrop(p, true)
-	L.check(ctx, "D4 outside the base a fight boss drops: ok, no carry, session carry nil", r4 == nil and Carry.get(p) == nil and prof().carry == nil, tostring(r4))
-	L.check(ctx, "D4 nothing paid and nothing placed (cash, bosses unchanged); the uid exists nowhere", prof().cash == cash0 and #prof().bosses == n0 and countUid(c and c.uid or "-") == 0)
+	local d4 = Carry.get(p)
+	-- REL-CARRY-10: was "gone, no carry, session carry nil" (DROP threw it away); the spec changed to the hazard drop
+	L.check(ctx, "D4 outside the base a fight boss drops: ok, ON THE GROUND at the feet (state dropped, same uid, session carry.state dropped, grab window GRAB_S)", r4 == nil and d4 ~= nil and d4.state == "dropped" and d4.uid == (c and c.uid) and prof().carry ~= nil and prof().carry.state == "dropped"
+		and L.flat(d4.dropPos, feet) < 0.5 and math.abs(d4.dropPos.Y - feet.Y) < 0.6 and math.abs(d4.graceEnds - L.Zones.now() - Config.Carry.GRAB_S) < 0.3, tostring(r4) .. " " .. (d4 and (d4.state .. " flat " .. L.s(L.flat(d4.dropPos, feet))) or "none"))
+	L.check(ctx, "D4 nothing paid and nothing placed (cash, bosses unchanged); the uid only in the dropped carry", prof().cash == cash0 and #prof().bosses == n0 and countUid(c and c.uid or "-") == 1)
 	local ev = nil
 	for i = #Analytics.log, math.max(1, #Analytics.log - 30), -1 do local e = Analytics.log[i]; if e and e.name == "BossDropped" and e.t >= log0 then ev = e break end end
 	L.check(ctx, "D4 one BossDropped analytics event (value tier 2, origin fight)", Base.drops == drops0 + 1 and ev ~= nil, ev and tostring(ev.extra))
@@ -251,8 +263,10 @@ local function phaseC()
 	local cc = Carry.get(p)
 	if L.check(ctx, "D7 setup: a crate boss on the head (origin crate)", tr == nil and cc ~= nil and cc.origin == "crate", tostring(tr)) then
 		cash0 = prof().cash
+		local cr0 = #prof().crate
 		local r7 = Base.tryDrop(p, true)
-		L.check(ctx, "D7 a crate boss drops: gone from the crate, no carry, cash unchanged", r7 == nil and countUid(item.uid) == 0 and Carry.get(p) == nil and prof().cash == cash0, tostring(r7))
+		-- REL-CARRY-10: was "gone from the crate"; a hazard drop of a crate carry puts it back in the crate ([M2-02 M8])
+		L.check(ctx, "D7 a crate boss drops: BACK IN THE CRATE (crate count unchanged, its uid there once), no carry, cash unchanged", r7 == nil and countUid(item.uid) == 1 and #prof().crate == cr0 and Carry.get(p) == nil and prof().cash == cash0, tostring(r7))
 	end
 	-- D8 a picked-up spot boss: leaves bosses, only its pad cash is paid (no sale value)
 	ctx.expect = "hook"
@@ -268,8 +282,11 @@ local function phaseC()
 		local sale = Base.sellValue(p, prof(), sc.creatureId, sc.level, sc.variant)
 		local r8 = Base.tryDrop(p, true)
 		local gain = prof().cash - cash0
-		L.check(ctx, "D8 a spot boss drops: bosses -1, its uid nowhere, no carry", r8 == nil and #prof().bosses == n0 - 1 and countUid(placed.uid) == 0 and Carry.get(p) == nil, tostring(r8))
-		L.check(ctx, "D8 cash rises by its pad cash only, never the sale value", gain >= 0 and (sale <= 0 or gain < sale), ("gain %s sale %s"):format(L.s(gain), L.s(sale)))
+		local back = nil
+		for _, b in ipairs(prof().bosses) do if b.uid == placed.uid then back = b end end
+		-- REL-CARRY-10: was "bosses -1, pad cash paid"; a hazard drop of a spot carry puts it back on its spot ([M2-02 M8])
+		L.check(ctx, "D8 a spot boss drops: BACK ON ITS SPOT (bosses unchanged, its uid on spot 1 once), no carry", r8 == nil and #prof().bosses == n0 and back ~= nil and back.spot == 1 and countUid(placed.uid) == 1 and Carry.get(p) == nil, tostring(r8))
+		L.check(ctx, "D8 nothing sold: cash unchanged (no sale value, no pad payout)", gain == 0, ("gain %s sale %s"):format(L.s(gain), L.s(sale)))
 	end
 	-- D9 the remote: rate 1 a second, payload { sure } (Refusals/b fuzzes and bursts it from the real client)
 	L.check(ctx, "D9 Carry.Drop is a c2s remote with rate 1 (Shared/Net)", L.Net.rateFor("Carry", "Drop") == 1)
@@ -377,7 +394,8 @@ local function phaseV1()
 	headRow("Va-0 the FIRST win", probe(2, true))
 	local d = dropButton()
 	task.wait(0.3)
-	L.check(ctx, "Va-1 DROP: refused nothing, the server carry ends", d == nil and Carry.get(p) == nil, tostring(d))
+	-- REL-CARRY-10: was "the server carry ends" (DROP threw it away); the spec changed: the boss leaves the head and lies on the ground
+	L.check(ctx, "Va-1 DROP: refused nothing, the boss leaves the head (server: dropped)", d == nil and L.carryState(ctx) == "dropped", tostring(d))
 	local r0 = probe(1, false)
 	L.check(ctx, "Va-1 after DROP nothing is on the head (client)", nothingOnHead(r0), pf(r0))
 	local c2, w2 = winKind("roam", c1 and c1.creatureId)
@@ -524,10 +542,307 @@ local function phaseV4()
 	L.finish(ctx)
 end
 
+-- ---------------------------------------------------------------------------------------------------------------------- REL-CARRY-10
+-- DROP = the hazard drop (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle").
+-- A real walk on the client (CheckProbe "walkto:"), no PivotTo, where a walk is the point of the row.
+local function walkTo(pos, secs)
+	probeN += 1
+	local n = probeN
+	L.hook(ctx, "CheckProbe", ("walkto:%d:%.2f,%.2f:%s"):format(n, pos.X, pos.Z, tostring(secs or 3)))
+	local got = L.waitFor(function()
+		for i = #ctx.reports, 1, -1 do local r = ctx.reports[i]; if r.name == "probe" and type(r.data) == "table" and r.data.walkto == n then return r.data end end
+	end, (secs or 3) + 3)
+	workspace:SetAttribute("HFB_CheckProbe", nil)
+	return got or { reached = false, dist = -1 }
+end
+local function analyticsCount(name, since)
+	local Analytics = require(game:GetService("ServerScriptService").Systems.Analytics)
+	local n = 0
+	for _, e in ipairs(Analytics.log) do if e.name == name and e.t >= since then n += 1 end end
+	return n
+end
+local function openGround()
+	-- clear ground outside the base: 30 studs past the zone 1 anchor's fight spot (D4's place)
+	L.tp(ctx, L.nearBoss(ctx, L.BOSS) + Vector3.new(0, 0, 30))
+	task.wait(0.3)
+end
+
+local function phaseD1()
+	fresh()
+	local Analytics = require(game:GetService("ServerScriptService").Systems.Analytics)
+	local log0 = Analytics.clock()
+	local drops = 0
+	-- N1: DROP puts the boss at the feet, no push, the walk-in waits for a step away
+	local a = grantHead("z1_t2")
+	openGround()
+	local pos0 = hrp.Position
+	local r1 = Base.tryDrop(p, true)
+	if r1 == nil then drops += 1 end
+	local d = Carry.get(p)
+	L.check(ctx, "N1 DROP (Base.tryDrop sure): the boss is ON THE GROUND at the feet (dropped, same uid, dropPos = root - 3, grab window GRAB_S)", r1 == nil and d ~= nil and d.state == "dropped" and d.uid == (a and a.uid)
+		and L.flat(d.dropPos, pos0) < 0.5 and math.abs(d.dropPos.Y - (pos0.Y - 3)) < 0.6 and math.abs(d.graceEnds - L.Zones.now() - Config.Carry.GRAB_S) < 0.3, tostring(r1) .. " " .. (d and d.state or "none"))
+	L.check(ctx, "N1 no push: the player stays where they stood (< 0.5 studs)", L.flat(hrp.Position, pos0) < 0.5, L.s(L.flat(hrp.Position, pos0)))
+	task.wait(1.0)
+	L.check(ctx, "N1 standing on it for 1 s does not take it straight back (the walk-in waits for a step away)", L.carryState(ctx) == "dropped")
+	local rd = probe(1, false, d and d.dropPos)
+	L.check(ctx, "N1 client: nothing on the head, ONE boss lies at the drop point", nothingOnHead(rd) and rd.ground == 1 and rd.dropped == true, pf(rd) .. " dropped " .. tostring(rd.dropped))
+	-- N2: GRAB (the Carry.Grab handler body) inside the window puts it back on the head
+	local g = Carry.tryGrab(p, a and a.uid)
+	L.check(ctx, "N2 GRAB inside the window: carrying the same uid again", g == nil and Carry.isCarrying(p) and Carry.get(p).uid == (a and a.uid), tostring(g))
+	task.wait(0.5)
+	local rg = probe(2, true, d and d.dropPos)
+	headRow("N2 the boss grabbed back after a DROP", rg)
+	L.check(ctx, "N2 client: nothing left on the ground after the grab", rg.ground == 0 and rg.dropped == false, pf(rg))
+	-- N3: DROP, walk away, walk back in (a REAL walk on the client): the walk-in grab takes it back
+	openGround()
+	local r3 = Base.tryDrop(p, true)
+	if r3 == nil then drops += 1 end
+	local d3 = Carry.get(p)
+	local away = walkTo(hrp.Position + Vector3.new(7, 0, 0), 2)
+	task.wait(0.2)
+	L.check(ctx, "N3 DROP, then a real walk 7 studs away: still on the ground", r3 == nil and away.reached == true and L.carryState(ctx) == "dropped", tostring(r3) .. " walk " .. tostring(away.reached) .. " " .. L.s(away.dist))
+	local back = walkTo(d3 and d3.dropPos or hrp.Position, 2.5)
+	local got = L.waitFor(function() return Carry.isCarrying(p) end, 1.5)
+	L.check(ctx, "N3 walking back into it (real walk, no GRAB press) puts the same boss back on the head", got ~= nil and Carry.get(p).uid == (a and a.uid), "walk " .. tostring(back.reached) .. " " .. L.s(back.dist) .. " carry " .. L.carryState(ctx))
+	task.wait(0.4)
+	headRow("N3 the boss walked back into", probe(2, true))
+	-- N4: DROP, step away, the timer runs out: gone everywhere
+	openGround()
+	local t4 = L.Zones.now()
+	local r4 = Base.tryDrop(p, true)
+	if r4 == nil then drops += 1 end
+	local d4 = Carry.get(p)
+	L.tp(ctx, hrp.Position + Vector3.new(9, 0, 0))
+	local gone = L.waitFor(function() return Carry.get(p) == nil end, Config.Carry.GRAB_S + 2)
+	L.check(ctx, "N4 DROP and leave it: after GRAB_S the boss is gone (no carry, session carry nil, the uid nowhere)", r4 == nil and gone ~= nil and prof().carry == nil and countUid(a and a.uid or "-") == 0, tostring(r4))
+	L.check(ctx, "N4 the timer was GRAB_S from the drop (" .. tostring(Config.Carry.GRAB_S) .. " s)", d4 ~= nil and math.abs((d4.graceEnds or 0) - t4 - Config.Carry.GRAB_S) < 0.3, d4 and L.s(d4.graceEnds - t4))
+	task.wait(0.3)
+	local r0 = probe(1, false, d4 and d4.dropPos)
+	L.check(ctx, "N4 client: nothing on the head or the ground after the timer", nothingOnHead(r0) and r0.ground == 0 and r0.dropped == false, pf(r0))
+	-- N7: the analytics: one BossDropped per DROP, no HazardHit
+	L.check(ctx, "N7 analytics: each DROP logs one BossDropped (custom, value tier, origin, zone) and no HazardHit", analyticsCount("BossDropped", log0) == drops and analyticsCount("HazardHit", log0) == 0, ("BossDropped %d of %d drops, HazardHit %d"):format(analyticsCount("BossDropped", log0), drops, analyticsCount("HazardHit", log0)))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
+local function phaseD2()
+	fresh()
+	local plot = Session.plot(p)
+	-- N5: DROP A, beat B: B on the head, A gone and not grabbable
+	local a = grantHead("z1_t3")
+	openGround()
+	local ra = Base.tryDrop(p, true)
+	local da = Carry.get(p)
+	L.check(ctx, "N5 setup: A dropped by DROP", ra == nil and da ~= nil and da.state == "dropped", tostring(ra))
+	local b, wb = winKind("anchor")
+	L.check(ctx, "N5 DROP A, beat B: B is carried (server, a new uid); the fight start cleared A", b ~= nil and b.uid ~= (a and a.uid) and countUid(a and a.uid or "-") == 0, wb)
+	local ga = Carry.tryGrab(p, a and a.uid)
+	L.check(ctx, "N5 grabbing A after B's win is refused, B stays on the head", ga ~= nil and Carry.get(p) == b, tostring(ga))
+	task.wait(1.0)
+	local rb = probe(2, true, da and da.dropPos)
+	headRow("N5 B after DROP A", rb)
+	L.check(ctx, "N5 client: A no longer lies on the ground", rb.ground == 0 and rb.dropped == false, pf(rb))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	-- N6 (REL-CARRY-11): a DROP in the base does not block taking a crate boss or picking up a spot boss
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_1")))
+	task.wait(0.2)
+	ctx.expect = "hook"
+	L.hook(ctx, "GrantBoss", "z1_t2,to=crate")
+	local item = L.waitFor(function() local cr = prof().crate; return cr[#cr] end, 3)
+	ctx.expect = nil
+	local f1 = grantHead("z1_t4")
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_1")))
+	task.wait(0.2)
+	local rf = Base.tryDrop(p, true)
+	local tr = item and Base.tryTakeCrate(p, item.uid)
+	local cc = Carry.get(p)
+	L.check(ctx, "N6 DROP a fight boss in the base, then TAKE from the crate: allowed, the crate boss on the head, the dropped one gone", rf == nil and tr == nil and cc ~= nil and cc.state == "carrying" and cc.origin == "crate" and countUid(f1 and f1.uid or "-") == 0, tostring(rf) .. " / " .. tostring(tr))
+	local rc = Base.tryDrop(p, true)
+	L.check(ctx, "N6 DROP the crate boss: back in the crate (its uid there once), no carry", rc == nil and Carry.get(p) == nil and item ~= nil and countUid(item.uid) == 1, tostring(rc))
+	ctx.expect = "hook"
+	L.hook(ctx, "GrantBoss", "z1_t1,to=1")
+	local placed = L.waitFor(function() for _, x in ipairs(prof().bosses) do if x.spot == 1 then return x end end end, 3)
+	ctx.expect = nil
+	local f2 = grantHead("z1_t4")
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_1")))
+	task.wait(0.2)
+	local rf2 = Base.tryDrop(p, true)
+	local pu = placed and Base.tryPickUp(p, 1)
+	local sc = Carry.get(p)
+	L.check(ctx, "N6 DROP a fight boss, then PICK UP the spot 1 boss: allowed, it is on the head, the dropped one gone", rf2 == nil and pu == nil and sc ~= nil and sc.origin == "spot" and countUid(f2 and f2.uid or "-") == 0, tostring(rf2) .. " / " .. tostring(pu))
+	local cash0 = prof().cash
+	local rs = Base.tryDrop(p, true)
+	local onSpot = false
+	for _, x in ipairs(prof().bosses) do if placed and x.uid == placed.uid and x.spot == 1 then onSpot = true end end
+	L.check(ctx, "N6 DROP the spot boss: back on spot 1, cash unchanged, no carry", rs == nil and onSpot and prof().cash == cash0 and Carry.get(p) == nil, tostring(rs))
+	task.wait(0.3)
+	local rn = probe(1, false)
+	L.check(ctx, "N6 client: nothing on the head after the spot boss went back", nothingOnHead(rn), pf(rn))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
+-- ---------------------------------------------------------------------------------------------------------------------- REL-HAZ-1
+-- "test out the standing" (the manager, 2026-11-30): a real player stands still in a hazard's path. One teleport into the path while the
+-- hazard is away, then nothing moves the character but the server's own pushes. Every Heartbeat it records the player's place in the lane and
+-- whether the hazard overlaps it (a would-hit, with the player's tolerance); a PASS is a run of would-hit frames. It counts the server's hits
+-- (Hazards.stats.hits, this player), the small pushes, the drops, HazardHit events, the grab timer of a dropped boss.
+local SH = require(game:GetService("ReplicatedStorage").Shared.Hazards)
+local HazardsSys = require(game:GetService("ServerScriptService").Systems.Hazards)
+local RunService = game:GetService("RunService")
+local SPOTS = { [1] = { 0, 0 }, [2] = { 0, -7.5 }, [3] = { 0, 0 }, [4] = { 0, 0 }, [5] = { -3, 0 }, [6] = { 14, 0 } }
+local NAMES = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Ice Block", "Lava Row", "Orbit Meteor" }
+
+-- opts: { id, at = {pa, pl}, secs, carry = bool, before = bool (HIT_COOLDOWN_S 0 at runtime: the code as it was), walkBack = bool (after the
+-- drop, walk back into the boss: a real walk), force = "hit" (the LogForce hook) }
+local function stand(o)
+	local id = o.id
+	local track = HazardsSys.track(id)
+	if not track then return nil, "no track " .. id end
+	if Carry.get(p) then Carry.lose(p, "check") end
+	local H = Config.Hazards
+	local cd0 = H.HIT_COOLDOWN_S
+	if o.before then H.HIT_COOLDOWN_S = 0 end
+	local at = o.at or SPOTS[id]
+	local footY = if id == 1 then -H.LOG.thickness / 2 else 0
+	local pos = track.home.Position + track.across * at[1] + track.along * at[2] + Vector3.yAxis * (footY + L.rootY(ctx))
+	local tol = H.toleranceFor(Carry.speed(p))
+	-- wait until the hazard is clear of the spot, then one teleport in
+	local tw = os.clock()
+	while os.clock() - tw < 6 do
+		local _, gap = SH.nearest(id, track, pos, L.Zones.now())
+		if gap > 1.5 then break end
+		RunService.Heartbeat:Wait()
+	end
+	task.wait(2.1) -- any earlier hit's cooldown is over
+	tw = os.clock()
+	while os.clock() - tw < 6 do
+		local _, gap = SH.nearest(id, track, pos, L.Zones.now())
+		if gap > 1.5 then break end
+		RunService.Heartbeat:Wait()
+	end
+	local c = if o.carry then Carry.begin(p, "z1_t1") else nil
+	L.tp(ctx, pos)
+	if o.force then L.hook(ctx, "LogForce", o.force) end
+	local Analytics = require(game:GetService("ServerScriptService").Systems.Analytics)
+	local log0 = Analytics.clock()
+	local hits0 = #HazardsSys.stats.hits
+	local pushes0 = HazardsSys.stats.pushes
+	local clock0 = os.clock()
+	local r = { hits = {}, passes = 0, maxPerPass = 0, minGap = math.huge, drops = 0, graces = {}, walked = 0, inPathEnd = false }
+	local perPass = {}
+	local prevWould, cur = false, 0
+	local lastGrace = nil
+	local walking = false
+	while os.clock() - clock0 < o.secs do
+		RunService.Heartbeat:Wait()
+		local now = L.Zones.now()
+		local rp = hrp.Position
+		local _, gap = SH.nearest(id, track, rp, now)
+		local would = gap < -tol
+		if would and not prevWould then r.passes += 1; cur = r.passes end
+		prevWould = would
+		local list = HazardsSys.stats.hits
+		while hits0 < #list do
+			hits0 += 1
+			local e = list[hits0]
+			if e and e.userId == p.UserId then
+				table.insert(r.hits, math.floor((os.clock() - clock0) * 100 + 0.5) / 100)
+				local k = math.max(cur, 1)
+				perPass[k] = (perPass[k] or 0) + 1
+				if e.carrying then r.drops += 1 end
+			end
+		end
+		local cc = Carry.get(p)
+		if cc and cc.state == "dropped" and cc.graceEnds ~= lastGrace then
+			lastGrace = cc.graceEnds
+			table.insert(r.graces, cc.graceEnds)
+			if o.walkBack and not walking then
+				walking = true
+				task.spawn(function() walkTo(cc.dropPos, 1.5); walking = false end)
+			end
+		end
+	end
+	if o.force then workspace:SetAttribute("HFB_LogForce", nil) end
+	H.HIT_COOLDOWN_S = cd0
+	for _, n in pairs(perPass) do r.maxPerPass = math.max(r.maxPerPass, n) end
+	for i = 2, #r.hits do r.minGap = math.min(r.minGap, r.hits[i] - r.hits[i - 1]) end
+	r.pushes = HazardsSys.stats.pushes - pushes0
+	r.hazardHit = analyticsCount("HazardHit", log0)
+	local d = hrp.Position - track.home.Position
+	r.pa, r.pl = d:Dot(track.across), d:Dot(track.along)
+	r.inPathEnd = SH.inStripId(id, track, hrp.Position)
+	r.state = L.carryState(ctx)
+	r.uidKept = c ~= nil and Carry.get(p) ~= nil and Carry.get(p).uid == c.uid
+	if Carry.get(p) then Carry.lose(p, "check") end
+	return r
+end
+local function sf(r)
+	if type(r) ~= "table" then return tostring(r) end
+	local hs = {}
+	for _, t in ipairs(r.hits) do table.insert(hs, L.s(t)) end
+	return ("hits %d at [%s] passes %d max/pass %d minGap %s drops %d pushes %d HazardHit %d graces %d end pa %s pl %s inBand %s state %s"):format(
+		#r.hits, table.concat(hs, ","), r.passes, r.maxPerPass, r.minGap == math.huge and "-" or L.s(r.minGap), r.drops, r.pushes, r.hazardHit, #r.graces, L.s(r.pa), L.s(r.pl), tostring(r.inPathEnd), tostring(r.state))
+end
+local function standRows(id, secs, label)
+	local nm = ("%d %s"):format(id, NAMES[id])
+	local free = stand({ id = id, secs = secs })
+	print(("RelCarry stand %s free: %s"):format(nm, sf(free)))
+	L.check(ctx, ("S%d %s standing still, no boss: at most one hit per pass, never two within HIT_COOLDOWN_S"):format(id, nm), type(free) == "table" and #free.hits >= 1 and free.maxPerPass <= 1 and free.minGap >= Config.Hazards.HIT_COOLDOWN_S - 0.1, sf(free))
+	local car = stand({ id = id, secs = secs, carry = true })
+	print(("RelCarry stand %s carrying: %s"):format(nm, sf(car)))
+	L.check(ctx, ("S%d %s standing still with a boss: ONE drop, one HazardHit, the grab timer set once (not reset by later passes)"):format(id, nm), type(car) == "table" and car.drops == 1 and car.hazardHit == 1 and #car.graces == 1 and car.maxPerPass <= 1, sf(car))
+	return free, car
+end
+
+local function phaseS(which)
+	fresh()
+	if which == "s1" then
+		standRows(1, 9)
+	elseif which == "s2" then
+		standRows(2, 7)
+		standRows(3, 7)
+	elseif which == "s3" then
+		standRows(4, 6)
+		standRows(5, 8)
+	elseif which == "s4" then
+		standRows(6, 9)
+	elseif which == "s5" then
+		-- before / after on the spots the passes linger: the ice block's wait at a side, a carrier walking back into the boss in the pass
+		local bf = stand({ id = 4, at = { 13, 0 }, secs = 5, before = true })
+		print("RelCarry stand ice side, no boss, BEFORE (cooldown 0): " .. sf(bf))
+		L.check(ctx, "S5 (before, the old code: HIT_COOLDOWN_S 0) ice block, standing at its side, no boss: recorded (detail)", type(bf) == "table", sf(bf))
+		local af = stand({ id = 4, at = { 13, 0 }, secs = 5 })
+		print("RelCarry stand ice side, no boss, AFTER: " .. sf(af))
+		L.check(ctx, "S5 ice block at its side, no boss: one push per visit (min gap >= HIT_COOLDOWN_S)", type(af) == "table" and #af.hits >= 1 and af.minGap >= Config.Hazards.HIT_COOLDOWN_S - 0.1, sf(af))
+		local bw = stand({ id = 4, at = { 13, 0 }, secs = 4, carry = true, walkBack = true, before = true })
+		print("RelCarry stand ice side, carrier walks back in, BEFORE: " .. sf(bw))
+		L.check(ctx, "S5 (before) ice block, a carrier walks straight back into the dropped boss: recorded (detail)", type(bw) == "table", sf(bw))
+		local aw = stand({ id = 4, at = { 13, 0 }, secs = 4, carry = true, walkBack = true })
+		print("RelCarry stand ice side, carrier walks back in, AFTER: " .. sf(aw))
+		L.check(ctx, "S5 ice block, a carrier walks straight back into the dropped boss: not dropped again inside HIT_COOLDOWN_S (min gap)", type(aw) == "table" and aw.drops >= 1 and aw.minGap >= Config.Hazards.HIT_COOLDOWN_S - 0.1, sf(aw))
+	elseif which == "s6" then
+		-- the playthrough's finding 4: the LogForce hook (every step a hit) and a carrier walking back into the boss
+		local bf = stand({ id = 1, at = { 0, 0 }, secs = 5, carry = true, walkBack = true, force = "hit", before = true })
+		print("RelCarry stand log FORCED, walk back in, BEFORE: " .. sf(bf))
+		L.check(ctx, "S6 (before) LogForce hit + walking back into the boss: recorded (detail)", type(bf) == "table", sf(bf))
+		local af = stand({ id = 1, at = { 0, 0 }, secs = 5, carry = true, walkBack = true, force = "hit" })
+		print("RelCarry stand log FORCED, walk back in, AFTER: " .. sf(af))
+		L.check(ctx, "S6 LogForce hit + walking back in: hits and HazardHit events at most one per HIT_COOLDOWN_S", type(af) == "table" and af.minGap >= Config.Hazards.HIT_COOLDOWN_S - 0.1 and af.hazardHit <= math.ceil(5 / Config.Hazards.HIT_COOLDOWN_S), sf(af))
+		local lw = stand({ id = 1, at = { 13, 0 }, secs = 5, carry = true, walkBack = true })
+		print("RelCarry stand log side, carrier walks back in (real hazard): " .. sf(lw))
+		L.check(ctx, "S6 the real log at its side, a carrier walks back in: never two drops within HIT_COOLDOWN_S", type(lw) == "table" and lw.drops >= 1 and lw.minGap >= Config.Hazards.HIT_COOLDOWN_S - 0.1, sf(lw))
+	end
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
 local ok, err = pcall(function()
 	if ARGS.phase == "a" then phaseA() elseif ARGS.phase == "b" then phaseB() elseif ARGS.phase == "c" then phaseC()
 	elseif ARGS.phase == "v1" then phaseV1() elseif ARGS.phase == "v2" then phaseV2() elseif ARGS.phase == "v3" then phaseV3() elseif ARGS.phase == "v4" then phaseV4()
-	else error("RelCarry: phase a, b, c, v1, v2, v3 or v4") end
+	elseif ARGS.phase == "d1" then phaseD1() elseif ARGS.phase == "d2" then phaseD2()
+	elseif type(ARGS.phase) == "string" and ARGS.phase:match("^s[1-6]$") then phaseS(ARGS.phase)
+	else error("RelCarry: phase a, b, c, v1, v2, v3, v4, d1, d2 or s1..s6") end
 end)
 if not ok then
 	L.check(ctx, "the check ran without a script error", false, tostring(err))

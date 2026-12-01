@@ -158,6 +158,9 @@ return {
 			cancel = "cancel",
 			dropTitle = "dropTitle", -- REL-CARRY-2: the DROP card
 			dropText = "dropText",
+			dropCrateText = "dropCrateText", -- REL-CARRY-10
+			dropSpotText = "dropSpotText",
+			confirmDrop = "confirmDrop",
 			dropBoughtLine = "dropBoughtLine",
 			dropTitanLine = "dropTitanLine",
 			holdDrop = "holdDrop",

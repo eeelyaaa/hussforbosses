@@ -33,6 +33,7 @@ local FightEvents = require(script.Parent:WaitForChild("FightEvents"))
 
 local START_PENDING_S = 2
 local Config = require(Shared:WaitForChild("Config"))
+local TestHooks = require(Shared:WaitForChild("TestHooks"))
 
 local Fight = {}
 Fight.log = {} :: { any }
@@ -246,6 +247,19 @@ local function viewTans(cam: any): (number, number)
 end
 Fight.viewTans = viewTans
 
+-- FIGHT-CAM-TWEAK values, read live (the hooks are Studio-only client hooks; nil elsewhere)
+function Fight.camDist(): number
+	local C = Config.Fight.CAMERA
+	local h = TestHooks.get("FightCamDist")
+	local m = (C.DIST_MULT or 1) * (if typeof(h) == "number" and h == h then math.clamp(h, 0.2, 5) else 1)
+	return m
+end
+function Fight.camAz(): number
+	local C = Config.Fight.CAMERA
+	local h = TestHooks.get("FightCamAz")
+	return (C.AZ_DEG or 0) + (if typeof(h) == "number" and h == h then math.clamp(h, -180, 180) else 0)
+end
+
 local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: number): CFrame
 	local C = Config.Fight.CAMERA
 	local bbCf, bbSize = boss:GetBoundingBox()
@@ -254,9 +268,8 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 	local center = bbCf.Position
 	local toPlayer = Vector3.new(playerPos.X - center.X, 0, playerPos.Z - center.Z)
 	toPlayer = if toPlayer.Magnitude > 0.01 then toPlayer.Unit else Vector3.new(0, 0, 1)
-	local yawed = CFrame.Angles(0, math.rad(sideDeg), 0) * toPlayer
 	local elev = math.rad(C.ELEV_DEG)
-	local dir = (yawed * math.cos(elev) + Vector3.new(0, math.sin(elev), 0)).Unit
+	local dir = Vector3.yAxis -- set by solve(side) below
 	local tanV, tanH = viewTans(cam)
 	local pad = 1 + (C.BOX_PAD or 0) -- M5-F-2: room for a lunge and the wind-up shake
 	local corners = {}
@@ -294,16 +307,35 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 		cf = CFrame.lookAt(center + dir * dist, aim)
 		return cf, w <= wantW and hh <= wantH
 	end
-	local lo, hi = height * C.MIN_DIST_H, bbSize.Magnitude * 20
-	local best = select(1, fitAt(hi))
-	for _ = 1, C.FIT_ITERATIONS do
-		local mid = (lo + hi) / 2
-		local cf, fits = fitAt(mid)
-		if fits then
-			hi, best = mid, cf
-		else
-			lo = mid
+	-- The camera for one side angle: the bisection on the distance, as before.
+	local function solve(sideUsed: number): CFrame
+		local yawed = CFrame.Angles(0, math.rad(sideUsed), 0) * toPlayer
+		dir = (yawed * math.cos(elev) + Vector3.new(0, math.sin(elev), 0)).Unit
+		local lo, hi = height * C.MIN_DIST_H, bbSize.Magnitude * 20
+		local best = select(1, fitAt(hi))
+		for _ = 1, C.FIT_ITERATIONS do
+			local mid = (lo + hi) / 2
+			local cf, fits = fitAt(mid)
+			if fits then
+				hi, best = mid, cf
+			else
+				lo = mid
+			end
 		end
+		return best
+	end
+	-- FIGHT-CAM-TWEAK: AZ_DEG (+ HFB_FightCamAz) swings the camera from the side toward the line behind the player, and the
+	-- distance is the farther of (the fit at the swung angle) and (the fit at the ORIGINAL angle x DIST_MULT x HFB_FightCamDist):
+	-- the net pull-back is about DIST_MULT on every tier, where a plain multiplier on the swung fit gave +28% on a wide Titan
+	-- (a boss seen more head-on is deeper in the view, so its own fit already moves out). The camera backs off along its view line.
+	local az = Fight.camAz()
+	local best = solve(math.max(sideDeg - az, 0))
+	local mult = Fight.camDist()
+	local have = (center - best.Position).Magnitude
+	local ref = if az ~= 0 then (center - solve(sideDeg).Position).Magnitude else have
+	local target = math.max(have, ref * mult)
+	if target > have + 1e-4 then
+		best = best - best.LookVector * (target - have)
 	end
 	return best
 end
@@ -811,13 +843,23 @@ end
 -- Keep-in-view net (M5-F-2, ultrawide): the camera holds still after the start, so a wind-up shake, a lunge or a turn that
 -- takes a box corner off the real viewport starts a short re-frame (the settle's own follow).
 local keepAt = 0
+local lastCamHooks = ""
 local function stepCamera()
 	local f = current
 	if not f or not f.boss or not saved then
+		lastCamHooks = ""
 		return
 	end
 	local C = Config.Fight.CAMERA
 	local now = os.clock()
+	-- FIGHT-CAM-TWEAK: a changed HFB_FightCamDist / HFB_FightCamAz re-frames at once (Studio only; the hooks are nil elsewhere)
+	local hooks = tostring(TestHooks.get("FightCamDist")) .. "|" .. tostring(TestHooks.get("FightCamAz"))
+	if lastCamHooks == "" then
+		lastCamHooks = hooks
+	elseif hooks ~= lastCamHooks then
+		lastCamHooks = hooks
+		Fight.followCamera(f.boss, 1.2)
+	end
 	if now < keepAt or not C.KEEP_PERIOD_S then
 		return
 	end

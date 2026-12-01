@@ -326,7 +326,7 @@ end
 
 -- ---------------------------------------------------------------- cinematic: the flythrough and the bosses
 local G = PhotoMode.GATE
-local fly = { path = nil :: any, variant = 0, seconds = 0, t0 = 0, done = false, streaming = false, lastPos = nil :: Vector3?, lastT = 0 }
+local fly = { path = nil :: any, variant = 0, seconds = 0, tilt = 1, t0 = 0, done = false, streaming = false, lastPos = nil :: Vector3?, lastT = 0 }
 local boss = { t0 = 0, started = false, cur = 0, done = false, folder = nil :: Folder?, prepared = {} :: { [number]: any }, begun = 0, pushed = 0 }
 local dof: DepthOfFieldEffect? = nil
 local startedAt0 = 0
@@ -334,6 +334,10 @@ local startedAt0 = 0
 local function flySeconds(): number
 	local v = TestHooks.get("PhotoSeconds")
 	return if typeof(v) == "number" then math.clamp(v, 4, 40) else 12
+end
+local function flyTilt(): number
+	local v = TestHooks.get("PhotoTilt")
+	return if typeof(v) == "number" then math.clamp(v, 0, 2) else 1
 end
 local function beatSeconds(): number
 	local v = TestHooks.get("PhotoBeat")
@@ -394,9 +398,10 @@ end
 local function flyStep()
 	local vp = cam.ViewportSize
 	local secs = flySeconds()
-	if fly.variant ~= S.variant or fly.seconds ~= secs or not fly.path then
-		fly.variant, fly.seconds = S.variant, secs
-		fly.path = PhotoMode.flyPath(S.variant, secs)
+	local tilt = flyTilt()
+	if fly.variant ~= S.variant or fly.seconds ~= secs or fly.tilt ~= tilt or not fly.path then
+		fly.variant, fly.seconds, fly.tilt = S.variant, secs, tilt
+		fly.path = PhotoMode.flyPath(S.variant, secs, tilt)
 		fly.t0, fly.done = os.clock(), false
 		S.fly = nil
 		flyReset()
@@ -404,8 +409,8 @@ local function flyStep()
 	end
 	local now = os.clock()
 	local t = math.clamp(now - fly.t0, 0, secs)
-	local eye, look = fly.path.at(t)
-	local cf = CFrame.lookAt(eye, look, Vector3.yAxis) -- no lens offset here: a plain look-at never rolls
+	local eye, look, _, roll = fly.path.at(t)
+	local cf = PhotoMode.flyCF(eye, look, roll) -- no lens offset here: a look-at with the path's bank (HFB_PhotoTilt scales it)
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.CFrame, cam.FieldOfView = cf, PhotoMode.FOV.flythrough
 	S.shot, S.cf, S.fov, S.viewport = shot, cf, cam.FieldOfView, vp
@@ -418,7 +423,8 @@ local function flyStep()
 	if F and t < secs then
 		F.t = t
 		F.eyeMinY = math.min(F.eyeMinY, eye.Y)
-		F.rollMax = math.max(F.rollMax, math.abs(cf.RightVector.Y))
+		-- the real bank of the camera: sin(roll) = |right.Y| / cos(pitch)
+		F.rollMax = math.max(F.rollMax, math.abs(cf.RightVector.Y) / math.max(math.sqrt(1 - cf.LookVector.Y ^ 2), 0.05))
 		if fly.lastPos and now - fly.lastT > 1e-4 then
 			table.insert(F.speeds, (eye - fly.lastPos).Magnitude / (now - fly.lastT))
 		end

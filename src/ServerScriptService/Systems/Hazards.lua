@@ -9,6 +9,8 @@
 --     boss lies where the carrier stood; any other carry ends the way Systems/Carry says, [M2-02 M8]) and the carrier
 --     is pushed back DROP_PUSH studs along the lane, away from the volume that hit (TEAM CALL M1-11d), no stun;
 --   * anyone else a hazard hits: a small push (brief "a small push only"), at most once per PUSH_COOLDOWN_S.
+-- REL-HAZ-1: after any hit (drop or push, the LogForce hook's included) the player is not hit again for
+-- Config.Hazards.HIT_COOLDOWN_S: one pass of a hazard = one hit, and a forced hit cannot repeat every step.
 -- The 0.6 s warning (Config.Hazards.WARN_S) is the client's look, not a server rule.
 -- Hook LogForce (config, Studio only; M2-11 widens it from the log to all six hazards): "hit" = every character
 -- inside a hazard's band is hit now; "clear" = no hazard reaches anyone.
@@ -91,9 +93,10 @@ local function step()
 	end
 	local t = Zones.now()
 	local clock = os.clock()
+	local hitCd = Config.Hazards.HIT_COOLDOWN_S or 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		local r = Bag.root(player)
-		if r then
+		if r and clock - (lastPush[player] or -math.huge) >= hitCd then -- REL-HAZ-1: one pass = one hit
 			local pos = r.Position
 			for id, track in pairs(tracks) do
 				if SharedHazards.inStripId(id, track, pos) then

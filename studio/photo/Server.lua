@@ -55,7 +55,7 @@ end
 -- ---------------------------------------------------------------- the shots (team/requirements/release-art.md section 2)
 local BASE_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4", "z5_t5", "z2_t6", "z6_t6" } -- spots 1..7, small to big, Star Golem last (the manager: yes)
 local PUNCH_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4" }
-local POWER_MULT = 0.12 -- the player's Power against the fought Titan; the fight lasts as many beats as it takes (2 x the Titan fell in 3.5 s, 0.6 x in 2 to 4 s)
+local POWER_MULT = 0.546 -- REL-FIGHT-1 (damage falls with (1/r)^2.5 above the boss's Power): 0.546 gives the same fight length 0.12 did. Was: the player's Power against the fought Titan; the fight lasts as many beats as it takes (2 x the Titan fell in 3.5 s, 0.6 x in 2 to 4 s)
 local ICON_POWER_MULT = 0.12 -- the player's Power against Chomp Frog: a few beats, not one
 local ICON_ROAMERS = { "z1_roam1", "z1_roam2", "z1_roam3" }
 local BAG_START_POWER = 20 -- bagpower: the counter starts low and climbs with every burst

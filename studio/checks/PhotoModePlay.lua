@@ -33,6 +33,7 @@ while not p and os.clock() - t0 < 20 do task.wait(0.1) p = Players:GetPlayers()[
 assert(p, "no player")
 C("HFB_SaveOff is true and the stand-in guard is armed (the manager's profile is never loaded)", workspace:GetAttribute("HFB_SaveOff") == true and (tonumber(workspace:GetAttribute("HFB_AgentGuard")) or 0) > os.time())
 if ARGS and ARGS.seconds then workspace:SetAttribute("HFB_PhotoSeconds", ARGS.seconds) end
+if ARGS and ARGS.tilt ~= nil then workspace:SetAttribute("HFB_PhotoTilt", ARGS.tilt) end
 if ARGS and ARGS.beat then workspace:SetAttribute("HFB_PhotoBeat", ARGS.beat) end
 if ARGS and ARGS.hud ~= nil then workspace:SetAttribute("HFB_PhotoHud", ARGS.hud) end
 if workspace:GetAttribute("HFB_Photo") ~= shot then workspace:SetAttribute("HFB_Photo", shot) end
@@ -74,10 +75,11 @@ if shot == "flythrough" or shot == "bosses" then
 	local char = p.Character
 	local seconds = tonumber(workspace:GetAttribute("HFB_PhotoSeconds")) or 12
 	local beat = tonumber(workspace:GetAttribute("HFB_PhotoBeat")) or 0.93
+		local tilt = math.clamp(tonumber(workspace:GetAttribute("HFB_PhotoTilt")) or 1, 0, 2)
 	for _, v in ipairs(variants) do
 		if shot == "flythrough" then
 			-- geometry: a sphere (r 1.5) swept along the path every 0.05 s, and the camera point inside no part
-			local path = PM.flyPath(v, seconds)
+			local path = PM.flyPath(v, seconds, tilt)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { char }
@@ -87,6 +89,17 @@ if shot == "flythrough" or shot == "bosses" then
 			local hits, inside = {}, {}
 			local prev = path.at(0)
 			local steps = math.floor(seconds / 0.05)
+			local rolls, minY, maxY, laneMin, laneMax, minPitch, maxPitch, startY, hubY = {}, math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge, nil, nil
+			for i = 0, steps do
+				local eye, look, _, roll = path.at(i * 0.05)
+				rolls[i] = math.deg(roll)
+				minY, maxY = math.min(minY, eye.Y), math.max(maxY, eye.Y)
+				local pitch = math.deg(math.asin((look - eye).Unit.Y))
+				minPitch, maxPitch = math.min(minPitch, pitch), math.max(maxPitch, pitch)
+				if i == 0 then startY = eye.Y end
+				if not hubY and eye.Z >= 230 then hubY = eye.Y end
+				if eye.Z >= PM.GATE(1) and eye.Z <= PM.GATE(6) + 100 then laneMin, laneMax = math.min(laneMin, eye.Y), math.max(laneMax, eye.Y) end
+			end
 			for i = 1, steps do
 				local t = i * 0.05
 				local eye = path.at(t)
@@ -104,6 +117,29 @@ if shot == "flythrough" or shot == "bosses" then
 			for i = 1, math.min(#hits, 6) do print("PhotoMode/flythrough v" .. v .. " HIT " .. hits[i]) end
 			for i = 1, math.min(#inside, 4) do print("PhotoMode/flythrough v" .. v .. " INSIDE " .. inside[i]) end
 			C(("v%d the path has no geometry hit (sphere r 1.5 swept every 0.05 s, %d samples, %.0f studs)"):format(v, steps, path.length), #hits == 0 and #inside == 0, #hits .. " hits, " .. #inside .. " inside")
+			-- the tilt (2026-11-30): the bank is bounded and smooth, the height band is the manager's, the pitch is stated
+			local rmax, rateMax, accMax, prevRate = 0, 0, 0, 0
+			for i = 0, steps do
+				rmax = math.max(rmax, math.abs(rolls[i]))
+				if i > 0 then
+					local rate = (rolls[i] - rolls[i - 1]) / 0.05
+					rateMax = math.max(rateMax, math.abs(rate))
+					if i > 1 then accMax = math.max(accMax, math.abs(rate - prevRate) / 0.05) end
+					prevRate = rate
+				end
+			end
+			if v == 3 then
+				C("v3 is not tilted (roll 0, the look as designed)", rmax == 0, ("max roll %.2f deg, pitch %.1f..%.1f"):format(rmax, minPitch, maxPitch))
+			else
+				C(("v%d roll is bounded: 2..%.0f deg at tilt %s (0 at tilt 0)"):format(v, 8 * tilt, tostring(tilt)), if tilt == 0 then rmax == 0 else (rmax <= 8 * tilt and rmax >= 2 * tilt), ("max %.2f deg"):format(rmax))
+				C(("v%d roll is smooth (max rate %.1f deg/s <= %.0f, max change of the rate %.0f deg/s2 <= %.0f)"):format(v, rateMax, 20 * math.max(tilt, 1), accMax, 150 * math.max(tilt, 1)), rateMax <= 20 * math.max(tilt, 1) and accMax <= 150 * math.max(tilt, 1), ("rate %.1f acc %.0f"):format(rateMax, accMax))
+				print(("PhotoMode/flythrough v%d tilt %s: eye Y %.1f..%.1f, start Y %.1f, Y at end of hub %.1f, lane Y %.1f..%.1f, pitch %.1f..%.1f deg, roll max %.2f deg, roll rate max %.1f deg/s"):format(v, tostring(tilt), minY, maxY, startY or 0, hubY or 0, laneMin, laneMax, minPitch, maxPitch, rmax, rateMax))
+				if v == 1 then
+					C("v1 flies low over the lane: Y 4.4 to 7.6 from gate 1 to the end of zone 6's lane (floor 0.4, the lintels' underside about 11)", laneMin >= 4.4 and laneMax <= 7.6, ("lane Y %.2f..%.2f"):format(laneMin, laneMax))
+				else
+					C("v2 starts about Y 55 and is about Y 22 at the end of the hub, then stays over the lintels (>= 21)", math.abs(startY - 55) <= 2 and math.abs((hubY or 0) - 22) <= 3 and laneMin >= 21, ("start %.1f hub end %.1f lane min %.1f"):format(startY, hubY or 0, laneMin))
+				end
+			end
 		end
 		p:SetAttribute("HFB_ProbeAsk", ("%s:%d:%d"):format(shot, v, math.floor(os.clock() * 1000)))
 		local key = ("photo_%s_%d"):format(shot, v)
@@ -115,8 +151,9 @@ if shot == "flythrough" or shot == "bosses" then
 		if C(("v%d the client probe answered"):format(v), d ~= nil) and d then
 			if shot == "flythrough" then
 				print(("PhotoMode/flythrough v%d stats: T=%s done=%s n=%s speed med %s p5 %s p95 %s max %s roll %s minParts %s at t %s z %s eyeMinY %s | parts %s"):format(v, tostring(d.T), tostring(d.doneAt), tostring(d.n), tostring(d.med), tostring(d.p5), tostring(d.p95), tostring(d.max), tostring(d.roll), tostring(d.minParts), tostring(d.minT), tostring(d.minZ), tostring(d.eyeMinY), tostring(d.parts)))
-				C(("v%d total time matches HFB_PhotoSeconds (%.1f s)"):format(v, seconds), d.doneAt ~= nil and math.abs(d.doneAt - seconds) <= 0.4, tostring(d.doneAt))
-				C(("v%d the camera never rolls (|right.Y| <= 0.02)"):format(v), d.roll ~= nil and d.roll <= 0.02, tostring(d.roll))
+				C(("v%d total time matches HFB_PhotoSeconds (%.1f s) within 0.1 s"):format(v, seconds), d.doneAt ~= nil and math.abs(d.doneAt - seconds) <= 0.1, tostring(d.doneAt))
+				local realRoll = d.roll ~= nil and math.deg(math.asin(math.min(d.roll, 1))) or 99
+				C(("v%d the real camera's roll (measured on the camera every frame) is within the bound (<= %.0f deg at tilt %s)"):format(v, 8 * tilt, tostring(tilt)), if v == 3 or tilt == 0 then realRoll <= 0.2 else realRoll <= 8 * tilt + 0.3, ("%.2f deg"):format(realRoll))
 				C(("v%d speed stays in a band (middle 60%%: 5th and 95th percentile within 20%% of the median)"):format(v), d.med ~= nil and d.med > 5 and d.p5 >= d.med * 0.8 and d.p95 <= d.med * 1.2, ("med %s p5 %s p95 %s"):format(tostring(d.med), tostring(d.p5), tostring(d.p95)))
 				C(("v%d loaded parts near the camera (r 160) never fall under the floor of %d"):format(v, PARTS_FLOOR), d.minParts ~= nil and d.minParts >= PARTS_FLOOR, ("min %s at t %s, z %s"):format(tostring(d.minParts), tostring(d.minT), tostring(d.minZ)))
 			else

@@ -696,7 +696,7 @@ end
 Base.sell = sellOpen
 
 -- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss ... to get rid of it"): the DROP tile, G and gamepad Y
--- open the hold-to-drop card (Ui/DropConfirm); only its completed hold sends Carry.Drop { sure = true }. Carrying anywhere, no fight
+-- open the DROP card (Ui/DropConfirm, REL-CARRY-10: a tap, a hold for a Titan); only its confirm sends Carry.Drop { sure = true }. Carrying anywhere, no fight
 -- plate, no other confirm open. The server checks everything again (Base.tryDrop).
 local function dropOpen()
 	local info = carryInfo()
@@ -712,6 +712,7 @@ local function dropOpen()
 		level = info.level or 1,
 		bought = info.bought or false,
 		titan = info.variant == "titan",
+		origin = info.origin, -- REL-CARRY-10: a fight boss lies on the ground; a crate or spot boss goes back
 	})
 	return true
 end
@@ -756,7 +757,7 @@ local crateAt = 0
 local function takeCrate()
 	local item = crateItems[1]
 	local cs = carryCtl.state()
-	if item and os.clock() >= crateAt and cs ~= "carrying" and cs ~= "dropped" then
+	if item and os.clock() >= crateAt and cs ~= "carrying" then -- REL-CARRY-11: a dropped boss does not block (the server clears it)
 		crateAt = os.clock() + 0.4
 		Net.get("Base", "TakeCrate"):FireServer({ uid = item.uid })
 	end
@@ -838,7 +839,7 @@ local function reconcile()
 		end
 		local plotM = plotModel(plotId)
 		local crate = plotM and plotM:FindFirstChild("Crate")
-		local crateKind = if mine and cs ~= "carrying" and cs ~= "dropped" and #crateItems > 0 then "take" else nil
+		local crateKind = if mine and cs ~= "carrying" and #crateItems > 0 then "take" else nil -- REL-CARRY-11
 		if crateKind or prompts[plotId .. ":crate"] then
 			setPrompt(plotId .. ":crate", crate and crate:IsA("BasePart") and crate or nil, crateKind, N.ui.baseActions.crate, takeCrate)
 		end

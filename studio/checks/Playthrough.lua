@@ -490,16 +490,19 @@ local function phaseDrop()
 	row("5b", onHeadOk(pa), "drop flow: A is drawn once over the head (client)", pf(pa))
 	client("drop", "", 3, "drop")
 	task.wait(0.6)
-	row("5c", Carry.get(p) == nil and prof().carry == nil and a ~= nil and countUid(a.uid) == 0, "drop flow: DROP (real remote, confirm = true) ends the carry; A exists nowhere (DROP throws it away, by design: nothing paid)", ("carry %s"):format(L.carryState(ctx)))
-	local r0 = probe(1, false)
-	row("5d", nothingOnHead(r0), "drop flow: after DROP nothing is on the head (client)", pf(r0))
+	-- REL-CARRY-10 (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle"): 5c and 5g
+	-- asserted "DROP throws A away"; the spec changed: A lies on the ground for GRAB_S, then B's fight start clears it
+	local da = Carry.get(p)
+	row("5c", da ~= nil and da.state == "dropped" and a ~= nil and da.uid == a.uid and prof().carry ~= nil and prof().carry.state == "dropped", "drop flow: DROP (real remote, confirm = true) puts A on the ground (dropped, same uid, grab window running)", ("carry %s"):format(L.carryState(ctx)))
+	local r0 = probe(1, false, da and da.dropPos)
+	row("5d", nothingOnHead(r0) and r0.ground == 1, "drop flow: after DROP nothing is on the head and A lies on the ground (client)", pf(r0))
 	local b, wb = winKind("roam", a and a.creatureId)
 	row("5e", b ~= nil and (a == nil or b.uid ~= a.uid), "drop flow: boss B beaten after the drop, carried (server, new uid)", wb or (b and b.creatureId))
 	task.wait(1.0)
 	local pb = probe(2, true)
 	row("5f", onHeadOk(pb), "drop flow: B is drawn once over the head (client)", pf(pb))
 	local ag = a and Carry.tryGrab(p, a.uid)
-	row("5g", ag ~= nil and Carry.get(p) == b, "drop flow: trying to pick A up again is refused (it was discarded), B stays on the head", tostring(ag))
+	row("5g", ag ~= nil and Carry.get(p) == b and a ~= nil and countUid(a.uid) == 0, "drop flow: B's fight start cleared A (REL-CARRY-1): A exists nowhere, picking it up is refused, B stays on the head", tostring(ag))
 	-- STEP 6: a hazard hit while carrying B, then grab back
 	local track = L.Hazards.track(1)
 	local hit = false
@@ -608,8 +611,9 @@ local function phaseZone2()
 		why = Fight.canStart(p, z2id)
 	end
 	row("8b", why == nil or why == "ring", "zone 2: a fight at Power 30 against a Power-" .. L.s(need) .. " boss is NOT blocked (canStart answers nothing)", tostring(why))
-	-- three fights with the same player skill (perfect releases, no counters): zone 1's anchor at Power 30 (the level it is meant for),
-	-- zone 2's anchor at Power 30 and at Power 1; hearts lost and seconds are the difficulty a new player feels
+	-- fights with the same player skill (perfect releases; a perfect release lands in every wind-up, so it counters): zone 1's anchor at Power 30
+	-- (the level it is meant for), zone 2's anchor at Power 30 (part a); zone 2's anchor at its own Power, at 64% of it and at Power 1 (part b,
+	-- REL-FIGHT-1). Hearts lost and seconds are the difficulty a new player feels. Two parts: a lost fight runs the full 30 s clock.
 	L.hook(ctx, "PadFastBack", 1)
 	local function fightAt(id, power, tag)
 		cleanupState()
@@ -627,19 +631,37 @@ local function phaseZone2()
 		for _, e in ipairs(Fight.stats.log) do
 			if e.fightId == f.fightId and e.kind == "heart" then lost += 1 end
 		end
-		return { kind = res and res.kind or "none", lost = lost, secs = os.clock() - t0, id = f.creatureId }
+		local mult, reason = nil, res and res.reason
+		for _, e in ipairs(Fight.stats.log) do
+			if e.fightId == f.fightId and e.kind == "started" then mult = e.dmgMult end
+		end
+		return { kind = res and res.kind or "none", reason = reason, lost = lost, secs = os.clock() - t0, id = f.creatureId, mult = mult, ratio = f.ratio }
 	end
+	local function fmtR(r) return r and ("%s%s hearts lost %d in %.0f s (r %.2f, damage x%s)"):format(r.kind, r.reason and ("/" .. tostring(r.reason)) or "", r.lost, r.secs, r.ratio or -1, r.mult and ("%.3f"):format(r.mult) or "?") or "none" end
 	local z1id = L.BOSS
-	local r1 = fightAt(z1id, 30, "z1")
-	if r1 then L.tp(ctx, L.nearBoss(ctx, z2id)) end
-	local r2 = fightAt(z2id, 30, "z2@30")
-	row("8c", r2 ~= nil, "zone 2: the under-powered fight (Power 30 vs a Power-" .. L.s(need) .. " boss) starts", r2 and r2.id or "no fight")
-	local r3 = fightAt(z2id, 1, "z2@1")
-	local function fmtR(r) return r and ("%s hearts lost %d in %.0f s"):format(r.kind, r.lost, r.secs) or "none" end
-	print(("PT ZONE2 z1 anchor @30: %s | z2 anchor @30: %s | z2 anchor @1: %s"):format(fmtR(r1), fmtR(r2), fmtR(r3)))
-	row("8d", r2 ~= nil and (r2.kind ~= "win" or r2.lost > (r1 and r1.lost or 0) or r2.secs > (r1 and r1.secs or 0) * 1.5), "zone 2: at Power 30 the zone 2 boss is harder than zone 1's at the same Power (not a win, or more hearts lost, or 1.5x longer)", ("z1 @30: %s | z2 @30: %s | z2 @1: %s"):format(fmtR(r1), fmtR(r2), fmtR(r3)))
+	local partB = ARGS.part == "b"
+	if not partB then
+		local r1 = fightAt(z1id, 30, "z1")
+		if r1 then L.tp(ctx, L.nearBoss(ctx, z2id)) end
+		local r2 = fightAt(z2id, 30, "z2@30")
+		row("8c", r2 ~= nil, "zone 2: the under-powered fight (Power 30 vs a Power-" .. L.s(need) .. " boss) starts", r2 and r2.id or "no fight")
+		print(("PT ZONE2 z1 anchor @30: %s | z2 anchor @30: %s"):format(fmtR(r1), fmtR(r2)))
+		row("8d", r2 ~= nil and (r2.kind ~= "win" or r2.lost > (r1 and r1.lost or 0) or r2.secs > (r1 and r1.secs or 0) * 1.5), "zone 2: at Power 30 the zone 2 boss is harder than zone 1's at the same Power (not a win, or more hearts lost, or 1.5x longer)", ("z1 @30: %s | z2 @30: %s"):format(fmtR(r1), fmtR(r2)))
+		-- REL-FIGHT-1 rows
+		row("8e", r2 ~= nil and r2.kind == "loss" and r2.mult ~= nil and r2.mult < 1, "REL-FIGHT-1: a perfect player at Power 30 vs the Power-" .. L.s(need) .. " boss LOSES (perfect timing cannot carry 12% of the boss's Power)", fmtR(r2))
+		row("8g", r1 ~= nil and r1.kind == "win" and r1.lost == 0 and r1.mult == 1 and r1.secs < 6, "REL-FIGHT-1: zone 1's anchor at Power 30 is unchanged (win, 0 hearts, full damage x1, a few seconds as before: 2 s)", fmtR(r1))
+	else
+		L.tp(ctx, L.nearBoss(ctx, z2id))
+		local r4 = fightAt(z2id, need, "z2@own")
+		row("8f", r4 ~= nil and r4.kind == "win" and r4.lost == 0 and r4.mult == 1 and r4.secs < 6, "REL-FIGHT-1: at the boss's own Power (" .. L.s(need) .. ") the perfect player wins comfortably (full damage x1)", fmtR(r4))
+		local r6 = fightAt(z2id, 160, "z2@160")
+		row("8i", r6 ~= nil and r6.kind == "win" and r6.mult ~= nil and r6.mult < 1 and r6.secs > (r4 and r4.secs or 0), "REL-FIGHT-1: at 64% of the boss's Power (160 vs " .. L.s(need) .. ") a perfect player still wins, but it takes longer (weaker punches)", fmtR(r6))
+		local r3 = fightAt(z2id, 1, "z2@1")
+		row("8h", r3 ~= nil and r3.kind == "loss", "zone 2 at Power 1: a loss (the clock)", fmtR(r3))
+		print(("PT ZONE2b z2 anchor @%s: %s | @160: %s | @1: %s"):format(L.s(need), fmtR(r4), fmtR(r6), fmtR(r3)))
+	end
 	cleanupState()
-	consoleRows("8z", "zone 2 run")
+	consoleRows("8z", "zone 2 run" .. (if partB then " (b)" else " (a)"))
 end
 
 -- ---------------------------------------------------------------- phase end: step 10 and the reverse

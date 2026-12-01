@@ -418,7 +418,7 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 		return result(player, "pickUp", "bad")
 	end
 	local p = Session.get(player)
-	if not p or Carry.get(player) then
+	if not p or Carry.isCarrying(player) then -- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry)
 		return result(player, "pickUp", "state", spotIndex)
 	end
 	local plot = ownPlot(player)
@@ -448,6 +448,7 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 	end) then
 		return result(player, "pickUp", "state", spotIndex)
 	end
+	Carry.clearDropped(player, "replaced") -- REL-CARRY-11
 	if not Carry.begin(player, b.creatureId, { origin = "spot", uid = uid, level = b.level, bought = b.bought, spot = spotIndex, variant = b.variant }) then
 		return result(player, "pickUp", "state", spotIndex)
 	end
@@ -547,11 +548,13 @@ function Base.trySell(player: Player): string?
 end
 
 -- REL-CARRY-2 (the manager, 2026-11-30: "need a drop button when holding a boss that you fought /hussed and are carrying back.
--- to get rid of it."): the DROP button / G / gamepad Y, after the hold-to-drop confirm (Ui/DropConfirm). The carried boss is
--- thrown away for nothing, anywhere (outside the base too). Rules: a live profile; sure == true (the confirm's hold sends it);
--- carrying (not dropped); no fight running. A fight boss is simply gone; a crate boss leaves the crate and a picked-up spot boss
--- leaves `bosses` in ONE mutate (TEAM CALL REL-CARRY-3: that spot's pad cash is paid out, as any pad collect; no sale value).
--- Only the caller's own carry is read or changed. Reasons (Base.stats.refused): confirm, notCarrying, fight, state.
+-- to get rid of it."): the DROP button / G / gamepad Y, after the DROP card (Ui/DropConfirm).
+-- REL-CARRY-10 (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle"): the
+-- drop is the hazard drop, through the same Carry.drop a hazard hit calls, at the player's feet (Carry.feet) and with no push:
+-- a fight boss lies there for Config.Carry.GRAB_S (walk into it or GRAB to take it back; gone when the timer ends; a new fight
+-- clears it); a crate or spot boss goes back to the crate or its spot (as any carry of theirs that ends: nothing is lost, nothing
+-- written here). Rules unchanged: a live profile; sure == true (the card sends it); carrying (not dropped); no fight running.
+-- Only the caller's own carry is read or changed; no client value but `sure` is read. Reasons: confirm, notCarrying, fight, state.
 local FightSys = require(script.Parent.Fight) -- (Carry already requires Fight; Fight requires neither Carry nor Base)
 Base.drops = 0
 function Base.tryDrop(player: Player, sure: any): string?
@@ -569,32 +572,17 @@ function Base.tryDrop(player: Player, sure: any): string?
 	if FightSys.get(player) ~= nil then
 		return result(player, "drop", "fight")
 	end
-	local cc = table.clone(c)
-	local collected = {}
-	if cc.origin == "crate" or cc.origin == "spot" then
-		local now = Zones.now()
-		local mult = Income.mult(player, p)
-		if not Session.mutate(player, function(q)
-			Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
-			if cc.origin == "crate" then
-				local _, k = byUid(q.crate, cc.uid)
-				assert(k, "crate boss missing")
-				table.remove(q.crate, k)
-			else
-				local qb, k = byUid(q.bosses, cc.uid)
-				assert(qb and k, "picked-up boss missing")
-				takePad(q, qb, now, mult, collected)
-				table.remove(q.bosses, k)
-			end
-		end) then
-			return result(player, "drop", "state")
-		end
+	local at = Carry.feet(player)
+	if not at then
+		return result(player, "drop", "state")
 	end
-	Carry.discard(player)
-	sendCollected(player, collected)
+	local cc = table.clone(c)
+	if not Carry.drop(player, at, "button") then
+		return result(player, "drop", "state")
+	end
 	Base.drops += 1
 	local zone, tier = Ids.parseCreature(cc.creatureId)
-	Analytics.custom(player, "BossDropped", tier or 0, { origin = cc.origin, zone = tostring(zone or 0) }) -- REL-CARRY-2
+	Analytics.custom(player, "BossDropped", tier or 0, { origin = cc.origin, zone = tostring(zone or 0) }) -- REL-CARRY-2 / 10
 	return result(player, "drop", nil)
 end
 
@@ -634,7 +622,7 @@ function Base.trySellPlaced(player: Player, spotIndex: any, sure: any): string?
 		return result(player, "sell", "bad")
 	end
 	local p = Session.get(player)
-	if not p or Carry.get(player) or p.tutorialDone ~= true then
+	if not p or Carry.isCarrying(player) or p.tutorialDone ~= true then -- REL-CARRY-11: a dropped boss does not block a sale
 		return result(player, "sell", "state", spotIndex)
 	end
 	local plot = ownPlot(player)
@@ -679,7 +667,7 @@ function Base.tryTakeCrate(player: Player, uid: any): string?
 		return result(player, "takeCrate", "bad")
 	end
 	local p = Session.get(player)
-	if not p or Carry.get(player) then
+	if not p or Carry.isCarrying(player) then -- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry)
 		return result(player, "takeCrate", "state")
 	end
 	if not ownPlot(player) or not Carry.insideOwnPlot(player) then
@@ -694,6 +682,7 @@ function Base.tryTakeCrate(player: Player, uid: any): string?
 		Net.get("Profile", "Notice"):FireClient(player, { kind = if offer then "spotsFullOffer" else "spotsFull" })
 		return result(player, "takeCrate", "full")
 	end
+	Carry.clearDropped(player, "replaced") -- REL-CARRY-11
 	if not Carry.begin(player, e.creatureId, { origin = "crate", uid = e.uid, level = e.level, bought = e.bought, variant = e.variant }) then
 		return result(player, "takeCrate", "state")
 	end

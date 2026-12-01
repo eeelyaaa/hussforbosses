@@ -34,7 +34,7 @@ local sv = mk("Script", "HFB_PhotoModeServer", "Server.lua", SSS)
 for _, s in ipairs({ sv, cl, mod }) do local f, e = loadstring(s.Source) check(s.Name .. " compiles", f ~= nil, e) end
 -- the hook rows exist (read only through TestHooks.get)
 local TH = require(game.ReplicatedStorage.Shared.TestHooks)
-check("TestHooks lists Photo (string), PhotoVariant, PhotoSeconds, PhotoBeat (number) and PhotoHud (boolean)", TH.HOOKS.Photo ~= nil and TH.HOOKS.Photo.type == "string" and TH.HOOKS.PhotoVariant ~= nil and TH.HOOKS.PhotoVariant.type == "number" and TH.HOOKS.PhotoSeconds ~= nil and TH.HOOKS.PhotoSeconds.type == "number" and TH.HOOKS.PhotoBeat ~= nil and TH.HOOKS.PhotoBeat.type == "number" and TH.HOOKS.PhotoHud ~= nil and TH.HOOKS.PhotoHud.type == "boolean", "run the DevSync sync first if this fails")
+check("TestHooks lists Photo (string), PhotoVariant, PhotoSeconds, PhotoBeat, PhotoTilt (number) and PhotoHud (boolean)", TH.HOOKS.Photo ~= nil and TH.HOOKS.Photo.type == "string" and TH.HOOKS.PhotoVariant ~= nil and TH.HOOKS.PhotoVariant.type == "number" and TH.HOOKS.PhotoSeconds ~= nil and TH.HOOKS.PhotoSeconds.type == "number" and TH.HOOKS.PhotoBeat ~= nil and TH.HOOKS.PhotoBeat.type == "number" and TH.HOOKS.PhotoTilt ~= nil and TH.HOOKS.PhotoTilt.type == "number" and TH.HOOKS.PhotoHud ~= nil and TH.HOOKS.PhotoHud.type == "boolean", "run the DevSync sync first if this fails")
 
 -- a live server (no place marker, not Studio) runs the installed scripts: both purge and never read the marker
 local function liveRun(src, destroyedWant)
@@ -44,7 +44,9 @@ local function liveRun(src, destroyedWant)
 	local function obj(n) return { Name = n, Destroy = function() table.insert(destroyed, n) end } end
 	local sps = { FindFirstChild = function(_, n) return obj(n) end }
 	local ws = { GetAttribute = function() return nil end, FindFirstChild = function() return nil end, WaitForChild = function() return nil end }
-	local fakeGame = { GetService = function(_, n) return if n == "RunService" then { IsStudio = function() return false end } else {} end, StarterPlayer = { StarterPlayerScripts = sps } }
+	-- GetService("StarterPlayer") must answer too: the server script purges through game:GetService("StarterPlayer").StarterPlayerScripts (the old fake returned {} there, so the purge
+	-- errored on a nil index inside the FAKE and the row failed; the installed script was fine)
+	local fakeGame = { GetService = function(_, n) return if n == "RunService" then { IsStudio = function() return false end } elseif n == "StarterPlayer" then { StarterPlayerScripts = sps } else {} end, StarterPlayer = { StarterPlayerScripts = sps } }
 	local fakeScript = obj("script") fakeScript.Parent = sps
 	setfenv(fn, setmetatable({ workspace = ws, game = fakeGame, script = fakeScript }, { __index = getfenv(1) }))
 	local ok, err = pcall(fn)

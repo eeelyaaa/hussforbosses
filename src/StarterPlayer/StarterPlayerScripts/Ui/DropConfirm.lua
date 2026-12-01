@@ -1,11 +1,16 @@
 --!nonstrict
 -- Ui/DropConfirm (REL-CARRY-2; the manager, 2026-11-30: "need a drop button when holding a boss that you fought /hussed and are
 -- carrying back. to get rid of it."): the card the DROP tile, G and gamepad Y open. Built like Ui/Confirm's precious-sale card (Hud.modal,
--- the boss's name and rarity chip on the left, the text on the right, CANCEL and a HOLD button), so a mis-tap never throws a boss
--- away: only a completed hold of Config.Base.SELL_HOLD_S sends Carry.Drop { sure = true }. A bought boss (spin or pack) and a Titan
--- get the line that dropping it is for good. The text is a bare text box (outlined text on the panel, no filled background: the
--- manager's rule for text-only lines).
---   DropConfirm.open(info)  info = { creatureId, level, bought = 'spin'|'pack'|true|false, titan = boolean }
+-- the boss's name and rarity chip on the left, the text on the right, CANCEL and the confirm button).
+-- REL-CARRY-10 (the manager, 2026-11-30: "it can stay for the regular 8 - 10 secfonds like when they run into an obstacle"): DROP is
+-- the hazard drop. The text says what happens, reading the seconds from Config.Carry.GRAB_S:
+--   a fight boss : dropText (on the ground for {seconds} s, walk into it or GRAB, then gone); a Titan adds dropTitanLine;
+--   a crate boss : dropCrateText (back in the crate);  a spot boss: dropSpotText (back on its spot); a bought one adds dropBoughtLine.
+-- TEAM CALL REL-CARRY-10b: one TAP on DROP confirms (the drop can be undone for GRAB_S, a crate or spot boss is never lost); a Titan
+-- keeps the HOLD (Config.Base.SELL_HOLD_S), as it is gone for good when its timer ends. The text is a bare text box (outlined text on
+-- the panel, no filled background: the manager's rule for text-only lines).
+--   DropConfirm.open(info)  info = { creatureId, level, bought = 'spin'|'pack'|true|false, titan = boolean, origin = 'fight'|'crate'|'spot'? }
+--   (no origin: a bought boss is read as a crate boss, anything else as a fight boss)
 --   DropConfirm.close()  DropConfirm.isOpen()
 -- Closes itself when the carry ends (Carry.State not 'carrying'), on the dim, the X, CANCEL or the B button. One hold sends once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,13 +65,19 @@ function DropConfirm.open(info)
 	local cn = N.ui.confirm
 	local bought = info.bought == true or info.bought == "spin" or info.bought == "pack"
 	local titan = info.titan == true
-	local vals = { boss = N.creatures[info.creatureId] or tostring(info.creatureId), n = info.level or 1 }
-	local text = fill(cn.dropText, vals)
+	local origin = info.origin
+	if origin ~= "fight" and origin ~= "crate" and origin ~= "spot" then
+		origin = if bought then "crate" else "fight"
+	end
+	local vals = { boss = N.creatures[info.creatureId] or tostring(info.creatureId), n = info.level or 1, seconds = Config.Carry.GRAB_S }
+	local text = fill(if origin == "crate" then cn.dropCrateText elseif origin == "spot" then cn.dropSpotText else cn.dropText, vals)
 	if bought then
 		text ..= cn.dropBoughtLine
-	elseif titan then
-		text ..= cn.dropTitanLine
+	elseif titan and origin == "fight" then
+		text ..= fill(cn.dropTitanLine, vals)
 	end
+	local hold = titan and origin == "fight" -- REL-CARRY-10b: only a Titan that can be lost keeps the hold
+	DropConfirm.hold = hold
 	local _, tier = Ids.parseCreature(info.creatureId)
 	modal = Hud.modal("DropConfirm", { width = 520, stack = true })
 	local m = modal
@@ -97,13 +108,21 @@ function DropConfirm.open(info)
 		local cancel = Kit.Button(body, { name = "Cancel", text = cn.cancel, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.fromOffset(0, contentH + 12) })
 		cancel.root.ZIndex = 3
 		cancel.onActivated(DropConfirm.close)
-		local go = Kit.Button(body, { name = "Confirm", text = cn.holdDrop, fill = C.alarmOrange, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.new(0.5, 6, 0, contentH + 12) })
+		local go = Kit.Button(body, { name = "Confirm", text = if hold then cn.holdDrop else cn.confirmDrop, fill = C.alarmOrange, textSize = TY.button, size = UDim2.new(0.5, -6, 0, th), position = UDim2.new(0.5, 6, 0, contentH + 12) })
 		go.root.ZIndex = 3
 		go.root:SetAttribute("Stronger", true)
 		DropConfirm._go = go
 		local function commit()
 			send()
 			DropConfirm.close()
+		end
+		DropConfirm._commit = commit -- the checks press it as a finger would
+		if not hold then
+			-- REL-CARRY-10b: one tap (mouse, touch, gamepad A on the selected button) confirms
+			go.root:SetAttribute("Holding", false)
+			go.onActivated(commit)
+			DropConfirm._beginHold, DropConfirm._endHold = commit, function() end
+			return contentH + 12 + th, cancel.face
 		end
 		-- hold to drop (as Ui/Confirm's precious sale): a fill runs across the button; letting go early empties it. Mouse, touch,
 		-- gamepad A and Enter all hold.

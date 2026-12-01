@@ -46,6 +46,11 @@ local HOOKS: { [string]: Hook } = {
 	AutoInteract = { kind = "client", type = "boolean", doc = "true: the client presses interact (E) through Input.fire every 0.6 s (Grab and Place prompts, M1-14)" },
 	ReportBeats = { kind = "client", type = "boolean", doc = "true: after each burst the client sends Profile.TestReport 'beats' with BurstClock.log" },
 
+	-- Fight camera tuning (scripter-fightcam, 2026-11-30): read live by Controllers/Fight, a change re-frames at once
+	FightCamDist = { kind = "client", type = "number", doc = "multiplier on the fight camera's distance, on top of Config.FightCamera.DIST_MULT (1 = the configured look; 1.2 = 20% further out); read live while a fight runs" },
+	FightLook = { kind = "config", type = "string", doc = "'<creatureId>[,titan]' (e.g. 'z1_t1', 'z2_t6', 'z3_t3,titan'): studio/checks/FightLook.lua's play script starts a fight against that boss about 10 s after spawn and keeps one running (HFB_AutoRelease redline counters every attack, Power 1/20 of the boss's, clock 120 s) so the fight camera can be looked at; set by FightLook.lua, cleared by FightLookEnd.lua" },
+	FightCamAz = { kind = "client", type = "number", doc = "degrees added to Config.FightCamera.AZ_DEG: swing the fight camera round from the side toward the line behind the player (more = more of the boss's front); read live while a fight runs" },
+
 	-- M2 (M2-01, m2-contract.md section G). Honoured by the task named in team/test-hooks.md.
 	-- M2 state hooks
 	SetBoughtCash = { kind = "state", type = "number", doc = "boughtCash becomes this (cash is raised to it if lower)" },
@@ -124,6 +129,7 @@ local HOOKS: { [string]: Hook } = {
 	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry | flythrough | bosses | bagpower: the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
 	PhotoVariant = { kind = "config", type = "number", doc = "1 | 2 | 3: the photo helper's camera variant at the start of a shot (keys 1 / 2 / 3 switch it in play)" },
 	PhotoSeconds = { kind = "config", type = "number", doc = "4..40: the flythrough shot's length in seconds (default 12; 8, 12 and 16 are tuned)" },
+	PhotoTilt = { kind = "config", type = "number", doc = "0..2: how much the photo helper's flythrough tilts (default 1): the bank (roll, 3 to 7 degrees at 1, never over 8) and the downward pitch of the look; 0 = a level camera, 2 = double. Variant 3 is not tilted" },
 	PhotoBeat = { kind = "config", type = "number", doc = "0.3..3: seconds each creature is on screen in the bosses shot (default 0.93, two beats of the music at 129.2 bpm)" },
 	PhotoHud = { kind = "config", type = "boolean", doc = "true: the photo helper keeps the power and cash counters, the Huss button with its hold bar and the fight overlay on screen in any shot (the tiles, tutorial, toasts, screens and CoreGui stay off)" },
 }

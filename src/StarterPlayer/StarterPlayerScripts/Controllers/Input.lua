@@ -52,7 +52,7 @@ Input.BINDINGS = {
 		touch = { "Tile_sell" },
 	},
 	-- REL-CARRY-2 (the manager, 2026-11-30): DROP the carried boss. G and gamepad Y were free (docs/controls.md); the action only
-	-- opens the hold-to-drop card (Ui/DropConfirm), which the server still checks.
+	-- opens the DROP card (Ui/DropConfirm; REL-CARRY-10: the boss goes on the ground as after a hazard hit), which the server still checks.
 	drop = {
 		keyboard = { Enum.KeyCode.G },
 		gamepad = { Enum.KeyCode.ButtonY },

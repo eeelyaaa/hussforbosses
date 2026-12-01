@@ -1,0 +1,212 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Huss for Bosses Publish Walkthrough</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column of numbered stages; each stage is a list of tickable steps; paste blocks carry a copy button. */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --fg: #1a2033; --muted: #5b647d; --line: #dfe3ee;
+  --accent: #1f5fd6; --accent-fg: #ffffff; --warn-bg: #fff3d6; --warn-fg: #6b4a00; --stop-bg: #fde4e1; --stop-fg: #8a1f14;
+  --done: #1e8f4e; --code-bg: #eef1f8;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151f; --surface: #1b2030; --fg: #e8ebf5; --muted: #9aa3bd; --line: #2c3348;
+  --accent: #6fa0ff; --accent-fg: #0d1326; --warn-bg: #3b2f0e; --warn-fg: #ffd98a; --stop-bg: #44201c; --stop-fg: #ffb4aa;
+  --done: #5fd08c; --code-bg: #232a3d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151f; --surface: #1b2030; --fg: #e8ebf5; --muted: #9aa3bd; --line: #2c3348;
+  --accent: #6fa0ff; --accent-fg: #0d1326; --warn-bg: #3b2f0e; --warn-fg: #ffd98a; --stop-bg: #44201c; --stop-fg: #ffb4aa;
+  --done: #5fd08c; --code-bg: #232a3d; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--display); font-size: 2rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 1.25rem; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lede { color: var(--muted); }
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.progress { font-variant-numeric: tabular-nums; font-weight: 600; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 6px 12px; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { border-radius: 10px; padding: 12px 14px; }
+.note.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.note.stop { background: var(--stop-bg); color: var(--stop-fg); }
+section.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.stage-head { display: flex; gap: 12px; align-items: baseline; }
+.num { font-family: var(--display); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.who { color: var(--muted); font-size: 0.875rem; }
+ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+ol.steps li > div { min-width: 0; }
+ol.steps input[type=checkbox] { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--done); }
+li.done > div { color: var(--muted); }
+.path { font-weight: 600; }
+.unsure { color: var(--muted); font-size: 0.875rem; }
+.paste { background: var(--code-bg); border-radius: 10px; padding: 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.paste pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 0.8125rem; line-height: 1.5; }
+.paste .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; color: var(--muted); font-size: 0.8125rem; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td.ans { font-weight: 600; white-space: nowrap; }
+code { font-family: var(--mono); font-size: 0.85em; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
+a { color: var(--accent); }
+</style>
+
+<main>
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>Huss for Bosses: publish walkthrough</h1>
+    <p class="lede">Seven stages, in order. Tick each step as you go; the ticks stay in this browser. Everything here is yours to do: the team saves and prepares, you publish, submit and spend.</p>
+    <div class="bar">
+      <span class="progress" id="progress">0 of 0 steps done</span>
+      <button type="button" id="reset">Clear all ticks</button>
+    </div>
+    <p class="note warn"><strong>Wait for the "ready" message first.</strong> Four last fixes are being finished (harder under-powered fights, DROP leaving the boss on the ground, the fight camera, a new flythrough for the video). The place is saved again when they pass. Stages 2 to 7 can be read now; start stage 1 only after that message.</p>
+    <p class="note warn">Menu names on Roblox's sites change often. Where a step says "may have moved", the name comes from our notes, not from a look at the live page today. If a button is not where the step says, tell the team instead of guessing.</p>
+  </header>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">1</span><h2>Publish the place from Studio</h2></div>
+    <p class="who">About 5 minutes. Studio, on the Huss for Bosses place, not in play mode.</p>
+    <ol class="steps">
+      <li><input type="checkbox" id="s1a"><div><label for="s1a">Check the title bar says <strong>Huss for Bosses</strong> and Studio is stopped (no Play running).</label></div></li>
+      <li><input type="checkbox" id="s1b"><div><label for="s1b">In Explorer, click <strong>Workspace</strong> and look at its Attributes in Properties: only <code>HussForBosses = true</code> should be there. Any attribute starting <code>HFB_</code> means a test setting was left on: stop and tell the team.</label></div></li>
+      <li><input type="checkbox" id="s1c"><div><label for="s1c"><span class="path">File &gt; Publish to Roblox</span> (Alt+P). It should publish to the existing experience without asking for a new one. If it asks where to publish, choose the group <strong>Huss for Bosses</strong> and the existing experience, never "create new".</label></div></li>
+      <li><input type="checkbox" id="s1d"><div><label for="s1d">Wait for "Published" in the Output window.</label> <span class="unsure">Publishing makes this build the live version. It does not yet make the game visible to players: that is stage 3.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">2</span><h2>Game page: text and art</h2></div>
+    <p class="who">About 15 minutes. Creator Hub: <a href="https://create.roblox.com/dashboard/creations" target="_blank" rel="noopener">create.roblox.com/dashboard/creations</a>, switch to the group, open Huss for Bosses.</p>
+    <ol class="steps">
+      <li><input type="checkbox" id="s2a"><div><label for="s2a"><strong>Title:</strong> keep <code>Huss for Bosses</code>. No subtitle, no tags.</label></div></li>
+      <li><input type="checkbox" id="s2b"><div><label for="s2b"><strong>Description:</strong> replace the old text with this block (931 characters).</label> <span class="unsure">Field location may have moved: look under Configure &gt; Basic settings or the start place's settings.</span>
+        <div class="paste"><div class="row"><span>Game description</span><button type="button" data-copy="desc">Copy</button></div>
+<pre id="desc">Huss for Bosses: punch the bag, huss huss huss, and grow your Power. Beat voxel bosses, carry them home and let them earn!
+
+PUNCH: Tap as the ring closes to throw three punches at your bag. Every hit builds Power.
+FIGHT: Run the lane through 6 zones and beat 36 voxel bosses. Stronger ones are harder and earn more.
+CARRY: Lift your boss and get it home past each zone's hazard.
+EARN: Place bosses on your base to earn cash, even while you are away. Upgrade them or sell them.
+EVENTS: Titans and Rare Rushes show up in the zones. Carry a Titan home and it earns extra.
+PETS: Pets follow you and give bonuses.
+DAILY: Claim a reward each day. Day 7 gives Champ Roo, a boxing kangaroo.
+REBIRTH: Start over stronger, with more room for bosses.
+
+Plays on phone, tablet, PC and gamepad.
+Sells optional passes and items, including pets and a Lucky Boss Spin with random results. All outcomes and odds are shown in the game before you buy.</pre></div></div></li>
+      <li><input type="checkbox" id="s2c"><div><label for="s2c"><strong>Icon:</strong> upload <code>icon-512.png</code> (the one with HUSS on it).</label> All art is in <code>projects\huss-for-bosses\assets-src\page\export\</code>.</div></li>
+      <li><input type="checkbox" id="s2d"><div><label for="s2d"><strong>Thumbnails, in this order:</strong> <code>thumb-1-punch-1920x1080-caption.png</code>, <code>thumb-2-fight-1920x1080-caption.png</code>, <code>thumb-3-base-1920x1080-caption.jpg</code> (the one that says HUSS).</label> <span class="unsure">Images go through moderation; they can take a while to show.</span></div></li>
+      <li><input type="checkbox" id="s2e"><div><label for="s2e"><strong>Video:</strong> on the same Thumbnails page, add a video and upload the final promo video once you have approved it.</label> <span class="unsure">Our notes say 3 video uploads a month, so upload only the cut you are happy with. The team sends the final file name with the "ready" message (a new cut with the lower flythrough is being made).</span></div></li>
+      <li><input type="checkbox" id="s2f"><div><label for="s2f"><strong>Group page:</strong> roblox.com/communities/432262304 &gt; Configure Community. Upload <code>group-icon-512.png</code> and paste the description.</label>
+        <div class="paste"><div class="row"><span>Group description</span><button type="button" data-copy="grp">Copy</button></div>
+<pre id="grp">Home of Huss for Bosses: punch the bag, beat voxel bosses, carry them home and fill your base with bosses that earn cash. Updates and news are posted here.</pre></div></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">3</span><h2>Content questionnaire, then make it public</h2></div>
+    <p class="who">About 10 minutes. The experience's settings &gt; Audience / Content maturity <span class="unsure">(may have moved; older name: Publish settings &gt; Content rating)</span>.</p>
+    <p class="note warn">Answer by what the game really does. Before you submit, look at two things in the game yourself: the heaviest hits on a big boss, and the block skull on the zone 3 gate. If either looks like realistic harm or is frightening, say so in the answer rather than using the table.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Violence</td><td class="ans">Yes: mild, unrealistic, repeated</td><td>Cartoon punching of cube creatures. No blood, nobody dies, no player can hit another player.</td></tr>
+        <tr><td>Blood, fear, crude humor, strong language, romance, alcohol, sensitive issues, gambling</td><td class="ans">None</td><td>Nothing of the kind is in the game. The spin is a paid random item, not gambling: nothing is cashed out.</td></tr>
+        <tr><td>Paid random items</td><td class="ans">Yes</td><td>Lucky Boss Spin (tickets x1, x3, x10). Odds shown before buying: 40 / 28 / 17 / 10 / 4 / 1 %. Every spin gives a boss. Hidden for players in regions where it is restricted.</td></tr>
+        <tr><td>Paid item trading</td><td class="ans">No</td><td>No trading, gifting or stealing. A bought boss can only be sold back to the game for cash.</td></tr>
+        <tr><td>Social hangout, free-form creation, media sharing, feeds, content from other games, generative AI</td><td class="ans">No to all</td><td>None of these exist in the game.</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="steps">
+      <li><input type="checkbox" id="s3a"><div><label for="s3a">Fill the questionnaire as above and submit.</label> <span class="unsure">Roblox assigns the label (we expect Minimal or Mild). Genre: Simulation; the genre can only be changed once every three months, so pick the sub-genre with care.</span></div></li>
+      <li><input type="checkbox" id="s3b"><div><label for="s3b">Set the experience to <strong>Public</strong> (Audience / Privacy).</label></div></li>
+      <li><input type="checkbox" id="s3c"><div><label for="s3c">Check access settings: devices phone, tablet, computer and console on; server size as already set (do not change it).</label></div></li>
+    </ol>
+    <p class="note stop"><strong>Know this before you spend on ads:</strong> a newly public game can be played only by age-checked players aged 16 and over until it passes Roblox's "Kids and Select" evaluation (100 plays by highly engaged, age-checked players within 60 days). Most of our intended audience (about 8 to 16) cannot join until then. The first ad campaign in stage 6 exists to pass that gate.</p>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">4</span><h2>First check on the live game</h2></div>
+    <p class="who">About 20 minutes. The Roblox app, not Studio. A second device or account helps.</p>
+    <ol class="steps">
+      <li><input type="checkbox" id="s4a"><div><label for="s4a">Join the live game. Your real save loads here for the first time on Live: you start fresh, with the tutorial.</label></div></li>
+      <li><input type="checkbox" id="s4b"><div><label for="s4b">Play the tutorial to the end: bag, first boss, carry, place, collect, the reward claim.</label></div></li>
+      <li><input type="checkbox" id="s4c"><div><label for="s4c">Beat a roaming boss, press DROP, beat another: the new one must sit on your head. (This is the bug you found; it is fixed and script-checked, but nobody has watched it by eye.)</label></div></li>
+      <li><input type="checkbox" id="s4d"><div><label for="s4d">Open the Shop, tap a cash pack and <strong>cancel</strong> the Roblox prompt. The prompt must show the right name and price.</label> <span class="unsure">Buying something real is your choice; the team never spends Robux.</span></div></li>
+      <li><input type="checkbox" id="s4e"><div><label for="s4e">On a phone: every button reachable, nothing overlapping, the HUSS button under your thumb.</label></div></li>
+      <li><input type="checkbox" id="s4f"><div><label for="s4f">Leave and join again: your Power, cash and placed boss are still there.</label></div></li>
+      <li><input type="checkbox" id="s4g"><div><label for="s4g">If you have time, the full two-device list is in <code>team/two-device-checklist.md</code> (badges, a second player, invites).</label></div></li>
+    </ol>
+    <p class="note stop">If the save does not come back, or anything says "temporary profile", stop here and tell the team before any ad runs.</p>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">5</span><h2>Check that analytics arrive</h2></div>
+    <p class="who">2 minutes now, 5 minutes tomorrow. Studio never sends analytics, so this can only be seen after publishing.</p>
+    <ol class="steps">
+      <li><input type="checkbox" id="s5a"><div><label for="s5a">Right after your play: Creator Hub &gt; the experience &gt; Analytics &gt; <strong>View Events</strong> (live event list). Look for <code>Joined</code>, <code>OnBagPad</code>, <code>FirstHuss</code>, <code>FightEnd</code>, <code>SessionEnd</code>.</label></div></li>
+      <li><input type="checkbox" id="s5b"><div><label for="s5b">Next day (charts take up to 24 hours): <strong>Funnels</strong> shows the onboarding funnel starting at Joined; <strong>Economy</strong> shows cash sources and sinks.</label></div></li>
+      <li><input type="checkbox" id="s5c"><div><label for="s5c">Nothing after 24 hours? Tell the team before the ads start, or the ad test runs blind.</label></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">6</span><h2>Ads: $16 a day for 3 to 4 days</h2></div>
+    <p class="who">About 30 minutes. Ads Manager, on the group. Full plan: <code>team/requirements/ad-campaign-1.md</code>.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Campaign</th><th>Goal in Ads Manager</th><th>Budget</th><th>What it buys</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td class="ans">Qualify for Kids and Select</td><td class="ans">$10 a day</td><td>The 100 engaged plays that open the game to under-16s. This is what people online call "engagement"; there is no goal with that name any more.</td></tr>
+        <tr><td>B</td><td class="ans">Plays</td><td class="ans">$6 a day</td><td>Strangers on phones, and the image test: which picture earns clicks.</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="steps">
+      <li><input type="checkbox" id="s6a"><div><label for="s6a"><strong>Read Roblox's Advertising Standards yourself</strong> before any image goes live: <a href="https://en.help.roblox.com/hc/en-us/articles/13722260778260" target="_blank" rel="noopener">en.help.roblox.com/hc/en-us/articles/13722260778260</a>. The team could not open it. Watch for rules on fighting pictures, text on images and AI-improved images, and tell the team if any of our pictures is affected.</label></div></li>
+      <li><input type="checkbox" id="s6b"><div><label for="s6b">Campaign A needs your account set up for Kids and Select: creator verification, 2-step verification, and the fee or subscription Roblox asks for. Progress shows under Audience / Manage Audience.</label></div></li>
+      <li><input type="checkbox" id="s6c"><div><label for="s6c">Give your account the group's Ad Manager permission and buy ad credits.</label> <span class="unsure">Buying credits cannot be undone. This spend is yours; the team never does it.</span></div></li>
+      <li><input type="checkbox" id="s6d"><div><label for="s6d">Create campaign A ($10 a day) and campaign B ($6 a day), 3 to 4 days each. Images: the three thumbnails plus <code>ad-1-fight</code>, <code>ad-2-base</code>, <code>ad-3-punch</code>. Tick "Include your game details page video" once the video is on the page.</label></div></li>
+      <li><input type="checkbox" id="s6e"><div><label for="s6e">Each day, same time, 10 minutes: note spend, impressions, clicks and plays per image, and the onboarding funnel. Day 1 is Roblox's learning period: judge from days 2 and 3. Switch a weak image off; do not pause the whole campaign unless something is broken.</label></div></li>
+    </ol>
+  </section>
+
+  <section class="stage">
+    <div class="stage-head"><span class="num">7</span><h2>After it is live</h2></div>
+    <ol class="steps">
+      <li><input type="checkbox" id="s7a"><div><label for="s7a"><strong>Every later publish</strong> (bug fixes included): after publishing, use "Restart servers for updates / migrate to latest update" in Creator Hub, so no old server meets a newer save.</label></div></li>
+      <li><input type="checkbox" id="s7b"><div><label for="s7b">After a day live: the Referral Rewards banner in Creator Hub, if you want invites promoted.</label></div></li>
+      <li><input type="checkbox" id="s7c"><div><label for="s7c">The Saturday Event card (Engagement &gt; Events &amp; Updates) only once the Saturday update is decided: tell the team what it adds first, the title depends on it.</label></div></li>
+      <li><input type="checkbox" id="s7d"><div><label for="s7d">After 3 to 4 days of ads: send the team the numbers and run <code>/retro huss-for-bosses</code>.</label></div></li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(function () {
+  var KEY = "hfb-publish-walkthrough-v1";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('ol.steps input[type=checkbox]'));
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function paint() {
+    var n = 0;
+    boxes.forEach(function (b) { b.checked = !!state[b.id]; b.closest("li").classList.toggle("done", b.checked); if (b.checked) n++; });
+    document.getElementById("progress").textContent = n + " of " + boxes.length + " steps done";
+  }
+  boxes.forEach(function (b) { b.addEventListener("change", function () { state[b.id] = b.checked; save(); paint(); }); });
+  document.getElementById("reset").addEventListener("click", function () { state = {}; save(); paint(); });
+  Array.prototype.slice.call(document.querySelectorAll("button[data-copy]")).forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var el = document.getElementById(btn.getAttribute("data-copy"));
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
+      var fallback = function () { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: press Ctrl+C"; };
+      try { navigator.clipboard.writeText(el.textContent).then(done, fallback); } catch (e) { fallback(); }
+    });
+  });
+  paint();
+})();
+</script>

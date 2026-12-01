@@ -457,7 +457,7 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 		local cm = if counter then Config.Fight.ATTACK.COUNTER_MULT else 1
 		local gv = Config.Punch.HUSS_VALUE[grade]
 		for n = 1, hussies do
-			gains[n] = fight.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * cm
+			gains[n] = fight.playerPower * gv * (if n == 3 then Config.Punch.BIG_MULT else 1) * cm * (fight.dmgMult or 1) -- REL-FIGHT-1
 		end
 		s.slotOpen = s.busyEndRx -- the next slot opens when this busy time ends
 		if attacks then
