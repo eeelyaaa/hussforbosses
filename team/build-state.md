@@ -334,3 +334,10 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - Live saves of the manager's two accounts deleted at their request (decisions.md, 2026-12-01).
 - Video v6 (1440p file, outlines). Photo helper removed, 0 leftovers, attributes `HussForBosses` only, CheckSkin 13/0, locks released.
 - Next action: the manager publishes this build if they like the outline (or sets BOSS_OUTLINE false first); then M7 (`/build huss-for-bosses until M7`).
+
+## 2026-12-01 10:26, final UI review before the manager publishes (orchestrator, on screen, about 6 minutes)
+- In since 09:05 and saved to Roblox at 10:25 (not published): carry footstep loop off, owner's name on the plot board, parked pets on the owner's fence facing out, console controls (L1 HUD menu, selection in every screen, shop shortcut bound, gamepad wording). Devices in Creator Hub: Desktop, Mobile, Tablet, Console on, VR off (the manager).
+- LOOKED AT, fine: desktop (Studio window): first-join HUD with the tutorial banner, Upgrades, Shop, Rebirth, Settings, Pets, Rewards. Phone emulator (iPhone 17 Pro, 874x402): the same seven. Tablet emulator (iPad Air, shown cropped to its top two thirds): HUD, Shop, Settings.
+- Seen, minor, not fixed: (1) phone Rebirth: the three text columns run to the screen's bottom edge and the "Reach 10M Power" line is below the fold (not checked whether it scrolls); (2) tablet HUD: the tutorial banner's glove icon touches the cash counter's right edge; (3) clicking another HUD tile while a screen is open closes the screen and needs a second click to open the next.
+- NOT VERIFIED on screen: the console controls. Studio's Controller Emulator opened, but my key presses and a click on its L1 did not reach the game (no ring on the Shop tile); I could not tell whether that is how I drove the emulator or the game. The agent's scripted Gamepad check passes 78/0 with 6 UNVERIFIED. A person with a real controller plugged into the PC is the quickest check (L1, D-pad, A, B).
+- Also not looked at: the fight header and a fight at phone and tablet size in this pass (seen at desktop earlier today), tablet's lower third, the Spin and boss/bag panels.
