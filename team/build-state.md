@@ -280,3 +280,16 @@ When Studio is open on the place again, in this order: sync; run both fix agents
 synced place; BuildPhotoMode; art captures (base, punch, fight, icon; `assets-src/page/captures/README.md`, burst script in the session scratchpad: rewrite if
 gone); Higgsfield (10.24 credits, estimate each); RemovePhotoMode (and RemoveBaseExamples if present); clear HFB_ attributes; save to Roblox; commit; tell the
 manager the build is ready to publish (`release-readiness.md`).
+
+## 2026-11-30 15:35, usage limit hit mid-fix; state for the next session
+The gui-designer fixing the playtest's six UI findings (brief: tutorial banner over modals, SPECIAL tag over DAY 7, claim buttons vs card borders in every state,
+Shop tail layout, Pets badges over buttons, silent Rebirth tile, a generic no-overlap row) was CUT OFF by the usage limit while debugging "Pets U6 at 640x300".
+Its edits are in the working tree, UNFINISHED and NOT fully checked: do not save the place or call the build ready until it is resumed (SendMessage to the same
+agent after 18:10 PT) or its work is finished by another agent from `team/verification/release-playtest-ui.md` if it exists. It may still hold the studio lock
+until its lease runs out.
+Done and checked today: save v6; carry fixes (RelCarry a/b/c pass, DROP button, walk sound off); release UI fixes (ReleaseUi 430/0); analytics audit (6f8df1a);
+hills from stud Parts; release art (export/, layout in release-art.figcraft; 1.99 credits left); ad campaign plan ($10 Kids and Select, $6 Plays); promo video v1.
+The manager on the video (2026-11-30): keep the shark fight; the rest was "a little weird"; wants cinematic camera moves across the whole map, about ten bosses
+shown fast, the bag punch from a better angle, the power effects on screen; they will send a screen recording of themselves playing: WAIT for it, then improve
+on it. Photo helper still installed in the place (remove before publishing). Place last saved 09:54 + whatever Studio autosaved; BaseExamples removed (unsaved).
+Not done: second playtest pass (a full fight, carry, place, DROP, zone strip, phone size), final cleanup and save, the publish walkthrough.
