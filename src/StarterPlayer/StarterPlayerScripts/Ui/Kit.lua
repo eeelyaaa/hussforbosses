@@ -1616,6 +1616,7 @@ function Kit.Button(parent: Instance?, p)
 	hit.Position = UDim2.fromScale(0.5, 0.5)
 	hit.Size = UDim2.fromScale(1, 1)
 	hit.ZIndex = 1
+	hit.Selectable = false -- REL-CONSOLE: the gamepad stops on the face only (the invisible touch floor is not a second stop)
 	hit.Parent = root
 	b.hit = hit
 	local function growHit()
@@ -3131,6 +3132,8 @@ local GLYPHS = {
 	settings = { keyboard = "M", gamepad = "LEFT" },
 	sell = { gamepad = "DOWN" }, -- keyboard: a click
 	close = { keyboard = nil, gamepad = "B" }, -- keyboard: click the X (or the key that opened it)
+	menu = { gamepad = "LB" }, -- REL-CONSOLE: gamepad L1 puts the selection on the HUD slots (docs/controls.md)
+	drop = { keyboard = "G", gamepad = "Y" },
 }
 
 -- "keyboard" | "gamepad" | "touch": the input in use (Controllers/Input.kind, which honours the ForceInput test hook).
@@ -3180,6 +3183,205 @@ function Kit.Glyph(parent: Instance?, action: string, kind: string?, p)
 	return plate, label
 end
 
+
+-- ---------------------------------------------------------------- gamepad selection (REL-CONSOLE, 2026-12-01: Console turned on)
+-- One place for what a console player needs from every screen (docs/controls.md "Move in a menu and choose" / "Close a menu"):
+--   Kit.padActive()              the input in use is a gamepad (Input.kind, so a PC pad and Studio's emulator count, not only a console)
+--   Kit.selectionImage()         the selection look: an arrowYellow ring (U.padRingPx) between two ink lines, readable on white and on ink;
+--                                set as PlayerGui.SelectionImageObject by Kit.startPad, so every selectable object uses it
+--   Kit.padFirst(container)      the first drawn, selectable button in a container, top to bottom then left to right (the default selection)
+--   Kit.padSelect(obj)           selects obj when a gamepad is in use (no highlight is forced on mouse or touch players)
+--   Kit.padClear(container?)     clears the selection when it is inside container (nil = any): a closed screen gives the D-pad back
+--   Kit.startPad(playerGui)      once, on the client: the selection look, scroll-follow (a ScrollingFrame scrolls the selected row into view)
+--                                and the restore after a Robux prompt or Roblox's menu closes (the selection the game had comes back)
+local padState = { started = false, last = nil :: GuiObject?, conns = {} }
+Kit._pad = padState
+
+function Kit.padActive(): boolean
+	return Kit.glyphKind() == "gamepad"
+end
+
+local selTemplate: Frame? = nil
+function Kit.selectionImage(): Frame
+	if selTemplate then
+		return selTemplate
+	end
+	local ring = U.padRingPx or 4
+	local function layer(name: string, grow: number, color: Color3, thick: number, parent: Instance?): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Size = UDim2.new(1, grow * 2, 1, grow * 2)
+		f.Position = UDim2.fromOffset(-grow, -grow)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, U.radiusPx + grow)
+		c.Parent = f
+		local st = Instance.new("UIStroke")
+		st.Color = color
+		st.Thickness = thick
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		st.Parent = f
+		f.Parent = parent
+		return f
+	end
+	local root = layer("PadSelection", 2, C.ink, 2, nil)
+	layer("Ring", 2 + ring / 2, C.arrowYellow, ring, root)
+	layer("Outer", 4 + ring, C.ink, 2, root)
+	root:SetAttribute("PadSelection", true)
+	selTemplate = root
+	return root
+end
+
+local function drawnIn(o: Instance): boolean
+	local c = o
+	while c do
+		if c:IsA("GuiObject") and not c.Visible then
+			return false
+		end
+		if c:IsA("LayerCollector") then
+			return not c:IsA("ScreenGui") or (c :: ScreenGui).Enabled
+		end
+		c = c.Parent
+	end
+	return false
+end
+Kit.padDrawn = drawnIn
+
+-- A pressable stop for the gamepad: a selectable, drawn GuiButton with a size (Hit areas and dims are not selectable, Kit.Button / Hud.modal).
+function Kit.padStop(o: Instance): boolean
+	return o:IsA("GuiButton") and (o :: GuiButton).Selectable and (o :: GuiButton).AbsoluteSize.X > 1 and (o :: GuiButton).AbsoluteSize.Y > 1 and drawnIn(o)
+end
+
+function Kit.padFirst(container: Instance?, skip: Instance?): GuiObject?
+	if not container then
+		return nil
+	end
+	local best, bx, by = nil, math.huge, math.huge
+	for _, d in ipairs(container:GetDescendants()) do
+		if Kit.padStop(d) and not (skip and (d == skip or d:IsDescendantOf(skip))) then
+			local p = (d :: GuiObject).AbsolutePosition
+			local y = math.floor(p.Y / 8) -- same row within 8 px: leftmost first
+			if y < by or (y == by and p.X < bx) then
+				best, bx, by = d, p.X, y
+			end
+		end
+	end
+	return best
+end
+
+function Kit.padSelect(obj: GuiObject?): boolean
+	if not obj or not Kit.padActive() then
+		return false
+	end
+	local ok = pcall(function()
+		GuiService.SelectedObject = obj
+	end)
+	return ok and GuiService.SelectedObject == obj
+end
+
+function Kit.padClear(container: Instance?)
+	local sel = GuiService.SelectedObject
+	if sel and (container == nil or sel:IsDescendantOf(container)) then
+		pcall(function()
+			GuiService.SelectedObject = nil
+		end)
+	end
+	local last = padState.last
+	if last and (container == nil or last:IsDescendantOf(container)) then
+		padState.last = nil
+	end
+end
+
+-- Scroll-follow: the selected object, inside a ScrollingFrame, is scrolled into view with a margin (the kit's gap). CanvasPosition's units
+-- against screen px are measured, not assumed (the HUD's UIScale sits above the frame): one step at the scale, then up to two corrections
+-- from how far the row really moved (measured in play: one step at the scale alone left the last shop row 15 px under the edge).
+local function scrollNeed(obj: GuiObject, sf: ScrollingFrame, s: number): number
+	local margin = U.gap * s
+	local top = obj.AbsolutePosition.Y - sf.AbsolutePosition.Y
+	local bottom = top + obj.AbsoluteSize.Y + U.lipPx * s
+	local win = sf.AbsoluteWindowSize.Y
+	if top < margin then
+		return top - margin
+	elseif bottom > win - margin then
+		return math.min(bottom - (win - margin), top - margin)
+	end
+	return 0
+end
+function Kit.padFollow(obj: GuiObject?)
+	if not obj then
+		return
+	end
+	local c = obj.Parent
+	while c and not c:IsA("LayerCollector") do
+		if c:IsA("ScrollingFrame") then
+			local sf = c :: ScrollingFrame
+			local s = math.max(state.scale, 0.01)
+			local k = s -- screen px per canvas unit (first guess)
+			for _ = 1, 3 do
+				local dy = scrollNeed(obj, sf, s)
+				if math.abs(dy) <= 0.5 or not obj.Parent then
+					break
+				end
+				local y0, c0 = obj.AbsolutePosition.Y, sf.CanvasPosition.Y
+				local want = math.max(0, c0 + dy / k) -- the frame itself keeps CanvasPosition inside its canvas
+				sf.CanvasPosition = Vector2.new(sf.CanvasPosition.X, want)
+				game:GetService("RunService").Heartbeat:Wait()
+				local moved = y0 - obj.AbsolutePosition.Y
+				local units = sf.CanvasPosition.Y - c0
+				if math.abs(moved) <= 0.5 or math.abs(units) < 0.01 then
+					break -- nothing moved: the end of the canvas
+				end
+				k = math.abs(moved / units)
+			end
+		end
+		c = c.Parent
+	end
+end
+
+-- After a Robux prompt or Roblox's own menu: the selection the game had comes back (only if nothing took its place and it still shows).
+function Kit.padRestore(): boolean
+	local last = padState.last
+	if not Kit.padActive() or GuiService.SelectedObject ~= nil or not last or not last.Parent or not Kit.padStop(last) then
+		return false
+	end
+	return Kit.padSelect(last)
+end
+
+function Kit.startPad(playerGui: Instance?)
+	if padState.started then
+		return
+	end
+	padState.started = true
+	if playerGui and playerGui:IsA("PlayerGui") then
+		pcall(function()
+			(playerGui :: PlayerGui).SelectionImageObject = Kit.selectionImage()
+		end)
+	end
+	table.insert(padState.conns, GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		local sel = GuiService.SelectedObject
+		if sel then
+			if playerGui and sel:IsDescendantOf(playerGui) then
+				padState.last = sel
+			end
+			task.defer(Kit.padFollow, sel)
+		end
+	end))
+	local function later()
+		task.delay(0.15, Kit.padRestore)
+	end
+	local okM, MarketplaceService = pcall(game.GetService, game, "MarketplaceService")
+	if okM and MarketplaceService then
+		for _, ev in ipairs({ "PromptGamePassPurchaseFinished", "PromptProductPurchaseFinished", "PromptPurchaseFinished", "PromptBundlePurchaseFinished" }) do
+			pcall(function()
+				table.insert(padState.conns, (MarketplaceService :: any)[ev]:Connect(later))
+			end)
+		end
+	end
+	pcall(function()
+		table.insert(padState.conns, GuiService.MenuClosed:Connect(later))
+	end)
+end
 
 -- Stud-tile audit (M3-31; manager 2026-11-26: every panel, tile, button and timer carries the stud tile). Kit.studAudit(root, strict?).
 -- Walks drawn descendants of root: a Frame or

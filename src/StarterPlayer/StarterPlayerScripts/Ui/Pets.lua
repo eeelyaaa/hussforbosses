@@ -184,7 +184,7 @@ function Pets.toggle(petId: string): (boolean, string?)
 		table.remove(list, at)
 	else
 		if #list >= maxFollow() then
-			toast(Hud.fill(SECTION().limit, { max = maxFollow() }), "warn") -- the 4th tap says why
+			toast(Hud.fill((Kit.padActive() and SECTION().limitPad) or SECTION().limit, { max = maxFollow() }), "warn") -- the 4th tap says why
 			return false, "limit"
 		end
 		table.insert(list, petId)

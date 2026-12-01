@@ -309,6 +309,7 @@ function HussButton.build(parent: Instance, position: UDim2?)
 	hit.BackgroundTransparency = 1
 	hit.Text = ""
 	hit.AutoButtonColor = false
+	hit.Selectable = false -- REL-CONSOLE: the gamepad's Huss is the right trigger; Roblox's Select button never lands the menu selection here
 	hit.ZIndex = 7
 	hit.Parent = holder
 	S.hit = hit
@@ -723,7 +724,11 @@ function HussButton.windupStart(info, reduced: boolean?)
 	S.ringLine.Color = BRUTAL
 	S.ring.Visible = true
 	local fb = N.ui and N.ui.fightBack
-	S.letGoWord.Text = string.upper((fb and fb.letGo) or "")
+	local letGoText = fb and fb.letGo
+	if fb and type(fb.letGoPad) == "string" and Kit.padActive() then
+		letGoText = fb.letGoPad -- REL-CONSOLE: "RT or let go!" on a gamepad (the touch words say Tap)
+	end
+	S.letGoWord.Text = string.upper(letGoText or "")
 	-- M5 G1: sized from the measured text (AutomaticSize X lagged a frame and TextFit read the word cut at 640x300 and 1024x768)
 	local lwX = math.ceil(Kit.measure(S.letGoWord.Text, TY.huss, 400).X / (1 - (U.measureSlack or 0.06))) + 20 + 2
 	S.letGo.AutomaticSize, S.letGoWord.AutomaticSize = Enum.AutomaticSize.None, Enum.AutomaticSize.None

@@ -21,7 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TestHooks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TestHooks"))
 
-export type Action = "punch" | "interact" | "run" | "sell" | "drop"
+export type Action = "punch" | "interact" | "run" | "sell" | "drop" | "shop" | "menu"
 export type Kind = "keyboard" | "gamepad" | "touch"
 
 local Input = {}
@@ -58,9 +58,23 @@ Input.BINDINGS = {
 		gamepad = { Enum.KeyCode.ButtonY },
 		touch = { "Tile_drop" },
 	},
+	-- REL-CONSOLE (2026-12-01): docs/controls.md "Open or close the shop" says B and D-pad up, and Controllers/Shop subscribes to "shop"
+	-- (Input.on), but nothing ever fired it: neither key opened the shop (only the tile did). Bound here.
+	shop = {
+		keyboard = { Enum.KeyCode.B },
+		gamepad = { Enum.KeyCode.DPadUp },
+		touch = { "Tile_shop" },
+	},
+	-- REL-CONSOLE (TEAM CALL CONSOLE-1): gamepad L1 (free per docs/controls.md) puts the selection on the HUD slots (Ui/Hud.padMenu); the
+	-- D-pad walks them, A opens one, B or L1 leaves. Keyboard and touch reach the slots directly (click, tap).
+	menu = {
+		keyboard = {},
+		gamepad = { Enum.KeyCode.ButtonL1 },
+		touch = {},
+	},
 }
 
-local listeners: { [string]: { (string, number, string?) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {}, punchUp = {}, sell = {}, drop = {} }
+local listeners: { [string]: { (string, number, string?) -> () } } = { punch = {}, interact = {}, run = {}, kind = {}, pressed = {}, punchUp = {}, sell = {}, drop = {}, shop = {}, menu = {} }
 
 local function add(list: { any }, fn: any): () -> ()
 	table.insert(list, fn)
@@ -235,6 +249,9 @@ function Input.route(keyCode: Enum.KeyCode, inputType: Enum.UserInputType): Acti
 	return nil
 end
 
+local GuiService = game:GetService("GuiService")
+local UI_KEYS = { [Enum.KeyCode.ButtonB] = true, [Enum.KeyCode.DPadUp] = true, [Enum.KeyCode.DPadDown] = true, [Enum.KeyCode.DPadLeft] = true, [Enum.KeyCode.DPadRight] = true }
+
 local started = false
 function Input.start()
 	if started then
@@ -267,6 +284,9 @@ function Input.start()
 			return
 		end
 		local action = Input.route(io.KeyCode, io.UserInputType)
+		if action and UI_KEYS[io.KeyCode] and GuiService.SelectedObject ~= nil then
+			action = nil -- REL-CONSOLE: while a menu holds the gamepad selection, B and the D-pad belong to the menu (B never also runs from a fight)
+		end
 		if action then
 			local src = kindOf(io.UserInputType) or "keyboard"
 			local rawId: string? = nil

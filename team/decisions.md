@@ -2105,3 +2105,33 @@ The manager, verbatim: "just have the pets sitting on the fence itself." And on 
 - When a pet starts following, the remaining pets keep the owner's order and none moves to a farther section; seats are re-spread evenly within a section (they do not stay at exactly the same stud).
 - The black outline stays on following pets only. BuildPlots and the place's geometry are unchanged.
 - Evidence: `verification/release-pets-on-fence.md`. Vault patterns applied: none.
+
+## TEAM CALL release-console-controls (scripter-console, 2026-12-01): every screen on a gamepad
+The manager, verbatim (2026-12-01): "I do want console to bbe enabled... so I enabled it. please try to do a test of console controls yourself".
+Evidence and the audit table: `verification/release-console-controls.md`. Docs digest: `vault/roblox-docs/console-gamepad-and-ui-selection.md`.
+- **TEAM CALL CONSOLE-1 (one way onto the HUD: L1).** Before, a gamepad player had shortcuts for shop, rebirth and settings only; Upgrades,
+  Pets, Rewards and the Bag slot had no way in except Roblox's own Select button (its pick is the engine's, not ours). Gamepad L1 (free in
+  `docs/controls.md`) is now the "menu" action (`Input.BINDINGS.menu`): the selection goes to the top slot, the D-pad or stick walks every slot
+  (`Hud.linkPad`, plus the event banner and the tutorial's Skip above the top row), A opens one, B or L1 again leaves. One consistent pattern
+  instead of a key per screen; the D-pad shortcuts stay. Alternatives not taken: a key per screen (only R1 and L2 are left), or the virtual
+  cursor (below). No new HUD element (no "LB" hint on screen): that is a design call for the gui-designer / art-director if wanted.
+- **TEAM CALL CONSOLE-2 (selection in the kit, one place).** `Kit` gains the selection look (`Kit.selectionImage`: an arrowYellow ring between
+  two ink lines, `U.padRingPx` 4, set as `PlayerGui.SelectionImageObject`), scroll-follow, the restore after a Robux prompt or Roblox's menu, and
+  helpers (`padActive`, `padFirst`, `padSelect`, `padClear`). `Hud.modal` uses them: every screen opens with a button selected (the screen's
+  own focus, its builder's second answer, else the first button, else the X), keeps the selection through a rebuild, keeps the stick inside the
+  screen (SelectionGroup, Stop), and clears the selection on close (a screen still open under it takes it back). Selection is only set while the
+  gamepad is the input in use (`Input.kind`): mouse and touch players see no ring. Kit buttons' invisible Hit areas and the Huss button's hit
+  area are no longer gamepad stops.
+- **TEAM CALL CONSOLE-3 (B and the D-pad belong to an open menu).** While a menu holds the selection, `Controllers/Input` does not route B or
+  the D-pad to game actions (B never also runs from a fight; D-pad down never sells while walking the HUD), and Rebirth / Settings ignore their
+  D-pad key then. B goes through `Hud.padBack()`: the tutorial's skip question first (KEEP GOING), then the top screen, then leaving the HUD menu.
+- **TEAM CALL CONSOLE-4 (the virtual cursor stays off).** `GamepadService` cursor is opt-in and off; every screen is navigable with selection,
+  which is the console norm. Alternative: turn it on per screen with `GamepadService:EnableGamepadCursor` if a future screen can't be navigated.
+- **TEAM CALL CONSOLE-5 (gamepad words).** Lines that told the player to "Tap" have a gamepad wording in the skin (`<key>Pad`, mirrored in the
+  stub): tutorial `firstHussPad` "Press RT to HUSS!", `counterPad`, `counterRetryPad`, `counterLostPad`; the fight tag `fightBack.letGoPad`
+  "RT or let go!"; the pets limit toast `limitPad` "Choose FOLLOWING". Shown while the gamepad is the input in use. Shop text "every auto tap"
+  names the game's auto taps (not an instruction) and stays.
+- **Bug fixed on the way:** the shop's keyboard B and gamepad D-pad up (in `docs/controls.md` since M2) were never bound: `Controllers/Shop`
+  subscribed to an Input action nothing fired. `Input.BINDINGS.shop` now holds them.
+- Vault patterns applied: `vault/patterns/studio-test-mode-facts.md` (no VirtualInputManager: stand-in InputObjects through `Input._began`,
+  reachability instead of real D-pad presses, the emulator on the on-screen list).

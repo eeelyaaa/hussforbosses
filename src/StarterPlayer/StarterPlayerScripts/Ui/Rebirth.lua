@@ -380,7 +380,7 @@ function Rebirth.start()
 	end
 	Rebirth.build()
 	UserInputService.InputBegan:Connect(function(io, processed)
-		if not processed and (io.KeyCode == Enum.KeyCode.N or io.KeyCode == Enum.KeyCode.DPadRight) then
+		if not processed and (io.KeyCode == Enum.KeyCode.N or (io.KeyCode == Enum.KeyCode.DPadRight and game:GetService("GuiService").SelectedObject == nil)) then -- REL-CONSOLE: the D-pad walks a menu while one holds the selection
 			Rebirth.toggle()
 		end
 	end)

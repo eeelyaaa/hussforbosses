@@ -928,6 +928,9 @@ function Tutorial.build(parentGui: Instance?, override)
 	cf.Size = UDim2.fromScale(1, 1)
 	cf.ZIndex = ZI.CONFIRM
 	cf.Visible = false
+	cf.SelectionGroup = true -- REL-CONSOLE: the stick stays on KEEP GOING / SKIP while the question shows
+	cf.SelectionBehaviorUp, cf.SelectionBehaviorDown = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
+	cf.SelectionBehaviorLeft, cf.SelectionBehaviorRight = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
 	cf.Parent = root
 	local panel = Kit.Panel(cf, { name = "Panel", size = UDim2.fromOffset(T.CONFIRM_W, T.CONFIRM_H), position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
 	panel.ZIndex = ZI.CONFIRM + 1
@@ -1198,9 +1201,7 @@ function Tutorial.askSkip()
 		return
 	end
 	S.confirm.dim.Visible = true
-	pcall(function()
-		GuiService.SelectedObject = S.confirm.keep.face
-	end)
+	Kit.padSelect(S.confirm.keep.face) -- REL-CONSOLE: only while a gamepad is in use (the kit's selection ring is not drawn for mouse or touch)
 end
 
 function Tutorial.closeConfirm()
@@ -1267,9 +1268,7 @@ function Tutorial.showReward(spec)
 				end
 			end
 		end)
-		pcall(function()
-			GuiService.SelectedObject = btn.face
-		end)
+		Kit.padSelect(btn.face) -- REL-CONSOLE: as the confirm
 	end)
 end
 
@@ -1532,6 +1531,17 @@ function Tutorial.start(_ctx)
 		return
 	end
 	Tutorial.build(Players.LocalPlayer:WaitForChild("PlayerGui"))
+	-- REL-CONSOLE: the Skip joins the HUD menu (gamepad L1, then up from the top slot); B answers the skip question with KEEP GOING
+	Hud.setPadSkip(function()
+		return if S and S.skip and S.skip.root.Visible then S.skip.face else nil
+	end)
+	Hud.onPadBack(function()
+		if Tutorial.confirmOpen() then
+			Tutorial.closeConfirm()
+			return true
+		end
+		return false
+	end)
 end
 
 return Tutorial

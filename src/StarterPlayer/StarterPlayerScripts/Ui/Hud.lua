@@ -285,8 +285,52 @@ function Hud.topLayer()
 	return topLayer
 end
 
-local function isGamepadOnly(): boolean
-	return UserInputService.GamepadEnabled and not UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- REL-CONSOLE (2026-12-01): the selection inside a modal survives a rebuild (refresh) by its path of (name, n-th of that name) from the frame.
+local function selPath(obj: Instance, root: Instance): { { any } }?
+	local path = {}
+	local c = obj
+	while c and c ~= root do
+		local parent = c.Parent
+		if not parent then
+			return nil
+		end
+		local n = 0
+		for _, sib in ipairs(parent:GetChildren()) do
+			if sib.Name == c.Name then
+				n += 1
+			end
+			if sib == c then
+				break
+			end
+		end
+		table.insert(path, 1, { c.Name, n })
+		c = parent
+	end
+	return if c == root then path else nil
+end
+local function fromPath(root: Instance, path: { { any } }?): Instance?
+	if not path then
+		return nil
+	end
+	local c = root
+	for _, step in ipairs(path) do
+		local n, found = 0, nil
+		for _, sib in ipairs(c:GetChildren()) do
+			if sib.Name == step[1] then
+				n += 1
+				if n == step[2] then
+					found = sib
+					break
+				end
+			end
+		end
+		if not found then
+			return nil
+		end
+		c = found
+	end
+	return c
 end
 
 -- M5 P4: the body height a modal can show without scrolling (design px), for screens that size a list to the screen.
@@ -403,13 +447,56 @@ function Hud.modal(name: string, p)
 		m.panel.Position = UDim2.new(0.5, 0, 0.5, math.floor(shift / 2))
 	end
 
+	-- REL-CONSOLE: where the gamepad selection goes after a build: the same element again (a refresh), else the screen's focus, else the
+	-- first button in the body, else the X. Only while a gamepad is in use (Kit.padSelect); mouse and touch players see no highlight.
+	function m.padFocus(path)
+		if not m.frame or not Kit.padActive() then
+			return
+		end
+		local again = fromPath(m.frame, path)
+		local want = if again and Kit.padStop(again) then again else nil
+		local cur = GuiService.SelectedObject
+		if not want and cur and cur:IsDescendantOf(m.frame) and Kit.padStop(cur) then
+			return -- the screen already chose (Upgrades' first row): keep it
+		end
+		for _, f in ipairs({ m.focus or false, m.buildFocus or false }) do
+			if not want and f and f.Parent and f:IsDescendantOf(m.frame) and Kit.padStop(f) then
+				want = f
+			end
+		end
+		want = want or Kit.padFirst(m.body) or (m.xbtn and m.xbtn.root.Visible and m.xbtn.face or nil) or Kit.padFirst(m.frame)
+		if want then
+			Kit.padSelect(want)
+		end
+	end
+	function m.padDefault(): GuiObject?
+		if not m.frame then
+			return nil
+		end
+		for _, f in ipairs({ m.focus or false, m.buildFocus or false }) do
+			if f and f.Parent and f:IsDescendantOf(m.frame) and Kit.padStop(f) then
+				return f
+			end
+		end
+		return Kit.padFirst(m.body) or (m.xbtn and m.xbtn.root.Visible and m.xbtn.face or nil)
+	end
+
 	local function build(animate: boolean?)
+		local sel = GuiService.SelectedObject
+		local path = if sel and m.frame and sel:IsDescendantOf(m.frame) then selPath(sel, m.frame) else nil
+		m.padPath = path
 		destroyUi()
 		local frame = Instance.new("Frame")
 		frame.Name = "Modal_" .. name
 		frame.BackgroundTransparency = 1
 		frame.Size = UDim2.fromScale(1, 1)
 		frame.ZIndex = p.stack and 2 or 1
+		-- REL-CONSOLE: the stick and the D-pad stay inside an open screen (never wander onto the HUD slots or a screen under it)
+		frame.SelectionGroup = true
+		frame.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+		frame.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+		frame.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+		frame.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 		frame.Parent = layer
 		m.frame = frame
 		local dim = Instance.new("TextButton")
@@ -464,7 +551,9 @@ function Hud.modal(name: string, p)
 		m.body = body
 		body.Size = UDim2.new(1, -2 * U.panelPad, 0, 0)
 		body.AutomaticSize = Enum.AutomaticSize.None
-		m.contentH = m.builder(body, m) or 100
+		local contentH, built = m.builder(body, m)
+		m.contentH = contentH or 100
+		m.buildFocus = if typeof(built) == "Instance" and built:IsA("GuiObject") then built else nil -- REL-CONSOLE: a builder's second answer is its focus (DropConfirm: CANCEL)
 		body.Size = UDim2.new(1, -2 * U.panelPad, 0, m.contentH)
 		layout()
 		m.scaleConn = Kit.onScale(function()
@@ -501,9 +590,14 @@ function Hud.modal(name: string, p)
 			task.spawn(fn, m.name)
 		end
 		m.focus = focus
-		if focus and isGamepadOnly() then
-			GuiService.SelectedObject = focus
-		end
+		-- REL-CONSOLE: was `focus and <gamepad only device>` (a console with no keyboard, and only for the screens that passed a focus): now every
+		-- screen gets a selection whenever the gamepad is the input in use, on the next frame (after the layout has sizes)
+		local path = m.padPath
+		task.defer(function()
+			if m.opened and m.frame then
+				m.padFocus(path)
+			end
+		end)
 	end
 	function m.refresh()
 		if not m.opened or m.queued then
@@ -514,6 +608,13 @@ function Hud.modal(name: string, p)
 			m.queued = false
 			if m.opened and m.builder then
 				build()
+				-- REL-CONSOLE: a rebuild destroys the selected button; the same one in the new tree is selected again
+				local path = m.padPath
+				task.defer(function()
+					if m.opened and m.frame then
+						m.padFocus(path)
+					end
+				end)
 			end
 		end)
 	end
@@ -528,6 +629,18 @@ function Hud.modal(name: string, p)
 		end
 		if m.name ~= "Offline" then
 			Kit.emitSound("close", m) -- M4-05: ui_close
+		end
+		-- REL-CONSOLE: the selection leaves with the screen (the D-pad shortcuts work again); a screen still open under it takes it back
+		if m.frame then
+			Kit.padClear(m.frame)
+		end
+		local under = modalStack[#modalStack]
+		if under and under.opened and under.frame then
+			task.defer(function()
+				if under.opened and under.frame and GuiService.SelectedObject == nil then
+					under.padFocus(nil)
+				end
+			end)
 		end
 		-- the stack change is immediate (a second open is not blocked); the frame leaves in 0.12 s, or at once when motion is reduced.
 		-- Opening this modal again during that close destroys the leaving frame in build() and the new one appears.
@@ -726,6 +839,8 @@ function Hud.sizeTiles()
 end
 
 local padExtra: (() -> GuiObject?)? = nil
+local padSkip: (() -> GuiObject?)? = nil -- REL-CONSOLE: the tutorial's Skip
+local padFirstTile: GuiObject? = nil
 
 -- M3-38 gamepad order, M6 UI-0: two columns. D-pad up/down walk a column in LayoutOrder; left/right cross to the other column at the same
 -- height (the last slot when that column is shorter). The Sell slot (left of the right column) is the right column's first stop.
@@ -787,22 +902,121 @@ function Hud.linkPad()
 	end
 	-- M4-05 (event banner): the banner button sits above the slot grid; d-pad up from the first row reaches it, down from it
 	-- returns to the first slot. EventBanner registers the getter with Hud.setPadExtra (nil while no banner shows).
-	local extra: GuiObject? = nil
-	if padExtra then
-		local ok, f = pcall(padExtra)
-		if ok and typeof(f) == "Instance" and f:IsA("GuiObject") and f.Parent and f.Visible then
-			extra = f
+	-- REL-CONSOLE: the tutorial's Skip (Hud.setPadSkip) is a second extra, right of the banner (or alone when no banner shows).
+	local extras: { GuiObject } = {}
+	for _, getter in ipairs({ padExtra, padSkip }) do
+		if getter then
+			local ok, f = pcall(getter)
+			if ok and typeof(f) == "Instance" and f:IsA("GuiObject") and f.Parent and Kit.padDrawn(f) then
+				table.insert(extras, f)
+			end
 		end
 	end
+	for i, extra in ipairs(extras) do
+		extra.NextSelectionLeft = extras[i - 1]
+		extra.NextSelectionRight = extras[i + 1]
+	end
+	local extra = extras[1]
 	if extra and #list > 0 then
-		extra.NextSelectionDown = (colL[1] or colR[1]).button.face
+		for _, e in ipairs(extras) do
+			e.NextSelectionDown = (colL[1] or colR[1]).button.face
+		end
 		if colL[1] then
 			colL[1].button.face.NextSelectionUp = extra
 		end
 		if colR[1] then
-			colR[1].button.face.NextSelectionUp = extra
+			colR[1].button.face.NextSelectionUp = extras[#extras]
+		end
+	elseif #list > 0 then
+		if colL[1] then
+			colL[1].button.face.NextSelectionUp = nil
+		end
+		if colR[1] then
+			colR[1].button.face.NextSelectionUp = nil
 		end
 	end
+	padFirstTile = if colL[1] then colL[1].button.face elseif colR[1] then colR[1].button.face else nil
+end
+
+-- REL-CONSOLE (2026-12-01; TEAM CALL CONSOLE-1): the gamepad's way onto the HUD. Gamepad L1 ("menu", Input.BINDINGS) puts the selection on the first
+-- slot (top of the left column): the D-pad or the stick walks the slots (Hud.linkPad), A opens one, B or L1 again leaves. Off while a fight plate
+-- shows (the slots are hidden then) and while a screen is open (that screen holds the selection).
+function Hud.padMenu(): boolean
+	local sel = GuiService.SelectedObject
+	if sel and Hud.padOnHud(sel) then
+		Kit.padClear(nil)
+		return false
+	end
+	if modalStack[#modalStack] then
+		local top = modalStack[#modalStack]
+		if top.frame and not (sel and sel:IsDescendantOf(top.frame)) then
+			top.padFocus(nil)
+		end
+		return false
+	end
+	Hud.linkPad()
+	local first = padFirstTile
+	if first and Kit.padStop(first) then
+		local ok = pcall(function()
+			GuiService.SelectedObject = first -- L1 is a gamepad press: select even if the last input read as another kind
+		end)
+		return ok and GuiService.SelectedObject == first
+	end
+	return false
+end
+
+-- true when obj is one of the HUD's own selectable things (a slot, the banner, the tutorial's Skip): B leaves the HUD menu
+function Hud.padOnHud(obj: Instance?): boolean
+	if not obj then
+		return false
+	end
+	for _, col in ipairs({ tilesRow, tilesRowR, tilesRowS }) do
+		if col and obj:IsDescendantOf(col) then
+			return true
+		end
+	end
+	for _, getter in ipairs({ padExtra, padSkip }) do
+		if getter then
+			local ok, f = pcall(getter)
+			if ok and typeof(f) == "Instance" and (obj == f or obj:IsDescendantOf(f)) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- REL-CONSOLE: gamepad B, in one place. A registered back handler first (the tutorial's skip question: fn() -> true when it took the press),
+-- then the top screen closes, else B leaves the HUD menu. Returns what it did ("handler" | "close" | "menu" | nil).
+local backFns = {}
+function Hud.onPadBack(fn: () -> boolean)
+	table.insert(backFns, fn)
+end
+function Hud.padBack(): string?
+	for i = #backFns, 1, -1 do
+		local ok, took = pcall(backFns[i])
+		if ok and took == true then
+			return "handler"
+		end
+	end
+	if Hud.closeTop() then
+		return "close"
+	end
+	if Hud.padOnHud(GuiService.SelectedObject) then
+		Kit.padClear(nil)
+		return "menu"
+	end
+	return nil
+end
+
+-- the open screen on top (checks): the modal object, or nil
+function Hud.topModal()
+	return modalStack[#modalStack]
+end
+
+function Hud.setPadSkip(fn: (() -> GuiObject?)?)
+	padSkip = fn
+	Hud.linkPad()
 end
 
 function Hud.setPadExtra(fn: (() -> GuiObject?)?)
@@ -1113,7 +1327,19 @@ function Hud.start()
 	end)
 	UserInputService.InputBegan:Connect(function(io)
 		if io.KeyCode == Enum.KeyCode.ButtonB then
-			Hud.closeTop()
+			Hud.padBack()
+		end
+	end)
+	-- REL-CONSOLE: the selection look, scroll-follow and the restore after a Robux prompt (Kit.startPad); L1 = the HUD menu (Input "menu")
+	Kit.startPad(pg)
+	task.spawn(function()
+		local okI, Input = pcall(function()
+			return require(script.Parent.Parent.Controllers.Input)
+		end)
+		if okI and type(Input) == "table" and type(Input.on) == "function" then
+			Input.on("menu", function()
+				Hud.padMenu()
+			end)
 		end
 	end)
 	return g

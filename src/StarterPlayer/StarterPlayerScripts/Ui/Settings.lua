@@ -280,7 +280,7 @@ function Settings.start(ctx)
 	end
 	Settings.build()
 	UserInputService.InputBegan:Connect(function(io, processed)
-		if not processed and (io.KeyCode == Enum.KeyCode.M or io.KeyCode == Enum.KeyCode.DPadLeft) then
+		if not processed and (io.KeyCode == Enum.KeyCode.M or (io.KeyCode == Enum.KeyCode.DPadLeft and game:GetService("GuiService").SelectedObject == nil)) then -- REL-CONSOLE: the D-pad walks a menu while one holds the selection
 			Settings.toggle()
 		end
 	end)

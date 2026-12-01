@@ -15,11 +15,12 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Run from a fight | Backspace, or click Run | B | Run button |
 | Sell the carried boss (inside your base) | Click Sell | D-pad down (bound in `Controllers/Input` since REL-CARRY-2; it was documented but nothing fired it) | Sell button |
 | Drop the carried boss, anywhere (REL-CARRY-2; REL-CARRY-10, the manager 2026-11-30: it stays on the ground as after a hazard hit). Opens the DROP card; tap DROP to confirm (a Titan: hold HOLD TO DROP). A beaten boss lies at your feet for `Config.Carry.GRAB_S` (8 s): walk into it or press GRAB, or it is gone; a crate or spot boss goes back to the crate or its spot | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
-| Open or close the shop | B, or click Shop | D-pad up | Shop button |
+| Open or close the shop | B, or click Shop (bound in `Controllers/Input` since REL-CONSOLE: B and D-pad up were documented but nothing fired them) | D-pad up | Shop button |
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
-| Move in a menu and choose | Mouse | D-pad or left stick, A to choose | Tap |
-| Close a menu | Click X, or the key that opened it | B | Tap X |
+| Reach the HUD slots (Upgrades, Pets, Rewards, Bag... every slot) (REL-CONSOLE, TEAM CALL CONSOLE-1) | Click the slot | L1: the selection goes to the top slot; D-pad or stick walks the slots (and up to the event banner and the tutorial's Skip), A opens one, B or L1 leaves | Tap the slot |
+| Move in a menu and choose | Mouse | D-pad or left stick, A to choose. Every screen opens with a button selected (the kit's yellow ring), a list scrolls to follow it, and the stick can't leave the screen | Tap |
+| Close a menu | Click X, or the key that opened it | B (the selection clears, so the D-pad shortcuts work again; "While you were away" has no close: Collect) | Tap X |
 
 Prompts show the glyph for the input in use. The hold bar (M3; it replaced the ring) must be readable and the Huss button reachable with the right
 thumb on the smallest phone; it stays clear of Roblox's jump button and top bar.
@@ -49,9 +50,10 @@ keys themselves.
 | Settings sliders | `Profile.Settings` |
 
 ## Free keys and buttons (checked 2026-11-30, REL-CARRY-2)
-In use: keyboard W A S D, Space, F, E, B, N, M, G, Backspace, Enter (menus), left mouse; gamepad A, B, X, Y, right trigger, the D-pad
-(up shop, right rebirth, left settings, down sell). Roblox's own: Esc, Tab, `/`, I and O (zoom), Shift (shift lock). A new binding picks
-from what is left (keyboard Q, R, T, Z, C, V, H; gamepad L1, R1, L2) and is added here and to `Input.BINDINGS` in the same change.
+In use: keyboard W A S D, Space, F, E, B, N, M, G, Backspace, Enter (menus), left mouse; gamepad A, B, X, Y, right trigger, L1 (the HUD menu,
+REL-CONSOLE), the D-pad (up shop, right rebirth, left settings, down sell; while a menu holds the selection the D-pad and B are the menu's).
+Roblox's own on a gamepad: the Select / View button (it selects a GUI by itself, GuiService.AutoSelectGuiEnabled), Start (Roblox's menu). Roblox's own: Esc, Tab, `/`, I and O (zoom), Shift (shift lock). A new binding picks
+from what is left (keyboard Q, R, T, Z, C, V, H; gamepad R1, L2) and is added here and to `Input.BINDINGS` in the same change.
 
 ## A dropped boss and a new fight (REL-CARRY-1, the manager 2026-11-30)
 A boss knocked off your head by a hazard, or put down with DROP (REL-CARRY-10), lies on the ground for 8 s (grab it back, or walk into
@@ -62,3 +64,8 @@ a spot while it lies there is allowed too (REL-CARRY-11): the dropped boss is go
 ## Standing in a hazard (REL-HAZ-1, 2026-11-30)
 One pass of a hazard is one hit: after any hit (a carrier's drop, or a small push) a player is not hit again for
 `Config.Hazards.HIT_COOLDOWN_S` (2 s).
+
+## Console (REL-CONSOLE, the manager 2026-12-01: "I do want console to bbe enabled")
+A console player has a gamepad only. Every screen is reached and used with the gamepad column above; the checks are `studio/checks/Gamepad.lua`
+and `team/verification/release-console-controls.md`. On a gamepad the words follow the input: the tutorial lines and the fight's LET GO tag say
+RT where touch says Tap (Names `<key>Pad`). The virtual cursor (GamepadService) stays off: selection navigation is the game's way.

@@ -367,3 +367,7 @@ off instead).
 ## The manager's budget answer (2026-11-30)
 Verbatim: "10 to engagement 6 on ads. whatever engagement means. on reddit everyone says engagement. maybe they mean qualify for kids select. so that one."
 So: **$16 a day**. Campaign A, goal Qualify for Kids and Select: $10 a day. Campaign B, goal Plays: $6 a day (the plan above says $5: read $6; four days is about $64 in all). Q1, Q2 and Q3 are answered by this; where the plan says $15 a day, read $16.
+
+## Reading the results (the manager, 2026-12-01)
+"note that after ads are running for a few days i'll ask the agent team to use computer use and check the results themselves. maybe i'll ask for tips each day on the stuff."
+So: when asked, the main session opens Ads Manager and the experience's Analytics in the manager's Chrome (read only: no campaign, budget or creative is changed without the manager's word), fills the daily table in section 4, and answers with: what the numbers say, the one weakest stat, one change to try, and what not to conclude yet. A daily "tips" ask gets the same short form. Day 1 is the learning period: judge from days 2 and 3.

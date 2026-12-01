@@ -152,6 +152,7 @@ return {
 		tagH = 26, -- the BOUGHT tag (a tier chip is tierChipH, 22)
 		chipPadX = 8, -- left and right padding inside a chip or tag
 		glyphPlatePx = 32, -- the ink plate that carries a key or button letter
+		padRingPx = 4, -- REL-CONSOLE (2026-12-01): the gamepad selection ring (arrowYellow between two ink lines; Kit.selectionImage), screen px
 		studTileTransparency = 0, -- the UI tile as drawn: dark L 30% (style guide 2)
 		studTileQuietTransparency = 0, -- the quiet tile: one layer as drawn (dark L 33%, the level of the approved M1 proof); was 0.33 (20%: invisible)
 		-- UI look pass (2026-11-28, TEAM CALL LP-1): stacked copies of the tile per surface. 2 = dark L 55% / light line 34% on every

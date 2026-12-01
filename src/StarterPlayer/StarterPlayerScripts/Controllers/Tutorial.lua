@@ -352,6 +352,14 @@ local function fillLine(key: string?): string?
 	end
 	local N = Skin.Names
 	local text = N.ui.tutorial[key]
+	-- REL-CONSOLE: a line that says "Tap" has a gamepad wording (<key>Pad, e.g. "Press RT to HUSS!") used while a gamepad is the input in use
+	local padLine = N.ui.tutorial[key .. "Pad"]
+	if type(padLine) == "string" then
+		local okI, Input = pcall(require, script.Parent.Input)
+		if okI and type(Input) == "table" and type(Input.kind) == "function" and Input.kind() == "gamepad" then
+			text = padLine
+		end
+	end
 	if type(text) ~= "string" then
 		return nil
 	end
@@ -944,5 +952,7 @@ function Tutorial.start(ctx)
 		end
 	end)
 end
+
+Tutorial._fillLine = fillLine -- REL-CONSOLE: the gamepad check reads a line's words (the <key>Pad wording)
 
 return Tutorial

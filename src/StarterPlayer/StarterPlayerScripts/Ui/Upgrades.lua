@@ -705,9 +705,9 @@ function Upgrades.open()
 		task.spawn(pcall, function() Net.get("Profile", "ScreenOpened"):FireServer({ screen = "upgrades" }) end) -- never holds the open
 	end
 	updateAll()
-	local gamepadOnly = UserInputService.GamepadEnabled and not UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	if S.firstFace and gamepadOnly and not Upgrades._noGamepad then
-		GuiService.SelectedObject = S.firstFace
+	-- REL-CONSOLE: the first row's button whenever a gamepad is the input in use (was: only a gamepad-only device); Hud.modal keeps it
+	if S.firstFace and not Upgrades._noGamepad then
+		Kit.padSelect(S.firstFace)
 	end
 end
 

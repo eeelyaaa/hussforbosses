@@ -137,7 +137,7 @@ return {
 		-- M3-F9-6: the Pets screen, every word its own key.
 		petsScreen = {
 			unfollowAll = "unfollowAll", -- M5 G2 (M5-ZC-1 patch)
-			title = "title", following = "following", hint = "hint", owned = "owned", soon = "soon", follow = "follow", followOn = "followOn", limit = "limit",
+			title = "title", following = "following", hint = "hint", owned = "owned", soon = "soon", follow = "follow", followOn = "followOn", limit = "limit", limitPad = "limitPad",
 			reasons = { bad = "bad", notOwned = "notOwned", tooMany = "tooMany", save = "save" },
 			benefit = byKey(Ids.PETS),
 			desc = byKey(Ids.PETS),
@@ -229,10 +229,10 @@ return {
 			buy = "buy",
 		},
 		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
-		fightBack = { counter = "counter", dodge = "dodge", letGo = "let go" },
+		fightBack = { counter = "counter", dodge = "dodge", letGo = "let go", letGoPad = "letGoPad" },
 		boosts = { power2x = "power2x", income2x = "income2x", left = "left" },
 		rewards = { title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", afterTutorial = "afterTutorial", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
-		tutorial = { walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
+		tutorial = { walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", firstHussPad = "firstHussPad", counterPad = "counterPad", counterRetryPad = "counterRetryPad", counterLostPad = "counterLostPad", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
 		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan" },
 		toasts = { fightLost = "fightLost", nextGoal = "nextGoal", clockHurry = "clockHurry", timeUp = "timeUp" },
 		fightClock = { timeUp = "timeUp", secs = "secs" },
