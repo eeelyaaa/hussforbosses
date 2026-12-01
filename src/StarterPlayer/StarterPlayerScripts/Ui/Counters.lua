@@ -33,9 +33,18 @@ local MIN_PLATE_W = 96
 -- M5 UF-2 (A-2 3.1, RU-1 left it unbuilt): the boost chip with minutes left. One chip per active timed boost, hung under the plate of the stat it boosts
 -- (Power boosts under the Power plate, income boosts under the cash plate): a plate-blue tag with the boost's icon and "12m", slammed in; in its last minute
 -- an alarm-orange tag (a warning, by its job). No pulse. One delayed re-check per chip at the next change (a minute boundary or the end), never a loop.
-local function chipWord(minutes: number): string
-	local t = Skin.Names.ui.rewards and Skin.Names.ui.rewards.timeM or "{m}"
-	return (string.gsub(t, "{m}", tostring(minutes)))
+-- REL-HUD-1 (the manager, 2026-12-01: "we need an indication that the 2x power is in effect. maybe by the power level of the user just a
+-- small 2x text"): the chip says the multiplier before the minutes ("2x 8m"), from Config.Boosts.TIMED[tk].mult and the skin's boostChip string.
+local function chipWord(minutes: number, mult: number?): string
+	local R = Skin.Names.ui.rewards
+	local t = R and R.timeM or "{m}"
+	local time = (string.gsub(t, "{m}", tostring(minutes)))
+	local f = R and R.boostChip
+	if type(mult) ~= "number" or type(f) ~= "string" then
+		return time
+	end
+	local out = string.gsub(f, "{x}", tostring(mult))
+	return (string.gsub(out, "{time}", function() return time end))
 end
 
 local function refreshChip(tk: string)
@@ -68,7 +77,7 @@ local function refreshChip(tk: string)
 		S.chips[tk] = ch
 		Kit.slam(frame)
 	end
-	ch.label.Text = chipWord(minutes)
+	ch.label.Text = chipWord(minutes, spec.mult)
 	ch.warn = warn
 	local fill = if warn then C.alarmOrange else C.plateBlue
 	ch.frame.BackgroundColor3 = fill

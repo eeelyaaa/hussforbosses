@@ -544,7 +544,26 @@ Rewards._isInGroup = function(player: Player, groupId: number): (boolean, boolea
 		print(("[HFB][rewards] IsInGroupAsync failed for %d: %s"):format(player.UserId, tostring(res)))
 		return false, false
 	end
-	return true, res == true
+	if res == true then
+		return true, true
+	end
+	-- REL-RWD-5 (the manager's live test, 2026-12-01: joined through the prompt, then CLAIM said "still updating"): the server's
+	-- IsInGroupAsync answer is cached per player for the session (vault/roblox-docs/social-rewards-policy.md: a "no" may stick), so a
+	-- player who joins in this session could never claim without rejoining. On a "no", ask the group list once: a web call that is not
+	-- cached. Only here, at the player's own claim (CLAIM_GAP_S apart), so it cannot be spammed. A failure of it stays a "no" (TRY AGAIN).
+	local ok2, groups = pcall(function()
+		return game:GetService("GroupService"):GetGroupsAsync(player.UserId)
+	end)
+	if ok2 and type(groups) == "table" then
+		for _, g in ipairs(groups) do
+			if type(g) == "table" and g.Id == groupId then
+				return true, true
+			end
+		end
+	elseif not ok2 then
+		print(("[HFB][rewards] GetGroupsAsync failed for %d: %s"):format(player.UserId, tostring(groups)))
+	end
+	return true, false
 end
 
 local function claimGroup(player: Player, payload: any): any
