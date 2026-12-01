@@ -62,6 +62,9 @@ local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth 
 -- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
 local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen", drop = "white" }
 local SCREEN_SLOT = { shop = true, upgrades = true, pets = true, rebirth = true, settings = true, rewards = true } -- REL-PT-6: slots that open a screen
+-- REL-UI-SMALL-3: the screens (modal names) a tap on another screen tile switches away from in one tap. Confirm cards, the offline summary and the
+-- promo cards are not here: a tile never acts through them.
+local SWITCH_FROM = { Shop = true, Upgrades = true, Pets = true, Rebirth = true, Settings = true, Rewards = true, Spin = true, Bag = true, Boss = true }
 local function slotColour(name: string?): Color3
 	if name == "tierMythic" then
 		return C.tier[6]
@@ -364,7 +367,27 @@ function Hud.modal(name: string, p)
 		return Hud.headerH()
 	end
 
+	-- REL-UI-SMALL-3: a tap on a HUD tile's catcher while this screen is open (checks call it directly: a script cannot press a button)
+	function m.tileTap(tname: string)
+		if not m.opened or p.dismiss == false or p.stack == true or not SWITCH_FROM[name] then
+			return false
+		end
+		local t = tiles[tname]
+		local own = string.lower(name) == tname
+		m.close()
+		if not own and t and t.press then
+			t.press()
+		end
+		return true
+	end
+
 	local function destroyUi()
+		if m.catchConns then
+			for _, c in ipairs(m.catchConns) do
+				c:Disconnect()
+			end
+			m.catchConns, m.catchers = nil, nil
+		end
 		if m.frame then
 			m.frame:Destroy()
 			m.frame, m.panel, m.body, m.header, m.bodyScroll = nil, nil, nil, nil, nil
@@ -514,6 +537,54 @@ function Hud.modal(name: string, p)
 				m.close()
 			end
 		end)
+		-- REL-UI-SMALL-3 (the manager, 2026-12-01: "fix the three small things"; a tap on another HUD tile only closed the open screen and a
+		-- second tap was needed): the dim covers the tiles, so each screen tile gets an invisible catcher over its cell, above the dim and
+		-- under the panel. A tap on it closes this screen and then presses the tile exactly as a tap on the tile does (its own tile only closes).
+		-- Only a dismissible, non-stacked screen from the screen slots has them: a confirm card (stacked, with its own full dim above this
+		-- one) and any other modal keep the plain close, so a tile never acts through a card. Hidden tiles (a fight) get no catcher.
+		if p.dismiss ~= false and p.stack ~= true and SWITCH_FROM[name] then
+			m.catchConns = {}
+			m.catchers = {}
+			local function placeCatcher(tname: string, t)
+				local c = m.catchers[tname]
+				if not c or not c.Parent or not t.holder.Parent then
+					return
+				end
+				local s = math.max(Kit.scale(), 0.01)
+				local vis = t.wanted and t.holder.Visible and t.holder.AbsoluteSize.X > 0
+				c.Visible = vis
+				c.Position = UDim2.fromOffset((t.holder.AbsolutePosition.X - frame.AbsolutePosition.X) / s, (t.holder.AbsolutePosition.Y - frame.AbsolutePosition.Y) / s)
+				c.Size = UDim2.fromOffset(t.holder.AbsoluteSize.X / s, t.holder.AbsoluteSize.Y / s)
+			end
+			for tname, t in pairs(tiles) do
+				if SCREEN_SLOT[tname] then
+					local c = Instance.new("TextButton")
+					c.Name = "TileCatcher_" .. tname
+					c.Text = ""
+					c.AutoButtonColor = false
+					c.Selectable = false
+					c.BorderSizePixel = 0
+					c.BackgroundTransparency = 1
+					c.ZIndex = 2
+					c.Parent = frame
+					m.catchers[tname] = c
+					c.Activated:Connect(function()
+						m.tileTap(tname)
+					end)
+					placeCatcher(tname, t)
+					for _, prop in ipairs({ "AbsolutePosition", "AbsoluteSize", "Visible" }) do
+						table.insert(m.catchConns, t.holder:GetPropertyChangedSignal(prop):Connect(function()
+							placeCatcher(tname, t)
+						end))
+					end
+				end
+			end
+			table.insert(m.catchConns, frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+				for tname, t in pairs(tiles) do
+					placeCatcher(tname, t)
+				end
+			end))
+		end
 		local panel = Kit.Panel(frame, { name = "Panel", size = UDim2.fromOffset(p.width or 600, 200), position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
 		panel.ZIndex = 2
 		m.panel = panel
@@ -739,7 +810,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	ib.label:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		task.defer(Hud.sizeTiles)
 	end)
-	ib.button.onActivated(function()
+	local function press()
 		-- REL-PT-6 (the new-user playtest, 2026-11-30: the REBIRTH tile "does nothing visible" during the tutorial; not reproduced in code): a
 		-- screen tile never answers with silence. When nothing was open before the press and no screen is open 0.35 s after it, the tile shakes
 		-- and a toast says why in the skin's words (Names.ui.reasons.restricted, "Not right now.")
@@ -761,7 +832,8 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 				end
 			end)
 		end
-	end)
+	end
+	ib.button.onActivated(press)
 	if ib.icon then
 		-- A-2 3.1: each tile's icon tilts -4 degrees at rest and goes to 0 while pressed
 		Kit.tilt(ib.icon, FUN.TILE.TILT_DEG)
@@ -794,6 +866,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 		end
 	end
 	t.setSize = ib.setSize
+	t.press = press -- REL-UI-SMALL-3: an open screen's tile catcher presses the tile through here (the same path as a tap on it)
 	tiles[name] = t
 	Hud.sizeTiles()
 	for _, fn in ipairs(tileAddedFns) do
@@ -946,6 +1019,12 @@ function Hud.padMenu(): boolean
 	if sel and Hud.padOnHud(sel) then
 		Kit.padClear(nil)
 		return false
+	end
+	local topM = modalStack[#modalStack]
+	if topM and #modalStack == 1 and SWITCH_FROM[topM.name] and topM.params.dismiss ~= false and topM.params.stack ~= true then
+		-- REL-UI-SMALL-3: L1 with a screen open leaves it for the HUD menu, so the next A on a slot switches screens in two presses (a mouse or
+		-- touch player does it in one tap); a confirm card on top (stacked) or any other modal keeps the selection and does not leave
+		topM.close()
 	end
 	if modalStack[#modalStack] then
 		local top = modalStack[#modalStack]

@@ -1884,6 +1884,12 @@ function Kit.safeInsets()
 	if ok and typeof(r) == "Rect" then
 		left, top, right, bottom = math.max(0, r.Min.X), math.max(0, r.Min.Y), math.max(0, r.Max.X), math.max(0, r.Max.Y)
 	end
+	-- REL-UI-SMALL-1: Kit.testInsets = { left, top, right, bottom } in SCREEN px replaces the device's answer (checks only: Studio's
+	-- viewport override has no notch; a real iPhone in landscape reports about 62 left and right and 21 at the bottom)
+	local ti = Kit.testInsets
+	if ti then
+		left, top, right, bottom = ti.left or 0, ti.top or 0, ti.right or 0, ti.bottom or 0
+	end
 	local bar = GuiService.TopbarInset.Max.Y
 	if bar > 0 then
 		bar += U.safeGapPx

@@ -153,13 +153,60 @@ local function build(body: Frame)
 	local x = t.x
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
 	local R = SC.REBIRTH
+	-- REL-UI-SMALL-1: the card's width stays inside the safe area too (a notch or rounded corners take 44 to 62 px at each side of a landscape phone)
+	if modal then
+		local hr = Hud.root()
+		local ins = Kit.safeInsets()
+		local rootW = if hr and hr.AbsoluteSize.X > 0 then hr.AbsoluteSize.X / Kit.scale() else U.designW
+		modal.params.width = math.clamp(rootW - 2 * (math.max(ins.left, ins.right) + (U.modalMarginPx or 8) + R.CORNER_OVER), 480, 820)
+	end
 	local W = (modal and modal.params.width or 820) - 2 * U.panelPad
 	releaseHero()
 	if modal then
 		ScreenFun.corner(modal, "rebirth", R.CORNER) -- the arrows hang off the header's left end (A-2 3.5)
 	end
+	-- REL-UI-SMALL-1 (the manager, 2026-12-01: "fix the three small things"; the phone card ran to the bottom edge and its last line sat below the
+	-- fold): the screen is sized against Hud.modalRoom() (the height under the safe insets). When the natural card is taller, it goes compact: a
+	-- shorter headline band, tighter gaps, the button at the touch minimum; if that still does not fit, ONLY the three columns scroll (inside the
+	-- card) while the headline, the power bar and the bottom line / REBIRTH button stay pinned and visible. Roomy screens are laid out as before.
+	local ready = not x.maxed and x.power >= x.need
+	local gap = 8
+	local heads = { N.ui.rebirth.resets, N.ui.rebirth.keep, N.ui.rebirth.get }
+	local icons = { "swap", "locked", "upgrade" }
+	local bodies = { t.resets, t.keep, t.get }
+	local iconX = R.WELL_ICON + 6
+	local headH = math.max(R.WELL_ICON, Kit.measure(heads[2], TY.button, 100000).Y)
+	local function measureCols(totalW: number): (number, number)
+		local cw = (totalW - 2 * gap) / 3
+		local tH = 0
+		for i = 1, 3 do
+			tH = math.max(tH, Kit.measure(bodies[i], TY.small, cw - 20, true).Y)
+		end
+		return tH, math.max(120, 4 + headH + 8 + tH + 10)
+	end
+	local textH, colH = measureCols(W)
+	local barH = math.max(R.BAR_H, Kit.textSize(TY.button) + 2)
+	local nh = math.max(R.NOTREADY_H, Kit.textSize(TY.small) + 14)
+	local bottomH = (if ready then math.max(R.BTN_H, th) else nh) + 4
+	local room = Hud.modalRoom()
+	local compact = R.HEAD_H + 8 + barH + 8 + colH + 10 + bottomH > room + 0.5
+	local gp = if compact then 6 else 8
+	local headBand = R.HEAD_H
+	local scrolls, view, colW = false, colH, W
+	if compact then
+		headBand = math.min(R.HEAD_H, math.max(44, Kit.textSize(FUN.TYPE.hero) + 10))
+		bottomH = (if ready then th else nh) + 4
+		local avail = room - (headBand + gp + barH + gp) - gp - bottomH
+		if avail < colH then
+			colW = W - 12 -- room for the scroll bar beside the wells
+			textH, colH = measureCols(colW)
+			scrolls = colH > avail + 0.5
+			view = if scrolls then math.max(60, avail) else colH
+		end
+	end
+	modal.params.rebirthCompact = compact
 	-- the headline: the YOU GET facts as numbers, in the biggest type of the screen (the words stay in the YOU GET well)
-	local head = Kit.Plate(body, { name = "Headline", fill = C.plateBlue, size = UDim2.new(1, 0, 0, R.HEAD_H) })
+	local head = Kit.Plate(body, { name = "Headline", fill = C.plateBlue, size = UDim2.new(1, 0, 0, headBand) })
 	head.ZIndex = 3
 	local function headText(name, text, size, xScale, anchorX, wScale)
 		local l = Kit.Text(head, { name = name, text = text, size = size, align = if anchorX == 0 then Enum.TextXAlignment.Left elseif anchorX == 1 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center, position = UDim2.new(xScale, if anchorX == 0 then 14 elseif anchorX == 1 then -14 else 0, 0, 0), anchor = Vector2.new(anchorX, 0), sizeU = UDim2.new(wScale, -16, 1, 0) })
@@ -171,10 +218,9 @@ local function build(body: Frame)
 		headText("Spot", ScreenFun.word("rebirthSpot"), TY.button, 0.5, 0.5, 0.26)
 	end
 	headText("Cash", ScreenFun.word("rebirthCash", { n = x.incomeMult }), FUN.TYPE.hero, 1, 1, 0.38)
-	local y = R.HEAD_H + 8
+	local y = headBand + gp
 	local frac = if x.maxed then 1 else math.clamp(x.power / x.need, 0, 1)
 	local barText = if x.maxed then N.ui.rebirth.barMax else Hud.fill(N.ui.rebirth.bar, { p = Counters.short(x.power), r = Counters.short(x.need) })
-	local barH = math.max(R.BAR_H, Kit.textSize(TY.button) + 2)
 	local progress = Kit.ProgressBar(body, { name = "PowerBar", size = UDim2.new(1, 0, 0, barH), position = UDim2.fromOffset(0, y), value = 0, text = barText, textSize = TY.button })
 	progress.frame.ZIndex = 3
 	progress.bar.ZIndex = 4
@@ -189,23 +235,35 @@ local function build(body: Frame)
 	else
 		progress.set(frac, barText, false)
 	end
-	y += barH + 8
+	y += barH + gp
 	-- M5 P4 (the 2026-11-28 playtest: "$0 bought cash (bought cash" ran out of its column): the three columns are clean text wells as
-	-- tall as the longest one's measured text, with no inner scroll; when the screen is too short for them the modal body scrolls.
-	local gap = 8
-	local colW = (W - 2 * gap) / 3
-	local heads = { N.ui.rebirth.resets, N.ui.rebirth.keep, N.ui.rebirth.get }
-	local icons = { "swap", "locked", "upgrade" }
-	local bodies = { t.resets, t.keep, t.get }
-	local iconX = R.WELL_ICON + 6
-	local headH = math.max(R.WELL_ICON, Kit.measure(heads[2], TY.button, 100000).Y)
-	local textH = 0
-	for i = 1, 3 do
-		textH = math.max(textH, Kit.measure(bodies[i], TY.small, colW - 20, true).Y)
+	-- tall as the longest one's measured text, with no inner scroll. REL-UI-SMALL-1: on a short screen they scroll as a group in ColumnScroll.
+	local colParent, colY = body, y
+	if scrolls then
+		local edge = math.max(4, Kit.edgePad()) -- room for the outlines and lips a scrolling frame clips
+		local sf = Instance.new("ScrollingFrame")
+		sf.Name = "ColumnScroll"
+		sf.BackgroundTransparency = 1
+		sf.BorderSizePixel = 0
+		sf.ScrollBarThickness = 8
+		sf.ScrollBarImageColor3 = C.ink
+		sf.ScrollingDirection = Enum.ScrollingDirection.Y
+		sf.ZIndex = 3
+		sf.Position = UDim2.fromOffset(-edge, y - edge)
+		sf.Size = UDim2.fromOffset(W + 2 * edge, view + 2 * edge)
+		sf.CanvasSize = UDim2.fromOffset(0, colH + 2 * edge + U.lipPx)
+		sf.Parent = body
+		local holder = Instance.new("Frame")
+		holder.Name = "Columns"
+		holder.BackgroundTransparency = 1
+		holder.Position = UDim2.fromOffset(edge, edge)
+		holder.Size = UDim2.fromOffset(colW, colH)
+		holder.ZIndex = 3
+		holder.Parent = sf
+		colParent, colY = holder, 0
 	end
-	local colH = math.max(120, 4 + headH + 8 + textH + 10)
 	for i = 1, 3 do
-		local col = Kit.Well(body, { name = "Column" .. i, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, y) })
+		local col = Kit.Well(colParent, { name = "Column" .. i, size = UDim2.new(1 / 3, -gap * 2 / 3, 0, colH), position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, colY) })
 		col.ZIndex = 3
 		local ic = Kit.Icon(col, icons[i], { name = "HeadIcon", size = R.WELL_ICON, position = UDim2.fromOffset(8, 4) })
 		ic.ZIndex = 4
@@ -225,12 +283,11 @@ local function build(body: Frame)
 		tx.TextYAlignment = Enum.TextYAlignment.Top
 		tx.ZIndex = 4
 	end
-	y += colH + 10
-	local ready = not x.maxed and x.power >= x.need
+	y += (if scrolls then view else colH) + (if compact then gp else 10)
 	local first = nil
 	if ready then
 		-- ready: REBIRTH, white, the arrows on it; it holds the modal's one pulse. Its press opens the "REBIRTH NOW?" panel as built
-		local bh = math.max(R.BTN_H, th)
+		local bh = if compact then th else math.max(R.BTN_H, th)
 		local btn = Kit.Button(body, { name = "Rebirth", text = N.ui.rebirth.button, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(R.BTN_W, bh), position = UDim2.new(0.5, -R.BTN_W / 2, 0, y) })
 		btn.root.ZIndex = 3
 		local ri = Kit.Icon(btn.face, "rebirth", { name = "RebirthIcon", size = 32, position = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5) })
@@ -245,7 +302,6 @@ local function build(body: Frame)
 	else
 		-- not ready: no grey slab; one line in a white well says what is missing (the guide's "locked by progress" as a line)
 		local line = if x.maxed then N.ui.rebirth.barMax else ScreenFun.word("rebirthNeed", { n = Counters.short(x.need) })
-		local nh = math.max(R.NOTREADY_H, Kit.textSize(TY.small) + 14)
 		local well = Kit.Well(body, { name = "NotReady", size = UDim2.fromOffset(R.NOTREADY_W, nh), position = UDim2.new(0.5, -R.NOTREADY_W / 2, 0, y) })
 		well.ZIndex = 3
 		local lk = Kit.Icon(well, "locked", { name = "LockedIcon", size = 28, position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })

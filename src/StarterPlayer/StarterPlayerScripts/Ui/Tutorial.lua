@@ -473,10 +473,27 @@ local function plateBounds()
 	local counters = Hud.root and require(script.Parent.Counters).instance()
 	if counters and counters.AbsoluteSize.X > 0 then
 		local r = guiRect(counters)
-		lo = math.max(lo, r.x1 + 8)
+		lo = math.max(lo, r.x1 + U.gap) -- REL-UI-SMALL-2: the kit's gap token between the counter row and the banner (was a bare 8)
 	end
 	if S.skipOn then
 		hi = math.min(hi, sz.X - ins.right - 8 - T.SKIP_W - 8)
+	end
+	-- REL-UI-SMALL-2: the right-hand tile columns (daily reward, rebirth, settings, sell) too, where they reach up into the banner's band
+	local hroot = Hud.root and Hud.root()
+	if hroot then
+		for _, nm in ipairs({ "TilesR", "TilesS" }) do
+			local col = hroot:FindFirstChild(nm)
+			if col then
+				for _, h in ipairs(col:GetChildren()) do
+					if h:IsA("GuiObject") and h.Visible and h.AbsoluteSize.X > 1 then
+						local r = guiRect(h)
+						if r.y0 < top + T.PLATE_H2 + 10 and r.y1 > top then
+							hi = math.min(hi, r.x0 - U.gap)
+						end
+					end
+				end
+			end
+		end
 	end
 	return lo, hi, top, sz
 end
@@ -489,6 +506,20 @@ local function layoutPlate()
 	local lo, hi, top, sz = plateBounds()
 	local w = math.clamp(hi - lo, T.PLATE_MIN_W, T.PLATE_W)
 	local roomy = w >= T.PLATE_W - 80
+	if roomy then
+		-- REL-UI-SMALL-2 (the manager, 2026-12-01: "fix the three small things"; the glove touched the cash counter on a tablet): the glove
+		-- hangs GLOVE_OVERLAP left of the plate, so the plate starts that much further right and the glove keeps the gap to the counters.
+		-- When the narrower plate is no longer roomy, the glove goes inside it instead (no overhang).
+		-- (the glove is tilted GLOVE_TILT degrees, which widens its box on each side by a few px)
+		local rad = math.rad(T.GLOVE_TILT)
+		local over = T.GLOVE_OVERLAP + math.ceil(T.GLOVE_PX * (math.cos(rad) + math.sin(rad) - 1) / 2) + 1 -- +1: whole-pixel rounding at a fractional UI scale
+		local w2 = math.clamp(hi - (lo + over), T.PLATE_MIN_W, T.PLATE_W)
+		if w2 >= T.PLATE_W - 80 then
+			lo, w = lo + over, w2
+		else
+			roomy = false
+		end
+	end
 	local textX = if roomy then T.GLOVE_PX - T.GLOVE_OVERLAP + 8 else T.GLOVE_PX + 10
 	if S.redTag.Visible then
 		textX += 38
