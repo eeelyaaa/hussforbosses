@@ -69,3 +69,9 @@ The manager after v4: "instead of going down the thing twice in the beginning. d
 | 15.47 - 22.94 | sixteen bosses, one per beat (`hq/boss16_v1.mp4`, `boss16_v3.mp4`; the photo helper's list went from ten to sixteen) |
 | 22.94 - 26.65 | the Titan Bit Shark: two beats of the fight, then the win and the capture |
 | 26.65 - 28.98 | end card, music fades |
+
+## Cut v6 (2026-12-01 09:02): `promo-v6-2560x1440-60fps.mp4`, 29.0 s, built by `src/build_v6.sh`
+The manager: "can we try adding a black outline to all the bosses ... maybe we can record the video with that", "I want the video to be in 1440 instead of 1080 if possible".
+The v5 cut with every clip recorded again (`clips/hq2/`, gitignored) with `BOSS_OUTLINE` on. Exported at 2560 x 1440, 60 fps. The monitor is 1080 pixels tall and
+Studio's viewport gives 744 lines, so the picture is 1322 x 744 scaled 1.94x: a 1440p file, not 1440p detail. The end card is still the 1080p one from v2.
+`captures/outline-off-vs-on.png`: the same boss without and with the outline.

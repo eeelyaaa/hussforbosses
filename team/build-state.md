@@ -327,3 +327,10 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - Photo helper and FightLook removed, 0 leftovers, Workspace attributes `HussForBosses` only, CheckSkin 13/0. **Saved to Roblox 23:07** (not published). Locks released.
 - ro-team repo (uncommitted): the map-mockup-before-building rule (manager, 2026-11-30) across /pitch, /build, /new-project, playbooks, templates, CLAUDE.md.
 - Next action: the manager publishes with the walkthrough; then the two-device check and analytics; M7 after release (`/build huss-for-bosses until M7`).
+
+## 2026-12-01 09:05, after the manager's phone playtest of the live game (orchestrator)
+- In the code and saved to Roblox (File > Save to Roblox at 09:00; the tab title lost its "@ date" mark, the Output line was not seen): black outline on bosses and pets (`Config.Perf.BOSS_OUTLINE`, hook `HFB_BossOutline`, budget 20), the Power fist on the world label, the fight header naming Power and HP, toasts clear of the header, no refusal toast while a fight starts. NOT published (the manager's).
+- Looked at on screen by the orchestrator: the outline on the photo helper's boss clones (thin black silhouette line, `assets-src/page/captures/outline-off-vs-on.png`), the header and label on one Tangle Squid fight. UNVERIFIED by eye: outline on carried / placed bosses and pets in normal play, phone size, the cost on a phone, toast position during a fight.
+- Live saves of the manager's two accounts deleted at their request (decisions.md, 2026-12-01).
+- Video v6 (1440p file, outlines). Photo helper removed, 0 leftovers, attributes `HussForBosses` only, CheckSkin 13/0, locks released.
+- Next action: the manager publishes this build if they like the outline (or sets BOSS_OUTLINE false first); then M7 (`/build huss-for-bosses until M7`).
