@@ -2,7 +2,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- M6 release art: the STUDIO-ONLY photo helper (the orchestrator's captures for the game page, team/verification/m6-photo-mode.md).
 -- Installs: Script HFB_PhotoModeServer (ServerScriptService), LocalScript HFB_PhotoModeClient and ModuleScript HFB_PhotoMode (StarterPlayerScripts),
 -- from studio/photo/. Both scripts delete themselves (and the module) on a live server; the server script purges FIRST, whatever the place marker says.
--- Driven by Workspace.HFB_Photo = base | punch | fight | icon | carry (test hook, Shared/TestHooks). Re-runnable. Take it out before publishing:
+-- Driven by Workspace.HFB_Photo = base | punch | fight | icon | carry | flythrough | bosses | bagpower (test hook, Shared/TestHooks), plus HFB_PhotoVariant, HFB_PhotoSeconds, HFB_PhotoBeat, HFB_PhotoHud. Re-runnable. Take it out before publishing:
 --   require(game.ServerStorage.DevSync:Clone()).run("RemovePhotoMode.lua")
 --   require(game.ServerStorage.DevSync:Clone()).run("BuildPhotoMode.lua")     (needs the DevSync sync first: TestHooks has the Photo rows)
 local HttpService = game:GetService("HttpService")
@@ -34,7 +34,7 @@ local sv = mk("Script", "HFB_PhotoModeServer", "Server.lua", SSS)
 for _, s in ipairs({ sv, cl, mod }) do local f, e = loadstring(s.Source) check(s.Name .. " compiles", f ~= nil, e) end
 -- the hook rows exist (read only through TestHooks.get)
 local TH = require(game.ReplicatedStorage.Shared.TestHooks)
-check("TestHooks lists Photo (config, string) and PhotoVariant (config, number)", TH.HOOKS.Photo ~= nil and TH.HOOKS.Photo.type == "string" and TH.HOOKS.PhotoVariant ~= nil and TH.HOOKS.PhotoVariant.type == "number", "run the DevSync sync first if this fails")
+check("TestHooks lists Photo (string), PhotoVariant, PhotoSeconds, PhotoBeat (number) and PhotoHud (boolean)", TH.HOOKS.Photo ~= nil and TH.HOOKS.Photo.type == "string" and TH.HOOKS.PhotoVariant ~= nil and TH.HOOKS.PhotoVariant.type == "number" and TH.HOOKS.PhotoSeconds ~= nil and TH.HOOKS.PhotoSeconds.type == "number" and TH.HOOKS.PhotoBeat ~= nil and TH.HOOKS.PhotoBeat.type == "number" and TH.HOOKS.PhotoHud ~= nil and TH.HOOKS.PhotoHud.type == "boolean", "run the DevSync sync first if this fails")
 
 -- a live server (no place marker, not Studio) runs the installed scripts: both purge and never read the marker
 local function liveRun(src, destroyedWant)
@@ -60,4 +60,4 @@ check("the installed client script on a live client deletes the module and itsel
 for _, s in ipairs({ sv, cl, mod }) do
 	check(s.Name .. " never reads the place marker", not s.Source:find("HussForBosses", 1, true))
 end
-print(("BuildPhotoMode: %s, %d failed. Set Workspace.HFB_SaveOff = true and HFB_Photo = base|punch|fight|icon|carry, then Play."):format(fails == 0 and "installed" or "INSTALLED WITH FAILS", fails))
+print(("BuildPhotoMode: %s, %d failed. Set Workspace.HFB_SaveOff = true and HFB_Photo = base|punch|fight|icon|carry|flythrough|bosses|bagpower, then Play."):format(fails == 0 and "installed" or "INSTALLED WITH FAILS", fails))

@@ -127,8 +127,88 @@ local function moves()
 	report({ done = "moves" })
 end
 
+-- REL-CARRY-7 (the manager's playtest, 2026-11-30: "if you drop something, then fight another one and pick it up, it doesn't go on top of
+-- your character"): "carry:<n>:<secs>:<walk 0|1>[:<dropX>,<dropY>,<dropZ>]" watches what this client DRAWS for <secs> s, every frame,
+-- independent of Controllers/Carry's own bookkeeping: every boss model in Workspace.HFB_ClientFx (a CreatureId, no RoamerId: not a roamer)
+-- whose pivot is over the head (flat <= 2.5 studs, pivot 1 below to 4 above the head's top) counts as ON THE HEAD; one within 4 studs
+-- (flat) of the drop point counts as ON THE GROUND. walk 1: the humanoid walks +X 1 s, -X 1 s (and so on) while it watches. Reports
+-- Profile.TestReport "probe" { carry = n, frames, one (frames with exactly one on the head), zero, many, maxFlat, dyMin, dyMax, visible
+-- (frames whose head model's Body draws), ground (max models at the drop), st/uid/carried/hop (Controllers/Carry.snapshot at the end) }.
+local function carryWatch(n, secs, walk, dropAt)
+	local Players = game:GetService("Players")
+	local lp = Players.LocalPlayer
+	local ps = lp:WaitForChild("PlayerScripts")
+	local CarryC = require(ps:WaitForChild("Controllers"):WaitForChild("Carry"))
+	local r = { carry = n, frames = 0, one = 0, zero = 0, many = 0, maxFlat = 0, dyMin = 99, dyMax = -99, visible = 0, ground = 0, walked = 0 }
+	local t0 = os.clock()
+	local dir = 1
+	local nextTurn = t0 + 1
+	local conn
+	local done = false
+	local startPos
+	conn = RunService.RenderStepped:Connect(function()
+		if done then return end
+		local ch = lp.Character
+		local head = ch and ch:FindFirstChild("Head")
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (head and hum and root) then return end
+		startPos = startPos or root.Position
+		if walk then
+			if os.clock() >= nextTurn then dir = -dir; nextTurn += 1 end
+			hum:Move(Vector3.new(dir, 0, 0), false)
+		end
+		local top = head.Position.Y + head.Size.Y / 2
+		local fx = workspace:FindFirstChild("HFB_ClientFx")
+		local onHead, ground = 0, 0
+		if fx then
+			for _, m in ipairs(fx:GetChildren()) do
+				if m:IsA("Model") and m:GetAttribute("CreatureId") ~= nil and m:GetAttribute("RoamerId") == nil then
+					local pv = m:GetPivot().Position
+					local flat = Vector2.new(pv.X - head.Position.X, pv.Z - head.Position.Z).Magnitude
+					local dy = pv.Y - top
+					if flat <= 2.5 and dy >= -1 and dy <= 4 then
+						onHead += 1
+						r.maxFlat = math.max(r.maxFlat, math.floor(flat * 100 + 0.5) / 100)
+						r.dyMin = math.min(r.dyMin, math.floor(dy * 100 + 0.5) / 100)
+						r.dyMax = math.max(r.dyMax, math.floor(dy * 100 + 0.5) / 100)
+						local body = m.PrimaryPart
+						if body and body.Transparency < 1 and body.LocalTransparencyModifier < 1 then r.visible += 1 end
+					elseif dropAt and Vector2.new(pv.X - dropAt.X, pv.Z - dropAt.Z).Magnitude <= 4 then
+						ground += 1
+					end
+				end
+			end
+		end
+		r.frames += 1
+		if onHead == 1 then r.one += 1 elseif onHead == 0 then r.zero += 1 else r.many += 1 end
+		r.ground = math.max(r.ground, ground)
+	end)
+	while os.clock() - t0 < secs do task.wait(0.05) end
+	done = true
+	conn:Disconnect()
+	local ch = lp.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if hum and walk then hum:Move(Vector3.zero, false) end
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if root and startPos then r.walked = math.floor(((root.Position - startPos) * Vector3.new(1, 0, 1)).Magnitude * 10 + 0.5) / 10 end
+	local s = CarryC.snapshot()
+	r.st, r.uid, r.carried, r.hop, r.dropped = s.st, s.uid, s.carried, s.hop, s.dropped
+	report(r)
+end
+
 local function onMode()
 	local m = workspace:GetAttribute("HFB_CheckProbe")
+	if type(m) == "string" and m:sub(1, 6) == "carry:" then
+		local n, secs, walk, rest = m:match("^carry:(%d+):([%d%.]+):(%d)(.*)$")
+		local dropAt = nil
+		if rest and rest ~= "" then
+			local x, y, z = rest:match("^:([%-%d%.]+),([%-%d%.]+),([%-%d%.]+)$")
+			if x then dropAt = Vector3.new(tonumber(x), tonumber(y), tonumber(z)) end
+		end
+		if n then task.spawn(carryWatch, tonumber(n), tonumber(secs), walk == "1", dropAt) end
+		return
+	end
 	if m == "fuzz" then task.spawn(fuzz)
 	elseif m == "rate" then task.spawn(rate)
 	elseif m == "moves" then task.spawn(moves)

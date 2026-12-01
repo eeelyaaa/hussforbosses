@@ -153,6 +153,10 @@ GATE_DATA = {
 		{ est = 35, fresh = true, id = "RelCarry/a", module = "RelCarry", arg = { phase = "a" } },
 		{ est = 40, fresh = true, id = "RelCarry/b", module = "RelCarry", arg = { phase = "b" } },
 		{ est = 35, fresh = true, id = "RelCarry/c", module = "RelCarry", arg = { phase = "c" } },
+		{ est = 45, fresh = true, id = "RelCarry/v1", module = "RelCarry", arg = { phase = "v1" } }, -- REL-CARRY-7: the client draws the carry
+		{ est = 45, fresh = true, id = "RelCarry/v2", module = "RelCarry", arg = { phase = "v2" } }, -- REL-CARRY-7: the client draws the carry
+		{ est = 45, fresh = true, id = "RelCarry/v3", module = "RelCarry", arg = { phase = "v3" } }, -- REL-CARRY-7: the client draws the carry
+		{ est = 45, fresh = true, id = "RelCarry/v4", module = "RelCarry", arg = { phase = "v4" } }, -- REL-CARRY-7: the client draws the carry
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

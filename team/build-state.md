@@ -293,3 +293,15 @@ The manager on the video (2026-11-30): keep the shark fight; the rest was "a lit
 shown fast, the bag punch from a better angle, the power effects on screen; they will send a screen recording of themselves playing: WAIT for it, then improve
 on it. Photo helper still installed in the place (remove before publishing). Place last saved 09:54 + whatever Studio autosaved; BaseExamples removed (unsaved).
 Not done: second playtest pass (a full fight, carry, place, DROP, zone strip, phone size), final cleanup and save, the publish walkthrough.
+
+## 2026-11-30 18:40, PAUSED by the manager ("pause everything for a bit i need to close everything")
+Stopped mid-work, both resumable (SendMessage to the same agent) or restartable from their briefs in this file's history:
+- scripter (sonnet), cinematic mode for the photo helper (`flythrough`, `bosses`, `bagpower`, `HFB_PhotoHud`): files under `studio/photo/` partly written,
+  NOT checked, was at "sync src (TestHooks) then install". The installed photo scripts in the place may be a half version: rerun `BuildPhotoMode.lua` when done.
+- scripter (opus), the head-carry visual bug (boss not on the head after drop + new win): reproducing; was writing a client probe mode in `checks/CheckProbe`.
+  NOT fixed yet. This bug is in the build.
+Studio: play stopped, Workspace attributes `HussForBosses` only, place NOT saved since 09:54 (plus any autosave). The `studio` lock may show held by
+`scripter-cine` until its lease runs out (the holder is stopped).
+Done and committed since the last block: playtest UI fixes 6dcf253 (ReleasePlaytest 1370/0), analytics 6f8df1a, promo video v1 and v2 (a131d44).
+Next: resume the two agents; then a Sonnet scripted full playthrough; the orchestrator's on-screen pass; record flythrough / bosses / bagpower and the shark
+fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode; save to Roblox; commit; the publish walkthrough.

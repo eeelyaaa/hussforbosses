@@ -11,12 +11,12 @@ local PhotoMode = {}
 PhotoMode.SAFE = { x0 = 0, x1 = 0.72, y0 = 0.12, y1 = 1 }
 
 -- the shots (plan: team/requirements/release-art.md section 2): base = S4, punch = S2, fight = S3, icon = S1, carry = S6
-PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry" }
-PhotoMode.FOV = { base = 70, punch = 50, fight = 60, icon = 50, carry = 60 }
+PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }
+PhotoMode.FOV = { base = 70, punch = 50, fight = 60, icon = 50, carry = 60, flythrough = 70, bosses = 42, bagpower = 50 }
 -- the icon is cropped square from the middle of the box: its fit box is that square
 PhotoMode.SQUARE = { icon = true }
 -- margin kept inside the fit box (fraction of the box)
-PhotoMode.MARGIN = { base = 0.04, punch = 0.05, fight = 0.05, icon = 0.08, carry = 0.05 }
+PhotoMode.MARGIN = { base = 0.04, punch = 0.05, fight = 0.05, icon = 0.08, carry = 0.05, bosses = 0.07, bagpower = 0.06 }
 
 -- Variants: az = degrees from BEHIND the subject's forward direction f, turning toward the subject's right (90 = its right side, 180 = in front of it),
 -- el = degrees above the aim point. sign = nil: the client picks the side that faces the yard (base, punch, carry), or the fixed sign here.
@@ -28,6 +28,11 @@ PhotoMode.VARIANTS = {
 	fight = { { az = -25, el = 6 }, { az = -90, el = 8 }, { az = -60, el = 2 } },
 	icon = { { az = 130, el = -2 }, { az = 100, el = 0 }, { az = 155, el = -4 } },
 	carry = { { az = 125, el = 4 }, { az = -125, el = 3 }, { az = 100, el = -1 } },
+	-- bagpower: f = avatar toward the bag. V1 front three-quarter, low, close; V2 side profile with the camera a little toward the bag's side so the swing comes at it;
+	-- V3 over the shoulder (the counter is the HUD's, top left, so the frame keeps the bag and the avatar's back)
+	bagpower = { { az = 128, el = 3, yard = true }, { az = 98, el = 1, yard = true }, { az = 22, el = 9, yard = true } },
+	-- bosses: f = the creature's facing (toward the hub, -Z). Low three-quarter from the front; V2 adds the rise and the push-in (the client); V3 the other side
+	bosses = { { az = 150, el = 1 }, { az = 150, el = 4, rise = true }, { az = -150, el = 2 } },
 }
 
 -- the live state the client keeps (read by the probe)
@@ -149,5 +154,167 @@ function PhotoMode.solve(shot: string, variant: number, nudge: number, ctx: any,
 	local eye = aim + dir * dist
 	return { cf = PhotoMode.camCF(eye, aim, fov, vw, vh, square), fov = fov, eye = eye, aim = aim, dist = dist, fitted = fitted }
 end
+
+-- ================================================================ cinematic shots (the manager, 2026-11-30: camera cutscenes across the world, the bosses fast, the bag with the power effects)
+-- The map (measured in Studio 2026-11-30): hub walls X 0..412, Z 16..235 (wall tops about Y 40), lane axis X 206, zone n's gate at Z 236 + 200 (n-1)
+-- (Config.Zones.gateZ), walls Y 32, the gate lintels hang about Y 11..17 over the lane (a camera under Y 9 or over Y 20 clears them), the hub gantry beam
+-- Y 11..20 at Z 169, the Big Bag stands behind zone 6's end wall (Z 1433) at about (206, 46..118, 1476).
+PhotoMode.GATE = function(n: number): number return 236 + 200 * (n - 1) end
+PhotoMode.LANE_X = 206
+PhotoMode.FLOOR_Y = 0.4
+
+-- centripetal Catmull-Rom through p1 -> p2 (p0 and p3 are the neighbours), t in 0..1
+local function crSeg(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: number): Vector3
+	local function k(a: Vector3, b: Vector3): number return math.max((b - a).Magnitude, 1e-3) ^ 0.5 end
+	local t0 = 0
+	local t1 = t0 + k(p0, p1)
+	local t2 = t1 + k(p1, p2)
+	local t3 = t2 + k(p2, p3)
+	local u = t1 + (t2 - t1) * t
+	local a1 = p0 * ((t1 - u) / (t1 - t0)) + p1 * ((u - t0) / (t1 - t0))
+	local a2 = p1 * ((t2 - u) / (t2 - t1)) + p2 * ((u - t1) / (t2 - t1))
+	local a3 = p2 * ((t3 - u) / (t3 - t2)) + p3 * ((u - t2) / (t3 - t2))
+	local b1 = a1 * ((t2 - u) / (t2 - t0)) + a2 * ((u - t0) / (t2 - t0))
+	local b2 = a2 * ((t3 - u) / (t3 - t1)) + a3 * ((u - t1) / (t3 - t1))
+	return b1 * ((t2 - u) / (t2 - t1)) + b2 * ((u - t1) / (t2 - t1))
+end
+
+local function splineAt(pts: { Vector3 }, tau: number): Vector3
+	local n = #pts
+	local seg = math.clamp(math.floor(tau), 1, n - 1)
+	local t = tau - seg
+	local p0 = pts[seg - 1] or (pts[seg] * 2 - pts[seg + 1])
+	local p3 = pts[seg + 2] or (pts[seg + 1] * 2 - pts[seg])
+	return crSeg(p0, pts[seg], pts[seg + 1], p3, t)
+end
+
+-- speed profile: a plateau with smoothstep ramps at both ends (the ramp is 12% of the time, 0.5 to 1.6 s)
+local function ramp(T: number): number return math.clamp(T * 0.12, 0.5, 1.6) end
+local function vel(t: number, T: number): number
+	local ta = ramp(T)
+	local x = math.clamp(math.min(t / ta, (T - t) / ta, 1), 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- Path = { P (eye points), L (look points), T, length, at(t) -> eye, look, progress }.
+-- Arc-length on the eye spline; the look spline is read at the same parameter, so the two tracks stay together; no roll (the up vector is Y).
+function PhotoMode.makePath(P: { Vector3 }, L: { Vector3 }, T: number): any
+	local STEPS = 40
+	local tauT, lenT = { 1 }, { 0 }
+	local prev = splineAt(P, 1)
+	local total = 0
+	for seg = 1, #P - 1 do
+		for i = 1, STEPS do
+			local tau = seg + i / STEPS
+			local q = splineAt(P, tau)
+			total += (q - prev).Magnitude
+			prev = q
+			table.insert(tauT, tau)
+			table.insert(lenT, total)
+		end
+	end
+	-- time -> distance fraction (numeric integral of the profile)
+	local N = 400
+	local cum = { 0 }
+	for i = 1, N do
+		cum[i + 1] = cum[i] + vel((i - 0.5) / N * T, T)
+	end
+	local sum = cum[N + 1]
+	local function frac(t: number): number
+		local x = math.clamp(t / T, 0, 1) * N
+		local i = math.min(math.floor(x), N - 1)
+		return (cum[i + 1] + (cum[i + 2] - cum[i + 1]) * (x - i)) / sum
+	end
+	local function tauAt(d: number): number
+		local lo, hi = 1, #lenT
+		while hi - lo > 1 do
+			local mid = (lo + hi) // 2
+			if lenT[mid] <= d then lo = mid else hi = mid end
+		end
+		local span = lenT[hi] - lenT[lo]
+		return tauT[lo] + (tauT[hi] - tauT[lo]) * (if span > 1e-6 then (d - lenT[lo]) / span else 0)
+	end
+	local path = { P = P, L = L, T = T, length = total }
+	function path.at(t: number): (Vector3, Vector3, number)
+		local f = frac(t)
+		local tau = tauAt(f * total)
+		return splineAt(P, tau), splineAt(L, tau), f
+	end
+	return path
+end
+
+-- The control points of the three flythrough variants. Returns P, L (Vector3 lists). Heights are chosen against the measured geometry (see above).
+function PhotoMode.flyPoints(variant: number): ({ Vector3 }, { Vector3 })
+	local X = PhotoMode.LANE_X
+	local P, L = {}, {}
+	local function add(px: number, py: number, pz: number, lx: number, ly: number, lz: number)
+		table.insert(P, Vector3.new(px, py, pz))
+		table.insert(L, Vector3.new(lx, ly, lz))
+	end
+	local G = PhotoMode.GATE
+	if variant == 3 then
+		-- a slow orbit of the hub: an ellipse inside the walls, above the plots, looking at the middle of the hub
+		for k = 0, 12 do
+			local th = math.rad(-90 + 30 * k)
+			add(X + 150 * math.cos(th), 31 + 3 * math.sin(th), 126 + 74 * math.sin(th), X, 7, 126)
+		end
+		return P, L
+	end
+	if variant == 2 then
+		-- the high establishing sweep: over the back wall, then high down the lane to the Big Bag
+		add(X, 104, -125, X, 10, 190)
+		add(X, 76, 12, X, 8, 200)
+		add(X - 14, 58, 120, X, 6, 270)
+		add(X, 54, 215, X, 6, 340)
+		for n = 1, 6 do
+			add(X + (if n % 2 == 0 then 10 else -10), 50, G(n) + 60, X, 6, G(n) + 210)
+			add(X, 52, G(n) + 160, X, 6, G(n) + 310)
+		end
+		P[#P] = Vector3.new(X, 56, 1385)
+		L[#L] = Vector3.new(X, 66, 1476)
+		return P, L
+	end
+	-- variant 1: high behind the hub looking down the lane, a low sweep over the hub, then the lane at run height through all six gates
+	add(X, 84, -100, X, 10, 175)
+	add(X, 62, -6, X, 8, 170)
+	add(X - 22, 30, 56, X - 62, 6, 150)
+	add(X - 28, 15, 112, X - 74, 8, 166)
+	add(X, 9, 160, X, 9, 250)
+	add(X, 8, 205, X, 9, 330)
+	for n = 1, 6 do
+		local g = G(n)
+		local sx = if n % 2 == 0 then 9 else -9
+		add(X, 8, g + 2, X, 9, g + 120)
+		add(X + sx, 12.5, g + 100, X, 9.5, g + 215)
+	end
+	-- the last zone ends on the Big Bag: lift over the end of the lane, look up at it
+	P[#P - 1] = Vector3.new(X, 8, G(6) + 2)
+	P[#P] = Vector3.new(X + 9, 14, G(6) + 100)
+	L[#L - 1] = Vector3.new(X, 22, 1440)
+	L[#L] = Vector3.new(X, 50, 1476)
+	add(X, 24, 1395, X, 70, 1476)
+	add(X, 30, 1412, X, 76, 1476)
+	return P, L
+end
+
+function PhotoMode.flyPath(variant: number, seconds: number): any
+	local P, L = PhotoMode.flyPoints(variant)
+	return PhotoMode.makePath(P, L, seconds)
+end
+
+-- the ten of the bosses shot: one or two a zone, zone by zone down the lane (so the streaming follows), small charming ones and the Titan-scale ones.
+-- u = studs inside the zone from its gate, dx = from the lane axis
+PhotoMode.BOSSES = {
+	{ id = "z1_t1", zone = 1, u = 95, dx = 0 }, -- Chomp Frog (small)
+	{ id = "z1_t5", zone = 1, u = 150, dx = 4 }, -- Timber Bear
+	{ id = "z2_t2", zone = 2, u = 95, dx = -3 }, -- Snap Scorpion
+	{ id = "z2_t6", zone = 2, u = 150, dx = 0 }, -- Sun Sphinx (Titan scale)
+	{ id = "z3_t2", zone = 3, u = 95, dx = 3 }, -- Plunder Parrot (small)
+	{ id = "z3_t6", zone = 3, u = 150, dx = 0 }, -- Tidal Kraken (Titan scale)
+	{ id = "z4_t1", zone = 4, u = 95, dx = 0 }, -- Waddle Penguin (small)
+	{ id = "z4_t6", zone = 4, u = 150, dx = 0 }, -- Aurora Owl (Titan scale)
+	{ id = "z5_t6", zone = 5, u = 120, dx = 0 }, -- Magma Hydra (Titan scale)
+	{ id = "z6_t6", zone = 6, u = 120, dx = 0 }, -- Star Golem (Titan scale)
+}
 
 return PhotoMode

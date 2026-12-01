@@ -272,8 +272,256 @@ local function phaseC()
 	L.finish(ctx)
 end
 
+-- ---------------------------------------------------------------------------------------------------------------------- the CLIENT side
+-- REL-CARRY-7 (the manager's playtest, 2026-11-30: "if you drop something, then fight another one and pick it up, it doesn't go on top of
+-- your character"). Rows R1-R7 / D1-D9 above read the SERVER's carry; these read what the real client DRAWS (CheckProbe "carry:" mode,
+-- StarterPlayerScripts.HFB_CheckProbe): after each win the boss model exists ONCE over the head, within tolerance, every frame of 2 s while
+-- walking; after a drop, a place, a sell nothing is on the head. Wins are on ROLLING roamers (captured: they leave for everyone at the win)
+-- and on the zone 1 anchor (not captured), as in play.
+--   phase "v1": cases a (win, DROP, win) and e (win, DROP, win, DROP, win)
+--   phase "v2": cases b (hazard drop, win inside the grab window), c (after the window), d (hazard drop, GRAB it back)
+--   phase "v3": cases f (the same creature id twice: the anchor), g (drop, leave + rejoin, win)
+--   phase "v4": cases h (a crate boss after a drop), i (a placed boss picked up after a drop; then place and sell: gone from the head)
+local probeN = 0
+local function probe(secs, walk, dropAt)
+	probeN += 1
+	local n = probeN
+	local tag = ("carry:%d:%s:%d"):format(n, tostring(secs), walk and 1 or 0)
+	if dropAt then tag ..= (":%.2f,%.2f,%.2f"):format(dropAt.X, dropAt.Y, dropAt.Z) end
+	L.hook(ctx, "CheckProbe", tag)
+	local got = L.waitFor(function()
+		for i = #ctx.reports, 1, -1 do local r = ctx.reports[i]; if r.name == "probe" and type(r.data) == "table" and r.data.carry == n then return r.data end end
+	end, secs + 4)
+	workspace:SetAttribute("HFB_CheckProbe", nil)
+	return got or { frames = 0, one = 0, zero = 0, many = 0, maxFlat = -1, dyMin = -1, dyMax = -1, visible = 0, ground = 0, none = true }
+end
+local function pf(r)
+	return ("frames %d one %d zero %d many %d flat<=%s dy %s..%s visible %d ground %d walked %s | client st %s carried %s hop %s"):format(
+		r.frames or 0, r.one or 0, r.zero or 0, r.many or 0, L.s(r.maxFlat), L.s(r.dyMin), L.s(r.dyMax), r.visible or 0, r.ground or 0, L.s(r.walked), tostring(r.st), tostring(r.carried), tostring(r.hop))
+end
+-- exactly one boss over the head on every frame, drawn, followed while walking (flat <= 1.6, pivot 0..3 above the head's top)
+local function onHeadOk(r)
+	return (r.frames or 0) >= 20 and r.one == r.frames and r.visible == r.frames and r.maxFlat <= 1.6 and r.dyMin >= -0.2 and r.dyMax <= 3 and r.carried == true
+end
+local function nothingOnHead(r)
+	return (r.frames or 0) >= 10 and r.zero == r.frames and r.carried == false
+end
+local function headRow(label, r)
+	L.check(ctx, label .. ": the boss model is drawn ONCE over the head every frame for 2 s while walking (client)", onHeadOk(r), pf(r))
+end
+
+-- a live zone 1 roamer that takes a fight now: kind "roam" (a rolling one) or "anchor"
+local function pickRoamer(kind, notCreature)
+	for _, id in ipairs(L.Roam.list()) do
+		local info = L.Roam.get(id)
+		if info and info.zone == 1 and info.kind == kind and not info.captured and not info.held and info.variant == nil
+			and not L.Roam.isBeaten(p, id) and (notCreature == nil or info.creatureId ~= notCreature) then
+			return id, info.creatureId
+		end
+	end
+	return nil
+end
+-- start and win a fight on a roamer through the Fight.Start handler's body; the real client releases (AutoRelease perfect)
+local function winOn(id)
+	local f, why = nil, nil
+	local t0 = os.clock()
+	while not f and os.clock() - t0 < 6 do
+		if not L.Roam.get(id) then return nil, "gone" end
+		L.tp(ctx, L.nearBoss(ctx, id))
+		task.wait(0.15)
+		why = Fight.canStart(p, id)
+		if why == nil then
+			f = Fight.begin(p, id)
+		elseif why ~= "ring" then
+			break
+		end
+		if not f then task.wait(0.3) end
+	end
+	if not f then return nil, why end
+	L.hook(ctx, "AutoRelease", "perfect")
+	local c = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 12)
+	workspace:SetAttribute("HFB_AutoRelease", nil)
+	return c, why
+end
+local function winKind(kind, notCreature)
+	local id, cid = pickRoamer(kind, notCreature)
+	if not id then
+		task.wait(1.5) -- PadFastBack / the next roll
+		id, cid = pickRoamer(kind, notCreature)
+	end
+	if not id then return nil, "no " .. kind .. " roamer" end
+	local c, why = winOn(id)
+	return c, (why or "") .. " " .. id .. " " .. tostring(cid)
+end
+-- the DROP button's server body (Base.tryDrop with sure = true), the player first sent away from any roamer
+local function dropButton()
+	return Base.tryDrop(p, true)
+end
+local function hazardDrop()
+	local ok, at = dropHere()
+	return ok, at
+end
+
+local function phaseV1()
+	fresh()
+	-- case a: win, DROP (confirm), win another
+	local c1, w1 = winKind("roam")
+	L.check(ctx, "Va setup: a rolling roamer beaten, its boss on the head (server)", c1 ~= nil, w1)
+	task.wait(1.0)
+	headRow("Va-0 the FIRST win", probe(2, true))
+	local d = dropButton()
+	task.wait(0.3)
+	L.check(ctx, "Va-1 DROP: refused nothing, the server carry ends", d == nil and Carry.get(p) == nil, tostring(d))
+	local r0 = probe(1, false)
+	L.check(ctx, "Va-1 after DROP nothing is on the head (client)", nothingOnHead(r0), pf(r0))
+	local c2, w2 = winKind("roam", c1 and c1.creatureId)
+	L.check(ctx, "Va-2 setup: a second rolling roamer beaten after the drop (server carrying, a new uid)", c2 ~= nil and (c1 == nil or c2.uid ~= c1.uid), w2)
+	task.wait(1.0)
+	headRow("Va-2 the win AFTER a DROP", probe(2, true))
+	-- case e: DROP, win, DROP, win
+	dropButton()
+	task.wait(0.3)
+	local c3, w3 = winKind("anchor")
+	L.check(ctx, "Ve setup: the zone 1 anchor beaten after the second drop", c3 ~= nil, w3)
+	task.wait(1.0)
+	headRow("Ve-1 the win after DROP x2", probe(2, true))
+	dropButton()
+	task.wait(0.3)
+	local c4, w4 = winKind("roam")
+	L.check(ctx, "Ve setup: a rolling roamer beaten after the third drop", c4 ~= nil, w4)
+	task.wait(1.0)
+	headRow("Ve-2 the win after DROP x3", probe(2, true))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
+local function phaseV2()
+	fresh()
+	-- case b: win, hazard drop, win another INSIDE the grab window
+	local c1, w1 = winKind("roam")
+	L.check(ctx, "Vb setup: a rolling roamer beaten (server carrying)", c1 ~= nil, w1)
+	task.wait(1.0)
+	local ok, at = hazardDrop()
+	task.wait(0.4)
+	local rd = probe(1, false, at)
+	L.check(ctx, "Vb-1 hazard drop: nothing on the head, the boss lies at the drop point (client)", ok and nothingOnHead(rd) and rd.ground == 1 and rd.dropped == true, pf(rd))
+	local c2, w2 = winKind("anchor")
+	L.check(ctx, "Vb-2 setup: the anchor beaten inside the grab window (server carrying, new uid)", c2 ~= nil and c2.uid ~= (c1 and c1.uid), w2)
+	task.wait(1.0)
+	local rb = probe(2, true, at)
+	headRow("Vb-2 the win inside the grab window", rb)
+	L.check(ctx, "Vb-2 the dropped boss is gone from the ground (client)", rb.ground == 0 and rb.dropped == false, pf(rb))
+	-- case c: the same after the grab window ends
+	local ok2, at2 = hazardDrop()
+	L.check(ctx, "Vc setup: dropped by a hazard", ok2 == true)
+	L.waitFor(function() return Carry.get(p) == nil end, Config.Carry.GRAB_S + 2)
+	task.wait(0.3)
+	local rc0 = probe(1, false, at2)
+	L.check(ctx, "Vc-1 the grab window ran out: nothing on the head or the ground (client)", nothingOnHead(rc0) and rc0.ground == 0 and rc0.dropped == false, pf(rc0))
+	local c3, w3 = winKind("roam")
+	L.check(ctx, "Vc-2 setup: a rolling roamer beaten after the window", c3 ~= nil, w3)
+	task.wait(1.0)
+	headRow("Vc-2 the win after the grab window", probe(2, true))
+	-- case d: hazard drop, GRAB it back (the prompt's Carry.Grab handler body)
+	local cd = Carry.get(p)
+	local ok3, at3 = hazardDrop()
+	L.tp(ctx, at3 + Vector3.new(0, L.rootY(ctx), 0) + Vector3.new(5, 0, 0))
+	task.wait(0.3)
+	local g = Carry.tryGrab(p, cd and cd.uid)
+	L.check(ctx, "Vd setup: dropped, then grabbed back (server carrying the same uid)", ok3 and g == nil and Carry.isCarrying(p) and Carry.get(p).uid == (cd and cd.uid), tostring(g))
+	task.wait(0.5)
+	local rg = probe(2, true, at3)
+	headRow("Vd the grabbed boss", rg)
+	L.check(ctx, "Vd the boss is no longer on the ground (client)", rg.ground == 0 and rg.dropped == false, pf(rg))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
+local function phaseV3()
+	fresh()
+	-- case f: the same creature id twice (the zone 1 anchor is always z1_t1; its model is the pooled one the first hop hid)
+	local c1, w1 = winKind("anchor")
+	L.check(ctx, "Vf setup: the anchor (z1_t1) beaten", c1 ~= nil, w1)
+	task.wait(1.0)
+	headRow("Vf-1 the first z1_t1", probe(2, true))
+	dropButton()
+	task.wait(1.3) -- PadFastBack 1: the anchor is back for this player
+	local c2, w2 = winKind("anchor")
+	L.check(ctx, "Vf-2 setup: the anchor beaten again after the drop (same creature id, a new uid)", c2 ~= nil and c2.creatureId == (c1 and c1.creatureId) and c2.uid ~= (c1 and c1.uid), w2)
+	task.wait(1.0)
+	headRow("Vf-2 the same creature after a drop", probe(2, true))
+	-- case g: drop, leave + rejoin, win
+	dropButton()
+	L.hook(ctx, "Leave", true)
+	L.waitFor(function() return Session.get(p) == nil end, 6)
+	L.hook(ctx, "Rejoin", true)
+	L.waitFor(function() return Session.state(p) == "live" end, 8)
+	task.wait(0.5)
+	L.hook(ctx, "SetPower", 100000)
+	L.waitFor(function() return prof() and prof().power == 100000 end, 2)
+	local rr = probe(1, false)
+	L.check(ctx, "Vg-1 after the rejoin nothing is on the head (client)", nothingOnHead(rr), pf(rr))
+	local c3, w3 = winKind("roam")
+	L.check(ctx, "Vg-2 setup: a rolling roamer beaten after drop + rejoin", c3 ~= nil, w3)
+	task.wait(1.0)
+	headRow("Vg-2 the win after a drop and a rejoin", probe(2, true))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
+local function phaseV4()
+	fresh()
+	local plot = Session.plot(p)
+	-- case h: win, DROP, then take a boss from the crate
+	local c1, w1 = winKind("roam")
+	L.check(ctx, "Vh setup: a rolling roamer beaten", c1 ~= nil, w1)
+	task.wait(1.0)
+	dropButton()
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_1")))
+	task.wait(0.2)
+	ctx.expect = "hook"
+	L.hook(ctx, "GrantBoss", "z1_t2,to=crate")
+	local item = L.waitFor(function() local cr = prof().crate; return cr[#cr] end, 3)
+	ctx.expect = nil
+	local tr = item and Base.tryTakeCrate(p, item.uid)
+	L.check(ctx, "Vh setup: a crate boss on the head after the drop (server, origin crate)", tr == nil and Carry.isCarrying(p) and Carry.get(p).origin == "crate", tostring(tr))
+	task.wait(0.5)
+	headRow("Vh the crate boss after a drop", probe(2, true))
+	-- place it: gone from the head
+	local i = Base.freeSpot(p, prof())
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_" .. i)))
+	task.wait(0.3)
+	local pr = Base.tryPlace(p, i)
+	task.wait(0.3)
+	local rp = probe(1, false)
+	L.check(ctx, "Vh placed: nothing on the head (client)", pr == nil and nothingOnHead(rp), tostring(pr) .. " " .. pf(rp))
+	-- case i: win, DROP, pick up the placed boss
+	task.wait(0.5)
+	local c2, w2 = winKind("anchor")
+	L.check(ctx, "Vi setup: the anchor beaten", c2 ~= nil, w2)
+	task.wait(1.0)
+	dropButton()
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_" .. i)))
+	task.wait(0.3)
+	local pu = Base.tryPickUp(p, i)
+	L.check(ctx, "Vi setup: the placed boss picked up after the drop (server, origin spot)", pu == nil and Carry.isCarrying(p) and Carry.get(p).origin == "spot", tostring(pu))
+	task.wait(0.5)
+	headRow("Vi the picked-up boss after a drop", probe(2, true))
+	-- sell it: gone from the head
+	L.tp(ctx, L.onPart(ctx, plot:FindFirstChild("Spot_" .. i)))
+	task.wait(0.3)
+	local sr = Base.trySell(p)
+	task.wait(0.3)
+	local rs = probe(1, false)
+	L.check(ctx, "Vi sold: nothing on the head (client)", sr == nil and nothingOnHead(rs), tostring(sr) .. " " .. pf(rs))
+	if Carry.get(p) then Carry.lose(p, "check") end
+	L.finish(ctx)
+end
+
 local ok, err = pcall(function()
-	if ARGS.phase == "a" then phaseA() elseif ARGS.phase == "b" then phaseB() elseif ARGS.phase == "c" then phaseC() else error("RelCarry: phase a, b or c") end
+	if ARGS.phase == "a" then phaseA() elseif ARGS.phase == "b" then phaseB() elseif ARGS.phase == "c" then phaseC()
+	elseif ARGS.phase == "v1" then phaseV1() elseif ARGS.phase == "v2" then phaseV2() elseif ARGS.phase == "v3" then phaseV3() elseif ARGS.phase == "v4" then phaseV4()
+	else error("RelCarry: phase a, b, c, v1, v2, v3 or v4") end
 end)
 if not ok then
 	L.check(ctx, "the check ran without a script error", false, tostring(err))

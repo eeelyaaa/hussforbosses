@@ -121,8 +121,11 @@ local HOOKS: { [string]: Hook } = {
 	-- M6-SAVE-FIX (team/verification/m6-save-fix.md; Data/Store)
 	SlowSave = { kind = "config", type = "number", doc = "seconds (0..20): every DataStore write (UpdateAsync, the stand-in memory store too; loads are writes) waits this long before its first try, so a check can hold a leave's final write while a joiner arrives (audit A1). Use only on the stand-in store with AgentGuard armed; the test clears it" },
 	-- M6 release art (studio/photo/, team/verification/m6-photo-mode.md): the Studio-only photo helper
-	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry: the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
+	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry | flythrough | bosses | bagpower: the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
 	PhotoVariant = { kind = "config", type = "number", doc = "1 | 2 | 3: the photo helper's camera variant at the start of a shot (keys 1 / 2 / 3 switch it in play)" },
+	PhotoSeconds = { kind = "config", type = "number", doc = "4..40: the flythrough shot's length in seconds (default 12; 8, 12 and 16 are tuned)" },
+	PhotoBeat = { kind = "config", type = "number", doc = "0.3..3: seconds each creature is on screen in the bosses shot (default 0.93, two beats of the music at 129.2 bpm)" },
+	PhotoHud = { kind = "config", type = "boolean", doc = "true: the photo helper keeps the power and cash counters, the Huss button with its hold bar and the fight overlay on screen in any shot (the tiles, tutorial, toasts, screens and CoreGui stay off)" },
 }
 
 local TestHooks = {}

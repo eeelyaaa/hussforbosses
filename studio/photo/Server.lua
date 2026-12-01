@@ -1,7 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- Script HFB_PhotoModeServer (ServerScriptService), built by studio/BuildPhotoMode.lua. STUDIO ONLY: on a live server it deletes the photo scripts
 -- and itself FIRST (the installer drops line 1, so nothing above the purge reads the workspace; the M6-SEC L1 rule of review/Guard.lua).
--- Driven by ONE Workspace attribute set in edit mode before Play (or in play, from the server command bar): HFB_Photo = base | punch | fight | icon | carry.
+-- Driven by ONE Workspace attribute set in edit mode before Play (or in play, from the server command bar): HFB_Photo = base | punch | fight | icon | carry | flythrough | bosses | bagpower.
 -- It sets the shot's state through the game's own test hooks, one state hook at a time, and prints "Photo: ..." lines. See team/verification/m6-photo-mode.md.
 local RunService = game:GetService("RunService")
 local function purge()
@@ -58,6 +58,7 @@ local PUNCH_BOSSES = { "z1_t1", "z2_t2", "z3_t3", "z4_t4" }
 local POWER_MULT = 0.12 -- the player's Power against the fought Titan; the fight lasts as many beats as it takes (2 x the Titan fell in 3.5 s, 0.6 x in 2 to 4 s)
 local ICON_POWER_MULT = 0.12 -- the player's Power against Chomp Frog: a few beats, not one
 local ICON_ROAMERS = { "z1_roam1", "z1_roam2", "z1_roam3" }
+local BAG_START_POWER = 20 -- bagpower: the counter starts low and climbs with every burst
 
 local mine: { [string]: boolean } = {} -- config / client hooks this script set (cleared when the shot ends)
 local token = 0
@@ -203,6 +204,29 @@ end
 
 local setup: (string, number, boolean?) -> ()
 
+-- key 0 on the client (Profile.TestReport "photo_restart"): start the shot over. Fight and icon set the fight up again, bagpower puts the counter back low;
+-- the flythrough and the bosses restart on the client alone.
+local function watchRestart(p: Player, shot: string, my: number)
+	task.spawn(function()
+		local seen = TestHooks.reports.photo_restart and TestHooks.reports.photo_restart.json
+		while token == my do
+			task.wait(0.25)
+			local r = TestHooks.reports.photo_restart
+			if r and r.json ~= seen then
+				seen = r.json
+				if token ~= my then return end
+				if shot == "fight" or shot == "icon" then
+					say("restart: setting " .. shot .. " up again")
+					task.spawn(setup, shot, my, true)
+				elseif shot == "bagpower" then
+					say("restart: power back to " .. BAG_START_POWER)
+					state("SetPower", BAG_START_POWER)
+				end
+			end
+		end
+	end)
+end
+
 -- a fight shot keeps itself going: when the fight ends (a win leaves the boss on the player's head and blocks the next fight) it sets the shot up again
 local function watchFight(p: Player, shot: string, my: number)
 	task.spawn(function()
@@ -315,9 +339,31 @@ function setup(shot: string, my: number, again: boolean?)
 		if hit then pos = Vector3.new(pos.X, hit.Position.Y + rh, pos.Z) end
 		place(p, char, pos, pos - Vector3.zAxis * 10, true)
 		p:SetAttribute("HFB_PhotoLog", home)
+	elseif shot == "flythrough" then
+		-- nothing is placed: the client carries the (hidden, anchored) character under the camera so the world streams in ahead of it
+		p:SetAttribute("HFB_PhotoHold", nil)
+	elseif shot == "bosses" then
+		-- the creatures are client-side clones on each zone's lane; here the zones are asked for one after another so the first cut has its backdrop
+		p:SetAttribute("HFB_PhotoHold", nil)
+		for n = 1, 6 do
+			local z = 236 + 200 * (n - 1) + 120
+			local ok, err = pcall(function() p:RequestStreamAroundAsync(Vector3.new(206, 8, z), 8) end)
+			if not ok then warn("Photo: stream request zone " .. n .. " failed: " .. tostring(err)) end
+		end
+		pcall(function() p:RequestStreamAroundAsync(Vector3.new(206, 8, 356), 8) end)
+	elseif shot == "bagpower" then
+		-- the punch shot's set-up with a low Power that climbs
+		grants(PUNCH_BOSSES)
+		expect = #PUNCH_BOSSES
+		cfg("AutoRelease", "perfect")
+		state("SetPower", BAG_START_POWER)
+		local pad = plot.BagPad
+		local bag = plot.Bag:GetBoundingBox().Position
+		place(p, char, pad.Position + Vector3.new(0, pad.Size.Y / 2 + rootHeight(char, hrp), 0), bag, true)
 	end
 	p:SetAttribute("HFB_PhotoExpect", expect)
 	p:SetAttribute("HFB_PhotoReady", shot)
+	if not again then watchRestart(p, shot, my) end
 	say("server ready " .. shot)
 end
 
@@ -337,8 +383,8 @@ local function onShot()
 		clearMine()
 		return
 	end
-	if not table.find({ "base", "punch", "fight", "icon", "carry" }, v) then
-		warn("Photo: HFB_Photo '" .. v .. "' is not one of base, punch, fight, icon, carry")
+	if not table.find({ "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }, v) then
+		warn("Photo: HFB_Photo '" .. v .. "' is not one of base, punch, fight, icon, carry, flythrough, bosses, bagpower")
 		shotNow = nil
 		return
 	end

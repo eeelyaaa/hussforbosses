@@ -3,7 +3,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- The client half of the release-art photo helper (team/verification/m6-photo-mode.md). While Workspace HFB_Photo names a shot and the server has set it up
 -- (player attribute HFB_PhotoReady), it: hides every ScreenGui, the CoreGui and the ProximityPrompts; keeps the character from fading; owns the camera at
 -- Render Priority Last with the shot's rig (HFB_PhotoMode.solve: framed for the safe 16:9 box); holds the avatar's pose when the shot says so.
--- Keys: 1 / 2 / 3 = camera variant, [ and ] = camera distance -/+ 10%, ; and ' = camera height -/+ 1 stud, P = one jab (Avatar.startJab).
+-- Keys: 1 / 2 / 3 = camera variant, [ and ] = camera distance -/+ 10%, ; and ' = camera height -/+ 1 stud, P = one jab (Avatar.startJab), 0 = start the shot over
+-- (prints "Photo: start <shot>"). Cinematic shots (2026-11-30): flythrough (a scripted camera path through the whole map), bosses (ten creatures, one cut each),
+-- bagpower (the punching bag with the HUD's power counter, hold bar and hit numbers kept on screen). HFB_PhotoHud = true keeps that HUD on any shot.
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
 	local m = script.Parent:FindFirstChild("HFB_PhotoMode")
@@ -15,6 +17,8 @@ local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local UIS = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")
 local lp = Players.LocalPlayer
 local PhotoMode = require(script.Parent:WaitForChild("HFB_PhotoMode"))
@@ -23,7 +27,10 @@ local TestHooks = require(RS:WaitForChild("Shared"):WaitForChild("TestHooks"))
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Avatar = require(Controllers:WaitForChild("Avatar"))
 local BossVisuals = require(Controllers:WaitForChild("BossVisuals"))
+local Net = require(RS:WaitForChild("Shared"):WaitForChild("Net"))
 local Hold = require(Controllers:WaitForChild("Hold"))
+local BossMoves = require(Controllers:WaitForChild("BossMoves"))
+local Config = require(RS:WaitForChild("Shared"):WaitForChild("Config"))
 local cam = workspace.CurrentCamera
 local S = PhotoMode.state
 
@@ -42,21 +49,70 @@ local savedAutoRotate: boolean? = nil
 local function say(s: string) print("Photo: " .. s) end
 
 -- ---------------------------------------------------------------- the HUD
+-- Default: every ScreenGui off. HUD mode (bagpower, or HFB_PhotoHud = true): the game's HUD gui stays on with only its Counters, the Huss button (with its hold
+-- bar) and the fight overlay shown, plus the two Feel guis (edge flashes, hearts); the tiles, tutorial, toasts, screens and prompts stay off. The world-space hit
+-- numbers are BillboardGuis in PlayerGui and are not touched. The Huss button sits bottom right, outside the recorded left 72%: in HUD mode it is moved left to
+-- sit inside the safe box (Studio only, put back when the shot ends).
+local KEEP_GUIS = { HussHud = true, HFB_Feel = true, HFB_FeelTop = true }
+local KEEP_KIDS = { Counters = true, HussButton = true, FightOverlay = true }
+local hiddenKids: { [GuiObject]: boolean } = {}
+local hussBase: UDim2? = nil
+local hussHolder: GuiObject? = nil
+
+local function hudMode(): boolean
+	return shot == "bagpower" or TestHooks.get("PhotoHud") == true
+end
+
+local function hudRoot(): Instance?
+	local pg = lp:FindFirstChildOfClass("PlayerGui")
+	local hud = pg and pg:FindFirstChild("HussHud")
+	local c = hud and hud:FindFirstChild("Counters", true)
+	return c and c.Parent
+end
+
+local function enforceHud(vp: Vector2)
+	local root = hudRoot()
+	if not root then return end
+	for _, k in ipairs(root:GetChildren()) do
+		if k:IsA("GuiObject") and not KEEP_KIDS[k.Name] then
+			if hiddenKids[k] == nil then hiddenKids[k] = k.Visible end
+			k.Visible = false
+		end
+	end
+	local h = root:FindFirstChild("HussButton")
+	if h and h:IsA("GuiObject") then
+		if hussHolder ~= h then hussHolder, hussBase = h, h.Position end
+		local sc = root:FindFirstChildOfClass("UIScale")
+		local scale = if sc then sc.Scale else 1
+		local limit = PhotoMode.SAFE.x1 * vp.X - 24
+		local right = h.AbsolutePosition.X + h.AbsoluteSize.X
+		if math.abs(right - limit) > 1 then
+			h.Position = h.Position + UDim2.fromOffset((limit - right) / math.max(scale, 0.05), 0)
+		end
+	end
+end
+
 local function hudHide()
 	if not hudOn then
 		hudOn = true
 		pcall(function() ProximityPromptService.Enabled = false end)
 	end
 	pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
+	local keep = hudMode()
 	local pg = lp:FindFirstChildOfClass("PlayerGui")
 	if pg then
 		for _, g in ipairs(pg:GetChildren()) do
-			if g:IsA("ScreenGui") and g.Enabled then
-				savedGuis[g] = true
-				g.Enabled = false
+			if g:IsA("ScreenGui") then
+				if keep and KEEP_GUIS[g.Name] then
+					if not g.Enabled then g.Enabled = true end
+				elseif g.Enabled then
+					savedGuis[g] = true
+					g.Enabled = false
+				end
 			end
 		end
 	end
+	if keep then enforceHud(cam.ViewportSize) end
 	-- the first-session guide arrow is a world part: not drawn for a shot
 	local arrow = workspace:FindFirstChild("HFB_FirstArrow")
 	if arrow then
@@ -74,6 +130,12 @@ local function hudRestore()
 		if g.Parent then g.Enabled = true end
 	end
 	table.clear(savedGuis)
+	for k, v in pairs(hiddenKids) do
+		if k.Parent then k.Visible = v end
+	end
+	table.clear(hiddenKids)
+	if hussHolder and hussHolder.Parent and hussBase then hussHolder.Position = hussBase end
+	hussHolder, hussBase = nil, nil
 end
 
 -- ---------------------------------------------------------------- finding things
@@ -190,6 +252,33 @@ local function gather(sh: string): any?
 		ctx.f = flat(subjects[2].point - p0).Unit
 		ctx.optionalMax = 3
 		ctx.yardDir = -ey
+	elseif sh == "bagpower" then
+		-- the avatar's head, both gloves and the bag are required; the placed bosses are soft background (not required)
+		if not (plot and ey) then return nil end
+		addAvatar()
+		local bag = plot:FindFirstChild("Bag")
+		if not bag then return nil end
+		local gl = char:FindFirstChild("HFB_Gloves")
+		if not gl then return nil end
+		for _, side in ipairs({ "L", "R" }) do
+			local g = gl:FindFirstChild("Glove" .. side)
+			if g and g:IsA("Model") then
+				local cf, size = boxOf(g)
+				for _, c in ipairs(corners(cf, size)) do table.insert(required, c) end
+				table.insert(subjects, { name = "glove" .. side, kind = "glove", point = cf.Position })
+			end
+		end
+		addModel(bag :: Model, "bag", "bag", required)
+		local bosses = placedBosses(plot, expect)
+		if #bosses < expect and os.clock() - waitSince < 25 then return nil end
+		for i, m in ipairs(bosses) do
+			local cf = boxOf(m)
+			table.insert(subjects, { name = "soft" .. i, kind = "soft", point = cf.Position })
+		end
+		local bagPoint
+		for _, sub in ipairs(subjects) do if sub.kind == "bag" then bagPoint = sub.point end end
+		ctx.f = flat((bagPoint or p0) - p0).Unit
+		ctx.yardDir = -ey
 	elseif sh == "fight" or sh == "icon" then
 		local id = lp:GetAttribute("HFB_PhotoBoss")
 		local st = id and BossVisuals.roamState(id)
@@ -235,14 +324,302 @@ local function gather(sh: string): any?
 	return ctx
 end
 
+-- ---------------------------------------------------------------- cinematic: the flythrough and the bosses
+local G = PhotoMode.GATE
+local fly = { path = nil :: any, variant = 0, seconds = 0, t0 = 0, done = false, streaming = false, lastPos = nil :: Vector3?, lastT = 0 }
+local boss = { t0 = 0, started = false, cur = 0, done = false, folder = nil :: Folder?, prepared = {} :: { [number]: any }, begun = 0, pushed = 0 }
+local dof: DepthOfFieldEffect? = nil
+local startedAt0 = 0
+
+local function flySeconds(): number
+	local v = TestHooks.get("PhotoSeconds")
+	return if typeof(v) == "number" then math.clamp(v, 4, 40) else 12
+end
+local function beatSeconds(): number
+	local v = TestHooks.get("PhotoBeat")
+	return if typeof(v) == "number" then math.clamp(v, 0.3, 3) else 0.93
+end
+local function hidesAvatar(): boolean return shot == "flythrough" or shot == "bosses" end
+
+local function setDof(focus: number?, radius: number?, far: number?)
+	if not focus then
+		if dof then dof:Destroy() dof = nil end
+		return
+	end
+	if not dof then
+		dof = Instance.new("DepthOfFieldEffect")
+		dof.Name = "HFB_PhotoDof"
+		dof.NearIntensity = 0
+		dof.Parent = Lighting
+	end
+	local d = dof :: DepthOfFieldEffect
+	d.FocusDistance = focus
+	d.InFocusRadius = radius or 20
+	d.FarIntensity = far or 0.4
+end
+
+local function parkCharacter(pos: Vector3)
+	local _, hrp = avatarParts()
+	if hrp then
+		hrp.Anchored = true
+		hrp.CFrame = CFrame.new(pos)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+local streamBusy = false
+local function streamAt(pos: Vector3, secs: number)
+	if streamBusy then return end
+	streamBusy = true
+	task.spawn(function()
+		pcall(function() lp:RequestStreamAroundAsync(pos, secs) end)
+		streamBusy = false
+	end)
+end
+
+-- the stats the flythrough check reads (S.fly): speed samples, roll, loaded parts near the camera once a second
+local function flyReset()
+	S.fly = { samples = 0, speeds = {}, rollMax = 0, parts = {}, minParts = math.huge, minAtT = 0, minAtZ = 0, t = 0, T = fly.seconds, variant = S.variant, eyeMinY = math.huge, doneAt = nil }
+end
+local partsLast = 0
+local overlap = OverlapParams.new()
+local function countParts(pos: Vector3): number
+	local n = 0
+	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, 100, overlap)) do
+		if not p:IsDescendantOf(lp.Character or workspace) then n += 1 end
+	end
+	return n
+end
+
+local function flyStep()
+	local vp = cam.ViewportSize
+	local secs = flySeconds()
+	if fly.variant ~= S.variant or fly.seconds ~= secs or not fly.path then
+		fly.variant, fly.seconds = S.variant, secs
+		fly.path = PhotoMode.flyPath(S.variant, secs)
+		fly.t0, fly.done = os.clock(), false
+		S.fly = nil
+		flyReset()
+		say(("start flythrough variant %d, %.1f s"):format(S.variant, secs))
+	end
+	local now = os.clock()
+	local t = math.clamp(now - fly.t0, 0, secs)
+	local eye, look = fly.path.at(t)
+	local cf = PhotoMode.camCF(eye, look, PhotoMode.FOV.flythrough, vp.X, vp.Y)
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame, cam.FieldOfView = cf, PhotoMode.FOV.flythrough
+	S.shot, S.cf, S.fov, S.viewport = shot, cf, cam.FieldOfView, vp
+	S.dist, S.subjects = 0, {}
+	parkCharacter(eye)
+	-- ask the streamer for where the camera will be a moment from now
+	local ahead = fly.path.at(math.min(secs, t + 1.0))
+	streamAt(ahead, 2)
+	local F = S.fly
+	if F and t < secs then
+		F.t = t
+		F.eyeMinY = math.min(F.eyeMinY, eye.Y)
+		F.rollMax = math.max(F.rollMax, math.abs(cf.RightVector.Y))
+		if fly.lastPos and now - fly.lastT > 1e-4 then
+			table.insert(F.speeds, (eye - fly.lastPos).Magnitude / (now - fly.lastT))
+		end
+		if now - partsLast >= 1 then
+			partsLast = now
+			local n = countParts(eye)
+			table.insert(F.parts, { math.floor(t * 10) / 10, math.floor(eye.Z), n })
+			if n < F.minParts then F.minParts, F.minAtT, F.minAtZ = n, t, eye.Z end
+		end
+	end
+	fly.lastPos, fly.lastT = eye, now
+	if t >= secs and not fly.done then
+		fly.done = true
+		if F then F.doneAt = os.clock() - fly.t0 end
+		say(("flythrough done at %.2f s"):format(now - fly.t0))
+	end
+end
+
+-- ---- the bosses
+local function clearBosses()
+	for _, e in pairs(boss.prepared) do
+		if e.model then
+			pcall(BossMoves.stop, e.model)
+			e.model:Destroy()
+			e.model = nil
+		end
+	end
+	table.clear(boss.prepared)
+	if boss.folder then boss.folder:Destroy() boss.folder = nil end
+end
+
+local function prepare(idx: number)
+	local list = PhotoMode.BOSSES
+	local e = list[idx]
+	if not e or boss.prepared[idx] then return boss.prepared[idx] end
+	local rec: any = { idx = idx, id = e.id, zone = e.zone, built = os.clock() }
+	boss.prepared[idx] = rec
+	local m = BossVisuals.make(e.id)
+	if not m then
+		warn("Photo: no model for " .. e.id)
+		rec.failed = true
+		return rec
+	end
+	if not boss.folder then
+		boss.folder = Instance.new("Folder")
+		boss.folder.Name = "HFB_PhotoBosses"
+		boss.folder.Parent = workspace
+	end
+	m.Parent = boss.folder
+	m:SetAttribute("PadBoss", nil)
+	m.Name = "PhotoBoss_" .. e.id
+	for _, t in ipairs(CollectionService:GetTags(m)) do CollectionService:RemoveTag(m, t) end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+			for _, t in ipairs(CollectionService:GetTags(d)) do CollectionService:RemoveTag(d, t) end
+		end
+	end
+	-- stand it on the lane floor of its zone, facing the hub (-Z): bottom of its box on the floor
+	local pos = Vector3.new(PhotoMode.LANE_X + e.dx, PhotoMode.FLOOR_Y, G(e.zone) + e.u)
+	local piv = m:GetPivot()
+	m:PivotTo(CFrame.lookAt(piv.Position, piv.Position - Vector3.zAxis))
+	local cf, size = m:GetBoundingBox()
+	m:PivotTo(m:GetPivot() + Vector3.new(pos.X - cf.Position.X, pos.Y - (cf.Position.Y - size.Y / 2), pos.Z - cf.Position.Z))
+	cf, size = m:GetBoundingBox()
+	rec.model, rec.rest, rec.size, rec.center = m, m:GetPivot(), size, cf.Position
+	rec.corners = corners(CFrame.new(cf.Position), size * 1.08)
+	rec.tagged = #CollectionService:GetTags(m) > 0
+	rec.height = size.Y
+	BossVisuals.whenWarm(m, function()
+		rec.warm = true
+		BossMoves.loop(m, "idle")
+	end)
+	return rec
+end
+
+local function playMoves(rec: any, beat: number)
+	task.delay(0.03 * beat, function()
+		if not (rec.model and rec.model.Parent) then return end
+		local ok = BossMoves.play(rec.model, "cheer", {})
+		rec.move = if ok then "cheer" else nil
+		if not ok then
+			ok = BossMoves.play(rec.model, "gloat", {})
+			rec.move = if ok then "gloat" else nil
+		end
+	end)
+	task.delay(0.5 * beat, function()
+		if not (rec.model and rec.model.Parent) then return end
+		local ok = BossMoves.play(rec.model, "pad2", {})
+		rec.move2 = if ok then "pad2" else nil
+	end)
+end
+
+local function ease(x: number): number x = math.clamp(x, 0, 1) return 1 - (1 - x) ^ 3 end
+
+local function enterBoss(idx: number, now: number)
+	local list = PhotoMode.BOSSES
+	local prev = boss.prepared[idx - 1]
+	if prev and prev.model then
+		pcall(BossMoves.stop, prev.model)
+		prev.model:Destroy()
+		prev.model = nil
+	end
+	local rec = prepare(idx)
+	boss.cur = idx
+	boss.curBeatT0 = boss.t0 + (idx - 1) * beatSeconds()
+	prevFit = nil
+	if rec and rec.rest then
+		parkCharacter(rec.center + Vector3.new(0, 6, 0))
+		playMoves(rec, beatSeconds())
+		rec.shownAt = now
+		local nextE = list[idx + 1]
+		if nextE and nextE.zone ~= rec.zone then
+			streamAt(Vector3.new(PhotoMode.LANE_X, 8, G(nextE.zone) + 100), 3)
+		end
+		if not list[idx - 1] or list[idx - 1].zone ~= rec.zone then
+			streamAt(Vector3.new(PhotoMode.LANE_X, 8, G(rec.zone) + 100), 2)
+		end
+	end
+	prepare(idx + 1)
+	say(("boss %d %s at %.2f"):format(idx, list[idx].id, now))
+end
+
+local function bossStep()
+	local vp = cam.ViewportSize
+	local list = PhotoMode.BOSSES
+	local beat = beatSeconds()
+	if not boss.started then
+		-- the first creature is built and its moves warm before the timeline starts
+		local rec = prepare(1)
+		prepare(2)
+		if rec and not rec.failed and not rec.warm and os.clock() - startedAt0 < 6 then return end
+		boss.started = true
+		boss.t0 = os.clock()
+		boss.cur, boss.done = 0, false
+		S.bossRows = {}
+		say("start bosses at 0.00")
+	end
+	local now = os.clock() - boss.t0
+	local idx = math.floor(now / beat) + 1
+	if idx > #list then
+		if not boss.done then
+			boss.done = true
+			clearBosses()
+			setDof(nil)
+			S.bossesDoneAt = now
+			say(("bosses done at %.2f"):format(now))
+		end
+		return
+	end
+	if idx ~= boss.cur then enterBoss(idx, now) end
+	local rec = boss.prepared[idx]
+	if not (rec and rec.rest and rec.model and rec.model.Parent) then return end
+	local u = (now - (idx - 1) * beat) / beat
+	local v = PhotoMode.VARIANTS.bosses[S.variant] or PhotoMode.VARIANTS.bosses[1]
+	local push = 0
+	if v.rise then
+		push = 1.9 * (1 - ease(u * 1.5))
+		local off = rec.height * 0.62 * (1 - ease(u / 0.38))
+		BossMoves.place(rec.model, rec.rest - Vector3.new(0, off, 0))
+	end
+	local ctx = { required = rec.corners, f = -Vector3.zAxis }
+	local sol = PhotoMode.solve("bosses", S.variant, S.nudge + push, ctx, vp.X, vp.Y, prevFit)
+	prevFit = sol.fitted
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame, cam.FieldOfView = sol.cf, sol.fov
+	S.shot, S.cf, S.fov, S.dist, S.viewport = shot, sol.cf, sol.fov, sol.dist, vp
+	S.subjects = { { name = "boss" .. idx, kind = "boss", point = rec.center } }
+	setDof(sol.dist, math.max(rec.size.Z, rec.size.X) * 0.9 + 4, 0.3)
+	-- the check's sample, once a creature has been on screen for half its beat
+	if u >= 0.5 and not rec.sampled then
+		rec.sampled = true
+		local x0, x1, y0, y1 = PhotoMode.box(vp.X, vp.Y, false)
+		local m = 0.0
+		local c2, size2 = rec.model:GetBoundingBox()
+		local worst = 0
+		local inside = true
+		for _, pt in ipairs(corners(CFrame.new(c2.Position), Vector3.new(rec.size.X, rec.size.Y, rec.size.Z))) do
+			local vpPos, on = cam:WorldToViewportPoint(pt)
+			local nx, ny = vpPos.X / vp.X, vpPos.Y / vp.Y
+			if not on or nx < x0 - m or nx > x1 + m or ny < y0 - m or ny > y1 + m then inside = false end
+			worst = math.max(worst, math.max(x0 - nx, nx - x1, y0 - ny, ny - y1))
+		end
+		local playing = BossMoves.isPlaying(rec.model)
+		S.bossRows[idx] = {
+			id = rec.id, inside = inside, worst = math.floor(worst * 1000) / 1000, playing = playing, move = rec.move, move2 = rec.move2,
+			tagged = rec.tagged, parts = countParts(sol.cf.Position), t = math.floor(now * 100) / 100, dist = math.floor(sol.dist * 10) / 10,
+			h = math.floor(rec.height * 10) / 10, y = math.floor(sol.cf.Position.Y * 10) / 10,
+		}
+	end
+end
+
 -- ---------------------------------------------------------------- per frame
 local function character(): Model? return lp.Character end
 
 local function neutraliseFade()
 	local c = character()
 	if not c then return end
+	local want = if hidesAvatar() then 1 else 0
 	for _, d in ipairs(c:GetDescendants()) do
-		if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then d.LocalTransparencyModifier = 0 end
+		if d:IsA("BasePart") and d.LocalTransparencyModifier ~= want then d.LocalTransparencyModifier = want end
 	end
 end
 
@@ -251,6 +628,24 @@ local function cameraStep()
 	hudHide()
 	if lp:GetAttribute("HFB_PhotoReady") ~= shot then
 		waitSince = os.clock()
+		return
+	end
+	if shot == "flythrough" then
+		flyStep()
+		if not readyPrinted then
+			readyPrinted = true
+			S.ready = true
+			say(("ready %s variant %d"):format(shot, S.variant))
+			say("start flythrough (press 0 to start it again)")
+		end
+		return
+	elseif shot == "bosses" then
+		bossStep()
+		if not readyPrinted then
+			readyPrinted = true
+			S.ready = true
+			say(("ready %s variant %d"):format(shot, S.variant))
+		end
 		return
 	end
 	local ctx = gather(shot)
@@ -262,15 +657,19 @@ local function cameraStep()
 	cam.CFrame = sol.cf
 	cam.FieldOfView = sol.fov
 	S.shot, S.cf, S.fov, S.dist, S.subjects, S.viewport = shot, sol.cf, sol.fov, sol.dist, ctx.subjects, vp
+	if shot == "bagpower" then
+		setDof(sol.dist, 9, 0.55) -- the placed bosses behind go soft
+	end
 	if not S.ready then
 		S.ready = true
 	end
 	if not readyPrinted then
 		readyPrinted = true
 		say(("ready %s variant %d"):format(shot, S.variant))
+		say("start " .. shot)
 	end
 	-- punch with no auto-press running (the bag context is not open): one jab every 3 s, the plan's fallback
-	if shot == "punch" and os.clock() - startedAt > 8 and os.clock() - lastJab > 3 then
+	if (shot == "punch" or shot == "bagpower") and os.clock() - startedAt > 8 and os.clock() - lastJab > 3 then
 		local cur = Hold.current()
 		if cur.context == nil then
 			lastJab = os.clock()
@@ -282,7 +681,7 @@ end
 local function lastStep()
 	if not shot then return end
 	cameraStep()
-	-- after the camera module's transparency pass (Camera priority): the character is never faded
+	-- after the camera module's transparency pass (Camera priority): the character is never faded (or, in the cinematic shots, always hidden)
 	neutraliseFade()
 end
 
@@ -306,18 +705,44 @@ local function holdPose()
 	end
 end
 
--- ---------------------------------------------------------------- shot on / off
+-- ---------------------------------------------------------------- shot on / off, restart
+local function restartShot()
+	if not shot then return end
+	if shot == "flythrough" then
+		fly.variant = 0 -- rebuilt (and the stats reset) by the next frame
+	elseif shot == "bosses" then
+		clearBosses()
+		boss.started, boss.cur, boss.done = false, 0, false
+		startedAt0 = os.clock()
+		S.bossRows = {}
+	else
+		say("start " .. shot)
+	end
+	pcall(function() Net.get("Profile", "TestReport"):FireServer({ name = "photo_restart", json = tostring(os.clock()) }) end)
+end
+
 local function stopShot()
 	if not shot then return end
 	pcall(function() RunService:UnbindFromRenderStep("HFB_PhotoCam") end)
 	hudRestore()
+	clearBosses()
+	setDof(nil)
 	local c = character()
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
 	if hum and savedAutoRotate ~= nil then hum.AutoRotate = savedAutoRotate end
 	savedAutoRotate = nil
+	if c and (shot == "flythrough" or shot == "bosses") then
+		local hrp = c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp then hrp.Anchored = false end
+		for _, d in ipairs(c:GetDescendants()) do
+			if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 0 then d.LocalTransparencyModifier = 0 end
+		end
+	end
 	cam.CameraType = Enum.CameraType.Custom
-	S.shot, S.ready, S.cf = nil, false, nil
+	S.shot, S.ready, S.cf, S.fly, S.bossRows = nil, false, nil, nil, nil
 	shot, readyPrinted, prevFit = nil, false, nil
+	fly.path, fly.variant = nil, 0
+	boss.started, boss.cur, boss.done = false, 0, false
 	say("off")
 end
 
@@ -325,10 +750,13 @@ local function startShot(name: string)
 	stopShot()
 	shot = name
 	startedAt, waitSince = os.clock(), os.clock()
+	startedAt0 = os.clock()
 	S.ready, S.nudge, nudgeH = false, 0, 0
 	local v = TestHooks.get("PhotoVariant")
 	S.variant = if typeof(v) == "number" and v >= 1 and v <= 3 then math.floor(v) else 1
 	readyPrinted, prevFit = false, nil
+	fly.path, fly.variant = nil, 0
+	boss.started, boss.cur, boss.done = false, 0, false
 	RunService:BindToRenderStep("HFB_PhotoCam", Enum.RenderPriority.Last.Value, lastStep)
 	say("client on for " .. name .. " (waiting for the server)")
 end
@@ -352,17 +780,31 @@ end)
 lp:GetAttributeChangedSignal("HFB_PhotoReady"):Connect(function()
 	if shot and lp:GetAttribute("HFB_PhotoReady") == shot then
 		readyPrinted, prevFit, S.ready = false, nil, false
+		startedAt0 = os.clock()
+		if shot == "flythrough" then fly.variant = 0 end
+		if shot == "bosses" then clearBosses() boss.started, boss.cur, boss.done = false, 0, false end
 	end
 end)
 RunService.Stepped:Connect(holdPose)
+
+local function setVariant(n: number)
+	S.variant = n
+	prevFit = nil
+	if shot == "bosses" then
+		clearBosses()
+		boss.started, boss.cur, boss.done = false, 0, false
+		startedAt0 = os.clock()
+	end
+	say(("variant %d"):format(S.variant))
+end
 
 UIS.InputBegan:Connect(function(input: InputObject)
 	if not shot then return end
 	local k = input.KeyCode
 	if k == Enum.KeyCode.One or k == Enum.KeyCode.Two or k == Enum.KeyCode.Three then
-		S.variant = if k == Enum.KeyCode.One then 1 elseif k == Enum.KeyCode.Two then 2 else 3
-		prevFit = nil
-		say(("variant %d"):format(S.variant))
+		setVariant(if k == Enum.KeyCode.One then 1 elseif k == Enum.KeyCode.Two then 2 else 3)
+	elseif k == Enum.KeyCode.Zero then
+		restartShot()
 	elseif k == Enum.KeyCode.LeftBracket then
 		S.nudge -= 1
 		say(("distance x%.2f"):format(1.1 ^ S.nudge))
@@ -382,7 +824,8 @@ end)
 
 -- the probe's handles
 PhotoMode.api = {
-	setVariant = function(n: number) S.variant, prevFit = n, nil end,
+	setVariant = function(n: number) setVariant(n) end,
+	restart = function() restartShot() end,
 	setNudge = function(n: number) S.nudge, prevFit = n, nil end,
 	frame = function() cameraStep(); neutraliseFade() end,
 }
