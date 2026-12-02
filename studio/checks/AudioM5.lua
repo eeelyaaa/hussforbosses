@@ -229,7 +229,11 @@ local sn = Audio.snapshot()
 local voicesExpected = 0
 for _, k in ipairs(MAP) do voicesExpected += math.max(CFG.KEYS_M5[k].max, #a.Sounds.m5[k].ids) end
 check(sn.sounds >= 32 and sn.sounds <= voicesExpected, "wired: one pool per key, voices = max(max, takes)", ("%d sounds, at most %d"):format(sn.sounds, voicesExpected))
+-- W2 merge: the M7 giant keys join the preload only with GIANT on (Studio default on); this row counts the M5 keys alone (AudioM7 proves M7's)
+local flagsWas = Audio._flags
+Audio._flags = { GIANT = false }
 local pre = Audio.preload()
+Audio._flags = flagsWas
 local preExpected = 0
 for _, k in ipairs(CFG.TIER_A_M5) do preExpected += math.max(CFG.KEYS_M5[k].max, #a.Sounds.m5[k].ids) end
 check(pre == preExpected and pre == 27, "wired: the M5 preload covers the 11 fight keys, 27 voices", pre)

@@ -1,6 +1,6 @@
 --!nonstrict
 -- Ui/Counters: the Power plate (Huss red) and the cash plate (cash green), top left (style guide 6, "Counter plates").
---   setPower(n)   setCash(n)   popPower(amount, big, fromPos?)   popCash(amount, fromScreen?)  (popCash: M1-14)
+--   setPower(n)   setCash(n)   popPower(amount, big, fromPos?, chip?)   popCash(amount, fromScreen?, coins?, chip?)  (popCash: M1-14; chip: M7 bonus chip)
 -- M5-U-1 (A-2 3.1): the plates are 38 px tall with a 24 px number and a 44 px icon overlapping the edge by 10 (Config.UiFun.COUNTER). A rise of
 -- 1 percent or more (or any rise a flyer carries) rolls with Kit.countTo (0.4 s) and bumps the plate; a smaller rise sets the text and bumps; a
 -- fall (a spend) counts down in 0.25 s with no pop and the number shakes 3 px. A rise a flyer carries waits for the first landing, then rolls.
@@ -358,9 +358,29 @@ local function clampBelowTopbar(root: GuiObject, from: Vector2): Vector2
 	return Vector2.new(from.X, math.max(from.Y, minY))
 end
 
+-- M7 W2 merge (PET_PROMPTS, m7-spec 7.3): a paid pet's bonus chip rides beside a pop ("x2"). Ui/BonusChips decides (flag + owned);
+-- nothing is drawn for anyone else, and with the flag off nothing changes. chip = { pet = petId, key = Names.ui.bonusChips key }.
+local function attachChip(label: TextLabel, text: string, textSize: number, chip)
+	if typeof(chip) ~= "table" then
+		return
+	end
+	local ok, BonusChips = pcall(require, script.Parent.BonusChips)
+	if not (ok and type(BonusChips) == "table" and type(BonusChips.make) == "function") then
+		return
+	end
+	local okM, plate = pcall(BonusChips.make, label, chip.pet, chip.key)
+	if not okM or not plate then
+		return
+	end
+	local w = Kit.measure(text, textSize, 400).X
+	plate.AnchorPoint = Vector2.new(0, 0.5)
+	plate.Position = UDim2.new(0.5, math.ceil(w / 2) + 4, 0.5, 0)
+	plate.ZIndex = label.ZIndex
+end
+
 -- "+N" flies to the Power plate (0.35 s, Quad In) and the plate bumps; the third punch (big) is bigger.
 -- fromPos: a Vector2 in design px relative to the root; default is below and right of the plate.
-function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?)
+function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?, chip: any?)
 	if not S then
 		return
 	end
@@ -376,6 +396,7 @@ function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?)
 		sizeU = UDim2.fromOffset(120, 30),
 	})
 	label.ZIndex = 20
+	attachChip(label, label.Text, big and 26 or TY.huss, chip) -- M7: Muscle Mole "x2" (Main.client passes it for a bag burst)
 	S.flyLand.power = os.clock() + 0.35
 	Kit.tween(label, { Position = UDim2.fromOffset(target.X, target.Y) }, 0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	local plateRef = S.powerPlate
@@ -389,7 +410,7 @@ end
 
 -- "+$N" flies to the cash plate (0.35 s, Quad In) and the plate bumps. fromScreen: a Vector2 in screen px (the HUD ignores the
 -- GuiInset, so viewport px); default is below and right of the plate. (M1-14)
-function Counters.popCash(amount: number, fromScreen: Vector2?, coins: boolean?)
+function Counters.popCash(amount: number, fromScreen: Vector2?, coins: boolean?, chip: any?)
 	if not S then
 		return
 	end
@@ -405,6 +426,7 @@ function Counters.popCash(amount: number, fromScreen: Vector2?, coins: boolean?)
 		sizeU = UDim2.fromOffset(140, 30),
 	})
 	label.ZIndex = 20
+	attachChip(label, label.Text, TY.huss, chip) -- M7: Penny Pig "x2" (Controllers/Base and AutoCollectFeedback pass it for a pad collect)
 	S.flyLand.cash = os.clock() + 0.35
 	if coins ~= false then
 		-- A-2 3.1: a cash collect, claim or sell also flies six coins to the plate (the count-up waits for the first landing)

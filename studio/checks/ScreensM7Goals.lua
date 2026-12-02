@@ -1,0 +1,636 @@
+if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- M7 W2 (gui-designer A): zone goals, the Huss Meter bar, the NEXT WEEK card, the carry reward lines and the ring words
+-- (Ui/ZoneGoal, Ui/MeterBar, Ui/Rewards, Ui/Rebirth, Controllers/Ring; spec m7-spec.md 2.1, 5, 6.1 to 6.3; contract sections 3, 4, 7).
+--   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensM7Goals.lua")     (edit mode, studio lock held, after a sync)
+-- Driven with overrides (ZoneGoal._power / _on / _now, MeterBar._state / _bag / _now, the published FeatureFlags copy), a fake Rewards.State and the
+-- EventChip's own state, so nothing needs the server. At 874x402, 640x300, 1024x768 and desktop 1280x720 (mouse) it builds the HUD with every slot
+-- stand-in and the event chip showing, and checks:
+--   Z1 flag ZONE_GOALS off: no chip, no arrow aim, a READY notice is ignored          Z2 the goal: zone 2 at its Common's Power, never zone 1, zone 3.. as Power
+--   passes each threshold, then REBIRTH at Config.Rebirth.REQUIRED, then nothing when every rebirth is done; the bar is Power / need
+--   Z3 the chip hides in a fight, in the tutorial and while a banner holds the slot                    Z4 READY: green "ZONE 3 READY!", the sound moment,
+--   the arrow aimed at gate 3 (owner zoneReady), back to the goal after READY_S, the arrow cleared after ARROW_S; zone 1 / garbage ignored; waits
+--   for a fight; dropped after PENDING_S                                                                Z5 display only: no button in the chip (not in the pad chain)
+--   M1 flag HUSS_METER off: no bar (even with state); no HussMeter folder and no state: no bar        M2 fill "HUSS METER 120 / 300", plate blue, bar 0.4
+--   M3 near (>= NEAR_FRAC): orange, "ALMOST!"; M4 a change applies at most once per PUBLISH_S; M5 resting: grey "RESTING 9:12"; M6 a new FilledAt:
+--   "FULL! 2x POWER" green for FULL_HOLD_S and the sound moment, none for the fill already there at join; M7 hidden in a fight, in the tutorial,
+--   away from a bag, with a toast up, and while a banner holds the slot
+--   L overlap rows (design px) for the zone chip and the meter bar against the Huss button, the hold bar, the counters, the left stack, the right and
+--   Sell columns, the event chip, each other, the fight plate and the screen edge; fit: one row high (chips), inside the screen
+--   R the NEXT WEEK card: silhouette + "???" while next week's special is unowned, COMING SOON with one entry, picture + name once owned; none with the
+--   flag off or without the server's fields; clear of the SPECIAL chip and inside the body; stud audit, 14 px, touch targets
+--   B the carry lines: "Carry 2 bosses at once" at rebirth 1, "3" at rebirth 2, none at 3 and with CARRY_STACK off (then no "{carry}" is left in the text)
+--   T the ring words: TOO STRONG strictly above Config.ZoneGoals.TOO_STRONG_RATIO (2.5) x Power; the giant's "1.5x YOU"; none when flags are off, or beaten / leaving
+--   G every flag off: nothing of any of it is built or drawn
+-- Leaves nothing behind (HUD destroyed, hooks and flags restored). Prints INFO lines with the measured rectangles.
+local StarterGui = game:GetService("StarterGui")
+local StarterPlayer = game:GetService("StarterPlayer")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Scripts = StarterPlayer:WaitForChild("StarterPlayerScripts")
+local Ui = Scripts:WaitForChild("Ui")
+local Hud = require(Ui.Hud)
+local Kit = require(Ui.Kit)
+local Toasts = require(Ui.Toasts)
+local EventBanner = require(Ui.EventBanner)
+local EventChip = require(Ui.EventChip)
+local ZoneGoal = require(Ui.ZoneGoal)
+local MeterBar = require(Ui.MeterBar)
+local Rewards = require(Ui.Rewards)
+local Rebirth = require(Ui.Rebirth)
+local Arrow = require(Scripts.Controllers.Arrow)
+local Ring = require(Scripts.Controllers.Ring)
+local Skin = require(ReplicatedStorage.Shared.Skin)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Ids = require(ReplicatedStorage.Shared.Ids)
+local N, C, U = Skin.Names, Skin.Tokens.colors, Skin.Tokens.ui
+local Features = Config.Features
+
+local VPS = {
+	{ name = "phone 874x402", vp = Vector2.new(874, 402), mouse = false },
+	{ name = "small phone 640x300", vp = Vector2.new(640, 300), mouse = false },
+	{ name = "tablet 1024x768", vp = Vector2.new(1024, 768), mouse = false },
+	{ name = "desktop 1280x720", vp = Vector2.new(1280, 720), mouse = true },
+}
+
+local passed, failed = 0, 0
+local function check(ok, what, detail)
+	if ok then
+		passed += 1
+	else
+		failed += 1
+		print(("ScreensM7Goals: FAIL %s%s"):format(what, detail and (" [" .. tostring(detail) .. "]") or ""))
+	end
+end
+
+local function rect(root, o)
+	local s = Kit.scale()
+	local p, a = o.AbsolutePosition - root.AbsolutePosition, o.AbsoluteSize
+	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
+end
+local function overlap(a, b)
+	return a.x0 < b.x1 - 0.5 and b.x0 < a.x1 - 0.5 and a.y0 < b.y1 - 0.5 and b.y0 < a.y1 - 0.5
+end
+local function fmt(r) return ("(%.0f,%.0f)-(%.0f,%.0f)"):format(r.x0, r.y0, r.x1, r.y1) end
+
+local function auditTree(tag, tree, touch, wellsOnly)
+	local a = Kit.studAudit(tree, true)
+	check((wellsOnly or a.checked > 0) and #a.flat == 0, tag .. ": every surface carries the stud tile (" .. a.studded .. " of " .. a.checked .. ")", a.flat[1])
+	check(#a.weak == 0, tag .. ": every tile is visible", a.weak[1])
+	check(#(a.underText or {}) + #(a.layoutSkipped or {}) == 0, tag .. ": every glyph straight on the studs and readable", (a.underText or {})[1] or (a.layoutSkipped or {})[1])
+	local au = Kit.audit(tree)
+	check(#au.smallText == 0, tag .. ": no text under 14 px on screen (" .. au.texts .. " looked at)", au.smallText[1] and (au.smallText[1].name .. (" %.1f px"):format(au.smallText[1].px)))
+	if touch then
+		check(#au.smallTarget == 0, tag .. ": every touch target 44 px (" .. au.targets .. ")", au.smallTarget[1] and (au.smallTarget[1].name .. (" %.0fx%.0f"):format(au.smallTarget[1].w, au.smallTarget[1].h)))
+	end
+end
+
+local function hasButton(tree)
+	for _, d in ipairs(tree:GetDescendants()) do
+		if d:IsA("GuiButton") or (d:IsA("GuiObject") and d.Selectable) then
+			return true
+		end
+	end
+	return false
+end
+
+local function hasText(tree, str)
+	for _, d in ipairs(tree:GetDescendants()) do
+		if d:IsA("TextLabel") and string.find(d.Text, str, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- the published copy of the flags (edit mode: the loader may not have one); a flag is set on the copy and put back
+local createdFlags = false
+if ReplicatedStorage:FindFirstChild(Features.FOLDER) == nil then
+	createdFlags = true
+end
+pcall(function() Features.publish() end)
+local flagsCopy = ReplicatedStorage:FindFirstChild(Features.FOLDER)
+local savedFlags = {}
+local function setFlag(name, on)
+	if flagsCopy then
+		if savedFlags[name] == nil then
+			savedFlags[name] = flagsCopy:GetAttribute(name) or false
+		end
+		flagsCopy:SetAttribute(name, on)
+	end
+end
+
+local sounds = {}
+local offSound = Kit.onSound(function(kind) sounds[kind] = (sounds[kind] or 0) + 1 end)
+
+local E = Config.Events
+local T0 = 1000000
+local T = T0
+EventChip._now = function() return T end
+EventBanner._now = function() return T end
+
+local ZG, MT = Config.ZoneGoals, Config.Meter
+local W = N.ui.zoneGoal
+local M = N.ui.meter
+
+local function setup(v)
+	Hud.build(StarterGui, { viewport = v.vp, mouse = v.mouse })
+	local root = Hud.root()
+	Toasts.build(root)
+	for i, n in ipairs({ "shop", "upgrades", "pets", "rewards", "rebirth", "settings", "bag" }) do
+		Hud.tile(n, N.ui.tiles[n], i, function() end)
+	end
+	Hud.huss.setMode("bag")
+	task.wait()
+	T = T0
+	EventBanner.build({ manual = true })
+	EventBanner._reduced = true
+	EventChip._reduced = true
+	EventChip._calendarOn, EventChip._bossHoursOn = true, true
+	EventChip.markSeenLocal(true)
+	EventChip.build({ manual = true })
+	ZoneGoal._reduced, MeterBar._reduced = true, true
+	task.wait()
+	return root
+end
+
+for _, g in ipairs(StarterGui:GetChildren()) do
+	if g.Name == "HussHud" then g:Destroy() end
+end
+
+local function evState(p) EventBanner.onState(p); EventChip.onState(p); EventChip.tick(0); task.wait() end
+
+local ok, err = pcall(function()
+	-- ------------------------------------------------------------------ the pure parts (once)
+	-- T the ring words
+	do
+		local tag = "ring"
+		Ring._zoneGoalsOn, Ring._giantOn = true, true
+		local function st(over)
+			local s = { kind = "anchor", power = "300", creatureId = "z1_t1", drawn = true }
+			for k, v in pairs(over or {}) do s[k] = v end
+			return s
+		end
+		local ratio = ZG.TOO_STRONG_RATIO or 2.5
+		check(ratio == 2.5, tag .. ": T the limit is 2.5 (m7-numbers 1.5)", ZG.TOO_STRONG_RATIO)
+		check(Ring.wantedFor(st({ power = "251" }), 100) == "tooStrong", tag .. ": T 2.51x is TOO STRONG")
+		check(Ring.wantedFor(st({ power = "250" }), 100) == nil, tag .. ": T exactly 2.5x is not (strictly above)")
+		check(Ring.wantedFor(st({ power = "300" }), 100) == "tooStrong", tag .. ": T 3x is TOO STRONG")
+		check(Ring.wantedFor(st({ power = "100" }), 100) == nil, tag .. ": T an equal boss is not")
+		check(Ring.wantedFor(st({ power = "5,000,000" }), 0) == "tooStrong", tag .. ": T zero Power does not divide by zero")
+		check(Ring.wantedFor(st({ kind = "giant", power = "10" }), 100) == "giant", tag .. ": T the giant's ring says 1.5x YOU (whatever its number)")
+		check(Ring.wantedFor(st({ beaten = true }), 100) == nil and Ring.wantedFor(st({ dying = true }), 100) == nil and Ring.wantedFor(st({ taken = true }), 100) == nil, tag .. ": T a beaten, leaving or taken boss gets no word")
+		Ring._zoneGoalsOn = false
+		check(Ring.wantedFor(st(), 100) == nil, tag .. ": T ZONE_GOALS off: no TOO STRONG")
+		check(Ring.wantedFor(st({ kind = "giant" }), 100) == "giant", tag .. ": T ZONE_GOALS off does not touch the giant's own label")
+		Ring._giantOn = false
+		check(Ring.wantedFor(st({ kind = "giant" }), 100) == nil, tag .. ": T GIANT off: no 1.5x YOU")
+		Ring._zoneGoalsOn, Ring._giantOn = nil, nil
+		check(W.tooStrong == "TOO STRONG" and W.ringGiant == "1.5x YOU", tag .. ": T the words are the spec's", W.tooStrong .. " / " .. W.ringGiant)
+		local snap = Ring.snapshot()
+		check(next(snap.labels) == nil, tag .. ": T no label is left behind")
+	end
+
+	-- B the carry lines
+	do
+		local tag = "rebirth"
+		check(Rebirth.carryGain ~= nil, tag .. ": B Rebirth.carryGain exists")
+		setFlag("CARRY_STACK", true)
+		check(Rebirth.carryGain(1) == 2, tag .. ": B rebirth 1 gives 2", tostring(Rebirth.carryGain(1)))
+		check(Rebirth.carryGain(2) == 3, tag .. ": B rebirth 2 gives 3", tostring(Rebirth.carryGain(2)))
+		check(Rebirth.carryGain(3) == nil and Rebirth.carryGain(4) == nil, tag .. ": B rebirth 3 and later add no line (the limit stays 3)")
+		setFlag("CARRY_STACK", false)
+		check(Rebirth.carryGain(1) == nil and Rebirth.carryGain(2) == nil, tag .. ": B CARRY_STACK off: no line")
+		check(N.ui.rebirth.carryLine == "Carry {n} bosses at once\n", tag .. ": B the line is the manager's wording", N.ui.rebirth.carryLine)
+	end
+
+	for _, v in ipairs(VPS) do
+		local tag = v.name
+		local touch = not v.mouse
+		for _, f in ipairs({ "ZONE_GOALS", "HUSS_METER", "DAY7_ROTATION", "CARRY_STACK" }) do setFlag(f, true) end
+		setFlag("ZONE7", false)
+		ZoneGoal._on, MeterBar._on = true, true
+		ZoneGoal._power, ZoneGoal._rebirths, ZoneGoal._now = 0, 0, function() return T end
+		ZoneGoal._tutorial, ZoneGoal._fight = false, false
+		MeterBar._bag, MeterBar._tutorial, MeterBar._fight, MeterBar._toast = true, false, false, false
+		MeterBar._now = function() return T end
+		MeterBar._state = nil
+		local root = setup(v)
+		local slot = Hud.eventSlot()
+		ZoneGoal.build({ manual = true })
+		MeterBar.build({ manual = true })
+		local function zsnap() return ZoneGoal.snapshot() end
+		local function msnap() return MeterBar.snapshot() end
+		local function zt(dt) T += (dt or 0); ZoneGoal.tick(dt or 0); task.wait() end
+		local function mt() MeterBar.tick(0); task.wait() end
+
+		-- Z1 flag off ---------------------------------------------------------------------------------------------------------------------
+		ZoneGoal._on = false
+		zt()
+		check(not zsnap().visible and ZoneGoal.view() == nil, tag .. ": Z1 ZONE_GOALS off: no chip")
+		ZoneGoal.onNotice({ kind = "zoneReady", n = 2 })
+		zt()
+		check(zsnap().ready == nil and zsnap().pending == nil and select(1, Arrow.aimed()) ~= "zoneReady", tag .. ": Z1 ZONE_GOALS off: a READY notice is ignored")
+		ZoneGoal._on = true
+
+		-- Z2 the goal -----------------------------------------------------------------------------------------------------------------------
+		local need2, need3 = Config.Zones.POWER[Ids.creature(2, 1)], Config.Zones.POWER[Ids.creature(3, 1)]
+		local needLast = Config.Zones.POWER[Ids.creature(6, 1)]
+		check(type(need2) == "number" and type(need3) == "number", tag .. ": Z2 the thresholds come from Config.Zones.POWER", tostring(need2))
+		ZoneGoal._power = 0
+		zt()
+		local s = zsnap()
+		check(s.view and s.view.goal.kind == "zone" and s.view.goal.zone == ZG.FIRST_GOAL_ZONE and s.view.goal.need == need2, tag .. ": Z2 first goal is zone 2 at its Common's Power (never zone 1)")
+		local want = ("ZONE 2 at %s"):format(Kit.commas(need2))
+		check(s.view and s.view.text == want, tag .. ": Z2 the chip reads '" .. want .. "'", s.view and s.view.text)
+		check(s.visible and s.text ~= nil and (s.text == want or s.text == W.nextShort:gsub("{n}", "2")), tag .. ": Z2 the chip is drawn", s.text)
+		check(s.view and s.view.icon == "zone2", tag .. ": Z2 the zone's icon")
+		check(s.bar and math.abs(s.bar.value - 0) < 0.01, tag .. ": Z2 the bar is empty at 0 Power", s.bar and s.bar.value)
+		ZoneGoal._power = need2 / 2
+		zt()
+		check(zsnap().bar and math.abs(zsnap().bar.value - 0.5) < 0.01, tag .. ": Z2 the bar is Power / need (0.5)", zsnap().bar and zsnap().bar.value)
+		ZoneGoal._power = need2
+		zt()
+		check(ZoneGoal.view().goal.zone == 3 and ZoneGoal.view().goal.need == need3, tag .. ": Z2 at zone 2's Power the goal is zone 3")
+		ZoneGoal._power = needLast
+		setFlag("ZONE7", true)
+		zt()
+		check(ZoneGoal.view().goal.kind == "zone" and ZoneGoal.view().goal.zone == 7 and ZoneGoal.view().goal.need == Config.Zones.Z7.POWER[Ids.creature(7, 1)], tag .. ": Z2 with ZONE7 on, zone 7 is the last goal (25,000,000)", tostring(ZoneGoal.view().text))
+		setFlag("ZONE7", false)
+		zt()
+		local rq = Config.Rebirth.REQUIRED
+		check(ZoneGoal.view().goal.kind == "rebirth" and ZoneGoal.view().goal.need == rq[1], tag .. ": Z2 past the last zone the goal is the rebirth's Power", tostring(ZoneGoal.view().goal.need))
+		check(ZoneGoal.view().text == ("REBIRTH at %s"):format(Kit.commas(rq[1])), tag .. ": Z2 'REBIRTH at ...'", ZoneGoal.view().text)
+		ZoneGoal._rebirths = 1
+		check(ZoneGoal.view().goal.need == rq[2], tag .. ": Z2 after a rebirth the next one's Power")
+		ZoneGoal._rebirths = #rq
+		zt()
+		check(ZoneGoal.view() == nil and not zsnap().visible, tag .. ": Z2 every rebirth done: no chip")
+		ZoneGoal._rebirths, ZoneGoal._power = 0, need2 * 0.5
+		zt()
+
+		-- Z3 hidden in a fight / the tutorial / a banner ---------------------------------------------------------------------------------------
+		ZoneGoal._fight = true; zt()
+		check(not zsnap().visible, tag .. ": Z3 hidden in a fight")
+		ZoneGoal._fight = false; zt()
+		ZoneGoal._tutorial = true; zt()
+		check(not zsnap().visible, tag .. ": Z3 hidden while the tutorial holds")
+		ZoneGoal._tutorial = false; zt()
+		check(zsnap().visible, tag .. ": Z3 back after")
+		EventBanner.onAnnounce({ key = "giantHere" })
+		task.wait(0.25)
+		zt()
+		check(not zsnap().visible and not EventBanner.slotFree(), tag .. ": Z3 hidden while a banner holds the slot")
+		local guard = 0
+		while (EventBanner.snapshot().stage or EventBanner.snapshot().queue > 0) and guard < 400 do
+			T += 0.25
+			EventBanner.tick(0.25)
+			task.wait()
+			guard += 1
+		end
+		zt()
+		check(zsnap().visible, tag .. ": Z3 back after the banner")
+
+		-- Z5 display only -------------------------------------------------------------------------------------------------------------------
+		check(zsnap().root ~= nil and not hasButton(zsnap().root), tag .. ": Z5 the chip has no button (display only, not in the pad chain)")
+
+		-- overlap rows: with the event chip showing the longest text ------------------------------------------------------------------------------
+		evState({ giant = { hour = 4, endsAt = T + 492 }, titanHourNext = T + 8040 })
+		ZoneGoal._power = need2 * 0.5
+		zt()
+		MeterBar._state = { Count = 120, Target = 300, RestUntil = 0, FilledAt = 0 }
+		MeterBar.build({ manual = true })
+		mt()
+		local rootW, rootH = root.AbsoluteSize.X / Kit.scale(), root.AbsoluteSize.Y / Kit.scale()
+		local hr = rect(root, Hud.huss.instance())
+		local hold = require(Ui.HussBar).parts()
+		local holdR = hold and rect(root, hold.root)
+		local ctr = require(Ui.Counters).instance()
+		local ctrR = ctr and rect(root, ctr)
+		local function clear(name, label, r, rr)
+			check(not rr or not overlap(r, rr), tag .. ": L " .. label .. " clear of " .. name, rr and (fmt(r) .. " vs " .. fmt(rr)))
+		end
+		local function rowsAgainst(label, r)
+			clear("the Huss button", label, r, hr)
+			clear("the hold bar", label, r, holdR)
+			clear("the counters", label, r, ctrR)
+			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
+				local rc = root:FindFirstChild(nm)
+				if rc and rc.Visible then
+					for _, h in ipairs(rc:GetChildren()) do
+						if h:IsA("GuiObject") and h.Visible and h.AbsoluteSize.X > 0 then
+							clear(nm .. "." .. h.Name, label, r, rect(root, h))
+						end
+					end
+				end
+			end
+			check(r.x0 >= 0 and r.x1 <= rootW and r.y0 >= 0 and r.y1 <= rootH, tag .. ": L " .. label .. " inside the screen", fmt(r))
+		end
+		local zs, es, ms = zsnap(), EventChip.snapshot(), msnap()
+		check(zs.visible and es.visible and ms.visible, tag .. ": L zone chip, event chip and meter bar all show together", tostring(zs.visible) .. tostring(es.visible) .. tostring(ms.visible))
+		local zr, er, mr = rect(root, zs.root), rect(root, es.root), rect(root, ms.root)
+		rowsAgainst("zone chip", zr)
+		rowsAgainst("event chip", er)
+		rowsAgainst("meter bar", mr)
+		clear("the event chip", "zone chip", zr, er)
+		clear("the zone chip", "meter bar", mr, zr)
+		clear("the event chip", "meter bar", mr, er)
+		check(zr.y1 - zr.y0 <= 32.5 and mr.y1 - mr.y0 <= 24.5, tag .. ": L the chip is one row (32) and the bar 24 high", fmt(zr) .. " " .. fmt(mr))
+		print(("ScreensM7Goals: INFO %s scale %.3f zone %s mode %s stacked %s | event %s | meter %s mode %s | huss %s"):format(tag, Kit.scale(), fmt(zr), tostring(zs.mode), tostring(zs.root:GetAttribute("Stacked")), fmt(er), fmt(mr), tostring(ms.mode), fmt(hr)))
+		-- the longest goal text, the longest event text, then the zone card's strip
+		ZoneGoal._power = 0
+		ZoneGoal._rebirths = 0
+		for _, p in ipairs({ 0, needLast, needLast * 0 }) do
+			ZoneGoal._power = p
+			zt(); mt()
+			local z2 = zsnap()
+			if z2.visible then
+				local r2 = rect(root, z2.root)
+				rowsAgainst("zone chip (" .. tostring(z2.text) .. ")", r2)
+				clear("the event chip", "zone chip (" .. tostring(z2.text) .. ")", r2, rect(root, EventChip.snapshot().root))
+			end
+		end
+		ZoneGoal._power = need2 * 0.5
+		zt(); mt()
+		auditTree(tag .. " zone chip", zsnap().root, touch)
+		auditTree(tag .. " meter bar", msnap().root, touch, true) -- the bar is clean text wells (no stud surface to count)
+		check(msnap().root ~= nil and not hasButton(msnap().root), tag .. ": Z5 the meter bar has no button (display only)")
+
+		-- Z4 READY ---------------------------------------------------------------------------------------------------------------------------
+		sounds = {}
+		ZoneGoal._power = need3
+		T = T0
+		ZoneGoal.onNotice({ kind = "zoneReady", n = 1 })
+		ZoneGoal.onNotice({ kind = "zoneReady", n = "x" })
+		ZoneGoal.onNotice("junk")
+		ZoneGoal.onNotice({ kind = "other", n = 3 })
+		zt()
+		check(zsnap().ready == nil and zsnap().pending == nil, tag .. ": Z4 zone 1, garbage and other kinds are ignored")
+		ZoneGoal.onNotice({ kind = "zoneReady", n = 3 })
+		zt()
+		s = zsnap()
+		check(s.ready ~= nil and s.ready.n == 3, tag .. ": Z4 the READY moment starts for zone 3")
+		check(s.view and s.view.text == "ZONE 3 READY!" and s.view.ready, tag .. ": Z4 the chip reads ZONE 3 READY!", s.view and s.view.text)
+		check(s.plate and s.plate.BackgroundColor3 == C.cashGreen, tag .. ": Z4 the chip is green")
+		check((sounds.zoneReady or 0) >= 1, tag .. ": Z4 the sound moment zoneReady is emitted", sounds.zoneReady)
+		local owner, name = Arrow.aimed()
+		check(owner == "zoneReady" and name == "zoneReady_3", tag .. ": Z4 the guide arrow aims at gate 3", tostring(owner) .. "/" .. tostring(name))
+		check(s.aimed and s.aimed.untilT == T0 + ZG.ARROW_S or (s.aimed and math.abs(s.aimed.untilT - (T + ZG.ARROW_S)) < 5), tag .. ": Z4 the arrow lasts ARROW_S (" .. ZG.ARROW_S .. " s)")
+		rowsAgainst("READY chip", rect(root, zsnap().root))
+		zt(4)
+		check(zsnap().ready == nil and zsnap().view.text ~= "ZONE 3 READY!", tag .. ": Z4 the chip is back to the goal after READY_S")
+		check(select(1, Arrow.aimed()) == "zoneReady", tag .. ": Z4 the arrow is still on")
+		zt(ZG.ARROW_S)
+		check(select(1, Arrow.aimed()) ~= "zoneReady" and zsnap().aimed == nil, tag .. ": Z4 the arrow is gone after ARROW_S")
+		-- a fight holds it, then it plays; and it is dropped when the wait is too long
+		ZoneGoal._fight = true
+		ZoneGoal.onNotice({ kind = "zoneReady", n = 2 })
+		zt()
+		check(zsnap().ready == nil and zsnap().pending ~= nil, tag .. ": Z4 a READY during a fight waits")
+		ZoneGoal._fight = false
+		zt()
+		check(zsnap().ready ~= nil and zsnap().ready.n == 2 and zsnap().pending == nil, tag .. ": Z4 it plays when the fight is over")
+		zt(10)
+		ZoneGoal._fight = true
+		ZoneGoal.onNotice({ kind = "zoneReady", n = 4 })
+		zt(25)
+		check(zsnap().pending == nil and zsnap().stats.dropped >= 1, tag .. ": Z4 a READY held for too long is dropped, not stacked")
+		ZoneGoal._fight = false
+		zt(ZG.ARROW_S)
+		check(select(1, Arrow.aimed()) ~= "zoneReady", tag .. ": Z4 no arrow is left behind")
+		pcall(function() Arrow.clear("zoneReady") end)
+
+		-- the fight plate: the chip and the bar step aside ------------------------------------------------------------------------------------------
+		ZoneGoal._fight, MeterBar._fight = nil, nil
+		Hud.fight.show({ creatureId = "z1_t1", band = "hard", health = 150, maxHealth = 250, hearts = 3 })
+		task.wait()
+		zt(); mt()
+		check(not zsnap().visible and not msnap().visible, tag .. ": L in a fight the zone chip and the meter bar are hidden (the event chip is icon-only under the plate)")
+		Hud.fight.hide()
+		task.wait()
+		ZoneGoal._fight, MeterBar._fight = false, false
+		zt(); mt()
+
+		-- Meter ----------------------------------------------------------------------------------------------------------------------------------
+		-- M1 flag off / no folder
+		MeterBar._on = false
+		mt()
+		check(not msnap().visible and MeterBar.view() == nil, tag .. ": M1 HUSS_METER off: no bar even with state")
+		MeterBar._on = true
+		local keep = MeterBar._state
+		MeterBar._state = nil
+		mt()
+		check(not msnap().visible, tag .. ": M1 no HussMeter folder and no state: no bar")
+		MeterBar._state = keep
+		MeterBar.build({ manual = true })
+		mt()
+		-- M2 fill
+		ms = msnap()
+		check(ms.visible and ms.view.mode == "fill" and ms.view.text == "HUSS METER 120 / 300", tag .. ": M2 filling reads HUSS METER 120 / 300", ms.view and ms.view.text)
+		check(ms.bar and math.abs(ms.bar.value - 0.4) < 0.01 and ms.view.fill == C.plateBlue, tag .. ": M2 the bar is 0.4, plate blue", ms.bar and ms.bar.value)
+		-- M4 at most once per PUBLISH_S: a change inside the window is held, then applied
+		MeterBar._state = { Count = 130, Target = 300, RestUntil = 0, FilledAt = 0 }
+		mt()
+		check(msnap().shown.count == 120, tag .. ": M4 a change inside PUBLISH_S is held", msnap().shown.count)
+		task.wait((MT.PUBLISH_S or 1) + 0.1)
+		mt()
+		check(msnap().shown.count == 130, tag .. ": M4 and applied after it", msnap().shown.count)
+		-- M3 near
+		MeterBar._state = { Count = 280, Target = 300, RestUntil = 0, FilledAt = 0 }
+		task.wait((MT.PUBLISH_S or 1) + 0.1)
+		mt()
+		ms = msnap()
+		check(ms.view.mode == "near" and ms.view.fill == C.alarmOrange and ms.view.text == "ALMOST! 280 / 300", tag .. ": M3 near: orange, ALMOST! 280 / 300", ms.view.text)
+		check((sounds.meterNear or 0) >= 1, tag .. ": M3 the sound moment meterNear", sounds.meterNear)
+		-- M6 full: a new FilledAt (the first read at join is not a callout)
+		sounds = {}
+		MeterBar._state = { Count = 0, Target = 300, RestUntil = T + MT.REST_S, FilledAt = T - 1 }
+		task.wait((MT.PUBLISH_S or 1) + 0.1)
+		mt()
+		ms = msnap()
+		check(ms.view.mode == "full" and ms.view.text == "FULL! 2x POWER" and ms.view.fill == C.cashGreen, tag .. ": M6 a new FilledAt: FULL! 2x POWER, green", ms.view.mode .. " " .. tostring(ms.view.text))
+		check((sounds.meterFull or 0) == 1, tag .. ": M6 meterFull once", sounds.meterFull)
+		task.wait(3.2)
+		mt()
+		-- M5 resting
+		ms = msnap()
+		local left = MT.REST_S
+		check(ms.view.mode == "rest" and ms.view.fill == C.disabledGrey, tag .. ": M5 after the callout the bar rests, grey", ms.view.mode)
+		check(ms.view.text == "RESTING 10:00" or ms.view.text == "RESTING 9:59", tag .. ": M5 RESTING from RestUntil (" .. left .. " s = 10:00)", ms.view.text)
+		T += 48
+		mt()
+		check(MeterBar.view().text == "RESTING 9:12", tag .. ": M5 RESTING 9:12 after 48 s", MeterBar.view().text)
+		check((sounds.meterRest or 0) == 1, tag .. ": M5 the sound moment meterRest once", sounds.meterRest)
+		check(not hasText(msnap().root, "{"), tag .. ": M5 no raw placeholder on the bar")
+		-- M7 hidden
+		MeterBar._fight = true; mt()
+		check(not msnap().visible, tag .. ": M7 hidden in a fight")
+		MeterBar._fight = false; MeterBar._tutorial = true; mt()
+		check(not msnap().visible, tag .. ": M7 hidden in the tutorial")
+		MeterBar._tutorial = false; MeterBar._bag = false; mt()
+		check(not msnap().visible, tag .. ": M7 hidden away from the bag and the plot")
+		MeterBar._bag = true; MeterBar._toast = true; mt()
+		check(not msnap().visible, tag .. ": M7 hidden while a toast is up")
+		MeterBar._toast = false; mt()
+		check(msnap().visible, tag .. ": M7 back when clear")
+		rowsAgainst("meter bar (resting)", rect(root, msnap().root))
+		-- the real toast in the real row: the bar yields
+		MeterBar._toast = nil
+		Toasts.show("Test line", nil, 2)
+		task.wait(0.3)
+		mt()
+		check(not msnap().visible, tag .. ": M7 a real toast hides the bar (they share the row)")
+		task.wait(2.5)
+
+		-- R the NEXT WEEK card ------------------------------------------------------------------------------------------------------------------
+		Rewards.reset()
+		Rewards._fire = function() end
+		Rewards._now = function() return 1000000 end
+		local cards = {}
+		for i, row in ipairs(Config.Rewards.DAILY) do
+			local c = { kind = row.kind }
+			if row.kind == "boost" then c.boost, c.seconds = row.boost, row.seconds else c.cash = 1000 * i end
+			if row.kind == "special" then c.creatureId = Ids.SPECIAL end
+			cards[i] = c
+		end
+		local function feed(extra)
+			Rewards.onQuote({ quoteKey = "k7", expiresAt = 1000300, day = 20000, index = 7, claimable = true, cards = cards, nextDayAt = 1000000 + 5 * 3600 })
+			local st = { daily = { index = 7, claimable = true, lastDay = 19999, weeks = 0, nextDayAt = 1000000 + 5 * 3600 }, group = { rewarded = true, claimable = false, cash = 1500, seconds = 1800 }, invite = { total = 0, today = 0, cap = 5, cash = 1200 } }
+			for k, val in pairs(extra or {}) do st[k] = val end
+			Rewards.onState(st)
+		end
+		Rewards.start({ Hud = Hud })
+		task.wait()
+		local function body() return Hud.layer():FindFirstChild("Modal_Rewards") end
+		local function nextCard() local b = body() return b and b:FindFirstChild("NextWeek", true) end
+		local function reopen()
+			Rewards.close(); task.wait(); Rewards.open(); task.wait(0.2)
+		end
+		feed({ nextSpecial = "sp_scrap", nextOwned = false })
+		reopen()
+		local nc = nextCard()
+		check(nc ~= nil and hasText(nc, "NEXT WEEK") and hasText(nc, "???"), tag .. ": R unowned next special: 'NEXT WEEK ???'")
+		check(nc ~= nil and nc:FindFirstChild("Silhouette", true) ~= nil, tag .. ": R with a black silhouette")
+		if nc then
+			local sil = nc:FindFirstChild("Silhouette", true)
+			local tint = sil and sil:FindFirstChild("Head") and sil.Head.BackgroundColor3
+			check(tint ~= nil and tint.R < 0.12 and tint.G < 0.14 and tint.B < 0.16, tag .. ": R the silhouette is black (the ink)", tint and tint:ToHex())
+		end
+		feed({ nextSpecial = nil, nextOwned = false })
+		reopen()
+		nc = nextCard()
+		check(nc ~= nil and hasText(nc, "COMING SOON") and not hasText(nc, "???"), tag .. ": R one entry in the rotation: 'COMING SOON'")
+		feed({ nextSpecial = "sp_champ", nextOwned = true })
+		reopen()
+		nc = nextCard()
+		check(nc ~= nil and hasText(nc, N.creatures.sp_champ) and nc:FindFirstChild("Silhouette", true) == nil, tag .. ": R owned: its picture and name, no silhouette")
+		feed({})
+		reopen()
+		check(nextCard() == nil, tag .. ": R the server sends no rotation fields (flag off there): no card")
+		feed({ nextSpecial = "sp_scrap", nextOwned = false })
+		setFlag("DAY7_ROTATION", false)
+		reopen()
+		check(nextCard() == nil, tag .. ": R DAY7_ROTATION off here: no card")
+		setFlag("DAY7_ROTATION", true)
+		reopen()
+		nc = nextCard()
+		check(nc ~= nil, tag .. ": R back on")
+		local rb = body()
+		if rb and nc then
+			local nr = rect(root, nc)
+			local br = rect(root, rb)
+			check(nr.x0 >= br.x0 - 0.5 and nr.x1 <= br.x1 + 0.5 and nr.y0 >= br.y0 - 0.5, tag .. ": R the card is inside the body", fmt(nr) .. " in " .. fmt(br))
+			for _, d in ipairs(rb:GetDescendants()) do
+				if d.Name == "SpecialChip" and d:IsA("GuiObject") then
+					check(not overlap(nr, rect(root, d)), tag .. ": R clear of the SPECIAL chip", fmt(nr) .. " vs " .. fmt(rect(root, d)))
+				end
+			end
+			local strip = rb:FindFirstChild("Strip", true)
+			if strip then
+				check(nr.y1 <= rect(root, strip).y0 + 0.5, tag .. ": R the card sits in the chip band, above the strip", fmt(nr))
+			end
+			print(("ScreensM7Goals: INFO %s next-week card %s body %s"):format(tag, fmt(nr), fmt(br)))
+			auditTree(tag .. " rewards", rb, touch)
+		end
+		Rewards.close()
+
+		-- B the carry lines on the screen ---------------------------------------------------------------------------------------------------------
+		Rebirth.start()
+		task.wait()
+		local function rebirthHas(str)
+			Rebirth.close(); task.wait(); Rebirth.open(); task.wait(0.2)
+			local lay = Hud.layer()
+			local found = hasText(lay, str)
+			return found
+		end
+		setFlag("CARRY_STACK", true)
+		Rebirth.onProfile({ power = 0, rebirths = 0, spinTickets = 0, boughtCash = 0 })
+		check(rebirthHas("Carry 2 bosses at once"), tag .. ": B rebirth 1's YOU GET lists 'Carry 2 bosses at once'")
+		Rebirth.onProfile({ rebirths = 1 })
+		check(rebirthHas("Carry 3 bosses at once"), tag .. ": B rebirth 2's YOU GET lists 'Carry 3 bosses at once'")
+		Rebirth.onProfile({ rebirths = 2 })
+		check(not rebirthHas("bosses at once"), tag .. ": B rebirth 3 adds no carry line")
+		check(not hasText(Hud.layer(), "{"), tag .. ": B no raw placeholder on the screen")
+		Rebirth.onProfile({ rebirths = 0 })
+		Rebirth.openConfirm()
+		task.wait(0.2)
+		check(hasText(Hud.layer(), "carry 2 bosses at once, "), tag .. ": B the confirm text names it too")
+		setFlag("CARRY_STACK", false)
+		check(not rebirthHas("bosses at once") and not hasText(Hud.layer(), "{carry}"), tag .. ": B CARRY_STACK off: the M6 text, no placeholder left")
+		Rebirth.close()
+
+		-- G every flag off: nothing of it exists ------------------------------------------------------------------------------------------------
+		ZoneGoal._on, MeterBar._on = false, false
+		for _, f in ipairs({ "ZONE_GOALS", "HUSS_METER", "DAY7_ROTATION", "CARRY_STACK" }) do setFlag(f, false) end
+		evState({})
+		zt(); mt()
+		check(not zsnap().visible and not msnap().visible, tag .. ": G all flags off: no zone chip, no meter bar")
+		local stray = 0
+		for _, d in ipairs(root:GetDescendants()) do
+			if (d.Name == "ZoneGoalChip" or d.Name == "HussMeterBar") and d:IsA("GuiObject") and d.Visible then stray += 1 end
+		end
+		check(stray == 0, tag .. ": G no visible ZoneGoalChip / HussMeterBar in the HUD", stray)
+		Rewards.reset()
+		feed({ nextSpecial = "sp_scrap", nextOwned = false })
+		reopen()
+		check(nextCard() == nil, tag .. ": G no NEXT WEEK card")
+		Rewards.close()
+
+		ZoneGoal.destroy()
+		MeterBar.destroy()
+		EventChip.destroy()
+		EventBanner.destroy()
+		pcall(function() Arrow.clear("zoneReady") end)
+		Rebirth.close()
+		Hud.destroy()
+		sounds = {}
+	end
+end)
+if not ok then
+	failed += 1
+	print("ScreensM7Goals: ERROR " .. tostring(err))
+end
+offSound()
+ZoneGoal._on, ZoneGoal._power, ZoneGoal._rebirths, ZoneGoal._now, ZoneGoal._tutorial, ZoneGoal._fight, ZoneGoal._reduced = nil, nil, nil, nil, nil, nil, nil
+MeterBar._on, MeterBar._state, MeterBar._now, MeterBar._bag, MeterBar._tutorial, MeterBar._fight, MeterBar._toast, MeterBar._reduced = nil, nil, nil, nil, nil, nil, nil, nil
+Ring._zoneGoalsOn, Ring._giantOn, Ring._power = nil, nil, nil
+EventChip._now, EventChip._reduced, EventChip._calendarOn, EventChip._bossHoursOn = nil, nil, nil, nil
+EventBanner._now, EventBanner._reduced = nil, nil
+Rewards._fire, Rewards._now = nil, nil
+pcall(function() ZoneGoal.destroy() end)
+pcall(function() MeterBar.destroy() end)
+pcall(function() EventChip.destroy() end)
+pcall(function() EventBanner.destroy() end)
+pcall(function() Arrow.clear("zoneReady") end)
+pcall(function() Ring.stop() end)
+pcall(function() Hud.destroy() end)
+if flagsCopy then
+	for name, v in pairs(savedFlags) do flagsCopy:SetAttribute(name, v) end
+end
+if createdFlags then
+	local f = ReplicatedStorage:FindFirstChild(Features.FOLDER)
+	if f then f:Destroy() end
+end
+for _, g in ipairs(StarterGui:GetChildren()) do
+	if g.Name == "HussHud" then g:Destroy() end
+end
+print(("ScreensM7Goals: %d passed, %d failed"):format(passed, failed))
+print(failed == 0 and "ScreensM7Goals: PASS" or "ScreensM7Goals: FAIL")

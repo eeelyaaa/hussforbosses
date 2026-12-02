@@ -1,0 +1,28 @@
+{
+ "event": "meterFull: the Huss Meter fills, 2x Power for everyone (2D, the whole server)",
+ "feel": "group Events",
+ "question": "Which one is 'the meter is full, everyone gets a boost' (a bell, bright)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot bell/shop, cut to 1.4 s [DEFAULT]",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -6.1 dBFS at 0.192 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: riser/snatch then bell/desk at 0.55 s",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -1.6 dBFS at 0.447 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot note/fm_bell",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -3.5 dBFS at 0.010 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

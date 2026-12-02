@@ -1,0 +1,28 @@
+{
+ "event": "giantKeep: the first win, it shrinks into a crate that flies to your plot (2D, own)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'shrunk into a prize and sent to your base'?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: whoosh/pass then like/pop at 0.5 s [DEFAULT]",
+   "length": "1.30 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.456 s; LUFS -14.1; lead 110 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: swoosh/out then pop/soft at 0.40 s",
+   "length": "0.68 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.024 s; LUFS -14.1; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot send/lift",
+   "length": "1.30 s",
+   "notes": "1 take(s); peak -3.1 dBFS at 0.136 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

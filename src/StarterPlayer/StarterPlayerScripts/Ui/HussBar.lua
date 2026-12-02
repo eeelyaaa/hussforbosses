@@ -31,6 +31,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Config = require(Shared:WaitForChild("Config"))
 local C, U = Skin.Tokens.colors, Skin.Tokens.ui
+local BonusChips = require(script.Parent.BonusChips)
 
 local HussBar = {}
 local S = nil
@@ -70,6 +71,9 @@ local function paintZone()
 	local has = z ~= nil and z.barEnd ~= nil and z.barEnd > 0
 	S.near.Visible, S.perfect.Visible, S.centreLine.Visible = has, has, has
 	if not has then
+		for _, f in ipairs({ S.zenHi, S.zenLo, S.tickHi, S.tickLo }) do
+			f.Visible = false
+		end
 		return
 	end
 	local c, w3, w2 = z.centre / z.barEnd, z.w3 / z.barEnd, z.w2 / z.barEnd
@@ -81,6 +85,25 @@ local function paintZone()
 	band(S.near, w2)
 	band(S.perfect, w3)
 	S.centreLine.Position = UDim2.new(0, 0, topScale(math.clamp(c, 0, 1)), -1)
+	-- M7 W2 (m7-spec 7.3, flag PET_PROMPTS): a Zen Panda owner sees where the Perfect zone would end without the pet: a tick on each edge of
+	-- the zone it would have had, and the extra width in a lighter shade. Display only (the zone itself is the server's, already widened).
+	local mult = BonusChips.benefit("pet_focus", "zone", "mult")
+	local zen = mult ~= nil and mult > 1 and BonusChips.active("pet_focus")
+	for _, f in ipairs({ S.zenHi, S.zenLo, S.tickHi, S.tickLo }) do
+		f.Visible = zen
+	end
+	if zen then
+		local base = w3 / mult
+		local function extra(f: Frame, a: number, b: number)
+			local lo, hi = math.clamp(math.min(a, b), 0, 1), math.clamp(math.max(a, b), 0, 1)
+			f.Position = UDim2.fromScale(0, topScale(hi))
+			f.Size = UDim2.fromScale(1, math.max(hi - lo, 0))
+		end
+		extra(S.zenHi, c + base, c + w3)
+		extra(S.zenLo, c - w3, c - base)
+		S.tickHi.Position = UDim2.new(0.5, 0, topScale(math.clamp(c + base, 0, 1)), 0)
+		S.tickLo.Position = UDim2.new(0.5, 0, topScale(math.clamp(c - base, 0, 1)), 0)
+	end
 end
 
 local function paintFill(p: number?, shown: boolean)
@@ -216,6 +239,20 @@ function HussBar.build(holder: Instance)
 	S.centreLine = frame(root, "CentreLine", C.ink, 7)
 	S.centreLine.Size = UDim2.new(1, 0, 0, 2)
 	S.near.Visible, S.perfect.Visible, S.centreLine.Visible = false, false, false
+	-- M7 W2 (PET_PROMPTS, Zen Panda): the extra width of the Perfect zone (lighter, over the yellow) and a tick on each edge of the zone it would
+	-- have without the pet. Hidden unless the flag is on and the pet is owned (paintZone decides).
+	S.zenHi = frame(root, "ZenExtraHi", C.white, 7)
+	S.zenLo = frame(root, "ZenExtraLo", C.white, 7)
+	S.zenHi.BackgroundTransparency, S.zenLo.BackgroundTransparency = 0.45, 0.45
+	for _, nm in ipairs({ "Hi", "Lo" }) do
+		local t = frame(root, "ZenTick" .. nm, C.ink, 8)
+		t.AnchorPoint = Vector2.new(0.5, 0.5)
+		t.Size = UDim2.new(1, 8, 0, 3)
+		S["tick" .. nm] = t
+	end
+	for _, f in ipairs({ S.zenHi, S.zenLo, S.tickHi, S.tickLo }) do
+		f.Visible = false
+	end
 
 	-- M5-F-3: the wind-up's "too late" tint (above the strike line, under the yellow band) and the strike line itself (over everything)
 	S.danger = frame(root, "DangerZone", C.band.brutal, 4)

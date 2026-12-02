@@ -1,0 +1,28 @@
+{
+ "event": "giantLeave: the leap away over the wall at the hour's end (3D, heard to 120 studs)",
+ "feel": "group Gameplay",
+ "question": "Which one is a giant leaping away?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot whoosh_big/cape [DEFAULT]",
+   "length": "1.16 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.240 s; LUFS -16.8; lead 21 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot whoosh/pass",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -1.9 dBFS at 0.624 s; LUFS -15.8; lead 37 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot swoosh/out",
+   "length": "0.63 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.024 s; LUFS -14.4; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "event": "Hour end, first half: a big yawn before the leap (3D at the giant; the move starts it, the leap is 1.9 s later)",
+ "feel": "group Gameplay",
+ "question": "Does A read as a yawn (it is the one yawn design earshot has, a person's)? B is only air.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot yawn/person, cut to 1.8 s (the yawn move is 0 to 1.2 s, the leap at 1.9 s) [DEFAULT]",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.064 s; LUFS -19.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot whoosh/deep (a long breath of air)",
+   "length": "1.41 s",
+   "notes": "1 take(s); peak -2.7 dBFS at 0.402 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

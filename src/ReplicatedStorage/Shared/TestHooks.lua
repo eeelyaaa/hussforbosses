@@ -151,6 +151,13 @@ local HOOKS: { [string]: Hook } = {
 	MeterTarget = { kind = "config", type = "number", doc = "replaces the meter's target for fills that start while it is set (Systems/Meter, scripter B)" },
 	-- the animator-vfx's line (verification/m7-giant-feel.md), added by scripter A
 	GiantShow = { kind = "client", type = "string", doc = "'arrive' | 'slam' | 'down' | 'keep' | 'getUp' | 'leave' | 'rumble' | 'stars' | 'walk' | 'idle' | 'standIn' | 'standInOff': Controllers/Giant plays that moment on the drawn giant, else on a stand-in rig made 40 studs ahead of the camera (needs the GIANT flag); cleared after use (M7 W1 animator)" },
+	-- M7 W2 (requirements/m7-contract.md section 8; scripter D owns this block in W2 and adds each owner's row from the contract)
+	ZoneReadyReset = { kind = "state", type = "boolean", doc = "true: clears the test player's ZoneReady<n> flags (Systems/ZoneGoals, scripter C)" },
+	UnderdogGap = { kind = "config", type = "number", doc = "seconds; replaces both UNDERDOG banner gaps, per player and per server (0 for checks) (Systems/Underdog, scripter C)" },
+	OfferForce = { kind = "config", type = "string", doc = "'fightLost' | 'offlineCapped': that pet tile ignores the time caps (never the owned, price or first-session rules); 'none' (Systems/Offers, scripter C)" },
+	OfferReset = { kind = "state", type = "boolean", doc = "true: clears the test player's offers and this session's tile counters (Systems/Offers, scripter C)" },
+	Day7Week = { kind = "config", type = "number", doc = "0..999999: daily.weeks as the day-7 rotation reads it (this week's special, next week's; Systems/Rewards.day7Weeks, flag DAY7_ROTATION); a change re-sends Rewards.State and drops the quote (scripter D)" },
+	CarryLimit = { kind = "config", type = "number", doc = "1..3: replaces the carry-stack limit for every player (Systems/Carry, flag CARRY_STACK, scripter E)" },
 }
 
 -- PTR-0 (W0-FLAGS): the feature-flag family. HFB_Flag_<NAME> = "on" | "off" forces Config.Features.FLAGS[NAME] either way in

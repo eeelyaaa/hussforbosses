@@ -16,6 +16,9 @@
 -- in the tutorial's fight; (1 / r) ^ 2.5 under it), so perfect timing alone cannot beat a boss far above the player's Power.
 -- Other systems: Fight.onStart(fn(player, fight)), Fight.onEnd(fn(player, fight, state)) (M1-11's Carry
 -- listens for state == "win" to put the boss on the player's head).
+-- M7 CARRY_STACK (scripter E, W2; requirements/m7-carry-stack.md 2.2): Fight.Start while carrying is refused 'carrying' only when the
+-- stack is at Carry.limit (1 with the flag off: the old refusal); the win goes on top of the stack (Carry's onEnd listener), a loss or a
+-- run leaves it. Fight.isFrozen(player) tells Systems/Carry the fight holds the player still (speed and movement check are Fight's).
 -- M7 (scripter A, W1; requirements/m7-contract.md sections 1 and 4; m7-spec 1.2-1.5; m7-numbers 1.1):
 --   * Fight.decorate(fn(player, fight?, state, payload)): every listener runs (pcall, no yield expected) before EVERY Fight.State send
 --     (started, refused, win, loss, run) and may add its M7 field to the payload (the giant's reveal, W2's offer and underdog).
@@ -228,6 +231,12 @@ local function freeze(player: Player)
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
 	hum.JumpHeight = 0
+end
+
+-- M7 CARRY_STACK (scripter E, W2): is the player held still by a fight right now (the fight, or a loss's knockdown before the unfreeze)?
+-- Systems/Carry leaves the walk speed and the movement check alone while this is true (a carrier may fight under the stack limit).
+function Fight.isFrozen(player: Player): boolean
+	return frozen[player] ~= nil
 end
 
 local function unfreeze(player: Player)
@@ -883,6 +892,25 @@ end
 -- Spam: Net's rate limit (Config.Punch.RATE "Fight.Start") drops extra sends before this runs.
 local Roam = require(script.Parent.Roam)
 
+-- M7 CARRY_STACK: the stack limit from Systems/Carry (required lazily: Carry requires this module). 1 if Carry is not there.
+local carryMod: any = nil
+local function carryLimit(player: Player): number
+	if carryMod == nil then
+		local m = script.Parent:FindFirstChild("Carry")
+		local ok, mod = pcall(function()
+			return m and require(m) :: any
+		end)
+		carryMod = if ok and type(mod) == "table" then mod else false
+	end
+	if carryMod and type(carryMod.limit) == "function" then
+		local ok, n = pcall(carryMod.limit, player)
+		if ok and typeof(n) == "number" then
+			return n
+		end
+	end
+	return 1
+end
+
 function Fight.canStartRoamer(player: Player, id: string): string?
 	-- M7: the giant's own refusals come first, in the spec's order (tutorial, closed, wonThisHour); off flags = 'bad' (silent)
 	local _, rkind = Ids.parseRoamer(id)
@@ -907,8 +935,14 @@ function Fight.canStartRoamer(player: Player, id: string): string?
 	end
 	-- REL-CARRY-1: only a boss ON THE HEAD blocks a fight. A dropped one (p.carry.state "dropped") used to refuse here for the
 	-- whole grab window while the client showed FIGHT; now the start goes ahead and Systems/Carry clears the drop (Fight.onStart).
+	-- M7 CARRY_STACK (scripter E, W2; requirements/m7-carry-stack.md 2.2): a carrier may start a fight while the stack holds fewer
+	-- than Carry.limit (1 with the flag off, so off = exactly the old refusal); the win goes on top (Carry's onEnd listener). At the
+	-- limit: 'carrying' as before. The count is the server's own (the session's runtime carry), never a client value.
 	if p.carry ~= nil and p.carry.state ~= "dropped" then
-		return "carrying"
+		local count = if typeof(p.carry.count) == "number" then p.carry.count else 1
+		if count >= carryLimit(player) then
+			return "carrying"
+		end
 	end
 	if fights[player] then
 		return "running"

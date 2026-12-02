@@ -74,8 +74,21 @@ local function report()
 		act = s.active and #s.active or 0,
 	}
 	line.vt, line.vr, line.ti = titans()
+	-- M7 W2 merge (E11): with CALENDAR on, Ui/EventChip owns the slot and draws the Titan / Rush timer instead of the small banner
+	-- (EventBanner chipOwns). co = the chip owns the slot, cv = it shows, ck = its kind, cr = running, ct = its timer text.
+	local okC, EC = pcall(require, Ui:FindFirstChild("EventChip"))
+	if okC and type(EC) == "table" and type(EC.snapshot) == "function" then
+		local okS, cs = pcall(EC.snapshot)
+		if okS and type(cs) == "table" then
+			line.co = type(EC.owns) == "function" and EC.owns() == true or false
+			line.cv = cs.visible == true
+			line.ck = cs.view and cs.view.kind or ""
+			line.cr = cs.view and cs.view.running == true or false
+			line.ct = cs.view and cs.view.timeText or ""
+		end
+	end
 	local js = HttpService:JSONEncode(line)
-	local key = js:gsub('"tm":"[^"]*"', "")
+	local key = js:gsub('"tm":"[^"]*"', ""):gsub('"ct":"[^"]*"', "")
 	if key ~= last then
 		last = key
 		n += 1

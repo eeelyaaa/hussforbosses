@@ -1,0 +1,28 @@
+{
+ "event": "Arrival, 0 to 1.6 s: the giant hauls itself over the far wall hand over hand (3D at the giant)",
+ "feel": "group Gameplay",
+ "question": "Which one is something big climbing over a wall (it ends just before the landing)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: three earshot slide/sweep scrapes then a thump/door lean [DEFAULT]",
+   "length": "1.33 s",
+   "notes": "1 take(s); peak -1.3 dBFS at 0.214 s; LUFS -14.0; lead 2 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot rise/breath (a reversed breath swelling)",
+   "length": "1.49 s",
+   "notes": "1 take(s); peak -1.8 dBFS at 1.355 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot riser/dark",
+   "length": "0.87 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.663 s; LUFS -15.7; lead 1 ms; tail clean"
+  }
+ ]
+}

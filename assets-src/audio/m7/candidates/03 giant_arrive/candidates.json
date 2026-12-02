@@ -1,0 +1,28 @@
+{
+ "event": "Arrival, the landing at 1.6 s: a huge thud (3D at the giant, heard to 160 studs)",
+ "feel": "group Gameplay",
+ "question": "Which one is the giant landing? It is the loudest sound in the game, so say if it is too much.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot boom/wide (tam-tam over a bass drum), cut to 2.0 s [DEFAULT]",
+   "length": "2.00 s",
+   "notes": "1 take(s); peak -1.1 dBFS at 0.033 s; LUFS -21.2; lead 1 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot land/heavy",
+   "length": "0.83 s",
+   "notes": "1 take(s); peak -1.1 dBFS at 0.010 s; LUFS -15.8; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: land/heavy with boom/deep under it",
+   "length": "0.83 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.171 s; LUFS -16.2; lead 0 ms; tail clean"
+  }
+ ]
+}

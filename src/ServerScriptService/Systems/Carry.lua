@@ -38,6 +38,25 @@
 --
 -- c2s: Carry.Grab { uid }; Carry.Drop { sure } (handled by Systems/Base, REL-CARRY-2 / 10). s2c: Carry.State (owner).
 -- Everyone: the Carry* attributes on the Player (REL-CARRY-12, Carry.send -> publish).
+--
+-- M7 CARRY_STACK (scripter E, W2, 2026-12-02; requirements/m7-carry-stack.md; m7-contract.md sections 0, 1, 3, 5). The carry is a STACK,
+-- bottom to top, of up to Carry.limit(player) bosses: 1 with no rebirth, 2 from rebirth 1, 3 from rebirth 2 on (Config.CarryStack);
+-- the flag off = 1 for everyone, and every rule below then reduces to the single carry above (exactly today's game).
+--   * Every entry of a stack shares one state ("carrying", or "dropped" as one pile). Carry.get returns the TOP (every older caller
+--     keeps reading one boss); Carry.stack / Carry.count read the whole pile.
+--   * begin PUSHES on top while there is room (a win while carrying, a crate take, a pick-up); at the limit it refuses 'busy'. At most
+--     one SPOT boss per stack (TEAM CALL M7-CS-1: Income and Base read one carried spot boss off the session's carry), and a uid is
+--     never in a stack twice.
+--   * drop (a hazard hit, the DROP button) drops the WHOLE stack (the manager: "hazards drop whole stack"): crate and spot bosses go
+--     back where the profile has them, every fight boss lies in ONE pile at the feet with one shared GRAB_S timer. tryGrab with any uid
+--     of the pile, or the walk-in, takes the whole pile back in its old order (TEAM CALL M7-GD-4). Past the timer the pile is lost.
+--   * take pops the TOP (Base: place one by one, swap, sell); lose ends the whole stack, each boss by its origin (leave, death).
+--   * The session's runtime `carry` = the spot boss if the stack holds one, else the top: { uid, creatureId, origin, spot, state,
+--     count, uids }, so Income / Base / Upgrades / Fight keep their one-boss reads. Never saved (contract section 0).
+--   * Speed does not change with the count (SPEED_PER_BOSS 1); while a fight holds a carrier still, neither the speed nor the movement
+--     check touches them. The base rule holds while ANY crate or spot boss is in the stack.
+--   * Analytics `CarryStack` (custom; value = bosses placed from it; limit, held, end = home | lost | left) when a stack that ever held
+--     2 or more ends.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,6 +71,8 @@ local Bag = require(script.Parent.Bag)
 local Boosts = require(script.Parent.Boosts) -- M3-FC-1: walk, carryShare (walk/carry tracks, pet_zoom = Fast Carry)
 local Ids = require(Shared.Ids) -- M4-F10-1: Ids.VARIANTS
 local SharedHazards = require(Shared.Hazards) -- REL-CARRY-10: ROOT_TO_FEET, the hazard drop's ground point
+local TestHooks = require(Shared.TestHooks) -- M7 CARRY_STACK: HFB_CarryLimit
+local Analytics = require(script.Parent.Analytics) -- M7 CARRY_STACK: the CarryStack event
 
 export type CarryT = {
 	state: "carrying" | "dropped",
@@ -71,11 +92,19 @@ local Carry = {}
 
 local ORIGINS = { fight = true, crate = true, spot = true }
 
-local carries: { [Player]: CarryT } = {}
+local carries: { [Player]: CarryT } = {} -- the TOP of each stack (what Carry.get returns)
+local stacks: { [Player]: { CarryT } } = {} -- M7 CARRY_STACK: bottom to top; every entry shares one state
+-- M7 CARRY_STACK: one record per stack from its first boss to its end, for the CarryStack event
+type Episode = { held: number, limit: number, placed: number, lost: boolean, left: boolean }
+local episodes: { [Player]: Episode } = {}
+-- M7 CARRY_STACK: the first stacked win ever (flags.StackSeen not yet true): the next Carry.State says stackFirst = true, once
+local pendingFirst: { [Player]: boolean } = {}
 local listeners: { (Player, string, CarryT?, string?) -> () } = {}
 -- movement check: recent flat samples { pos, at } (os.clock) for the window, and the last good position
 local samples: { [Player]: { { pos: Vector3, at: number } } } = {}
 local lastInside: { [Player]: Vector3 } = {}
+-- M7 security H1: while a fight holds a carrier, the spot the server put them on (re-taken when the hold changes: fight -> knockdown)
+local held: { [Player]: { key: any, pos: Vector3 } } = {}
 
 Carry.stats = {
 	log = {} :: { any },
@@ -84,6 +113,7 @@ Carry.stats = {
 	teleports = 0,
 	overSpeed = 0,
 	keptInBase = 0,
+	stackEnds = {} :: { any }, -- M7 CARRY_STACK: every CarryStack event built (sent or not): { userId, placed, limit, held, ending }
 }
 local function logEvent(e: any)
 	e.at = Zones.now()
@@ -98,12 +128,26 @@ end
 
 -- Carry.onChanged(fn(player, state, carry?, why?)): state "none" | "carrying" | "dropped" | "placed"; why is the reason
 -- a carry ended ("grace", "died", "respawn", "left", "hazard", "speed", "check", ...) when state is "none".
+-- M7 CARRY_STACK: carry = the boss concerned (the pushed one for "carrying", the popped one for "placed", the top otherwise);
+-- a "placed" while bosses stay on the head is NOT followed by a "carrying" (nothing new began).
 function Carry.onChanged(fn: (Player, string, CarryT?, string?) -> ())
 	table.insert(listeners, fn)
 end
 
+-- The TOP of the stack (the only carry with the flag off), or nil.
 function Carry.get(player: Player): CarryT?
 	return carries[player]
+end
+
+-- M7 CARRY_STACK: the whole stack, bottom to top (a copy of the list; the entries are the live records: read only).
+function Carry.stack(player: Player): { CarryT }
+	return table.clone(stacks[player] or {})
+end
+
+-- M7 CARRY_STACK: how many bosses are on the head (or in the dropped pile); 0 with none.
+function Carry.count(player: Player): number
+	local st = stacks[player]
+	return if st then #st else 0
 end
 
 function Carry.isCarrying(player: Player): boolean
@@ -111,15 +155,65 @@ function Carry.isCarrying(player: Player): boolean
 	return c ~= nil and c.state == "carrying"
 end
 
+-- M7 CARRY_STACK seam for checks (Studio only in effect): replaces the limit while set (1..MAX).
+Carry.testLimit = nil :: number?
+
+-- M7 CARRY_STACK: how many bosses this player may carry at once. Flag CARRY_STACK off: 1. Studio: Carry.testLimit, then the hook
+-- HFB_CarryLimit (1..MAX), replace it. Else Config.CarryStack.limitFor(profile.rebirths), read live (a rebirth is refused while carrying,
+-- so the limit never falls under a carried stack).
+function Carry.limit(player: Player): number
+	local CS = Config.CarryStack
+	if not Config.Features.on("CARRY_STACK") then
+		return 1
+	end
+	if RunService:IsStudio() then
+		local t = Carry.testLimit
+		if typeof(t) == "number" and t >= 1 then
+			return math.clamp(math.floor(t), 1, CS.MAX)
+		end
+		local ok, h = pcall(TestHooks.get, "CarryLimit") -- (pcall: the hook's HOOKS row is scripter D's line; unknown = unset)
+		if ok and typeof(h) == "number" and h >= 1 then
+			return math.clamp(math.floor(h), 1, CS.MAX)
+		end
+	end
+	local p = Session.get(player)
+	return CS.limitFor(p and p.rebirths or 0)
+end
+
+-- M7 CARRY_STACK: room for one more boss on the head now (no carry, a dropped pile that a new carry would clear, or a carried stack
+-- under the limit).
+function Carry.hasRoom(player: Player): boolean
+	local c = carries[player]
+	if not c or c.state ~= "carrying" then
+		return true
+	end
+	return Carry.count(player) < Carry.limit(player)
+end
+
+-- Does the stack hold a boss of this origin?
+local function holds(player: Player, origin: string): boolean
+	for _, e in ipairs(stacks[player] or {}) do
+		if e.origin == origin then
+			return true
+		end
+	end
+	return false
+end
+Carry.holds = holds
+
 -- The walk speed the server holds a carrier to (Fast Carry from the pass cache; never yields).
 -- REL-CARRY-13: with Config.Carry.SLOWDOWN off (the manager, 2026-12-01: "they should maintain their walkspeed") a carrier keeps
 -- exactly the walk speed they have when not carrying; on, the old walk x carryShare. The movement check, the hazard tolerance and the
 -- client's rock all follow this one number.
+-- M7 CARRY_STACK: x SPEED_PER_BOSS per boss over one (1: the manager, "no change in carry speed").
 function Carry.speed(player: Player): number
-	if Config.Carry.SLOWDOWN == true then
-		return Boosts.carrySpeed(player)
+	local base = if Config.Carry.SLOWDOWN == true then Boosts.carrySpeed(player) else Boosts.get(player, "walk")
+	local n = Carry.count(player)
+	local per = Config.CarryStack.SPEED_PER_BOSS
+	if n > 1 and typeof(per) == "number" and per ~= 1 then
+		return base * per ^ (n - 1)
 	end
-	return Boosts.get(player, "walk")
+	return base
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -187,6 +281,15 @@ local function humanoid(player: Player): Humanoid?
 	return ch and ch:FindFirstChildOfClass("Humanoid")
 end
 
+-- M7 CARRY_STACK: a fight (or a loss's knockdown) holds the player still: the speed and the movement check are the fight's then.
+local function heldByFight(player: Player): boolean
+	if Fight.get(player) ~= nil then
+		return true
+	end
+	local isFrozen = (Fight :: any).isFrozen
+	return type(isFrozen) == "function" and isFrozen(player) == true
+end
+
 local applied: { [Player]: number } = {} -- the WalkSpeed this module last set on a carrier
 
 -- The walk speed the server holds a carrier to right now.
@@ -200,6 +303,9 @@ local function applySpeed(player: Player)
 		return
 	end
 	if Carry.isCarrying(player) then
+		if heldByFight(player) then
+			return -- M7 CARRY_STACK: a carrier in a fight stands at 0 (Fight's); the unfreeze and the next step put the carry speed back
+		end
 		local speed = Carry.walkSpeed(player)
 		if hum.WalkSpeed ~= speed then
 			hum.WalkSpeed = speed
@@ -230,10 +336,33 @@ end
 -- joiner gets them with the Player): CarryCreature, CarryUid, CarryLevel, CarryVariant, CarrySpeed, CarryDropPos, CarryGraceEnds,
 -- and CarryState ('carrying' | 'dropped', nil otherwise). Only this function writes them. Controllers/CarryOthers draws them for
 -- every player but the local one (whose own view stays Carry.State's). Not a remote: Shared/Net.lua's Carry entry notes it.
-local PUB = { "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds", "CarryState" }
+-- M7 CARRY_STACK (contract section 5): + CarryCount (1..3 while carrying or dropped, nil otherwise) and CarryStack
+-- ("<creatureId>:<level>:<variant>;..." bottom to top, nil with fewer than 2); the REL-CARRY-12 attributes stay the TOP boss. Both are
+-- written only while CARRY_STACK is on.
+-- CarryLimit (1..3, while carrying or dropped, flag on only): the server's limit for this player, so the owner's client can keep FIGHT
+-- live while there is room (a drawing aid; the server checks the limit itself on every Fight.Start).
+local PUB = { "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds", "CarryCount", "CarryStack", "CarryLimit", "CarryState" }
+
+-- "<creatureId>:<level>:<variant>;..." bottom to top (variant empty when none), or nil with fewer than 2.
+local function stackString(list: { CarryT }?): string?
+	if not list or #list < 2 then
+		return nil
+	end
+	local parts = {}
+	for _, e in ipairs(list) do
+		table.insert(parts, e.creatureId .. ":" .. tostring(e.level) .. ":" .. (e.variant or ""))
+	end
+	return table.concat(parts, ";")
+end
+Carry.stackString = stackString
+
 local function publish(player: Player, state: string, c: CarryT?)
 	local on = c ~= nil and (state == "carrying" or state == "dropped")
 	local cc = c :: CarryT
+	local list = stacks[player]
+	-- the M7 attributes exist only while the flag is on (off = no new field for any client: contract "Off = M6")
+	local stackOn = on and Config.Features.on("CARRY_STACK")
+	local n: number? = if stackOn then (if list and #list > 0 then #list else 1) else nil
 	local v = {
 		CarryCreature = on and cc.creatureId or nil,
 		CarryUid = on and cc.uid or nil,
@@ -242,21 +371,38 @@ local function publish(player: Player, state: string, c: CarryT?)
 		CarrySpeed = on and Carry.speed(player) or nil,
 		CarryDropPos = if on and state == "dropped" then cc.dropPos else nil,
 		CarryGraceEnds = if on and state == "dropped" then cc.graceEnds else nil,
+		CarryCount = n,
+		CarryStack = if stackOn then stackString(list) else nil,
+		CarryLimit = if stackOn then Carry.limit(player) else nil,
 		CarryState = on and state or nil,
 	}
 	for _, k in ipairs(PUB) do -- CarryState last (the client re-reads all of them a frame later anyway)
-		if player:GetAttribute(k) ~= v[k] then
-			player:SetAttribute(k, v[k])
+		if player:GetAttribute(k) ~= (v :: any)[k] then
+			player:SetAttribute(k, (v :: any)[k])
 		end
 	end
 end
 Carry.publish = publish
+
+-- The stack for Carry.State (contract section 1): bottom to top, only when it holds 2 or more.
+local function stackPayload(player: Player): { any }?
+	local list = stacks[player]
+	if not list or #list < 2 then
+		return nil
+	end
+	local out = {}
+	for _, e in ipairs(list) do
+		table.insert(out, { uid = e.uid, creatureId = e.creatureId, level = e.level, bought = e.bought and e.bought.source or nil, variant = e.variant })
+	end
+	return out
+end
 
 function Carry.send(player: Player, state: string, c: CarryT?)
 	if player.Parent ~= Players then
 		return
 	end
 	publish(player, state, c)
+	local live = state == "carrying" or state == "dropped"
 	Net.get("Carry", "State"):FireClient(player, {
 		state = state,
 		uid = c and c.uid,
@@ -268,46 +414,112 @@ function Carry.send(player: Player, state: string, c: CarryT?)
 		dropPos = c and c.dropPos,
 		graceEnds = c and c.graceEnds,
 		variant = c and c.variant, -- M4-F10-1 ('titan': the head copy is drawn as the Titan)
+		stack = if live then stackPayload(player) else nil, -- M7 CARRY_STACK
+		stackFirst = if live and pendingFirst[player] then true else nil, -- M7: the one-time "2 ON YOUR HEAD!" pop (gui-designer)
 	})
+	pendingFirst[player] = nil
 end
 
-local function set(player: Player, state: string, c: CarryT?, why: string?)
-	if state == "carrying" or state == "dropped" then
-		local cc = c :: CarryT
-		carries[player] = cc
-		-- REL-CARRY-1: the state rides along so Fight can tell a dropped boss (no block) from a carried one
-		Session.set(player, "carry", { uid = cc.uid, creatureId = cc.creatureId, origin = cc.origin, spot = cc.spot, state = cc.state })
+-- Writes carries (the top) and the session's runtime carry from the stack as it is now.
+local function commit(player: Player)
+	local list = stacks[player]
+	if list and #list == 0 then
+		stacks[player] = nil
+		list = nil
+	end
+	if list then
+		local top = list[#list]
+		carries[player] = top
+		-- the spot boss when the stack holds one (Income / Base / Upgrades read one carried spot boss off it), else the top.
+		-- REL-CARRY-1: the state rides along so Fight can tell a dropped boss (no block) from a carried one; M7: count for Fight's limit
+		local primary = top
+		local uids = {}
+		for _, e in ipairs(list) do
+			table.insert(uids, e.uid)
+			if e.origin == "spot" then
+				primary = e
+			end
+		end
+		Session.set(player, "carry", {
+			uid = primary.uid, creatureId = primary.creatureId, origin = primary.origin, spot = primary.spot, state = top.state,
+			count = #list, uids = uids,
+		})
 	else
 		carries[player] = nil
 		if Session.get(player) then
 			Session.set(player, "carry", nil)
 		end
 	end
+end
+
+-- M7 CARRY_STACK: the CarryStack event when a stack ends (nothing left on the head or on the ground), for a stack that held 2+.
+local function endEpisode(player: Player)
+	if stacks[player] ~= nil then
+		return
+	end
+	local ep = episodes[player]
+	episodes[player] = nil
+	if not ep or ep.held < 2 then
+		return
+	end
+	local ending = if ep.left then "left" elseif ep.lost then "lost" else "home"
+	table.insert(Carry.stats.stackEnds, { userId = player.UserId, placed = ep.placed, limit = ep.limit, held = ep.held, ending = ending })
+	if #Carry.stats.stackEnds > 50 then
+		table.remove(Carry.stats.stackEnds, 1)
+	end
+	Analytics.custom(player, "CarryStack", ep.placed, { limit = tostring(ep.limit), held = tostring(ep.held), ["end"] = ending })
+end
+
+-- state: the event for the listeners and the client; c: the boss concerned. The stack is already what it should be.
+local function set(player: Player, state: string, c: CarryT?, why: string?)
+	commit(player)
 	samples[player] = nil
-	if state ~= "carrying" then
+	if not Carry.isCarrying(player) then
 		lastInside[player] = nil
 	end
 	applySpeed(player)
-	Carry.send(player, state, c)
-	logEvent({ kind = state, why = why, userId = player.UserId, uid = c and c.uid, creatureId = c and c.creatureId, origin = c and c.origin })
+	local top = carries[player]
+	if state == "placed" and top then
+		Carry.send(player, top.state, top) -- M7: the next boss is the top now (one message; the client redraws the pile)
+	else
+		Carry.send(player, state, c)
+	end
+	logEvent({ kind = state, why = why, userId = player.UserId, uid = c and c.uid, creatureId = c and c.creatureId, origin = c and c.origin, count = Carry.count(player) })
 	for _, fn in ipairs(table.clone(listeners)) do
 		local ok, err = pcall(fn, player, state, c, why)
 		if not ok then
 			warn("[HFB] Carry listener error: " .. tostring(err))
 		end
 	end
+	endEpisode(player)
 end
 
--- Puts a boss on the player's head. opts: { origin = "fight" (default) | "crate" | "spot", uid, level,
--- bought, spot }. A fight carry with no uid gets one from Session.newUid. Refused while already carrying
--- or dropped. Returns the carry or nil.
+-- Puts a boss on the player's head: on TOP of the stack while it holds fewer than Carry.limit (M7 CARRY_STACK; the limit is 1 with the
+-- flag off: refused while carrying, as before). opts: { origin = "fight" (default) | "crate" | "spot", uid, level, bought, spot,
+-- variant }. A fight carry with no uid gets one from Session.newUid. Refused ('busy') while a pile lies dropped (callers clear it
+-- first: Carry.clearDropped, Fight.onStart), at the limit, for a second spot boss, or ('dup') for a uid already in the stack.
 function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }?): CarryT?
 	local o = opts or {}
-	if carries[player] then
-		refused("busy")
-		return nil
-	end
 	local origin = o.origin or "fight"
+	local list = stacks[player]
+	if list and #list > 0 then
+		if list[#list].state ~= "carrying" or #list >= Carry.limit(player) then
+			refused("busy")
+			return nil
+		end
+		if origin == "spot" and holds(player, "spot") then
+			refused("busy") -- TEAM CALL M7-CS-1: one spot boss per stack
+			return nil
+		end
+		if o.uid ~= nil then
+			for _, e in ipairs(list) do
+				if e.uid == o.uid then
+					refused("dup")
+					return nil
+				end
+			end
+		end
+	end
 	if not Session.get(player) or Config.Zones.POWER[creatureId] == nil or not ORIGINS[origin] then
 		refused("bad")
 		return nil
@@ -335,28 +547,93 @@ function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }
 		spot = o.spot,
 		variant = if Net.isOneOf(o.variant, Ids.VARIANTS) then o.variant else nil, -- M4-F10-1
 	}
+	local nl: { CarryT } = stacks[player] or {}
+	table.insert(nl, c)
+	stacks[player] = nl
+	local ep = episodes[player]
+	if not ep then
+		ep = { held = 0, limit = 1, placed = 0, lost = false, left = false }
+		episodes[player] = ep
+	end
+	local e = ep :: Episode
+	e.held = math.max(e.held, #nl)
+	e.limit = math.max(e.limit, Carry.limit(player))
+	-- M7 CARRY_STACK (spec 3.3): the first time ever 2 are on the head, the true-only flag (Config.CarryStack.FIRST_FLAG) is written once
+	-- and this Carry.State carries stackFirst = true
+	local flagKey = Config.CarryStack.FIRST_FLAG
+	local pr = Session.get(player)
+	if #nl == 2 and type(flagKey) == "string" and pr and not (type(pr.flags) == "table" and pr.flags[flagKey] == true) then
+		pendingFirst[player] = true
+		Session.mutate(player, function(q)
+			if type(q.flags) ~= "table" then
+				q.flags = {}
+			end
+			q.flags[flagKey] = true
+		end)
+	end
 	set(player, "carrying", c)
 	return c
+end
+
+-- A spot boss's pad starts filling again from now (it is back on its spot). One mutate for the list.
+local function stampSpots(player: Player, list: { CarryT })
+	local uids = {}
+	for _, e in ipairs(list) do
+		if e.origin == "spot" then
+			uids[e.uid] = true
+		end
+	end
+	if next(uids) == nil or not Session.get(player) then
+		return
+	end
+	local now = Zones.now()
+	Session.mutate(player, function(q)
+		for _, b in ipairs(q.bosses) do
+			if uids[b.uid] then
+				b.padStamp = math.max(b.padStamp, now)
+			end
+		end
+	end)
 end
 
 -- A hazard hit (why "hazard") or the DROP button (why "button", REL-CARRY-10) while carrying. A fight carry's boss lies where it
 -- fell for GRAB_S; any other carry ends at once ([M2-02 M8]: crate and spot bosses stay where the profile has them).
 -- Systems/Hazards pushes the carrier; the button does not. Returns true when the carry was affected.
+-- M7 CARRY_STACK: the WHOLE stack (CarryStack.DROP "all"): crate and spot bosses go back, every fight boss lies in one pile at `at`
+-- (each keeps its uid; one shared timer). With no fight boss in it the carry simply ends.
 function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 	local c = carries[player]
-	if not c or c.state ~= "carrying" then
+	local list = stacks[player]
+	if not c or c.state ~= "carrying" or not list then
 		return false
 	end
-	if c.origin ~= "fight" then
-		Carry.lose(player, why or "hazard")
+	local pile: { CarryT } = {}
+	local back: { CarryT } = {}
+	local graceEnds = Zones.now() + Config.Carry.GRAB_S
+	for _, e in ipairs(list) do
+		if e.origin == "fight" then
+			local d: CarryT = table.clone(e)
+			d.state = "dropped"
+			d.dropPos = at
+			d.graceEnds = graceEnds
+			d.armed = false
+			table.insert(pile, d)
+		else
+			table.insert(back, e)
+		end
+	end
+	for _, e in ipairs(back) do
+		logEvent({ kind = "lost", why = why or "hazard", userId = player.UserId, origin = e.origin, uid = e.uid })
+	end
+	if #pile == 0 then
+		stacks[player] = nil
+		set(player, "none", c, why or "hazard")
+		stampSpots(player, back)
 		return true
 	end
-	local d: CarryT = table.clone(c)
-	d.state = "dropped"
-	d.dropPos = at
-	d.graceEnds = Zones.now() + Config.Carry.GRAB_S
-	d.armed = false
-	set(player, "dropped", d, why)
+	stacks[player] = pile
+	set(player, "dropped", pile[#pile], why)
+	stampSpots(player, back)
 	return true
 end
 
@@ -371,25 +648,26 @@ function Carry.feet(player: Player): Vector3?
 end
 
 -- The carry ends without placing: a fight boss is gone; a crate boss is still in the crate; a spot boss is back on its
--- spot (its pad starts filling again from now).
+-- spot (its pad starts filling again from now). M7 CARRY_STACK: the whole stack (or pile), each boss by its origin.
 function Carry.lose(player: Player, why: string)
 	local c = carries[player]
 	if not c then
 		return
 	end
-	logEvent({ kind = "lost", why = why, userId = player.UserId, origin = c.origin, uid = c.uid })
-	set(player, "none", c, why)
-	if c.origin == "spot" then
-		local uid = c.uid
-		local now = Zones.now()
-		Session.mutate(player, function(q)
-			for _, b in ipairs(q.bosses) do
-				if b.uid == uid then
-					b.padStamp = math.max(b.padStamp, now)
-				end
-			end
-		end)
+	local list = stacks[player] or { c }
+	local ep = episodes[player]
+	for _, e in ipairs(list) do
+		logEvent({ kind = "lost", why = why, userId = player.UserId, origin = e.origin, uid = e.uid })
+		if ep and e.origin == "fight" then
+			ep.lost = true
+		end
 	end
+	if ep and why == "left" and c.state == "carrying" then
+		ep.left = true
+	end
+	stacks[player] = nil
+	set(player, "none", c, why)
+	stampSpots(player, list)
 end
 
 -- REL-CARRY-11: a dropped boss does not block a new carry (taking from the crate, picking up a spot boss), as REL-CARRY-1 has it for
@@ -402,11 +680,18 @@ function Carry.clearDropped(player: Player, why: string)
 	end
 end
 
--- Systems/Base: the carried boss leaves the head for a spot, or is sold. Returns the carry or nil.
-function Carry.take(player: Player): CarryT?
+-- Systems/Base: the TOP boss leaves the head for a spot, or is sold (how = "sold"; anything else counts as placed for the CarryStack
+-- event). M7 CARRY_STACK: the next boss down becomes the top. Returns the carry or nil.
+function Carry.take(player: Player, how: string?): CarryT?
 	local c = carries[player]
-	if not c or c.state ~= "carrying" then
+	local list = stacks[player]
+	if not c or c.state ~= "carrying" or not list then
 		return nil
+	end
+	table.remove(list, #list)
+	local ep = episodes[player]
+	if ep and how ~= "sold" then
+		ep.placed += 1
 	end
 	set(player, "placed", c)
 	return c
@@ -414,17 +699,26 @@ end
 
 -- Grab a dropped boss (only a fight carry is ever dropped). Rules (contract C): only the dropper, within
 -- GRAB_RANGE of it, before graceEnds, alive. Returns nil on success or the refusal reason.
+-- M7 CARRY_STACK (TEAM CALL M7-GD-4): uid may name ANY boss of the caller's own pile; the whole pile goes back on the head in its old
+-- order. A uid that is not in the caller's pile is refused 'uid' (a placed uid, someone else's, a made-up one).
 function Carry.tryGrab(player: Player, uid: any): string?
 	if not Net.isShortString(uid, 64) then
 		refused("bad")
 		return "bad"
 	end
 	local c = carries[player]
-	if not c or c.state ~= "dropped" or c.origin ~= "fight" then
+	local list = stacks[player]
+	if not c or c.state ~= "dropped" or c.origin ~= "fight" or not list then
 		refused("state")
 		return "state"
 	end
-	if c.uid ~= uid then
+	local mine = false
+	for _, e in ipairs(list) do
+		if e.uid == uid then
+			mine = true
+		end
+	end
+	if not mine then
 		refused("uid")
 		return "uid"
 	end
@@ -442,11 +736,17 @@ function Carry.tryGrab(player: Player, uid: any): string?
 		refused("range")
 		return "range"
 	end
-	local g: CarryT = table.clone(c)
-	g.state = "carrying"
-	g.dropPos = nil
-	g.graceEnds = nil
-	set(player, "carrying", g)
+	local back: { CarryT } = {}
+	for _, e in ipairs(list) do
+		local g: CarryT = table.clone(e)
+		g.state = "carrying"
+		g.dropPos = nil
+		g.graceEnds = nil
+		g.armed = nil
+		table.insert(back, g)
+	end
+	stacks[player] = back
+	set(player, "carrying", back[#back])
 	return nil
 end
 
@@ -551,11 +851,36 @@ local function step(dt: number)
 					end
 				end
 			end
+		elseif heldByFight(player) then
+			-- M7 CARRY_STACK: a carrier in a fight (or knocked down after a loss) is placed by Fight: no speed. M7 security H1: the carrier
+			-- may not move off the spot Fight put them on (Fight pivots synchronously in begin / finish, so the first held step reads it):
+			-- further than HOLD_RADIUS is pulled back; a new hold (fight -> knockdown) takes the new spot.
+			local r = Bag.root(player)
+			if r then
+				local key = Fight.get(player) or "frozen"
+				local h = held[player]
+				if not h or h.key ~= key then
+					h = { key = key, pos = r.Position }
+					held[player] = h
+				elseif flatDist(r.Position, h.pos) > (Config.CarryStack.HOLD_RADIUS or 6) then
+					Carry.stats.pulledBack += 1
+					logEvent({ kind = "heldMoved", userId = player.UserId, origin = c.origin, moved = flatDist(r.Position, h.pos) })
+					putBack(player, r, h.pos)
+				end
+			end
+			samples[player] = nil
 		else
+			local h = held[player]
+			if h then
+				-- M7 security H1: the hold ended: the movement check starts from the held spot, not from wherever the root is now
+				held[player] = nil
+				samples[player] = { { pos = h.pos, at = clock - dt } }
+			end
 			applySpeed(player)
 			local r = Bag.root(player)
 			if r and checkMove(player, c, r, clock, dt) then
-				if (c.origin == "crate" or c.origin == "spot") and carries[player] == c then
+				-- M7 CARRY_STACK: any crate or spot boss in the stack keeps the carrier inside the own plot
+				if (holds(player, "crate") or holds(player, "spot")) and carries[player] == c then
 					keepInBase(player, r)
 				end
 			end
@@ -567,6 +892,8 @@ function Carry.start()
 	Fight.onEnd(function(player, f, state)
 		-- M7 (W1 merge): the giant is never carried (m7-spec 1.2: the first win sends it to the crate, Systems/Giant); no carry, no
 		-- BossCaptured for a giant win
+		-- M7 CARRY_STACK: a win while carrying goes on TOP (Carry.begin pushes under the limit). A loss or a run leaves the stack as it is
+		-- (TEAM CALL M7-GD-5).
 		if state == "win" and player.Parent == Players and not (f :: any).giant then
 			Carry.begin(player, f.creatureId, { variant = (f :: any).variant }) -- M4-F10-1: a Titan win carries 'titan'
 		end
@@ -574,6 +901,7 @@ function Carry.start()
 	-- REL-CARRY-1: a fight that starts while the player's boss lies dropped clears it (before, Fight refused the start
 	-- 'carrying' for the whole grab window and Carry.begin would have refused the win 'busy'). Fight calls this through
 	-- task.spawn inside the start; it does not yield, so it runs before any Heartbeat could walk the player into the drop.
+	-- M7 CARRY_STACK: the whole dropped pile is cleared.
 	Fight.onStart(function(player, _f)
 		local c = carries[player]
 		if c and c.state == "dropped" then
@@ -614,6 +942,7 @@ function Carry.start()
 		task.spawn(watch, p)
 	end
 	-- Leaving (and the Leave hook, shutdown): the carry ends before the final save, so a spot boss's stamp is right.
+	-- M7 CARRY_STACK: every boss of the stack ends by its origin (fight lost, crate kept, spot back); nothing of the stack is saved.
 	Session.onLeaving(function(player)
 		if carries[player] then
 			Carry.lose(player, "left")
@@ -624,9 +953,13 @@ function Carry.start()
 			logEvent({ kind = "lost", why = "left", userId = player.UserId })
 		end
 		carries[player] = nil
+		stacks[player] = nil
+		episodes[player] = nil
+		pendingFirst[player] = nil
 		samples[player] = nil
 		lastInside[player] = nil
 		applied[player] = nil
+		held[player] = nil
 	end)
 
 	-- M3-FC-1: a walk or carry boost changed (an upgrade, a pet, a rebirth): apply it now.
@@ -635,6 +968,8 @@ function Carry.start()
 	Session.onChanged(function(player, key, value)
 		if key == "carry" and value == nil and carries[player] then
 			carries[player] = nil
+			stacks[player] = nil
+			episodes[player] = nil
 			samples[player] = nil
 			applySpeed(player)
 			Carry.send(player, "none", nil)

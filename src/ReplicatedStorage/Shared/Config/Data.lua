@@ -48,7 +48,10 @@ Data.LIMITS = {
 	spots = 17, -- brief system 7 (base 8 + rebirth spots + Extra Spots)
 	-- The zone count the SAVE accepts (zonesBeaten, zonesSeen, creature ids z<zone>_t<tier> in bosses, crate and book.seen).
 	-- M7-R0 (save v6): every save validator reads it at call time, so zone 7 is this one number (M7 part two), not a schema edit.
-	zones = 6,
+	-- M7 ACCEPT-7 (scripter D, W2; requirements/m7-contract.md section 2, "accept before you emit"): 7 from the first M7 build, BEFORE
+	-- the ZONE7 flag can write a zone 7 id, so every published server already reads such a record when ZONE7 goes on. Inert while
+	-- ZONE7 is off: nothing creates a zone 7 id (no roamer, roll, spin or grant). The live zone count is Zones.count() (P2-W1), not this.
+	zones = 7,
 	-- v6 (M7-R0): bounds of the new keys (team/verification/m7-r0-save-v6.md)
 	specialStars = 4, -- specials[id].stars 0..4 (m7-spec 1.3 / 2.1: four stars at most)
 	eventKeys = 16, -- events: at most this many event ids

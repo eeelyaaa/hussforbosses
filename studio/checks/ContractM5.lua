@@ -151,8 +151,8 @@ try("D", function()
 	for _ in pairs(An.FUNNELS) do nF += 1 end
 	for _ in pairs(An.CUSTOM) do nC += 1 end
 	-- PTR-2 (2026-12-01): + the Playtime funnel (8) and PlaytimeClaimed (16)
-	C("D12 Analytics: onboarding 19 (Joined .. Zone3BossPlaced), 8 recurring funnels (7 + PTR-2's Playtime), 18 custom events (REL-CARRY-2: BossDropped; REL-AN-2: FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue; PTR-2: PlaytimeClaimed; M7: GiantWin, MeterFilled), 2 currencies", #An.ONBOARDING == 19 and An.ONBOARDING[1] == "Joined"
-		and An.ONBOARDING[15] == "TutorialComplete" and An.ONBOARDING[19] == "Zone3BossPlaced" and nF == 8 and An.FUNNELS.Playtime ~= nil and nC == 18 and An.CUSTOM.PlaytimeClaimed ~= nil and #An.CURRENCIES == 2)
+	C("D12 Analytics: onboarding 19 (Joined .. Zone3BossPlaced), 8 recurring funnels (7 + PTR-2's Playtime), 22 custom events (REL-CARRY-2: BossDropped; REL-AN-2: FirstTime, ShopPrompt, ShopPurchase, SessionStart, ServerIssue; PTR-2: PlaytimeClaimed; M7: GiantWin, MeterFilled; M7 W2: Underdog, ZoneReady, OfferShown, CarryStack), 2 currencies", #An.ONBOARDING == 19 and An.ONBOARDING[1] == "Joined"
+		and An.ONBOARDING[15] == "TutorialComplete" and An.ONBOARDING[19] == "Zone3BossPlaced" and nF == 8 and An.FUNNELS.Playtime ~= nil and nC == 22 and An.CUSTOM.PlaytimeClaimed ~= nil and #An.CURRENCIES == 2)
 	local badSku = {}
 	for sku, e in pairs(An.ECONOMY) do
 		if (e.flow ~= "Source" and e.flow ~= "Sink") or not table.find({ "IAP", "Shop", "Gameplay", "TimedReward", "Onboarding" }, e.type) or not table.find(An.CURRENCIES, e.currency) then table.insert(badSku, sku) end

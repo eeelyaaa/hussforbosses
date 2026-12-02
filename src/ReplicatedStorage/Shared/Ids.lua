@@ -5,6 +5,14 @@
 local Ids = {}
 
 Ids.ZONES = { 1, 2, 3, 4, 5, 6 }
+-- M7 ACCEPT-7 (requirements/m7-contract.md section 2; scripter D, W2): every zone an id may NAME (the parsers and the save accept
+-- these), ahead of zone 7's content. Ids.ZONES above stays the LIVE six (every zone, spin, move and stand-in loop walks it) until
+-- P2-W1's Zones.count() switch. ZONE_MAX = the highest zone the parsers accept (no literal 7 in rules: read this).
+Ids.ZONES_ALL = { 1, 2, 3, 4, 5, 6, 7 }
+Ids.ZONE_MAX = #Ids.ZONES_ALL
+-- The tiers of a zone that have a SECOND creature "z<zone>_t<tier>b" (TEAM CALL M7-CT-2). Ids is a leaf (no require), so this mirrors
+-- Config.Zones.Z7.SECOND_TIERS; studio/checks/Accept7.lua asserts they agree.
+Ids.SECOND_TIERS = { [7] = { 1, 2, 3, 4 } } :: { [number]: { number } }
 Ids.TIERS = { 1, 2, 3, 4, 5, 6 } -- Common .. Mythic (names in the skin)
 Ids.HAZARDS = { 1, 2, 3, 4, 5, 6 } -- one per zone, at its entrance
 Ids.BAGS = { 1, 2, 3, 4, 5, 6 } -- bag tiers: the look of Strength
@@ -13,7 +21,12 @@ Ids.BODY_TYPES = { 1, 2, 3, 4, 5, 6, 7 } -- structure, not skin (style guide sec
 -- Creature ids: one per tier in every zone (brief, team call 1), "z<zone>_t<tier>", 36 in all.
 -- z1_t1 is Chomp Frog in the brickbrawl skin. Body type per creature is content data, added with the
 -- boss data at M1/M2.
-function Ids.creature(zone: number, tier: number): string
+-- M7 ACCEPT-7: k = 2 gives the zone's second creature of that tier ("z7_t2b"); k nil or 1 the first. No check that it exists
+-- (Ids.tierCreatures / Ids.parseCreature say which do).
+function Ids.creature(zone: number, tier: number, k: number?): string
+	if k == 2 then
+		return ("z%d_t%db"):format(zone, tier)
+	end
 	return ("z%d_t%d"):format(zone, tier)
 end
 
@@ -189,12 +202,14 @@ function Ids.roamer(zone: number, kind: string, k: number?): string
 	return ("z%d_roam%d"):format(zone, k or 1)
 end
 -- "z2_roam3" -> 2, "roam", 3; "z1_anchor" -> 1, "anchor", nil; nil for anything else (validates a client roamerId).
+-- M7 ACCEPT-7: zones 1..Ids.ZONE_MAX (7). Accepting the FORM is harmless: a client's id still has to be a live roamer (Roam.get), and no
+-- zone 7 roamer exists while ZONE7 is off, so "z7_roam1" is refused exactly as "z1_roam9" is ('bad').
 function Ids.parseRoamer(id: any): (number?, string?, number?)
 	if typeof(id) ~= "string" or #id > 10 then
 		return nil, nil, nil
 	end
 	local z = tonumber(string.match(id, "^z(%d)_anchor$") or "")
-	if z and z >= 1 and z <= 6 then
+	if z and z >= 1 and z <= Ids.ZONE_MAX then
 		return z, "anchor", nil
 	end
 	-- M5 (D 2.3): a zone's second anchor "z<z>_anchor2" (zone 1: the punching-bag boss, Config.Zones.M5.ANCHORS)
@@ -202,11 +217,11 @@ function Ids.parseRoamer(id: any): (number?, string?, number?)
 	local za, ka = string.match(id, "^z(%d)_anchor(%d)$")
 	z = tonumber(za)
 	local kk = tonumber(ka)
-	if z and kk and z >= 1 and z <= 6 and kk >= 2 and kk <= 9 then
+	if z and kk and z >= 1 and z <= Ids.ZONE_MAX and kk >= 2 and kk <= 9 then
 		return z, "anchor", kk
 	end
 	z = tonumber(string.match(id, "^z(%d)_titan$") or "")
-	if z and z >= 1 and z <= 6 then
+	if z and z >= 1 and z <= Ids.ZONE_MAX then
 		return z, "titan", nil
 	end
 	-- M7 (contract 2, scripter A W1): the giant of the Boss Hours roams zone 1 only; any other z<n>_giant is nil
@@ -215,7 +230,7 @@ function Ids.parseRoamer(id: any): (number?, string?, number?)
 	end
 	local zs, ks = string.match(id, "^z(%d)_roam(%d)$")
 	local zn, kn = tonumber(zs), tonumber(ks)
-	if zn and kn and zn >= 1 and zn <= 6 and kn >= 1 and kn <= 9 then
+	if zn and kn and zn >= 1 and zn <= Ids.ZONE_MAX and kn >= 1 and kn <= 9 then
 		return zn, "roam", kn
 	end
 	return nil, nil, nil
@@ -225,9 +240,11 @@ end
 Ids.BOOST_KEYS = { "power", "damage", "zone", "hearts", "income", "walk", "carryShare", "padCap" }
 
 -- "z3_t5" -> 3, 5; nil, nil for anything else (validates a creature id from any source).
+-- M7 ACCEPT-7: zones 1..Ids.ZONE_MAX (7), and a second creature "z7_t2b" -> 7, 2, 2 (the third value only for a second creature;
+-- callers that take two values are unchanged). Nothing can CREATE a zone 7 id while ZONE7 is off (no roamer, roll, spin or grant).
 -- M5: "z1_t0" (the punching-bag boss) -> 1, 0. Tier 0 exists for zone 1 only; a caller that indexes a 1..6 tier table
 -- (tier colours, speeds, sounds) must handle it (m5-contract.md section 2 lists the call sites for M5-B-2).
-function Ids.parseCreature(id: any): (number?, number?)
+function Ids.parseCreature(id: any): (number?, number?, number?)
 	if typeof(id) ~= "string" or #id > 8 then
 		return nil, nil
 	end
@@ -248,10 +265,30 @@ function Ids.parseCreature(id: any): (number?, number?)
 	end
 	local z, t = string.match(id, "^z(%d)_t(%d)$")
 	local zone, tier = tonumber(z), tonumber(t)
-	if zone and tier and zone >= 1 and zone <= 6 and tier >= 1 and tier <= 6 then
+	if zone and tier and zone >= 1 and zone <= Ids.ZONE_MAX and tier >= 1 and tier <= #Ids.TIERS then
 		return zone, tier
 	end
+	local zb, tb = string.match(id, "^z(%d)_t(%d)b$")
+	local zone2, tier2 = tonumber(zb), tonumber(tb)
+	if zone2 and tier2 and Ids.isSecondTier(zone2, tier2) then
+		return zone2, tier2, 2
+	end
 	return nil, nil
+end
+
+-- M7 ACCEPT-7: does zone z's tier t have a second creature ("z<z>_t<t>b")? Only zones and tiers in Ids.SECOND_TIERS (zone 7, tiers 1..4).
+function Ids.isSecondTier(zone: any, tier: any): boolean
+	local list = if typeof(zone) == "number" then Ids.SECOND_TIERS[zone] else nil
+	return list ~= nil and zone >= 1 and zone <= Ids.ZONE_MAX and table.find(list, tier) ~= nil
+end
+
+-- M7 ACCEPT-7: the creature ids of a zone's tier: { first } or { first, second }.
+function Ids.tierCreatures(zone: number, tier: number): { string }
+	local out = { Ids.creature(zone, tier) }
+	if Ids.isSecondTier(zone, tier) then
+		table.insert(out, Ids.creature(zone, tier, 2))
+	end
+	return out
 end
 
 -- A creature's home zone (F1, D 1.3: zonesBeaten records it, never the zone it was fought in). nil for a bad id.
@@ -348,9 +385,12 @@ function Ids.portraitKey(id: any): string?
 	if typeof(id) == "string" and Ids.PORTRAIT_SPECIAL[id] then
 		return Ids.PORTRAIT_SPECIAL[id]
 	end
-	local z, t = Ids.parseCreature(id)
+	local z, t, k = Ids.parseCreature(id)
 	if not z then
 		return nil
+	end
+	if k == 2 then
+		return ("portraitZ%dT%db"):format(z :: number, t :: number) -- M7 ACCEPT-7: a second creature has its own portrait, never the first's
 	end
 	return ("portraitZ%dT%d"):format(z :: number, t :: number)
 end
@@ -395,5 +435,38 @@ Ids.GIANT_REFUSALS = { "tutorial", "closed", "wonThisHour" }
 -- What a giant win gave (Fight.State giant reveal; Systems/Giant): first = it went to the crate; star = one more star; back = a sold
 -- giant came back with its stars; boost = 2x Power for 10 minutes.
 Ids.GIANT_REWARDS = { "first", "star", "back", "boost" }
+-- M7 W2 (scripter D; m7-spec 2.1, flag DAY7_ROTATION): what a day-7 claim gives (Rewards.Quote cards[7].give, Rewards.Result.give):
+-- new = this week's special to the crate; star = one more star on it (owned, on the plot or in the crate); back = a sold one back to
+-- the crate with its stars; full = it has four stars: an Epic of the best zone to the crate (card kind 'boss').
+Ids.DAY7_GIVES = { "new", "star", "back", "full" }
+-- M7 W2 (contract section 2, the W2 owner of Ids): the UNDERDOG callout (Systems/Underdog, scripter C; flag UNDERDOG) and the
+-- "ZONE n READY" notice (Systems/ZoneGoals, scripter C; flag ZONE_GOALS). Words in Names.events.underdog / Names.ui.notices.zoneReady.
+table.insert(Ids.EVENT_ANNOUNCES, "underdog")
+table.insert(Ids.NOTICES, "zoneReady")
+
+-- ================================================================================================================
+-- M7 ACCEPT-7 (requirements/m7-contract.md section 2; scripter D, W2). The lists of zone 7. INERT while ZONE7 is off: Ids.ZONES,
+-- Ids.CREATURES and Ids.ROLLABLE above are unchanged (every zone, spin, move and stand-in loop walks them); these are read only by
+-- the save checks today and by P2-W1's Zones.count() switch.
+-- ================================================================================================================
+-- Zone 7's ten creatures: z7_t1 .. z7_t6 (z7_t1 is its anchor), then the four second creatures z7_t1b .. z7_t4b.
+Ids.CREATURES_Z7 = {} :: { string }
+for tier = 1, #Ids.TIERS do
+	table.insert(Ids.CREATURES_Z7, Ids.creature(7, tier))
+end
+for _, tier in ipairs(Ids.SECOND_TIERS[7]) do
+	table.insert(Ids.CREATURES_Z7, Ids.creature(7, tier, 2))
+end
+-- The ids a roll can give with zoneCount live zones: ROLLABLE (the 36) for 6 or fewer; + the ten of zone 7 at 7.
+function Ids.rollable(zoneCount: number?): { string }
+	if typeof(zoneCount) == "number" and zoneCount >= 7 then
+		local out = table.clone(Ids.ROLLABLE)
+		for _, id in ipairs(Ids.CREATURES_Z7) do
+			table.insert(out, id)
+		end
+		return out
+	end
+	return Ids.ROLLABLE
+end
 
 return Ids

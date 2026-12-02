@@ -169,4 +169,21 @@ return {
 		bag_hit_chain = { ids = { 90410054972884, 108417269428608, 122126008990610 }, volume = 0.48, layerVolumes = { 0.30, 0.38, 0.48 }, group = "Gameplay", space = "2D" },
 		special_reveal = { ids = { 0 }, volume = 0.55, group = "Gameplay", space = "2D" },
 	},
+	-- M7 part one (audio-m7w2; requirements/m7-sound-map.md): the renders are in assets-src/audio/m7/final (upload-list.md); every id is 0 until uploaded, and Config.Audio.M7.FALLBACK plays an uploaded sound meanwhile (PROVISIONAL). Volumes are starting values for the manager's ear.
+	m7 = {
+		giant_rumble = { ids = { 0 }, volume = 0.45, group = "Events", space = "2D" },
+		giant_climb = { ids = { 0 }, volume = 0.50, group = "Gameplay", space = "3D" },
+		giant_arrive = { ids = { 0 }, volume = 0.80, group = "Gameplay", space = "3D" },
+		giant_step = { ids = { 0, 0, 0, 0 }, volume = 0.55, group = "Gameplay", space = "3D" },
+		giant_slam = { ids = { 0 }, volume = 0.65, group = "Gameplay", space = "3D" },
+		giant_down = { ids = { 0 }, volume = 0.75, group = "Gameplay", space = "3D" },
+		giant_keep = { ids = { 0 }, volume = 0.50, group = "Gameplay", space = "2D" },
+		giant_yawn = { ids = { 0 }, volume = 0.45, group = "Gameplay", space = "3D" },
+		giant_leave = { ids = { 0 }, volume = 0.50, group = "Gameplay", space = "3D" },
+		giant_here = { ids = { 0 }, volume = 0.55, group = "Events", space = "2D" },
+		giant_win = { ids = { 0 }, volume = 0.60, group = "Gameplay", space = "2D" },
+		meter_full = { ids = { 0 }, volume = 0.50, group = "Events", space = "2D" },
+		underdog = { ids = { 0 }, volume = 0.50, group = "Events", space = "2D" },
+		zone_ready = { ids = { 0 }, volume = 0.40, group = "Events", space = "2D" },
+	},
 }

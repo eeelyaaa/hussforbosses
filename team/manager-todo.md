@@ -12,6 +12,11 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 - **Bosses in a base show rarity:** `requirements/m7-base-rarity.md`, board `requirements/m7-look/rarity/board_base_rarity.png`, on the real base `requirements/m7-look/rarity/rarity_A_on_capture.png`. A tier plate, B tier spot rim, C tier plinth. **Default: A + B together.**
 - **New creature (P2-ART2, not a mantis):** `requirements/m7-zone7-themes.md` (last section), board `requirements/m7-look/creature/board_new_creature.png`. **Default: Munch Fern takes a Zone 7 slot.**
 
+## M7 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
+### Listen to
+- **The giant, meter and callout sounds:** open `assets-src/audio/m7/candidates/index.html` in a browser (14 slots, A is the default on each). Answer with one letter per slot. Questions on the page; three more: is the giant's landing (`giant_arrive`) too loud against everything else; does the slam on top of your own weight-4 hit read as one blow or two; is a person's yawn (yawn A) right for a toy giant (B is only air). Sound map: `requirements/m7-sound-map.md`.
+- **Until you pick:** the build plays already-uploaded sounds at other speeds for these moments (listed in the sound map), so the giant's arrival, footsteps, topple, the Boss Hour start, the meter, UNDERDOG!, ZONE READY and the win all make a sound now. The climb and the yawn are silent until the renders are uploaded (`assets-src/audio/m7/upload-list.md`: 17 files, group-owned, the main session uploads).
+
 ## M7 numbers and the carry stack (game-designer, 2026-12-02): questions, nothing waits on them
 Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and `requirements/m7-carry-stack.md`. The build uses each default.
 - **Q-M7-GD-1, the giant fights your slower economy. Please answer before Saturday 14:00 UTC.** As you accepted it, the giant earns like an

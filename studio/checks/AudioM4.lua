@@ -145,9 +145,14 @@ local feelExpect = {
 	-- M6-G1 (FE-1 rows): bossImpact (another boss's blow near you) is silent in onFeel, its sound is the boss's own impact (BossMoves /
 	-- BossFx); bossSold plays cash_collect (AU-1, audit A6)
 	bossImpact = {}, bossSold = { cash_collect = 1 },
+	-- M7 (W2 merge): silent in Audio.onFeel by decision. The meter, UNDERDOG! and ZONE READY are heard through Events.Announce / the Kit kinds
+	-- (AudioM7); the carry-stack hop and topple (animator W2 rows) have no sound of their own in M7 (TEAM CALL M7-W2M-6)
+	meterBoost = {}, meterFull = {}, meterFullQuiet = {}, meterNear = {}, underdog = {}, zoneReady = {}, stackHop = {}, stackHopTall = {}, stackTopple = {},
 }
+-- M7: the giant's Feel rows have their own handlers, flag-gated (GIANT) and proven by checks/AudioM7.lua; not driven here
+local COVERED_M7 = { giantArrive = true, giantDown = true, giantKeep = true, giantLeave = true, giantRumble = true, giantSlam = true, giantStep = true }
 local missing = {}
-for _, name in ipairs(feelNames) do if feelExpect[name] == nil then table.insert(missing, name) end end
+for _, name in ipairs(feelNames) do if feelExpect[name] == nil and not COVERED_M7[name] then table.insert(missing, name) end end
 check(#missing == 0, "every Config.Feel.EVENTS row has a sound decision in Audio (a name here means a new row nobody wired)", table.concat(missing, ","))
 for _, name in ipairs(feelNames) do
 	if feelExpect[name] then

@@ -30,6 +30,14 @@
 -- day. A new account also claims the group reward once (starter-sized). Join data could be forged to name any user
 -- id as the inviter: that user gets a credit they did not earn (capped the same way); nobody can credit themselves.
 --
+-- M7 day-7 rotation (scripter D, W2; m7-spec 2.1, m7-contract sections 3-4; flag DAY7_ROTATION): this week's special is the ACTIVE
+--   list's [(daily.weeks mod #active) + 1] (Rewards.day7Active: Config.Rewards.DAY7.ROTATION minus every id whose ROTATION_FLAG is off
+--   or that is not in Ids.SPECIALS yet, i.e. has no skin rows / model in the build). The claim (Rewards.day7Of, pure, run on the view
+--   for the quote and again on the copy inside the claim's ONE mutate) gives: not owned = the special to the crate ('new'); owned and
+--   on the plot or in the crate = one more star ('star', specials[id].stars + 1, its pads settled at the old rate first); owned but
+--   sold = back to the crate with its stars ('back'); four stars = an Epic of the best zone to the crate (Config DAY7.FULL_STARS_ROW,
+--   card kind 'boss', give 'full'). Each with the day's cash. A second Champ Roo is never granted (gap G5 closed). Rewards.State adds
+--   nextSpecial (the next week's id; nil = COMING SOON while the rotation has one entry) and nextOwned. Off = the M6 day 7 exactly.
 -- API: VALIDATE, today(), dayOf(unix), nextDayAt(unix), cashFor, cards, claimable, incomePerSecond(player),
 --   highestZone(profile), enabled(kind), state(player), quote(player), onGranted(fn), pollInbox(player, where?),
 --   validReferrer(raw, selfId), start(). Test seams (Studio checks replace them): Rewards._isInGroup(player, groupId)
@@ -144,6 +152,112 @@ function Rewards.highestZone(profile: any): number
 	return math.clamp(math.floor(z), 1, 6)
 end
 
+-- ---------------------------------------------------------------- M7: the day-7 rotation (flag DAY7_ROTATION; pure but for the flags)
+function Rewards.rotationOn(): boolean
+	return (Config :: any).Features.on("DAY7_ROTATION") == true
+end
+
+-- The specials the rotation may give now, in ROTATION's order. An id is active when its ROTATION_FLAG (if any) is on AND it is in
+-- Ids.SPECIALS (it joins that list only with its skin rows: m7-spec 2.1 "if the red panda's model is not in the build, the list holds
+-- Champ Roo alone"). Never empty: Champ Roo (Ids.SPECIAL) when nothing else qualifies.
+function Rewards.day7Active(): { string }
+	local D = (Config.Rewards :: any).DAY7
+	local F = (Config :: any).Features
+	local out = {}
+	for _, id in ipairs(D.ROTATION or {}) do
+		local flag = D.ROTATION_FLAG and D.ROTATION_FLAG[id]
+		if (flag == nil or F.on(flag)) and table.find(Ids.SPECIALS, id) ~= nil and not table.find(out, id) then
+			table.insert(out, id)
+		end
+	end
+	if #out == 0 then
+		table.insert(out, Ids.SPECIAL)
+	end
+	return out
+end
+
+-- The finished weeks the rotation reads: HFB_Day7Week (Studio) or daily.weeks.
+function Rewards.day7Weeks(profile: any): number
+	local hook = TestHooks.get("Day7Week")
+	if typeof(hook) == "number" and hook == hook and hook >= 0 and hook < 1e6 then
+		return math.floor(hook)
+	end
+	local d = type(profile) == "table" and profile.daily or nil
+	local w = if type(d) == "table" then d.weeks else nil
+	return if typeof(w) == "number" and w == w and w >= 0 then math.floor(w) else 0
+end
+
+-- How many of creatureId the profile holds on its plot or in its crate (a boss carried off a spot is still in bosses).
+function Rewards.holds(profile: any, creatureId: string): number
+	local n = 0
+	for _, list in ipairs({ type(profile) == "table" and profile.bosses or nil, type(profile) == "table" and profile.crate or nil }) do
+		if type(list) == "table" then
+			for _, b in ipairs(list) do
+				if type(b) == "table" and b.creatureId == creatureId then
+					n += 1
+				end
+			end
+		end
+	end
+	return n
+end
+
+-- Is a special owned (specials[id].got, or one held)? Schema.track adds the entry for a held one at the next mutate anyway.
+function Rewards.ownsSpecial(profile: any, id: string): boolean
+	local sp = type(profile) == "table" and type(profile.specials) == "table" and profile.specials[id] or nil
+	return (type(sp) == "table" and sp.got ~= nil and sp.got ~= false) or Rewards.holds(profile, id) > 0
+end
+
+export type Day7 = {
+	special: string, -- this week's special
+	give: string, -- Ids.DAY7_GIVES: 'new' | 'star' | 'back' | 'full'
+	creatureId: string, -- what goes to the crate ('new' / 'back': the special; 'full': the Epic) or gets the star ('star': the special)
+	level: number,
+	stars: number, -- the special's stars after the claim
+	nextSpecial: string?, -- next week's special; nil while the active list has one entry (the card says COMING SOON)
+	nextOwned: boolean,
+}
+-- The day-7 outcome for a profile (pure but for the flags and HFB_Day7Week). highestZone: the Epic's zone for 'full' (1..6).
+function Rewards.day7Of(profile: any, highestZone: number?): Day7
+	local D = (Config.Rewards :: any).DAY7
+	local active = Rewards.day7Active()
+	local weeks = Rewards.day7Weeks(profile)
+	local id = active[(weeks % #active) + 1]
+	local starsMax = (Config :: any).Specials.STARS_MAX
+	local sp = type(profile) == "table" and type(profile.specials) == "table" and profile.specials[id] or nil
+	local stars = if type(sp) == "table" and typeof(sp.stars) == "number" then math.clamp(math.floor(sp.stars), 0, starsMax) else 0
+	local out: Day7 = { special = id, give = "new", creatureId = id, level = 1, stars = 0, nextSpecial = nil, nextOwned = false }
+	if not Rewards.ownsSpecial(profile, id) then
+		out.give, out.stars = "new", 0
+	elseif Rewards.holds(profile, id) == 0 then
+		out.give, out.stars = "back", stars
+	elseif stars < starsMax then
+		out.give, out.stars = "star", stars + 1
+	else
+		local row = D.FULL_STARS_ROW
+		local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, #Ids.ZONES)
+		out.give, out.stars, out.creatureId, out.level = "full", starsMax, Ids.creature(zone, row.tier), row.level or 1
+	end
+	if #active > 1 then
+		out.nextSpecial = active[((weeks + 1) % #active) + 1]
+		out.nextOwned = Rewards.ownsSpecial(profile, out.nextSpecial :: string)
+	end
+	return out
+end
+
+-- Card 7 with the rotation on (replaces the M6 special card): kind 'special' (or 'boss' for 'full', the pre-M6 row), the special,
+-- what the claim gives, the stars after it.
+local function day7Card(c: any, d: Day7)
+	c.kind = if d.give == "full" then "boss" else "special"
+	c.creatureId = d.creatureId
+	c.special = d.special
+	c.give = d.give
+	c.stars = d.stars
+	if d.give == "full" then
+		c.tier = (Config.Rewards :: any).DAY7.FULL_STARS_ROW.tier
+	end
+end
+
 -- The 7 daily cards at today's values: { kind, index, cash?, boost?, seconds?, creatureId? }. M6-D7-1: kind 'special' =
 -- { kind = 'special', index, creatureId = Ids.SPECIAL, cash } (Config.Rewards.DAY7.ROW once DAY7.LIVE).
 function Rewards.cards(_profile: any, incomePerS: number, highestZone: number?): { any }
@@ -161,6 +275,10 @@ function Rewards.cards(_profile: any, incomePerS: number, highestZone: number?):
 		elseif row.kind == "special" then
 			-- M6-D7-1 (m6-contract.md s1, s6): the day-7 special, never rolled, never fought; no tier on the card
 			c.creatureId = Ids.SPECIAL
+			-- M7 (DAY7_ROTATION): this week's special and what the claim gives for THIS profile (shown = granted)
+			if Rewards.rotationOn() and type(_profile) == "table" then
+				day7Card(c, Rewards.day7Of(_profile, zone))
+			end
 		end
 		out[i] = c
 	end
@@ -307,6 +425,7 @@ function Rewards.state(player: Player): any?
 	local inc = Rewards.incomePerSecond(player)
 	local d = p.daily
 	local inv = p.invites
+	local rot = if Rewards.rotationOn() then Rewards.day7Of(p, Rewards.highestZone(p)) else nil
 	return {
 		daily = {
 			index = d.nextIndex,
@@ -344,6 +463,10 @@ function Rewards.state(player: Player): any?
 			welcomed = p.referredBy ~= 0 and p.referralWelcomed == true, -- this player was invited and got the gift
 		},
 		nowUnix = now,
+		-- M7 (DAY7_ROTATION only; absent while off): next week's special (nil = COMING SOON) and whether the player owns it (else "???")
+		nextSpecial = if rot then rot.nextSpecial else nil,
+		-- W2 merge: false (not nil) with no next special, so Ui/Rewards (which draws the card only while nextOwned ~= nil) says COMING SOON
+		nextOwned = if rot then (rot.nextSpecial ~= nil and rot.nextOwned == true) else nil,
 	}
 end
 
@@ -449,13 +572,33 @@ local function claimDaily(player: Player, payload: any): any
 	if type(card) ~= "table" or type(row) ~= "table" then
 		return result(player, "daily", false, { reason = "stale" })
 	end
+	-- M7 (DAY7_ROTATION): the day-7 card must still be what the profile earns NOW (a sale, a star elsewhere or a week change since the
+	-- quote): else 'stale' and a new quote, nothing granted. The same rule runs again on the copy inside the write below.
+	local rotation = row.kind == "special" and Rewards.rotationOn()
+	local d7: Day7? = nil
+	if rotation then
+		d7 = Rewards.day7Of(p, Rewards.highestZone(p))
+		local want = d7 :: Day7
+		if card.give ~= want.give or card.creatureId ~= want.creatureId or card.special ~= want.special or card.stars ~= want.stars then
+			local r = result(player, "daily", false, { reason = "stale" })
+			Rewards.quote(player)
+			return r
+		end
 	-- M6-D7-1: a special card grants exactly Ids.SPECIAL (the server's own quote; refused if it ever says anything else)
-	if card.kind == "special" and (row.kind ~= "special" or card.creatureId ~= Ids.SPECIAL) then
+	elseif card.kind == "special" and (row.kind ~= "special" or card.creatureId ~= Ids.SPECIAL) then
 		return result(player, "daily", false, { reason = "stale" })
 	end
 	claimBusy[player] = true
 	local uid: string? = nil
-	if card.kind == "boss" or card.kind == "special" then
+	if rotation then
+		if (d7 :: Day7).give ~= "star" then
+			uid = Session.newUid(player)
+			if not uid then
+				claimBusy[player] = nil
+				return result(player, "daily", false, { reason = "save" })
+			end
+		end
+	elseif card.kind == "boss" or card.kind == "special" then
 		uid = Session.newUid(player)
 		if not uid then
 			claimBusy[player] = nil
@@ -465,12 +608,28 @@ local function claimDaily(player: Player, payload: any): any
 	local firstEver = p.daily.lastDay == 0 and p.daily.weeks == 0
 	local weeksBefore = p.daily.weeks
 	local raced = false
+	local moved = false -- M7: the day-7 outcome on the copy differs from the quote ('stale', nothing written)
+	local hz = Rewards.highestZone(p)
+	local mult, capS = 1, nil
+	if rotation and (d7 :: Day7).give == "star" then
+		mult, capS = Income.mult(player, p), Income.capSeconds(player)
+	end
 	local ok = Session.mutate(player, function(x: any)
 		local d = x.daily
 		-- the once-rules again on the copy being written (the stored view has the last word)
 		if d.nextIndex ~= index or day <= d.lastDay then
 			raced = true
 			return
+		end
+		local cd: Day7? = nil
+		if rotation then
+			cd = Rewards.day7Of(x, hz)
+			local c = cd :: Day7
+			local q7 = d7 :: Day7
+			if c.give ~= q7.give or c.creatureId ~= q7.creatureId or c.special ~= q7.special or c.stars ~= q7.stars then
+				moved = true
+				return
+			end
 		end
 		d.lastDay = day
 		if index >= #Config.Rewards.DAILY then
@@ -482,13 +641,43 @@ local function claimDaily(player: Player, payload: any): any
 		if typeof(card.cash) == "number" and card.cash > 0 then
 			Session.ops.addCash(x, card.cash, false)
 		end
-		if uid then
+		if cd then
+			local c = cd :: Day7
+			x.specials = if type(x.specials) == "table" then x.specials else {}
+			if c.give == "star" then
+				-- settle the special's pads at the OLD rate first: the star raises its income from now on, never for time already past
+				local Z = sys("Zones")
+				local now = if Z then Z.now() else os.time()
+				for _, b in ipairs(x.bosses) do
+					if b.creatureId == c.special then
+						Income.settleOp(x, b, now, mult, capS)
+					end
+				end
+				local sp = x.specials[c.special]
+				if type(sp) ~= "table" then
+					sp = { got = os.time(), stars = 0 }
+					x.specials[c.special] = sp
+				end
+				sp.stars = c.stars
+			else
+				if c.give == "new" and x.specials[c.special] == nil then
+					x.specials[c.special] = { got = os.time(), stars = 0 }
+				end
+				table.insert(x.crate, { uid = uid, creatureId = c.creatureId, level = c.level })
+			end
+		elseif uid then
 			table.insert(x.crate, { uid = uid, creatureId = card.creatureId, level = row.level or 1 })
 		end
 	end, claimToken())
 	if raced then
 		claimBusy[player] = nil
 		return result(player, "daily", false, { reason = "claimed" })
+	end
+	if moved then
+		claimBusy[player] = nil
+		local r = result(player, "daily", false, { reason = "stale" })
+		Rewards.quote(player)
+		return r
 	end
 	if not ok then
 		claimBusy[player] = nil
@@ -508,6 +697,10 @@ local function claimDaily(player: Player, payload: any): any
 		seconds = card.seconds,
 		uid = uid,
 		creatureId = card.creatureId,
+		-- M7 (DAY7_ROTATION, day 7 only): this week's special, what it gave, its stars now
+		special = if rotation then card.special else nil,
+		give = if rotation then card.give else nil,
+		stars = if rotation then card.stars else nil,
 	})
 	if uid and isReal(player) then
 		Net.fire("Profile", "Notice", player, { kind = "crateDelivered" })
@@ -517,7 +710,7 @@ local function claimDaily(player: Player, payload: any): any
 		Analytics.economy(player, "daily_d" .. index, card.cash, after.cash)
 	end
 	Analytics.funnel(player, "Rewards", ("%d-%d"):format(player.UserId, day), "DailyClaimed")
-	Analytics.custom(player, "DailyClaimed", index, { weeksBucket = weeksBucket(weeksBefore) })
+	Analytics.custom(player, "DailyClaimed", index, { weeksBucket = weeksBucket(weeksBefore), give = if rotation then card.give else nil }) -- W2 merge: give on the rotation's day 7
 	if firstEver then
 		-- M5 G2 (M5-T-1 P2): through Funnel (once flag, enrolled players only), not straight to Analytics
 		local F = sys("Funnel")
@@ -1047,6 +1240,8 @@ function Rewards.start()
 			end
 		elseif WATCH[key] then
 			queueState(player)
+		elseif (key == "crate" or key == "specials") and Rewards.rotationOn() then
+			queueState(player) -- M7: next week's special owned or not (the NEXT WEEK card)
 		end
 	end)
 	Boosts.onChanged(function(player: Player)
@@ -1089,7 +1284,16 @@ function Rewards.start()
 				end
 			end
 		end)
-		-- HFB_DailyDay moves "today": the screen and the "!" follow at once
+		-- HFB_DailyDay moves "today": the screen and the "!" follow at once (M7: HFB_Day7Week moves the rotation's week the same way)
+		local function refresh()
+			for _, player in ipairs(Players:GetPlayers()) do
+				if Session.get(player) then
+					quotes[player] = nil
+					Rewards.sendState(player)
+				end
+			end
+		end
+		workspace:GetAttributeChangedSignal("HFB_Day7Week"):Connect(refresh)
 		workspace:GetAttributeChangedSignal("HFB_DailyDay"):Connect(function()
 			for _, player in ipairs(Players:GetPlayers()) do
 				if Session.get(player) then

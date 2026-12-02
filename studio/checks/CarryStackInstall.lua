@@ -1,0 +1,25 @@
+if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+-- CarryStackInstall (scripter E, M7 W2): puts the carry stack's play-mode check (studio/checks/CarryStack.lua) into ServerStorage.TmpChecks
+-- next to CheckLib and StandIn, wrapped as `return function(...) <file> end`, as Gate.lua installs the others. EDIT MODE, holding the
+-- studio lock, after Gate "install":
+--   require(game.ServerStorage.DevSync:Clone()).run("checks/CarryStackInstall.lua")
+-- Then one play call per phase (a, b, c, d), each in a fresh play session:
+--   require(game.ServerStorage.TmpChecks.StandIn)(); require(game.ServerStorage.TmpChecks.CarryStack)({ phase = "a" })
+-- Gate "cleanup" removes TmpChecks (and this module with it).
+local ServerStorage = game:GetService("ServerStorage")
+local HttpService = game:GetService("HttpService")
+local BASE = "http://127.0.0.1:34874"
+local TMP = ServerStorage:FindFirstChild("TmpChecks")
+if not TMP or not TMP:FindFirstChild("CheckLib") or not TMP:FindFirstChild("StandIn") then
+	print("FAIL CarryStackInstall: ServerStorage.TmpChecks with CheckLib and StandIn is missing (run Gate 'install' first)")
+else
+	for _, name in ipairs({ "CarryStack" }) do
+		local old = TMP:FindFirstChild(name)
+		if old then old:Destroy() end
+		local m = Instance.new("ModuleScript")
+		m.Name = name
+		m.Source = "return function(...)\n" .. HttpService:GetAsync(BASE .. "/studio/checks/" .. name .. ".lua", true) .. "\nend\n"
+		m.Parent = TMP
+		print("PASS CarryStackInstall: TmpChecks." .. name)
+	end
+end

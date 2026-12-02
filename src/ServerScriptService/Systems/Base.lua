@@ -19,6 +19,12 @@
 --        M6-ORC-ROO: the special's spot adds levelCap, capped, capZone from Config.Upgrades.specialLevelCap(zonesBeaten));
 --      Base.Crate (owner) { items }; Base.Result (caller); Profile.Notice spotsFull / spotsFullOffer.
 -- Hook GrantBoss (state, Studio): '<creatureId>[,to=head|crate|<spot>][,level=n][,uid=..][,bought=..,buyer=..]'.
+-- M7 CARRY_STACK (scripter E, W2; requirements/m7-carry-stack.md 2.5): with a stack on the head, Place, Swap and the carried Sell act on
+-- the TOP boss only (one by one; the next one down becomes the top); PickUp and TakeCrate are allowed while the stack holds fewer than
+-- Carry.limit (a second spot boss is refused, TEAM CALL M7-CS-1; TakeCrate needs a free spot for every boss on the head that has none);
+-- Swap may not take a spot whose boss is itself on the head; DROP drops the whole stack (BossDropped once per boss); the Trip funnel
+-- ends (BossPlaced) only when the stack is empty after the place. Swap keeps its meaning (the spot's boss is SOLD, TEAM CALL M7-CS-2).
+-- Flag off: the limit is 1 and every rule here is exactly the old one.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -129,6 +135,37 @@ local function byUid(list: { any }, uid: string): (any, number?)
 		end
 	end
 	return nil, nil
+end
+
+-- M7 CARRY_STACK: how many unlocked spots are free (the carried picked-up boss's own spot counts as free).
+function Base.freeSpotCount(player: Player, p: any): number
+	local unlocked = Base.unlocked(player, p)
+	local carriedUid = p.carry and p.carry.origin == "spot" and p.carry.uid
+	local n = 0
+	for i = 1, Config.Base.MAX_SPOTS do
+		if unlocked[i] then
+			local b = Base.bossAt(p, i)
+			if not b or b.uid == carriedUid then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- M7 CARRY_STACK: how many bosses on the head would each need a spot of their own (every carried boss but a picked-up one, whose own
+-- spot is counted free above). 0 with nothing carried.
+function Base.carriedNeedingSpots(player: Player): number
+	if not Carry.isCarrying(player) then
+		return 0
+	end
+	local n = 0
+	for _, e in ipairs(Carry.stack(player)) do
+		if e.origin ~= "spot" then
+			n += 1
+		end
+	end
+	return n
 end
 
 -- A free unlocked spot for this player (the carried picked-up boss's own spot counts as free), or nil.
@@ -330,7 +367,9 @@ end
 
 local function markPlaced(player: Player, creatureId: string)
 	Funnel.mark(player, "FirstBossPlaced")
-	Analytics.trip(player, "BossPlaced") -- AN-1
+	if Carry.count(player) == 0 then
+		Analytics.trip(player, "BossPlaced") -- AN-1; M7 CARRY_STACK: the Trip ends when the stack is empty (called after Carry.take)
+	end
 	local zone = Ids.parseCreature(creatureId)
 	if zone == 2 then
 		Funnel.mark(player, "Zone2BossPlaced")
@@ -358,6 +397,18 @@ end
 -- ------------------------------------------------------------------------------------------------ requests
 -- Each returns nil on success or the internal refusal reason.
 
+local FightSys = require(script.Parent.Fight) -- (Carry already requires Fight; Fight requires neither Carry nor Base; moved up for inFight)
+
+-- M7 security H1 (W2 merge): a fight (or a loss's knockdown) holds the player; nothing is placed, swapped, sold, picked up or taken from
+-- the crate meanwhile (as tryDrop). Before M7 a carrier could not be in a fight at all; CARRY_STACK makes it normal.
+local function inFight(player: Player): boolean
+	if FightSys.get(player) ~= nil then
+		return true
+	end
+	local f = (FightSys :: any).isFrozen
+	return type(f) == "function" and f(player) == true
+end
+
 function Base.tryPlace(player: Player, spotIndex: any): string?
 	if not Net.isInt(spotIndex, 1, Config.Base.MAX_SPOTS) then
 		return result(player, "place", "bad")
@@ -365,6 +416,9 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	local p = Session.get(player)
 	if not p then
 		return result(player, "place", "state", spotIndex)
+	end
+	if inFight(player) then
+		return result(player, "place", "fight", spotIndex)
 	end
 	local c = Carry.get(player)
 	if not c or c.state ~= "carrying" then
@@ -438,8 +492,13 @@ function Base.tryPickUp(player: Player, spotIndex: any): string?
 		return result(player, "pickUp", "bad")
 	end
 	local p = Session.get(player)
-	if not p or Carry.isCarrying(player) then -- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry)
+	-- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry). M7 CARRY_STACK: a carrier may pick up while the stack
+	-- has room, one spot boss per stack (TEAM CALL M7-CS-1); flag off = refused while carrying, as before.
+	if not p or not Carry.hasRoom(player) or (Carry.isCarrying(player) and Carry.holds(player, "spot")) then
 		return result(player, "pickUp", "state", spotIndex)
+	end
+	if inFight(player) then
+		return result(player, "pickUp", "fight", spotIndex)
 	end
 	local plot = ownPlot(player)
 	if not plot then
@@ -483,6 +542,9 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	if not p then
 		return result(player, "swap", "state", spotIndex)
 	end
+	if inFight(player) then
+		return result(player, "swap", "fight", spotIndex)
+	end
 	local c = Carry.get(player)
 	if not c or c.state ~= "carrying" then
 		return result(player, "swap", "notCarrying", spotIndex)
@@ -494,6 +556,11 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	local b = Base.bossAt(p, spotIndex)
 	if not b or b.uid == c.uid then
 		return result(player, "swap", "spot", spotIndex)
+	end
+	for _, e in ipairs(Carry.stack(player)) do
+		if e.uid == b.uid then
+			return result(player, "swap", "spot", spotIndex) -- M7 CARRY_STACK: that spot's boss is on the head (picked up): not sold
+		end
 	end
 	local part = Base.spotPart(plot, spotIndex)
 	if not part then
@@ -531,6 +598,9 @@ function Base.trySell(player: Player): string?
 	if not p then
 		return result(player, "sell", "state")
 	end
+	if inFight(player) then
+		return result(player, "sell", "fight")
+	end
 	local c = Carry.get(player)
 	if not c or c.state ~= "carrying" then
 		return result(player, "sell", "notCarrying")
@@ -559,7 +629,7 @@ function Base.trySell(player: Player): string?
 	end) then
 		return result(player, "sell", "state")
 	end
-	Carry.take(player)
+	Carry.take(player, "sold") -- M7 CARRY_STACK: the top only; "sold" does not count as placed in the CarryStack event
 	sendCollected(player, collected)
 	if value > 0 then
 		Analytics.economyNow(player, "sell_boss", value) -- AN-1
@@ -575,7 +645,6 @@ end
 -- clears it); a crate or spot boss goes back to the crate or its spot (as any carry of theirs that ends: nothing is lost, nothing
 -- written here). Rules unchanged: a live profile; sure == true (the card sends it); carrying (not dropped); no fight running.
 -- Only the caller's own carry is read or changed; no client value but `sure` is read. Reasons: confirm, notCarrying, fight, state.
-local FightSys = require(script.Parent.Fight) -- (Carry already requires Fight; Fight requires neither Carry nor Base)
 Base.drops = 0
 function Base.tryDrop(player: Player, sure: any): string?
 	local p = Session.get(player)
@@ -596,13 +665,18 @@ function Base.tryDrop(player: Player, sure: any): string?
 	if not at then
 		return result(player, "drop", "state")
 	end
-	local cc = table.clone(c)
+	local all = Carry.stack(player) -- M7 CARRY_STACK: the whole stack drops; BossDropped once per boss (m7-carry-stack.md 5)
+	if #all == 0 then
+		all = { table.clone(c) }
+	end
 	if not Carry.drop(player, at, "button") then
 		return result(player, "drop", "state")
 	end
 	Base.drops += 1
-	local zone, tier = Ids.parseCreature(cc.creatureId)
-	Analytics.custom(player, "BossDropped", tier or 0, { origin = cc.origin, zone = tostring(zone or 0) }) -- REL-CARRY-2 / 10
+	for _, cc in ipairs(all) do
+		local zone, tier = Ids.parseCreature(cc.creatureId)
+		Analytics.custom(player, "BossDropped", tier or 0, { origin = cc.origin, zone = tostring(zone or 0) }) -- REL-CARRY-2 / 10
+	end
 	return result(player, "drop", nil)
 end
 
@@ -687,8 +761,12 @@ function Base.tryTakeCrate(player: Player, uid: any): string?
 		return result(player, "takeCrate", "bad")
 	end
 	local p = Session.get(player)
-	if not p or Carry.isCarrying(player) then -- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry)
+	-- REL-CARRY-11: a dropped boss does not block (cleared below, before the carry). M7 CARRY_STACK: allowed while the stack has room.
+	if not p or not Carry.hasRoom(player) then
 		return result(player, "takeCrate", "state")
+	end
+	if inFight(player) then
+		return result(player, "takeCrate", "fight")
 	end
 	if not ownPlot(player) or not Carry.insideOwnPlot(player) then
 		return result(player, "takeCrate", "range")
@@ -697,7 +775,15 @@ function Base.tryTakeCrate(player: Player, uid: any): string?
 	if not e then
 		return result(player, "takeCrate", "notYours")
 	end
-	if not Base.freeSpot(player, p) then
+	for _, s in ipairs(if Carry.isCarrying(player) then Carry.stack(player) else {}) do
+		if s.uid == e.uid then
+			return result(player, "takeCrate", "state") -- M7 CARRY_STACK: that crate boss is already on the head
+		end
+	end
+	-- M7 security M2 (W2 merge): a held spot boss's own spot is free for IT, not for the new crate boss on top of it (else the top could
+	-- only be sold: tryPlace answers 'taken' on that spot and the spot boss is not the top). freeSpotCount counts it, so take it back out.
+	local heldSpot = if Carry.isCarrying(player) and Carry.holds(player, "spot") then 1 else 0
+	if Base.freeSpotCount(player, p) - heldSpot <= Base.carriedNeedingSpots(player) then
 		local offer = not Bag.owns(player, Config.Base.EXTRA_PASS)
 		Net.get("Profile", "Notice"):FireClient(player, { kind = if offer then "spotsFullOffer" else "spotsFull" })
 		return result(player, "takeCrate", "full")

@@ -491,9 +491,49 @@ local function applySpotLook(plotId, i: number)
 	end
 end
 
+-- M7 W2 merge (PET_PROMPTS, m7-spec 7.3): the Extra Spots pass's spots (16, 17) carry a thin gold edge on the owner's own plot (gold
+-- means Robux in this UI). A SelectionBox in studs (shrinks with distance like the world), client-only, owner-only; flag off: none.
+local EDGE_STUDS = 0.08
+local function bonusOn(): boolean
+	local ok, BonusChips = pcall(require, script.Parent.Parent.Ui.BonusChips)
+	if not (ok and type(BonusChips) == "table" and type(BonusChips.on) == "function") then
+		return false
+	end
+	local okOn, on = pcall(BonusChips.on)
+	return okOn and on == true
+end
+local function applyExtraEdge(plotId, i: number)
+	local plot = plots[plotId]
+	local spot = partOf(plotId, "Spot_", i)
+	if not spot then
+		return
+	end
+	local want = plot ~= nil
+		and table.find(Config.Base.EXTRA_SPOTS, i) ~= nil
+		and plot.extra == true
+		and plot.owner == Players.LocalPlayer.UserId
+		and plot.unlocked[i] == true
+		and bonusOn()
+	local edge = spot:FindFirstChild("BonusEdge")
+	if want and not edge then
+		edge = Instance.new("SelectionBox")
+		edge.Name = "BonusEdge"
+		edge.Adornee = spot
+		edge.LineThickness = EDGE_STUDS
+		edge.Color3 = C.shopGold
+		edge.SurfaceTransparency = 1
+		edge.Parent = spot
+	elseif not want and edge then
+		edge:Destroy()
+	end
+end
+
 local function applyAllSpotLooks(plotId)
 	for i = 1, Config.Base.MAX_SPOTS do
 		applySpotLook(plotId, i)
+	end
+	for _, i in ipairs(Config.Base.EXTRA_SPOTS) do
+		applyExtraEdge(plotId, i)
 	end
 end
 
@@ -549,7 +589,7 @@ local function onCollected(p)
 			if d then
 				local cam = workspace.CurrentCamera
 				local v = cam and cam:WorldToViewportPoint(d.part.Position + Vector3.new(0, 3, 0))
-				call(views.Counters, "popCash", p.amount, v and Vector2.new(v.X, v.Y))
+				call(views.Counters, "popCash", p.amount, v and Vector2.new(v.X, v.Y), nil, { pet = "pet_cash", key = "pig" }) -- M7: Penny Pig chip
 				local data = plot.spots[p.spotIndex]
 				if data then
 					data.stamp = Clock.now() -- shown empty at once; Base.State follows with the real stamp

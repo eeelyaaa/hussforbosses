@@ -16,6 +16,7 @@
 --   Shop.setPromptFn(fn(player, kind, id))      checks replace Roblox's dialog (playbook: never open it in a check)
 --   M6-SAVE-FIX: a developer product is refused ('notSaving', no prompt) while not Session.isSaving (A2);
 --   Shop.readPrice / cachedPrice / loadPrices / pricesPayload / sendPrices, Shop.setInfoFn (checks), Shop.Prices (A3).
+--   M7 W2: Shop.onOfferBuy(fn(player, key, offer)) (the pet tile's attribution; flag PET_PROMPTS; see Shop.Buy below).
 -- No yield in a handler: pass ownership and policy come from their caches (Passes.owns, Policy.get).
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -350,6 +351,13 @@ function Shop.dropQuotes(player: any)
 end
 
 -- ------------------------------------------------------------------------------------------------ Shop.Buy
+-- M7 W2 (m7-contract.md section 1, PET_PROMPTS): Shop.Buy { key, quoteKey?, offer? }. fn(player, key, offer) runs when a Buy that
+-- carried `offer` opened its prompt (Systems/Offers: the pet tile's "bought" attribution). Never yields.
+local offerBuyFns: { (any, string, string) -> () } = {}
+function Shop.onOfferBuy(fn: (any, string, string) -> ())
+	table.insert(offerBuyFns, fn)
+end
+
 -- Returns nil when the prompt opened, else the refusal reason (also sent as Shop.Grant).
 function Shop.buy(player: any, payload: any): string?
 	local key = payload.key
@@ -409,6 +417,18 @@ function Shop.buy(player: any, payload: any): string?
 	if amount then
 		held[player] = held[player] or {}
 		held[player][key] = { amount = amount, at = now() } -- the shown offer is the granted offer ([M2-02 M3])
+	end
+	-- M7 W2 (PET_PROMPTS): the prompt opened from a pet tile's card. Attribution only, after every check above: the offer never changes
+	-- the price, the guard or the eligibility. Ignored while the flag is off or when it is not a short string; Systems/Offers validates it
+	-- against the tile it offered (the key, the pass, the window) before counting it.
+	local offer = payload.offer
+	if offer ~= nil and Net.isShortString(offer, 32) and (Config :: any).Features.on("PET_PROMPTS") then
+		for _, fn in ipairs(offerBuyFns) do
+			local ok, err = pcall(fn, player, key, offer)
+			if not ok then
+				warn("[HFB] Shop.onOfferBuy listener error: " .. tostring(err))
+			end
+		end
 	end
 	return nil
 end

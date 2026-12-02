@@ -1,0 +1,28 @@
+{
+ "event": "underdog: the UNDERDOG! callout (crowd ooh and a drum hit; 2D, the whole server)",
+ "feel": "group Events",
+ "question": "Which one is 'someone beat the odds' (the crowd must not sound like booing)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: tom/floor then two clap/group (no crowd voice) [DEFAULT]",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.121 s; LUFS -14.4; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: rim/shot then crowd/cheer (the start of the cheer, a swell; cut to 1.4 s)",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.020 s; LUFS -15.7; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: kick/deep then clap/group",
+   "length": "1.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.128 s; LUFS -15.7; lead 0 ms; tail clean"
+  }
+ ]
+}

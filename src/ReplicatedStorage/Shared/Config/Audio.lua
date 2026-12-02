@@ -78,6 +78,13 @@ Audio.DUCK = {
 	reward_card = { 0.5, 0.8 },
 	tut_done = { 0.5, 1.5 },
 	bagboss_defeat = { 0.5, 1.2 },
+	-- M7 (m7-sound-map.md): the loud moments take the music down as the Titan's arrival does
+	giant_here = { 0.5, 2.2 },
+	giant_arrive = { 0.5, 2.0 },
+	giant_down = { 0.5, 2.0 },
+	giant_win = { 0.5, 1.8 },
+	meter_full = { 0.5, 1.4 },
+	underdog = { 0.5, 1.4 },
 }
 Audio.DUCK_ATTACK_S = 0.12
 Audio.DUCK_RELEASE_S = 0.6
@@ -310,5 +317,61 @@ Audio.KEYS_M6 = {
 	special_reveal = { len = 1.0, max = 1, vary = "none", prio = 85 },
 }
 Audio.TIER_A_M6 = { "hit_weight1", "hit_weight2", "hit_weight3", "hit_weight4", "bag_hit_chain" } -- a hit that loads on first play is late
+
+-- ---------------------------------------------------------------------------------------------- M7 part one (audio-m7w2, requirements/m7-sound-map.md)
+-- The giant's moments (Feel rows giantRumble .. giantLeave; the arrival and the yawn also hang on BossMoves' arrive / leave moves), the Boss Hour start
+-- (Events.Announce giantHere), the giant win (Fight.State giant), the meter (meterFull), UNDERDOG!, ZONE n READY (Profile.Notice zoneReady) and the two
+-- calendar starts. Ids, volume, group and 2D/3D are Skins/<id>/Sounds.lua `m7`; every id is 0 until the render is uploaded (assets-src/audio/m7/upload-list.md),
+-- and meanwhile FALLBACK plays an ALREADY-UPLOADED group-owned sound at another speed (PROVISIONAL, so the build has sound now and no new id has to load).
+-- rolloff = { min, max } studs for a key heard in space (set per play: it also governs a fall-back, which is another key's file).
+Audio.KEYS_M7 = {
+	giant_rumble = { len = 1.80, max = 1, vary = "none", prio = 60 },
+	giant_climb = { len = 1.33, max = 1, vary = "none", prio = 70, rolloff = { 20, 160 } },
+	giant_arrive = { len = 2.00, max = 1, vary = "none", prio = 88, rolloff = { 25, 160 } },
+	giant_step = { len = 0.27, max = 2, vary = "wide", prio = 60, rolloff = { 12, 80 } },
+	giant_slam = { len = 0.42, max = 1, vary = "subtle", prio = 80, rolloff = { 10, 80 } },
+	giant_down = { len = 0.93, max = 1, vary = "none", prio = 88, rolloff = { 20, 120 } },
+	giant_keep = { len = 1.30, max = 1, vary = "none", prio = 80 },
+	giant_yawn = { len = 1.80, max = 1, vary = "none", prio = 60, rolloff = { 20, 120 } },
+	giant_leave = { len = 1.16, max = 1, vary = "none", prio = 60, rolloff = { 20, 120 } },
+	giant_here = { len = 2.00, max = 1, vary = "none", prio = 70 },
+	giant_win = { len = 1.80, max = 1, vary = "none", prio = 88 },
+	meter_full = { len = 1.40, max = 1, vary = "none", prio = 75 },
+	underdog = { len = 1.40, max = 1, vary = "none", prio = 75 },
+	zone_ready = { len = 0.90, max = 1, vary = "none", prio = 60 },
+}
+-- Preloaded with tier A, but only while the GIANT flag is on (a late climb or landing would miss its moment).
+Audio.TIER_A_M7 = { "giant_climb", "giant_arrive", "giant_step", "giant_slam", "giant_down" }
+Audio.M7 = {
+	-- key -> { key = an uploaded key, speed, gain }: what plays while the key's own id is 0 (nil = silence). PROVISIONAL: the manager's listening page decides.
+	FALLBACK = {
+		giant_rumble = { key = "chest_shake", speed = 0.5, gain = 1.2 },
+		giant_arrive = { key = "hit_weight4", speed = 0.6, gain = 1.0 },
+		giant_step = { key = "brick_thump", speed = 0.55, gain = 1.3 },
+		giant_slam = { key = "brick_thump", speed = 0.45, gain = 1.6 },
+		giant_down = { key = "bagboss_defeat", speed = 0.8, gain = 1.0 },
+		giant_keep = { key = "chest_open", speed = 1.0, gain = 1.0 },
+		giant_leave = { key = "titan_leaving", speed = 0.7, gain = 1.0 },
+		giant_here = { key = "titan_arrive", speed = 0.85, gain = 1.0 },
+		giant_win = { key = "streak_day7", speed = 1.0, gain = 1.0 },
+		meter_full = { key = "boost_start", speed = 1.0, gain = 1.0 },
+		underdog = { key = "reveal_sting", speed = 1.0, gain = 1.0 },
+		zone_ready = { key = "invite_reward", speed = 1.15, gain = 1.0 },
+	} :: { [string]: any },
+	-- the Titan Hour and Rush Weekend starts reuse the uploaded callouts (no new key: a calendar window is not a new kind of event)
+	CALENDAR_REUSE = {
+		titanHourStart = { key = "titan_soon", speed = 0.9 },
+		rushWeekendStart = { key = "rush_start", speed = 1.0 },
+	} :: { [string]: any },
+	STAR_STEP = 1.059, -- giant_win: speed x this per star above the first (a win with 2..5 stars is a tone step higher each)
+	WIN_DELAY_S = 1.2, -- giant_win waits this after Fight.State win: boss_defeat's sting (0.5 s, 1.0 s long) is not stacked on it
+	STEP_GAP_S = 0.2, -- giant_step: never two inside (the feet are 0.5 s apart; a double event is one sound)
+	-- the flag each key sits behind (Config.Features); a key off here plays nothing
+	FLAGS = {
+		giant_rumble = "GIANT", giant_climb = "GIANT", giant_arrive = "GIANT", giant_step = "GIANT", giant_slam = "GIANT", giant_down = "GIANT",
+		giant_keep = "GIANT", giant_yawn = "GIANT", giant_leave = "GIANT", giant_win = "GIANT", giant_here = "BOSS_HOURS", meter_full = "HUSS_METER",
+		underdog = "UNDERDOG", zone_ready = "ZONE_GOALS", titanHourStart = "CALENDAR", rushWeekendStart = "CALENDAR",
+	} :: { [string]: string },
+}
 
 return Audio

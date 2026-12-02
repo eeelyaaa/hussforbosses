@@ -93,7 +93,7 @@ Analytics.ECONOMY_COALESCE = {
 }
 Analytics.ECONOMY_COALESCE_S = 15
 
--- 9.4 Custom events (LogCustomEvent; 15 names of 100; REL-CARRY-2 added BossDropped, REL-AN-2 the last five). fields: up to 3, in CustomField01..03 order; values are strings
+-- 9.4 Custom events (LogCustomEvent; 15 names of 100 at M5, 22 at M7 W2; REL-CARRY-2 added BossDropped, REL-AN-2 the last five). fields: up to 3, in CustomField01..03 order; values are strings
 -- from fixed lists (8,000 combinations, then "Other").
 Analytics.CUSTOM = {
 	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run|time (W5-FIX-A); counterRate none|some|all
@@ -101,7 +101,7 @@ Analytics.CUSTOM = {
 	HazardHit = { value = "1", fields = { "zone", "carryingTier" } },
 	EventJoined = { value = "1", fields = { "kind", "zone" } }, -- kind titan|rush|giant|titanHour|rushWeekend
 	TutorialSkipped = { value = "step", fields = {} },
-	DailyClaimed = { value = "day", fields = { "weeksBucket" } }, -- 0 | 1 | 2-4 | 5+
+	DailyClaimed = { value = "day", fields = { "weeksBucket", "give" } }, -- 0 | 1 | 2-4 | 5+; give (M7 DAY7_ROTATION, day 7 only): new | star | back | full
 	ReturnedNextDay = { value = "days", fields = { "rebirthBucket" } }, -- 1, 2, 3+ (capped 7)
 	SessionEnd = { value = "minutes", fields = { "phase", "highestZone", "rebirthBucket" } }, -- phase: a tutorial step id or "loop"
 	ReferralCredited = { value = "1", fields = { "where" } }, -- sameServer | inbox
@@ -118,6 +118,15 @@ Analytics.CUSTOM = {
 	-- and the Server Huss Meter filled (value = seconds the fill took; players = how many were present, as a string)
 	GiantWin = { value = "win", fields = { "rebirthBucket", "dayOfEvent" } },
 	MeterFilled = { value = "seconds", fields = { "players" } },
+	-- M7 W2 (m7-spec 8; scripter C, 21 of 100): an Underdog win (value = ratio x 10; band; homeZone = the boss's home zone), a ZONE n READY
+	-- (value = the zone; minutesBucket = minutes into the session, Config.ZoneGoals.MINUTES_BUCKETS), and a pet tile (value 1; offer =
+	-- fightLost | offlineCapped; result = shown | opened | bought, once each per tile)
+	Underdog = { value = "ratioX10", fields = { "band", "homeZone" } },
+	ZoneReady = { value = "zone", fields = { "minutesBucket" } },
+	OfferShown = { value = "1", fields = { "offer", "result" } },
+	-- M7 W2 (scripter E's carry stack, 22 of 100; the row added by Config/Analytics' W2 owner from E's call site in Systems/Carry): one per
+	-- carry that held 2 or more; value = bosses placed from it; limit = the stack limit then, held = the most held, end = how it ended
+	CarryStack = { value = "placed", fields = { "limit", "held", "end" } },
 }
 -- REL-AN: the first-ever marks that go to the FirstTime event (Funnel.mark; never onboarding steps, so the straight-line funnel is not
 -- filled out of order). The first three are the brief's older marks (Ids.FUNNEL) that reached no dashboard before.

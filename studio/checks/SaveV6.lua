@@ -7,7 +7,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   V  the schema: version 6, the six keys (defaults, protected, owners, kept through rebirth), a fresh profile
 --   M  the v5 -> v6 step on fixtures: a typical v5, a Champ Roo owner (two Roos), a mid-carry record, powerBest from rebirths,
 --      idempotent, v1 / v2 / v4 fixtures through every real step, a v6 record is 'newer' to v5 code (Session answers 'newer')
---   Z  ids: unknown ids refused; z7_* refused at 6 zones and accepted when LIMITS.zones is set to 7 here; the declared specials
+--   Z  ids: unknown ids refused; z7_* accepted at the shipped 7 (ACCEPT-7) and refused when LIMITS.zones is set to 6 here; the declared specials
 --   S  stand-in sessions: specials / events / offers round trip (save, leave, rejoin), owners only; a server hop keeps the Boss Hour
 --      win (clean release, then a crash with the lock left); powerBest never decreases and survives rebirth; book.captured (the
 --      Book's found, the manager's "captured": placed in the base) counts a boss placed on a spot, not a move, the crate, a sale or
@@ -246,17 +246,18 @@ local ok, err = pcall(function()
 				z8 = rec(function(r) r.crate = { { uid = "a", creatureId = "z8_t1", level = 1 } } end),
 			}
 		end
+		-- M7 ACCEPT-7 (scripter D, W2): the shipped limit is 7 now ("accept before you emit"); the rows read it instead of asserting 6
 		Config.Data.LIMITS.zones = saved.zones
 		local a = z7()
-		check("Z4 zone 7 NOT in Config (LIMITS.zones 6): a z7_* id refused in crate, bosses and the book; 7 refused in zonesBeaten and zonesSeen",
-			saved.zones == 6 and not a.crate and not a.boss and not a.book and not a.beaten and not a.seen, j(a))
-		Config.Data.LIMITS.zones = 7
+		check("Z4 at the shipped LIMITS.zones (7 since ACCEPT-7): z7_t1 / z7_t6 / z7_t3 and zone 7 accepted in crate, bosses, the book, zonesBeaten and zonesSeen; z8_t1 refused",
+			saved.zones == 7 and a.crate and a.boss and a.book and a.beaten and a.seen and not a.z8, j(a))
+		Config.Data.LIMITS.zones = 6
 		local b = z7()
-		check("Z5 LIMITS.zones overridden to 7 at runtime: z7_t1 / z7_t6 / z7_t3 and zone 7 accepted everywhere; z8_t1 still refused",
-			b.crate and b.boss and b.book and b.beaten and b.seen and not b.z8, j(b))
+		check("Z5 LIMITS.zones overridden to 6 at runtime: every zone 7 id and zone 7 refused (the validators read Config at call time)",
+			not b.crate and not b.boss and not b.book and not b.beaten and not b.seen and not b.z8, j(b))
 		Config.Data.LIMITS.zones = saved.zones
 		local c = z7()
-		check("Z6 back to 6: refused again (the validators read Config at call time)", not c.crate and not c.book and not c.beaten, j(c))
+		check("Z6 back to the shipped 7: accepted again", c.crate and c.book and c.beaten, j(c))
 		check("Z7 bounds: stars 5, a 17th event, an offer day -1, an unknown stats key, a book field other than captured/beaten, an extra field on an entry, r on a captured entry: each refused",
 			not rec(function(r) r.specials.sp_champ = { got = true, stars = 5 } end)
 			and not rec(function(r) for i = 1, 17 do r.events["e" .. i] = { window = 1, wins = 1 } end end)
@@ -477,6 +478,7 @@ local ok, err = pcall(function()
 				r.book.beaten[id] = { first = 1796479200, n = 999999999, r = 999999.99 }
 			end
 			for z = 1, 7 do for t = 1, 6 do full(("z%d_t%d"):format(z, t)) end end
+			for t = 1, 4 do full(("z7_t%db"):format(t)) end -- M7 ACCEPT-7: the four second creatures
 			full("z1_t0")
 			for _, id in ipairs(Ids.SAVE_SPECIALS) do
 				full(id)
@@ -499,8 +501,8 @@ local ok, err = pcall(function()
 		for _ in pairs(b6.book.captured) do nBook += 1 end
 		print(("SaveV6 SIZE worst case v5 %d bytes, v6 %d bytes (+%d; book.captured and book.beaten %d entries each); fresh v5 %d, fresh v6 %d (+%d); limits %d warn, 4194304 DataStore")
 			:format(n5, n6, n6 - n5, nBook, t5, t6, t6 - t5, Config.Data.RECORD_WARN_BYTES))
-		check(("R1 worst case with a full book (%d captured + as many beaten: 7 zones x 6, the starter, 3 specials; the book grows with Config, never a fixed 36), 3 specials, 16 events, 16 offers: valid, %d bytes (v5 worst %d), under RECORD_WARN_BYTES and 4 MB"):format(nBook, n6, n5),
-			ok6 and n6 < Config.Data.RECORD_WARN_BYTES and n6 < 4194304 and nBook == 46, why6)
+		check(("R1 worst case with a full book (%d captured + as many beaten: 7 zones x 6, zone 7's four second creatures, the starter, 3 specials; the book grows with Config, never a fixed 36), 3 specials, 16 events, 16 offers: valid, %d bytes (v5 worst %d), under RECORD_WARN_BYTES and 4 MB"):format(nBook, n6, n5),
+			ok6 and n6 < Config.Data.RECORD_WARN_BYTES and n6 < 4194304 and nBook == 50, why6)
 		check(("R2 a fresh record: v5 %d bytes -> v6 %d bytes"):format(t5, t6), t6 > t5 and t6 - t5 < 400, t6 - t5)
 	end)
 end)

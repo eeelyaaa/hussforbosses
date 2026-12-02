@@ -82,16 +82,34 @@ function Rebirth.numbers()
 	}
 end
 
+-- M7 W2 (CARRY_STACK; the manager 2026-12-01: carry 2 bosses at once from rebirth 1, 3 from rebirth 2): the carry limit the NEXT rebirth gives, when it
+-- is higher than the one the player has now. nil otherwise (no line), and always nil while the flag is off (the screen is exactly M6's).
+-- The numbers are Config.CarryStack.LIMIT_FROM (index = rebirths, 0-based); display only: the server owns the limit.
+function Rebirth.carryGain(n: number): number?
+	if not Config.Features.client("CARRY_STACK") then
+		return nil
+	end
+	local from = Config.CarryStack.LIMIT_FROM
+	local after, now = from[n], from[n - 1]
+	if typeof(after) == "number" and typeof(now) == "number" and after > now then
+		return after
+	end
+	return nil
+end
+
 local function texts()
 	local x = Rebirth.numbers()
 	local T = N.ui.rebirth
 	local spotsCol = x.spotsLine and Hud.fill(T.spotsLine, { n = x.spotsLine }) or ""
 	local spotsIn = x.spotsLine and Hud.fill(T.spotsInline, { n = x.spotsLine }) or ""
+	local carryN = Rebirth.carryGain(x.n)
 	local v = { spin = x.spin, bought = x.bought, cash = x.cash, power = x.bagMult, income = x.incomeMult }
 	local colV = table.clone(v)
 	colV.spots = spotsCol
+	colV.carry = if carryN then Hud.fill(T.carryLine, { n = carryN }) else ""
 	local conV = table.clone(v)
 	conV.spots = spotsIn
+	conV.carry = if carryN then Hud.fill(T.carryInline, { n = carryN }) else ""
 	return {
 		resets = T.resetsBody,
 		keep = Hud.fill(T.keepBody, v),

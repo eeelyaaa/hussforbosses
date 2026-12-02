@@ -40,6 +40,13 @@ local scrollY = 0
 local buyFn = nil
 local sendFn = nil
 local buyCount = 0
+-- M7 W2 (m7-spec 7.2, flag PET_PROMPTS): the card was opened from a pet tile (Ui/PetTile): which offer, which pet, when. BUY on THAT pet's card
+-- carries the offer key (attribution only: the server validates it and never lets it change a price or an eligibility). Valid for
+-- Config.PetPrompts.OPEN_WINDOW_S after the open; any plain open clears it.
+local offerKey: string? = nil
+local offerPet: string? = nil
+local offerAt = 0
+local focusPet: string? = nil -- scroll this pet's card into view at the next build
 
 local BUY_GAP_S = 2 -- one prompt per tap: a second tap inside this is ignored (the server's prompt guard is the other half)
 local SECTION = function()
@@ -126,6 +133,16 @@ local function toast(text: string, kind: string?)
 	pcall(Toasts.show, text, kind or "warn")
 end
 
+Pets.lastBuyOffer = nil -- the offer key the last BUY carried (the check reads it)
+
+-- The offer key a BUY on this pet carries: the tile's key while the card was opened from it, in time, for that pet; else nil.
+function Pets.offerFor(petId: string): string?
+	if offerKey and offerPet == petId and os.clock() - offerAt <= (Config.PetPrompts.OPEN_WINDOW_S or 120) then
+		return offerKey
+	end
+	return nil
+end
+
 -- Buy a pet: its pass goes to the prompt function once. Returns ok, reason (owned | soon | busy | unknown | the controller's refusal).
 function Pets.buy(petId: string): (boolean, string?)
 	local key = passKey(petId)
@@ -151,7 +168,9 @@ function Pets.buy(petId: string): (boolean, string?)
 		return false, "unknown"
 	end
 	buyCount += 1
-	local ok, why = fn(key)
+	local offer = Pets.offerFor(petId)
+	local ok, why = fn(key, offer) -- Controllers/Shop.buy(key, offer?) sends it as Shop.Buy.offer; an older Shop.buy ignores the second argument
+	Pets.lastBuyOffer = offer
 	if ok == false then
 		lastBuy = 0
 		pcall(Toasts.reason, why)
@@ -560,6 +579,14 @@ local function build(body: Frame, m)
 	local viewH = math.max(math.min(total, avail), 120)
 	scroll.Size = UDim2.fromOffset(inner, viewH)
 	scroll.CanvasSize = UDim2.fromOffset(0, total)
+	if focusPet then
+		local at = table.find(Config.Pets.ORDER, focusPet)
+		local cardF = at and cards[at]
+		if cardF then
+			scrollY = math.max(0, cardF.Position.Y.Offset - Kit.edgePad() - SC.PIC_OVER) -- the offered pet's card at the top of the list
+		end
+		focusPet = nil
+	end
 	scroll.CanvasPosition = Vector2.new(0, math.min(scrollY, math.max(total - viewH, 0)))
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
@@ -584,7 +611,15 @@ function Pets.refresh()
 	end
 end
 
-function Pets.open()
+-- opts (M7 W2, from Ui/PetTile): { pet = petId, offer = offerKey, stack = true } = the card of `pet` at the top, BUY there carries `offer`;
+-- stack = open over the screen that holds the tile ("While you were away" stays under it, its COLLECT still there when the card is closed).
+function Pets.open(opts)
+	if typeof(opts) == "table" and typeof(opts.offer) == "string" and typeof(opts.pet) == "string" then
+		offerKey, offerPet, offerAt, focusPet = opts.offer, opts.pet, os.clock(), opts.pet
+	else
+		opts = nil
+		offerKey, offerPet, focusPet = nil, nil, nil
+	end
 	if not modal then
 		Pets.build()
 	end
@@ -595,6 +630,7 @@ function Pets.open()
 	local ins = Kit.safeInsets()
 	modal.params.width = math.min(780, dw - 24 - ins.left - ins.right)
 	scrollY = 0
+	modal.params.stack = if opts and opts.stack == true then true else nil
 	Pets._fresh = not modal.isOpen()
 	modal.open(function(body, m)
 		return build(body, m)
@@ -668,6 +704,7 @@ function Pets.reset()
 	owned, shown, pendingPrev = {}, {}, nil
 	lastShow, lastBuy, buyCount, scrollY = 0, 0, 0, 0
 	buyFn, sendFn = nil, nil
+	offerKey, offerPet, focusPet, Pets.lastBuyOffer = nil, nil, nil, nil
 	fxPet, wantFx, Pets.fxCount = nil, nil, 0
 end
 

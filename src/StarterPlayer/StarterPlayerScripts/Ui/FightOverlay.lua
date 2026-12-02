@@ -22,8 +22,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local Kit = require(script.Parent.Kit)
 local HussButton = require(script.Parent.HussButton)
+local BonusChips = require(script.Parent.BonusChips) -- M7 W2 (PET_PROMPTS): the Heart Hedgehog's "+2"
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local C, U, N, TY = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Names, Skin.Tokens.type
@@ -71,6 +73,9 @@ local HEART_Y, HEART_ROW_H = 52, 24
 local EDGE_PX = 18 -- the red edge flash's band, design px
 local CLOCK_W, CLOCK_H, CLOCK_GAP = 124, 32, 4 -- the clock plate under the fight plate (design px)
 FightOverlay.CLOCK_H, FightOverlay.CLOCK_GAP = CLOCK_H, CLOCK_GAP
+-- F11 fix (M7 W2): the TIME! stamp is CLOCK_W + 40 wide, but on a narrow screen (640 x 300: 15 px over the hold bar beside the Huss button) it is
+-- the clock plate's own width. The word needs about 80 px at 22; 124 holds it with the outline.
+local STAMP_W, STAMP_W_NARROW, STAMP_NARROW_BELOW = CLOCK_W + 40, CLOCK_W, 720
 FightOverlay._now = nil -- check seam: function() -> server time, replaces workspace:GetServerTimeNow
 local hurryShown = false -- the "Hurry!" toast is once a session
 
@@ -450,7 +455,7 @@ function FightOverlay.build(parent: Instance)
 	local clockText = Kit.Text(clock, { name = "Seconds", text = "", size = TY.button })
 	clockText.ZIndex = 5
 	S.clock = { plate = clock, text = clockText, state = "off", secs = nil, gen = 0 }
-	local stamp = Kit.Plate(group, { name = "TimeUp", fill = C.hussRed, size = UDim2.fromOffset(CLOCK_W + 40, 46), position = UDim2.new(0.5, 0, 0, PLATE_TOP + PLATE_H + CLOCK_GAP), anchor = Vector2.new(0.5, 0) })
+	local stamp = Kit.Plate(group, { name = "TimeUp", fill = C.hussRed, size = UDim2.fromOffset(STAMP_W, 46), position = UDim2.new(0.5, 0, 0, PLATE_TOP + PLATE_H + CLOCK_GAP), anchor = Vector2.new(0.5, 0) })
 	stamp.ZIndex = 20
 	stamp.Visible = false
 	local stampText = Kit.Text(stamp, { name = "Word", text = (N.ui.fightClock and N.ui.fightClock.timeUp) or "", size = TY.title })
@@ -479,6 +484,22 @@ function FightOverlay.build(parent: Instance)
 					FightOverlay.clearClock()
 				end
 			end))
+		end
+	end)
+
+	-- M7 W2: the giant's "BEATEN. Next in ..." on the Huss button (a look twice a second; nothing runs while the giant flags are off)
+	local token = {}
+	S.beatenToken = token
+	task.spawn(function()
+		while S and S.beatenToken == token do
+			local on = FightOverlay._giantOn
+			if on == nil then
+				on = Config.Features.client("GIANT") and Config.Features.client("BOSS_HOURS")
+			end
+			if on or FightOverlay.beatenShown then
+				pcall(FightOverlay.syncBeaten)
+			end
+			task.wait(0.5)
 		end
 	end)
 
@@ -654,6 +675,165 @@ function FightOverlay.setHearts(n: number)
 	end
 end
 
+-- ------------------------------------------------------------------------------------------------ M7 W2: what the pets add (flag PET_PROMPTS)
+
+-- Heart Hedgehog (m7-spec 7.3): the two extra hearts carry their own outline (gold: Robux) and pop in a beat after the others with "+2".
+-- Owners only; the hearts' count is the server's (info.hearts already holds the pet's two). The outline stays all fight; the "+2" chip is a
+-- moment (BONUS_CHIP_S), large the first time in a session. Reduced motion: no pop, the chip just appears.
+FightOverlay.BONUS_POP_DELAY_S, FightOverlay.BONUS_CHIP_S = 0.25, 1.6
+function FightOverlay.paintBonusHearts()
+	if not S or not S.hearts then
+		return
+	end
+	for _, h in ipairs(S.hearts) do
+		local m = h.holder:FindFirstChild("BonusMark")
+		if m then
+			m:Destroy()
+		end
+		local ps = h.holder:FindFirstChild("BonusPop")
+		if ps then
+			ps:Destroy()
+		end
+	end
+	if S.bonusChip then
+		S.bonusChip:Destroy()
+		S.bonusChip = nil
+	end
+	S.bonusGen = (S.bonusGen or 0) + 1
+	local gen = S.bonusGen
+	local extra = BonusChips.benefit("pet_guard", "hearts", "add")
+	local total = #S.hearts
+	if not extra or extra < 1 or total < 3 + extra or not BonusChips.active("pet_guard") then
+		return
+	end
+	local first = total - extra + 1
+	local animate = not reduced() and (RunService:IsRunning() or FightOverlay._motion == true)
+	for i = first, total do
+		local holder = S.hearts[i].holder
+		local mark = Instance.new("ImageLabel") -- an ImageLabel: studAudit counts a stroked Frame as a surface
+		mark.Name = "BonusMark"
+		mark.BackgroundTransparency = 1
+		mark.Size = UDim2.new(1, 4, 1, 4)
+		mark.Position = UDim2.fromOffset(-2, -2)
+		mark.ZIndex = 4
+		local ms = Instance.new("UIStroke")
+		ms.Color = C.shopGold
+		ms.Thickness = 2
+		ms.Parent = mark
+		mark.Parent = holder
+		if animate then
+			local ps = Instance.new("UIScale")
+			ps.Name = "BonusPop"
+			ps.Scale = 0
+			ps.Parent = holder
+			task.delay(FightOverlay.BONUS_POP_DELAY_S, function()
+				if S and S.bonusGen == gen and ps.Parent then
+					Kit.tween(ps, { Scale = 1 }, 0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				end
+			end)
+		end
+	end
+	local chip = BonusChips.make(S.plateRef, "pet_guard", "hearts", { n = extra })
+	if chip then
+		local a, b = S.hearts[first].holder, S.hearts[total].holder
+		local x0 = a.Position.X.Offset
+		local x1 = b.Position.X.Offset + b.Size.X.Offset
+		chip.AnchorPoint = Vector2.new(0.5, 1)
+		chip.Position = UDim2.fromOffset((x0 + x1) / 2, HEART_Y - 2)
+		chip.ZIndex = 6
+		for _, d in ipairs(chip:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex += 3
+			end
+		end
+		S.bonusChip = chip
+		task.delay(FightOverlay.BONUS_POP_DELAY_S + FightOverlay.BONUS_CHIP_S, function()
+			if S and S.bonusGen == gen and S.bonusChip == chip then
+				chip:Destroy()
+				S.bonusChip = nil
+			end
+		end)
+	end
+end
+
+-- "BEATEN. Next in 51:20" (m7-spec 1.6 item 7): on the Huss button's FIGHT face when the roamer in range is the giant and this player already won
+-- this Boss Hour. The time is the chip's (EventChip.giantNow, the server's next start). Flags GIANT and BOSS_HOURS off: nil, the button is today's.
+FightOverlay._giantOn = nil -- check seam: boolean overrides both flags
+FightOverlay._giantRange = nil -- check seam: boolean overrides "the giant is the roamer in range"
+function FightOverlay.beatenText(): string?
+	local line = N.ui.giantBeaten
+	if typeof(line) ~= "string" then
+		return nil
+	end
+	local on = FightOverlay._giantOn
+	if on == nil then
+		on = Config.Features.client("GIANT") and Config.Features.client("BOSS_HOURS")
+	end
+	if not on then
+		return nil
+	end
+	local okE, EC = pcall(function()
+		return require(script.Parent.EventChip)
+	end)
+	if not (okE and type(EC) == "table" and type(EC.view) == "function" and type(EC.giantNow) == "function") then
+		return nil
+	end
+	local v = EC.view()
+	if not (v and v.kind == "giant" and v.running and v.won) then
+		return nil
+	end
+	local _, nextText = EC.giantNow()
+	if not nextText then
+		return nil
+	end
+	local t = string.gsub(line, "{time}", nextText)
+	return (string.gsub(t, "%. ", ".\n", 1)) -- two lines on the round face: "BEATEN." / "Next in 51:20"
+end
+
+local function giantInRange(): boolean
+	if FightOverlay._giantRange ~= nil then
+		return FightOverlay._giantRange == true
+	end
+	local lp = Players.LocalPlayer
+	local root = lp and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	local ok, id = pcall(function()
+		return require(script.Parent.Parent.Controllers.BossVisuals).inRange(root.Position)
+	end)
+	return ok and id ~= nil and id == Config.Giant.ROAMER
+end
+
+-- One look: the caption over the button's own word while it applies, the word back when it does not. Called by the 0.5 s loop in build().
+FightOverlay.beatenShown = false
+function FightOverlay.syncBeaten()
+	local parts = HussButton.parts()
+	local face, label = parts and parts.face, parts and parts.label
+	if not (face and label and face.Parent) then
+		FightOverlay.beatenShown = false
+		return
+	end
+	local text = if giantInRange() then FightOverlay.beatenText() else nil
+	local cap = face:FindFirstChild("BeatenCaption")
+	if not text then
+		if cap then
+			cap:Destroy()
+			label.Visible = true
+		end
+		FightOverlay.beatenShown = false
+		return
+	end
+	if not cap then
+		cap = Kit.Text(face, { name = "BeatenCaption", text = text, size = TY.small, sizeU = UDim2.fromScale(0.86, 0.7), position = UDim2.fromScale(0.07, 0.15) })
+		cap.TextWrapped = true
+		cap.ZIndex = 7
+	end
+	cap.Text = text
+	label.Visible = false
+	FightOverlay.beatenShown = true
+end
+
 function FightOverlay.setBand(band: string)
 	if not S then
 		return
@@ -694,6 +874,7 @@ function FightOverlay.show(info)
 	S.heartN = nil -- a fresh fight: no lost-heart shake for the first count
 	S.beatAt = nil
 	FightOverlay.setHearts(info.hearts or 3)
+	FightOverlay.paintBonusHearts()
 	FightOverlay.fit()
 	local wasHidden = not S.plate.Visible
 	S.plate.Visible = true
@@ -751,6 +932,8 @@ function FightOverlay.place(runX: number, runY: number, plateTop: number?, plate
 	S.plateTarget = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0))
 	S.plate.Position = S.plateTarget
 	if S.timeUp then
+		local sw = if rootW and rootW < STAMP_NARROW_BELOW then STAMP_W_NARROW else STAMP_W
+		S.timeUp.plate.Size = UDim2.fromOffset(sw, S.timeUp.plate.Size.Y.Offset)
 		S.timeUp.plate.Position = UDim2.new(0.5, dx, 0, math.max(PLATE_TOP, plateTop or 0) + PLATE_H + CLOCK_GAP) -- the TIME! stamp follows the plate
 	end
 end

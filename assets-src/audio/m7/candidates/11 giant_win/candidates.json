@@ -1,0 +1,28 @@
+{
+ "event": "Giant win (Fight.State giant): the victory sting over the reveal; later wins play it a step higher per star (2D, own)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'you beat the giant'? It must feel bigger than a normal boss win.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: kick/deep then success/fifth at 0.15 s [DEFAULT]",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -4.2 dBFS at 0.020 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot logo/bloom, cut to 1.8 s",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -8.0 dBFS at 0.280 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: tom/floor then checkpoint/chime at 0.30 s",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.018 s; LUFS -16.0; lead 0 ms; tail clean"
+  }
+ ]
+}

@@ -113,13 +113,11 @@ end
 -- M3-F5-3: the roaming boss whose fight range holds the player (Shared/Roam.range from its drawn box; the server allows ROAM.SLACK
 -- more), when no fight runs and the player is not carrying a boss. Returns the roamer id. The Huss button reads FIGHT while this is
 -- non-nil, and a punch, the prompt, a tap or the gamepad trigger all go through requestStart.
-local function carrying(): boolean
+-- M7 CARRY_STACK (W2 merge): FIGHT stays while the stack has room (Carry.full is false under CarryLimit; limit 1 with the flag
+-- off, so off it is exactly the old 'carrying' test).
+local function carryFull(): boolean
 	local ok, Carry = pcall(require, script.Parent.Carry) -- (Carry requires Fight, so it is read late)
-	if ok and type(Carry) == "table" and type(Carry.state) == "function" then
-		local good, name = pcall(Carry.state)
-		return good and name == "carrying"
-	end
-	return false
+	return ok and type(Carry) == "table" and type(Carry.full) == "function" and Carry.full() == true
 end
 
 function Fight.inStartRing(): string?
@@ -131,7 +129,7 @@ function Fight.inStartRing(): string?
 		return nil
 	end
 	local id = BossVisuals.inRange(root.Position)
-	if id and carrying() then
+	if id and carryFull() then
 		return nil
 	end
 	return id

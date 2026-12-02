@@ -19,6 +19,13 @@
 --      Offline.cancel(player)  (Systems/Rebirth: a rebirth clears the pads, so the pending summary closes, pays 0)
 -- Hook LeaveAt (state, Studio): seconds n: leftAt and every pad stamp move back n seconds (as if the player had left
 --      n seconds ago with the pads as they are), then the join's computation runs again (summary if >= 60 s).
+-- M7 W2 (scripter C, 2026-12-02; m7-spec 7.2, 7.3; m7-contract.md section 1), only while PET_PROMPTS is on, Offline.Summary gains:
+--   cappedS    seconds EVERY pad with income was full (the least of the pads: each pad's fill moment from the cash it held at the
+--              leave, its rate and the owner's pad cap now; the true "your pads were full for ..."), when > 0
+--   vaultCash  the Vault Hamster's share (owners only): what the pads earned at the cap now minus what they would have earned at the
+--              cap without the pet's +4 h (Config.Pets.BENEFITS.pet_vault), when > 0 (the bonus chip's "+$")
+--   offer      'offlineCapped' when Systems/Offers lets the tile show (cappedS >= its OVER_CAP_S and every cap; decided once per summary)
+-- With the flag off the payload is exactly M6's.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,11 +38,12 @@ local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
 local Income = require(script.Parent.Income)
 local Passes = require(script.Parent.Passes) -- M6-PET-1: the join's summary waits for the pass answers (Passes.answered)
+local Offers = require(script.Parent.Offers) -- M7 W2: the offlineCapped pet tile (PET_PROMPTS)
 
 local Offline = {}
 
 type Entry = { amount: number, spot: number }
-type Pending = { seconds: number, total: number, perBoss: { [string]: Entry }, at: number, gen: number }
+type Pending = { seconds: number, total: number, perBoss: { [string]: Entry }, at: number, gen: number, cappedS: number?, vaultCash: number?, offer: string? }
 
 local pendings: { [Player]: Pending } = {}
 local gens: { [Player]: number } = {}
@@ -54,7 +62,41 @@ local function payload(s: Pending): any
 	for uid, e in pairs(s.perBoss) do
 		per[uid] = e.amount
 	end
-	return { seconds = s.seconds, total = s.total, perBoss = per }
+	-- M7 W2: the PET_PROMPTS fields (set only while the flag is on, so an off server sends M6's payload)
+	return { seconds = s.seconds, total = s.total, perBoss = per, cappedS = s.cappedS, vaultCash = s.vaultCash, offer = s.offer }
+end
+
+-- M7 W2: (cappedS, vaultCash) for a summary (pure read). p = the profile copy the summary was worked out on, total = its total.
+-- cappedS: the least, over the pads with income, of the seconds the pad was full (nil without one). vaultCash: owners of the Vault
+-- Hamster only, total minus the same stretch worked out at the cap without the pet's hours (nil when 0).
+function Offline.capInfo(player: Player, p: any, now: number, mult: number, total: number): (number?, number?)
+	local cap = Income.capSeconds(player)
+	local minFull: number? = nil
+	for _, b in ipairs(p.bosses) do
+		local rate = Income.rate(p, b, mult)
+		if rate > 0 then
+			local c0 = Income.onPad(p, b, p.leftAt, mult, cap) -- the cash the pad held at the leave
+			local fullAt = p.leftAt + math.max(0, (rate * cap - c0) / rate)
+			local full = math.max(0, math.floor(now - fullAt))
+			minFull = if minFull == nil then full else math.min(minFull, full)
+		end
+	end
+	local vaultCash: number? = nil
+	local pass = Config.Pets.PASS.pet_vault
+	local extra = Config.Pets.BENEFITS.pet_vault.padCap.add
+	if pass and typeof(extra) == "number" and extra > 0 and Passes.owns(player, pass) then
+		local less = math.max(0, cap - extra)
+		local lessTotal = 0
+		for _, b in ipairs(p.bosses) do
+			local before = Income.onPad(p, b, p.leftAt, mult, less)
+			local after = Income.onPad(p, b, now, mult, less)
+			lessTotal += math.max(0, math.floor(after - before))
+		end
+		if total - lessTotal > 0 then
+			vaultCash = total - lessTotal
+		end
+	end
+	return if minFull and minFull > 0 then minFull else nil, vaultCash
 end
 
 local function send(player: Player, s: Pending)
@@ -91,7 +133,11 @@ function Offline.compute(player: Player, from: any?, at: number?): (Pending?, nu
 	if total <= 0 then
 		return nil, away
 	end
-	return { seconds = away, total = total, perBoss = per, at = now, gen = 0 }, away
+	local s: Pending = { seconds = away, total = total, perBoss = per, at = now, gen = 0 }
+	if Config.Features.on("PET_PROMPTS") then
+		s.cappedS, s.vaultCash = Offline.capInfo(player, p, now, mult, total) -- M7 W2
+	end
+	return s, away
 end
 
 function Offline.pending(player: Player): any
@@ -152,6 +198,16 @@ local function begin(player: Player, atJoin: boolean?)
 		return
 	end
 	s.gen = gen
+	-- M7 W2: the offlineCapped tile, decided once per summary (Systems/Offers writes offers and holds every cap)
+	if Config.Features.on("PET_PROMPTS") then
+		local okO, offer = pcall(Offers.offlineCapped, player, s.cappedS)
+		if okO then
+			s.offer = offer
+		else
+			warn("[HFB] Offline: Offers.offlineCapped failed: " .. tostring(offer))
+		end
+		TestHooks.reports.offline.summary = payload(s)
+	end
 	pendings[player] = s
 	heldAt[player] = os.clock()
 	decided[player] = true

@@ -249,7 +249,7 @@ function Schema.isVariant(x: any): boolean
 end
 
 -- v6 (M7-R0): the save's own id rules, read at call time so a new zone or special is a Config/Ids change, never a schema edit.
--- The zone count the save accepts: Config.Data.LIMITS.zones (6 today; M7 part two sets 7).
+-- The zone count the save accepts: Config.Data.LIMITS.zones (7 since M7 ACCEPT-7; the live zone count is Zones.count()).
 function Schema.zoneCount(): number
 	return Config.Data.LIMITS.zones
 end
@@ -262,6 +262,8 @@ function Schema.isSpecialId(x: any): boolean
 end
 -- A creature id a save may hold: z<zone>_t<tier> with zone 1..zoneCount() and tier in Ids.TIERS, the starter (z1_t0), or a special.
 -- Anything else (a name, z9_t1 with 6 zones, sp_fake, z01_t1) is refused, as before v6.
+-- M7 ACCEPT-7 (scripter D, W2; TEAM CALLs M7-R0-3, M7-CT-2): also a second creature z<zone>_t<tier>b, only where Ids.SECOND_TIERS has
+-- that zone's tier (zone 7, tiers 1..4) and the zone is within zoneCount(). One more pattern, no version bump.
 function Schema.isCreature(x: any): boolean
 	if type(x) ~= "string" or #x > 12 then
 		return false
@@ -271,7 +273,13 @@ function Schema.isCreature(x: any): boolean
 	end
 	local zs, ts = string.match(x, "^z([1-9]%d?)_t([1-9])$")
 	local z, t = tonumber(zs), tonumber(ts)
-	return z ~= nil and t ~= nil and z <= Schema.zoneCount() and table.find(Ids.TIERS, t) ~= nil
+	if z ~= nil and t ~= nil then
+		return z <= Schema.zoneCount() and table.find(Ids.TIERS, t) ~= nil
+	end
+	local zb, tb = string.match(x, "^z([1-9]%d?)_t([1-9])b$")
+	local z2, t2 = tonumber(zb), tonumber(tb)
+	local second = (Ids :: any).isSecondTier
+	return z2 ~= nil and t2 ~= nil and z2 <= Schema.zoneCount() and type(second) == "function" and second(z2, t2) == true
 end
 
 -- v6 (M7-R0): the rules every mutate (Session's prepare, after the protected-field check) and every load (clamp) apply.

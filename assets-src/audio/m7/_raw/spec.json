@@ -1,0 +1,347 @@
+{
+ "format": "wav",
+ "sounds": [
+  {
+   "name": "giant_rumble__A_p0",
+   "sound": "rumble/quake",
+   "n": 1,
+   "seed": 501
+  },
+  {
+   "name": "giant_rumble__B_p0",
+   "sound": "sub/swell",
+   "n": 1,
+   "seed": 502
+  },
+  {
+   "name": "giant_rumble__C_p0",
+   "sound": "thunder/distant",
+   "n": 1,
+   "seed": 503
+  },
+  {
+   "name": "giant_climb__A_p0",
+   "sound": "slide/sweep",
+   "n": 1,
+   "seed": 504
+  },
+  {
+   "name": "giant_climb__A_p1",
+   "sound": "slide/sweep",
+   "n": 1,
+   "seed": 505
+  },
+  {
+   "name": "giant_climb__A_p2",
+   "sound": "slide/sweep",
+   "n": 1,
+   "seed": 506
+  },
+  {
+   "name": "giant_climb__A_p3",
+   "sound": "thump/door",
+   "n": 1,
+   "seed": 507
+  },
+  {
+   "name": "giant_climb__B_p0",
+   "sound": "rise/breath",
+   "n": 1,
+   "seed": 508
+  },
+  {
+   "name": "giant_climb__C_p0",
+   "sound": "riser/dark",
+   "n": 1,
+   "seed": 509
+  },
+  {
+   "name": "giant_arrive__A_p0",
+   "sound": "boom/wide",
+   "n": 1,
+   "seed": 510
+  },
+  {
+   "name": "giant_arrive__B_p0",
+   "sound": "land/heavy",
+   "n": 1,
+   "seed": 511
+  },
+  {
+   "name": "giant_arrive__C_p0",
+   "sound": "land/heavy",
+   "n": 1,
+   "seed": 512
+  },
+  {
+   "name": "giant_arrive__C_p1",
+   "sound": "boom/deep",
+   "n": 1,
+   "seed": 513
+  },
+  {
+   "name": "giant_step__A_p0",
+   "sound": "boom/short",
+   "n": 4,
+   "seed": 514
+  },
+  {
+   "name": "giant_step__B_p0",
+   "sound": "hit/drop",
+   "n": 4,
+   "seed": 515
+  },
+  {
+   "name": "giant_step__C_p0",
+   "sound": "land/heavy",
+   "n": 4,
+   "seed": 516
+  },
+  {
+   "name": "giant_slam__A_p0",
+   "sound": "impact/slam",
+   "n": 1,
+   "seed": 517
+  },
+  {
+   "name": "giant_slam__B_p0",
+   "sound": "pro_impact/deep",
+   "n": 1,
+   "seed": 518
+  },
+  {
+   "name": "giant_slam__C_p0",
+   "sound": "hit/crit",
+   "n": 1,
+   "seed": 519
+  },
+  {
+   "name": "giant_down__A_p0",
+   "sound": "land/heavy",
+   "n": 1,
+   "seed": 520
+  },
+  {
+   "name": "giant_down__A_p1",
+   "sound": "impact/car",
+   "n": 1,
+   "seed": 521
+  },
+  {
+   "name": "giant_down__A_p2",
+   "sound": "boom/deep",
+   "n": 1,
+   "seed": 522
+  },
+  {
+   "name": "giant_down__B_p0",
+   "sound": "boom/wide",
+   "n": 1,
+   "seed": 523
+  },
+  {
+   "name": "giant_down__C_p0",
+   "sound": "impact/suck",
+   "n": 1,
+   "seed": 524
+  },
+  {
+   "name": "giant_down__C_p1",
+   "sound": "pro_impact/deep",
+   "n": 1,
+   "seed": 525
+  },
+  {
+   "name": "giant_keep__A_p0",
+   "sound": "whoosh/pass",
+   "n": 1,
+   "seed": 526
+  },
+  {
+   "name": "giant_keep__A_p1",
+   "sound": "like/pop",
+   "n": 1,
+   "seed": 527
+  },
+  {
+   "name": "giant_keep__B_p0",
+   "sound": "swoosh/out",
+   "n": 1,
+   "seed": 528
+  },
+  {
+   "name": "giant_keep__B_p1",
+   "sound": "pop/soft",
+   "n": 1,
+   "seed": 529
+  },
+  {
+   "name": "giant_keep__C_p0",
+   "sound": "send/lift",
+   "n": 1,
+   "seed": 530
+  },
+  {
+   "name": "giant_yawn__A_p0",
+   "sound": "yawn/person",
+   "n": 1,
+   "seed": 531
+  },
+  {
+   "name": "giant_yawn__B_p0",
+   "sound": "whoosh/deep",
+   "n": 1,
+   "seed": 532
+  },
+  {
+   "name": "giant_leave__A_p0",
+   "sound": "whoosh_big/cape",
+   "n": 1,
+   "seed": 533
+  },
+  {
+   "name": "giant_leave__B_p0",
+   "sound": "whoosh/pass",
+   "n": 1,
+   "seed": 534
+  },
+  {
+   "name": "giant_leave__C_p0",
+   "sound": "swoosh/out",
+   "n": 1,
+   "seed": 535
+  },
+  {
+   "name": "giant_here__A_p0",
+   "sound": "braam/swell",
+   "n": 1,
+   "seed": 536
+  },
+  {
+   "name": "giant_here__B_p0",
+   "sound": "gong/hit",
+   "n": 1,
+   "seed": 537
+  },
+  {
+   "name": "giant_here__C_p0",
+   "sound": "braam/brass",
+   "n": 1,
+   "seed": 538
+  },
+  {
+   "name": "giant_win__A_p0",
+   "sound": "kick/deep",
+   "n": 1,
+   "seed": 539
+  },
+  {
+   "name": "giant_win__A_p1",
+   "sound": "success/fifth",
+   "n": 1,
+   "seed": 540
+  },
+  {
+   "name": "giant_win__B_p0",
+   "sound": "logo/bloom",
+   "n": 1,
+   "seed": 541
+  },
+  {
+   "name": "giant_win__C_p0",
+   "sound": "tom/floor",
+   "n": 1,
+   "seed": 542
+  },
+  {
+   "name": "giant_win__C_p1",
+   "sound": "checkpoint/chime",
+   "n": 1,
+   "seed": 543
+  },
+  {
+   "name": "meter_full__A_p0",
+   "sound": "bell/shop",
+   "n": 1,
+   "seed": 544
+  },
+  {
+   "name": "meter_full__B_p0",
+   "sound": "riser/snatch",
+   "n": 1,
+   "seed": 545
+  },
+  {
+   "name": "meter_full__B_p1",
+   "sound": "bell/desk",
+   "n": 1,
+   "seed": 546
+  },
+  {
+   "name": "meter_full__C_p0",
+   "sound": "note/fm_bell",
+   "n": 1,
+   "seed": 547
+  },
+  {
+   "name": "underdog__A_p0",
+   "sound": "tom/floor",
+   "n": 1,
+   "seed": 548
+  },
+  {
+   "name": "underdog__A_p1",
+   "sound": "clap/group",
+   "n": 1,
+   "seed": 549
+  },
+  {
+   "name": "underdog__A_p2",
+   "sound": "clap/group",
+   "n": 1,
+   "seed": 550
+  },
+  {
+   "name": "underdog__B_p0",
+   "sound": "rim/shot",
+   "n": 1,
+   "seed": 551
+  },
+  {
+   "name": "underdog__B_p1",
+   "sound": "crowd/cheer",
+   "n": 1,
+   "seed": 552
+  },
+  {
+   "name": "underdog__C_p0",
+   "sound": "kick/deep",
+   "n": 1,
+   "seed": 553
+  },
+  {
+   "name": "underdog__C_p1",
+   "sound": "clap/group",
+   "n": 1,
+   "seed": 554
+  },
+  {
+   "name": "zone_ready__A_p0",
+   "sound": "success/rise",
+   "n": 1,
+   "seed": 555
+  },
+  {
+   "name": "zone_ready__B_p0",
+   "sound": "pickup/blip",
+   "n": 1,
+   "seed": 556
+  },
+  {
+   "name": "zone_ready__C_p0",
+   "sound": "coin/bright",
+   "n": 1,
+   "seed": 557
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "event": "giantHere: the Boss Hour start callout (2D, the whole server, with the banner)",
+ "feel": "group Events",
+ "question": "Which one says 'the giant is here, go fight it' (it must be different from the Titan horn)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot braam/swell, cut to 2.0 s [DEFAULT]",
+   "length": "2.00 s",
+   "notes": "1 take(s); peak -3.6 dBFS at 1.509 s; LUFS -14.0; lead 2 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot gong/hit, cut to 2.0 s",
+   "length": "2.00 s",
+   "notes": "1 take(s); peak -4.1 dBFS at 0.300 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot braam/brass, cut to 2.0 s",
+   "length": "2.00 s",
+   "notes": "1 take(s); peak -6.2 dBFS at 0.927 s; LUFS -14.0; lead 75 ms; tail CUT"
+  }
+ ]
+}

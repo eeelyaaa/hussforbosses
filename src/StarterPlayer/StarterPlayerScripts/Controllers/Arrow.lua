@@ -271,11 +271,14 @@ local function reducedMotion(): boolean
 	return KitM ~= false and type(KitM.reduced) == "function" and KitM.reduced() == true
 end
 
+-- M7 W2 (Ui/ZoneGoal, 'ZONE n READY'): the zone-ready guide sits between the event arrow (50) and the post-tutorial goal (10); Config.Funnel.ARROW.RANK
+-- (not this task's file) wins when it names the owner. The tutorial (100) and the event arrow (50) always outrank it.
+local M7_RANK = { zoneReady = 40 }
 local function bestAim()
 	local best, rank = nil, -1
 	local R = Config.Funnel.ARROW.RANK or {}
 	for owner, a in pairs(aims) do
-		local r = R[owner] or 0
+		local r = R[owner] or M7_RANK[owner] or 0
 		if r > rank then
 			best, rank = a, r
 		end

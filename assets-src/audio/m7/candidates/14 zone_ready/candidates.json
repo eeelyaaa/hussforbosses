@@ -1,0 +1,28 @@
+{
+ "event": "zoneReady: 'ZONE n READY!' when Power first reaches a zone's threshold (2D, own)",
+ "feel": "group Events",
+ "question": "Which one is a bright 'you can go to the next zone now'?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot success/rise [DEFAULT]",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -5.6 dBFS at 0.195 s; LUFS -14.0; lead 1 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot pickup/blip",
+   "length": "0.45 s",
+   "notes": "1 take(s); peak -1.9 dBFS at 0.072 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot coin/bright",
+   "length": "0.69 s",
+   "notes": "1 take(s); peak -1.7 dBFS at 0.072 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

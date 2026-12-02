@@ -6,7 +6,7 @@
 --     Shop.Open {} (the server answers Shop.Quotes and Shop.State). Not opened during a fight (the tiles hide then too).
 --   * Quotes: Shop.quoteFor(key) -> { amount, quoteKey, expiresAt } for a cash pack. Refreshed while the shop is open when a quote is
 --     about to run out; Buy on an expired quote re-asks instead of sending a stale key.
---   * Buy: Shop.buy(key) -> ok, reason. Local checks only spare a round trip (key known, pass owned, spin while restricted, a cash
+--   * Buy: Shop.buy(key, offer?) -> ok, reason. Local checks only spare a round trip (key known, pass owned, spin while restricted, a cash
 --     pack with no live quote, the prompt guard below); the server re-checks every one.
 --   * The client half of the prompt guard: Shop.canAsk() -> ok, reason is false in a fight, while carrying a boss, while one prompt is
 --     already open or just asked. The server enforces it too.
@@ -260,7 +260,9 @@ end
 
 -- Ask the server to prompt the purchase of `key`. Returns true when the request was sent (the result arrives as Shop.Grant),
 -- else false and why. reasons here: unknown | owned | restricted | stale | fight | carry | busy.
-function Shop.buy(key: string): (boolean, string?)
+-- M7 W2 (PET_PROMPTS): `offer` is the pet tile's offer key (Ui/Pets.offerFor) and rides along as Shop.Buy.offer: attribution only, the
+-- server ignores it with the flag off (Systems/Shop, Shop.onOfferBuy). Anything but a short string is dropped here.
+function Shop.buy(key: string, offer: string?): (boolean, string?)
 	if typeof(key) ~= "string" or not table.find(Ids.SHOP_KEYS, key) then
 		return refuse("unknown")
 	end
@@ -286,7 +288,10 @@ function Shop.buy(key: string): (boolean, string?)
 	pendingKey = key
 	pendingAt = os.clock()
 	stats.buySent += 1
-	send("Shop", "Buy", { key = key, quoteKey = quoteKey })
+	if typeof(offer) ~= "string" or #offer == 0 or #offer > 32 then
+		offer = nil
+	end
+	send("Shop", "Buy", { key = key, quoteKey = quoteKey, offer = offer })
 	changed()
 	return true, nil
 end

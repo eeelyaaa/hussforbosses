@@ -1,0 +1,28 @@
+{
+ "event": "giantSoon in the hub and zone 1: the 60 s warning rumble (the Feel row plays it three times over 1.2 s)",
+ "feel": "group Events",
+ "question": "Which one is 'something huge is coming', felt more than heard (it repeats three times quickly, so it must not be a tune)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot rumble/quake, cut to 1.8 s [DEFAULT]",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -2.5 dBFS at 0.751 s; LUFS -14.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot sub/swell, cut to 1.8 s",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 1.631 s; LUFS -16.9; lead 89 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot thunder/distant, cut to 1.8 s",
+   "length": "1.80 s",
+   "notes": "1 take(s); peak -5.1 dBFS at 0.932 s; LUFS -14.0; lead 0 ms; tail CUT"
+  }
+ ]
+}

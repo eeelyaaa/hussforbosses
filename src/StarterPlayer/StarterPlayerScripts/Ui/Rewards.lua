@@ -216,6 +216,14 @@ local function amountText(card): string
 	elseif card.kind == "boss" then
 		return key("epicBoss", "epicBoss")
 	elseif card.kind == "special" then
+		-- M7 W2 merge (DAY7_ROTATION; Rewards card 7 `give`): a special already owned gives a star ("+1 STAR") or comes back after a sale
+		-- ("BACK!"); a new one reads its name as in M6 (give 'new', or no give: flag off). `full` arrives as kind 'boss' (the Epic line).
+		local t = T()
+		if card.give == "star" and typeof(t.giveStar) == "string" then
+			return t.giveStar
+		elseif card.give == "back" and typeof(t.giveBack) == "string" then
+			return t.giveBack
+		end
 		return N.creatures[card.creatureId or Ids.SPECIAL] or "" -- M6 UI-1: the day-7 card reads the special's name; its cash is in the claim toast
 	end
 	if card.pending or not card.cash then
@@ -865,6 +873,42 @@ local function buildInviteCard(body, x: number, y: number)
 	return card
 end
 
+-- ---------------------------------------------------------------- M7 W2: the NEXT WEEK card (spec 2.1; flag DAY7_ROTATION)
+
+-- A small white card at the left end of the strip's chip band (the SPECIAL chip sits over day 7 at the right end, so they never meet): a black
+-- silhouette and "NEXT WEEK  ???" while next week's special is not owned (Rewards.State nextOwned == false), "NEXT WEEK  COMING SOON" while the
+-- active rotation has one entry (nextSpecial == nil), and its picture and name once it is owned. Drawn only while the server sends the rotation's
+-- fields (nextOwned ~= nil: DAY7_ROTATION on there) and the client flag is on; off = the M6 screen. The server's State is the only source.
+local function buildNextWeek(body, strip, tiles)
+	local st = S.state
+	if not (st and st.nextOwned ~= nil and Config.Features.client("DAY7_ROTATION")) then
+		return nil
+	end
+	local t = T()
+	local id = if typeof(st.nextSpecial) == "string" then st.nextSpecial else nil
+	local owned = id ~= nil and st.nextOwned == true
+	local answer = if owned then (N.creatures[id] or "") elseif id == nil then t.comingSoon else t.nextUnknown
+	local str = t.nextWeek .. "  " .. answer
+	local pic, gap, pad = 18, 6, 8
+	local w = math.min(math.ceil(Kit.measure(str, TY.small, 500).X) + pic + gap + 2 * pad, 300)
+	local x0 = if tiles[1] and tiles[1].tile then tiles[1].tile.Position.X.Offset else 0
+	local card = Kit.Well(body, { name = "NextWeek", size = UDim2.fromOffset(w, U.tierChipH), position = UDim2.fromOffset(x0, 0) })
+	card.ZIndex = 3
+	card:SetAttribute("Owned", owned)
+	card:SetAttribute("Coming", id == nil)
+	local sil
+	if owned then
+		sil = Kit.Portrait(card, portraitFor(id), { name = "Picture", size = pic, position = UDim2.fromOffset(pad - 2, (U.tierChipH - pic) / 2), creatureId = id })
+	else
+		sil = Kit.Portrait(card, nil, { name = "Silhouette", size = pic, position = UDim2.fromOffset(pad - 2, (U.tierChipH - pic) / 2), fill = C.ink }) -- black: the tint is the fill darkened toward ink
+	end
+	sil.ZIndex = 5
+	local lab = wellText(card, str, TY.small, { name = "Label", align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(pad + pic + gap - 2, 0), sizeU = UDim2.new(1, -(pad + pic + gap + pad - 4), 1, 0) })
+	lab.TextTruncate = Enum.TextTruncate.AtEnd
+	refs.nextWeek, refs.nextWeekLabel = card, lab
+	return card
+end
+
 -- ---------------------------------------------------------------- the screen
 
 -- the daily tab: the screen as it was before PTR-3 (drawn straight into the body, or into the tab's content frame)
@@ -872,6 +916,10 @@ local function buildDaily(body, m, W: number)
 	local d = dailyView()
 	local strip, tiles, band = buildStrip(body, W, d)
 	refs.strip, refs.tiles = strip, tiles
+	refs.nextWeek, refs.nextWeekLabel = nil, nil
+	if band > 0 then
+		buildNextWeek(body, strip, tiles) -- the chip band is the card's room: no band (day 7 is not the special) = no card
+	end
 	-- today bounces; nothing else on the screen moves (priority 80)
 	local todayInfo = tiles[d.index]
 	if todayInfo and todayInfo.status == "today" then

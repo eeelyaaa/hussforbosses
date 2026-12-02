@@ -210,6 +210,33 @@ return {
 			timesJoin = ", ",
 			chipLabel = "Events",
 		},
+		-- M7 W2 (gui-designer A, 2026-12-02): zone goals (Ui/ZoneGoal, Controllers/Ring; spec m7-spec.md 6.1 to 6.3). {n} the zone, {power} the number
+		-- (Kit.commas). ringGiant: the giant's ring label (spec 1.6 item 4); tooStrong: the ring and the fight button above Config.ZoneGoals.TOO_STRONG_RATIO.
+		zoneGoal = {
+			next = "ZONE {n} at {power}",
+			nextShort = "ZONE {n}",
+			rebirth = "REBIRTH at {power}",
+			rebirthShort = "REBIRTH",
+			ready = "ZONE {n} READY!",
+			tooStrong = "TOO STRONG",
+			ringGiant = "1.5x YOU",
+		},
+		-- M7 W2 (gui-designer A): the Huss Meter bar (Ui/MeterBar; spec 5). {n} / {max} the count, {time} M:SS.
+		meter = {
+			title = "HUSS METER",
+			count = "{n} / {max}",
+			near = "ALMOST! {n} / {max}",
+			rest = "RESTING {time}",
+			full = "FULL! 2x POWER",
+			fmtMS = "{m}:{s}",
+		},
+		-- M7 W2 (gui-designer B's lines, applied by A): the pet tiles (Ui/PetTile), the bonus chips (Ui/BonusChips), the giant's FIGHT face (Ui/FightOverlay)
+		petTile = {
+			fightLost = { say = "2 more hearts would help.", free = "Extra Hearts upgrade: {price}", pet = "Heart Hedgehog: +2 hearts in every fight." },
+			offlineCapped = { say = "Your pads were full for {t}.", free = "Pad Vault upgrade: {price}", pet = "Vault Hamster: pads hold 4 hours more." },
+		},
+		bonusChips = { hearts = "+{n}", vault = "Vault Hamster: +{cash}", mole = "x2", pig = "x2", duck = "FULL SPEED", badger = "x1.5" },
+		giantBeaten = "BEATEN. Next in {time}",
 		perSecond = "/s",
 		cashPrefix = "$",
 		percent = "%",
@@ -321,12 +348,14 @@ return {
 			get = "YOU GET",
 			resetsBody = "Your Power\nYour earned cash and the cash on your pads\nPunch Strength, Speed and every upgrade\nEvery boss you beat, with its levels",
 			keepBody = "Your passes\nYour {spin} spin tickets\nYour {bought} bought bosses at their levels (they go back on your spots; collect their pads first, pad cash resets)\n${cash} bought cash (bought cash you already spent is not returned)",
-			getBody = "Bag Power x{power}\nBoss income x{income}\n{spots}A rebirth star by your name",
+			getBody = "Bag Power x{power}\nBoss income x{income}\n{spots}{carry}A rebirth star by your name",
 			spotsLine = "+1 boss spot ({n} spots)\n",
 			button = "REBIRTH",
 			confirmTitle = "REBIRTH NOW?",
-			confirmText = "REBIRTH RESETS: your Power, your earned cash and the cash on your pads, Punch Strength, Speed and every upgrade, and every boss you beat, with its levels.\nYOU KEEP: your passes, your {spin} spin tickets, your {bought} bought bosses at their levels (they go back on your spots; collect their pads first, pad cash resets) and ${cash} bought cash (bought cash you already spent is not returned).\nYOU GET: bag Power x{power}, boss income x{income}, {spots}and a rebirth star by your name.\nThis can't be undone.",
+			confirmText = "REBIRTH RESETS: your Power, your earned cash and the cash on your pads, Punch Strength, Speed and every upgrade, and every boss you beat, with its levels.\nYOU KEEP: your passes, your {spin} spin tickets, your {bought} bought bosses at their levels (they go back on your spots; collect their pads first, pad cash resets) and ${cash} bought cash (bought cash you already spent is not returned).\nYOU GET: bag Power x{power}, boss income x{income}, {spots}{carry}and a rebirth star by your name.\nThis can't be undone.",
 			spotsInline = "+1 boss spot ({n} spots), ",
+			carryLine = "Carry {n} bosses at once\n", -- M7 W2 (CARRY_STACK): one line of YOU GET at rebirth 1 (2 bosses) and rebirth 2 (3)
+			carryInline = "carry {n} bosses at once, ",
 			cancel = "CANCEL",
 			done = "REBIRTH {n}! Your new run starts now.",
 		},
@@ -456,10 +485,11 @@ return {
 		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
 		fightBack = { counter = "COUNTER!", dodge = "DODGE!", letGo = "Tap or let go!", letGoPad = "RT or let go!" }, -- M5 W5 (friction F2): the tag on the Huss button says a tap counts too
 		boosts = { power2x = "2x POWER", income2x = "2x CASH", left = "{n}m" },
-		rewards = { boostChip = "{x}x {time}", title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", afterTutorial = "Finish the tutorial to claim Day 1", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", inviteHow = "Your friend gets {friend} when they finish the tutorial. You get {cash} + 2x Cash {n} min when they place their first boss.", inviteWaiting = "Rewards on the way: {p}", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
+		rewards = { boostChip = "{x}x {time}", title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", afterTutorial = "Finish the tutorial to claim Day 1", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", inviteHow = "Your friend gets {friend} when they finish the tutorial. You get {cash} + 2x Cash {n} min when they place their first boss.", inviteWaiting = "Rewards on the way: {p}", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", nextWeek = "NEXT WEEK", nextUnknown = "???", comingSoon = "COMING SOON", giveStar = "+1 STAR", giveBack = "BACK!", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
 		playtime = { tabDaily = "DAILY", tabPlaytime = "PLAYTIME", played = "Played today: {time}", nextIn = "Next gift in {time}", at = "{m} MIN", claim = "CLAIM", claimed = "CLAIMED", chipReady = "GIFT!", allDone = "All gifts claimed! New gifts in {time}", held = "Finish the tutorial to open gifts", paused = "Paused: move to keep the clock going", readyIn = "Ready in {time}", cash = "+{cash}", boostPower = "2x Power {n}m", boostCash = "2x Cash {n}m", plusBoostCash = "+2x Cash {n}m", carryOver = "Gifts from yesterday: +{cash}", carryOverBoost = "Gifts from yesterday: {boost}", bigGift = "BIG GIFT!", reasonNotYet = "Not ready yet.", reasonClaimed = "Already claimed.", reasonState = "Not right now.", reasonSave = "Couldn't save. Try again.", reasonError = "Something went wrong. Try again.", timeMS = "{m}:{s}", timeHM = "{h}h {m}m", timeM = "{m}m" }, -- PTR-3 (requirements/playtime-rewards.md section 6.6): the PLAYTIME tab, the countdown chip and the claim lines
 		tutorial = { distance = "{n} studs", walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! Tap or let go NOW!", counterRetry = "Too slow! Tap while it's red!", counterLost = "Tap while it's red to win!", firstHussPad = "Press RT to HUSS!", counterPad = "It's attacking! Press RT or let go NOW!", counterRetryPad = "Too slow! Press RT while it's red!", counterLostPad = "Press RT while it's red to win!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
 		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN" },
+		carry = { stackFirst = "2 ON YOUR HEAD!", stackCount = "x{n}" }, -- M7 CARRY_STACK (W2 merge): the one-time pop on the first stacked win; the top label's count
 		toasts = { fightLost = "Too strong! Get more Power at your bag.", nextGoal = "Next: get {power} Power, then beat a {boss}!", clockHurry = "Hurry! Beat it before time runs out!", timeUp = "Time's up! Get more Power and try again." }, -- M5 W5: nextGoal after the tutorial (friction F1); the fight clock's lines (m5-fight-rules-2)
 		fightClock = { timeUp = "TIME!", secs = "{s}s" },
 		reasons = {
@@ -491,6 +521,7 @@ return {
 			none = "Nothing to collect.",
 			fight = "Not during a fight.",
 			carrying = "Put your boss down first.",
+			carryingFull = "Hands full! Place a boss first.", -- M7 CARRY_STACK: a 'carrying' refusal while the stack limit is 2+ (W2 merge)
 			included = "A pet already gives you that.",
 			bad = "That didn't work.",
 			generic = "That didn't work.",

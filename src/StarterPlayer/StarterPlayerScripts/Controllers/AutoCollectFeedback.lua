@@ -83,7 +83,7 @@ local function liveInstance()
 				return require(script.Parent.Parent.Ui.Counters)
 			end)
 			if ok and type(Counters) == "table" and type(Counters.popCash) == "function" then
-				pcall(Counters.popCash, amount, nil, false)
+				pcall(Counters.popCash, amount, nil, false, { pet = "pet_cash", key = "pig" }) -- M7: Penny Pig chip (owners, PET_PROMPTS)
 			end
 		end,
 		sound = function()

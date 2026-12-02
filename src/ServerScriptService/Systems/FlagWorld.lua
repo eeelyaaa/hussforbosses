@@ -1,0 +1,294 @@
+--!strict
+-- Systems/FlagWorld (M7 W2, scripter D; requirements/m7-contract.md section 4 and TEAM CALL M7-CT-8; m7-plan.md W0-FLAGS rule 5):
+-- world pieces behind a feature flag. "Nothing of an off feature is visible to players": a piece that belongs to a flag is built by
+-- its `studio/` script into ServerStorage.FlagWorld.<FLAG> (one Folder per flag, nothing in Workspace), and this system parents that
+-- folder's pieces into Workspace.FlagWorld.<FLAG> only while the flag is SHOWN, and back to ServerStorage while it is not. So on Live
+-- with the flag off the pieces do not exist in Workspace at all (the released look; Workspace.FlagWorld itself is absent while nothing
+-- is shown), and a client cannot see, stream or touch them.
+--
+-- Shown = Config.Features.on(FLAG) and none of UNLESS[FLAG] is on (ZONE7_TEASE: the cracked-wall overlay goes when ZONE7 itself is on,
+-- contract section 5: "ZONE7 on removes the ZONE7_TEASE overlay"). Checked at start and on every Features.onChanged (Studio's
+-- HFB_Flag_<NAME> hooks; a Live server's flags never change while it runs).
+--
+-- Children of ServerStorage.FlagWorld.<FLAG>:
+--   * any Instance but a Configuration: a PIECE. Moved (same instance, never cloned) to Workspace.FlagWorld.<FLAG> while shown.
+--   * a Configuration: a DIRECTIVE on pieces already in the saved world, never moved itself. Attributes:
+--       Root  (string)  dotted path from Workspace to the model holding the parts, e.g. "Skyline.BigBag" (else DEFAULT_ROOT[name])
+--       Parts (string)  comma list of part names under Root (searched recursively, first match)
+--       Tag   (string)  while shown: the parts get this CollectionService tag (only if they did not already have it) and every other
+--                       attribute of the directive except Root / Parts / Tag / Hide (e.g. Hinge, Axis for Controllers/Sway); while not
+--                       shown the tag is removed and those attributes restored to what they were
+--       Hide  (boolean) true: while shown the parts are moved out of Workspace into ServerStorage.FlagWorld._held.<FLAG> (a piece
+--                       of the released world that the feature replaces), and put back under their old parent while not shown
+--   A directive whose Root or a part is missing is skipped with one printed note (nothing else changes).
+--
+-- API: FlagWorld.start(), FlagWorld.shown(flag) -> boolean (the rule), FlagWorld.apply(flag) (re-apply now; checks),
+--   FlagWorld.refresh() (every flag), FlagWorld.state() -> { [flag]: { shown, pieces, tagged, held } } (checks), FlagWorld.UNLESS.
+-- No remote, no save, no client code: clients see the pieces by normal replication.
+local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+
+local FlagWorld = {}
+
+FlagWorld.STORE = "FlagWorld" -- ServerStorage.<STORE>.<FLAG> (built by studio/ scripts) and Workspace.<STORE>.<FLAG> (while shown)
+FlagWorld.HELD = "_held" -- ServerStorage.<STORE>._held.<FLAG>: released-world parts a Hide directive took out
+-- A flag's world is NOT shown while any of these is on (contract section 5).
+-- A directive's Root when it has no Root attribute, by directive name (the builder's BagSway names parts of Workspace.Skyline.BigBag;
+-- team/verification/m7-tease-tube.md, "Lines for scripter D").
+FlagWorld.DEFAULT_ROOT = {
+	BagSway = "Skyline.BigBag",
+} :: { [string]: string }
+FlagWorld.UNLESS = {
+	ZONE7_TEASE = { "ZONE7" },
+} :: { [string]: { string } }
+
+-- per flag: what this server did (so it can be undone exactly)
+type TagRec = { part: BasePart, tag: string, addedTag: boolean, attrs: { { name: string, old: any } } } -- a list: a nil old value must be kept too
+type HoldRec = { inst: Instance, parent: Instance }
+local applied: { [string]: { shown: boolean, tagged: { TagRec }, held: { HoldRec } } } = {}
+local warned: { [string]: boolean } = {}
+
+-- A skipped directive or an unknown folder is PRINTED once (not warned: the play checks count every [HFB] warning as a failure of the
+-- check that happens to run). studio/checks/FlagWorld.lua asserts that every directive in the place resolves.
+local function warnOnce(key: string, msg: string)
+	if warned[key] then
+		return
+	end
+	warned[key] = true
+	print("[HFB] FlagWorld: " .. msg)
+end
+FlagWorld._notes = warned
+
+local function features(): any
+	return (Config :: any).Features
+end
+
+local function knownFlag(name: string): boolean
+	return (features().FLAGS :: any)[name] ~= nil
+end
+
+-- The rule: the flag is on and nothing in UNLESS[flag] is on.
+function FlagWorld.shown(flag: string): boolean
+	if not knownFlag(flag) or not features().on(flag) then
+		return false
+	end
+	for _, other in ipairs(FlagWorld.UNLESS[flag] or {}) do
+		if knownFlag(other) and features().on(other) then
+			return false
+		end
+	end
+	return true
+end
+
+local function store(): Instance?
+	return ServerStorage:FindFirstChild(FlagWorld.STORE)
+end
+
+local function folderIn(parent: Instance, name: string): Instance
+	local f = parent:FindFirstChild(name)
+	if f then
+		return f
+	end
+	local nf = Instance.new("Folder")
+	nf.Name = name
+	nf.Parent = parent
+	return nf
+end
+
+local function resolve(path: any): Instance?
+	if typeof(path) ~= "string" or path == "" then
+		return nil
+	end
+	local at: Instance? = workspace
+	for seg in string.gmatch(path, "[^%.]+") do
+		at = if at then at:FindFirstChild(seg) else nil
+	end
+	return at
+end
+
+local function partsOf(cfg: Configuration, flag: string): { BasePart }?
+	local root = resolve(cfg:GetAttribute("Root") or FlagWorld.DEFAULT_ROOT[cfg.Name])
+	if not root then
+		warnOnce(flag .. "/" .. cfg.Name .. "/root", ("%s.%s: Root %q not found in Workspace; directive skipped"):format(flag, cfg.Name, tostring(cfg:GetAttribute("Root"))))
+		return nil
+	end
+	local list = cfg:GetAttribute("Parts")
+	if typeof(list) ~= "string" then
+		warnOnce(flag .. "/" .. cfg.Name .. "/parts", ("%s.%s: no Parts attribute; directive skipped"):format(flag, cfg.Name))
+		return nil
+	end
+	local out = {}
+	for name in string.gmatch(list, "[^,%s]+") do
+		local p = (root :: Instance):FindFirstChild(name, true)
+		if not (p and p:IsA("BasePart")) then
+			warnOnce(flag .. "/" .. cfg.Name .. "/" .. name, ("%s.%s: part %q not found under %s; directive skipped"):format(flag, cfg.Name, name, (root :: Instance):GetFullName()))
+			return nil
+		end
+		table.insert(out, p :: BasePart)
+	end
+	return out
+end
+
+local RESERVED = { Root = true, Parts = true, Tag = true, Hide = true }
+
+local function show(flag: string, src: Instance, rec: any)
+	-- pieces
+	local pieces: { Instance } = {}
+	for _, c in ipairs(src:GetChildren()) do
+		if not c:IsA("Configuration") then
+			table.insert(pieces, c)
+		end
+	end
+	if #pieces > 0 then
+		local dst = folderIn(folderIn(workspace, FlagWorld.STORE), flag)
+		for _, c in ipairs(pieces) do
+			c.Parent = dst
+		end
+	end
+	-- directives
+	for _, cfg in ipairs(src:GetChildren()) do
+		if cfg:IsA("Configuration") then
+			local parts = partsOf(cfg :: Configuration, flag)
+			if parts then
+				local tag = cfg:GetAttribute("Tag")
+				if typeof(tag) == "string" and tag ~= "" then
+					for _, p in ipairs(parts) do
+						local r: TagRec = { part = p, tag = tag, addedTag = not CollectionService:HasTag(p, tag), attrs = {} }
+						for k, v in pairs(cfg:GetAttributes()) do
+							if not RESERVED[k] then
+								table.insert(r.attrs, { name = k, old = p:GetAttribute(k) }) -- the old value (nil = none)
+								p:SetAttribute(k, v)
+							end
+						end
+						if r.addedTag then
+							CollectionService:AddTag(p, tag)
+						end
+						table.insert(rec.tagged, r)
+					end
+				end
+				if cfg:GetAttribute("Hide") == true then
+					local held = folderIn(folderIn(folderIn(ServerStorage, FlagWorld.STORE), FlagWorld.HELD), flag)
+					for _, p in ipairs(parts) do
+						table.insert(rec.held, { inst = p, parent = p.Parent :: Instance })
+						p.Parent = held
+					end
+				end
+			end
+		end
+	end
+end
+
+local function hide(flag: string, src: Instance, rec: any)
+	local wsRoot = workspace:FindFirstChild(FlagWorld.STORE)
+	local dst = wsRoot and wsRoot:FindFirstChild(flag)
+	if dst then
+		for _, c in ipairs(dst:GetChildren()) do
+			c.Parent = src
+		end
+		dst:Destroy()
+	end
+	if wsRoot and #wsRoot:GetChildren() == 0 then
+		wsRoot:Destroy()
+	end
+	for i = #rec.tagged, 1, -1 do
+		local r: TagRec = rec.tagged[i]
+		if r.addedTag then
+			CollectionService:RemoveTag(r.part, r.tag)
+		end
+		for _, a in ipairs(r.attrs) do
+			r.part:SetAttribute(a.name, a.old)
+		end
+	end
+	table.clear(rec.tagged)
+	for i = #rec.held, 1, -1 do
+		local h: HoldRec = rec.held[i]
+		if h.parent and h.parent.Parent ~= nil then
+			h.inst.Parent = h.parent
+		end
+	end
+	table.clear(rec.held)
+	local s = store()
+	local heldRoot = s and s:FindFirstChild(FlagWorld.HELD)
+	local heldF = heldRoot and heldRoot:FindFirstChild(flag)
+	if heldF and #heldF:GetChildren() == 0 then
+		heldF:Destroy()
+	end
+	if heldRoot and #heldRoot:GetChildren() == 0 then
+		heldRoot:Destroy()
+	end
+end
+
+-- Puts one flag's world where the rule says (idempotent).
+function FlagWorld.apply(flag: string)
+	local s = store()
+	local src = s and s:FindFirstChild(flag)
+	if not src or flag == FlagWorld.HELD then
+		return
+	end
+	if not knownFlag(flag) then
+		warnOnce("unknown/" .. flag, ("ServerStorage.%s.%s names no flag in Config.Features; left in ServerStorage"):format(FlagWorld.STORE, flag))
+		return
+	end
+	local rec = applied[flag]
+	if not rec then
+		rec = { shown = false, tagged = {}, held = {} }
+		applied[flag] = rec
+	end
+	local want = FlagWorld.shown(flag)
+	if want == rec.shown then
+		return
+	end
+	if want then
+		show(flag, src, rec)
+	else
+		hide(flag, src, rec)
+	end
+	rec.shown = want
+end
+
+function FlagWorld.refresh()
+	local s = store()
+	if not s then
+		return
+	end
+	for _, f in ipairs(s:GetChildren()) do
+		if f.Name ~= FlagWorld.HELD then
+			FlagWorld.apply(f.Name)
+		end
+	end
+end
+
+-- For checks: what is applied now.
+function FlagWorld.state(): { [string]: any }
+	local out = {}
+	local ws = workspace:FindFirstChild(FlagWorld.STORE)
+	for flag, rec in pairs(applied) do
+		local dst = ws and ws:FindFirstChild(flag)
+		out[flag] = { shown = rec.shown, pieces = if dst then #dst:GetChildren() else 0, tagged = #rec.tagged, held = #rec.held }
+	end
+	return out
+end
+
+local started = false
+function FlagWorld.start()
+	if started then
+		return
+	end
+	started = true
+	FlagWorld.refresh()
+	features().onChanged(function(name: string, _on: boolean)
+		-- the flag itself, and every flag whose UNLESS names it
+		FlagWorld.apply(name)
+		for flag, list in pairs(FlagWorld.UNLESS) do
+			if table.find(list, name) then
+				FlagWorld.apply(flag)
+			end
+		end
+	end)
+end
+
+return FlagWorld

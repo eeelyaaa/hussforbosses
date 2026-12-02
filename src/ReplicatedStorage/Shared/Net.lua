@@ -567,6 +567,28 @@ do
 		.. " underdog: number? through Fight.decorate"
 	local Bs = Net.FAMILIES.Base
 	Bs.State.payload ..= " | M7: each special spot + stars: number? (1..4, only when it has any; GIANT / DAY7_ROTATION)"
+	-- M7 W2 (scripter D, the W2 owner of this block; contract section 1 rows, and the day-7 rotation's own growth)
+	local R = Net.FAMILIES.Rewards
+	R.Quote.payload ..= " | M7 W2 [DAY7_ROTATION]: cards[7] + special: string (this week's special), give: 'new'|'star'|'back'|'full'"
+		.. " (Ids.DAY7_GIVES), stars: number (the special's stars after the claim); creatureId = what the claim grants or stars (the special;"
+		.. " for 'full' the Epic of the best zone, and kind 'boss' + tier, the pre-M6 row). A claim whose card no longer matches the profile"
+		.. " (sold, starred, week moved) answers 'stale' + a new Quote, nothing granted"
+	R.Result.payload ..= " | M7 W2 [DAY7_ROTATION]: a day-7 claim + special, give, stars (uid only when something went to the crate)"
+	R.State.payload ..= " | M7 W2 [DAY7_ROTATION]: + nextSpecial: string? (next week's special; nil = COMING SOON, the rotation has one"
+		.. " entry), nextOwned: boolean? (false = the silhouette with '???')"
+	local Ca = Net.FAMILIES.Carry
+	Ca.State.payload ..= " | M7 W2 [CARRY_STACK, scripter E]: + stack: { { uid, creatureId, level, bought, variant? } }? bottom to top, only"
+		.. " with 2 or more; the payload's own fields stay the TOP boss"
+	local O = Net.FAMILIES.Offline
+	O.Summary.payload ..= " | M7 W2 [PET_PROMPTS, scripter C]: + cappedS: number? (seconds the pads were full), vaultCash: number? (cash the"
+		.. " pet_vault's extra hours held), offer: 'offlineCapped'?"
+	local Sh = Net.FAMILIES.Shop
+	Sh.OfferSeen.payload ..= " | M7 W2 [PET_PROMPTS, scripter C]: + offer: string? = 'the pet tile was opened' (in Config.PetPrompts.ORDER AND"
+		.. " offered to this player within OPEN_WINDOW_S, else dropped; once per offer); ignored while PET_PROMPTS is off"
+	Sh.Buy.payload ..= " | M7 W2 [PET_PROMPTS, scripter C]: + offer: string? (attribution only, same validation; never changes price or"
+		.. " eligibility); ignored while PET_PROMPTS is off"
+	local Pr = Net.FAMILIES.Profile
+	Pr.Notice.payload ..= " | M7 W2 [ZONE_GOALS, scripter C]: kind 'zoneReady' (n = the zone)"
 end
 
 -- ================================================================================================================

@@ -534,6 +534,10 @@ end
 
 -- ------------------------------------------------------------------------------------------------ f: M6-D7-1 the special
 if phase == "f" then
+	-- M7 W2 (scripter D): phase f is the M6 day 7 (DAY7_ROTATION off: the special to the crate every cycle); the rotation's own rows are
+	-- studio/checks/Rotation.lua. Cleared by L.finish.
+	L.hook(ctx, "Flag_DAY7_ROTATION", "off")
+	task.wait(0.3)
 	local Zones = require(SSS.Systems.Zones)
 	local Base = require(SSS.Systems.Base)
 	local Upgrades = require(SSS.Systems.Upgrades)

@@ -1,0 +1,599 @@
+--!nonstrict
+-- Ui/ZoneGoal (M7 W2, gui-designer A; spec requirements/roadmap/m7-spec.md 6.1 to 6.3; contract requirements/m7-contract.md sections 3, 4, 7).
+-- The next-zone chip, "ZONE n READY!" and its guide arrow. Flag ZONE_GOALS (Features.client; off = nothing is built or shown: the M6 strip).
+--   The chip.    One chip in the HUD's top slot (Hud.eventSlot()), left of the event chip (Ui/EventChip) when both fit, else under it: the zone's icon,
+--                "ZONE 3 at 2,500" and a thin bar of the player's Power toward that number. The goal is the first zone from
+--                Config.ZoneGoals.FIRST_GOAL_ZONE whose Common Power (Config.Zones.POWER of Ids.creature(n, 1)) the player has not reached; past the last
+--                live zone it is "REBIRTH at 1,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]); nothing once every rebirth is done. Zone goals, not
+--                gates: nothing is locked and the chip has no button (display only), so it is not in the gamepad chain. It shrinks to "ZONE 3" when
+--                the event chip leaves no room, goes under the event chip when even that does not fit, and hides while a banner, a notice, the zone
+--                card or the tutorial holds the slot, and in a fight (Ui/EventBanner.slotFree, Hud.fightShowing).
+--   READY.       The server decides (Systems/ZoneGoals: once per zone per player, ever, waiting for a fight / carry / prompt, never in the tutorial) and
+--                sends Profile.Notice { kind = "zoneReady", n = zone }. Here: the chip turns green and reads "ZONE 3 READY!" for READY_S with a punch
+--                in and out (Kit.popScale), a burst of squares, the sound moment "zoneReady" (Kit.emitSound), and the world guide arrow
+--                (Controllers/Arrow, owner "zoneReady") aims at that zone's gate until the player is past it, a fight or the tutorial starts, or
+--                Config.ZoneGoals.ARROW_S passes. If the slot or a fight holds it, the moment waits (up to PENDING_S) then is dropped.
+--                ZoneGoal.onReady(fn) lets the Feel pass hang the avatar's burst on the same moment.
+-- Also starts Controllers/Ring's words (TOO STRONG on the ring and the fight button, 1.5x YOU on the giant's ring): Ring is wired by hand in Main.client
+-- and is not auto-started.
+-- Display only; every word is Names.ui.zoneGoal; every colour a Tokens name; every number Config.ZoneGoals / Config.Zones / Config.Rebirth.
+-- API for checks: build(opts), destroy(), tick(dt), view(), goal(power, rebirths), snapshot(), onNotice(p), onProfile(p), step() (the arrow poll),
+--   _on (flag override), _power, _rebirths, _now (clock), _tutorial / _fight (guard overrides), _reduced.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Kit = require(script.Parent.Kit)
+local Hud = require(script.Parent.Hud)
+local EventBanner = require(script.Parent.EventBanner)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Skin = require(Shared:WaitForChild("Skin"))
+local Net = require(Shared:WaitForChild("Net"))
+local Config = require(Shared:WaitForChild("Config"))
+local Ids = require(Shared:WaitForChild("Ids"))
+local C, TY, N = Skin.Tokens.colors, Skin.Tokens.type, Skin.Names
+
+local ZoneGoal = { AUTO_START = true }
+ZoneGoal._on = nil
+ZoneGoal._power = nil
+ZoneGoal._rebirths = nil
+ZoneGoal._now = nil
+ZoneGoal._tutorial = nil
+ZoneGoal._fight = nil
+ZoneGoal._reduced = nil
+
+local CFG = Config.ZoneGoals
+-- design px (874 x 402 frame): layout, not tuning. READY_S and PENDING_S are how long the moment shows and how long it waits for a free slot.
+local L = { H = 32, ICON = 22, MAX_W = 230, MIN_W = 60, PAD = 8, GAP = 6, STACK_GAP = 4, BAR_H = 8, TEXT_H = 18, TICK_S = 0.5, READY_S = 3.5, PENDING_S = 20, ENTER_PAST = 6 }
+
+local built = false
+local manual = false
+local slot = nil
+local root, plate, label, icon, barBack, barFill = nil, nil, nil, nil, nil, nil
+local iconKey, lastMode = nil, nil
+local hbConn, scaleSub, fightConn = nil, nil, nil
+local acc = 0
+local power, rebirths = nil, nil
+local ready = nil -- { n, untilT } the READY moment on the chip
+local pending = nil -- { n, since } a notice waiting for a free slot
+local aimed = nil -- { n, untilT } the guide arrow's zone and its end
+local readyListeners = {}
+local stats = { ready = 0, arrows = 0, dropped = 0, bursts = 0 }
+
+local function flagOn(): boolean
+	if ZoneGoal._on ~= nil then
+		return ZoneGoal._on == true
+	end
+	return Config.Features.client("ZONE_GOALS")
+end
+
+local function clock(): number
+	return if ZoneGoal._now then ZoneGoal._now() else os.clock()
+end
+
+local function reduced(): boolean
+	if ZoneGoal._reduced ~= nil then
+		return ZoneGoal._reduced == true
+	end
+	return Kit.reduced()
+end
+
+local function words()
+	return N.ui.zoneGoal
+end
+
+local function fill(text: string, vals): string
+	return (string.gsub(text, "{(%w+)}", function(k)
+		local v = vals and vals[k]
+		return if v == nil then "" else tostring(v)
+	end))
+end
+
+local function powerNow(): number
+	if ZoneGoal._power ~= nil then
+		return ZoneGoal._power
+	end
+	if power then
+		return power
+	end
+	local lp = Players.LocalPlayer
+	local v = lp and lp:GetAttribute("Stat_power")
+	return if typeof(v) == "number" then v else 0
+end
+
+local function rebirthsNow(): number
+	if ZoneGoal._rebirths ~= nil then
+		return ZoneGoal._rebirths
+	end
+	if rebirths then
+		return rebirths
+	end
+	local lp = Players.LocalPlayer
+	local v = lp and lp:GetAttribute("Stat_rebirths")
+	return if typeof(v) == "number" then v else 0
+end
+
+local function tutorialHolds(): boolean
+	if ZoneGoal._tutorial ~= nil then
+		return ZoneGoal._tutorial == true
+	end
+	return Hud.tutorialHolds()
+end
+
+local function fightActive(): boolean
+	if ZoneGoal._fight ~= nil then
+		return ZoneGoal._fight == true
+	end
+	return Hud.fightShowing()
+end
+
+-- ---------------------------------------------------------------- what the chip says
+
+local function zoneCount(): number
+	local n = #Ids.ZONES
+	if Config.Features.client("ZONE7") and Config.Zones.Z7 then
+		n = math.max(n, 7)
+	end
+	return n
+end
+
+-- the Common's Power of zone n (the threshold); zone 7's lives in the inert Z7 block until ZONE7 is on
+local function thresholdOf(n: number): number?
+	local id = Ids.creature(n, 1)
+	local p = Config.Zones.POWER[id]
+	if p == nil and Config.Zones.Z7 and Config.Zones.Z7.POWER then
+		p = Config.Zones.Z7.POWER[id]
+	end
+	return if typeof(p) == "number" then p else nil
+end
+ZoneGoal.thresholdOf = thresholdOf
+
+-- goal(power, rebirths) -> { kind = "zone", zone, need } | { kind = "rebirth", need, n } | nil (every rebirth done)
+function ZoneGoal.goal(p: number, r: number)
+	for n = CFG.FIRST_GOAL_ZONE, zoneCount() do
+		local need = thresholdOf(n)
+		if need and p < need then
+			return { kind = "zone", zone = n, need = need }
+		end
+	end
+	local req = Config.Rebirth.REQUIRED
+	if typeof(req) == "table" and r < #req then
+		return { kind = "rebirth", need = req[r + 1], n = r + 1 }
+	end
+	return nil
+end
+
+-- view(): nil (hide) or { goal, text, short, icon, frac, ready }. The READY moment replaces the text for READY_S.
+function ZoneGoal.view()
+	if not flagOn() then
+		return nil
+	end
+	local p = powerNow()
+	local g = ZoneGoal.goal(p, rebirthsNow())
+	local w = words()
+	if ready then
+		local t = fill(w.ready, { n = ready.n })
+		return { goal = g, ready = true, text = t, short = t, icon = "zone" .. ready.n, frac = 1 }
+	end
+	if not g then
+		return nil
+	end
+	local frac = math.clamp(p / math.max(g.need, 1), 0, 1)
+	if g.kind == "zone" then
+		return { goal = g, text = fill(w.next, { n = g.zone, power = Kit.commas(g.need) }), short = fill(w.nextShort, { n = g.zone }), icon = "zone" .. g.zone, frac = frac }
+	end
+	return { goal = g, text = fill(w.rebirth, { power = Kit.commas(g.need) }), short = w.rebirthShort, icon = "rebirth", frac = frac }
+end
+
+-- ---------------------------------------------------------------- the chip
+
+local function rootInfo()
+	local r = Hud.root()
+	return r, Kit.scale()
+end
+
+local function destroyChip()
+	if root then
+		root:Destroy()
+	end
+	root, plate, label, icon, barBack, barFill = nil, nil, nil, nil, nil, nil
+	iconKey, lastMode = nil, nil
+end
+
+local function buildChip()
+	if root or not slot then
+		return
+	end
+	root = Instance.new("Frame")
+	root.Name = "ZoneGoalChip"
+	root.BackgroundTransparency = 1
+	root.AnchorPoint = Vector2.new(0.5, 0)
+	root.Position = UDim2.new(0.5, 0, 0, 0)
+	root.Size = UDim2.fromOffset(L.MIN_W, L.H)
+	root.ZIndex = 41
+	root.Visible = false
+	root.Parent = slot
+	plate = Kit.Plate(root, { name = "Plate", fill = C.plateBlue, size = UDim2.fromScale(1, 1) })
+	plate.ZIndex = 2
+	label = Kit.Text(plate, { name = "Label", text = "", size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(L.PAD + L.ICON + 4, 1), sizeU = UDim2.fromOffset(60, L.TEXT_H) })
+	label.ZIndex = 4
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	local pb = Kit.ProgressBar(plate, { name = "Goal", size = UDim2.fromOffset(60, L.BAR_H), position = UDim2.fromOffset(L.PAD, L.H - L.BAR_H - 4), value = 0, text = "", textSize = TY.small, fill = C.cashGreen })
+	pb.frame.ZIndex = 3
+	pb.bar.ZIndex = 4
+	pb.label.Visible = false
+	barBack, barFill = pb.frame, pb
+end
+
+local function setIcon(key: string)
+	if iconKey == key and icon and icon.Parent then
+		return
+	end
+	if icon then
+		icon:Destroy()
+	end
+	iconKey = key
+	icon = Kit.Icon(plate, key, { name = "Icon", size = L.ICON, position = UDim2.fromOffset(L.PAD - 2, 2) })
+	icon.ZIndex = 4
+end
+
+local function textWidth(text: string): number
+	return math.ceil(Kit.measure(text, TY.small, 600, false).X)
+end
+
+-- design-px rect of a GuiObject in the HUD root
+local function rectOf(o: GuiObject?)
+	local r, s = rootInfo()
+	if not (r and o and o.AbsoluteSize.X > 0) then
+		return nil
+	end
+	local p, a = o.AbsolutePosition - r.AbsolutePosition, o.AbsoluteSize
+	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
+end
+
+local function eventChipRect()
+	local okE, EC = pcall(function()
+		return require(script.Parent.EventChip)
+	end)
+	if not (okE and EC and type(EC.snapshot) == "function") then
+		return nil
+	end
+	local okS, snap = pcall(EC.snapshot)
+	if okS and snap and snap.root and snap.visible then
+		return rectOf(snap.root)
+	end
+	return nil
+end
+
+-- Where the chip goes: width and slot-relative centre (dx) and top (y). Left of the event chip when it fits (full text, then the short text), else
+-- under it. Between the counters / left stack and the right column and the Huss button (EventBanner.chipSpot owns those keep-outs).
+local function place(v)
+	local pad = L.PAD + L.ICON + 4 + L.PAD
+	local wFull = math.clamp(pad + textWidth(v.text), L.MIN_W, L.MAX_W)
+	local wShort = math.clamp(pad + textWidth(v.short), L.MIN_W, L.MAX_W)
+	local ev = eventChipRect()
+	local sr = slot and rectOf(slot)
+	local mid = if sr then (sr.x0 + sr.x1) / 2 else 0
+	if not ev then
+		local cw, dx, y = EventBanner.chipSpot(wFull, L.H, 0)
+		if cw < wFull then
+			cw, dx, y = EventBanner.chipSpot(wShort, L.H, 0)
+			return "short", cw, dx, y, false
+		end
+		return "full", cw, dx, y, false
+	end
+	for _, mode in ipairs({ "full", "short" }) do
+		local w = if mode == "full" then wFull else wShort
+		local cw, dxL, y = EventBanner.chipSpot(w, L.H, -10000) -- the left-most spot the keep-outs allow
+		local dx = (ev.x0 - L.GAP) - cw / 2 - mid -- right edge of the chip = the event chip's left edge - gap
+		if cw >= w and dx >= dxL - 0.5 then
+			return mode, cw, dx, y, false
+		end
+	end
+	-- no room beside it: under it, centred as far as the keep-outs allow
+	local cw, dx, y = EventBanner.chipSpot(wShort, L.H, 0)
+	return "short", cw, dx, y + (ev.y1 - (sr and sr.y0 or 0)) + L.STACK_GAP, true
+end
+
+local function refresh()
+	if not built then
+		return
+	end
+	if root and not root.Parent then
+		destroyChip() -- the HUD was rebuilt under it
+		slot = Hud.eventSlot()
+	end
+	local v = ZoneGoal.view()
+	local show = v ~= nil and slot ~= nil and not fightActive() and not tutorialHolds() and EventBanner.slotFree()
+	if not show then
+		if root then
+			root.Visible = false
+		end
+		return
+	end
+	buildChip()
+	if not root then
+		return
+	end
+	setIcon(v.icon)
+	local fillC = if v.ready then C.cashGreen else C.plateBlue
+	if plate.BackgroundColor3 ~= fillC then
+		plate.BackgroundColor3 = fillC
+	end
+	local mode, cw, dx, y, stacked = place(v)
+	local text = if mode == "full" then v.text else v.short
+	label.Text = text
+	local left = L.PAD + L.ICON + 4
+	label.Size = UDim2.fromOffset(math.max(10, cw - left - L.PAD), L.TEXT_H)
+	barFill.frame.Size = UDim2.fromOffset(math.max(10, cw - 2 * L.PAD), L.BAR_H)
+	barFill.set(v.frac, nil, false)
+	root.Size = UDim2.fromOffset(cw, L.H)
+	root.Position = UDim2.new(0.5, dx, 0, y)
+	local was = root.Visible
+	root.Visible = true
+	if not was and not reduced() then
+		Kit.popScale(root, 1.06, 0.06, 0.1)
+	end
+	lastMode = mode
+	root:SetAttribute("Mode", mode)
+	root:SetAttribute("Stacked", stacked)
+	root:SetAttribute("Ready", v.ready == true)
+	root:SetAttribute("Zone", v.goal and v.goal.zone or 0)
+end
+
+-- ---------------------------------------------------------------- READY and the arrow
+
+local function lazy(folder: string, name: string)
+	local f = script.Parent.Parent:FindFirstChild(folder)
+	local m = f and f:FindFirstChild(name)
+	if not m then
+		return nil
+	end
+	local ok, mod = pcall(require, m)
+	return if ok and type(mod) == "table" then mod else nil
+end
+
+-- the gate of zone n on the lane, flat on the ground (the same one Controllers/EventGuide aims at)
+local function gatePoint(zone: number): Vector3
+	local lane = Config.Zones.LANE
+	local axis = Vector3.new(lane.axis.X, 0, lane.axis.Z)
+	axis = if axis.Magnitude > 1e-6 then axis.Unit else Vector3.new(0, 0, 1)
+	local o = Vector3.new(lane.origin.X, 0, lane.origin.Z)
+	local E = Config.Funnel.EVENT_ARROW
+	local F = Config.Zones.ROAM and Config.Zones.ROAM.FALLBACK_AREA
+	local y = if F and typeof(F.GROUND_Y) == "number" then F.GROUND_Y else E.GROUND_Y
+	local p = o + axis * Config.Zones.gateZ(zone)
+	return Vector3.new(p.X, y, p.Z)
+end
+
+-- how far along the lane a position is (studs past the lane origin)
+local function alongOf(pos: Vector3): number
+	local lane = Config.Zones.LANE
+	local axis = Vector3.new(lane.axis.X, 0, lane.axis.Z)
+	axis = if axis.Magnitude > 1e-6 then axis.Unit else Vector3.new(0, 0, 1)
+	return Vector3.new(pos.X - lane.origin.X, 0, pos.Z - lane.origin.Z):Dot(axis)
+end
+
+local function stopArrow()
+	if aimed then
+		aimed = nil
+		local A = lazy("Controllers", "Arrow")
+		if A and type(A.clear) == "function" then
+			A.clear("zoneReady")
+		end
+	end
+end
+
+local function startArrow(n: number)
+	local A = lazy("Controllers", "Arrow")
+	if not (A and type(A.aim) == "function") then
+		return
+	end
+	aimed = { n = n, untilT = clock() + CFG.ARROW_S }
+	stats.arrows += 1
+	local E = Config.Funnel.EVENT_ARROW
+	A.aim({ owner = "zoneReady", name = "zoneReady_" .. n, pos = function() return gatePoint(n) end, lift = E.GATE_LIFT, column = true })
+end
+
+-- One poll of the arrow: ends it when the player is past the gate, a fight or the tutorial holds, or the time is up.
+function ZoneGoal.step()
+	if not aimed then
+		return
+	end
+	local char = Players.LocalPlayer and Players.LocalPlayer.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	if clock() >= aimed.untilT or fightActive() or tutorialHolds() then
+		return stopArrow()
+	end
+	if rootPart and alongOf(rootPart.Position) >= Config.Zones.gateZ(aimed.n) + L.ENTER_PAST then
+		return stopArrow()
+	end
+end
+
+local function playReady(n: number)
+	ready = { n = n, untilT = clock() + L.READY_S }
+	stats.ready += 1
+	pending = nil
+	refresh()
+	if root and root.Visible then
+		Kit.popScale(root, 1.2, 0.08, 0.14) -- the strip punches in and out (spec 6.2)
+		Kit.emitSound("zoneReady", root)
+		local top = Hud.topLayer()
+		local rc = rectOf(root)
+		if top and rc then
+			stats.bursts += 1
+			Kit.burst(top, Vector2.new((rc.x0 + rc.x1) / 2, (rc.y0 + rc.y1) / 2), { count = "small", colors = { C.cashGreen, C.white } })
+		end
+	else
+		Kit.emitSound("zoneReady", nil)
+	end
+	startArrow(n)
+	for _, fn in ipairs(table.clone(readyListeners)) do
+		pcall(fn, n)
+	end
+end
+
+local function canPlay(): boolean
+	return flagOn() and not fightActive() and not tutorialHolds() and EventBanner.slotFree()
+end
+
+-- Profile.Notice { kind = "zoneReady", n }: the server decided; this only draws it, when nothing else holds the slot
+function ZoneGoal.onNotice(p)
+	if typeof(p) ~= "table" or p.kind ~= "zoneReady" or typeof(p.n) ~= "number" or not flagOn() then
+		return
+	end
+	local n = math.floor(p.n)
+	if n < CFG.FIRST_GOAL_ZONE or n > zoneCount() then
+		return
+	end
+	pending = { n = n, since = clock() }
+	if built and canPlay() then
+		playReady(n)
+	end
+end
+
+-- the Feel pass hangs the avatar's burst here: fn(zone)
+function ZoneGoal.onReady(fn)
+	table.insert(readyListeners, fn)
+end
+
+function ZoneGoal.onProfile(p)
+	if typeof(p) ~= "table" then
+		return
+	end
+	if typeof(p.power) == "number" then
+		power = p.power
+	end
+	if typeof(p.rebirths) == "number" then
+		rebirths = p.rebirths
+	end
+	if built then
+		refresh()
+	end
+end
+
+function ZoneGoal.tick(_dt: number?)
+	if not built then
+		return
+	end
+	if ready and clock() >= ready.untilT then
+		ready = nil
+	end
+	if pending then
+		if clock() - pending.since > L.PENDING_S then
+			stats.dropped += 1
+			pending = nil
+		elseif canPlay() then
+			playReady(pending.n)
+		end
+	end
+	ZoneGoal.step()
+	refresh()
+end
+
+-- ---------------------------------------------------------------- API
+
+function ZoneGoal.snapshot()
+	return {
+		built = built,
+		view = ZoneGoal.view(),
+		root = root,
+		plate = plate,
+		label = label,
+		icon = icon,
+		bar = barFill,
+		barBack = barBack,
+		visible = root ~= nil and root.Visible,
+		mode = lastMode,
+		text = label and label.Text,
+		ready = ready,
+		pending = pending,
+		aimed = aimed,
+		stats = stats,
+	}
+end
+
+function ZoneGoal.destroy()
+	for _, c in ipairs({ hbConn, fightConn }) do
+		if c then
+			c:Disconnect()
+		end
+	end
+	hbConn, fightConn = nil, nil
+	if scaleSub then
+		scaleSub.Disconnect()
+		scaleSub = nil
+	end
+	stopArrow()
+	destroyChip()
+	built, slot = false, nil
+	acc = 0
+	ready, pending = nil, nil
+end
+
+-- Builds into the HUD's event slot. opts.manual = true: no Heartbeat (a check drives tick). Keeps power and rebirths (what the server last said).
+function ZoneGoal.build(opts)
+	ZoneGoal.destroy()
+	slot = Hud.eventSlot()
+	if not slot then
+		return false
+	end
+	built = true
+	manual = opts ~= nil and opts.manual == true
+	if not manual then
+		hbConn = RunService.Heartbeat:Connect(function(dt)
+			acc += dt
+			if acc >= L.TICK_S then
+				local d = acc
+				acc = 0
+				ZoneGoal.tick(d)
+			end
+		end)
+	end
+	scaleSub = Kit.onScale(function()
+		if built then
+			refresh()
+		end
+	end)
+	local parts = Hud.fight.parts()
+	if parts and parts.plate then
+		fightConn = parts.plate:GetPropertyChangedSignal("Visible"):Connect(function()
+			if built then
+				ZoneGoal.tick(0)
+			end
+		end)
+	end
+	refresh()
+	return true
+end
+
+function ZoneGoal.start(_ctx)
+	if not RunService:IsRunning() then
+		return
+	end
+	ZoneGoal.build()
+	local lp = Players.LocalPlayer
+	if lp then
+		lp:GetAttributeChangedSignal("Stat_power"):Connect(function()
+			if built then
+				refresh()
+			end
+		end)
+	end
+	local function listen(family: string, name: string, fn)
+		task.spawn(function()
+			local ok, r = pcall(Net.get, family, name)
+			if ok and r then
+				r.OnClientEvent:Connect(fn)
+			end
+		end)
+	end
+	listen("Profile", "Changed", ZoneGoal.onProfile)
+	listen("Profile", "Notice", ZoneGoal.onNotice)
+	local Ring = lazy("Controllers", "Ring")
+	if Ring and type(Ring.startLabels) == "function" then
+		Ring.startLabels()
+	end
+end
+
+return ZoneGoal

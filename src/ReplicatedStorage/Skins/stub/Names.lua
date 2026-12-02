@@ -68,6 +68,11 @@ return {
 			days = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
 			fmtDate = "fmtDate", fmtTime = "fmtTime", fmtTimeHour = "fmtTimeHour", am = "am", pm = "pm", timesJoin = "timesJoin", chipLabel = "chipLabel",
 		},
+		zoneGoal = { next = "next", nextShort = "nextShort", rebirth = "rebirth", rebirthShort = "rebirthShort", ready = "ready", tooStrong = "tooStrong", ringGiant = "ringGiant" }, -- M7 W2: mirrors brickbrawl
+		meter = { title = "title", count = "count", near = "near", rest = "rest", full = "full", fmtMS = "fmtMS" }, -- M7 W2: mirrors brickbrawl
+		petTile = { fightLost = { say = "say", free = "free", pet = "pet" }, offlineCapped = { say = "say", free = "free", pet = "pet" } }, -- M7 W2: mirrors brickbrawl
+		bonusChips = { hearts = "hearts", vault = "vault", mole = "mole", pig = "pig", duck = "duck", badger = "badger" },
+		giantBeaten = "giantBeaten",
 		perSecond = "perSecond",
 		cashPrefix = "cashPrefix",
 		percent = "percent",
@@ -147,6 +152,8 @@ return {
 			confirmTitle = "confirmTitle",
 			confirmText = "confirmText",
 			spotsInline = "spotsInline",
+			carryLine = "carryLine",
+			carryInline = "carryInline",
 			cancel = "cancel",
 			done = "done",
 		},
@@ -249,10 +256,11 @@ return {
 		-- M5-C-1 (m5-contract.md section 6): every M5 string. {x} marks a value the view fills in.
 		fightBack = { counter = "counter", dodge = "dodge", letGo = "let go", letGoPad = "letGoPad" },
 		boosts = { power2x = "power2x", income2x = "income2x", left = "left" },
-		rewards = { boostChip = "boostChip", title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", afterTutorial = "afterTutorial", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
+		rewards = { boostChip = "boostChip", title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", afterTutorial = "afterTutorial", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", nextWeek = "nextWeek", nextUnknown = "nextUnknown", comingSoon = "comingSoon", giveStar = "giveStar", giveBack = "giveBack", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
 		playtime = { tabDaily = "tabDaily", tabPlaytime = "tabPlaytime", played = "played", nextIn = "nextIn", at = "at", claim = "claim", claimed = "claimed", chipReady = "chipReady", allDone = "allDone", held = "held", paused = "paused", readyIn = "readyIn", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", plusBoostCash = "plusBoostCash", carryOver = "carryOver", carryOverBoost = "carryOverBoost", bigGift = "bigGift", reasonNotYet = "reasonNotYet", reasonClaimed = "reasonClaimed", reasonState = "reasonState", reasonSave = "reasonSave", reasonError = "reasonError", timeMS = "timeMS", timeHM = "timeHM", timeM = "timeM" },
 		tutorial = { distance = "distance", walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", firstHussPad = "firstHussPad", counterPad = "counterPad", counterRetryPad = "counterRetryPad", counterLostPad = "counterLostPad", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
 		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan" },
+		carry = { stackFirst = "stackFirst", stackCount = "stackCount" }, -- M7 CARRY_STACK (W2 merge): the one-time pop on the first stacked win; the top label's count
 		toasts = { fightLost = "fightLost", nextGoal = "nextGoal", clockHurry = "clockHurry", timeUp = "timeUp" },
 		fightClock = { timeUp = "timeUp", secs = "secs" },
 		reasons = {
@@ -284,6 +292,7 @@ return {
 			none = "none",
 			fight = "fight",
 			carrying = "carrying",
+			carryingFull = "carryingFull", -- M7 CARRY_STACK: a 'carrying' refusal while the stack limit is 2+ (W2 merge)
 			included = "included",
 			bad = "bad",
 			generic = "generic",

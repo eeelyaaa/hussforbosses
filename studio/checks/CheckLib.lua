@@ -161,7 +161,9 @@ end
 function L.check(ctx, label, ok, detail)
 	ok = ok == true
 	if ok then ctx.pass += 1 else ctx.fail += 1; table.insert(ctx.fails, label) end
-	print(("%s %s %s%s"):format(ok and "PASS" or "FAIL", ctx.tag, label, detail ~= nil and (" | " .. L.s(detail)) or ""))
+	if not (ok and _G.HFB_CheckQuiet == true) then -- W2 merge: a batch runner may set _G.HFB_CheckQuiet (server global) to print FAIL lines only
+		print(("%s %s %s%s"):format(ok and "PASS" or "FAIL", ctx.tag, label, detail ~= nil and (" | " .. L.s(detail)) or ""))
+	end
 	return ok
 end
 

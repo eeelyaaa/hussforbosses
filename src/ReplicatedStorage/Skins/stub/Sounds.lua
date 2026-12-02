@@ -151,4 +151,21 @@ return {
 		bag_hit_chain = { ids = { 0, 0, 0 }, volume = 0, layerVolumes = { 0, 0, 0 }, group = "Gameplay", space = "2D" },
 		special_reveal = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
 	},
+	-- M7 part one (audio-m7w2; requirements/m7-sound-map.md): brickbrawl's `m7` keys, every id 0 and volume 0 (silent), the same take counts.
+	m7 = {
+		giant_rumble = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
+		giant_climb = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_arrive = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_step = { ids = { 0, 0, 0, 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_slam = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_down = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_keep = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		giant_yawn = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_leave = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		giant_here = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
+		giant_win = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		meter_full = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
+		underdog = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
+		zone_ready = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
+	},
 }

@@ -1901,6 +1901,253 @@ function zoneOf(pos: Vector3): number
 	return zone
 end
 
+-- ================================================================================================ M7 W2 (animator-vfx)
+-- The meter, UNDERDOG, zone READY and carry stack moments. Each is behind its feature's flag (Features.client): off = never played, nothing watched.
+-- Sound is Audio's (it hangs on the Kit moments and the announces; the rows here are heard by name through Feel.onEvent).
+local M7 = F.M7
+
+local function flagOn(name: string): boolean
+	local Fx = (Config :: any).Features
+	if Fx and type(Fx.client) == "function" then
+		local ok, on = pcall(Fx.client, name)
+		return ok and on == true
+	end
+	return false
+end
+
+-- the meter: Count / Target crossing NEAR_FRAC upward is `meterNear`; FilledAt moving is `meterFull` then `meterBoost`. What is there at join is no moment.
+-- `st` is { Count, Target, FilledAt } (the folder's attributes); `mem` the watcher's memory. Returns the names to play, in order.
+function Feel._meterStep(mem: any, st: any): { string }
+	local out = {}
+	local count = if typeof(st.Count) == "number" then st.Count else 0
+	local target = math.max(1, if typeof(st.Target) == "number" then st.Target else 1)
+	local filled = if typeof(st.FilledAt) == "number" then st.FilledAt else 0
+	local nearFrac = (Config :: any).Meter and (Config :: any).Meter.NEAR_FRAC or M7.METER.NEAR_FRAC
+	local frac = count / target
+	local near = frac >= nearFrac and count < target
+	if not mem.seen then
+		mem.near = near -- what is there at join is no moment
+	elseif filled > (mem.filledAt or 0) then
+		table.insert(out, "meterFull")
+		mem.near = true -- a fill is past near: the next near is after the bar falls back
+	elseif near and not mem.near then
+		table.insert(out, "meterNear")
+		mem.near = true
+	elseif frac < nearFrac then
+		mem.near = false
+	end
+	mem.seen = true
+	mem.filledAt = math.max(mem.filledAt or 0, filled)
+	return out
+end
+
+local function meterFolder(): Instance?
+	return ReplicatedStorage:FindFirstChild("HussMeter")
+end
+
+local function wireMeter()
+	local mem = { seen = false, filledAt = 0, near = false }
+	local mine = S
+	task.spawn(function()
+		while S == mine and S ~= nil do
+			if flagOn("HUSS_METER") then
+				local f = meterFolder()
+				if f then
+					local names = Feel._meterStep(mem, { Count = f:GetAttribute("Count"), Target = f:GetAttribute("Target"), FilledAt = f:GetAttribute("FilledAt") })
+					for _, n in ipairs(names) do
+						Feel._meterMoment(n)
+					end
+				end
+			else
+				mem.seen = false -- off, or the folder gone: the next read is a fresh join
+			end
+			task.wait(M7.METER.POLL_S)
+		end
+	end)
+end
+
+-- one meter moment on the avatar. In a fight only a buzz (meterFullQuiet) and no near tick.
+function Feel._meterMoment(name: string)
+	local inFight = fightBoss() ~= nil
+	if name == "meterNear" then
+		if not inFight then
+			Feel.play("meterNear", {})
+		end
+	elseif name == "meterFull" then
+		Feel.play(if inFight then "meterFullQuiet" else "meterFull", {})
+		if not inFight then
+			local mineS = S
+			task.delay(M7.METER.BOOST_DELAY_S, function()
+				if S == mineS and S ~= nil and flagOn("HUSS_METER") and fightBoss() == nil then
+					local r = myRoot()
+					Feel.play("meterBoost", { at = r and (r.Position - Vector3.new(0, 2.8, 0)) or nil })
+				end
+			end)
+		end
+	end
+end
+
+-- UNDERDOG: a win whose Fight.State carries `underdog` (ratio x 10): the callout moment, after the card has landed
+function Feel._underdog(p: any): boolean
+	if typeof(p) ~= "table" or p.state ~= "win" or typeof(p.underdog) ~= "number" or not flagOn("UNDERDOG") then
+		return false
+	end
+	local mineS = S
+	local boss, at, cid = fightBoss(), nil, p.creatureId
+	at = bossPos(boss)
+	task.delay(M7.UNDERDOG.DELAY_S, function()
+		if S == mineS and S ~= nil then
+			Feel.play("underdog", { boss = boss, at = at, creatureId = cid, x = p.underdog / 10 })
+		end
+	end)
+	return true
+end
+
+-- zone READY: the avatar's burst, hung on Ui/ZoneGoal's own moment (it plays only when its chip does)
+function Feel._zoneReady(zone: any)
+	if not flagOn("ZONE_GOALS") then
+		return
+	end
+	local r = myRoot()
+	Feel.play("zoneReady", { zone = zone, at = r and (r.Position + Vector3.new(0, 1.5, 0)) or nil })
+end
+
+local function wireZoneReady()
+	local mineS = S
+	task.spawn(function()
+		local tries = 0
+		while S == mineS and S ~= nil and tries < 20 do
+			local ui = script.Parent.Parent:FindFirstChild("Ui")
+			local m = ui and ui:FindFirstChild("ZoneGoal")
+			if m then
+				local ok, ZG = pcall(require, m)
+				if ok and type(ZG) == "table" and type(ZG.onReady) == "function" then
+					ZG.onReady(function(zone)
+						if S == mineS then
+							Feel._zoneReady(zone)
+						end
+					end)
+				end
+				return
+			end
+			tries += 1
+			task.wait(0.5)
+		end
+	end)
+end
+
+-- carry stack. The own pile's models: workspace.HFB_ClientFx children carrying CarryUid (the top) or CarryStackUid (under it), near the avatar,
+-- ordered bottom to top by CarryStackLevel (the top last).
+function Feel._pileModels(): { Model }
+	local out = {}
+	local fxf = workspace:FindFirstChild("HFB_ClientFx")
+	local r = myRoot()
+	if not (fxf and r) then
+		return out
+	end
+	for _, m in ipairs(fxf:GetChildren()) do
+		if m:IsA("Model") and (m:GetAttribute("CarryUid") ~= nil or m:GetAttribute("CarryStackUid") ~= nil) then
+			if (m:GetPivot().Position - r.Position).Magnitude <= M7.STACK.FIND_STUDS then
+				table.insert(out, m)
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		local la, lb = a:GetAttribute("CarryStackLevel"), b:GetAttribute("CarryStackLevel")
+		return (if typeof(la) == "number" then la else math.huge) < (if typeof(lb) == "number" then lb else math.huge)
+	end)
+	return out
+end
+
+-- the wobble: a stock move on each boss of the pile, a wave from the bottom up (Reduced motion: none). Returns how many were played.
+function Feel._pileWobble(): number
+	if opts.reducedMotion then
+		return 0
+	end
+	local BM = ctx and ctx.BossMoves
+	if not (BM and type(BM.play) == "function") then
+		return 0
+	end
+	local n = 0
+	for i, m in ipairs(Feel._pileModels()) do
+		n += 1
+		task.delay((i - 1) * M7.STACK.WOBBLE_STAGGER_S, function()
+			if m.Parent then
+				pcall(BM.play, m, M7.STACK.WOBBLE_MOVE)
+			end
+		end)
+	end
+	return n
+end
+
+-- the boss has landed on a pile of `count`: the thud at the top and the wobble
+function Feel._stackLanded(count: number)
+	if not flagOn("CARRY_STACK") then
+		return
+	end
+	local models = Feel._pileModels()
+	local top = models[#models]
+	local at = top and top:GetPivot().Position
+	if not at then
+		local r = myRoot()
+		at = r and (r.Position + Vector3.new(0, 7, 0))
+	end
+	Feel.play(if count >= 3 then "stackHopTall" else "stackHop", { at = at, count = count })
+	Feel._pileWobble()
+end
+
+-- a Carry.State with a stack that grew (a win hopped on, a spot boss picked up): wait for the hop to end, then land
+function Feel._stackAdded(count: number)
+	if not flagOn("CARRY_STACK") then
+		return
+	end
+	local mineS = S
+	task.spawn(function()
+		local st = M7.STACK
+		local t = 0
+		while S == mineS and S ~= nil and t < st.LAND_MAX_S do
+			task.wait(st.POLL_S)
+			t += st.POLL_S
+			if t >= st.LAND_MIN_S then
+				local snap = ctx and ctx.Carry and type(ctx.Carry.snapshot) == "function" and ctx.Carry.snapshot()
+				if not (snap and snap.hop) then
+					break
+				end
+			end
+		end
+		if S == mineS and S ~= nil then
+			Feel._stackLanded(count)
+		end
+	end)
+end
+
+-- the pile of `count` is knocked off: one thud per boss, each as it lands (hazardHit's shake is the first)
+function Feel._stackToppled(count: number)
+	if not flagOn("CARRY_STACK") or count < 2 then
+		return
+	end
+	local mineS = S
+	local r = myRoot()
+	local at = r and (r.Position - Vector3.new(0, 2.8, 0))
+	for i = 1, count do
+		task.delay((i - 1) * M7.STACK.TOPPLE_STAGGER_S, function()
+			if S == mineS and S ~= nil then
+				Feel.play("stackTopple", { at = at, count = count, n = i })
+			end
+		end)
+	end
+end
+
+-- checks only: the controllers the headless layer reads (Fight.active, BossMoves, Carry.snapshot)
+function Feel._setCtx(c: any)
+	ctx = c
+end
+
+local function wireM7()
+	wireMeter()
+	wireZoneReady()
+end
+
 local function wire()
 	local Hold, BurstClock = ctx.Hold, ctx.BurstClock
 	local hasHub = ctx.FightEvents ~= nil and type(rawget(ctx.FightEvents, "on")) == "function"
@@ -2005,6 +2252,7 @@ local function wire()
 			local boss = fightBoss()
 			Feel.heartbeat(false)
 			Feel.play("bossDefeated", { boss = boss, at = bossPos(boss), creatureId = p.creatureId })
+			Feel._underdog(p) -- M7 UNDERDOG: the callout after the card
 		elseif p.state ~= "refused" then
 			Feel.heartbeat(false) -- started, loss, run: no heartbeat carried over
 			ownChain.n = 0 -- a fight starting resets the bag chain (m6-design.md s3.2)
@@ -2055,14 +2303,22 @@ local function wire()
 		end) })
 	end
 	local carryState = "none"
+	local carryN = 0 -- bosses on the head (M7 stack), from the last Carry.State
 	netOn("Carry", "State", function(p)
 		if typeof(p) ~= "table" or typeof(p.state) ~= "string" then
 			return
 		end
+		local n = if typeof(p.stack) == "table" and #p.stack >= 2 then #p.stack elseif p.state == "carrying" then 1 else 0
 		if p.state == "carrying" and carryState ~= "carrying" then
 			Feel.play("carryPickup", { creatureId = p.creatureId })
+		elseif p.state == "carrying" and carryState == "carrying" and n > carryN and carryN >= 1 then
+			Feel._stackAdded(n) -- M7 CARRY_STACK: a boss hopped onto the pile (M7-CS-4: no pickup feel, the thud and wobble instead)
 		elseif p.state == "dropped" and carryState == "carrying" then
 			Feel.play("hazardHit", {})
+			Feel._stackToppled(carryN)
+		end
+		if p.state == "carrying" or p.state == "dropped" or p.state == "none" then
+			carryN = if p.state == "carrying" then n else 0
 		end
 		carryState = p.state
 	end)
@@ -2243,6 +2499,7 @@ function Feel.start(c: any)
 	end)
 	S.bound = true
 	wire()
+	wireM7()
 	hooks()
 	-- a camera swapped by Roblox (respawn) is followed
 	table.insert(S.conns, workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()

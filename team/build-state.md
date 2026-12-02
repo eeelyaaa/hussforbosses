@@ -452,3 +452,35 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - ~14:20: W1 scripter A DONE (ContractM7 28/0, GiantA a-d pass; server uses a 28-stud fallback box until the import). All four W1 tasks
   done. Running: W1-MERGE (scripter opus): cross-owner lines, Saving/a 59/1 and ScreensUp affordable-badge regressions, wave-end smoke
   incl. all-M7-flags-off. Next: commit W1 locally, then W2 (contract section 7 owners; add FightOverlay F11 stamp fix to gui B).
+
+## 2026-12-02 ~15:20, W1 committed `7a52b69`; W2 running (orchestrator)
+- W1-MERGE done (`verification/m7-w1-merge.md`): smoke all pass, FlagsOffM7 10/0. Open: StandIns 11/2 (giant template needs the
+  import + a z1_t0 row), ReleaseUi U2 not run, options (b)-(d) of Q-M7-GD-1 leave Base.State showing the zone cap.
+- W2 running (brief `requirements/m7-w2-common.md`): scripter C goals/underdog/prompts (opus), scripter D ACCEPT-7/rotation/FlagWorld +
+  Ids/Net/TestHooks owner (opus), scripter E carry stack (opus), gui A goals/meter bar/rotation card/rebirth lines + Names owner
+  (sonnet), gui B pet tiles/bonus chips/F11 stamp/BEATEN label (sonnet), builder tease+tube (sonnet), audio (sonnet).
+- Held for the manager's look pick: bag 7 model, base rarity. Animator W2 feel rows (meter, underdog, zoneReady) after gui A/C land.
+- Then W2 merge + smoke, security read (qa opus) + performance (opus), W3: part one gate.
+- ~16:00: W2 builder DONE (tease 25 parts, tube 21 parts, z-fight 0; play path waits on FlagWorld; BagSway lines sent to scripter D).
+  W2 gui B DONE (ScreensM7Pets 381/0, ScreensFight 506/0 x2, F11 fixed). For W2 MERGE: `Controllers/Shop.lua` `Shop.buy(key, offer)`
+  -> `Shop.Buy { key, quoteKey, offer }`; BonusChips.make calls in other files (mole Power floater, pig pad cash pop, duck pickup,
+  badger first damage number, gold edge pads 16/17); loss tile gamepad reach UNVERIFIED. Names lines sent to gui A.
+- ~16:20: W2 audio wired, NOT run (Studio queue): run AudioM7 + AudioM4/5/6 in W2 MERGE. 17 earshot renders to upload (needs computer
+  use; `assets-src/audio/m7/upload-list.md`); until then fallbacks to existing group-owned ids; giant_climb/yawn silent. Listening page
+  `assets-src/audio/m7/candidates/index.html` in manager-todo.
+- ~17:00: W2 gui A DONE (ScreensM7Goals 772/0, all HUD checks 0 fail; gui B's Names lines applied). For W2 MERGE: avatar READY burst on
+  `ZoneGoal.onReady` (animator), meter sounds meterNear/meterRest (silent by AU-3: fine), live TOO STRONG/ring wording untested.
+  Still running: scripters C, D, E (Studio queue).
+- ~17:40: W2 scripter D DONE (Accept7 29/0+11/0, Rotation 22/0, FlagWorld 14/0, saves/rewards pass). For W2 MERGE: check gui A's
+  NEXT WEEK card matches `nextSpecial`/`nextOwned`/card 7 `give,stars,special` + Names words; Sway restore on tag removal (Studio-only);
+  DailyClaimed `give` field (Analytics owner). QA read: Rewards.claimDaily rotation branch, Systems/FlagWorld.
+  Still running: scripter C, scripter E.
+- ~18:10: W2 scripter C DONE (ZoneGoals 25/0, Underdog 19/0, PetPrompts 27/0+12/0, Robux/Offline/Pets/Analytics pass; 22 of 100
+  analytics events). Order-dependent: Robux/c, Offline b/c run fresh; Offline/c c1 flaky timing row. Only scripter E (carry stack) running.
+- ~18:50: W2 scripter E DONE (CarryStack a-d, CarryStackVis, RelCarry all, CarryVisible, Hazards, Base, Rebirth pass). All W2 builders
+  done. Running: W2 MERGE (scripter opus; Punch/Fight carry lines, Shop offer, bonus chip spots, carry strings, NEXT WEEK payload,
+  E2E/m4a E11 Titan banner, AudioM4-7, full smoke), animator W2 feel rows (sonnet), security read (qa opus, read only -> audits/m7-security.md).
+  Next: commit W2; W3 = performance (needs the real giant import -> computer use), on-screen looks (computer use), part one gate.
+- ~19:30: security read `audits/m7-security.md`: 0 CRIT, 1 HIGH (H1 carrier held by a fight can place at home), 2 MED, 4 LOW. H1, M1,
+  M2, L1 sent to the W2 MERGE agent. W2 animator DONE (M7Feel 24/0+5/0, Feel 78/0, FeelM6 60/0). Audio could hang stackHop/stackTopple/
+  meterBoost sounds (optional, Feel pass). Running: W2 MERGE only.

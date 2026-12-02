@@ -254,6 +254,16 @@ function Toasts.notice(kind: string, n: number?)
 end
 
 function Toasts.reason(reason: string?)
+	-- M7 CARRY_STACK (W2 merge): a 'carrying' refusal while the stack holds 2+ says the head is full. CarryLimit exists only while the
+	-- flag is on (Systems/Carry), so off this is the old line.
+	if reason == "carrying" and N.ui.reasons.carryingFull then
+		local lp = game:GetService("Players").LocalPlayer
+		local lim = lp and lp:GetAttribute("CarryLimit")
+		if typeof(lim) == "number" and lim >= 2 then
+			Toasts.show(N.ui.reasons.carryingFull, "warn")
+			return
+		end
+	end
 	Toasts.show(N.ui.reasons[reason or "generic"] or N.ui.reasons.generic, "warn")
 end
 
@@ -374,6 +384,8 @@ function Toasts.start(ctx)
 				if not (okT and type(T) == "table" and T.active and T.active() and T.enoughPower and T.enoughPower()) then
 					Toasts.show(N.ui.toasts.fightLost, "warn")
 				end
+			elseif p.state == "refused" and p.reason == "carrying" and typeof(game:GetService("Players").LocalPlayer:GetAttribute("CarryLimit")) == "number" then
+				Toasts.reason("carrying") -- M7 CARRY_STACK (W2 merge): a fight start refused at the stack limit (flag off: no attribute, no toast, as released)
 			elseif p.state == "refused" and p.reason == "taken" then
 				Toasts.reason("taken") -- REL-BOSS-1: another player got there first (a same-frame start, or a stale FIGHT on screen)
 			elseif p.state == "refused" and (p.reason == "cooldown" or p.reason == "closed" or p.reason == "beaten") then
@@ -388,6 +400,18 @@ function Toasts.start(ctx)
 				end
 				if not active and not Hud.fightShowing() then
 					Toasts.reason("cooldown")
+				end
+			end
+		end)
+		-- M7 CARRY_STACK (W2 merge): the first stacked win ever pops "2 ON YOUR HEAD!" once (Carry.State.stackFirst, sent once by the
+		-- server with flags.StackSeen; the same field Controllers/Carry keeps in Carry.info().stackFirst). Flag off: never sent.
+		local stackFirstShown = false
+		listen("Carry", "State", function(p)
+			if typeof(p) == "table" and p.stackFirst == true and not stackFirstShown then
+				local line = N.ui.carry and N.ui.carry.stackFirst
+				if typeof(line) == "string" and line ~= "" then
+					stackFirstShown = true
+					Toasts.show(line, "good")
 				end
 			end
 		end)

@@ -11,11 +11,11 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Look | Right mouse drag | Right stick | Drag |
 | Jump | Space | A | Jump button |
 | Punch (Huss): bag, fight. M3: tap = one huss; press and hold fills the bar, let go to huss (perfect zone = three) | Left mouse button or F (press, hold, release) | Right trigger (press, hold, release) | Huss button (touch down, hold, lift) |
-| Interact: place, pick up from crate, grab a dropped boss, open boss panel, open bag panel | E | X | The prompt button on the object |
+| Interact: place, pick up from crate, grab a dropped boss, open boss panel, open bag panel. With a stack on the head (M7 CARRY_STACK, rebirth 1+): place acts on the TOP boss (press again on another spot for the next); grab takes the WHOLE dropped pile back | E | X | The prompt button on the object |
 | Run from a fight | Backspace, or click Run | B | Run button |
-| Sell the carried boss (inside your base). REL-SELL-1: opens the card; the sale is a HOLD (`Config.Base.SELL_HOLD_S`, 0.8 s, a fill runs across HOLD TO SELL; letting go early empties it and the card stays) | Click Sell, then press and hold HOLD TO SELL with the mouse, or hold Enter | D-pad down opens the card; hold A on HOLD TO SELL (bound in `Controllers/Input` since REL-CARRY-2) | Sell button, then press and hold HOLD TO SELL |
+| Sell the carried boss (inside your base; M7 CARRY_STACK: the TOP boss of a stack only). REL-SELL-1: opens the card; the sale is a HOLD (`Config.Base.SELL_HOLD_S`, 0.8 s, a fill runs across HOLD TO SELL; letting go early empties it and the card stays) | Click Sell, then press and hold HOLD TO SELL with the mouse, or hold Enter | D-pad down opens the card; hold A on HOLD TO SELL (bound in `Controllers/Input` since REL-CARRY-2) | Sell button, then press and hold HOLD TO SELL |
 | Sell a placed boss (its panel's SELL, any boss, any rarity or level). REL-SELL-1 / REL-SELL-2: the same card and the same hold as the carried sale; the card has no timer | Click SELL on the panel, then hold HOLD TO SELL (mouse, or Enter) | Select SELL, A; then hold A on HOLD TO SELL; B closes | Tap SELL, then press and hold HOLD TO SELL |
-| Drop the carried boss, anywhere (REL-CARRY-2; REL-CARRY-10, the manager 2026-11-30: it stays on the ground as after a hazard hit). Opens the DROP card; tap DROP to confirm (a Titan: hold HOLD TO DROP). A beaten boss lies at your feet for `Config.Carry.GRAB_S` (8 s): walk into it or press GRAB, or it is gone; a crate or spot boss goes back to the crate or its spot | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
+| Drop the carried boss, anywhere (M7 CARRY_STACK: the WHOLE stack, as a hazard hit; REL-CARRY-2; REL-CARRY-10, the manager 2026-11-30: it stays on the ground as after a hazard hit). Opens the DROP card; tap DROP to confirm (a Titan: hold HOLD TO DROP). A beaten boss lies at your feet for `Config.Carry.GRAB_S` (8 s): walk into it or press GRAB, or it is gone; a crate or spot boss goes back to the crate or its spot | G, or click Drop | Y | Drop button (beside Sell in your base, in Sell's place outside it) |
 | Open or close the shop | B, or click Shop (bound in `Controllers/Input` since REL-CONSOLE: B and D-pad up were documented but nothing fired them) | D-pad up | Shop button |
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
@@ -42,7 +42,7 @@ keys themselves.
 | Action | Remote |
 |---|---|
 | Punch on the bag or in a fight (M3, `m3-contract.md` C) | `Punch.Press` on input down, `Punch.Release` on input up (the server judges `tap` / `far` / `near` / `perfect`); `Punch.Report` retires at M3 |
-| Punch within a roaming boss's range, no fight, not carrying (the button reads FIGHT) | `Fight.Start { roamerId }` (on input down; that press does not open a hold). Keyboard: left mouse or F (or E on the prompt); gamepad: right trigger (or X); touch: a tap on the FIGHT button. `Input.on("punch", fn)` is the generic subscription |
+| Punch within a roaming boss's range, no fight, not carrying, or (M7 CARRY_STACK) carrying fewer than your limit (the button reads FIGHT) | `Fight.Start { roamerId }` (on input down; that press does not open a hold). Keyboard: left mouse or F (or E on the prompt); gamepad: right trigger (or X); touch: a tap on the FIGHT button. `Input.on("punch", fn)` is the generic subscription |
 | Run from a fight | `Fight.Run` |
 | Place / pick up / swap / sell / take from the crate | `Base.Place` / `Base.PickUp` / `Base.Swap` / `Base.Sell` / `Base.TakeCrate` |
 | Grab a dropped boss | `Carry.Grab` |
@@ -74,3 +74,10 @@ One pass of a hazard is one hit: after any hit (a carrier's drop, or a small pus
 A console player has a gamepad only. Every screen is reached and used with the gamepad column above; the checks are `studio/checks/Gamepad.lua`
 and `team/verification/release-console-controls.md`. On a gamepad the words follow the input: the tutorial lines and the fight's LET GO tag say
 RT where touch says Tap (Names `<key>Pad`). The virtual cursor (GamepadService) stays off: selection navigation is the game's way.
+
+## Carrying a stack (M7 CARRY_STACK, behind its flag; requirements/m7-carry-stack.md)
+No new input on any device: the same buttons act on a stack. From rebirth 1 a player carries up to 2 bosses on the head, from rebirth 2
+up to 3. While there is room, a boss in range still shows FIGHT (gamepad right trigger or X, F / left mouse, a tap) and the win goes on
+top. Place, Swap and Sell (E / X / the prompt; D-pad down for the Sell card) act on the TOP boss, one by one. DROP (G, Y, the Drop
+button) and a hazard hit drop the whole stack in one pile with one timer; GRAB (E / X / the prompt, or walking into it) takes the whole
+pile back. With the flag off everything above is the single carry.

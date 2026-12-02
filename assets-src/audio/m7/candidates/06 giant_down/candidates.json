@@ -1,0 +1,28 @@
+{
+ "event": "giantDown: the win, the giant topples onto its back (3D, heard to 120 studs)",
+ "feel": "group Gameplay",
+ "question": "Which one is a giant toppling over (a big crash, then it settles)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: land/heavy, impact/car at 0.25 s, boom/deep at 0.6 s [DEFAULT]",
+   "length": "0.93 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.499 s; LUFS -15.5; lead 0 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot boom/wide, cut to 2.2 s",
+   "length": "2.20 s",
+   "notes": "1 take(s); peak -1.1 dBFS at 0.044 s; LUFS -19.8; lead 3 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: impact/suck then pro_impact/deep at 0.55 s",
+   "length": "1.67 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.270 s; LUFS -14.1; lead 3 ms; tail clean"
+  }
+ ]
+}

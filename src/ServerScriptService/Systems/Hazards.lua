@@ -14,6 +14,9 @@
 -- The 0.6 s warning (Config.Hazards.WARN_S) is the client's look, not a server rule.
 -- Hook LogForce (config, Studio only; M2-11 widens it from the log to all six hazards): "hit" = every character
 -- inside a hazard's band is hit now; "clear" = no hazard reaches anyone.
+-- M7 CARRY_STACK (scripter E, W2): a hit on a carrier of 2 or 3 is still ONE Carry.drop call, which drops the whole stack (the manager:
+-- "hazards drop whole stack"); one push, one HazardHit (carryingTier = the top boss), one cooldown. The tolerance reads Carry.speed,
+-- which the count does not change.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -112,10 +115,11 @@ local function step()
 						if Carry.isCarrying(player) then
 							local ground = Vector3.new(pos.X, pos.Y - SharedHazards.ROOT_TO_FEET, pos.Z)
 							local carried = Carry.get(player)
+							local count = Carry.count(player) -- M7 CARRY_STACK: ONE drop for the whole stack (Carry.drop drops all); HazardHit once
 							if Carry.drop(player, ground, "hazard") then
 								local _, ht = Ids.parseCreature(carried and carried.creatureId) -- AN-1: HazardHit (zone = the hazard's id, carrying tier)
 								Analytics.custom(player, "HazardHit", 1, { zone = id, carryingTier = ht })
-								record({ userId = player.UserId, hazardId = id, at = t, pos = pos, forced = force == "hit", carrying = true })
+								record({ userId = player.UserId, hazardId = id, at = t, pos = pos, forced = force == "hit", carrying = true, count = count })
 								push(player, track, fromL, Config.Carry.DROP_PUSH)
 								lastPush[player] = clock
 							end

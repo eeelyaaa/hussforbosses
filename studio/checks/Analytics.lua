@@ -120,7 +120,7 @@ local function phaseA()
 	local sample = {
 		FightEnd = { 12, { result = "win", band = "fair", counterRate = "some" } }, BossCaptured = { 3, { zoneFought = 2, homeZone = 2, kind = "roll" } },
 		HazardHit = { 1, { zone = 2, carryingTier = 3 } }, EventJoined = { 1, { kind = "titan", zone = 2 } }, TutorialSkipped = { 6, nil },
-		DailyClaimed = { 4, { weeksBucket = "2-4" } }, ReturnedNextDay = { 2, { rebirthBucket = "1" } },
+		DailyClaimed = { 7, { weeksBucket = "2-4", give = "star" } }, ReturnedNextDay = { 2, { rebirthBucket = "1" } }, -- W2 merge: DailyClaimed + give (DAY7_ROTATION day 7)
 		SessionEnd = { 14, { phase = "loop", highestZone = 2, rebirthBucket = "0" } }, ReferralCredited = { 1, { where = "inbox" } },
 		BossDropped = { 4, { origin = "fight", zone = 2 } }, -- REL-CARRY-2
 		FirstTime = { 3, { what = "FirstSpin" } }, ShopPrompt = { 1, { item = "pass_vip", kind = "pass", source = "tile" } }, -- REL-AN-2
@@ -128,6 +128,8 @@ local function phaseA()
 		ServerIssue = { 1, { kind = "saveFailed", where = "autosave" } },
 		PlaytimeClaimed = { 8, { how = "tap", rebirthBucket = "0" } }, -- PTR-2
 		GiantWin = { 3, { rebirthBucket = "1", dayOfEvent = "2" } }, MeterFilled = { 95, { players = "4" } }, -- M7 (W1 merge)
+		Underdog = { 23, { band = "brutal", homeZone = 3 } }, ZoneReady = { 3, { minutesBucket = "15-29" } }, -- M7 W2 (scripter C)
+		OfferShown = { 1, { offer = "fightLost", result = "shown" } }, CarryStack = { 2, { limit = "2", held = "2", ["end"] = "placed" } }, -- M7 W2
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -144,9 +146,9 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed + M7's GiantWin, MeterFilled = 18) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 18 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed + M7's GiantWin, MeterFilled; M7 W2's Underdog, ZoneReady, OfferShown, CarryStack = 22) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 22 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
-	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (18 now, M7)
+	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (22 now, M7 W2)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == count(A.CUSTOM) + 1) -- REL-AN-2 / PTR-2: every name before it, + this one

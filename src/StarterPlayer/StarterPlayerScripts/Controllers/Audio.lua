@@ -76,11 +76,29 @@ local volumes: any = Sounds.volumes
 local M4: any = Sounds.m4 or {}
 local M5: any = Sounds.m5 or {} -- M5-S-2: the 32 M5 keys (Skins Sounds.m5), same row shape; looked up after M4
 local M6: any = Sounds.m6 or {} -- M6-AU-1: music by area, lane_wind, hit_weight1..4, bag_hit_chain, special_reveal; looked up after M5
+local M7: any = Sounds.m7 or {} -- M7 W2 (audio-m7w2): the giant, Boss Hour start, win, meter, UNDERDOG!, ZONE READY; looked up after M6
 local function rowOf(key: string): any
-	return M4[key] or M5[key] or M6[key]
+	return M4[key] or M5[key] or M6[key] or M7[key]
 end
 local function cfgOf(key: string): any
-	return CFG.KEYS[key] or CFG.KEYS_M5[key] or CFG.KEYS_M6[key]
+	return CFG.KEYS[key] or CFG.KEYS_M5[key] or CFG.KEYS_M6[key] or CFG.KEYS_M7[key]
+end
+-- M7: the flag a key sits behind (Config.Audio.M7.FLAGS); a check may force one with Audio._flags = { GIANT = true }
+Audio._flags = nil :: { [string]: boolean }?
+local function flagOn(name: string?): boolean
+	if not name then
+		return true
+	end
+	local ov = Audio._flags
+	if ov and ov[name] ~= nil then
+		return ov[name]
+	end
+	local F = (Config :: any).Features
+	if F and type(F.client) == "function" then
+		local ok, on = pcall(F.client, name)
+		return ok and on == true
+	end
+	return false
 end
 local dry = false -- _setup: nothing is really played; voices stay busy for their length on os.clock
 local clock: () -> number = os.clock
@@ -281,9 +299,19 @@ Audio.markDead = function(contentId: string)
 end
 
 -- The upload list's fall-backs (same family only). Returns the key to play and a PlaybackSpeed multiplier; nil = silence.
+local resolvedGain: number? = nil -- M7: the gain of the fall-back the last resolve() chose (nil = none); read right after the call
 local function resolve(key: string): (string?, number)
+	resolvedGain = nil
 	if isWired(key) then
 		return key, 1
+	end
+	local fb = CFG.M7.FALLBACK[key] -- M7 (PROVISIONAL): an uploaded sound at another speed until the key's own render is uploaded
+	if fb then
+		if isWired(fb.key) then
+			resolvedGain = fb.gain
+			return fb.key, fb.speed or 1
+		end
+		return nil, 1
 	end
 	if string.match(key, "^voice_z%d$") then
 		if isWired(CFG.FALLBACK_VOICE) then
@@ -437,7 +465,8 @@ function Audio.play(key: string, opts: any?): Sound?
 	opts = opts or {}
 	Audio.requested[key] = (Audio.requested[key] or 0) + 1
 	local rk, fallSpeed = resolve(key)
-	if not rk then
+	local fallGain = resolvedGain
+	if not rk or not flagOn(CFG.M7.FLAGS[key]) then
 		Audio.silent[key] = (Audio.silent[key] or 0) + 1
 		return nil
 	end
@@ -454,7 +483,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	-- distance cull: a sound whose rolloff ends before the listener never starts (it would only take a voice)
 	if space3D then
 		local lp = listenerPos()
-		local ro = cfg.rolloff or cfg.rolloffOther
+		local ro = opts.rolloff or (if CFG.KEYS_M7[key] then CFG.KEYS_M7[key].rolloff else nil) or cfg.rolloff or cfg.rolloffOther
 		if lp and ro and (pos :: Vector3 - lp).Magnitude > ro[2] then
 			return nil
 		end
@@ -529,7 +558,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	-- speed and level
 	local vSpeed, vDb = variation(rk, cfg)
 	local speed = math.clamp((opts.speed or 1) * fallSpeed * vSpeed, 0.2, 4)
-	local gain = (opts.gain or 1) * dbGain((opts.db or 0) + vDb)
+	local gain = (opts.gain or 1) * (fallGain or 1) * dbGain((opts.db or 0) + vDb)
 	local volume = row.volume * gain
 	local s = voice.sound
 	s.PlaybackSpeed = speed
@@ -537,7 +566,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	if space3D then
 		local part = emitterFor(voice)
 		part.CFrame = CFrame.new(pos :: Vector3)
-		local ro = cfg.rolloff or cfg.rolloffOther or { 8, 60 }
+		local ro = opts.rolloff or (if CFG.KEYS_M7[key] then CFG.KEYS_M7[key].rolloff else nil) or cfg.rolloff or cfg.rolloffOther or { 8, 60 }
 		s.RollOffMode = Enum.RollOffMode.Linear
 		s.RollOffMinDistance = ro[1]
 		s.RollOffMaxDistance = ro[2]
@@ -1415,8 +1444,22 @@ local function attackCue(model: Model, kind: string, moveName: string, phase: st
 	end
 end
 
+-- M7: the giant's own moves. `arrive` starts the climb (the landing thud is the Feel row giantArrive at 1.6 s), `leave` starts the yawn (the leap's
+-- whoosh is giantLeave at 1.9 s). Only for the giant's creature; 3D at the giant.
+local function giantMove(model: any, moveName: string): boolean
+	local gc = (Config :: any).Giant
+	if model:GetAttribute("CreatureId") ~= ((gc and gc.CREATURE) or "sp_giant") then
+		return false
+	end
+	Audio.play(if moveName == "arrive" then "giant_climb" else "giant_yawn", { pos = bossPoint(model) })
+	return true
+end
+
 function Audio.onMove(model: any, moveName: string, phase: string)
 	if not model then
+		return
+	end
+	if (moveName == "arrive" or moveName == "leave") and phase == "start" and giantMove(model, moveName) then
 		return
 	end
 	if moveName == "walk" then
@@ -1449,11 +1492,44 @@ function Audio.onMove(model: any, moveName: string, phase: string)
 	end
 end
 
+-- M7 (audio-m7w2): the giant's Feel rows (Controllers/Giant fires them with info.at, the point on the ground). Each plays 3D at that point (rolloff per key in
+-- Config.Audio.KEYS_M7) while GIANT is on; the rumble and the keep are 2D (own). giantStep carries weight 4: one sound per footfall, never two inside STEP_GAP_S.
+local function giantAt(info: any): Vector3?
+	if typeof(info) == "table" and typeof(info.at) == "Vector3" then
+		return info.at
+	end
+	return nil
+end
+handlers.feel.giantRumble = function(_info)
+	Audio.play("giant_rumble", { own = true })
+end
+handlers.feel.giantArrive = function(info)
+	Audio.play("giant_arrive", { pos = giantAt(info) })
+end
+handlers.feel.giantStep = function(info)
+	if gate("giantstep", CFG.M7.STEP_GAP_S) then
+		Audio.play("giant_step", { pos = giantAt(info) })
+	end
+end
+handlers.feel.giantSlam = function(info)
+	Audio.play("giant_slam", { pos = giantAt(info) })
+end
+handlers.feel.giantDown = function(info)
+	Audio.play("giant_down", { pos = giantAt(info) })
+end
+handlers.feel.giantKeep = function(_info)
+	Audio.play("giant_keep", { own = true })
+end
+handlers.feel.giantLeave = function(info)
+	Audio.play("giant_leave", { pos = giantAt(info) })
+end
+
 -- Net handlers (the s2c remotes this controller reads; also called by checks as handlers.net["Family.Name"](payload)).
 local ANNOUNCE = {
 	titanSoon = "titan_soon", titanHere = "titan_arrive", titanBeaten = "announce", titanMore = "announce", titanLeaving = "titan_leaving",
 	rushStart = "rush_start", rushEnd = "rush_end", titanBeatenGlobal = "announce",
 }
+local ANNOUNCE_M7 = { giantHere = "giant_here", meterFull = "meter_full", underdog = "underdog" }
 handlers.net["Events.Announce"] = function(p)
 	if typeof(p) ~= "table" then
 		return
@@ -1461,6 +1537,23 @@ handlers.net["Events.Announce"] = function(p)
 	local key = ANNOUNCE[p.key]
 	if key then
 		Audio.play(key, { own = true }) -- 2D, the whole server on purpose (as the banner)
+		return
+	end
+	-- M7: the Boss Hour start, the meter, UNDERDOG! (2D, the whole server, as the banner), and the two calendar starts (the uploaded callouts again)
+	local k7 = ANNOUNCE_M7[p.key]
+	if k7 then
+		Audio.play(k7, { own = true })
+		return
+	end
+	local reuse = CFG.M7.CALENDAR_REUSE[p.key]
+	if reuse and flagOn(CFG.M7.FLAGS[p.key]) then
+		Audio.play(reuse.key, { own = true, speed = reuse.speed })
+	end
+end
+-- Profile.Notice zoneReady (Systems/ZoneGoals, once per zone per player, never in the tutorial): "ZONE n READY!"
+handlers.net["Profile.Notice"] = function(p)
+	if typeof(p) == "table" and p.kind == "zoneReady" then
+		Audio.play("zone_ready", { own = true })
 	end
 end
 handlers.net["Fight.State"] = function(p)
@@ -1492,6 +1585,14 @@ handlers.net["Fight.State"] = function(p)
 		fightCid = nil
 		stopHeartbeat()
 		Audio.release("fight")
+		if typeof(p.giant) == "table" then
+			-- M7: the giant win, a tone step higher per star above the first; after boss_defeat's sting so the two do not stack
+			local stars = if typeof(p.giant.stars) == "number" then p.giant.stars else 0
+			local speed = CFG.M7.STAR_STEP ^ math.clamp(stars - 1, 0, 4)
+			task.delay(CFG.M7.WIN_DELAY_S, function()
+				Audio.play("giant_win", { own = true, speed = speed })
+			end)
+		end
 	end
 end
 handlers.net["Fight.Heart"] = function(p)
@@ -2028,10 +2129,14 @@ end
 -- Preload tier A only (the rest loads when first used). Builds those keys' pools now so the first play makes nothing.
 function Audio.preload()
 	local all: { Instance } = {}
-	for _, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5, CFG.TIER_A_M6 }) do
+	for li, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5, CFG.TIER_A_M6, CFG.TIER_A_M7 }) do
 		for _, key in ipairs(list) do
-			if key ~= "music" and key ~= "bed_hub" then
-				local pool = ensurePool(key)
+			if key ~= "music" and key ~= "bed_hub" and (li < 4 or flagOn("GIANT")) then
+				local pk: string? = key
+				if li == 4 then
+					pk = (resolve(key)) -- the key itself once uploaded, else its fall-back's pool (so the first play makes nothing)
+				end
+				local pool = if pk then ensurePool(pk) else nil
 				if pool then
 					for _, v in ipairs(pool.voices) do
 						table.insert(all, v.sound)
@@ -2131,6 +2236,7 @@ function Audio.init()
 		{ "Events", "Announce" }, { "Fight", "State" }, { "Fight", "Heart" }, { "Bag", "State" }, { "Profile", "Changed" }, { "Carry", "State" },
 		{ "Offline", "Result" }, { "Shop", "Grant" }, { "Shop", "SpinResult" }, { "Upgrades", "State" }, { "Base", "Crate" },
 		{ "Zones", "Entered" }, { "Rewards", "Result" }, { "Boosts", "State" }, -- M5
+		{ "Profile", "Notice" }, -- M7: zoneReady
 	}) do
 		netOn(r[1], r[2], handlers.net[r[1] .. "." .. r[2]])
 	end
@@ -2227,6 +2333,8 @@ function Audio._setup(o: any?)
 	-- a check wires fake ids for the M5 keys with sounds5; a check that replaces the M4 table only (AudioM4) gets NO M5 keys, so it stays as it was
 	M5 = o.sounds5 or (if o.sounds then {} else Sounds.m5 or {})
 	M6 = o.sounds6 or (if o.sounds then {} else Sounds.m6 or {})
+	M7 = o.sounds7 or (if o.sounds then {} else Sounds.m7 or {})
+	Audio._flags = o.flags
 	buildGroups()
 	return Audio
 end
@@ -2259,6 +2367,11 @@ end
 
 function Audio.isWired(key: string): boolean
 	return isWired(key)
+end
+-- M7 (checks): the key that would really play for `key` (itself, or its fall-back), the speed and gain; nil = silence
+function Audio.resolveKey(key: string): (string?, number, number?)
+	local rk, sp = resolve(key)
+	return rk, sp, resolvedGain
 end
 
 function Audio.destroy()

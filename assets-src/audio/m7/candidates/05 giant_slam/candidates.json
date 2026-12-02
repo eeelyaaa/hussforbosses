@@ -1,0 +1,28 @@
+{
+ "event": "giantSlam: the two-fist slam lands in a fight (3D at the fists)",
+ "feel": "group Gameplay",
+ "question": "Which one is two fists hitting the ground? (The player's own hit is the weight-4 impact on top.)",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot impact/slam [DEFAULT]",
+   "length": "0.42 s",
+   "notes": "1 take(s); peak -1.1 dBFS at 0.198 s; LUFS -14.0; lead 4 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot pro_impact/deep, cut to 1.0 s",
+   "length": "1.00 s",
+   "notes": "1 take(s); peak -2.4 dBFS at 0.083 s; LUFS -14.0; lead 5 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot hit/crit",
+   "length": "0.58 s",
+   "notes": "1 take(s); peak -1.3 dBFS at 0.005 s; LUFS -14.0; lead 0 ms; tail clean"
+  }
+ ]
+}

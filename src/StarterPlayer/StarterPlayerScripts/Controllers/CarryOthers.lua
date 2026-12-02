@@ -14,6 +14,9 @@
 -- (as Carry.followHead does for the local one) and one text write per drawn drop plate; nothing when nobody else carries.
 -- API: CarryOthers.start(ctx) (AUTO_START), CarryOthers.snapshot() -> { [userId] = { st, carried, dropped, uid, headDist } } (checks),
 -- CarryOthers.drawFor(player) (checks: re-read now).
+-- M7 CARRY_STACK (scripter E, W2; m7-contract.md section 5): CarryCount and CarryStack ("<creatureId>:<level>:<variant>;..." bottom to
+-- top, 2 or more) draw the same pile the carrier sees (Carry.build: heights 6 / 5 / 4, STACK_GAP, one label "LEVEL n x2" over the top,
+-- the lower bosses ranked outline candidates); a dropped pile lies side by side with ONE plate. No CarryStack = the single carry above.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +28,8 @@ local BossVisuals = require(script.Parent.BossVisuals)
 local CarryCtl = require(script.Parent.Carry)
 
 local CFG = Config.Carry
+local CS = Config.CarryStack -- M7 CARRY_STACK
+local PUB = { "CarryState", "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds", "CarryCount", "CarryStack" }
 local CarryOthers = { AUTO_START = true }
 
 local moves = nil
@@ -88,6 +93,14 @@ local function headTarget(head: BasePart, r: BasePart): CFrame
 end
 
 local function clearModel(rec)
+	for _, r in ipairs(rec.pile or {}) do -- M7 CARRY_STACK: the bosses under the top
+		BossVisuals.outline(r.model, false)
+		if moves and r.model.Parent then
+			call(moves, "stop", r.model)
+		end
+		r.model:Destroy()
+	end
+	rec.pile = nil
 	if rec.model then
 		BossVisuals.outline(rec.model, false)
 		if moves and rec.model.Parent then
@@ -97,9 +110,7 @@ local function clearModel(rec)
 		rec.model, rec.label, rec.raw, rec.written = nil, nil, nil, nil
 	end
 	if rec.drop then
-		BossVisuals.outline(rec.drop.model, false)
-		rec.drop.model:Destroy()
-		rec.drop.anchor:Destroy()
+		CarryCtl.build.destroyDropped(rec.drop) -- (M7: with the rest of a dropped pile)
 		rec.drop = nil
 	end
 end
@@ -113,13 +124,36 @@ local function clear(player: Player)
 	pending[player] = nil
 end
 
+-- M7 CARRY_STACK: "<creatureId>:<level>:<variant>;..." -> { { creatureId, level, variant? } } (2..MAX entries), or nil.
+local function parseStack(v): { any }?
+	if typeof(v) ~= "string" or #v > 400 then
+		return nil
+	end
+	local list = {}
+	for _, part in ipairs(string.split(v, ";")) do
+		local f = string.split(part, ":")
+		if typeof(f[1]) == "string" and f[1] ~= "" then
+			table.insert(list, { creatureId = f[1], level = tonumber(f[2]) or 1, variant = if f[3] == "titan" then "titan" else nil })
+		end
+	end
+	local max = if CS and typeof(CS.MAX) == "number" then CS.MAX else 3
+	if #list < 2 or #list > max then
+		return nil
+	end
+	return list
+end
+
 local function read(player: Player)
 	local st = player:GetAttribute("CarryState")
 	local id = player:GetAttribute("CarryCreature")
 	if (st ~= "carrying" and st ~= "dropped") or typeof(id) ~= "string" then
 		return nil
 	end
+	local raw = player:GetAttribute("CarryStack")
+	local stack = parseStack(raw)
 	return {
+		stack = stack, -- M7 CARRY_STACK (bottom to top) or nil
+		key = if stack then raw .. "|" .. tostring(player:GetAttribute("CarryUid")) else nil,
 		st = st,
 		creatureId = id,
 		uid = player:GetAttribute("CarryUid"),
@@ -136,22 +170,61 @@ local function buildCarried(player: Player, w, rec): boolean
 	if not c then
 		return false
 	end
-	local model = BossVisuals.make(w.creatureId, CFG.MAX_HEIGHT)
+	-- M7 CARRY_STACK: the bosses under the top first (bottom up), then the top over them
+	local n = if w.stack then #w.stack else 1
+	local h = CarryCtl.build.heightFor(n)
+	local pileRecs = {}
+	if w.stack then
+		local base = headTarget(head, r)
+		for i = 1, #w.stack - 1 do
+			local e = w.stack[i]
+			local m = BossVisuals.make(e.creatureId, h)
+			if not m then
+				for _, pr in ipairs(pileRecs) do
+					pr.model:Destroy()
+				end
+				return false
+			end
+			m:PivotTo(CarryCtl.build.raised(base, pileRecs))
+			m:SetAttribute("CarriedBy", idOf(player))
+			m:SetAttribute("OtherStackLevel", i)
+			CarryCtl.build.titan(m, e.variant)
+			BossVisuals.outline(m, true)
+			local pr = { model = m, rp = m:GetPivot(), raw = nil, written = nil }
+			table.insert(pileRecs, pr)
+			local lag = (i - 1) * (if CS and typeof(CS.ROCK_LAG) == "number" then CS.ROCK_LAG else 0)
+			BossVisuals.whenWarm(m, function()
+				if not m.Parent then
+					return
+				end
+				call(moves, "loop", m, "carryRock", { phase = lag })
+				if typeof(w.speed) == "number" then
+					call(moves, "setSpeed", m, w.speed / CFG.CARRY)
+				end
+			end)
+		end
+	end
+	local model = BossVisuals.make(w.creatureId, h)
 	if not model then
+		for _, pr in ipairs(pileRecs) do
+			pr.model:Destroy()
+		end
 		return false
 	end
-	model:PivotTo(headTarget(head, r))
+	rec.pile = if #pileRecs > 0 then pileRecs else nil
+	model:PivotTo(CarryCtl.build.raised(headTarget(head, r), pileRecs))
 	model:SetAttribute("CarriedBy", idOf(player)) -- (not CarryUid: checks find the LOCAL carried boss by that)
 	model:SetAttribute("OtherCarryUid", w.uid)
 	CarryCtl.build.titan(model, w.variant)
 	BossVisuals.outline(model, true) -- a ranked candidate (see the header)
 	rec.model, rec.rp, rec.raw, rec.written, rec.char = model, model:GetPivot(), nil, nil, c
-	rec.label = CarryCtl.build.levelLabel(model, w.level or 1)
+	rec.label = CarryCtl.build.levelLabel(model, w.level or 1, n)
+	local topLag = (n - 1) * (if CS and typeof(CS.ROCK_LAG) == "number" then CS.ROCK_LAG else 0)
 	BossVisuals.whenWarm(model, function()
 		if rec.model ~= model or not model.Parent then
 			return
 		end
-		call(moves, "loop", model, "carryRock", { phase = 0 })
+		call(moves, "loop", model, "carryRock", { phase = topLag })
 		if typeof(w.speed) == "number" then
 			call(moves, "setSpeed", model, w.speed / CFG.CARRY)
 		end
@@ -165,7 +238,7 @@ local function buildDropped(player: Player, w, rec): boolean
 		return false
 	end
 	local look = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
-	local d = CarryCtl.build.dropped({ creatureId = w.creatureId, variant = w.variant, dropPos = w.dropPos, uid = w.uid }, look)
+	local d = CarryCtl.build.dropped({ creatureId = w.creatureId, variant = w.variant, dropPos = w.dropPos, uid = w.uid, stack = w.stack }, look)
 	if not d then
 		return false
 	end
@@ -187,11 +260,11 @@ function CarryOthers.drawFor(player: Player)
 		return
 	end
 	local rec = recs[player]
-	if rec and rec.st == w.st and rec.uid == w.uid and (rec.model or rec.drop) and rec.char == charOf(player) then
+	if rec and rec.st == w.st and rec.uid == w.uid and rec.key == w.key and (rec.model or rec.drop) and rec.char == charOf(player) then
 		-- the same carry re-published (Fast Carry bought, a level change): update, do not rebuild
 		rec.w = w
 		if rec.label then
-			rec.label.Text = CarryCtl.build.levelText(w.level or 1)
+			rec.label.Text = CarryCtl.build.levelText(w.level or 1, if w.stack then #w.stack else nil)
 		end
 		if rec.model and typeof(w.speed) == "number" then
 			call(moves, "setSpeed", rec.model, w.speed / CFG.CARRY)
@@ -204,18 +277,40 @@ function CarryOthers.drawFor(player: Player)
 		rec = {}
 		recs[player] = rec
 	end
-	rec.st, rec.uid, rec.w = w.st, w.uid, w
+	rec.st, rec.uid, rec.w, rec.key = w.st, w.uid, w, w.key
 	local ok = if w.st == "carrying" then buildCarried(player, w, rec) else buildDropped(player, w, rec)
 	pending[player] = if ok then nil else true
 end
 
+-- Re-bases one model's raw pose onto target.
+local function rebase(pr, target: CFrame)
+	local body = pr.model.PrimaryPart
+	if not body then
+		return
+	end
+	if pr.written == nil or body.CFrame ~= pr.written then
+		pr.raw = body.CFrame
+	end
+	body.CFrame = target * pr.rp:Inverse() * pr.raw
+	pr.written = body.CFrame
+end
+
 -- Re-bases the carried boss's raw pose (BossMoves writes it each Heartbeat) onto the carrier's head, as Carry.followHead.
+-- M7 CARRY_STACK: the pile first (bottom up), then the top over it.
 local function follow(rec, head: BasePart, r: BasePart)
 	local body = rec.model.PrimaryPart
 	if not body then
 		return
 	end
-	local target = headTarget(head, r)
+	local base = headTarget(head, r)
+	local below = {}
+	for _, pr in ipairs(rec.pile or {}) do
+		if pr.model.Parent then
+			rebase(pr, CarryCtl.build.raised(base, below))
+		end
+		table.insert(below, pr)
+	end
+	local target = CarryCtl.build.raised(base, below)
 	if rec.written == nil or body.CFrame ~= rec.written then
 		rec.raw = body.CFrame
 	end
@@ -266,7 +361,7 @@ local function watch(player: Player)
 		return
 	end
 	local list = {}
-	for _, k in ipairs({ "CarryState", "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds" }) do
+	for _, k in ipairs(PUB) do
 		table.insert(list, player:GetAttributeChangedSignal(k):Connect(function()
 			dirty[player] = true
 		end))
@@ -303,7 +398,7 @@ function CarryOthers._addStandIn(rig: Model)
 		return
 	end
 	local list = {}
-	for _, k in ipairs({ "CarryState", "CarryCreature", "CarryUid", "CarryLevel", "CarryVariant", "CarrySpeed", "CarryDropPos", "CarryGraceEnds" }) do
+	for _, k in ipairs(PUB) do
 		table.insert(list, rig:GetAttributeChangedSignal(k):Connect(function()
 			dirty[rig] = true
 		end))
@@ -331,6 +426,8 @@ function CarryOthers.snapshot()
 			headDist = rec.err and math.floor(rec.err * 100 + 0.5) / 100 or nil,
 			model = rec.model or (rec.drop and rec.drop.model) or nil,
 			at = rec.at,
+			drawn = (if rec.model then 1 else 0) + #(rec.pile or {}), -- M7 CARRY_STACK
+			droppedN = if rec.drop then 1 + #(rec.drop.extra or {}) else 0,
 		}
 	end
 	for p in pairs(pending) do

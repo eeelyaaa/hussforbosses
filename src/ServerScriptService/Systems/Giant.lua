@@ -325,7 +325,7 @@ function Giant.resolveWin(player: Player, f: any): any?
 	local capS = Income.capSeconds(player)
 	local raced, kind, n, stars = false, "boost", 0, 0
 	local ok = Session.mutate(player, function(x: any)
-		if Giant._failNextWrite then
+		if Giant._failNextWrite and RunService:IsStudio() then -- M7 security L1: a check seam, inert outside Studio
 			Giant._failNextWrite = false
 			error("Giant: a failed write (check)")
 		end
@@ -365,10 +365,14 @@ function Giant.resolveWin(player: Player, f: any): any?
 		logEvent({ kind = "winRefused", why = if raced then "sameHour" else "write", userId = player.UserId, hour = hour })
 		return nil
 	end
+	local boostGiven = false
 	if kind == "boost" then
 		local L = G.LATER_BOOST
-		if not Boosts.addTimed(player, L.key, L.seconds) then
+		boostGiven = Boosts.addTimed(player, L.key, L.seconds) and true or false
+		if not boostGiven then
+			-- M7 security M1 (W2 merge): the hour is used, but the reveal never shows a boost that was not given
 			warn(("[HFB] Giant: win %d boost %s not added for %d"):format(n, tostring(L.key), player.UserId))
+			logEvent({ kind = "winRefused", why = "boost", userId = player.UserId, hour = hour })
 		end
 	end
 	Giant.stats.wins += 1
@@ -387,7 +391,7 @@ function Giant.resolveWin(player: Player, f: any): any?
 		rebirthBucket = Analytics.bucket(if typeof(view.rebirths) == "number" then view.rebirths else 0),
 		dayOfEvent = if day >= 1 and day <= evDays then tostring(day) else "forced",
 	})
-	local reveal = { win = n, first = kind == "first", stars = stars, boost = kind == "boost", back = kind == "back" }
+	local reveal = { win = n, first = kind == "first", stars = stars, boost = kind == "boost" and boostGiven, back = kind == "back" }
 	f.giantReveal = reveal
 	return reveal
 end

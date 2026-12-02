@@ -294,7 +294,8 @@ else
 				q.crate[1].creatureId = "Chomp Frog"
 			end) == false, "a name instead of an id refused")
 			check(Session.setZonesBeatenForTest ~= nil and Session.setZonesBeatenForTest(P, { 3, 1 }) and Schema.equal(p.zonesBeaten, { 1, 3 }), "setZonesBeatenForTest (Studio) replaces the list", j(p.zonesBeaten))
-			check(Session.setZonesBeatenForTest(P, { 7 }) == false and Schema.equal(p.zonesBeaten, { 1, 3 }), "setZonesBeatenForTest refuses a bad zone")
+			-- M7 ACCEPT-7 (scripter D): the save accepts zones 1..LIMITS.zones (7), so the bad zone is the one past it
+			check(Session.setZonesBeatenForTest(P, { Config.Data.LIMITS.zones + 1 }) == false and Schema.equal(p.zonesBeaten, { 1, 3 }), "setZonesBeatenForTest refuses a bad zone (LIMITS.zones + 1)")
 			Session.setZonesBeatenForTest(P, { 1, 2 })
 			check(Session.addCash(P, -5) == false and Session.spendCash(P, p.cash + 1) == false, "negative add / overspend refused")
 			-- boughtCash = min(boughtCash, cash): cash 800, bought 300; set cash 100 -> bought 100; spend 40 -> 60/60.

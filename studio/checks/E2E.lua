@@ -245,8 +245,16 @@ local function runM4a()
 	local t = L.waitFor(function() return Events.titan() end, 4)
 	ctx.expect = nil
 	L.check(ctx, "E11 a Titan is up in zone 1 (EventStart)", t ~= nil and t.zone == 1, t and t.creatureId)
-	local seen = L.waitFor(function() local e = lastEbp(); return evpHas("titanSoon") and evpHas("titanHere") and e and e.bv == true and e end, 9)
-	L.check(ctx, "E11 the client got titanSoon and titanHere, and its banner shows the Titan with a timer", seen ~= nil, seen and (seen.bt .. " " .. tostring(seen.tm)) or "no banner")
+	-- W2 merge: with CALENDAR on (Studio default) the event chip owns the slot (Ui/EventBanner chipOwns) and shows the running Titan with its
+	-- timer; the small banner is the CALENDAR-off path. Either one passes; the line says which.
+	local function shows(e)
+		if not e then return false end
+		if e.bv == true then return true end
+		return e.co == true and e.cv == true and e.ck == "titan" and e.cr == true
+	end
+	local seen = L.waitFor(function() local e = lastEbp(); return evpHas("titanSoon") and evpHas("titanHere") and shows(e) and e end, 9)
+	L.check(ctx, "E11 the client got titanSoon and titanHere, and its banner (CALENDAR off) or event chip (CALENDAR on) shows the Titan with a timer", seen ~= nil,
+		seen and (if seen.bv then ("banner " .. seen.bt .. " " .. tostring(seen.tm)) else ("chip " .. tostring(seen.ck) .. " running")) or ("no banner; last " .. tostring(lastEbp() and lastEbp().st)))
 	if not t then return end
 	local rid = t.roamerId
 	-- E12 fight and win by the client's presses and releases (Power high: the brief's numbers are not the point here)

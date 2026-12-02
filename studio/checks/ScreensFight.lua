@@ -271,7 +271,11 @@ local ok, err = pcall(function()
 		-- the ring at its widest against the plate
 		local ringR = rect(root, hb.ring)
 		check(not overlap(ringR, plateR), tag .. ": F3 the ring at 1.6x is clear of the fight plate", fmt(ringR) .. " vs " .. fmt(plateR))
-		-- the small event banner sits under the plate in a fight: it must not reach the bar or the tag
+		-- the small event banner sits under the plate in a fight: it must not reach the bar or the tag. W2 merge: the small banner is the
+		-- CALENDAR-off path (with CALENDAR on, Ui/EventChip owns the slot: EventBanner chipOwns); force it off for this row, restored below.
+		local okEC, EventChipM = pcall(require, Ui.EventChip)
+		local calWas = okEC and EventChipM._calendarOn
+		if okEC then EventChipM._calendarOn = false end
 		EventBanner.build({ manual = true })
 		EventBanner._reduced = false
 		EventBanner._now = function() return T end
@@ -291,6 +295,7 @@ local ok, err = pcall(function()
 		end
 		EventBanner.destroy()
 		EventBanner._now = nil
+		if okEC then EventChipM._calendarOn = calWas end
 		print(("ScreensFight: INFO %s scale %.3f plate %s bar %s track %s tag %s ring1.6 %s huss %s run %s bar px %.1f"):format(tag, scale, fmt(plateR), fmt(barR), fmt(trackR), fmt(tagR), fmt(ringR), fmt(hussR), fmt(runR), barWpx))
 		task.wait(0.2) -- M5 G1: the LET GO! tag slams in from 0.5 over 0.14 s (tweens run in edit mode): audit it at rest
 		auditTree(tag .. " windup", Hud.huss.instance(), touch)
@@ -487,6 +492,7 @@ local ok, err = pcall(function()
 			st = FightOverlay.clockState()
 			check(st.state == "time" and st.text == N.ui.fightClock.timeUp, tag .. ": F11 at 0 the clock reads TIME!", st.state .. " " .. tostring(st.text))
 			FightOverlay.timeUp()
+			task.wait(0.4) -- M7 W2: the stamp slams in (Kit.slam): measure it at rest, not mid-pop
 			check(FightOverlay.timeUpShowing() and not FightOverlay.clockShowing(), tag .. ": F11 the TIME! stamp shows and the clock plate steps aside")
 			Hud.fight.hide()
 			check(FightOverlay.timeUpShowing() and not FightOverlay.clockShowing(), tag .. ": F11 the stamp outlives the plate (a time loss hides the overlay at once)")
@@ -549,5 +555,6 @@ pcall(function() HussBar.setClock(nil) end)
 pcall(function() EventBanner.destroy() end)
 EventBanner._now = nil
 clean()
+workspace:SetAttribute("ScreensFightRun", nil) -- M7 W2: a finished check run leaves no Workspace attribute behind (the on-screen mode keeps its own)
 print(("ScreensFight: %d passed, %d failed"):format(passed, failed))
 print(failed == 0 and "ScreensFight: PASS" or "ScreensFight: FAIL")

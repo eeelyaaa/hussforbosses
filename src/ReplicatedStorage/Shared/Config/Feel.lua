@@ -193,6 +193,27 @@ Feel.EVENTS = {
 	giantDown = { trauma = 0.45, dust = 16, cubes = 24, haptic = { strength = 0.9, dur = 0.3, kind = "GameplayExplosion" }, falloff = 120 }, -- the topple hits the ground
 	giantKeep = { confetti = 30, haptic = { strength = 0.6, dur = 0.12, kind = "UINotification" } }, -- first win: the crate leaves for the plot
 	giantLeave = { trauma = 0.25, dust = 10, falloff = 120 }, -- the leap away at the hour's end
+	-- M7 W2 (animator-vfx, m7-w2-feel.md; Controllers/Feel plays them, each behind its feature's flag). The names are the sound moments Audio can hang on
+	-- (it hears `alias` when a row has one). Shake stays special (the scale note at the top): none of these is a hit, so the camera gets a punch, not a
+	-- shake, except UNDERDOG (a small one) and the pile's hop.
+	-- HUSS_METER: the bar nears full (Count / Target crosses NEAR_FRAC): a tick, a warm edge. Skipped in a fight.
+	meterNear = { edge = { color = "warn", alpha = 0.16, dur = 0.35 }, haptic = { strength = 0.2, dur = 0.04, kind = "UINotification" } },
+	-- the bar fills (FilledAt moves): the player-side burst (the callout and the hub tube's flash are the gui's and the builder's)
+	meterFull = { punch = { pos = -0.2, up = 0.08, pitch = 0, roll = 0, dur = 0.4 }, edge = { color = "perfect", alpha = 0.3, dur = 0.5 }, confetti = 40, haptic = { strength = 0.6, dur = 0.1, kind = "UINotification" } },
+	-- the same, in a fight: a buzz only (the fight camera and the boss are the picture)
+	meterFullQuiet = { alias = "meterFull", haptic = { strength = 0.5, dur = 0.1, kind = "UINotification" } },
+	-- the 2x Power starts (METER.BOOST_DELAY_S after the fill): a ring of cubes bursts from the feet, a coloured edge, a buzz
+	meterBoost = { edge = { color = "coin", alpha = 0.22, dur = 0.4 }, cubes = 14, dust = 6, punch = { pos = 0, up = 0.1, pitch = 0, roll = 0, dur = 0.25 }, haptic = { strength = 0.4, dur = 0.06, kind = "GameplayCollision" } },
+	-- UNDERDOG (the winner's Fight.State carries `underdog`; played UNDERDOG.DELAY_S after bossDefeated so the card has landed): a pull-in, a small shake,
+	-- a gold edge, confetti, a strong buzz
+	underdog = { trauma = 0.18, punch = { pos = -0.3, up = 0.1, pitch = 0, roll = 0, dur = 0.4 }, edge = { color = "perfect", alpha = 0.4, dur = 0.5 }, confetti = 40, haptic = { strength = 0.8, dur = 0.2, kind = "GameplayExplosion" } },
+	-- ZONE_GOALS: the avatar's READY burst (ZoneGoal.onReady): confetti above, cubes at the feet, a green edge, a pop
+	zoneReady = { edge = { color = "coin", alpha = 0.26, dur = 0.45 }, punch = { pos = -0.2, up = 0.1, pitch = 0, roll = 0, dur = 0.4 }, confetti = 28, cubes = 12, haptic = { strength = 0.5, dur = 0.08, kind = "UINotification" } },
+	-- CARRY_STACK: a boss lands on the pile (M7-CS-4: thud + wobble). The wobble is Controllers/Feel's (a stock move up the pile); the thud is here.
+	stackHop = { trauma = 0.1, punch = { pos = 0, up = -0.14, pitch = 0, roll = 0, dur = 0.14 }, dust = 6, cubes = 4, haptic = { strength = 0.45, dur = 0.07, kind = "GameplayCollision" } },
+	stackHopTall = { alias = "stackHop", trauma = 0.16, punch = { pos = 0, up = -0.2, pitch = 0, roll = 0, dur = 0.16 }, dust = 8, cubes = 6, haptic = { strength = 0.6, dur = 0.09, kind = "GameplayCollision" } },
+	-- the pile is knocked off by a hazard (on top of hazardHit's shake): one thud per boss as each lands, staggered by STACK.TOPPLE_STAGGER_S
+	stackTopple = { dust = 8, cubes = 8, haptic = { strength = 0.4, dur = 0.06, kind = "GameplayCollision" } },
 }
 
 -- M7 W1 (animator-vfx; m7-spec 1.6 / 1.7, requirements/m7-giant-look.md): the giant's numbers for Controllers/Giant and the Feel layer. Structure only (studs,
@@ -217,6 +238,18 @@ Feel.GIANT = {
 	-- first win: a copy shrinks into a crate that arcs to the winner's plot crate (or straight up and away when it has no plot)
 	KEEP = { delay = 1.3, shrinkS = 0.55, flyS = 1.1, arcH = 0.8, crate = 3, startScale = 1, endScale = 0.12 },
 	LEAVE_FADE = { from = 1.9, s = 0.6 }, -- seconds into `leave`, fade length
+}
+
+-- M7 W2 (animator-vfx): the numbers for the meter, UNDERDOG, zone READY and carry stack rows (Controllers/Feel reads them; structure only).
+Feel.M7 = {
+	METER = { POLL_S = 0.5, NEAR_FRAC = 0.9, BOOST_DELAY_S = 0.55 }, -- NEAR_FRAC: Config.Meter.NEAR_FRAC wins when it exists
+	UNDERDOG = { DELAY_S = 0.5 },
+	STACK = {
+		POLL_S = 0.05, LAND_MIN_S = 0.35, LAND_MAX_S = 1.2, -- the thud lands when the hop ends (Carry.snapshot().hop), never before MIN, never after MAX (the hop is 0.8 s)
+		WOBBLE_MOVE = "hitBig", WOBBLE_STAGGER_S = 0.07, -- a stock move on each boss of the pile, bottom to top: a wave up the pile
+		FIND_STUDS = 16, -- the own pile's models are those of workspace.HFB_ClientFx this close to the avatar
+		TOPPLE_STAGGER_S = 0.12,
+	},
 }
 
 -- Refusals the Feel layer answers with a shake of the button last pressed (the Upgrades screen shakes its own rows).

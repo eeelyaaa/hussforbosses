@@ -212,7 +212,21 @@ Also written by the screen: `Players.LocalPlayer` attribute `HFB_LoadingDone = t
 | MeterTarget | `HFB_MeterTarget` | config | number | Replaces the meter's target for fills that start while it is set (declared by scripter A from the contract row; scripter B's) | M7 W1 | `Systems/Meter` |
 | GiantShow | `HFB_GiantShow` | client | string | `arrive` / `slam` / `down` / `keep` / `getUp` / `leave` / `rumble` / `stars` / `walk` / `idle` / `standIn` / `standInOff`: Controllers/Giant plays that moment on the drawn giant, else on a stand-in rig 40 studs ahead of the camera (needs GIANT); cleared after use (the animator's line, added by scripter A) | M7 W1 | `Controllers/Giant` |
 
-## M7 (R0-2 contract, `requirements/m7-contract.md` section 8): reserved names, NOT in the code yet
+## M7 W2 (scripter D, the W2 owner of `Shared/TestHooks.lua`, 2026-12-02; rows from `requirements/m7-contract.md` section 8)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| ZoneReadyReset | `HFB_ZoneReadyReset` | state | boolean | `true`: clears the test player's `ZoneReady<n>` flags | M7 W2 | `Systems/ZoneGoals` (scripter C) |
+| UnderdogGap | `HFB_UnderdogGap` | config | number | Seconds; replaces both UNDERDOG banner gaps (per player and per server); 0 for checks | M7 W2 | `Systems/Underdog` (scripter C) |
+| OfferForce | `HFB_OfferForce` | config | string | `fightLost` / `offlineCapped`: that pet tile ignores the time caps (never the owned, price or first-session rules); `none` | M7 W2 | `Systems/Offers` (scripter C) |
+| OfferReset | `HFB_OfferReset` | state | boolean | `true`: clears the test player's `offers` and this session's tile counters | M7 W2 | `Systems/Offers` (scripter C) |
+| Day7Week | `HFB_Day7Week` | config | number | 0..999999: `daily.weeks` as the day-7 rotation reads it (this week's special = active[(weeks mod #active) + 1], next week's); a change drops the quote and re-sends `Rewards.State`. Flag DAY7_ROTATION | M7 W2 | `Systems/Rewards.day7Weeks` (scripter D) |
+| CarryLimit | `HFB_CarryLimit` | config | number | 1..3: replaces the carry-stack limit for every player. Flag CARRY_STACK | M7 W2 | `Systems/Carry` (scripter E) |
+
+
+Seam in `Systems/Giant` (no workspace attribute; W2 merge, security L1): `Giant._failNextWrite = true` makes the next win's mutate error (nothing granted, the hour not used); it acts only under `RunService:IsStudio()`.
+
+Check harness switch (not a hook; W2 merge): the server global `_G.HFB_CheckQuiet = true`, set by a play script before a batch, makes `studio/checks/CheckLib.lua` print FAIL lines only.
+
+## M7 part two: reserved names, NOT in the code yet
 Each owner adds its hook to `TestHooks.HOOKS` and to a table above in the same change, then deletes it here.
-`ZoneReadyReset`, `UnderdogGap`, `OfferForce`, `OfferReset` (scripter C, W2); `Day7Week` (scripter D, W2); `CarryLimit`
-(scripter E, W2); `StompForce`, `PandaEvery` (P2-W2). Flags: `Flag_<NAME>` (exists) for the four new flags too.
+`StompForce`, `PandaEvery` (P2-W2). Flags: `Flag_<NAME>` (exists) for the four new flags too.

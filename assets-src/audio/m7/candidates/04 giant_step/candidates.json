@@ -1,0 +1,28 @@
+{
+ "event": "giantStep: each footfall within 80 studs (weight 4; 3D at the feet; 4 takes, never the same twice)",
+ "feel": "group Gameplay",
+ "question": "Which one is a giant's footstep (it repeats every second or two while it walks: does it get tiring)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot boom/short [DEFAULT]",
+   "length": "0.27 s",
+   "notes": "4 take(s); peak -1.0 dBFS at 0.130 s; LUFS -70.0; lead 1 ms; tail clean"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot hit/drop",
+   "length": "0.21 s",
+   "notes": "4 take(s); peak -1.0 dBFS at 0.060 s; LUFS -70.0; lead 0 ms; tail clean"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot land/heavy, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "4 take(s); peak -1.0 dBFS at 0.015 s; LUFS -14.6; lead 0 ms; tail clean"
+  }
+ ]
+}

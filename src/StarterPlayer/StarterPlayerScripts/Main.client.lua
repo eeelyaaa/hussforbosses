@@ -191,7 +191,7 @@ BurstClock.onBeat(function(ev)
 		local P = Config.Punch
 		local amount = Config.Bag.STRENGTH_VALUE(strengthLevel) * (P.HUSS_VALUE[ev.grade] or 0) * (if ev.big then P.BIG_MULT else 1)
 		amount *= BoostRead.get("power") * Config.Rebirth.POWER_MULT(rebirthsNow)
-		views.Counters.popPower(amount, ev.big)
+		views.Counters.popPower(amount, ev.big, nil, { pet = "pet_power", key = "mole" }) -- M7 PET_PROMPTS: Muscle Mole chip (owners, flag on)
 	end
 end)
 

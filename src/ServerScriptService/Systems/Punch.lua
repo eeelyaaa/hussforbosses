@@ -382,7 +382,8 @@ local function stateWhy(player: Player): string?
 		return "state"
 	end
 	local p = Session.get(player)
-	if not p or p.carry ~= nil then
+	-- M7 CARRY_STACK (W2 merge): a carrier who is in a fight may punch (flag off: no fight starts while carrying)
+	if not p or (p.carry ~= nil and not (p.carry.state == "carrying" and Fight.get(player) ~= nil)) then
 		return "state"
 	end
 	if Fight.knockedDown(player) then
