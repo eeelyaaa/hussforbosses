@@ -66,6 +66,7 @@ Audio.silent = {} :: { [string]: number } -- asked for, not wired (id 0): nothin
 Audio.targets = {} :: { [string]: number } -- group volume targets (checks read these, not the tween)
 Audio.log = {} :: { { key: string, take: number, speed: number, volume: number, space: string, at: number, from: number? } } -- ring of 120
 Audio.dead = {} :: { [string]: boolean } -- content ids a preload reported failed
+Audio.thudPicks = {} :: { [number]: number } -- BUG-PERM-1: M1 thud plays per take index (checks read it)
 Audio.loaded = false
 
 type Handle = { sound: Sound, gen: number, base: number }
@@ -143,6 +144,7 @@ local function makeSound(name: string, id: any, volume: number, g: SoundGroup): 
 end
 
 -- ================================================================================================ M1 pools
+local markDead: (string) -> ()
 local function preloadList(all: { Instance })
 	if #all == 0 then
 		return
@@ -152,11 +154,11 @@ local function preloadList(all: { Instance })
 			for _, s in ipairs(all) do
 				if s:IsA("Sound") and s.SoundId == contentId then
 					Audio.loadReport[s.Name] = { status = status.Name, length = s.TimeLength }
-					if status ~= Enum.AssetFetchStatus.Success then
-						Audio.dead[contentId] = true
+					if status ~= Enum.AssetFetchStatus.Success and status ~= Enum.AssetFetchStatus.Loading then
 						if RunService:IsStudio() then
 							warn(("[HFB] Audio: %s (%s) did not load: %s"):format(s.Name, contentId, status.Name))
 						end
+						markDead(contentId) -- BUG-PERM-1: out of every rotation for the session
 					end
 				end
 			end
@@ -250,6 +252,32 @@ end
 
 local function isWired(key: string): boolean
 	return #wiredTakes(key) > 0
+end
+
+-- BUG-PERM-1: a content id that failed to load ("Requester does not have permission", a timeout, a removed asset) is dropped for the
+-- session: the M1 thud skips it (thud()), every M4..M6 key's take list is recomputed without it (a key with no live take falls back or is
+-- silent, as an id 0), and a pool's voices of that id are never picked again. Learnt from PreloadAsync's status (preloadList, and the
+-- preload every new pool starts); a check may call Audio.markDead with any content id.
+markDead = function(contentId: string)
+	if type(contentId) ~= "string" or Audio.dead[contentId] then
+		return
+	end
+	Audio.dead[contentId] = true
+	table.clear(rows)
+	for _, pool in pairs(pools) do
+		for _, v in ipairs(pool.voices) do
+			if v.sound.SoundId == contentId then
+				v.dead = true
+				v.busyUntil = 0
+			end
+		end
+	end
+	if RunService:IsStudio() then
+		warn(("[HFB] Audio: %s did not load; dropped from its rotation for this session"):format(contentId))
+	end
+end
+Audio.markDead = function(contentId: string)
+	markDead(contentId)
 end
 
 -- The upload list's fall-backs (same family only). Returns the key to play and a PlaybackSpeed multiplier; nil = silence.
@@ -348,6 +376,20 @@ local function ensurePool(key: string): any
 		end
 	end
 	pools[key] = pool
+	-- BUG-PERM-1: learn a take that cannot load before (or while) it is first asked for; tier A's preload covers its own keys again (harmless)
+	if not isDry() then
+		local list: { Instance } = {}
+		for _, v in ipairs(pool.voices) do
+			table.insert(list, v.sound)
+		end
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, list, function(contentId: string, status: Enum.AssetFetchStatus)
+				if status ~= Enum.AssetFetchStatus.Success and status ~= Enum.AssetFetchStatus.Loading then
+					markDead(contentId)
+				end
+			end)
+		end)
+	end
 	return pool
 end
 
@@ -443,14 +485,14 @@ function Audio.play(key: string, opts: any?): Sound?
 	end
 	local voice = nil
 	for _, v in ipairs(pool.voices) do
-		if v.busyUntil <= now and v.take == wantTake then
+		if v.busyUntil <= now and v.take == wantTake and not v.dead then
 			voice = v
 			break
 		end
 	end
 	if not voice then
 		for _, v in ipairs(pool.voices) do
-			if v.busyUntil <= now then
+			if v.busyUntil <= now and not v.dead then
 				voice = v
 				break
 			end
@@ -917,15 +959,26 @@ Audio.bossVoice = bossVoice
 local bag = { tier = 1, level = 1 }
 
 -- One thud per beat that touches; takes rotate, never the same twice in a row.
+-- BUG-PERM-1 (live v841: 95 x "Failed to load sound" for thud take 1): a take whose content id failed to load (Audio.dead, from the
+-- preload's status) is out of the rotation for the session; with no live take left the thud is silent (the punch itself never waits on it).
 local function thud(perfect: boolean)
-	if #thudSounds == 0 then
+	local live = {}
+	for i, s in ipairs(thudSounds) do
+		if not Audio.dead[s.SoundId] then
+			table.insert(live, i)
+		end
+	end
+	if #live == 0 then
+		Audio.silent.thud = (Audio.silent.thud or 0) + 1
 		return
 	end
-	local i = math.random(1, #thudSounds)
-	if #thudSounds > 1 and i == lastThud then
-		i = i % #thudSounds + 1
+	local j = math.random(1, #live)
+	if #live > 1 and live[j] == lastThud then
+		j = j % #live + 1
 	end
+	local i = live[j]
 	lastThud = i
+	Audio.thudPicks[i] = (Audio.thudPicks[i] or 0) + 1
 	local s = thudSounds[i]
 	s.Volume = volumes.thud * (if perfect then PERFECT_THUD_GAIN else 1)
 	if not isDry() then

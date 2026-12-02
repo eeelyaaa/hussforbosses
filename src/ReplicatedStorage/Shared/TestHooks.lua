@@ -150,6 +150,11 @@ local FLAG_PREFIX = "Flag_"
 local FLAG_HOOK: Hook = { kind = "config", type = "string", doc = "'on' | 'off': forces the feature flag <NAME> (Config.Features) in Studio; the test clears it" }
 
 local TestHooks = {}
+-- LOAD-1 (gui-loading): the join loading screen (ReplicatedFirst/Loading.client.lua)
+HOOKS.LoadingForce = { kind = "client", type = "string", doc = "'ready' = the loading screen treats the join as ready at once (no handshake signal needed); 'hold' = it never becomes ready, so the hard timeout is what ends it; unset = the real signal (Players.LocalPlayer HFB_ClientReady). Read at the start and live while the screen shows" }
+HOOKS.LoadingDelay = { kind = "client", type = "number", doc = "seconds: the loading screen stays up at least this long (to look at it on a device size); the client-ready signal and the HUD are still required after it" }
+HOOKS.LoadingTimeout = { kind = "client", type = "number", doc = "seconds: replaces Config.Loading.TIMEOUT_S (the hard limit after which the screen fades anyway with a warning), to test the timeout without waiting 25 s" }
+
 TestHooks.HOOKS = HOOKS
 TestHooks.PREFIX = PREFIX
 

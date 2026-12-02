@@ -169,6 +169,12 @@ GATE_DATA = {
 		-- REL-BOSS-1 (scripter-boss-lock, 2026-12-01; verification/release-boss-lock.md): one fighter, one capture, the tutorial's own target
 		{ est = 45, fresh = true, id = "BossLock/a", module = "BossLock", arg = { phase = "a" } },
 		{ est = 30, fresh = true, id = "BossLock/t", module = "BossLock", arg = { phase = "t" } },
+		-- integration gate 2026-12-02 (scripter-gate): PACE-3's welcome covers any first zone 1 boss (Systems/Base.tryPlace)
+		{ est = 10, id = "WelcomeCash/a", module = "WelcomeCash", arg = { phase = "a" } },
+		-- the 2026-12-01 evening fixes (REL-MODEL-1, REL-UPG-3, NET-RATE-1); each was run in its own session by its owner
+		{ est = 50, fresh = true, id = "RelModel/a", module = "RelModel", arg = { phase = "a" } }, -- the client probe: Workspace.RelModelProbe = "install" + checks/RelModelEdit.lua first
+		{ est = 40, fresh = true, id = "UpgradesStale/a", module = "UpgradesStale", arg = { phase = "a" } }, -- checks/UpgradesStale.lua in edit mode first (TmpChecksUpgStale)
+		{ est = 40, fresh = true, id = "PermRate/a", module = "PermRate", arg = { phase = "a" } }, -- checks/PermRate.lua in edit mode first (TmpChecksPermRate)
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

@@ -405,3 +405,16 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - M7 notes added to `requirements/m7-plan.md` (`832302e`). Locks released; Workspace attributes `HussForBosses` only.
 - The manager was about to publish and Shut Down All Servers. Not confirmed here. Next action: the 9pm check chat (`team/handoffs/2026-12-01-evening-check.md`), starting with the play checks the evening gate did not run.
 - 22:15: the manager: "yea game has been published and servers restarted". The evening build (commit `2e7f340`, saved 21:59) is LIVE, with `LEADERBOARDS` on. They used the restart option ("i had an option to restart so i used that"), not Shut Down All Servers.
+
+## 2026-12-01 22:20, evening check chat (orchestrator)
+- The evening build is LIVE: the error report shows place version V841 first seen 22:04 (the manager's publish). Not confirmed here whether
+  servers were shut down.
+- NEW after V841 (none earlier today): 111 client errors in 30 min. 95 "Failed to load sound: Requester does not have permission for
+  Asset", 5 MeshContentProvider "could not fetch", 4 "Failed to load animation with sanitized ID", 3 warnings "[HFB] Base: cash pile
+  S/M/B did not load". The evening build's diff adds no asset ids, so the cause is not in `src/`. To investigate first (BUG-PERM-1).
+- Read (read only, the manager's Chrome): ads row and image table in `requirements/ad-campaign-1.md` (Tue 1); funnels to 20:00
+  (20 users, biggest early drop ReachedFirstBossPower 19 -> EnteredZone1 15); 0 pass sales; 0 of 100 highly engaged (18:00);
+  Feedback and every community channel empty. The Studio MCP and FigCraft failed to connect in this chat.
+- Vertical video: layout draft `assets-src/page/video/vertical/vertical-a-draft.mp4` by `src/build_vertical_a.sh`; faults: line 2
+  too wide, the cash shot shows a tutorial banner and cursor, the end card's wordmark cropped. Waiting on the manager's wording picks.
+- Waiting on the manager: pick the overnight fixes and the wordings. Nothing committed in this chat yet.

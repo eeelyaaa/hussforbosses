@@ -525,7 +525,7 @@ if phase == "e" then
 	for _ = 1, Config.Rewards.INVITE.REPORTS_PER_SESSION + 5 do if T.inviteReport(p, { stage = "pressed" }) then acc += 1 end end
 	L.check(ctx, "reports: at most 40 a session", acc == Config.Rewards.INVITE.REPORTS_PER_SESSION, acc)
 	L.check(ctx, "nothing changed by the fuzz", prof().cash == before.cash and prof().daily.lastDay == before.last and prof().groupRewarded == before.g)
-	L.check(ctx, "Net rates: Quote 2, Claim 2, GroupClaim 1, reports 2", Net.rateFor("Rewards", "Quote") == 2 and Net.rateFor("Rewards", "Claim") == 2 and Net.rateFor("Rewards", "GroupClaim") == 1 and Net.rateFor("Rewards", "GroupPromptReport") == 2 and Net.rateFor("Rewards", "InviteReport") == 2)
+	L.check(ctx, "Net rates: Quote 2, Claim 2, GroupClaim 1, GroupPromptReport 2, InviteReport 8 (NET-RATE-1)", Net.rateFor("Rewards", "Quote") == 2 and Net.rateFor("Rewards", "Claim") == 2 and Net.rateFor("Rewards", "GroupClaim") == 1 and Net.rateFor("Rewards", "GroupPromptReport") == 2 and Net.rateFor("Rewards", "InviteReport") == 8)
 	local k = "Rewards.Claim.R1check"
 	local a, b2, c = Net.rateOk(p, k, 2), Net.rateOk(p, k, 2), Net.rateOk(p, k, 2)
 	L.check(ctx, "rate limiter: the 3rd call in a second dropped", a and b2 and not c)
@@ -543,14 +543,15 @@ if phase == "f" then
 	local INC = Config.Zones.INCOME
 	wipe()
 	-- f1: GD-1 s1.2's table, pure (level 1, B = 1..6): $/s, upgrade to L2, sell at L1 (x SELL_MULT 20)
-	local want = { { 8, 240, 160 }, { 80, 2400, 1600 }, { 680, 20400, 13600 }, { 5800, 174000, 116000 }, { 50000, 1.5e6, 1e6 }, { 400000, 12e6, 8e6 } }
+	-- PACE-3 (decisions.md PACE-3): the tier-4 row of zones 2-6 is x0.9 .. x0.6 (z2_t4 72, z3_t4 540, z4_t4 4,400, z5_t4 35,000, z6_t4 240,000)
+	local want = { { 8, 240, 160 }, { 72, 2160, 1440 }, { 540, 16200, 10800 }, { 4400, 132000, 88000 }, { 35000, 1.05e6, 700000 }, { 240000, 7.2e6, 4.8e6 } }
 	local bad = {}
 	for B = 1, 6 do
 		local ps, up = Income.perSecond(SP, 1, nil, B), Upgrades.cost(SP, 1, B)
 		local sell = Config.Base.SELL_MULT * ps
 		if not (near(ps, want[B][1], 1e-6) and near(up, want[B][2], 0.5) and near(sell, want[B][3], 1e-6)) then table.insert(bad, ("B%d %s/%s/%s"):format(B, s(ps), s(up), s(sell))) end
 	end
-	L.check(ctx, "d7 f1 GD-1 table: B 1..6 -> $8/80/680/5,800/50K/400K a s, upgrade $240 .. $12M, sell $160 .. $8M", #bad == 0, table.concat(bad, "; "))
+	L.check(ctx, "d7 f1 GD-1 table (PACE-3 incomes): B 1..6 -> $8/72/540/4,400/35K/240K a s, upgrade $240 .. $7.2M, sell $160 .. $4.8M", #bad == 0, table.concat(bad, "; "))
 	L.check(ctx, "d7 f2 bestZone given: every other id ignores it (z2_t3 at B 6 = its own row); no B = 1 (= Zones row $8)", Income.perSecond("z2_t3", 1, nil, 6) == INC.z2_t3 and Income.perSecond(SP, 1) == INC.z1_t4 and INC[SP] == 8 and D7.INCOME_TIER == 4 and D7.INCOME_MULT == 1)
 	local bz1 = Income.bestZone({ bosses = { { uid = "a", creatureId = SP }, { uid = "b", creatureId = "z1_t0" } } })
 	local bz4 = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" }, { uid = "b", creatureId = "z2_t6" }, { uid = "c", creatureId = SP } } })
@@ -712,7 +713,7 @@ if phase == "f" then
 	L.check(ctx, "d7 f19 rebirth keeps both specials like bought bosses: re-placed lowest spot first at their levels, pads 0 from now; the unbought z6 goes",
 		pl1 == 3 and cr1 == 0 and by["r-1"] == nil and by["r-2"] and by["r-2"].spot == 1 and by["r-3"] and by["r-3"].spot == 2 and by["r-3"].level == 4 and by["r-3"].padCash == 0 and by["r-3"].padStamp == 500
 			and by["r-3"].bought == nil and by["r-4"] and by["r-4"].spot == 3 and by["r-4"].level == 1 and #t1.crate == 0, L.s(t1.bosses))
-	L.check(ctx, "d7 f20 after the rebirth its B follows the kept bosses (z2 bought -> B 2: $80/s)", Income.bestZone(t1) == 2 and Income.perSecond(SP, 1, nil, Income.bestZone(t1)) == 80)
+	L.check(ctx, "d7 f20 after the rebirth its B follows the kept bosses (z2 bought -> B 2: $72/s, PACE-3)", Income.bestZone(t1) == 2 and Income.perSecond(SP, 1, nil, Income.bestZone(t1)) == 72)
 	D7.KEEP_ON_REBIRTH = false
 	local t2 = standIn()
 	local okR, pl2 = pcall(Rebirth.op, t2, uid, 500, unl)

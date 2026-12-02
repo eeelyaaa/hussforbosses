@@ -62,7 +62,13 @@ local MODULES = { "CheckLib", "CoreLoop", "Refusals", "BurstValues", "NoDelay", 
 	-- release fixes (scripter-relfix, 2026-11-30): the dropped-boss bug and the DROP button
 	"RelCarry",
 	-- REL-BOSS-1 (scripter-boss-lock, 2026-12-01): one fighter per boss, one capture, the tutorial's own target
-	"BossLock" }
+	"BossLock",
+	-- REL-MODEL-1 (scripter-rejoin, 2026-12-01): the creature id end to end, fight -> carry -> respawn -> place -> rejoin
+	"RelModel",
+	-- integration gate 2026-12-02 (scripter-gate): PACE-3's first-pad welcome for any first zone 1 boss
+	"WelcomeCash",
+	-- tonight's play checks (they read their own CheckLib copy: run checks/UpgradesStale.lua and checks/PermRate.lua in edit mode first)
+	"UpgradesStale", "PermRate" }
 local GUARD = 'if workspace:GetAttribute("HussForBosses")'
 
 local function fetch(name)

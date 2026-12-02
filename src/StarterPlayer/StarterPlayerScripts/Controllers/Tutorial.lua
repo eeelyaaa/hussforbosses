@@ -29,6 +29,7 @@ local Config: any = nil
 local Skin: any = nil
 local Ui: any = nil
 local Arrow: any = nil
+local Trail: any = nil -- Controllers/TutorialTrail (TUT-ZONE1): the ground dashes toward a world step's target
 local Hud: any = nil
 local Counters: any = nil
 local ctxRef: any = nil
@@ -271,6 +272,17 @@ local function bossRoamer(): any
 	return nil
 end
 
+-- the zone 1 gate on the lane, flat on the ground (the fallback aim of T5 while the boss is not known here)
+local function gatePoint(): Vector3
+	local lane = Config.Zones.LANE
+	local axis = Vector3.new(lane.axis.X, 0, lane.axis.Z)
+	axis = if axis.Magnitude > 1e-6 then axis.Unit else Vector3.new(0, 0, 1)
+	local F = Config.Zones.ROAM and Config.Zones.ROAM.FALLBACK_AREA
+	local y = if F and typeof(F.GROUND_Y) == "number" then F.GROUND_Y else 0
+	local p = Vector3.new(lane.origin.X, 0, lane.origin.Z) + axis * Config.Zones.gateZ(1)
+	return Vector3.new(p.X, y, p.Z)
+end
+
 local GETTERS = {
 	bagPad = function()
 		local p = ownPart("HFB_BagPad")
@@ -304,7 +316,12 @@ local GETTERS = {
 	end,
 	bagBoss = function()
 		local pos = bossPoint()
-		return pos and (pos + Vector3.new(0, 4, 0)) or nil
+		if pos == nil then
+			-- TUT-ZONE1: the client does not know where the tutorial boss is yet (not streamed, not announced): the arrow, the pointer and the
+			-- trail go to the zone 1 gate instead of vanishing, and the boss takes over the moment it is known
+			pos = gatePoint()
+		end
+		return pos + Vector3.new(0, 4, 0)
 	end,
 	fightBoss = function()
 		local f = ctxRef and ctxRef.Fight and ctxRef.Fight.active and ctxRef.Fight.active()
@@ -403,6 +420,9 @@ local function clearWorld()
 	if Arrow then
 		Arrow.clear("tutorial")
 	end
+	if Trail then
+		Trail.clear()
+	end
 end
 
 local function aimWorld(targetName: string)
@@ -411,6 +431,20 @@ local function aimWorld(targetName: string)
 	if not (Arrow and info and getter) then
 		clearWorld()
 		return
+	end
+	-- TUT-ZONE1: the dashes on the ground along the way (T1, T2/T3 off the pad, T5, T8 to T10); same target as the arrow
+	local T = Config.Tutorial.TRAIL
+	if Trail and T and T.ENABLED and T.STEPS[targetName] then
+		Trail.set({
+			key = targetName,
+			pos = function()
+				return worldPos(getter())
+			end,
+			drop = T.DROP[targetName] or 0,
+			stop = T.STOP[targetName] or T.STOP_STUDS,
+		})
+	elseif Trail then
+		Trail.clear()
 	end
 	Arrow.aim({
 		owner = "tutorial",
@@ -684,6 +718,9 @@ local function refresh(force: boolean?)
 		if Arrow then
 			Arrow.pulse()
 		end
+		if Trail then
+			Trail.pulse()
+		end
 	end
 end
 
@@ -789,7 +826,7 @@ function Tutorial.snapshot()
 	if Arrow then
 		owner, name = Arrow.aimed()
 	end
-	return { step = shownStep, stage = stage, line = lastLine, arrowOwner = owner, arrowName = name, windup = windupLive, previewing = previewing, power = power }
+	return { step = shownStep, stage = stage, line = lastLine, arrowOwner = owner, arrowName = name, windup = windupLive, previewing = previewing, power = power, trail = Trail and Trail.snapshot() or nil }
 end
 
 function Tutorial.start(ctx)
@@ -809,6 +846,8 @@ function Tutorial.start(ctx)
 	started, startedAt = true, os.clock()
 	local okA, ArrowMod = pcall(require, script.Parent.Arrow)
 	Arrow = if okA then ArrowMod else nil
+	local okT, TrailMod = pcall(require, script.Parent.TutorialTrail)
+	Trail = if okT then TrailMod else nil
 	for name, getter in pairs(GETTERS) do
 		Ui.setTarget(name, getter)
 	end

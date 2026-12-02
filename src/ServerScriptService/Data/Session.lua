@@ -180,6 +180,8 @@ local function sendAll(player: any)
 	payload.saving = S.saving
 	sendChanged(player, payload)
 end
+-- REL-UPG-3: the whole public profile again (Systems/ClientReady's resend; the same payload as the join's). Never yields.
+Session.resendProfile = sendAll
 
 -- The mutate engine ---------------------------------------------------------------------------------------------------
 

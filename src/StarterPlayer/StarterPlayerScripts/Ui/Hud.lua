@@ -224,6 +224,9 @@ function placeNow()
 		-- bottom tile; what must stay clear is the Huss TAP area (ScreensM6 M1), which lies well left of the column.
 		if reaches and hussTop - JUMP_CLEAR - rightTop >= nRight * step - COL_PAD then
 			rightLimit = hussTop - JUMP_CLEAR
+		elseif not reaches and Kit.isMouse() then
+			-- REL-HUD-5: a mouse has no jump button, so the right column is not pushed up for its keep-out: it stays centred on the screen
+			rightLimit = rootH - RIGHT_PAD
 		end
 		local capCols = math.max(1, math.floor((rightLimit - rightTop + COL_PAD) / step))
 		local ncols = math.max(1, math.ceil(nRight / capCols)) -- a column taller than its room wraps toward the centre
@@ -260,6 +263,20 @@ function placeNow()
 		local leftLimit = rootH - (U.thumbZonePx / s) * LEFT_THUMB_KEEP
 		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
 		tilesGrid.FillDirectionMaxCells = capL
+		-- REL-HUD-5 (the manager, 2026-12-01: on desktop keep the buttons on the left and right edges but centred, so the players list and
+		-- Roblox's chat never cover them): with a mouse the left block is centred on the screen's height, like the right column. It never
+		-- rises above its phone place (under the counters and the save chip) nor sinks below its limit. Phones and tablets keep leftTop.
+		-- Counts the slots WANTED (not the shown ones), so a fight hiding the slots does not move the block.
+		if Kit.isMouse() then
+			local nL = 0
+			for name, t in pairs(tiles) do
+				if (SIDE[name] or "L") == "L" and t.wanted and t.holder.Parent == tilesRow then
+					nL += 1
+				end
+			end
+			local colHL = math.max(1, math.min(nL, capL)) * step - COL_PAD
+			leftTop = math.clamp(rootH / 2 - colHL / 2, leftTop, math.max(leftTop, leftLimit - colHL))
+		end
 		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
 		-- REL-HUD-3: the Run Speed chip: one cell hung just right of the left block, level with the UPGRADES tile (no new column, no wrap)
 		if tilesRowC then

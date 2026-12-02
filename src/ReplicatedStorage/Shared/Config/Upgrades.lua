@@ -6,7 +6,9 @@
 local Upgrades = {}
 
 Upgrades.COST_MULT = 30
-Upgrades.COST_GROWTH = 1.3
+-- PACE-3 (the manager, 2026-12-01: "a little slower on everything"; requirements/pace-3-slower-economy.md): 1.3 -> 1.33. Level 1 -> 2
+-- is unchanged (30 x base: the tutorial's T11 $15 / $30); Chomp Frog $30, $40, $53; 1 -> 20 totals 20,4xx x base (was 14,519).
+Upgrades.COST_GROWTH = 1.33
 Upgrades.LEVEL_CAP = 20
 
 -- Cash to go from `level` to level + 1 for a boss whose level-1 income is `base`; nil at the cap.

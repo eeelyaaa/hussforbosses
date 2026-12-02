@@ -797,6 +797,7 @@ function Upgrades.open()
 	if parts and typeof(parts.cash) == "number" then
 		S.cash = parts.cash
 	end
+	Upgrades.askState() -- REL-UPG-3: opened with no State yet (a missed join message): ask the server for one
 	local dw = designSize()
 	modal.params.width = math.min(SCR.WIDTH, dw - 24)
 	S.scrollY = 0
@@ -818,6 +819,30 @@ function Upgrades.open()
 	if S.firstFace and not Upgrades._noGamepad then
 		Kit.padSelect(S.firstFace)
 	end
+end
+
+-- REL-UPG-3: Upgrades.State c2s {} when the panel has no State (or no Bag.State) yet; the server answers with both, forced. At most one
+-- ask per ASK_GAP_S here (the server has its own cooldown). Returns true when it asked.
+local ASK_GAP_S = 3
+local lastAsk = -math.huge
+function Upgrades.askState(): boolean
+	if S.haveState and S.bagState then
+		return false
+	end
+	if os.clock() - lastAsk < ASK_GAP_S then
+		return false
+	end
+	lastAsk = os.clock()
+	Upgrades.asks = (Upgrades.asks or 0) + 1
+	send("Upgrades", "State", {})
+	return true
+end
+function Upgrades._resetAsk() -- test seam: forget the last ask and the State (as a client that missed the join's State)
+	lastAsk = -math.huge
+	S.haveState = false
+	S.bagState = false
+	S.levels = {}
+	S.next = {}
 end
 
 -- REL-HUD-3: open the screen already scrolled to a track's row (the Run Speed chip: Upgrades.openAt("walk")); the UPGRADES tile keeps open()
@@ -868,6 +893,7 @@ function Upgrades.onState(p)
 	if typeof(p.levels) == "table" then
 		S.levels = p.levels
 	end
+	S.haveState = true -- REL-UPG-3: the panel knows the server's levels (until now it draws every level as 1)
 	S.next = if typeof(p.next) == "table" then p.next else {}
 	S.hidden = newHidden
 	S.pending = {}
@@ -906,14 +932,27 @@ function Upgrades.onResult(p)
 	end
 	S.pending[p.track] = nil
 	local r = S.rows[p.track]
-	if p.ok then
-		if typeof(p.level) == "number" and p.track ~= "strength" and p.track ~= "speed" then
-			S.levels[p.track] = p.level
+	-- REL-UPG-3 (live v841: "when my wife clicks upgrade it just says 'cash pack prices have been updated'"): the server's level is the truth,
+	-- also on a refusal. A 'stale' or 'cap' answer carries it: keep it, so the next tap buys from the right level and a full row shows MAX
+	-- (the server also sends a whole State after both). Strength and Speed come from Bag.State, never from here.
+	local healed = false
+	if typeof(p.level) == "number" and p.level >= 1 and p.level % 1 == 0 and Config.Training.TRACKS[p.track] ~= nil
+		and p.track ~= "strength" and p.track ~= "speed" then
+		healed = S.levels[p.track] ~= p.level
+		S.levels[p.track] = p.level
+		if not p.ok then
+			S.next[p.track] = Config.Training.cost(p.track, p.level) -- until the State's own price lands
 		end
+	end
+	if p.ok then
 		afterBuy(p.track)
 	else
-		Toasts.reason(p.reason)
-		if r and r.row.Parent then
+		-- 'stale' is the upgrades' own line ("Updated. Tap again."), not the shop's "Cash pack prices were refreshed."
+		Toasts.reason(if p.reason == "stale" then "upgradeStale" else p.reason)
+		if healed then
+			updateAll() -- the row shows the real level (MAX at the cap) before the shake
+		end
+		if r and r.row.Parent and not (r.capped == true) then
 			Kit.shake(r.price.face, 6, 2)
 		end
 	end

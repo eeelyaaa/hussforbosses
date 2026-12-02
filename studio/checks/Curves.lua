@@ -63,9 +63,10 @@ L.passesOff(ctx)
 -- m4 = the same model with M4 as built (the floor: M5 must not be slower than the build the manager played).
 local M5_ECON = {
 	config = { -- read back from Config before the run; a stale sync fails here
-		["Zones.INCOME.z1_t1"] = 1, ["Zones.INCOME.z2_t1"] = 10, ["Zones.INCOME.z3_t1"] = 85,
-		["Zones.INCOME.z4_t1"] = 720, ["Zones.INCOME.z5_t1"] = 6300, ["Zones.INCOME.z6_t1"] = 50000,
-		["Zones.INCOME.z6_t6"] = 3000000, ["Zones.INCOME.z1_t0"] = 0.5, ["Zones.POWER.z1_t0"] = 10,
+		-- PACE-3 (decisions.md PACE-3, pace-3-slower-economy.md 3.1): zones 2-6 x0.9 / 0.8 / 0.75 / 0.7 / 0.6
+		["Zones.INCOME.z1_t1"] = 1, ["Zones.INCOME.z2_t1"] = 9, ["Zones.INCOME.z3_t1"] = 68,
+		["Zones.INCOME.z4_t1"] = 540, ["Zones.INCOME.z5_t1"] = 4400, ["Zones.INCOME.z6_t1"] = 30000,
+		["Zones.INCOME.z6_t6"] = 1800000, ["Zones.INCOME.z1_t0"] = 0.5, ["Zones.POWER.z1_t0"] = 10,
 		["Zones.ROAM.ROLLING"] = 2, ["Zones.ROAM.LIFE_S"] = 60, ["Zones.ROAM.STAGGER_S"] = 30,
 		["Zones.M5.RESPAWN_S"] = 3, -- REL-BOSS-3 (was 6; m5-economy: no income difference between 3, 6 and 12 s) ["Events.RUSH.ROLLING"] = 4, ["Events.RUSH.STAGGER_S"] = 15,
 	},
@@ -110,16 +111,16 @@ local M5_ECON = {
 local E = {
 	HOLD_T = { 1.05, .98, .91, .84, .77, .70, .63, .56, .48, .41 },
 	BURST = 0.61,
-	SCOST = { 0, 150, 400, 900, 1800, 3200, 5800, 10000, 19000, 34000, 61000, 110000, 200000, 360000, 640000, 1.2e6,
-		2.1e6, 3.7e6, 6.7e6, 12e6, 22e6, 39e6, 71e6, 130e6, 230e6, 410e6, 740e6, 1.3e9, 2.4e9, 4.3e9 },
+	SCOST = { 0, 150, 400, 900, 1800, 4900, 8700, 16000, 28000, 51000, 92000, 170000, 300000, 540000, 960000, 1.7e6, -- PACE-3
+		3.1e6, 5.6e6, 10e6, 18e6, 33e6, 59e6, 110e6, 190e6, 340e6, 620e6, 1.1e9, 2.0e9, 3.6e9, 6.5e9 },
 	VCOST = { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6 },
 	UP = { -- in the tool's (Python dict) order
 		{ "walk", { 300, 900, 2700, 8100, 24000, 73000, 220000, 660000 } },
 		{ "carry", { 500, 2000, 8000, 32000, 130000 } },
 		{ "focus", { 2000, 5600, 16000, 44000, 120000, 340000, 960000, 2.7e6, 7.6e6, 21e6 } },
 		{ "hearts", { 50000, 4e6, 400e6 } },
-		{ "mult", { 4000, 10000, 27000, 70000, 180000, 480000, 1.2e6, 3.2e6, 8.4e6, 22e6, 56e6, 150e6, 380e6, 990e6, 2.6e9, 6.7e9, 17e9, 45e9, 120e9, 310e9 } },
-		{ "cash", { 10000, 50000, 250000, 1.2e6, 6.2e6, 31e6, 160e6, 780e6, 3.9e9, 20e9 } },
+		{ "mult", { 6000, 15000, 40000, 100000, 270000, 720000, 1.8e6, 4.8e6, 13e6, 33e6, 84e6, 220e6, 570e6, 1.5e9, 3.9e9, 10e9, 26e9, 68e9, 180e9, 460e9 } }, -- PACE-3 x1.5
+		{ "cash", { 15000, 75000, 380000, 1.8e6, 9.3e6, 46e6, 240e6, 1.2e9, 5.8e9, 30e9 } }, -- PACE-3 x1.5
 	},
 	-- M4 as built: the brief's income table (before M5-D-1's x1.25 .. x1.79)
 	INC_M4 = { { 1, 2, 4, 8, 20, 60 }, { 8, 16, 32, 64, 160, 480 }, { 60, 120, 240, 480, 1200, 3600 },
@@ -225,7 +226,7 @@ local function econRun(seed: number, p: any, T: number)
 			end
 			for _, b in ipairs(bosses) do
 				if b.L < 20 then
-					local c = math.floor(30 * INC[b.c] * 1.3 ^ (b.L - 1) + 0.5)
+					local c = math.floor(30 * INC[b.c] * Config.Upgrades.COST_GROWTH ^ (b.L - 1) + 0.5) -- PACE-3: 1.33 (was the literal 1.3)
 					if c / (INC[b.c] * 0.25) <= 600 then opt(c, b, c) end
 				end
 			end

@@ -204,7 +204,7 @@ local function numbers()
 	L.check(ctx, "busy: one = 0.5 x CYCLE (0.83 s Speed 1, 0.51 s Speed 10), two/three = 0.61; values 1 / 2+2 / 2+2+4",
 		near(P.busyAfter("one", 1), 0.83) and near(P.busyAfter("one", 10), 0.51) and P.busyAfter("two", 1) == 0.61 and P.busyAfter("three", 10) == 0.61
 			and P.HUSS_VALUE.one == 1 and P.HUSS_VALUE.two == 2 and P.HUSS_VALUE.three == 2 and P.BIG_MULT == 2)
-	L.check(ctx, "Punch.Huss rate 8 a second (Net and Config agree)", Net.rateFor("Punch", "Huss") == 8 and P.RATE["Punch.Huss"] == 8)
+	L.check(ctx, "Punch.Huss rate 20 a second (Net and Config agree; NET-RATE-1)", Net.rateFor("Punch", "Huss") == 20 and P.RATE["Punch.Huss"] == 20)
 end
 
 local function phaseA()
@@ -412,11 +412,12 @@ local function phaseB()
 	L.check(ctx, "with RATE_TOLERANCE back at 0.75 the same hold lands (three)", rr and rr.accepted and rr.grade == "three")
 	idle()
 
-	-- Net's limiter: 8 a second
+	-- Net's limiter: P.RATE["Punch.Huss"] a second (20 since NET-RATE-1)
+	local HL = P.RATE["Punch.Huss"]
 	mute(false)
 	local okN = 0
-	for _ = 1, 12 do if Net.rateOk(p, "Punch.Huss", 8) then okN += 1 end end
-	L.check(ctx, "Net's limiter for Punch.Huss: 12 in one frame -> 8 pass, 4 dropped", okN == 8, okN)
+	for _ = 1, HL + 4 do if Net.rateOk(p, "Punch.Huss", HL) then okN += 1 end end
+	L.check(ctx, ("Net's limiter for Punch.Huss: %d in one frame -> %d pass, 4 dropped"):format(HL + 4, HL), okN == HL, okN)
 	task.wait(1.1)
 	mute(true)
 
@@ -425,11 +426,11 @@ local function phaseB()
 	local passed = 0
 	mute(false) -- the forged edges take the limiter's slots themselves (the real client is idle: no hook set)
 	while os.clock() - t1 < 6 do
-		local okD = Net.rateOk(p, "Punch.Huss", 8)
+		local okD = Net.rateOk(p, "Punch.Huss", HL)
 		local hm, sm
 		if okD then hm, sm = down("bag") end
 		task.wait(0.05)
-		if okD and Net.rateOk(p, "Punch.Huss", 8) and hm and hm.accepted then up(sm); passed += 1 end
+		if okD and Net.rateOk(p, "Punch.Huss", HL) and hm and hm.accepted then up(sm); passed += 1 end
 		task.wait(0.05)
 	end
 	mute(true)

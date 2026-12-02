@@ -388,6 +388,18 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 	local cc = table.clone(c)
 	-- M5-T-1 (D 8 T9): the first boss ever placed (a new boss: from a fight or the crate) starts with
 	-- Config.Tutorial.PAD_WELCOME_CASH on its pad, once per account (welcomePadCash, claim "Tutorial", same mutate)
+	-- PACE-3 section 6 (2026-12-02, the integration gate): the welcome covers ANY first boss's T11 upgrade plus T12's Strength level 2:
+	-- max(PAD_WELCOME_CASH, COST(the boss's base, 1) + STRENGTH_COST[2]). Only for a zone 1 boss (the tutorial's zone; a z1_t6 tops out
+	-- at $1,950), so a first boss from the crate or a later zone never mints more than PAD_WELCOME_CASH.
+	local welcomeAmount = Config.Tutorial.PAD_WELCOME_CASH
+	if type(cc.creatureId) == "string" and cc.creatureId:sub(1, 3) == "z1_" then
+		local base = Income.baseOf(cc.creatureId)
+		local up = typeof(base) == "number" and Config.Upgrades.COST(base, 1) or nil
+		local str2 = Config.Bag.STRENGTH_COST[2]
+		if typeof(up) == "number" and typeof(str2) == "number" then
+			welcomeAmount = math.max(welcomeAmount, up + str2)
+		end
+	end
 	local welcome = 0
 	if not Session.mutate(player, function(q)
 		Income.settleSpecials(q, now, mult) -- M6-D7-1: at the old B, before the placed set changes
@@ -395,9 +407,9 @@ function Base.tryPlace(player: Player, spotIndex: any): string?
 		if q.welcomePadCash ~= true and (cc.origin == "fight" or cc.origin == "crate") then
 			for _, b in ipairs(q.bosses) do
 				if b.uid == cc.uid then
-					b.padCash = (tonumber(b.padCash) or 0) + Config.Tutorial.PAD_WELCOME_CASH
+					b.padCash = (tonumber(b.padCash) or 0) + welcomeAmount
 					q.welcomePadCash = true
-					welcome = Config.Tutorial.PAD_WELCOME_CASH
+					welcome = welcomeAmount
 				end
 			end
 		end

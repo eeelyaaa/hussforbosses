@@ -40,7 +40,7 @@ local Analytics = {}
 Analytics.STUB = false
 Analytics.log = {} :: { any }
 Analytics.sent = {} :: { any }
-Analytics.counts = { minute = 0, calls = 0, dropped = 0, duplicates = 0, rateLimited = 0, sent = 0, errors = 0, orphans = 0 }
+Analytics.counts = { minute = 0, calls = 0, dropped = 0, duplicates = 0, rateLimited = 0, sent = 0, errors = 0, orphans = 0, econQueued = 0, econMerged = 0, econFlushed = 0 }
 Analytics.testLive = nil :: boolean?
 Analytics.testSaveOff = nil :: boolean?
 Analytics.clock = os.clock :: () -> number -- a check may replace it to move time
@@ -116,6 +116,7 @@ type PState = {
 	onceN: number,
 	eligibleFor: number,
 	shopSource: string?,
+	econ: { [string]: any }, -- NET-RATE-1: economy events waiting (a coalescing window, or refused by the rate limit and kept for the tick)
 }
 local states: { [Player]: PState } = {}
 
@@ -125,7 +126,7 @@ local function stateOf(player: Player): PState
 		local now = Analytics.clock()
 		s = {
 			joinedAt = now, onb = {}, seen = {}, seenN = 0, sessions = {}, bucket = A.RATE_PLAYER.BURST, bucketAt = now,
-			padSum = 0, padAt = 0, inPlot = false, once = {}, onceN = 0, eligibleFor = -1,
+			padSum = 0, padAt = 0, inPlot = false, once = {}, onceN = 0, eligibleFor = -1, econ = {},
 		}
 		states[player] = s
 	end
@@ -358,6 +359,13 @@ Analytics.funnel = protect("funnel", function(player: Player, funnelName: string
 	sendNow("funnel", player, funnelName, sid, n, f.steps[n], cf)
 end) :: (Player, string, string?, any, any?) -> ()
 
+local function sendEconomy(player: Player, sku: string, amount: number, endingBalance: number, cf: any?)
+	local e = A.ECONOMY[sku]
+	record("economy", sku, player, ("%s %s %s amount=%s end=%s"):format(e.flow, e.type, e.currency, tostring(amount), tostring(endingBalance)),
+		{ flow = e.flow, txType = e.type, currency = e.currency, amount = amount, ending = endingBalance, fields = cf })
+	sendNow("economy", player, e.flow, e.currency, amount, endingBalance, e.type, sku, cf)
+end
+
 Analytics.economy = protect("economy", function(player: Player, sku: string, amount: number, endingBalance: number, fields: any?)
 	local e = A.ECONOMY[sku]
 	if not playerOk(player) or not e then
@@ -366,14 +374,59 @@ Analytics.economy = protect("economy", function(player: Player, sku: string, amo
 	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge or typeof(endingBalance) ~= "number" or endingBalance ~= endingBalance or endingBalance < 0 or endingBalance == math.huge then
 		return drop("economy amounts for " .. sku)
 	end
-	if not allow(player, false) then
-		return drop("rate: economy " .. sku)
-	end
+	-- NET-RATE-1 (live: "dropped: rate: economy boss_upgrade" x5, "pad_collect" x1): an economy event is never dropped for rate. A SKU in
+	-- ECONOMY_COALESCE (one event per tap: boss_upgrade, the upg_* tracks) sends its first event at once and then sums the same (sku, fields)
+	-- for ECONOMY_COALESCE_S into one event; an event the limiter refuses waits in the same table and the tick sends it when allowed;
+	-- whatever is still waiting goes out at the player's leave (Analytics.flushEconomy).
 	local cf = buildFields(A.ECONOMY_FIELDS[sku], fields)
-	record("economy", sku, player, ("%s %s %s amount=%s end=%s"):format(e.flow, e.type, e.currency, tostring(amount), tostring(endingBalance)),
-		{ flow = e.flow, txType = e.type, currency = e.currency, amount = amount, ending = endingBalance, fields = cf })
-	sendNow("economy", player, e.flow, e.currency, amount, endingBalance, e.type, sku, cf)
+	local key = sku .. "|" .. (if cf then table.concat({ cf.CustomField01 or "", cf.CustomField02 or "", cf.CustomField03 or "" }, "|") else "")
+	local st = stateOf(player)
+	local pend = st.econ[key]
+	if pend then
+		pend.amount += amount
+		pend.ending = endingBalance
+		pend.n += 1
+		Analytics.counts.econMerged += 1
+		return
+	end
+	local coalesce = A.ECONOMY_COALESCE and A.ECONOMY_COALESCE[sku] == true
+	if not allow(player, false) then
+		Analytics.counts.econQueued += 1
+		st.econ[key] = { sku = sku, cf = cf, amount = amount, ending = endingBalance, n = 1, at = Analytics.clock(), waiting = true }
+		return
+	end
+	sendEconomy(player, sku, amount, endingBalance, cf)
+	if coalesce then
+		st.econ[key] = { sku = sku, cf = cf, amount = 0, ending = endingBalance, n = 0, at = Analytics.clock(), waiting = false }
+	end
 end) :: (Player, string, number, number, any?) -> ()
+
+-- NET-RATE-1: send what waits in a player's economy table. force (the leave): everything with an amount, past the per-player bucket
+-- (the global budget still applies; refused there = dropped with a warning, the one way an economy event is lost). Otherwise: a refused
+-- event when the limiter allows, a coalescing window when it has run ECONOMY_COALESCE_S (an empty window just closes).
+function Analytics.flushEconomy(player: Player, force: boolean?)
+	local st = states[player]
+	if not st then
+		return
+	end
+	local now = Analytics.clock()
+	local win = A.ECONOMY_COALESCE_S or 15
+	for key, pend in pairs(st.econ) do
+		local due = force or pend.waiting or now - pend.at >= win
+		if due then
+			if pend.amount <= 0 then
+				st.econ[key] = nil
+			elseif allow(player, force == true) then
+				st.econ[key] = nil
+				Analytics.counts.econFlushed += 1
+				sendEconomy(player, pend.sku, pend.amount, pend.ending, pend.cf)
+			elseif force then
+				st.econ[key] = nil
+				drop("rate: economy " .. pend.sku .. " (at leave)")
+			end
+		end
+	end
+end
 
 Analytics.once = function(player: Player, key: string): boolean
 	if not playerOk(player) then
@@ -690,6 +743,7 @@ end
 
 local function sessionEnd(player: Player)
 	Analytics.flush(player)
+	pcall(Analytics.flushEconomy, player, true) -- NET-RATE-1: nothing waiting is lost at the leave
 	local s = states[player]
 	local p = profileOf(player)
 	if not s or not p then
@@ -759,6 +813,9 @@ function Analytics.tick()
 			end
 			if s.padSum > 0 and Analytics.clock() - s.padAt >= A.PAD_COLLECT_EVERY_S then
 				Analytics.flush(player)
+			end
+			if next(s.econ) ~= nil then
+				Analytics.flushEconomy(player, false) -- NET-RATE-1
 			end
 		end
 	end

@@ -352,14 +352,31 @@ local function s3()
 						check(math.abs(catcher.AbsolutePosition.X - holder.AbsolutePosition.X) < 3 and math.abs(catcher.AbsolutePosition.Y - holder.AbsolutePosition.Y) < 3
 							and math.abs(catcher.AbsoluteSize.X - holder.AbsoluteSize.X) < 3 and math.abs(catcher.AbsoluteSize.Y - holder.AbsoluteSize.Y) < 3,
 							("%s: S3 %s -> %s: the catcher lies exactly over the tile"):format(tag, a.modal, b.tile), ("catcher %.1f,%.1f %.1fx%.1f holder %.1f,%.1f %.1fx%.1f"):format(catcher.AbsolutePosition.X, catcher.AbsolutePosition.Y, catcher.AbsoluteSize.X, catcher.AbsoluteSize.Y, holder.AbsolutePosition.X, holder.AbsolutePosition.Y, holder.AbsoluteSize.X, holder.AbsoluteSize.Y))
-						-- the top object at the tile's centre is the catcher
-						local cx, cy = holder.AbsolutePosition.X + holder.AbsoluteSize.X / 2, holder.AbsolutePosition.Y + holder.AbsoluteSize.Y / 2
-						local okG, list = pcall(function() return StarterGui:GetGuiObjectsAtPosition(cx, cy) end)
-						if okG and #list > 0 then
-							local topBtn = nil
-							for _, o in ipairs(list) do if o:IsA("GuiButton") then topBtn = o break end end
-							check(topBtn == catcher, ("%s: S3 %s -> %s: the catcher is the top object at the tile"):format(tag, a.modal, b.tile), topBtn and topBtn:GetFullName())
+						-- the catcher draws above the tile (integration gate 2026-12-02: the GetGuiObjectsAtPosition row was unreliable in edit mode, 3 to
+						-- 10 FAILs a run on different tiles while the main session saw one tap switch screens on screen; this reads the draw order from
+						-- the tree instead: in the one Sibling-ZIndex ScreenGui, the catcher's branch must have a higher ZIndex than the tile's where
+						-- the two branches part, and the catcher and its ancestors must be visible)
+						local function chain(o) local c = {} while o and not o:IsA("LayerCollector") do table.insert(c, 1, o) o = o.Parent end return c, o end
+						local face = t:FindFirstChild("Face", true) or t
+						local ca, ga = chain(catcher)
+						local cb, gb = chain(face)
+						local above, why = false, "different ScreenGuis"
+						if ga and ga == gb and ga.ZIndexBehavior == Enum.ZIndexBehavior.Sibling then
+							local k = 1
+							while ca[k] and cb[k] and ca[k] == cb[k] do k += 1 end
+							if ca[k] and cb[k] then
+								above = ca[k].ZIndex > cb[k].ZIndex
+								why = ("%s z%d vs %s z%d"):format(ca[k].Name, ca[k].ZIndex, cb[k].Name, cb[k].ZIndex)
+							else
+								why = "one is inside the other"
+							end
+						elseif ga and gb and ga ~= gb then
+							above = ga.DisplayOrder > gb.DisplayOrder
+							why = ("DisplayOrder %d vs %d"):format(ga.DisplayOrder, gb.DisplayOrder)
 						end
+						local shown = true
+						for _, o in ipairs(ca) do if o:IsA("GuiObject") and not o.Visible then shown = false end end
+						check(above and shown, ("%s: S3 %s -> %s: the catcher draws above the tile (tree draw order)"):format(tag, a.modal, b.tile), why .. (shown and "" or "; a hidden ancestor"))
 					end
 					m.tileTap(b.tile)
 					frames(4)

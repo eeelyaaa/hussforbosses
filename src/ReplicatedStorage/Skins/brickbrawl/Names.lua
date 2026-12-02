@@ -24,6 +24,9 @@ return {
 
 	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor" },
 
+	-- LOAD-1 (gui-loading, 2026-12-01): the join loading screen (ReplicatedFirst/Loading.client.lua). line = while loading, slow = after Config.Loading.SLOW_S, done = the last beat.
+	loading = { line = "Loading your bosses...", slow = "Still loading. Hang tight!", done = "Ready!" },
+
 	bags = { "Starter Bag", "Sand Bag", "Plank Bag", "Ice Bag", "Lava Bag", "Star Bag" },
 
 	rarity = { starter = "Starter", special = "Special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1: the day-7 special's chip word (drawn SPECIAL)
@@ -407,6 +410,7 @@ return {
 			restricted = "Not right now.",
 			cancelled = "Purchase cancelled.",
 			stale = "Cash pack prices were refreshed.",
+			upgradeStale = "Updated. Tap again.", -- REL-UPG-3: an Upgrades buy refused 'stale' (the panel's levels were behind; now they are not)
 			busy = "You can't buy right now.",
 			owned = "You already own that.",
 			needAuto = "You need Auto Punch first.",

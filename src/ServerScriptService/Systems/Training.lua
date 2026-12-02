@@ -21,6 +21,8 @@
 -- A second limiter counts ACCEPTED purchases: at most Config.Training.BUY_RATE a second per player (dropped silently,
 -- counted in Training.stats.dropped, like Net's own limiter; checks call Training.buy directly, past Net).
 --
+-- REL-UPG-3 (live v841, the manager's wife: every buy answered "Cash pack prices were refreshed", full rows still selling): a 'stale' or
+-- 'cap' refusal now also forces a whole Upgrades.State (the client had missed one), and Upgrades.State c2s {} asks for one (requestState).
 -- Upgrades.State { levels, next, hidden, affordable } to the owner on join and whenever it changes (a buy, a rebirth,
 -- cash moving past a price, a pass that hides 'carry'); only sent when the payload differs from the last one sent.
 --   levels      every new track's level            next  the price of the next purchase (absent at the cap)
@@ -56,10 +58,13 @@ Training.stats = {
 	dropped = 0,
 	states = 0,
 	resets = 0,
+	requests = 0, -- REL-UPG-3: Upgrades.State requests answered
+	requestsDropped = 0, -- ... and dropped by the cooldown
 }
 
 local CLAIM = Session.claim("Training")
 local lastState: { [Player]: string } = {}
+local lastRequest: { [Player]: number } = {} -- REL-UPG-3: the last answered Upgrades.State request (os.clock)
 
 local function isNew(track: any): boolean
 	return typeof(track) == "string" and table.find(Ids.UPGRADE_TRACKS_NEW, track) ~= nil
@@ -139,6 +144,27 @@ function Training.sendState(player: Player, force: boolean?)
 	Net.fire("Upgrades", "State", player, s)
 end
 
+-- REL-UPG-3: the Upgrades.State request (the panel opened with no State). Returns true when it answered.
+function Training.requestState(player: Player): boolean
+	if player.Parent ~= Players or not Session.get(player) then
+		return false
+	end
+	local cd = (Config :: any).Ready and (Config :: any).Ready.UPGRADES_REQUEST_COOLDOWN_S or 2
+	local last = lastRequest[player]
+	if last and os.clock() - last < cd then
+		Training.stats.requestsDropped += 1
+		return false
+	end
+	lastRequest[player] = os.clock()
+	Training.stats.requests += 1
+	Training.sendState(player, true)
+	local okB, Bag = pcall(require, script.Parent.Bag)
+	if okB and type(Bag) == "table" and type(Bag.sendState) == "function" then
+		Bag.sendState(player)
+	end
+	return true
+end
+
 local function answer(player: Player, track: any, reason: string?, level: number?): string?
 	if reason then
 		Training.stats.refused[reason] = (Training.stats.refused[reason] or 0) + 1
@@ -170,13 +196,17 @@ function Training.buy(player: Player, payload: any): string?
 	local level = Training.level(player, track)
 	local cost = Config.Training.cost(track, level)
 	if level >= Config.Training.TRACKS[track].max or cost == nil then
-		return answer(player, track, "cap", level)
+		answer(player, track, "cap", level)
+		Training.sendState(player, true) -- REL-UPG-3: the client thought it could buy: its levels are stale, send them again
+		return "cap"
 	end
 	if hiddenFor(player)[track] then
 		return answer(player, track, "included", level)
 	end
 	if expect ~= nil and expect ~= level then
-		return answer(player, track, "stale", level)
+		answer(player, track, "stale", level)
+		Training.sendState(player, true) -- REL-UPG-3: the client's level table is behind (a missed State): the whole State again
+		return "stale"
 	end
 	if Config.Training.REFUSE_IN_FIGHT and Fight.get(player) ~= nil then
 		return answer(player, track, "fight", level)
@@ -280,6 +310,11 @@ function Training.start()
 	Net.onServerEvent("Upgrades", "Buy", function(player, payload)
 		Training.buy(player, payload)
 	end)
+	-- REL-UPG-3: Upgrades.State c2s {} = "I have no State": a forced State and Bag.State (the panel's Strength and Speed rows), at most one
+	-- answer per Config.Ready.UPGRADES_REQUEST_COOLDOWN_S per player (Net's limiter is 1/s on top). Nothing in the payload is read.
+	Net.onServerEvent("Upgrades", "State", function(player, _payload)
+		Training.requestState(player)
+	end)
 	Rebirth.onRebirth(function(player, _info)
 		Training.rebirthReset(player)
 	end)
@@ -299,6 +334,7 @@ function Training.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastState[player] = nil
+		lastRequest[player] = nil
 	end)
 end
 

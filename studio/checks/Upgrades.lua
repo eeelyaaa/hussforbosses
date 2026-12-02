@@ -1,7 +1,7 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- M2-11: gate row S9 (brief system 9): boss upgrades to level 20. PLAY MODE, installed into ServerStorage.TmpChecks:
 --   { phase = "a" }  the curve against the brief's table (income multiplier and the cost of the next level at levels 1, 2,
---                    3, 5, 10, 15, 19, 20; the sum 1..20 = 14,519 x base); the Chomp Frog example $30, $39, $51; upgrades
+--                    3, 5, 10, 15, 19, 20; the sum 1..20 = 20,411 x base at PACE-3 1.33, was 14,519); the Chomp Frog example $30, $40, $53; upgrades
 --                    in play from level 1 to 20 (cash spent exactly, the pad settled at the old level first, Boss.Result
 --                    level and nextCost, Base.State level); refusals (cash, cap, range, notYours, malformed, carried) with
 --                    nothing changed; the bought-cash rule holds after spending; the level travels with a pick up and a
@@ -38,21 +38,22 @@ L.hook(ctx, "Wipe", true)
 task.wait(0.5)
 
 -- the curve on paper
-local rows = { { 1, 1.00, 30 }, { 2, 1.25, 39 }, { 3, 1.50, 50.7 }, { 5, 2.00, 85.7 }, { 10, 3.25, 318 }, { 15, 4.50, 1181 }, { 19, 5.50, 3374 } }
+-- PACE-3 (decisions.md PACE-3): COST_GROWTH 1.3 -> 1.33, costs exact 30 x 1.33^(L-1)
+local rows = { { 1, 1.00, 30 }, { 2, 1.25, 39.9 }, { 3, 1.50, 53.067 }, { 5, 2.00, 93.870 }, { 10, 3.25, 390.648 }, { 15, 4.50, 1625.714 }, { 19, 5.50, 5086.872 } }
 local bad = {}
 for _, r in ipairs(rows) do
 	local m = Config.Income.LEVEL_MULT(r[1])
 	local c = Config.Upgrades.COST(1, r[1])
 	if not near(m, r[2], 1e-9) or math.abs(c - r[3]) > 0.5 + 1e-9 then table.insert(bad, ("L%d x%s cost %s"):format(r[1], s(m), s(c))) end
 end
-L.check(ctx, "the brief's table: income x1.00 .. x5.50 and the next-level cost 30 .. 3,374 (x base, rounded to whole cash)", #bad == 0, table.concat(bad, "; "))
+L.check(ctx, "the brief's table: income x1.00 .. x5.50 and the next-level cost 30 .. 5,087 (x base, rounded to whole cash; PACE-3 1.33)", #bad == 0, table.concat(bad, "; "))
 L.check(ctx, "level 20: x5.75 and no next cost (cap)", near(Config.Income.LEVEL_MULT(20), 5.75) and Config.Upgrades.COST(1, 20) == nil)
 local exact = 0
-for lv = 1, 19 do exact += 30 * 1.3 ^ (lv - 1) end
+for lv = 1, 19 do exact += 30 * Config.Upgrades.COST_GROWTH ^ (lv - 1) end
 local rounded = 0
 for lv = 1, 19 do rounded += Config.Upgrades.COST(1, lv) end
-L.check(ctx, "total 1 -> 20 = 14,519 x base (exact sum; whole-cash costs add to within $10)", math.floor(exact + 0.5) == 14519 and math.abs(rounded - 14519) <= 10, ("exact %s, rounded %s"):format(s(exact), s(rounded)))
-L.check(ctx, "Chomp Frog (base $1): $30, then $39, then $51", Upgrades.cost("z1_t1", 1) == 30 and Upgrades.cost("z1_t1", 2) == 39 and Upgrades.cost("z1_t1", 3) == 51)
+L.check(ctx, "PACE-3: growth 1.33; total 1 -> 20 = 20,411 x base (exact sum; whole-cash costs add to within $10)", Config.Upgrades.COST_GROWTH == 1.33 and math.floor(exact + 0.5) == 20411 and math.abs(rounded - 20411) <= 10, ("exact %s, rounded %s"):format(s(exact), s(rounded)))
+L.check(ctx, "Chomp Frog (base $1): $30, then $40, then $53 (PACE-3)", Upgrades.cost("z1_t1", 1) == 30 and Upgrades.cost("z1_t1", 2) == 40 and Upgrades.cost("z1_t1", 3) == 53)
 -- M5 G1: zone 3's incomes moved with the M5-D-1 tune (m5-economy s10: z3_t1 $60 -> $85), so the base is read from Config
 do
 	local inc = Config.Zones.INCOME.z3_t1
@@ -74,14 +75,14 @@ local b1 = at(1)
 L.check(ctx, "with $30: level 2, cash 0, the pad settled at level 1 first ($100 for 100 s)", r1 == nil and b1.level == 2 and near(prof().cash, 0) and near(b1.padCash, 100, 1), ("%s pad %s"):format(tostring(r1), s(b1.padCash)))
 L.check(ctx, "funnel FirstBossUpgraded marked", (function() for _, e in ipairs(L.TestHooks.reports.funnel or {}) do if e.name == "FirstBossUpgraded" and e.userId == p.UserId then return true end end return false end)())
 local pay = Base.payload(plot).spots[1]
-L.check(ctx, "Base.State: level 2, income 1.25/s, nextCost 39", pay.level == 2 and near(pay.income, 1.25) and pay.nextCost == 39)
+L.check(ctx, "Base.State: level 2, income 1.25/s, nextCost 40 (PACE-3)", pay.level == 2 and near(pay.income, 1.25) and pay.nextCost == 40)
 -- the bought-cash rule: spending earned cash first, boughtCash never above cash
 L.hook(ctx, "SetBoughtCash", 39)
 task.wait(0.2)
 setCash(60)
 local bc0 = prof().boughtCash
 Upgrades.tryUpgrade(p, uid)
-L.check(ctx, "spend $39 of $60 with $39 bought: earned spent first, boughtCash drops to cash ($21)", at(1).level == 3 and near(prof().cash, 21) and near(prof().boughtCash, math.min(bc0, 21)), ("cash %s bought %s"):format(s(prof().cash), s(prof().boughtCash)))
+L.check(ctx, "spend $40 of $60 with $39 bought: earned spent first, boughtCash drops to cash ($20) (PACE-3 cost 40)", at(1).level == 3 and near(prof().cash, 20) and near(prof().boughtCash, math.min(bc0, 20)), ("cash %s bought %s"):format(s(prof().cash), s(prof().boughtCash)))
 -- to level 20, each step costs exactly the curve
 setCash(30000)
 local spentOk = true

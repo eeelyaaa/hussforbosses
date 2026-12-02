@@ -46,14 +46,15 @@ local function phaseA()
 	local sum2 = 0
 	for _, c in ipairs(B.SPEED_COST) do sum2 += c end
 	L.check(ctx, "S2 + LVL-1 Strength: 35 levels, value 1.35^(L-1) (L30 = 6,000, L35 = 27,000 to two figures)", B.STRENGTH_MAX == 35 and #B.STRENGTH_COST == 35 and near(SV(2), 1.35) and math.abs(SV(30) - 6000) / 6000 < 0.05 and math.abs(SV(35) - 27000) / 27000 < 0.05, s(SV(35)))
-	L.check(ctx, "S2 + LVL-1 Strength costs: L2 150, L5 1,800, L6 3,200, L15 640,000, L30 4.3B, L31 7.8B, L35 82B; total 184.47B", B.STRENGTH_COST[2] == 150 and B.STRENGTH_COST[5] == 1800 and B.STRENGTH_COST[6] == 3200 and B.STRENGTH_COST[15] == 640000 and B.STRENGTH_COST[30] == 4.3e9 and B.STRENGTH_COST[31] == 7.8e9 and B.STRENGTH_COST[35] == 82e9 and sum == 184469146250, s(sum))
+	-- PACE-3 (decisions.md PACE-3, requirements/pace-3-slower-economy.md 3.1): L6+ = 2,700 x 1.8^(L-5) (was 1,800); L1-5 unchanged
+	L.check(ctx, "S2 + LVL-1 + PACE-3 Strength costs: L2 150, L5 1,800, L6 4,900, L15 960,000, L30 6.5B, L31 12B, L35 120B; total 273.59B", B.STRENGTH_COST[2] == 150 and B.STRENGTH_COST[5] == 1800 and B.STRENGTH_COST[6] == 4900 and B.STRENGTH_COST[15] == 960000 and B.STRENGTH_COST[30] == 6.5e9 and B.STRENGTH_COST[31] == 12e9 and B.STRENGTH_COST[35] == 120e9 and sum == 273592573850, s(sum))
 	local formulaOk = true
 	for lv = 6, 35 do
-		local f = 1800 * 1.8 ^ (lv - 5)
+		local f = 2700 * 1.8 ^ (lv - 5) -- PACE-3
 		local mag = 10 ^ (math.floor(math.log10(f)) - 1)
 		if math.floor(f / mag + 0.5) * mag ~= B.STRENGTH_COST[lv] then formulaOk = false end
 	end
-	L.check(ctx, "S2 Strength costs from L6 = 1,800 x 1.8^(L-5) rounded to two figures", formulaOk)
+	L.check(ctx, "S2 + PACE-3 Strength costs from L6 = 2,700 x 1.8^(L-5) rounded to two figures", formulaOk)
 	L.check(ctx, "S2 + LVL-1 Speed: 12 levels, costs 100 400 1,600 6,500 26,000 100,000 400,000 1.6M 6.5M 26M 100M (total 134.63M)", B.SPEED_MAX == 12 and same(B.SPEED_COST, { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6, 26e6, 100e6 }) and sum2 == 134634600, s(sum2))
 	local tiers = {}
 	for lv = 1, 35 do tiers[lv] = B.TIER(lv) end
@@ -95,19 +96,19 @@ local function phaseA()
 	onPad()
 	-- tier change at 6
 	setv("SetStrength", 5)
-	setv("SetCash", 3200)
+	setv("SetCash", 4900) -- PACE-3: L6 costs 4,900 (was 3,200)
 	Bag.buyStrength(p, {})
-	L.check(ctx, "S2 Strength 5 -> 6 for $3,200: the bag tier becomes 2 (plot BagTier and Bag.State)", L.prof(ctx).strengthLevel == 6 and plot:GetAttribute("BagTier") == 2 and st() and st().tier == 2, tostring(plot:GetAttribute("BagTier")))
+	L.check(ctx, "S2 Strength 5 -> 6 for $4,900 (PACE-3): the bag tier becomes 2 (plot BagTier and Bag.State)", L.prof(ctx).strengthLevel == 6 and plot:GetAttribute("BagTier") == 2 and st() and st().tier == 2, tostring(plot:GetAttribute("BagTier")))
 	-- all the way to 35 with exactly the total (LVL-1)
 	setv("SetStrength", 1)
-	setv("SetCash", 184469146250)
+	setv("SetCash", 273592573850) -- PACE-3: the whole table (was 184,469,146,250)
 	local n = 0
 	for _ = 1, 36 do
 		Bag.buyStrength(p, {})
 		if res().ok then n += 1 end
 	end
 	pr = L.prof(ctx)
-	L.check(ctx, "S2 + LVL-1 the whole table: $184,469,146,250 buys exactly 34 levels to 35, cash 0, then 'cap'", n == 34 and pr.strengthLevel == 35 and math.abs(pr.cash) < 1e-3 and res().reason == "cap", ("%d levels, cash %s, last %s"):format(n, s(pr.cash), tostring(res().reason)))
+	L.check(ctx, "S2 + LVL-1 + PACE-3 the whole table: $273,592,573,850 buys exactly 34 levels to 35, cash 0, then 'cap'", n == 34 and pr.strengthLevel == 35 and math.abs(pr.cash) < 1e-3 and res().reason == "cap", ("%d levels, cash %s, last %s"):format(n, s(pr.cash), tostring(res().reason)))
 	L.check(ctx, "S2 at the cap: Bag.State nextStrengthCost nil, tier 6", st() and st().nextStrengthCost == nil and st().tier == 6 and plot:GetAttribute("BagTier") == 6)
 	-- speed
 	setv("SetCash", 100)

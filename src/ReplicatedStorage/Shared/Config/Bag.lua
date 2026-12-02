@@ -21,11 +21,14 @@ end
 -- Cost of buying level L (index L; level 1 is free), brief system 2's tables as printed (from level 5:
 -- 1,800 x 1.8 ^ (L - 5) rounded to two figures). Totals 9.67B (Strength) and 8.63M (Speed) to the brief's 30 / 10;
 -- LVL-1 adds Strength 31..35 (same rule: 7.8B .. 82B, total 184.47B) and Speed 11, 12 (26M, 100M; total 134.63M).
+-- PACE-3 (the manager, 2026-12-01: "a little slower on everything"; requirements/pace-3-slower-economy.md): levels 2..5 unchanged
+-- (150, 400, 900, 1,800: the first minutes and the tutorial's T12 row), from level 6: 2,700 x 1.8 ^ (L - 5) rounded to two
+-- figures (x1.5 of the old rule 1,800 x 1.8 ^ (L - 5)). Total 273.59B (was 184.47B). Was: 3,200, 5,800 .. 4.3B, 7.8B .. 82B.
 Bag.STRENGTH_COST = {
-	0, 150, 400, 900, 1800, 3200, 5800, 10000, 19000, 34000,
-	61000, 110000, 200000, 360000, 640000, 1.2e6, 2.1e6, 3.7e6, 6.7e6, 12e6,
-	22e6, 39e6, 71e6, 130e6, 230e6, 410e6, 740e6, 1.3e9, 2.4e9, 4.3e9,
-	7.8e9, 14e9, 25e9, 46e9, 82e9, -- LVL-1 (34: the rule gives 46B; the spec table's 45B was a rounding slip)
+	0, 150, 400, 900, 1800, 4900, 8700, 16000, 28000, 51000,
+	92000, 170000, 300000, 540000, 960000, 1.7e6, 3.1e6, 5.6e6, 10e6, 18e6,
+	33e6, 59e6, 110e6, 190e6, 340e6, 620e6, 1.1e9, 2.0e9, 3.6e9, 6.5e9,
+	12e9, 21e9, 38e9, 68e9, 120e9,
 }
 Bag.SPEED_COST = { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6, 26e6, 100e6 } -- 11, 12: LVL-1
 

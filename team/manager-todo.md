@@ -341,3 +341,11 @@ With "character should not slow down when carrying a boss" built (`Config.Carry.
 2. **Carry Speed upgrade track** (Upgrades panel, cash: 500, 2,000, 8,000, 32,000, 130,000): "Carrying runs at {a}% -> {b}% of your speed" / "Carry speed, % of your run". Buying it now changes nothing a player can feel (75% -> 100% of a rule that is off). It is hidden for Rocket Duck owners.
 3. The brief's tables (Carry speed 75%, Fast Carry row) describe the old rule.
 Options: change the texts and hide or retire the Carry Speed track (and say what the duck gives), or turn the slowdown back on (`SLOWDOWN = true`).
+
+## 2026-12-02 (overnight chat): optional, only if the load errors continue after the morning publish
+- BUG-PERM-1: the game now drops a sound that fails to load and the punch lands without its clip, so players are not stuck. If the
+  live error report still shows "Failed to load sound" / mesh / animation errors for these ids after the publish, the team suggests
+  granting the experience (universe 10779089797) on each asset (Creator Dashboard > the asset > Configure > Permissions >
+  Experiences > Add): 100565015513028 (thud take 1), 108300744517076 / 95367516286614 / 121316088414700 (cash piles S/M/B),
+  107484821578647 (cash pile texture), 107079293119205 (Jab3 R15). Not done by the team: a dashboard change the pack did not
+  approve. Medium confidence; same-group assets normally need no grant (`verification/perm-and-rate.md`).

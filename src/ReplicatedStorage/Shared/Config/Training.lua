@@ -36,13 +36,15 @@ Training.TRACKS = {
 	-- hearts: 3 + (L-1) hearts in fights, 3 -> 7 (LVL-1: 4 -> 5). 4 purchases, total 40.4B.
 	hearts = { max = 5, boostKey = "hearts", perLevel = 1,
 		COST = { 50000, 4e6, 400e6, 40e9 } },
-	-- mult: Strength Multiplier, Power gains x (1 + 0.05 x (L-1)), x1.00 -> x2.00. 20 purchases, total 503B.
+	-- mult: Strength Multiplier, Power gains x (1 + 0.05 x (L-1)), x1.00 -> x2.00. 20 purchases, total 750.3B.
+	-- PACE-3 (2026-12-01, requirements/pace-3-slower-economy.md): every cost x1.5, two figures (was 4,000 .. 310B, total 503B).
 	mult = { max = 21, boostKey = "power", perLevel = 0.05,
-		COST = { 4000, 10000, 27000, 70000, 180000, 480000, 1.2e6, 3.2e6, 8.4e6, 22e6, 56e6, 150e6, 380e6, 990e6,
-			2.6e9, 6.7e9, 17e9, 45e9, 120e9, 310e9 } },
-	-- cash: Cash Boost, all boss income x (1 + 0.05 x (L-1)), x1.00 -> x1.50. 10 purchases, total 24.9B.
+		COST = { 6000, 15000, 40000, 100000, 270000, 720000, 1.8e6, 4.8e6, 13e6, 33e6, 84e6, 220e6, 570e6, 1.5e9,
+			3.9e9, 10e9, 26e9, 68e9, 180e9, 460e9 } },
+	-- cash: Cash Boost, all boss income x (1 + 0.05 x (L-1)), x1.00 -> x1.50. 10 purchases, total 37.3B.
+	-- PACE-3: every cost x1.5, two figures (was 10,000 .. 20B, total 24.9B).
 	cash = { max = 11, boostKey = "income", perLevel = 0.05,
-		COST = { 10000, 50000, 250000, 1.2e6, 6.2e6, 31e6, 160e6, 780e6, 3.9e9, 20e9 } },
+		COST = { 15000, 75000, 380000, 1.8e6, 9.3e6, 46e6, 240e6, 1.2e9, 5.8e9, 30e9 } },
 	-- vault: Pad Vault, pad cap 2 + (L-1) hours (online and offline), 2 h -> 8 h (LVL-1: 5 -> 7). 6 purchases, total 7.04B.
 	vault = { max = 7, boostKey = "padCap", perLevel = 3600,
 		COST = { 20000, 250000, 3e6, 40e6, 500e6, 6.5e9 } },

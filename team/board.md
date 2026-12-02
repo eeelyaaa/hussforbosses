@@ -178,3 +178,9 @@ Evidence `verification/release-analytics.md`; TEAM CALL REL-AN-1..4. `tools/chec
 - [ ] On-screen checks (main session): the lane at 75 on a phone view, hazards, stopping at a ring, Upgrades bars, 9 hearts: `UNVERIFIED`
 - [ ] Curves FirstBossPlaced band re-baseline (tuned at walk 24): not run
 - [ ] BLOCKED: manager: at publish, Creator Hub > Shut down all servers (old servers cut new track levels on save)
+
+## Wrong boss model after a rejoin (REL-MODEL-1, the manager's top priority, 2026-12-01 late)
+- [x] REL-MODEL-1 fixed (scripter-rejoin, opus): client template fallback drew a neighbour creature; saves were right. BossVisuals + Base; checks RelModelEdit (old 3/5, new 8/0), RelModel/a 13/0; regressions Base a/b, Roam a/b/c, E2E/all, RelCarry/v1, BossLock/a all 0 fail. `verification/rejoin-model-bug.md`
+- [ ] On-screen (main session): a plot with bosses of several zones after Stop + Play, and the Boss panel portrait: `UNVERIFIED`
+- [ ] Not run: RelCarry a b c v2-v4 d1 d2 s1-s6, BossLock/t, CarryVisible, E2EM5/G3/G5
+- [ ] Live confirmation after the publish (the wife's account rejoining): `UNVERIFIED`, BLOCKED: manager (publish)

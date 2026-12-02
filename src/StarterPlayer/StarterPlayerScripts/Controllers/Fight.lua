@@ -446,7 +446,8 @@ local function onState(p: any)
 	end
 	logEvent("state", { state = p.state, fightId = p.fightId, reason = p.reason, band = p.band })
 	if p.state == "refused" then
-		pendingUntil = 0
+		-- NET-RATE-1: a 'ring' refusal may be asked again at once (below); any other waits REFUSED_HOLD_S (taps after a fight ends)
+		pendingUntil = if p.reason == "ring" then 0 else os.clock() + (Config.Fight.REFUSED_HOLD_S or 0)
 		-- Walking in, the press can beat the character's position to the server (M1-26b): ask once more.
 		if p.reason == "ring" and not retried then
 			retried = true

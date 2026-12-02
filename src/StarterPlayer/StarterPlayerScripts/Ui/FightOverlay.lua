@@ -205,7 +205,9 @@ end
 -- Row 3: "HP 99,995 / 100,000" right-aligned in what the hearts leave; the full commas first, the short form (99.9K / 100K) only when they do not fit.
 -- Nothing is cut: a label is never truncated here.
 function FightOverlay.fit()
-	if not S or not S.row then
+	-- integration gate 2026-12-02 (TutorialFixes: FightOverlay:258 index nil with 'Padding'): a plate whose HUD was destroyed without
+	-- FightOverlay.destroy() (a HUD rebuild) has lost its children; fitting it is a no-op until build() makes a new one
+	if not S or not S.row or not S.row.Parent or not S.row:FindFirstChildOfClass("UIListLayout") then
 		return
 	end
 	-- row 1

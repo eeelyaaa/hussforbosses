@@ -96,6 +96,46 @@ local function send(family: string, name: string, payload)
 	end)
 end
 
+-- NET-RATE-1 (live: Boss.Upgrade refused for rate on fast UPGRADE taps): a remote with a Config.Punch.CLIENT_GAP_S entry is sent at most
+-- once per gap; a faster tap waits its turn (up to CLIENT_QUEUE_MAX queued) instead of being sent and dropped silently by the server.
+-- BossPanel.pace = { sent, queued, overflow } for checks; BossPanel._sender replaces the send (checks, no server needed).
+BossPanel.pace = { sent = 0, queued = 0, overflow = 0 }
+BossPanel._sender = nil
+local paceNext: { [string]: number } = {}
+local paceWaiting: { [string]: number } = {}
+local function sendPaced(family: string, name: string, payload): boolean
+	local key = family .. "." .. name
+	local fire = BossPanel._sender or send
+	local gaps = Config.Punch.CLIENT_GAP_S
+	local gap = if type(gaps) == "table" then gaps[key] else nil
+	if type(gap) ~= "number" or gap <= 0 then
+		BossPanel.pace.sent += 1
+		fire(family, name, payload)
+		return true
+	end
+	local now = os.clock()
+	local at = math.max(now, paceNext[key] or 0)
+	if at > now and (paceWaiting[key] or 0) >= (Config.Punch.CLIENT_QUEUE_MAX or 4) then
+		BossPanel.pace.overflow += 1 -- a mash far past the gap: this tap is not sent (the queued ones still land)
+		return false
+	end
+	paceNext[key] = at + gap
+	if at <= now then
+		BossPanel.pace.sent += 1
+		fire(family, name, payload)
+	else
+		paceWaiting[key] = (paceWaiting[key] or 0) + 1
+		BossPanel.pace.queued += 1
+		task.delay(at - now, function()
+			paceWaiting[key] = math.max(0, (paceWaiting[key] or 1) - 1)
+			BossPanel.pace.sent += 1
+			fire(family, name, payload)
+		end)
+	end
+	return true
+end
+BossPanel.sendPaced = sendPaced
+
 local function build(body: Frame)
 	local zone, tier = Ids.parseCreature(info.creatureId)
 	local th = math.max(U.buttonH, Kit.minDesign(U.touchMin))
@@ -231,7 +271,7 @@ local function build(body: Frame)
 		BossPanel._capLine = cl
 	end
 	up.onActivated(function()
-		send("Boss", "Upgrade", { uid = info.uid })
+		sendPaced("Boss", "Upgrade", { uid = info.uid })
 	end)
 	local pick = Kit.Button(right, { name = "PickUp", text = N.ui.boss.pickUp, fill = C.white, ink = true, textSize = TY.button, size = UDim2.fromOffset(170, th), position = UDim2.fromOffset(0, 134 + th + rowGap + capH) })
 	pick.root.ZIndex = 3

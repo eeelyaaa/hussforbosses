@@ -285,6 +285,18 @@ for _, entry in ipairs({
 	end
 end
 
+-- REL-UPG-3: LAST, once every module above has connected its listeners: "client ready, resend" (Controllers/ClientReady). The server
+-- re-sends every join-time state a module that connected late may have missed, then the client sets HFB_ClientReady (the loading screen).
+do
+	local CR = optional(Controllers, "ClientReady")
+	if not rawget(CR, "_null") and type(rawget(CR, "start")) == "function" then
+		local ok, err = pcall(CR.start)
+		if not ok then
+			warn("[HFB] client: ClientReady.start failed: " .. tostring(err))
+		end
+	end
+end
+
 if #missing > 0 then
 	print("[HFB] client: not there yet, running as no-ops: " .. table.concat(missing, ", "))
 end

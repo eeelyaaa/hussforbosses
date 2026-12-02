@@ -2578,6 +2578,17 @@ function Kit.badgeStop(f: GuiObject)
 	end
 end
 function Kit.badgeHop(f: GuiObject)
+	-- integration gate 2026-12-02 (UiFun A8): count the hops that are really live. hopTokens is weak-keyed, so a badge dropped without
+	-- Destroy (a rebuilt HUD) left stats.hops one too high for good; after six such leaks no badge hopped for the rest of the session.
+	local live = 0
+	for g in pairs(hopTokens) do
+		if g.Parent then
+			live += 1
+		else
+			hopTokens[g] = nil
+		end
+	end
+	stats.hops = live
 	if hopTokens[f] or Kit.reduced() or stats.hops >= BADGE.MAX_HOPS then
 		return
 	end

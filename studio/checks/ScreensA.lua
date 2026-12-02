@@ -212,7 +212,7 @@ else
 				check(textOf(f, "Title") == "CHOMP FROG", tag .. ": boss title", textOf(f, "Title"))
 				local t = allText(f)
 				check(t:find("%$1%.50/s") and t:find("%$1%.75/s"), tag .. ": earns now $1.50/s and after $1.75/s", t:gsub("\n", "|"))
-				check(t:find("UPGRADE  %$51"), tag .. ": upgrade price from the brief's curve ($51)")
+				check(t:find("UPGRADE  %$53"), tag .. ": upgrade price from the curve ($53 at level 3: PACE-3 growth 1.33, was $51)")
 				check(not disabled(f, "Upgrade"), tag .. ": upgrade enabled with cash 1240")
 				Counters.setCash(10); BossPanel.onProfile({ cash = 10 }); task.wait()
 				check(disabled(Hud.layer():FindFirstChild("Modal_Boss"), "Upgrade"), tag .. ": upgrade disabled with cash 10")

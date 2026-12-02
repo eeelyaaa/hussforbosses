@@ -44,12 +44,16 @@ Punch.TAP_TIME_PAST_S = 1.0
 Punch.MAX_REPORTS_PER_SEC = 4
 Punch.RATE = {
 	["Punch.Report"] = 4,
-	["Fight.Start"] = 2,
+	["Fight.Start"] = 5, -- NET-RATE-1: 2 -> 5 (taps in the ring right after a fight ends; the client also waits Fight.REFUSED_HOLD_S after a refusal)
 	["Fight.Run"] = 2, -- TEAM CALL (M1-01): the contract gives none; same as Fight.Start
 	["Carry.Grab"] = 4,
 	["Base.Place"] = 4,
 	["Profile.TestReport"] = 10,
 }
+-- NET-RATE-1: client pacing for a button a player may mash (seconds between two sends of that remote). A tap inside the gap is queued
+-- (at most CLIENT_QUEUE_MAX waiting), never dropped, so the server's limit (Boss.Upgrade 12 a second) is never what refuses a real tap.
+Punch.CLIENT_GAP_S = { ["Boss.Upgrade"] = 0.12 }
+Punch.CLIENT_QUEUE_MAX = 4
 
 -- ======================================================================================== M3: the release huss
 -- Keys by M3-02 (team/requirements/m3-contract.md section D), values from M3-01's
@@ -102,7 +106,7 @@ Punch.OVERHOLD_SLACK_S = 0.25
 -- Gap rule (numbers section 6.3): a release is accepted only when its receipt is at least RATE_TOLERANCE (above, 0.75)
 -- x (busy of the previous accepted release + the shortest hold its own grade allows: three T - w3, two T - w2, one 0)
 -- after the previous accepted release's receipt; else refused 'rate'.
-Punch.RATE["Punch.Huss"] = 8 -- down + up = 4 pairs a second; the Net entry carries the same rate (Net's wins)
+Punch.RATE["Punch.Huss"] = 20 -- NET-RATE-1 (was 8 = 4 pairs a second, refused real mashing): 10 pairs a second; the Net entry carries the same rate (Net's wins)
 
 local function lv(level: number): number
 	return math.clamp(math.floor(level), 1, #Punch.HOLD_T)

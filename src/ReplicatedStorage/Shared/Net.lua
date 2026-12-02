@@ -91,7 +91,7 @@ Net.FAMILIES = {
 		--     the input. Judged hold = at - client hold start, unless it differs from the receipt-time hold by more
 		--     than HOLD_SLACK_S (then the receipt-time hold; counted holdMismatch). takeover=true: a hand release of
 		--     an auto hold (the better of hand and auto). Answered by Punch.Result.
-		Huss = c2s("{ seq: number, phase: 'down'|'up', at: number, context: ('bag'|'fight')?, auto: boolean?, takeover: boolean? }", 8, "M3-03 handles, M3-04 sends"),
+		Huss = c2s("{ seq: number, phase: 'down'|'up', at: number, context: ('bag'|'fight')?, auto: boolean?, takeover: boolean? }", 20, "M3-03 handles, M3-04 sends"), -- NET-RATE-1: 8 -> 20 (10 taps/s; Punch.lua judges busy/seq/timing)
 		-- s2c to owner, answering every accepted or refused 'down'. startAt = the server's hold start (server time;
 		-- later than the press when it came during the busy time); zone in seconds (Config.Punch.zone's table).
 		-- M5 G2 (M5-T-1 P4): reason also 'tutorial' (an Auto Punch down while the tutorial runs)
@@ -225,7 +225,7 @@ Net.FAMILIES = {
 	},
 	Boss = {
 		-- c2s. The caller owns uid on one of its spots, within PLACE_RANGE of it, level < 20, cash >= server cost; one mutate.
-		Upgrade = c2s("{ uid: string }", 5, "M2-11"),
+		Upgrade = c2s("{ uid: string }", 12, "M2-11"), -- NET-RATE-1: 5 -> 12 (BossPanel paces taps under it; cash/cap/range on the server)
 		-- s2c to owner. reason: 'cash'|'cap'|'range'|'notYours'|'specialCap' (TEAM CALL M6-ORC-ROO: the day-7 special at the level cap its
 		-- highest beaten zone allows, Config.Upgrades.specialLevelCap; Base.State's levelCap / capped / capZone say which zone opens more).
 		Result = s2c("{ uid: string, ok: boolean, reason: string?, level: number?, nextCost: number? }", "M2-11"),
@@ -294,12 +294,14 @@ Net.FAMILIES = {
 		-- Config.Training.REFUSE_*; track 'carry' refused for a pet_zoom owner ('included'); expect (optional) = the level
 		-- the client thinks it is buying FROM: if given and different, refused 'stale' (no double buy from a double tap).
 		-- One mutate: spend (earned cash first, the bought-cash rule) and level up; then Boosts.refresh(player).
-		Buy = c2s("{ track: string, expect: number? }", 5, "M3-F6-1"),
+		Buy = c2s("{ track: string, expect: number? }", 12, "M3-F6-1"), -- NET-RATE-1: 5 -> 12 (Training.BUY_RATE still caps accepted buys)
 		-- s2c to owner, on join and after every change (a buy, a rebirth, a pet that changes what is shown).
 		--   levels: every new track's level; next: the server's price of the next purchase (absent at the cap);
 		--   hidden: tracks not shown to this player ('carry' with pet_zoom); affordable: any purchase affordable now (the
 		--   HUD tile's green dot). "now -> next" is drawn from Config.Training; the live values are the Boost_<key> attributes.
-		State = s2c("{ levels: { [string]: number }, next: { [string]: number }, hidden: { [string]: boolean }, affordable: boolean }", "M3-F6-1"),
+		-- REL-UPG-3: also c2s {} (passive, Net rate 1/s): "I have no State, send one" (Ui/Upgrades on open with none yet). The server answers
+		-- with a forced State and Bag.State, at most one answer per Config.Ready.UPGRADES_REQUEST_COOLDOWN_S per player; extra keys ignored.
+		State = { kind = "event", dir = "both", rate = 1, passive = true, owner = "M3-F6-1, REL-UPG-3", payload = "c2s {} | s2c { levels: { [string]: number }, next: { [string]: number }, hidden: { [string]: boolean }, affordable: boolean }" },
 		-- s2c to owner, after each Buy. reason: 'bad'|'cap'|'cash'|'fight'|'carrying'|'included'|'stale'|'save'.
 		Result = s2c("{ track: string, ok: boolean, reason: string?, level: number? }", "M3-F6-1"),
 	},
@@ -356,7 +358,7 @@ Net.FAMILIES = {
 		GroupPromptReport = c2s("{ stage: 'cardShown'|'promptShown'|'result', status: string? }", 2, "M5-R-1"),
 		-- c2s, analytics only (the Invite funnel). stage (Ids.INVITE_STAGES): 'pressed' | 'promptShown' | 'unavailable' |
 		-- 'closed' | 'error'. Attribution never comes from the client: it is GetJoinData().ReferredByPlayerId on the server.
-		InviteReport = c2s("{ stage: 'pressed'|'promptShown'|'unavailable'|'closed'|'error' }", 2, "M5-R-1"),
+		InviteReport = c2s("{ stage: 'pressed'|'promptShown'|'unavailable'|'closed'|'error' }", 8, "M5-R-1"), -- NET-RATE-1: 2 -> 8 (one press sends up to 3 stages)
 		-- s2c to owner, on join and on every change: what the screen and the "!" need (badge rule D 6).
 		--   daily = { index, claimable, lastDay, weeks, nextDayAt }; group = { rewarded, cash (the amount a claim gives now),
 		--   seconds }; invite = { total, today, cap, cash (an inviter credit now), welcome (this player's gift is waiting),
@@ -539,6 +541,22 @@ do
 		State = { kind = "event", dir = "both", rate = 1, owner = "scripter-leaderboards", passive = true, payload = "c2s {} | s2c { weekId: number, endsAt: number, boards: { time: B, power: B, cash: B, bosses: B } }, B = { top: { { rank: number, userId: number, name: string, value: number } }, you: { value: number, rank: number?, beyond: boolean } }" },
 	}
 	Net.FAMILY_COUNT = 19 -- Leaderboards: + Leaderboards
+end
+
+-- ================================================================================================================
+-- REL-UPG-3 (scripter-upgstale, 2026-12-01): the "client ready, resend" step. A RemoteEvent fired before ANY handler is connected is queued
+-- and handed to the first handler that connects (create.roblox.com/docs/scripting/events/remote); a second module that connects later never
+-- sees it. Several client modules listen to the same join-time state (Audio connects first, Ui/Upgrades last), so a quick join's snapshot
+-- could reach only Audio, and states sent "only when changed" never came again (the Upgrades panel read every level as 1, REL-UPG-3).
+-- Handled by Systems/ClientReady, sent by Controllers/ClientReady (after every client module has started).
+-- ================================================================================================================
+do
+	-- both. c2s {} (passive, Net rate 1/s; extra keys ignored): "every listener is connected". The server answers at most once per
+	-- Config.Ready.COOLDOWN_S per player (a request inside the window is dropped silently). Answer, owner only: s2c { phase = 'begin',
+	-- expect = { "Family.Name" } } (the states it is about to re-send), then every join-time owner state again, forced (each an idempotent
+	-- state, never a one-off event), then s2c { phase = 'done' }. Reliable events arrive in order, so 'done' means "all of them are in".
+	-- A request before the profile is live is held and answered Config.Ready.JOIN_SETTLE_S after the join (the join's own sends go first).
+	Net.FAMILIES.Profile.Ready = { kind = "event", dir = "both", rate = 1, passive = true, owner = "REL-UPG-3", payload = "c2s {} | s2c { phase: 'begin'|'done', expect: { string }? }" }
 end
 
 -- PTR-2 (requirements/playtime-rewards.md 4.1): Net.onActivity(fn(player, family, name)), SERVER only. fn runs whenever any c2s

@@ -49,7 +49,10 @@ Tutorial.TILE_SHOW_S = 2.5 -- T13: the Pets tile 2.5 s, then the Rebirth tile 2.
 
 -- Rewards (D 8 T9, T14)
 Tutorial.REWARD = { cash = 100, boost = "power2x", seconds = 10 * 60 } -- T14 CLAIM, once (the write that sets tutorialDone)
-Tutorial.PAD_WELCOME_CASH = 25 -- T9: the first boss pad starts with $25, once per account (welcomePadCash)
+-- T9: the first boss pad starts with this, once per account (welcomePadCash). PACE-3 tutorial affordability (2026-12-01; live data:
+-- players quit at T11; the manager: "you often don't immediately have enough cash for the first upgrade"): 25 -> 200, so T11's boss
+-- upgrade (Bag Brute $15, Chomp Frog $30) AND T12's Strength row (level 2, $150) are both affordable the moment each is pointed at.
+Tutorial.PAD_WELCOME_CASH = 200
 
 -- While the tutorial runs (D 8): Auto Punch off (owners keep the toggle after T14), HUD badges hidden, the Starter Pack
 -- offer and the daily pop-up wait for T14.
@@ -99,5 +102,40 @@ Tutorial.POWER_GOAL_WALK_CAP_S = 0
 -- landed in the fight, a non-counter beat cannot take the boss below this share of its health; the counter's release
 -- (x COUNTER_MULT) can finish it. Outside the tutorial nothing changes.
 Tutorial.FIRST_FIGHT_FLOOR = 0.1
+
+-- TUT-ZONE1 (2026-12-01; Explore: the biggest early quit was T5 goToBoss, then T1 walkToBag and T8 carryHome): a TEMPORARY trail of flat voxel
+-- dashes on the ground along the walkable route from the player to the world step's target (Controllers/TutorialTrail), with a wave marching
+-- toward it. Studs and seconds; the colours are Tokens'. Set ENABLED = false to take it out (nothing else depends on it).
+-- STEPS: the aim names (Controllers/Tutorial ARROW_FOR) that lay a trail; STOP = studs short of the target by aim name.
+Tutorial.TRAIL = {
+	ENABLED = true,
+	STEPS = { bagPad = true, bagBoss = true, emptySpot = true, droppedBoss = true, cashPad = true },
+	STOP = { bagPad = 3, bagBoss = 9, emptySpot = 3, droppedBoss = 3, cashPad = 3 },
+	STOP_STUDS = 3,
+	DROP = { bagBoss = 4, droppedBoss = 4 }, -- the target's point is this far above the ground (the boss arrow aims 4 studs up)
+	SPACING = 6, -- studs between dashes
+	FIRST_STUDS = 6, -- the first dash is this far ahead of the player
+	MAX_AHEAD = 96, -- the dashes reach this far along the route
+	MAX_MARKERS = 18,
+	INK = { 3.2, 0.16, 3.6 }, -- the dark outline slab (across, thick, along)
+	INK_Y = 0.13,
+	TIP = { 2.2, 0.16, 2.8 }, -- the yellow dash on it
+	TIP_Y = 0.28,
+	WAVE_SPEED = 18, -- studs/s the bright wave moves toward the target
+	WAVE_PERIOD = 42, -- studs between wave fronts
+	WAVE_LEN = 13, -- studs of route lit by each front (about two dashes)
+	WAVE_GROW = 1.3,
+	WAVE_LIFT = 0.25,
+	PULSE_S = 1.6, -- the no-progress flash: every dash white, the wave twice as fast
+	UPDATE_S = 0.1, -- dashes re-placed this often (the player walks 16 studs/s)
+	RECALC_S = 1.2, -- the route is looked at again at most this often ...
+	RECALC_MOVE_STUDS = 6, -- ... when the player moved this far from where it began ...
+	RECALC_TARGET_STUDS = 8, -- ... or the target moved this far
+	PASSED_STUDS = 5, -- a route point this close to the player is behind them
+	AGENT_RADIUS = 2.5,
+	AGENT_HEIGHT = 5,
+	WAYPOINT_SPACING = 12,
+	NAV_RETRY_BACK = 8, -- no route to the target itself: try this many studs short of it, toward the player
+}
 
 return Tutorial

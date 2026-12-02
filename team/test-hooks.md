@@ -191,3 +191,12 @@ it does nothing). All four are client hooks: display and sound only, no remote, 
 | LbWeek | `HFB_LbWeek` | config | number | a week id (`floor((unix - 345600) / 604800)`; this week + 1 = next week): the current UTC week for the boards (store names, `endsAt`); set while players are in, the next tick rolls every tracked player over (old week flushed, new week from 0). The test clears it | Leaderboards (2026-12-01) | `Systems/Leaderboards` |
 | LbFake | `HFB_LbFake` | config | number | `1`..`10`: every board's top list becomes that many fake rows (userId -1001.., names Tester1.., large power and cash values) at the next refresh; nothing is written. The display's look hook: set it, then `HFB_LbRefresh = true`; clear it (and refresh again) after | Leaderboards (2026-12-01) | `Systems/Leaderboards` |
 | LbRefresh | `HFB_LbRefresh` | state | boolean | `true`: fetch the three top lists now and send `Leaderboards.State` to every tracked player (instead of waiting up to 120 s) | Leaderboards (2026-12-01) | `Systems/Leaderboards` |
+
+## Join loading screen (gui-loading, 2026-12-01; `verification/loading-screen.md`; `ReplicatedFirst/Loading.client.lua`)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| LoadingForce | `HFB_LoadingForce` | client | string | `ready` = the loading screen treats the join as ready at once (no handshake signal needed); `hold` = it never becomes ready, so the hard timeout ends it; unset = the real signal (`Players.LocalPlayer` attribute `HFB_ClientReady`). Read live while the screen shows; set it BEFORE play starts to catch the first frame | LOAD-1 | `ReplicatedFirst/Loading.client.lua` |
+| LoadingDelay | `HFB_LoadingDelay` | client | number | Seconds: the screen stays up at least this long (to look at it on a device size); the ready signal and the HUD are still required after it | LOAD-1 | `ReplicatedFirst/Loading.client.lua` |
+| LoadingTimeout | `HFB_LoadingTimeout` | client | number | Seconds: replaces `Config.Loading.TIMEOUT_S` (25), to test the hard timeout without waiting | LOAD-1 | `ReplicatedFirst/Loading.client.lua` |
+
+Also written by the screen: `Players.LocalPlayer` attribute `HFB_LoadingDone = true` once it has faded out (a check can wait on it).

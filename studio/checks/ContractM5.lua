@@ -143,9 +143,9 @@ try("D", function()
 		and R.INVITE.INVITER_MINUTES == 10 and R.INVITE.INVITER_MIN == 1000 and R.INVITE.INVITER_BOOST == "income2x" and R.INVITE.DAILY_CAP == 5 and R.INVITE.GAP_S == 60
 		and R.INVITE.INBOX_MAX == 50 and R.INVITE.INBOX_POLL_S == 120 and R.INVITE.JOINDATA_TRIES == 10 and R.QUOTE_S == 300 and R.DAY_S == 86400)
 	local T = Config.Tutorial
-	C("D11 Tutorial: 60% / 40% (T6) / 25%, skip from 5, 45 s pulse, reward $100 + 2x Power 10 min, pad $25, resume 6,7->5 9->8",
+	C("D11 Tutorial: 60% / 40% (T6) / 25%, skip from 5, 45 s pulse, reward $100 + 2x Power 10 min, pad $200 (PACE-3), resume 6,7->5 9->8",
 		near(T.DIM, 0.6) and near(T.STEPS[6].dim, 0.4) and near(T.VIGNETTE, 0.25) and T.SKIP_FROM == 5 and T.IDLE_PULSE_S == 45 and T.REWARD.cash == 100
-		and T.REWARD.boost == "power2x" and T.REWARD.seconds == 600 and T.PAD_WELCOME_CASH == 25 and T.RESUME[6] == 5 and T.RESUME[7] == 5 and T.RESUME[9] == 8)
+		and T.REWARD.boost == "power2x" and T.REWARD.seconds == 600 and T.PAD_WELCOME_CASH == 200 and T.RESUME[6] == 5 and T.RESUME[7] == 5 and T.RESUME[9] == 8)
 	local An = Config.Analytics
 	local nF, nC = 0, 0
 	for _ in pairs(An.FUNNELS) do nF += 1 end

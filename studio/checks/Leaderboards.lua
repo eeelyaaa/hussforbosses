@@ -84,7 +84,7 @@ local ok, err = pcall(function()
 		check("A1 the contract: family Leaderboards = { State } only (both, rate 1, passive: not playtime activity); FAMILY_COUNT 19",
 			fam and n == 1 and fam.State.dir == "both" and Net.rateFor("Leaderboards", "State") == 1 and fam.State.passive == true and Net.FAMILY_COUNT == 19, n)
 		local F = Config.Features
-		check("A2 the flag LEADERBOARDS = { Studio = true, Live = false } with a GATES entry; on in Studio", F.FLAGS.LEADERBOARDS and F.FLAGS.LEADERBOARDS.Studio == true and F.FLAGS.LEADERBOARDS.Live == false
+		check("A2 the flag LEADERBOARDS = { Studio = true, Live = true } (released on Live in the 2026-12-01 evening build, e62ec45) with a GATES entry; on in Studio", F.FLAGS.LEADERBOARDS and F.FLAGS.LEADERBOARDS.Studio == true and F.FLAGS.LEADERBOARDS.Live == true
 			and F.GATES.LEADERBOARDS == "team/verification/leaderboards.md" and LB.enabled() == true and #F.audit(F.FLAGS, F.GATES) == 0)
 		local e = LB.endsAt(W)
 		local d = os.date("!*t", e)

@@ -36,13 +36,16 @@ Zones.POWER = {
 -- M5-D-1 (m5-economy.md section 3): the brief's table, zones 2 to 6 scaled x1.25 .. x1.79 for the 200-stud zones
 -- (applied by M5-Z-2 with the zone flip; zone 1 unchanged). The brief's table was: z2 8 .. 480, z3 60 .. 3,600,
 -- z4 450 .. 27,000, z5 3,500 .. 210,000, z6 28,000 .. 1,680,000.
+-- PACE-3 (the manager, 2026-12-01: "a little slower on everything"; requirements/pace-3-slower-economy.md): zone 1 unchanged (the
+-- tutorial and first upgrades), zones 2..6 x0.9, x0.8, x0.75, x0.7, x0.6, two figures. Was: z2 10 .. 600, z3 85 .. 5,000,
+-- z4 720 .. 43,000, z5 6,300 .. 375,000, z6 50,000 .. 3,000,000. Every placed boss of zones 2..6 earns that much less at once.
 Zones.INCOME = {
 	z1_t1 = 1, z1_t2 = 2, z1_t3 = 4, z1_t4 = 8, z1_t5 = 20, z1_t6 = 60,
-	z2_t1 = 10, z2_t2 = 20, z2_t3 = 40, z2_t4 = 80, z2_t5 = 200, z2_t6 = 600,
-	z3_t1 = 85, z3_t2 = 170, z3_t3 = 340, z3_t4 = 680, z3_t5 = 1700, z3_t6 = 5000,
-	z4_t1 = 720, z4_t2 = 1450, z4_t3 = 2900, z4_t4 = 5800, z4_t5 = 14500, z4_t6 = 43000,
-	z5_t1 = 6300, z5_t2 = 12500, z5_t3 = 25000, z5_t4 = 50000, z5_t5 = 125000, z5_t6 = 375000,
-	z6_t1 = 50000, z6_t2 = 100000, z6_t3 = 200000, z6_t4 = 400000, z6_t5 = 1000000, z6_t6 = 3000000,
+	z2_t1 = 9, z2_t2 = 18, z2_t3 = 36, z2_t4 = 72, z2_t5 = 180, z2_t6 = 540,
+	z3_t1 = 68, z3_t2 = 140, z3_t3 = 270, z3_t4 = 540, z3_t5 = 1400, z3_t6 = 4000,
+	z4_t1 = 540, z4_t2 = 1100, z4_t3 = 2200, z4_t4 = 4400, z4_t5 = 11000, z4_t6 = 32000,
+	z5_t1 = 4400, z5_t2 = 8800, z5_t3 = 18000, z5_t4 = 35000, z5_t5 = 88000, z5_t6 = 260000,
+	z6_t1 = 30000, z6_t2 = 60000, z6_t3 = 120000, z6_t4 = 240000, z6_t5 = 600000, z6_t6 = 1800000,
 	z1_t0 = 0.5, -- M5 (D 3): half a Chomp Frog; first upgrade COST(0.5, 1) = $15
 	-- M6-CT-1 (audit A4; m6-contract.md section 2): the day-7 special has a row in INCOME and POWER, so every reader keyed by creature
 	-- id (Carry's POWER test, BoughtMark, Base, Upgrades, the client panels) answers for it. Both are the zone-1 Epic's (z1_t4): the

@@ -98,7 +98,7 @@ else
 
 	if ctx.phase == "a" then
 		-- the numbers on paper: D 3.1 verbatim
-		local D = { walk = { 13, 79.9e6, 36 }, carry = { 6, 172500 }, focus = { 15, 2.02e9 }, hearts = { 5, 40.404e9 }, mult = { 21, 503e9 }, cash = { 11, 24.9e9 }, vault = { 7, 7.0433e9 } } -- LVL-1: walk, focus, hearts, vault
+		local D = { walk = { 13, 79.9e6, 36 }, carry = { 6, 172500 }, focus = { 15, 2.02e9 }, hearts = { 5, 40.404e9 }, mult = { 21, 750.3e9 }, cash = { 11, 37.3e9 }, vault = { 7, 7.0433e9 } } -- LVL-1: walk, focus, hearts, vault; PACE-3 (decisions.md PACE-3): mult, cash
 		local bad = {}
 		for _, t in ipairs(NEW) do
 			local row = T.TRACKS[t]
@@ -108,8 +108,8 @@ else
 				table.insert(bad, ("%s max %s n %d total %s"):format(t, s(row.max), #row.COST, s(sum)))
 			end
 		end
-		L.check(ctx, "D 3.1 + LVL-1: seven tracks, max = purchases + 1, totals 79.9M / 172.5K / 2.02B / 40.4B / 503B / 24.9B / 7.04B (1%)", #bad == 0 and #NEW == 7, table.concat(bad, "; "))
-		L.check(ctx, "Upgrades.Buy has a rate (5 a second) in Net", L.Net.rateFor("Upgrades", "Buy") == 5, L.Net.rateFor("Upgrades", "Buy"))
+		L.check(ctx, "D 3.1 + LVL-1 + PACE-3: seven tracks, max = purchases + 1, totals 79.9M / 172.5K / 2.02B / 40.4B / 750.3B / 37.3B / 7.04B (1%; PACE-3 mult and cash x1.5)", #bad == 0 and #NEW == 7, table.concat(bad, "; "))
+		L.check(ctx, "Upgrades.Buy has a rate (12 a second since NET-RATE-1) in Net", L.Net.rateFor("Upgrades", "Buy") == 12, L.Net.rateFor("Upgrades", "Buy"))
 		L.check(ctx, "a fresh profile: every track at level 1", (function() for _, t in ipairs(NEW) do if lv(t) ~= 1 then return false end end return true end)(), snapUp())
 
 		-- the limiter (its own section, first: nothing else bought in the last second)

@@ -248,10 +248,30 @@ events), Acquisition, and the server error report.
 
 | Day | Spend A / B | Impr. B | Clicks B | CTR B (clicks / impr.) | Plays A / B | CPP A / B | Playtime per play A / B | K&S progress (x / 100) | Joined | FirstHuss | FirstBossBeaten | FirstBossPlaced | TutorialComplete | Phone share of Joined | ReturnedNextDay (users) | Errors seen / bugs reported |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tue 1 (read 22:15 PST by the evening chat; ads live from 14:30 PST) | $0.06 / $2.00 | 17,191 | 229 | 1.3% | not yet (48 h delay) | not yet | not yet | 0 (as of 18:00) | 20 (7 days, 2 are test accounts; data to 20:00) | 19 | 15 | 14 | 12 | not read | too early | 111 after the 22:04 publish (95 "Failed to load sound: Requester does not have permission"), 0 before; 0 reports (Feedback empty, community channels empty) |
 | Wed 2 | | | | | | | | | | | | | | | | |
 | Thu 3 | | | | | | | | | | | | | | | | |
 | Fri 4 | | | | | | | | | | | | | | | | |
 | Sat 5 (to 12:00 UTC) | | | | | | | | | | | | | | | | |
+
+**Tue 1 notes.** Both campaigns on, status Learning, both scheduled Dec 1 14:30 to Dec 7 23:59 PST (Plays now has an end
+date), gameplay video attached to both. Kids & Select ($10/day) delivered only 227 impressions, 5 clicks (2.2%): it is
+barely serving while the game is 16+ only. Learning period: compare nothing yet (rule 1).
+
+Image table, Tue 1, Plays campaign (rows as Ads Manager lists them; image described by its text and picture):
+| Image | Spent | Impr. | Clicks | CTR |
+|---|---|---|---|---|
+| "HUSS", boy at the bag (a) | $0.08 | 753 | 9 | 1.2% |
+| "HUSS HUSS HUSS!", red bag + blue boss (a) | $0.10 | 1,086 | 13 | 1.2% |
+| "HUSS", boy at the bag (b) | $0.59 | 4,891 | 66 | 1.3% |
+| "HUSS HUSS HUSS!", blue dragon, light sky | $0.58 | 3,854 | 61 | 1.6% |
+| no text, red bag + blue boss | $0.08 | 658 | 6 | 0.9% |
+| no text, boy at the bag | $0.13 | 1,323 | 14 | 1.1% |
+| "HUSS HUSS HUSS!", red bag + blue boss (b) | $0.28 | 2,595 | 37 | 1.4% |
+| "HUSS FOR BOSSES", blue dragon | $0.08 | 813 | 7 | 0.9% |
+| "HUSS FOR BOSSES / HUSS HUSS HUSS!", red bag | $0.12 | 1,218 | 16 | 1.3% |
+Kids & Select: 6 images, 227 impressions in all (one row read: 44 impr., 1 click). Nothing reaches the 2,000 / 30 bar
+except rows 3, 4 and 7; even those are inside each other's noise band.
 
 Plus once a day, the image table: id, impressions, clicks, CTR, plays, playtime (copy the Ads Manager rows; the team
 does the pooling). Paste both into the chat or `team/lessons.md`; the team turns them into the day's one change

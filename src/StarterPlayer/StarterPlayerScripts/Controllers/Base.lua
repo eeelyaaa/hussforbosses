@@ -57,6 +57,7 @@ local sellTile = nil
 local dropTile = nil -- REL-CARRY-2: the DROP tile (Sell row), shown while carrying anywhere
 local ui = {} -- lazily required Ui modules: BossPanel, BagPanel, Confirm, Hud
 local placed = {} -- "plot:i" -> { model, uid }
+local waitingModel = {} -- REL-MODEL-1: "plot:i" -> the uid whose model this spot waits for (BossVisuals.onTemplate)
 local pads = {} -- "plot:i" -> { part, gui, label, slabs = {parts}, cash, model = MeshPart?, modelSize = "S"|"M"|"B"? }
 local glow = {} -- spot part -> Highlight
 local placeShown = false
@@ -192,6 +193,20 @@ local function showPlaced(plotId, i: number, data, landing: boolean)
 	end
 	local model = BossVisuals.make(data.creatureId, Config.Carry.MAX_HEIGHT)
 	if not model then
+		-- REL-MODEL-1: at join Base.State comes before the Persistent boss models; draw this boss when ITS model arrives (never another's)
+		if waitingModel[key] ~= data.uid then
+			waitingModel[key] = data.uid
+			BossVisuals.onTemplate(data.creatureId, function()
+				if waitingModel[key] == data.uid then
+					waitingModel[key] = nil
+				end
+				local pl = plots[plotId]
+				local cur = pl and pl.spots[i]
+				if cur and not cur.carried and cur.uid == data.uid and placed[key] == nil then
+					showPlaced(plotId, i, cur, false)
+				end
+			end)
+		end
 		return
 	end
 	-- M4-F10-3 (applied at M4 integration): a placed Titan keeps its tint and the modest placed aura; its size stays the plot's

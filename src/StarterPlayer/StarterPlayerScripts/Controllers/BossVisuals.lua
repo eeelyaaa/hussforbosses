@@ -213,6 +213,7 @@ function V.visibleFrom(cam: Vector3, pos: Vector3): boolean
 end
 
 local templates = {}
+local templateWaiters = {} -- REL-MODEL-1: base creature id -> { fn } waiting for its template (V.onTemplate)
 local recs = {} -- roamerId -> rec
 local stats = { created = 0, destroyed = 0, bursts = 0, reused = 0, pooled = 0 }
 -- M3-50 roamer pool (perf M3-41 fix 3): a roamer leaving draw range parks its model (unparented, reset) and the next roamer of the
@@ -296,43 +297,92 @@ local function capture(m: Model): boolean
 		end
 	end
 	templates[id] = t
+	-- REL-MODEL-1: whoever waited for this creature's template (a placed boss at join) draws it now
+	local waiting = templateWaiters[id]
+	if waiting then
+		templateWaiters[id] = nil
+		for _, fn in ipairs(waiting) do
+			task.spawn(fn)
+		end
+	end
 	return true
 end
 
--- Waits (up to 15 s) for a world boss to arrive whole, then takes the template.
+-- Waits for a world boss to arrive whole, then takes the template. REL-MODEL-1: up to 120 s (was 15: on a slow join a model that
+-- came whole later was never taken, and the old nearest-tier fallback drew another creature in its place).
 local function watch(m: Instance)
 	if not m:IsA("Model") or m:IsDescendantOf(V.fx()) then
 		return
 	end
 	task.spawn(function()
 		local t0 = os.clock()
-		while m.Parent and not capture(m) and os.clock() - t0 < 15 do
+		while m.Parent and not capture(m) and os.clock() - t0 < 120 do
 			task.wait(0.1)
 		end
 	end)
 end
 
--- The template for an id: its own, else (a model not imported yet) the template of the same zone nearest in tier.
+-- The world's own model of an id (the tagged Persistent Boss_<id>), not a client clone.
+local function worldModel(creatureId: string): Model?
+	local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
+	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
+		if m:IsA("Model") and m:GetAttribute("CreatureId") == creatureId and not (fx and m:IsDescendantOf(fx)) then
+			return m
+		end
+	end
+	return nil
+end
+
+-- The template drawn for an id: its OWN model only (a stand-in id: its base's, scaled by makeModel). REL-MODEL-1 (the manager,
+-- 2026-12-01: "her cinder newt became a dragon"): this used to fall back to the same zone's nearest tier while a template was missing.
+-- At join the Persistent boss models arrive after Base.State, so a placed Cinder Newt (z5_t1) was cloned from Ember Drake (z5_t5)
+-- and kept that model until the boss moved. Now a missing template is nil and the caller waits (V.onTemplate) or retries.
+local function baseIdOf(creatureId: string): string
+	local row = Skin.creature(creatureId)
+	return if row and row.baseId then row.baseId else creatureId
+end
+
 local function templateFor(creatureId: string)
-	local t = templates[creatureId]
+	local baseId = baseIdOf(creatureId)
+	local t = templates[baseId]
 	if t then
 		return t
 	end
-	local zone, tier = string.match(creatureId, "^z(%d+)_t(%d+)$")
-	if not zone then
-		return nil
+	local w = worldModel(baseId)
+	if w and capture(w) then
+		return templates[baseId]
 	end
-	local best, bestGap = nil, math.huge
-	for id, tpl in pairs(templates) do
-		local z, ti = string.match(id, "^z(%d+)_t(%d+)$")
-		if z == zone then
-			local gap = math.abs(tonumber(ti) - tonumber(tier))
-			if gap < bestGap then
-				best, bestGap = tpl, gap
-			end
-		end
+	return nil
+end
+
+-- REL-MODEL-1: fn runs once when the creature's template exists (at once, deferred, if it already does). For callers that do not
+-- retry by themselves (Controllers/Base's placed bosses).
+function V.onTemplate(creatureId: string, fn: () -> ())
+	if type(creatureId) ~= "string" then
+		return
 	end
-	return best
+	local baseId = baseIdOf(creatureId)
+	if templateFor(baseId) then
+		task.defer(fn)
+		return
+	end
+	local list = templateWaiters[baseId]
+	if not list then
+		list = {}
+		templateWaiters[baseId] = list
+	end
+	table.insert(list, fn)
+end
+
+-- For checks (studio/checks/RelModelEdit.lua): forget a taken template so the join race can be replayed in one edit session.
+function V._forgetTemplate(creatureId: string)
+	templates[creatureId] = nil
+end
+
+-- For checks: the CreatureId of the template an id is drawn from now (nil while it has none). Equal to the id's base for every id.
+function V.templateId(creatureId: string): string?
+	local t = if type(creatureId) == "string" then templateFor(creatureId) else nil
+	return t and t:GetAttribute("CreatureId") or nil
 end
 
 function V.source(creatureId: string, roamerId: string?): Model?
@@ -349,13 +399,7 @@ function V.source(creatureId: string, roamerId: string?): Model?
 			return rr.boss
 		end
 	end
-	local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
-	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
-		if m:IsA("Model") and m:GetAttribute("CreatureId") == creatureId and not (fx and m:IsDescendantOf(fx)) then
-			return m
-		end
-	end
-	return nil
+	return worldModel(creatureId)
 end
 
 local inited = false
@@ -386,16 +430,8 @@ local function makeModel(creatureId: string, maxHeight: number?, extra: number?,
 		end
 	end
 	local row = Skin.creature(creatureId)
-	local t = if row then templates[row.baseId] else nil
-	t = t or templateFor(creatureId)
-	if not t then
-		local s = V.source(creatureId)
-		if not s then
-			return nil
-		end
-		capture(s) -- the world boss may be posed by now; sanitize resets the joints and make() re-poses the body
-		t = (row and templates[row.baseId]) or templateFor(creatureId)
-	end
+	-- REL-MODEL-1: only the creature's own template (its base's for a stand-in); nil until it has arrived, never another creature's
+	local t = templateFor(creatureId)
 	if not t then
 		return nil
 	end
@@ -435,19 +471,7 @@ function V.portraitModel(creatureId: string): Model?
 	if type(creatureId) ~= "string" then
 		return nil
 	end
-	local row = Skin.creature(creatureId)
-	local baseId = if row then row.baseId else creatureId
-	local t = templates[baseId]
-	if not t then
-		local fx = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: client-created folder
-		for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
-			if m:IsA("Model") and m:GetAttribute("CreatureId") == baseId and not (fx and m:IsDescendantOf(fx)) then
-				capture(m)
-				break
-			end
-		end
-		t = templates[baseId] or templateFor(creatureId)
-	end
+	local t = templateFor(creatureId) -- REL-MODEL-1: its own template only (taken from the world model on first use)
 	if not t then
 		return nil
 	end

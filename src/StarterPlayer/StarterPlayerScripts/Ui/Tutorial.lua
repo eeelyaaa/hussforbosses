@@ -981,6 +981,29 @@ local function placePointer(dir: Vector2)
 	end
 end
 
+-- TUT-ZONE1: the distance in studs beside the edge pointer too (a world target off screen), under it, or over it at the bottom edge
+local function showPointerDist(dist: number?)
+	local d = S.dist
+	local r = S.pointer.rect
+	if not (d and r and dist ~= nil) then
+		return
+	end
+	local n = math.floor(dist + 0.5)
+	if S.distN ~= n then
+		S.distN = n
+		d.Text = string.upper(Hud.fill(N.ui.tutorial.distance, { n = n }))
+	end
+	local sz = rootSize()
+	local th = TY.small + 8
+	local y = r.y1 + T.DIST_GAP
+	if y + th > sz.Y - Kit.safeInsets().bottom then
+		y = r.y0 - T.DIST_GAP - th
+	end
+	local halfW = 60
+	d.Position = UDim2.fromOffset(math.clamp((r.x0 + r.x1) / 2, halfW, sz.X - halfW), y)
+	d.Visible = true
+end
+
 local function hidePointer()
 	local p = S.pointer
 	p.holder.Visible = false
@@ -1785,6 +1808,7 @@ function Tutorial._frame(dt: number)
 	-- the edge pointer: a world target not on screen (world steps and screen steps alike)
 	if off and (not haveHoles or spec.kind == "world" or phone) and not hidden then
 		placePointer(off.dir)
+		showPointerDist(off.dist)
 	else
 		hidePointer()
 	end

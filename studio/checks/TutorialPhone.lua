@@ -160,6 +160,18 @@ local function runViewport(v)
 			check(hit == nil, v.name .. ": pointer " .. c[1] .. " is not under the banner, tiles, counters, Skip or touch controls", tostring(hit) .. " " .. fmt(r))
 		end
 		check(not s.arrowShown, v.name .. ": no screen arrow for an off-screen target " .. c[1])
+		-- TUT-ZONE1: the distance in studs beside the edge pointer too, on screen, off the pointer and the banner
+		TutUi.testDist = 120
+		local s5 = pointerAt(c[2], c[3], c[4], c[1] .. "-d")
+		local dl = TutUi.root():FindFirstChild("Dist")
+		check(s5.dist == string.upper(N.ui.tutorial.distance:gsub("{n}", "120")), v.name .. ": pointer " .. c[1] .. " shows the distance in studs", tostring(s5.dist))
+		if dl and dl.Visible and s5.pointer then
+			local dr = rectOfGui(dl)
+			dr = { x0 = (dr.x0 + dr.x1) / 2 - 36, x1 = (dr.x0 + dr.x1) / 2 + 36, y0 = dr.y0, y1 = dr.y1 } -- the text's own width is about 72 design px
+			check(dr.y0 >= -0.5 and dr.y1 <= sz.Y + 0.5 and dr.x0 >= -0.5 and dr.x1 <= sz.X + 0.5, v.name .. ": pointer " .. c[1] .. ": the distance is on screen", fmt(dr))
+			check(not overlap(dr, s5.pointer), v.name .. ": pointer " .. c[1] .. ": the distance is not on the pointer", fmt(dr) .. " vs " .. fmt(s5.pointer))
+		end
+		TutUi.testDist = nil
 	end
 	-- the world arrow on an on-screen target: far = the tip on the target's screen position, with the distance; close = aside, no distance
 	Kit.testInsets = nil

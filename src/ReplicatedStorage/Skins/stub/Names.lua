@@ -28,6 +28,7 @@ return {
 	tiers = byIndex("tier", 6),
 	creatures = byKey(Ids.ALL_CREATURES), -- M6-CT-1: the 37 and the day-7 special
 	hazards = byIndex("hazard", 6),
+	loading = { line = "loading.line", slow = "loading.slow", done = "loading.done" }, -- LOAD-1 mirror (integration gate 2026-12-02: CheckSkin B)
 	bags = byIndex("bag", 6),
 	bands = byKey(Ids.BANDS),
 	grades = { good = "good", perfect = "perfect" },
@@ -244,6 +245,7 @@ return {
 			restricted = "restricted",
 			cancelled = "cancelled",
 			stale = "stale",
+			upgradeStale = "upgradeStale", -- REL-UPG-3
 			busy = "busy",
 			owned = "owned",
 			needAuto = "needAuto",

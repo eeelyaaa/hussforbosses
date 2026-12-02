@@ -8,7 +8,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --        huss releases counted, a two completes it), T4 Power 10; Auto Punch refused, badges / offer / daily held back
 --   { phase = "c" }  (after b) T5: walk over gate 1 (EnteredZone1), the Bag Brute fight: T6 with a 2.0 s wind-up, the
 --        honest player's counter (FirstCounter), T7 the win
---   { phase = "d" }  (after c) T8 carry home past the log, T9 place (the pad starts with $25, once), T10 collect, T11 the
+--   { phase = "d" }  (after c) T8 carry home past the log, T9 place (the pad starts with $200 since PACE-3, once), T10 collect, T11 the
 --        boss upgrade, T12/T13 Advance (early / stale / bad refused), T14 CLAIM: $100 + 2x Power 10 min once;
 --        the onboarding funnel 1..15 each once and in order (Analytics.log, the test seam); the script's time
 --   { phase = "e" }  HFB_TutorialReset: a fresh IN-MEMORY profile (temp, the stored record byte-identical before and
@@ -306,10 +306,10 @@ local function phaseD()
 	local b1 = nil
 	for _, b in ipairs(prof().bosses or {}) do if b.spot == 1 then b1 = b end end
 	local pad = (placed and b1) and Income.onPad(prof(), b1) or 0
-	C("d3 placed by the client: T9 -> T10, the pad starts with $25 welcome cash, welcomePadCash saved", placed ~= nil and waitStep(STEP.collect, 2) ~= nil and pad >= TC.PAD_WELCOME_CASH and prof().welcomePadCash == true, ("pad %s"):format(s(pad)))
+	C("d3 placed by the client: T9 -> T10, the pad starts with $200 welcome cash (PACE-3), welcomePadCash saved", placed ~= nil and waitStep(STEP.collect, 2) ~= nil and pad >= TC.PAD_WELCOME_CASH and prof().welcomePadCash == true, ("pad %s"):format(s(pad)))
 	local c0 = prof().cash
 	L.tp(ctx, L.onPart(ctx, plot.CashPad_1))
-	C("d4 walked over the cash: T10 -> T11 (+$25 at least)", waitStep(STEP.bossUpgrade, 4) ~= nil and prof().cash >= c0 + TC.PAD_WELCOME_CASH, ("cash %s"):format(s(prof().cash)))
+	C("d4 walked over the cash: T10 -> T11 (+$200 at least, PACE-3)", waitStep(STEP.bossUpgrade, 4) ~= nil and prof().cash >= c0 + TC.PAD_WELCOME_CASH, ("cash %s"):format(s(prof().cash)))
 	local st11 = lastState()
 	local boss = prof().bosses[1]
 	C("d5 T11 State target = the placed boss (uid, spot 1)", st11 and st11.target and st11.target.uid == boss.uid and st11.target.spotIndex == 1)
@@ -317,6 +317,8 @@ local function phaseD()
 	task.wait(0.2)
 	Upgrades.tryUpgrade(p, boss.uid)
 	C("d6 the boss upgrade ($15) -> T12", prof().bosses[1].level == 2 and waitStep(STEP.upgradesScreen, 2) ~= nil, step())
+	-- PACE-3 section 7: when T12 points at the Strength row its level 2 is affordable from the welcome alone
+	C("d6b PACE-3: at T12 the player holds at least Strength level 2's cost (Config.Bag.STRENGTH_COST[2])", prof().cash >= Config.Bag.STRENGTH_COST[2], ("cash %s, Strength 2 %s"):format(s(prof().cash), s(Config.Bag.STRENGTH_COST[2])))
 	Tutorial.advance(p, { step = 12 })
 	C("d7 Advance T12 at once is refused 'early'", (lastResult() or {}).reason == "early" and step() == 12)
 	task.wait(TC.ADVANCE_MIN_S[12] + 0.1)

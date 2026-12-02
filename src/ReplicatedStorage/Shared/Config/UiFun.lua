@@ -30,7 +30,7 @@ return {
 	TILT = { STICKER_MAX = 8, CARD_MAX = 3 },
 	-- 2.5 attention (one pulse) and the badge hop
 	ATTENTION = { PEAK = 1.06, T = 0.8, MAX_PULSES = 1 },
-	BADGE = { PX = 22, TEXT = 16, APPEAR_PEAK = 1.25, APPEAR_DEG = 12, BEAT = 3.0, HOP_PX = 4, HOP_T = 0.12, MAX_HOPS = 6, SOUND_GAP_S = 2.0, GOES_T = 0.08 },
+	BADGE = { PX = 22, TEXT = 16, APPEAR_PEAK = 1.25, APPEAR_DEG = 12, BEAT = 3.0, HOP_PX = 4, HOP_T = 0.12, MAX_HOPS = 7, SOUND_GAP_S = 2.0, GOES_T = 0.08 },
 	-- 2.6 burst, 2.7 fly
 	BURST = { SMALL = 8, BUY = 14, BIG = 24, TOUCH = 0.5, POOL = 32, SIZE_MIN = 6, SIZE_MAX = 10, T = 0.45, FALL_PX = 20, ZINDEX = 90 },
 	FLY = { POOL = 12, MAX = 8, ICON_PX = 20, JITTER_PX = 18, STEP = 0.04, T = 0.35, ZINDEX = 91 },

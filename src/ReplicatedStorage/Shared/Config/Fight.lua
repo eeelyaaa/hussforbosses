@@ -9,6 +9,9 @@ Fight.PAD_COOLDOWN_S = 5 -- after a loss, that boss can't be challenged by that 
 Fight.RING_SLACK = 2 -- the loss knockback lands this far (+2) past the boss's fight range (Systems/Fight.finish)
 Fight.RING_RETRY_S = 0.25 -- TEAM CALL M1-26b: a press while walking in can reach the server before the character
 -- does (refused "ring"); the client asks once more after this long if it is still in the ring
+-- NET-RATE-1: after any other refusal ('beaten', 'closed', 'knocked', 'running' ...: the taps that keep coming in the ring right after a
+-- fight ends) the client sends no new Fight.Start for this long, so tapping never reaches Net's limit (Config.Punch.RATE "Fight.Start").
+Fight.REFUSED_HOLD_S = 0.35
 Fight.STALL_SLACK_S = 0.5 -- TEAM CALL M1-P4: no report by RING[level] + 0.5 s after a landing = one Miss (kept at M2)
 
 -- The fight camera (TEAM CALL M1-26): the boss is the subject. The eye sits on the boss-to-player line turned

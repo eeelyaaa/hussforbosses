@@ -84,6 +84,14 @@ Analytics.ECONOMY = {
 -- Still well under the 100-SKU limit; 5 transaction types of 20. TEAM CALL M5-C1-7: every name the design lists, no
 -- name dropped to reach 26.)
 Analytics.PAD_COLLECT_EVERY_S = 60
+-- NET-RATE-1: SKUs that fire once per tap (a fast run of boss upgrades emptied the per-player bucket and lost economy events): the first is
+-- sent at once, then the same (sku, fields) is summed for ECONOMY_COALESCE_S seconds into one event. An economy event the limiter refuses
+-- is kept and sent by the tick (or at the leave), never dropped for rate.
+Analytics.ECONOMY_COALESCE = {
+	boss_upgrade = true, upg_strength = true, upg_speed = true, upg_walk = true, upg_carry = true, upg_focus = true, upg_hearts = true,
+	upg_mult = true, upg_cash = true, upg_vault = true, spin_use = true,
+}
+Analytics.ECONOMY_COALESCE_S = 15
 
 -- 9.4 Custom events (LogCustomEvent; 15 names of 100; REL-CARRY-2 added BossDropped, REL-AN-2 the last five). fields: up to 3, in CustomField01..03 order; values are strings
 -- from fixed lists (8,000 combinations, then "Other").
