@@ -185,3 +185,15 @@ Their words: "add a seventh bag for levels 31 to 35 in m7".
 - **Look:** it should read as clearly above bag 6 at a glance (art-director; one style, no new art direction). The map and model rules apply: the manager approves the look before it is built in (a render or a FigCraft board), no Higgsfield 3D.
 - **Note on who sees it:** with the first rebirth at 1M (PACE-2) a first-run player is around Strength 20 (bag 4) when they rebirth, and a rebirth resets Strength. Bag 7 is a late, multi-rebirth sight.
 - No save change (the bag tier is derived from the Strength level). No feature flag needed unless it ships with other M7 pieces: it only changes a look.
+
+## Added by the manager on 2026-12-01 (evening): bosses in a base show their rarity (an M7 goal)
+Their words: "bosses when in base should somehow show rarity. maybe with a color of something maybe of the level little indicator to give more rarity to what's in bases".
+- **What is asked:** a boss standing on a base pad shows its rarity at a glance, so a base reads as more or less rare. The manager's own idea for how: colour, possibly the colour of the small level indicator the pad already has. The how is open; the manager picks from options.
+- **To do first:** the gui-designer and art-director offer two or three treatments on a mockup (FigCraft, real boss models, the style guide's rarity colours), the manager picks, then it is built.
+- **Rules that apply:** world labels shrink with distance (no BillboardGui that keeps its screen size); it must read on a phone; other players see it too (a base is looked at by visitors); one style with the rarity colours already used on the rarity reveal and the Sell row.
+- No save change expected (rarity is derived from the boss). Behind a feature flag if it ships with other M7 pieces.
+
+## Added by the manager on 2026-12-01 (evening): the fight's RUN button sits over the chat on PC (an M7 fix)
+Their words: "the run button on pc kinda shows up over the chat, make it more in the middle of the left side when fighting a boss the run button. just a little lower."
+- **What is asked:** on desktop, during a boss fight, the RUN button moves a little lower, toward the middle of the left side, so it no longer overlaps the Roblox chat window.
+- **To check when building:** the chat window's size on desktop (open and closed), the same button on phone, tablet and console (the manager named PC only: other devices keep their place unless they overlap too), the thumb zone on touch, and the fight overlay's other pieces at the new spot. Seen on screen at desktop size with the chat open before it is called done.
