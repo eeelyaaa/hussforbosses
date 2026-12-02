@@ -202,11 +202,17 @@ function Base.payload(plot: Model): any
 				}
 				if Ids.isSpecial(b.creatureId) then
 					-- TEAM CALL M6-ORC-ROO: the special's level cap by the highest zone ever beaten, sent so the panel never works it out
-					local lcap, capZone = Config.Upgrades.specialLevelCap(p.zonesBeaten)
+					local lcap, capZone = Config.Upgrades.specialCapShown(p.zonesBeaten, b.level) -- scripter B's line (M7 W1): the shown cap never below the special's own level
 					local spotT = spots[b.spot] :: any
 					spotT.levelCap = lcap
 					spotT.capped = b.level >= lcap and b.level < Config.Upgrades.LEVEL_CAP
 					spotT.capZone = capZone
+					-- M7 (contract 1, Base.State): stars on a special spot, only when it has any (stars > 0 exist only while GIANT or
+					-- DAY7_ROTATION is on, so the M6 payload is unchanged with both off)
+					local stars = Income.starsOf(p, b.creatureId)
+					if stars > 0 then
+						spotT.stars = stars
+					end
 				end
 			end
 		end
@@ -344,7 +350,9 @@ end
 -- count in B). M6-SEC M1 (TEAM CALL M6-SEC-2): the timed boosts (daily / group / invite 2x Cash) do NOT count:
 -- Income.multNoTimed, as m6-design.md says ("rebirth and passes"); Base.State's `sell` / `carrySell` carry this same value.
 function Base.sellValue(player: Player, p: any, creatureId: string, level: number, variant: string?): number
-	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant, Income.bestZone(p)) * Income.multNoTimed(player, p)
+	-- M7 (scripter A, W1): a special's stars count in its sale value (20 s of its income, as every boss)
+	local stars = if Ids.isSpecial(creatureId) then Income.starsOf(p, creatureId) else nil
+	return Config.Base.SELL_MULT * Income.perSecond(creatureId, level, variant, Income.bestZone(p), stars) * Income.multNoTimed(player, p)
 end
 
 -- ------------------------------------------------------------------------------------------------ requests
@@ -793,7 +801,8 @@ function Base.start()
 	-- Any change to a player's bosses, crate, rebirths (spot count) or carry re-sends their plot.
 	Session.onChanged(function(player, key, _value)
 		-- M6-SEC H1: zonesBeaten moves the special's upgrade price (Base.State nextCost)
-		if key == "bosses" or key == "spots" or key == "rebirths" or key == "carry" or key == "crate" or key == "zonesBeaten" then
+		-- M7: specials (a star changes a special's income and its Base.State stars)
+		if key == "bosses" or key == "spots" or key == "rebirths" or key == "carry" or key == "crate" or key == "zonesBeaten" or key == "specials" then
 			markDirty(Session.plot(player))
 		end
 		if key == "crate" then

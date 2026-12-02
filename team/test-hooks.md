@@ -200,3 +200,19 @@ it does nothing). All four are client hooks: display and sound only, no remote, 
 | LoadingTimeout | `HFB_LoadingTimeout` | client | number | Seconds: replaces `Config.Loading.TIMEOUT_S` (25), to test the hard timeout without waiting | LOAD-1 | `ReplicatedFirst/Loading.client.lua` |
 
 Also written by the screen: `Players.LocalPlayer` attribute `HFB_LoadingDone = true` once it has faded out (a check can wait on it).
+
+## M7 part one (scripter A, W1, 2026-12-02; `requirements/m7-contract.md` section 8; `verification/m7-giant.md`)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| CalendarOffset | `HFB_CalendarOffset` | config | number | Seconds added to the server's CALENDAR clock (`os.time()`): Boss Hours, Titan Hours, Rush Weekend (`Systems/Giant.calNow`). `Events.State` follows (times are sent on the real clock), so every client agrees. Not `ClockOffset` (pads, hazards, roam legs) | M7 W1 | `Systems/Giant`, `Systems/Events` |
+| GiantForce | `HFB_GiantForce` | state | string | `start[,s=<seconds left>]`: a Boss Hour now, ignoring the calendar (GIANT and BOSS_HOURS must be on; default s = 600; hour index = the calendar's inside the event, else the unix hour); `soon`: the 60 s warning now and that hour 60 s later; `stop`: the giant leaves now (running fights finish and count), this hour is not shown again | M7 W1 | `Systems/Giant` |
+| SetGiant | `HFB_SetGiant` | state | string | `wins=<n>,window=<hour>`: every real player's `events.giant` = `{ window, wins }` (one claimed write); `window=none` removes the entry. `GiantWins` / `GiantWonHour` follow | M7 W1 | `Systems/Giant` |
+| SetSpecial | `HFB_SetSpecial` | state | string | `<specialId>,stars=<0..4>,got=1|0`: every real player's `specials[<id>]` (an `Ids.SAVE_SPECIALS` id): `got=1` = `{ got (kept, or now), stars }`, `got=0` removes it (Schema.track adds it back while one is on the plot or in the crate) | M7 W1 | `Systems/Giant` |
+| MeterSet | `HFB_MeterSet` | state | string | `count=<n>` / `full` / `rest` / `reset`: the server Huss Meter (declared by scripter A from the contract row; scripter B's) | M7 W1 | `Systems/Meter` |
+| MeterTarget | `HFB_MeterTarget` | config | number | Replaces the meter's target for fills that start while it is set (declared by scripter A from the contract row; scripter B's) | M7 W1 | `Systems/Meter` |
+| GiantShow | `HFB_GiantShow` | client | string | `arrive` / `slam` / `down` / `keep` / `getUp` / `leave` / `rumble` / `stars` / `walk` / `idle` / `standIn` / `standInOff`: Controllers/Giant plays that moment on the drawn giant, else on a stand-in rig 40 studs ahead of the camera (needs GIANT); cleared after use (the animator's line, added by scripter A) | M7 W1 | `Controllers/Giant` |
+
+## M7 (R0-2 contract, `requirements/m7-contract.md` section 8): reserved names, NOT in the code yet
+Each owner adds its hook to `TestHooks.HOOKS` and to a table above in the same change, then deletes it here.
+`ZoneReadyReset`, `UnderdogGap`, `OfferForce`, `OfferReset` (scripter C, W2); `Day7Week` (scripter D, W2); `CarryLimit`
+(scripter E, W2); `StompForce`, `PandaEvery` (P2-W2). Flags: `Flag_<NAME>` (exists) for the four new flags too.

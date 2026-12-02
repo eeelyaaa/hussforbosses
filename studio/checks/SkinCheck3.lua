@@ -60,6 +60,9 @@ else
 	local function strip(r: any): any
 		local c = Schema.copy(r)
 		c.lock, c.leftAt, c.spots, c.carry = nil, nil, nil, nil
+		-- GATE-REBASE (2026-12-02): playtime.day is the day number the playtime-rewards system stamps at a join (0 -> 20789 on the first
+		-- join after the save; found by printing the differing keys, the only one): a clock field, nothing skin-dependent.
+		if type(c.playtime) == "table" then c.playtime.day = nil end
 		return c
 	end
 
@@ -108,7 +111,22 @@ else
 			local before = strip(rec)
 			T.leave(P, "check")
 			local _, rec2 = T.rawRead(uid0)
-			check(Schema.equal(before, strip(rec2)), "a save under the stub writes the same record")
+			-- GATE-REBASE (2026-12-02): print WHICH keys differ (the gate's row failed with no detail); the diff is the check's evidence
+			local after = strip(rec2)
+			local diffs = {}
+			local function walk(x, y, path)
+				if #diffs >= 12 then return end
+				if type(x) == "table" and type(y) == "table" then
+					local seen = {}
+					for k, v in pairs(x) do seen[k] = true; walk(v, y[k], path .. "." .. tostring(k)) end
+					for k, v in pairs(y) do if not seen[k] then walk(nil, v, path .. "." .. tostring(k)) end end
+				elseif x ~= y then
+					table.insert(diffs, ("%s: %s -> %s"):format(path, j(x), j(y)))
+				end
+			end
+			walk(before, after, "rec")
+			print("SkinCheck3: save-under-stub differing keys (" .. #diffs .. "): " .. table.concat(diffs, " | "))
+			check(Schema.equal(before, after), "a save under the stub writes the same record", table.concat(diffs, " | "))
 			T.rawRemove(uid0)
 			T.join(P)
 		else

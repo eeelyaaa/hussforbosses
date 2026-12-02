@@ -737,7 +737,10 @@ local function onFightEnd(player: Player, f: any, state: string)
 		local zoneFought, kind = Ids.parseRoamer(f.padId)
 		local homeZone, tier = Ids.parseCreature(f.creatureId)
 		local k = if f.variant == "titan" then "titan" elseif kind == "anchor" then "anchor" else "roll"
-		Analytics.custom(player, "BossCaptured", tier or 0, { zoneFought = zoneFought, homeZone = homeZone, kind = k })
+		-- M7 (W1 merge): the Boss Hour giant is never captured (no carry; its win is GiantWin, sent by Systems/Giant)
+		if not f.giant then
+			Analytics.custom(player, "BossCaptured", tier or 0, { zoneFought = zoneFought, homeZone = homeZone, kind = k })
+		end
 	end
 end
 

@@ -1,0 +1,473 @@
+{
+ "_doc": "M7 giant, look B (CONCEPT): Thunder Hippo. A barrel-bodied hippo standing up, a huge square head that is mostly open mouth with two big lower tusk-teeth, tiny ears and eyes on bumps, pink belly, round padded fists. Lilac-grey: a colour no boss uses.",
+ "id": "concept_giant_b",
+ "cube": 0.7,
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "glow": [
+  "eye"
+ ],
+ "palette": {
+  "white": "#F2F5F8",
+  "ink": "#14151C",
+  "mouth": "#6E1E2E",
+  "pink": "#F197BA",
+  "h1": "#9A8FB0",
+  "h2": "#8E83A6",
+  "h3": "#A69CBB",
+  "belly": "#F2B3C1",
+  "belly2": "#EBA4B4",
+  "nail": "#F4EAD2",
+  "dark": "#6E6488",
+  "eye": "#FFF0A6"
+ },
+ "fills": [
+  {
+   "box": [
+    3,
+    -6,
+    0,
+    11,
+    5,
+    7
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2",
+    "h3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -7,
+    0,
+    11,
+    -6,
+    2
+   ],
+   "g": "Body",
+   "c": [
+    "nail"
+   ],
+   "mirror": true
+  },
+  {
+   "cyl": [
+    "z",
+    0,
+    0,
+    13,
+    7,
+    24
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2",
+    "h3"
+   ]
+  },
+  {
+   "cyl": [
+    "z",
+    0,
+    0,
+    12,
+    24,
+    26
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2"
+   ]
+  },
+  {
+   "box": [
+    0,
+    -14,
+    9,
+    8,
+    -10,
+    22
+   ],
+   "g": "Body",
+   "c": [
+    "belly",
+    "belly2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    26,
+    11,
+    7,
+    36
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2",
+    "h3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -17,
+    31,
+    11,
+    -9,
+    36
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2",
+    "h3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -16,
+    25,
+    10,
+    -9,
+    28
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -16,
+    28,
+    10,
+    -10,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -15,
+    28,
+    7,
+    -10,
+    29
+   ],
+   "g": "Body",
+   "c": [
+    "pink"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    2,
+    -17,
+    28,
+    4,
+    -15,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    7,
+    -17,
+    28,
+    9,
+    -15,
+    30
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -18,
+    30,
+    10,
+    -17,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    2,
+    -18,
+    30,
+    3,
+    -17,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    5,
+    -18,
+    30,
+    6,
+    -17,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    8,
+    -18,
+    30,
+    9,
+    -17,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    1,
+    -17,
+    34,
+    4,
+    -15,
+    36
+   ],
+   "g": "Body",
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -9,
+    36,
+    8,
+    -5,
+    39
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -9,
+    36,
+    8,
+    -8,
+    39
+   ],
+   "g": "Body",
+   "c": [
+    "eye"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    3,
+    -9,
+    36,
+    5,
+    -8,
+    38
+   ],
+   "g": "Body",
+   "c": [
+    "ink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    3,
+    -10,
+    39,
+    9,
+    -8,
+    40
+   ],
+   "g": "Body",
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -10,
+    38,
+    5,
+    -8,
+    39
+   ],
+   "g": "Body",
+   "c": [
+    "dark"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    8,
+    -2,
+    36,
+    10,
+    1,
+    38
+   ],
+   "g": "Body",
+   "c": [
+    "h2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    8,
+    -2,
+    36,
+    10,
+    -1,
+    38
+   ],
+   "g": "Body",
+   "c": [
+    "belly"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "seg": [
+    12,
+    0,
+    21,
+    15,
+    -3,
+    13,
+    3.2
+   ],
+   "g": "Body",
+   "c": [
+    "h1",
+    "h2"
+   ],
+   "mirror": true
+  },
+  {
+   "ball": [
+    17.5,
+    -5.5,
+    10.5,
+    5.4
+   ],
+   "g": "FistR",
+   "c": [
+    "h2",
+    "h1",
+    "h3"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  },
+  {
+   "box": [
+    13,
+    -11,
+    8,
+    22,
+    -9,
+    14
+   ],
+   "g": "FistR",
+   "c": [
+    "belly",
+    "belly2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  }
+ ]
+}

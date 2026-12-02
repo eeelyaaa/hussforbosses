@@ -39,6 +39,19 @@
 -- API: Events.titan() -> { zone, creatureId, roamerId, endsAt }? (while it can be fought), Events.rush() ->
 -- { zone, endsAt }?, Events.state() (the State payload), Events.announceGlobal(payload) (M5 seam: no-op),
 -- Events.stats (checks), Events.timing() (the timers in force), Events.start().
+--
+-- M7 (scripter A, W1; requirements/m7-contract.md sections 1 and 4; m7-spec 4.1; m7-numbers 1.3). Calendar time is Systems/Giant.calNow()
+-- (the server's os.time() + the Studio hook CalendarOffset); the windows come from Shared/Calendar (scripter B). Times sent are on the
+-- real clock (calendar time minus the offset), so clients count against GetServerTimeNow and agree.
+--   * Titan Hours (flag CALENDAR): titanRule answers Config.Events.GLOBAL.TITAN_HOUR's ROLL_CHANCE and MIN_GAP_S while
+--     Calendar.titanHour(now) is live (01:00, 11:00, 19:00 UTC, LEN_S); the normal rule otherwise. titanHourStart is announced at
+--     each window's start (not when a server starts inside one).
+--   * Rush Weekend (flag CALENDAR): while Calendar.rushWeekend(now) is live the gap between Rare Rushes is RUSH_WEEKEND.EVERY_S +/-
+--     JITTER_S (start to start) instead of RUSH.EVERY_S +/- JITTER_S; an EventTimes hook that sets rushEvery / rushJitter wins in Studio.
+--     rushWeekendStart is announced at its start.
+--   * Events.State grows (contract 1): giant { hour, endsAt, roamerId }? and giantNext? (GIANT and BOSS_HOURS, from Systems/Giant);
+--     titanHour { endsAt }?, titanHourNext?, rushWeekend { endsAt }?, rushWeekendNext? (CALENDAR). With the flags off none of these
+--     keys exists (the M6 payload). Events.sendStateAll() / Events.announceKey(payload) are Systems/Giant's way in.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,6 +65,7 @@ local Session = require(script.Parent.Parent.Data.Session)
 local Zones = require(script.Parent.Zones)
 local Roam = require(script.Parent.Roam)
 local Fight = require(script.Parent.Fight)
+local Giant = require(script.Parent.Giant) -- M7: the Boss Hours clock and the giant (Giant requires this module lazily)
 
 local Events = {}
 
@@ -121,14 +135,59 @@ function Events.timing(): any
 		-- rushFirst keeps the old first-rush rule (EVERY +/- JITTER), so the checks that quiet or speed the rush are unchanged.
 		rushFirst = if o.rushFirst then o.rushFirst elseif (o.rushEvery or o.rushJitter) then nil else R.FIRST_S,
 		moreBatch = o.moreBatch or T.MORE_BATCH_S,
+		rushHooked = o.rushEvery ~= nil or o.rushJitter ~= nil, -- M7: the hook's rush timers win over Rush Weekend
+		titanHooked = o.titanChance ~= nil or o.titanGap ~= nil, -- M7: the hook's Titan roll wins over a Titan Hour window
 	}
 end
 
--- M5 seam (D 6.3 Titan Hour): the roll chance and gap for server time t. Config.Events.GLOBAL.TITAN_HOUR.WINDOWS_UTC is
--- empty until the manager picks the times, so this is always the normal rule now.
+-- ---------------------------------------------------------------- M7: the calendar windows (flag CALENDAR)
+-- Calendar.titanHour / rushWeekend (Shared/Calendar, scripter B) at calendar time t: (live, endsAt?, nextAt?). While the module is
+-- missing: nothing is live and there is no next (the M6 rules run), said once.
+local function calendarWindow(name: string, t: number): (boolean, number?, number?)
+	local c = Giant.calendar()
+	if not c or type(c[name]) ~= "function" then
+		return false, nil, nil
+	end
+	local ok, live, endsAt, nextAt = pcall(c[name], t)
+	if not ok then
+		warn("[HFB] Events: Calendar." .. name .. " failed: " .. tostring(live))
+		return false, nil, nil
+	end
+	return live == true, endsAt, nextAt
+end
+Events.calendarWindow = calendarWindow
+
+local function calendarOn(): boolean
+	return Config.Features.on("CALENDAR")
+end
+
+-- Is a Titan Hour live now (CALENDAR on)? (live, endsAt?, nextAt?) in calendar time.
+function Events.titanHour(): (boolean, number?, number?)
+	if not calendarOn() then
+		return false, nil, nil
+	end
+	return calendarWindow("titanHour", Giant.calNow())
+end
+
+-- Is Rush Weekend live now (CALENDAR on)? (live, endsAt?, nextAt?) in calendar time.
+function Events.rushWeekend(): (boolean, number?, number?)
+	if not calendarOn() then
+		return false, nil, nil
+	end
+	return calendarWindow("rushWeekend", Giant.calNow())
+end
+
+-- M5 seam (D 6.3 Titan Hour), filled by M7 (scripter A, W1): the roll chance and gap for server time t. Inside a Titan Hour window
+-- (flag CALENDAR; Config.Events.GLOBAL.TITAN_HOUR) the window's chance and gap; otherwise the normal rule. An EventTimes hook that sets
+-- titanChance / titanGap wins in Studio (the M4 checks keep their timers).
 local function titanRule(_t: number, tm: any): (number, number)
+	if not tm.titanHooked and Events.titanHour() then
+		local TH = Config.Events.GLOBAL.TITAN_HOUR
+		return TH.ROLL_CHANCE, TH.MIN_GAP_S
+	end
 	return tm.titanChance, tm.titanGap
 end
+Events.titanRule = titanRule
 
 -- ---------------------------------------------------------------- state
 local rng = Random.new()
@@ -177,7 +236,23 @@ function Events.raw(): any
 end
 
 function Events.state(): any
-	return { titan = Events.titan(), soonAt = if soon then soon.at else nil, rush = Events.rush() }
+	local s: any = { titan = Events.titan(), soonAt = if soon then soon.at else nil, rush = Events.rush() }
+	-- M7 (contract 1): the giant's keys only while GIANT and BOSS_HOURS are on; the calendar's only while CALENDAR is on
+	local g, gNext = Giant.statePayload()
+	if g ~= nil or gNext ~= nil then
+		s.giant = g
+		s.giantNext = gNext
+	end
+	if calendarOn() then
+		local t = Giant.calNow()
+		local thLive, thEnds, thNext = calendarWindow("titanHour", t)
+		local rwLive, rwEnds, rwNext = calendarWindow("rushWeekend", t)
+		s.titanHour = if thLive and thEnds then { endsAt = Giant.toReal(thEnds) } else nil
+		s.titanHourNext = Giant.toReal(thNext)
+		s.rushWeekend = if rwLive and rwEnds then { endsAt = Giant.toReal(rwEnds) } else nil
+		s.rushWeekendNext = Giant.toReal(rwNext)
+	end
+	return s
 end
 
 local function sendState(player: Player?)
@@ -196,6 +271,14 @@ local function announce(payload: any)
 	assert(Net.isOneOf(payload.key, Ids.EVENT_ANNOUNCES), "Events: unknown announcement " .. tostring(payload.key))
 	push(Events.stats.announces, table.clone(payload), 100)
 	Net.fireAll("Events", "Announce", payload)
+end
+
+-- M7: Systems/Giant's way in (the giant banners and a State to everyone when the giant comes or goes)
+function Events.announceKey(payload: any)
+	announce(payload)
+end
+function Events.sendStateAll()
+	sendState()
 end
 
 -- M5 seam (D 6.3, M5-F10-4): a cross-server announcement through MessagingService. A no-op now; the M5 task publishes
@@ -268,6 +351,11 @@ local function rushZone(): number?
 end
 
 local function rushGap(tm: any): number
+	-- M7: Rush Weekend (CALENDAR) shortens the gap, unless the EventTimes hook set the rush timers (Studio)
+	if Events.rushWeekend() and not tm.rushHooked then
+		local W = Config.Events.RUSH_WEEKEND
+		return math.max(1, W.EVERY_S + (rng:NextNumber() * 2 - 1) * W.JITTER_S)
+	end
 	return math.max(1, tm.rushEvery + (rng:NextNumber() * 2 - 1) * tm.rushJitter)
 end
 
@@ -467,6 +555,41 @@ local function stepRush(t: number, tm: any)
 	startRush(t, zone, tm)
 end
 
+-- ---------------------------------------------------------------- M7: window starts (CALENDAR)
+-- titanHourStart / rushWeekendStart when a window opens while the server runs (a server that starts inside one only sends State);
+-- a State to everyone at every open and close so the chip follows. Rush Weekend's first rush comes at the weekend's gap from its start.
+local windowWas: { [string]: boolean } = {}
+local function stepWindows(t: number, tm: any)
+	if not calendarOn() then
+		if next(windowWas) ~= nil then
+			table.clear(windowWas)
+			sendState()
+		end
+		return
+	end
+	local changed = false
+	for _, w in ipairs({ { name = "titanHour", key = "titanHourStart" }, { name = "rushWeekend", key = "rushWeekendStart" } }) do
+		local live = calendarWindow(w.name, Giant.calNow())
+		local was = windowWas[w.name]
+		if was ~= nil and was ~= live then
+			changed = true
+			logEvent({ kind = w.name, live = live })
+			if live then
+				announce({ key = w.key })
+				if w.name == "rushWeekend" and not rush and nextRushAt > t + Config.Events.RUSH_WEEKEND.EVERY_S + Config.Events.RUSH_WEEKEND.JITTER_S then
+					nextRushAt = t + rushGap(tm)
+				end
+			end
+		elseif was == nil then
+			changed = true
+		end
+		windowWas[w.name] = live
+	end
+	if changed then
+		sendState()
+	end
+end
+
 -- ---------------------------------------------------------------- the loop
 local function step()
 	local t = Zones.now()
@@ -490,6 +613,7 @@ local function step()
 	end
 	stepTitan(t, tm)
 	stepRush(t, tm)
+	stepWindows(t, tm)
 end
 Events.step = step
 

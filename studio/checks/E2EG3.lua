@@ -163,7 +163,7 @@ local ok, err = xpcall(function()
 		L.tp(ctx, L.onPart(ctx, plot.BagPad))
 	end
 
-	-- N6 a rolling roamer won = captured, a new roll 6 s later
+	-- N6 a rolling roamer won = captured, a new roll RESPAWN_S (3, REL-BOSS-3) later
 	setPower(1e6)
 	local rid
 	for _, id in ipairs({ "z1_roam1", "z1_roam2" }) do if Roam.get(id) and not Roam.get(id).captured then rid = id break end end
@@ -176,7 +176,9 @@ local ok, err = xpcall(function()
 	if Carry.get(p) then Carry.lose(p, "check") end
 	local leftAt = rid and L.waitFor(function() return Roam.get(rid) == nil and os.clock() end, 6)
 	local backR = leftAt and L.waitFor(function() local x = Roam.get(rid); return x and x.rollId ~= roll0 and os.clock() end, 10)
-	C(("N6 a rolling roamer won, captured, a new roll %.1f s later"):format((leftAt and backR) and backR - leftAt or -1), wr ~= nil and wr.kind == "win" and backR ~= nil and (backR - leftAt) >= 5.6, rid)
+	-- GATE-REBASE (2026-12-02): REL-BOSS-3 (12-01) cut the respawn from 6 s to Config.Zones.M5.RESPAWN_S (3); the row reads the config
+	local rs = Config.Zones.M5.RESPAWN_S
+	C(("N6 a rolling roamer won, captured, a new roll %.1f s later (RESPAWN_S %s)"):format((leftAt and backR) and backR - leftAt or -1, tostring(rs)), wr ~= nil and wr.kind == "win" and backR ~= nil and (backR - leftAt) >= rs - 0.4 and (backR - leftAt) <= rs + 1, rid)
 
 	-- N7 a Titan (the event the arrow points at)
 	ctx.expect = "hook"
@@ -215,7 +217,10 @@ local ok, err = xpcall(function()
 
 	-- N9 rebirth on the stand-in
 	local need = Rebirth.required(0) or 1e7
-	setPower(need)
+	-- GATE-REBASE (2026-12-02): PACE-2 made the first rebirth 1M, which is exactly the Power N6 set (1e6). setPower waits for "Power == v", so
+	-- it returned at once, the rebirth reset Power to 0, and the still-pending SetPower hook then put 1e6 back (N9 read 1000000, not reset).
+	-- Start from a value that is not the current Power: need + 1 (the rebirth needs >= need).
+	setPower(need + 1)
 	local rr = Rebirth.request(p, { confirmed = true })
 	task.wait(0.5)
 	C(("N9 rebirth (stand-in only): ok, rebirths 1, Power reset (%s), the placed boss kept by the rules"):format(s(L.power(ctx))), type(rr) == "table" and rr.ok == true and (prof().rebirths or 0) == 1 and L.power(ctx) < need,

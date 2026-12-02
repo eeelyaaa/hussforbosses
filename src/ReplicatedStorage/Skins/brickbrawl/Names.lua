@@ -20,6 +20,7 @@ return {
 		z6_t1 = "Moon Mite", z6_t2 = "Orbit Jelly", z6_t3 = "Comet Hound", z6_t4 = "Nebula Ray", z6_t5 = "Void Mantis", z6_t6 = "Star Golem",
 		z1_t0 = "Bag Brute", -- M5 (D 3, Q-M5-7 default): the punching-bag boss, rarity Starter, never rolled
 		sp_champ = "Champ Roo", -- M6-CT-1 (m6-design.md s1, TEAM CALL M6-GD1-1): the day-7 special, rarity Special, never rolled
+		sp_giant = "Grumble Hill", -- M7 (W1 merge): the Boss Hour giant, rarity Special. PROVISIONAL working name until the manager picks (m7-giant-look.md)
 	},
 
 	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor" },
@@ -107,6 +108,16 @@ return {
 		rushStart = "RARE RUSH IN ZONE {zone}!",
 		rushEnd = "The Rare Rush in Zone {zone} is over.",
 		titanBeatenGlobal = "A Mythic Titan was beaten in another server!",
+		-- M7 W1 (gui-designer, 2026-12-02): the Boss Hour, Titan Hour and Rush Weekend announcements and the meter / underdog banners.
+		-- {time} = M:SS from the announcement's seconds, {zone} = the giant's zone, {x} = the underdog ratio (count / 10), {player} {creature} as above.
+		giantSoon = "THE GIANT WAKES IN {time}!",
+		giantHere = "THE GIANT IS IN ZONE {zone}!",
+		giantLeaving = "THE GIANT LEAVES IN {time}!",
+		giantGone = "The giant has left. See you next Boss Hour.",
+		titanHourStart = "TITAN HOUR! Titans keep coming.",
+		rushWeekendStart = "RUSH WEEKEND! Rare Rushes all weekend.",
+		underdog = "UNDERDOG! {player} beat {creature} at {x}x their Power",
+		meterFull = "HUSS METER FULL! 2x POWER FOR EVERYONE",
 	},
 
 	-- The words of the M2 screens (boss, bag, away, rebirth, settings, toasts, numbers). {x} marks a number the view fills in.
@@ -151,6 +162,53 @@ return {
 			rushReward = "REWARD: {top}x more Legendary and Mythic bosses to beat. Free for everyone.",
 			cardEnds = "Ends in {time}",
 			unknownPlayer = "A player",
+			-- M7 W1: the giant's brief plate and card (Ui/EventBanner kind "giant"); {power} = Config.Giant.POWER_MULT
+			giantTag = "GIANT",
+			giantLine = "BEAT IT FOR A STAR EVERY HOUR!",
+			cardGiant = "THE GIANT",
+			giantWhat = "A giant roams zone {zone} for 10 minutes every hour. It fights {power}x as strong as you.",
+			giantWhere = "WHERE: Zone {zone}",
+			giantReward = "REWARD: win once an hour to keep it. More wins add stars, then more income.",
+		},
+		-- M7 (W1 merge; m7-spec 1.6): the giant's Fight.Start refusals (Ui/Toasts). {time} = to the next Boss Hour start. A 'closed' while the
+		-- giant is up is the player's own post-loss cooldown and says reasons.cooldown instead
+		giantRefusals = {
+			tutorial = "Beat your first boss first.",
+			closed = "The giant is asleep. Back in {time}.",
+			wonThisHour = "You beat it this hour! Next in {time}.",
+		},
+		-- M7 W1 (gui-designer, 2026-12-02): the event chip and the hours list (Ui/EventChip; spec 4.2, 4.3). {time} is filled by the chip:
+		-- under an hour M:SS (fmtMS), from an hour "Xh Ym" (fmtHM), from a day "Xd Yh" (fmtDH). The day / month names, the 12-hour clock and the
+		-- date shapes are here so the list is worded in one place; the times themselves are the player's LOCAL time, worked out from the server clock.
+		calendar = {
+			run = { giant = "GIANT HERE {time}", titan = "TITAN {time}", rush = "RARE RUSH {time}", titanHour = "TITAN HOUR {time}", rushWeekend = "RUSH WEEKEND" },
+			nxt = { giant = "GIANT in {time}", titanHour = "TITAN HOUR in {time}", rushWeekend = "RUSH in {time}" },
+			fmtMS = "{m}:{s}",
+			fmtHM = "{h}h {m}m",
+			fmtDH = "{d}d {h}h",
+			title = "EVENT TIMES",
+			hint = "Times are in your own time.",
+			now = "NOW",
+			rowGiant = "Giant  {day} {time}",
+			rowWins = "Wins {n} / {max}",
+			rowBeaten = "Wins {n} / {max}. You beat this one!",
+			rowEnds = "Boss Hours end {date}",
+			rowTitan = "Titan Hours  {day}",
+			rowTitanLeft = "{times}",
+			rowTitanNone = "None left today",
+			rowRush = "Rush Weekend",
+			rowRushSpan = "{d1} {t1} to {d2} {t2}",
+			today = "today",
+			tomorrow = "tomorrow",
+			days = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" },
+			months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
+			fmtDate = "{day} {d} {mon}", -- "Sun 13 Dec"
+			fmtTime = "{h}:{mm} {ap}", -- "2:30 PM"
+			fmtTimeHour = "{h} {ap}", -- "2 PM" (on the hour)
+			am = "AM",
+			pm = "PM",
+			timesJoin = ", ",
+			chipLabel = "Events",
 		},
 		perSecond = "/s",
 		cashPrefix = "$",

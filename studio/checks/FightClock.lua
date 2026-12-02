@@ -188,10 +188,20 @@ local function phaseB()
 	end
 	endFight(f)
 	task.wait(0.5)
+	-- GATE-REBASE (2026-12-02): REL-FIGHT-1 (11-30) cuts a punch's damage x(1/r)^2.5 above r 1, so r 4 is no longer a perfect player's
+	-- win: it is the clock's loss (perfect timing wins to about r 2, loses from r 2.5 at Speed 1; release-fight-difficulty.md).
+	-- The old row (r 4, "a win before the clock, paper 17.9 s") becomes two: r 2 still wins, r 4 loses on the clock.
+	f = startFight(BP / 2)
+	if f then
+		local e = playPerfect(f, 33)
+		L.check(ctx, "Clock b: r 2, perfect releases -> still a win before the clock (REL-FIGHT-1: x0.1768 a punch; 15 bursts at Speed 1)", e ~= nil and e.kind == "win" and e.at < f.endsAt, e and ("%s %s %.2f s"):format(e.kind, tostring(e.reason), e.at - f.startedAt) or "no end")
+	end
+	endFight(f)
+	task.wait(0.5)
 	f = startFight(BP / 4)
 	if f then
 		local e = playPerfect(f, 33)
-		L.check(ctx, "Clock b: r 4, perfect releases -> a win before the clock (paper 17.9 s at Speed 1)", e ~= nil and e.kind == "win" and e.at < f.endsAt, e and ("%s %s %.2f s"):format(e.kind, tostring(e.reason), e.at - f.startedAt) or "no end")
+		L.check(ctx, "Clock b: r 4, perfect releases -> never a win: a loss (REL-FIGHT-1 x0.0312 a punch, 1 punch in 32 of the bar; the loss is the clock's at 30 s or, when a strike lands, the hearts': both seen)", e ~= nil and e.kind == "loss" and (e.reason == "time" or e.at - f.startedAt < f.endsAt - f.startedAt) and #logOf(f.fightId, "win") == 0, e and ("%s %s %.2f s"):format(e.kind, tostring(e.reason), e.at - f.startedAt) or "no end")
 	end
 	endFight(f)
 	L.authority(ctx, 0, "phase b")

@@ -39,6 +39,8 @@
 --   to info and takes the weight row's feel (Config.Feel.HIT_WEIGHT.ROWS); "bagHit"/"bagHitBig" carry chain, amp, grade, beat, auto, own and
 --   answer with flash, jitter, pendulum swing and dust (own = false: another player's bag, 3D only); "bossSold" answers a sale.
 --   Feel.chain() -> the own bag chain; Feel.bagSwing(body) -> the swing in degrees. Hooks HFB_HitWeight, HFB_BagChain (Shared/Weights).
+-- M7 W1 (giant rows, Controllers/Giant): rows with `falloff` fade camera, punch and haptic with distance from info.at; a fight boss whose CreatureId is
+--   the giant's (Feel.giantId()) hits at Config.Feel.GIANT.HIT_WEIGHT (info.giant = true); Feel.zoneAt(pos) -> zone (0 = hub).
 -- Test hooks (Studio): FeelShow = '<event>' plays it once on demand (cleared after); FeelOptions = 'shake=on|off,reduced=on|off'.
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -1306,6 +1308,37 @@ local function addWeight(info, boss: Model?)
 	else
 		info.weight, info.tier, info.rarity, info.sizeRatio, info.titan = 1, 1, "common", 0.8, false
 	end
+	-- M7 W1 (animator-vfx): the giant's blows land at Config.Feel.GIANT.HIT_WEIGHT (spec 1.7: weight 4); Weights reads a special as 9 studs.
+	-- HFB_HitWeight (Weights' forced weight) still wins.
+	if boss and boss.Parent and F.GIANT and boss:GetAttribute("CreatureId") == Feel.giantId() and TestHooks.get("HitWeight") == nil then
+		info.weight = F.GIANT.HIT_WEIGHT
+		info.giant = true
+	end
+end
+
+-- M7 W1: the giant's creature id (Config.Giant's, else the M7 contract's)
+function Feel.giantId(): string
+	local G = (Config :: any).Giant
+	return (G and G.CREATURE) or "sp_giant"
+end
+
+-- M7 W1 (giant rows): a row's `falloff` fades the camera, punch and haptic with the avatar's (else the camera's) distance from info.at; beyond it they
+-- are skipped. Returns the multiplier (1 with no falloff or no info.at, 0 beyond).
+local function falloffMult(row, info): number
+	local fo = row.falloff
+	if not fo or typeof(info.at) ~= "Vector3" then
+		return 1
+	end
+	local r = myRoot()
+	local from = (r and r.Position) or (S and S.camera and S.camera.CFrame.Position)
+	if not from then
+		return 1
+	end
+	local d = (from - info.at).Magnitude
+	if d >= fo then
+		return 0
+	end
+	return 1 - d / fo
 end
 
 -- knock-back: the avatar slides away from the boss, SLIDE_S, never past the fight's start gap + SLIDE_MAX_EXTRA. Client-only; the
@@ -1381,6 +1414,16 @@ function Feel.play(name: string, info: any?)
 	if name == "bagHitBig" and info.trauma then
 		trauma = info.trauma -- Weights.bagBeat's (the chain's amp applied and capped)
 	end
+	-- M7 W1 (giant rows): distance falloff of the camera and the haptic
+	local fall = if row.falloff then falloffMult(row, info) else 1
+	if fall < 1 then
+		if fall <= 0 then
+			motion = false
+			trauma = nil
+		elseif trauma then
+			trauma *= fall
+		end
+	end
 	if trauma and motion then
 		addTrauma(trauma)
 		fired.trauma = true
@@ -1399,7 +1442,11 @@ function Feel.play(name: string, info: any?)
 		fired.dir = true
 	end
 	if row.punch and motion then
-		addPunch(row.punch)
+		local p = row.punch
+		if fall < 1 then -- M7 W1: a giant row's punch fades with distance
+			p = { pos = p.pos * fall, up = p.up * fall, pitch = p.pitch * fall, roll = p.roll * fall, dur = p.dur }
+		end
+		addPunch(p)
 		fired.punch = true
 	end
 	if row.dip and row.dip > 0 and motion then
@@ -1425,8 +1472,8 @@ function Feel.play(name: string, info: any?)
 		desat.t0, desat.live = now(), true
 		fired.desat = true
 	end
-	if row.haptic then
-		fired.haptic = haptic(row.haptic)
+	if row.haptic and fall > 0 then
+		fired.haptic = haptic(if fall < 1 then { strength = row.haptic.strength * fall, dur = row.haptic.dur, kind = row.haptic.kind } else row.haptic)
 	end
 	if row.dust or row.coins or row.confetti or row.cubes then
 		fired.particles = particlesFor(row, info, if WEIGHTED[name] and name ~= "bossImpact" then 2.8 else nil)
@@ -1832,7 +1879,12 @@ local function watchBagBurst(p)
 end
 
 local zoneNow = nil
-local function zoneOf(pos: Vector3): number
+local zoneOf
+-- M7 W1 (giant rows): the zone a position is in (0 = the hub), for Controllers/Giant's rumble
+function Feel.zoneAt(pos: Vector3): number
+	return zoneOf(pos)
+end
+function zoneOf(pos: Vector3): number
 	local Z = Config.Zones
 	local lane = Z.LANE
 	local fa = Z.ROAM and Z.ROAM.FALLBACK_AREA

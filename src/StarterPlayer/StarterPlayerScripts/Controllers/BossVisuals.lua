@@ -1049,7 +1049,8 @@ end
 -- The leg comes in every Zones.Roam full set, so a late joiner or a boss drawn again on coming into view shows it at once.
 -- REL-BOSS-2: never a Titan (several players fight it at once, as before).
 local function takenFor(rec): boolean
-	return rec.leg ~= nil and rec.leg.f == true and not rec.mine and not rec.dying and rec.kind ~= "titan" and rec.v ~= "titan"
+	-- M7 (W1 merge): the Boss Hour giant is fought by many at once, like the Titan: never drawn taken for another's fight
+	return rec.leg ~= nil and rec.leg.f == true and not rec.mine and not rec.dying and rec.kind ~= "titan" and rec.kind ~= "giant" and rec.v ~= "titan"
 end
 
 -- An ANCHOR this player beat is gone for them until its back time (G7: "anchors vanish for the winner only"): no ghost, a leave

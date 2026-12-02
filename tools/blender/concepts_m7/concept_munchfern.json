@@ -1,0 +1,465 @@
+{
+ "_doc": "P2-ART2 (CONCEPT): Munch Fern, a giant prehistoric snapping plant. A clam-shaped trap head on a thick stalk, rows of cream spike-teeth on the trap's rims, two broad leaf fists, a root-ball pot of tar-dark earth for feet. Not an animal: no boss, special or pet is a plant.",
+ "id": "concept_munchfern",
+ "cube": 0.26,
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "glow": [],
+ "palette": {
+  "white": "#F2F5F8",
+  "ink": "#14151C",
+  "mouth": "#6E1E2E",
+  "pink": "#F197BA",
+  "fern": "#3E8E4A",
+  "fern2": "#4FA052",
+  "fern3": "#357B40",
+  "trap": "#C23B5A",
+  "trap2": "#AE3350",
+  "inside": "#F6C6D2",
+  "spike": "#F2EAD0",
+  "stalk": "#6C9A3A",
+  "stalk2": "#5E8A32",
+  "root": "#5A4636",
+  "root2": "#4A3A2E",
+  "moss": "#B7C96A"
+ },
+ "fills": [
+  {
+   "cyl": [
+    "z",
+    0,
+    0,
+    5.5,
+    0,
+    4
+   ],
+   "g": "Body",
+   "c": [
+    "root",
+    "root2"
+   ]
+  },
+  {
+   "cyl": [
+    "z",
+    0,
+    0,
+    6.5,
+    4,
+    5
+   ],
+   "g": "Body",
+   "c": [
+    "moss"
+   ]
+  },
+  {
+   "box": [
+    3,
+    -7,
+    0,
+    6,
+    -4,
+    2
+   ],
+   "g": "Body",
+   "c": [
+    "root2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    -6,
+    3,
+    0,
+    -3,
+    6,
+    2
+   ],
+   "g": "Body",
+   "c": [
+    "root2"
+   ]
+  },
+  {
+   "cyl": [
+    "z",
+    0,
+    0,
+    2.6,
+    5,
+    13
+   ],
+   "g": "Body",
+   "c": [
+    "stalk",
+    "stalk2"
+   ]
+  },
+  {
+   "box": [
+    0,
+    -8,
+    13,
+    7,
+    4,
+    16
+   ],
+   "g": "Body",
+   "c": [
+    "trap",
+    "trap2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -8,
+    16,
+    7,
+    -1,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "inside"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    20,
+    7,
+    3,
+    25
+   ],
+   "g": "Body",
+   "c": [
+    "trap",
+    "trap2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -8,
+    19,
+    7,
+    -1,
+    20
+   ],
+   "g": "Body",
+   "c": [
+    "inside"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    1,
+    16,
+    6,
+    4,
+    20
+   ],
+   "g": "Body",
+   "c": [
+    "fern",
+    "fern3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    25,
+    6,
+    2,
+    26
+   ],
+   "g": "Body",
+   "c": [
+    "fern",
+    "fern2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    17,
+    1,
+    -8,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    2,
+    -9,
+    17,
+    3,
+    -8,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    4,
+    -9,
+    17,
+    5,
+    -8,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    6,
+    -9,
+    16,
+    7,
+    -8,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -10,
+    19,
+    2,
+    -9,
+    20
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -10,
+    19,
+    4,
+    -9,
+    20
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    5,
+    -10,
+    19,
+    6,
+    -9,
+    20
+   ],
+   "g": "Body",
+   "c": [
+    "spike"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -7,
+    26,
+    5,
+    -4,
+    29
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -7,
+    26,
+    3,
+    -6,
+    28
+   ],
+   "g": "Body",
+   "c": [
+    "ink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    1,
+    -8,
+    29,
+    6,
+    -6,
+    30
+   ],
+   "g": "Body",
+   "c": [
+    "fern3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -8,
+    28,
+    3,
+    -6,
+    29
+   ],
+   "g": "Body",
+   "c": [
+    "fern3"
+   ],
+   "mirror": true
+  },
+  {
+   "seg": [
+    2,
+    0,
+    10,
+    8,
+    -2,
+    11,
+    1.4
+   ],
+   "g": "Body",
+   "c": [
+    "fern",
+    "fern2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    7,
+    -6,
+    7,
+    13,
+    1,
+    14
+   ],
+   "g": "FistR",
+   "c": [
+    "fern",
+    "fern2",
+    "fern3"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  },
+  {
+   "box": [
+    7,
+    -6,
+    10,
+    13,
+    -5,
+    11
+   ],
+   "g": "Body",
+   "c": [
+    "stalk"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "seg": [
+    0,
+    3,
+    12,
+    -5,
+    7,
+    20,
+    1.0
+   ],
+   "g": "Body",
+   "c": [
+    "fern2",
+    "fern3"
+   ]
+  },
+  {
+   "seg": [
+    0,
+    3,
+    12,
+    5,
+    8,
+    18,
+    1.0
+   ],
+   "g": "Body",
+   "c": [
+    "fern2",
+    "fern3"
+   ]
+  }
+ ]
+}

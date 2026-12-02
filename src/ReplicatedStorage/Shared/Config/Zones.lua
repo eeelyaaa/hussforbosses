@@ -30,6 +30,9 @@ Zones.POWER = {
 	z6_t1 = 2500000, z6_t2 = 4000000, z6_t3 = 6500000, z6_t4 = 10000000, z6_t5 = 15000000, z6_t6 = 22500000,
 	z1_t0 = 10, -- M5 (D 3): the punching-bag boss, rarity Starter (health 100); never rolled
 	sp_champ = 100, -- M6-CT-1: the day-7 special (= z1_t4; never fought, display only; see INCOME below)
+	-- M7 (scripter A, W1): the giant. Display only and the row every creature-keyed reader needs (Carry's POWER test for a crate
+	-- take-out, Base, the panels): its FIGHT Power is per fighter, read at fight start (Systems/Giant.powerFor: max(40, 1.5 x Power)).
+	sp_giant = 40,
 }
 
 -- Base income, cash per second at boss level 1.
@@ -52,6 +55,7 @@ Zones.INCOME = {
 	-- FLOOR it earns when its owner has no other boss placed (B = 1). M6-D7-1 makes its income live (B = the owner's best placed
 	-- zone: Income.perSecond's bestZone argument). Its POWER is display only (it is never fought).
 	sp_champ = 8,
+	sp_giant = 8, -- M7 (scripter A, W1): the zone-1 Epic's floor, as sp_champ; its live income follows B and its stars (Systems/Income)
 }
 
 -- Zones.Clock is re-sent every 30 s (contract C).
@@ -250,6 +254,41 @@ if Zones.M5_LAYOUT then
 		Zones.ROAM[k] = v
 	end
 end
+
+-- ================================================================================================================
+-- M7 part two: Zone 7 (R0-2 contract, requirements/m7-contract.md section 3; m7-spec 3.2, 3.3 verbatim). INERT DATA: nothing
+-- reads Zones.Z7 until P2-W1, and the tables above stay byte for byte what ships (ROLL_ODDS, ZONE_MIX, POWER, INCOME, the spin's
+-- picker). P2-W1 (tech-lead + scripter) wires the switch: while the flag ZONE7 is off every roll, zone loop and room reads the six
+-- zones above; while on, the readers take the seven-zone rows below (Zones.count / Zones.mixRow / Zones.oddsRow, contract 6).
+-- Ten creatures in six tiers: tiers 1..4 have a second creature "z7_t<t>b" sharing the tier's Power and income (a roll picks
+-- the tier, then one of the two at 50 / 50).
+-- ================================================================================================================
+Zones.Z7 = {
+	POWER = {
+		z7_t1 = 25e6, z7_t2 = 40e6, z7_t3 = 65e6, z7_t4 = 100e6, z7_t5 = 150e6, z7_t6 = 225e6,
+		z7_t1b = 25e6, z7_t2b = 40e6, z7_t3b = 65e6, z7_t4b = 100e6,
+	},
+	INCOME = {
+		z7_t1 = 400000, z7_t2 = 800000, z7_t3 = 1.6e6, z7_t4 = 3.2e6, z7_t5 = 8e6, z7_t6 = 24e6,
+		z7_t1b = 400000, z7_t2b = 800000, z7_t3b = 1.6e6, z7_t4b = 3.2e6,
+	},
+	ROLL_ODDS = { 26, 24, 22, 17, 8.5, 2.5 }, -- ROLL_ODDS[7]
+	-- ZONE_MIX with zone 7: rows = zone visited 1..7, columns = home zone 1..7 (each row 100; zone 1 never shows a zone 7 visitor)
+	ZONE_MIX = {
+		{ 96.375, 3, 0.5, 0.1, 0.02, 0.005, 0 },
+		{ 20, 76.375, 3, 0.5, 0.1, 0.02, 0.005 },
+		{ 7, 20, 69.38, 3, 0.5, 0.1, 0.02 },
+		{ 2.5, 7, 20, 66.9, 3, 0.5, 0.1 },
+		{ 1, 2.5, 7, 20, 66, 3, 0.5 },
+		{ 0.5, 1, 2.5, 7, 20, 66, 3 },
+		{ 0.2, 0.5, 1, 2.5, 7, 20, 68.8 },
+	},
+	SECOND_TIERS = { 1, 2, 3, 4 }, -- tiers with a second creature "z7_t<t>b"
+	SECOND_SHARE = 0.5,
+	LANE_END_Z = 1636, -- replaces M5.LANE_END_Z while ZONE7 is on (the room runs to 1636)
+	BIG_BAG_SHIFT = 200, -- the Big Bag (plinth Z 1456..1496 -> 1656..1696) and the hills behind it move this far down the lane
+	READY_POWER = 25e6, -- "ZONE 7 READY" (= POWER.z7_t1; ZoneGoals reads POWER, this is for the check)
+}
 
 -- Whether the M5 layout is live (readers that must branch, e.g. a check that runs on both worlds).
 function Zones.m5Live(): boolean

@@ -544,6 +544,32 @@ do
 end
 
 -- ================================================================================================================
+-- M7 (requirements/m7-contract.md section 1; scripter A owns this block in W1). NO new remote for the giant or the meter. ONE new c2s
+-- remote (Profile.Seen, the calendar's "!"). Payload growth is appended here; with every M7 flag off no payload carries an M7 field.
+-- Net.FAMILY_COUNT stays 19 (no new family).
+-- ================================================================================================================
+do
+	-- c2s { key: 'calendar' } (rate 1/s): the client opened the calendar list. key in { 'calendar' } else 'bad' (dropped); flag CALENDAR
+	-- on; once per session per key (later ones dropped); sets flags.CalendarSeen = true in one mutate. No answer. Handled by
+	-- Systems/Calendar (scripter B); sent by Ui/EventChip (gui-designer).
+	Net.FAMILIES.Profile.Seen = c2s("{ key: 'calendar' }", 1, "M7 scripter B (Systems/Calendar)")
+	local E = Net.FAMILIES.Events
+	E.State.payload ..= " | M7: + giant: { hour: number, endsAt: number, roamerId: string }? (a giant is up), giantNext: number? (server time"
+		.. " of the next Boss Hour start, nil after the event) [GIANT and BOSS_HOURS]; + titanHour: { endsAt: number }?, titanHourNext: number?,"
+		.. " rushWeekend: { endsAt: number }?, rushWeekendNext: number? [CALENDAR]. Times on the server clock (GetServerTimeNow)"
+	E.Announce.payload ..= " | M7 keys: giantSoon (zone, seconds), giantHere (zone), giantLeaving (zone, seconds), giantGone (zone),"
+		.. " titanHourStart, rushWeekendStart (CALENDAR), meterFull (HUSS_METER, scripter B), underdog (userId, creatureId, count; W2)"
+	local F = Net.FAMILIES.Fight
+	F.Start.payload ..= " | M7: roamerId 'z1_giant' while a Boss Hour is live (GIANT and BOSS_HOURS); refused first in the order"
+		.. " tutorial, closed, wonThisHour, then every existing refusal"
+	F.State.payload ..= " | M7: + giant: { win: number, first: boolean, stars: number, boost: boolean, back: boolean }? on a giant win"
+		.. " (Fight.decorate); refused reasons + 'tutorial' | 'closed' | 'wonThisHour' (the giant). W2 adds offer: 'fightLost'? and"
+		.. " underdog: number? through Fight.decorate"
+	local Bs = Net.FAMILIES.Base
+	Bs.State.payload ..= " | M7: each special spot + stars: number? (1..4, only when it has any; GIANT / DAY7_ROTATION)"
+end
+
+-- ================================================================================================================
 -- REL-UPG-3 (scripter-upgstale, 2026-12-01): the "client ready, resend" step. A RemoteEvent fired before ANY handler is connected is queued
 -- and handed to the first handler that connects (create.roblox.com/docs/scripting/events/remote); a second module that connects later never
 -- sees it. Several client modules listen to the same join-time state (Audio connects first, Ui/Upgrades last), so a quick join's snapshot

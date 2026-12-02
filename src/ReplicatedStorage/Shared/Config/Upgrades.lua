@@ -40,14 +40,28 @@ end
 -- beaten (the saved zonesBeaten, which survives rebirth): SPECIAL_LEVEL_CAP[zone]; no zone beaten = SPECIAL_LEVEL_CAP_NONE.
 -- A special already above its cap keeps its level and income; it only can't be upgraded until the cap passes it.
 -- Reverse: remove these two values and specialLevelCap (Systems/Upgrades, Base.State and Ui/BossPanel then see no cap).
-Upgrades.SPECIAL_LEVEL_CAP = { 3, 6, 10, 13, 16, 20 }
+-- M7 W1 (scripter B, 2026-12-02; m7-spec 3.3, m7-numbers 1.7, contract section 9, TEAM CALL M7-CT-3): seven entries, zone 7 opens the
+-- last two levels for every special. NO FLAG on purpose (a flag would let the cap go DOWN on its flip): it ships in the first publish
+-- after W1, before the first Champ Roo can exist (about 6 December). While ZONE7 is off the top reachable cap is 18 (zone 6), and
+-- the "zone that opens more" is never zone 7 (specialLevelCap's zoneCount). Was { 3, 6, 10, 13, 16, 20 }; if this publish misses
+-- the date, the fallback is { 3, 6, 10, 13, 16, 20, 20 } (m7-numbers 1.7). Nobody's level is ever lowered (see specialCapShown).
+Upgrades.SPECIAL_LEVEL_CAP = { 3, 6, 9, 12, 15, 18, 20 }
 Upgrades.SPECIAL_LEVEL_CAP_NONE = 3
+Upgrades.LIVE_ZONES_DEFAULT = 6 -- the live zone count when the caller passes none (the server passes Zones.count() from P2-W1)
 
 -- The special's level cap for a saved zonesBeaten list, and the zone whose first win opens more levels (nil when nothing
 -- beyond can raise it). The one rule for the server's refusal (Systems/Upgrades), the state it sends (Base.State levelCap /
 -- capped / capZone) and the panel. Pure; bad entries are ignored like specialPriceZone.
-function Upgrades.specialLevelCap(zonesBeaten: { any }?): (number, number?)
+-- zoneCount (default LIVE_ZONES_DEFAULT = 6): the zones that exist now. A zone above it is never named as the one that opens more
+-- (with ZONE7 off nobody is pointed at zone 7). A saved win of a zone above it (cannot exist while ZONE7 is off) still counts
+-- for the cap: a beaten zone stays beaten.
+function Upgrades.specialLevelCap(zonesBeaten: { any }?, zoneCount: number?): (number, number?)
 	local caps = Upgrades.SPECIAL_LEVEL_CAP
+	local live = math.floor(tonumber(zoneCount) or Upgrades.LIVE_ZONES_DEFAULT)
+	if live ~= live then
+		live = Upgrades.LIVE_ZONES_DEFAULT
+	end
+	live = math.clamp(live, 1, #caps)
 	local high = 0
 	if type(zonesBeaten) == "table" then
 		for _, v in ipairs(zonesBeaten) do
@@ -58,12 +72,24 @@ function Upgrades.specialLevelCap(zonesBeaten: { any }?): (number, number?)
 	end
 	local cap = if high >= 1 then caps[high] else Upgrades.SPECIAL_LEVEL_CAP_NONE
 	cap = math.min(cap, Upgrades.LEVEL_CAP)
-	for z = high + 1, #caps do
+	for z = high + 1, live do
 		if math.min(caps[z], Upgrades.LEVEL_CAP) > cap then
 			return cap, z
 		end
 	end
 	return cap, nil
+end
+
+-- The cap a client is SHOWN for a special at `level`: never below the level it already has (contract conflict 1: nobody is shown
+-- a cap under their own level; a special over its cap keeps its level and income and is simply not upgradable). Returns
+-- (shownCap, capZone, realCap). Systems/Base sends shownCap as levelCap; Systems/Upgrades refuses on realCap.
+function Upgrades.specialCapShown(zonesBeaten: { any }?, level: number?, zoneCount: number?): (number, number?, number)
+	local cap, zone = Upgrades.specialLevelCap(zonesBeaten, zoneCount)
+	local lv = tonumber(level) or 1
+	if lv ~= lv then
+		lv = 1
+	end
+	return math.max(cap, math.min(math.floor(lv), Upgrades.LEVEL_CAP)), zone, cap
 end
 
 return Upgrades

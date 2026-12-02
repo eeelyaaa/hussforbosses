@@ -127,6 +127,7 @@ local function phaseA()
 		ShopPurchase = { 1, { item = "product_cash_small", kind = "product" } }, SessionStart = { 2, { visit = "return", gap = "2-6", rebirthBucket = "0" } },
 		ServerIssue = { 1, { kind = "saveFailed", where = "autosave" } },
 		PlaytimeClaimed = { 8, { how = "tap", rebirthBucket = "0" } }, -- PTR-2
+		GiantWin = { 3, { rebirthBucket = "1", dayOfEvent = "2" } }, MeterFilled = { 95, { players = "4" } }, -- M7 (W1 merge)
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -143,9 +144,9 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed = 16) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 16 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed + M7's GiantWin, MeterFilled = 18) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 18 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
-	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (16 now)
+	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (18 now, M7)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
 	C("a17 a once-key sends the event once (EventJoined per event)", #ofKind("custom") == count(A.CUSTOM) + 1) -- REL-AN-2 / PTR-2: every name before it, + this one

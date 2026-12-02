@@ -318,7 +318,10 @@ else
 				for _, v in pairs(t) do
 					if type(v) == "table" then
 						collect(v)
-					elseif type(v) == "string" and #v >= 3 then
+					elseif type(v) == "string" and #v >= 3 and not string.match(v, "^%l[%w_]*$") then
+						-- M7 W1 merge: an identifier-shaped word ("today", "tomorrow": the calendar's lowercase UI words) is skipped. It
+						-- cannot be told from a save key or id (invites.today), and a content name (creature, zone, product) is never
+						-- shaped so (capitalised or spaced), which is what this scan is for
 						names[v] = true
 					end
 				end

@@ -358,9 +358,10 @@ function L.finish(ctx)
 		workspace:SetAttribute("HFB_" .. n, nil)
 	end
 	workspace:SetAttribute("HFB_CheckProbe", nil)
+	-- the stand-in profile (SaveOff + AgentGuard, set in edit mode by the runner) is not a leftover
 	local left = {}
 	for k in pairs(workspace:GetAttributes()) do
-		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" and k ~= "HFB_AgentGuard" then table.insert(left, k) end
+		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" and k ~= "HFB_AgentGuard" and not (k == "HFB_SaveOff" and workspace:GetAttribute("HFB_AgentGuard") == true) then table.insert(left, k) end
 	end
 	L.check(ctx, "every HFB_ attribute the check set is cleared", #left == 0, #left > 0 and table.concat(left, ",") or nil)
 	if ctx.unsubLedger then ctx.unsubLedger() end

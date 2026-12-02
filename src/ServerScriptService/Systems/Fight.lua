@@ -16,6 +16,17 @@
 -- in the tutorial's fight; (1 / r) ^ 2.5 under it), so perfect timing alone cannot beat a boss far above the player's Power.
 -- Other systems: Fight.onStart(fn(player, fight)), Fight.onEnd(fn(player, fight, state)) (M1-11's Carry
 -- listens for state == "win" to put the boss on the player's head).
+-- M7 (scripter A, W1; requirements/m7-contract.md sections 1 and 4; m7-spec 1.2-1.5; m7-numbers 1.1):
+--   * Fight.decorate(fn(player, fight?, state, payload)): every listener runs (pcall, no yield expected) before EVERY Fight.State send
+--     (started, refused, win, loss, run) and may add its M7 field to the payload (the giant's reveal, W2's offer and underdog).
+--     fight is nil on a refusal. W2 registers here without editing this file.
+--   * The giant ('z1_giant', kind 'giant', Systems/Giant): refused FIRST in the order tutorial, closed, wonThisHour (Giant.canFight;
+--     a giant that is not up is 'closed'), then every usual refusal. Its Power is Giant.powerFor(player) = max(POWER_FLOOR, POWER_MULT x
+--     the player's Power), read ONCE at start; the band is always Config.Giant.BAND ('hard') whatever the ratio; REL-FIGHT-1's damage cut
+--     is read at the fixed ratio POWER_MULT (1.5), never the real one (m7-numbers 1.1). f.giant = true, f.giantHour = the Boss Hour the
+--     fight started in: a win counts for that hour even after it closed (the Titan's rule). On a win Fight calls Giant.resolveWin (the
+--     grant and the saved hour in ONE mutate) before the win's Fight.State, so its decorate adds `giant` to that same send. Nothing is
+--     granted on a loss, a run, a leave or a timeout. With GIANT or BOSS_HOURS off a giant id is refused 'bad' (silent, nothing written).
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -91,6 +102,43 @@ local RATIO_CAP = 1e6
 
 local startFns: { (Player, FightT) -> () } = {}
 local endFns: { (Player, FightT, string) -> () } = {}
+-- M7: Fight.decorate listeners (see the header)
+local decorateFns: { (Player, FightT?, string, any) -> () } = {}
+function Fight.decorate(fn: (Player, FightT?, string, any) -> ())
+	table.insert(decorateFns, fn)
+end
+local function decorate(player: Player, f: FightT?, state: string, payload: any): any
+	for _, fn in ipairs(decorateFns) do
+		local ok, err = pcall(fn, player, f, state, payload)
+		if not ok then
+			warn("[HFB] Fight.decorate listener error: " .. tostring(err))
+		end
+	end
+	return payload
+end
+
+-- M7: Systems/Giant, required lazily (it requires this module). nil until it exists.
+local giantMod: any = nil
+local function Giant(): any?
+	if giantMod == nil then
+		local m = script.Parent:FindFirstChild("Giant")
+		local ok, g = false, nil
+		if m then
+			ok, g = pcall(require, m :: any)
+		end
+		giantMod = if ok and type(g) == "table" then g else false
+	end
+	return if giantMod then giantMod else nil
+end
+-- The band row of an id (Config.Fight.BANDS), for the giant's fixed band.
+local function bandById(id: string): any
+	for _, b in ipairs(Config.Fight.BANDS) do
+		if b.id == id then
+			return b
+		end
+	end
+	return nil
+end
 function Fight.onStart(fn: (Player, FightT) -> ())
 	table.insert(startFns, fn)
 end
@@ -199,12 +247,20 @@ local function refuse(player: Player, padId: string, reason: string)
 	local playerPower = if p then p.power else 0
 	local bossPower = if pad then pad.power else 0
 	local ratio, band = Fight.rate(bossPower, playerPower)
-	Net.get("Fight", "State"):FireClient(player, {
+	-- M7: the giant's refusal shows the player's own scaled Power and the fixed band (the "1.5x YOU" ring reads it)
+	local _, rkind = Ids.parseRoamer(padId)
+	local G = if rkind == "giant" then Giant() else nil
+	if G then
+		bossPower = G.powerFor(player)
+		ratio = Fight.rate(bossPower, playerPower)
+		band = bandById(Config.Giant.BAND) or band
+	end
+	Net.get("Fight", "State"):FireClient(player, decorate(player, nil, "refused", {
 		fightId = 0,
 		state = "refused",
 		reason = reason,
 		padId = padId,
-		creatureId = if pad then pad.creatureId else "",
+		creatureId = if pad then pad.creatureId elseif G then Config.Giant.CREATURE else "",
 		bossPower = bossPower,
 		playerPower = playerPower,
 		ratio = ratio,
@@ -215,7 +271,7 @@ local function refuse(player: Player, padId: string, reason: string)
 		health = 0,
 		maxHealth = 0,
 		hearts = 0,
-	})
+	}))
 end
 
 -- M3 W3 integration (fix-up list, the roam server's flag): where a lost fight knocks the player to. Out along the line
@@ -283,12 +339,26 @@ local function finish(player: Player, f: FightT, state: string, reason: string?)
 		E.time += 1
 	end
 	logEvent({ kind = state, reason = reason, fightId = f.fightId, health = f.health, hearts = f.hearts, at = workspace:GetServerTimeNow() })
+	-- M7: a giant win is granted and saved (one mutate) before its Fight.State, so the reveal rides this same send
+	if state == "win" and (f :: any).giant then
+		local G = Giant()
+		if G then
+			local ok, err = pcall(G.resolveWin, player, f)
+			if not ok then
+				warn("[HFB] Fight: Giant.resolveWin failed, nothing granted: " .. tostring(err))
+			end
+		end
+	end
 	if player.Parent == Players then
-		Net.get("Fight", "State"):FireClient(player, statePayload(f, state, reason))
+		Net.get("Fight", "State"):FireClient(player, decorate(player, f, state, statePayload(f, state, reason)))
 	end
 	if state == "win" then
 		unfreeze(player)
-		Zones.markBeaten(player, f.padId)
+		-- M7: a giant win whose grant did not go through (a failed write) does not mark the giant beaten: the hour is not used and
+		-- the player may fight it again (the saved events.giant.window refuses a second win, 'wonThisHour')
+		if not ((f :: any).giant and (f :: any).giantReveal == nil) then
+			Zones.markBeaten(player, f.padId)
+		end
 		Funnel.mark(player, "FirstBossBeaten")
 	elseif state == "loss" and (reason == "died" or reason == "left") then
 		unfreeze(player)
@@ -814,9 +884,21 @@ end
 local Roam = require(script.Parent.Roam)
 
 function Fight.canStartRoamer(player: Player, id: string): string?
+	-- M7: the giant's own refusals come first, in the spec's order (tutorial, closed, wonThisHour); off flags = 'bad' (silent)
+	local _, rkind = Ids.parseRoamer(id)
+	if rkind == "giant" then
+		local G = Giant()
+		if not G or not G.enabled() then
+			return "bad"
+		end
+		local why = G.canFight(player)
+		if why then
+			return why
+		end
+	end
 	local info = Roam.get(id)
 	if not info then
-		return "bad"
+		return if rkind == "giant" then "closed" else "bad"
 	end
 	local r = Bag.root(player)
 	local p = Session.get(player)
@@ -955,7 +1037,13 @@ local function beginRoamer(player: Player, id: string): FightT?
 	end
 	local info = Roam.get(id)
 	local p = Session.get(player) :: Session.Profile
-	local ratio, band = Fight.rate(info.power, p.power)
+	-- M7: the giant's Power is the fighter's own x POWER_MULT (floor POWER_FLOOR), read once now; its band is always BAND
+	local G = if info.kind == "giant" then Giant() else nil
+	local bossPower = if G then G.powerFor(player) else info.power
+	local ratio, band = Fight.rate(bossPower, p.power)
+	if G then
+		band = bandById(Config.Giant.BAND) or band
+	end
 	nextId += 1
 	-- REL-BOSS-1: the claim, in the same run as the checks above (nothing yields in between): the first Fight.Start on a boss holds
 	-- it; a second one in the same frame finds it held and is refused 'taken'. Nothing of the fight exists before this succeeds.
@@ -963,12 +1051,12 @@ local function beginRoamer(player: Player, id: string): FightT?
 		refuse(player, id, "taken")
 		return nil
 	end
-	local health = Config.Fight.HEALTH_PER_POWER * info.power
+	local health = Config.Fight.HEALTH_PER_POWER * bossPower
 	local f: FightT = {
 		fightId = nextId,
 		padId = id, -- the roamer id travels in padId (Fight.State.padId) so finish / Zones / onEnd need no second path
 		creatureId = info.creatureId,
-		bossPower = info.power,
+		bossPower = bossPower,
 		playerPower = p.power,
 		ratio = ratio,
 		band = band.id,
@@ -988,6 +1076,12 @@ local function beginRoamer(player: Player, id: string): FightT?
 	local inTutorial = tutorialFight(player)
 	-- REL-FIGHT-1: an under-powered fight's punches are weaker (Config.Fight.OVERPOWER); never in the tutorial's fight
 	f.dmgMult = if inTutorial and Config.Fight.OVERPOWER.TUTORIAL ~= true then 1 else Config.Fight.overPowerMult(ratio)
+	if G then
+		-- M7 (m7-numbers 1.1): the giant's cut is read at the fixed ratio POWER_MULT, never the real one (the floor would be a wall)
+		f.dmgMult = Config.Fight.overPowerMult(Config.Giant.POWER_MULT)
+		;(f :: any).giant = true
+		;(f :: any).giantHour = G.currentHour()
+	end
 	local nc = if inTutorial then nil else newcomerFight(player)
 	f.newcomer = nc
 	f.attack = newAttackState(player, band.id, if nc then Config.Fight.newcomerExtra(nc) else 0) -- M5-F-1 (Systems/Punch opens the first slot from Fight.onStart)
@@ -1004,7 +1098,7 @@ local function beginRoamer(player: Player, id: string): FightT?
 	f.spot = if f.bossPos then standAtRoamSpot(player, id, f.bossPos :: Vector3) else nil
 	Funnel.mark(player, "FirstFightStarted")
 	logEvent({ kind = "started", fightId = f.fightId, roamerId = id, ratio = ratio, band = band.id, health = health, dmgMult = f.dmgMult, at = f.startedAt })
-	Net.get("Fight", "State"):FireClient(player, statePayload(f, "started"))
+	Net.get("Fight", "State"):FireClient(player, decorate(player, f, "started", statePayload(f, "started")))
 	for _, fn in ipairs(startFns) do
 		task.spawn(fn, player, f)
 	end

@@ -415,6 +415,24 @@ local function claimed(at: number, rx: number): number
 	return at
 end
 
+-- M7 W1 (scripter B, contract requirements/m7-contract.md section 4): Punch.onPaid(fn(player, info)), info = { context = 'bag',
+-- grade = 'one'|'two'|'three', auto = boolean }: once per bag release the server accepted and pays Power for (land, below). Fight
+-- punches never fire it. Each listener runs in its own thread, so a listener's error never reaches the release. Systems/Meter is
+-- the first listener (the Server Huss Meter counts only these).
+local paidFns: { (Player, any) -> () } = {}
+function Punch.onPaid(fn: (Player, any) -> ())
+	table.insert(paidFns, fn)
+end
+local function firePaid(player: Player, info: any)
+	for _, fn in ipairs(paidFns) do
+		task.spawn(fn, player, table.clone(info))
+	end
+end
+-- Studio checks only (studio/checks/Meter*.lua): what a paid bag release sends, without a client.
+if RunService:IsStudio() then
+	Punch._firePaidForTest = firePaid
+end
+
 -- Ends the open hold with a punch (an accepted up or an expiry): value, beats, busy, funnel, slot, heart rule.
 -- hand = a hand release (a hand hold, or a takeover of an auto hold); handThree = the hand itself judged three.
 -- at = the release time the hold was judged with (claimed, or the receipt after a mismatch): M5-F-1 judges the
@@ -449,6 +467,7 @@ local function land(player: Player, s: State, h: Hold, rx: number, at: number, g
 	local attacks = fight ~= nil and fight.attack ~= nil
 	if h.context == "bag" then
 		gains = Bag.gains(player, grade)
+		firePaid(player, { context = "bag", grade = grade, auto = isAuto }) -- M7: Punch.onPaid (the meter)
 	elseif fight then
 		-- M5-F-1: judged against the boss's attack first (counter / moved), then the next slot (maybe an attack)
 		if attacks then

@@ -57,6 +57,11 @@ Features.FLAGS = {
 	BOSS_RUSH = { Studio = true, Live = false },
 	BOXING_RING = { Studio = true, Live = false },
 	SEASON = { Studio = true, Live = false },
+	-- M7 goals added by the manager on 2026-12-01 and the part-one teaser (R0-2 contract, requirements/m7-contract.md section 5)
+	ZONE7_TEASE = { Studio = true, Live = false }, -- the cracked end wall, loose bricks, Big Bag sway, the "???" strip slot (part one)
+	CARRY_STACK = { Studio = true, Live = false }, -- carry 2 / 3 by rebirth (off: the limit is 1 for everyone)
+	BAG7 = { Studio = true, Live = false }, -- the seventh bag for Strength 31..35 (off: Bag tier clamps at 6, today's look)
+	BASE_RARITY = { Studio = true, Live = false }, -- rarity shown on bosses standing on base pads
 	-- the Auto Collect pass (requirements/auto-collect-pass.md, 2026-12-01; quiet release, the pass created off sale until then)
 	AUTO_COLLECT = { Studio = true, Live = true },
 	-- the three weekly leaderboards (2026-12-01, the manager: "3 different leaderboards that we can publish right away"; Systems/Leaderboards,

@@ -1,0 +1,579 @@
+{
+ "_doc": "M7 giant, look C (CONCEPT): Castle Clobber. A brick watchtower that walked off a wall: battlements for a crown, a window slit with two lit eyes, a gate for a mouth with square teeth, stone block fists, ivy. Hub-wall brick colours.",
+ "id": "concept_giant_c",
+ "cube": 0.7,
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "glow": [
+  "eye"
+ ],
+ "palette": {
+  "white": "#F2F5F8",
+  "ink": "#14151C",
+  "mouth": "#6E1E2E",
+  "pink": "#F197BA",
+  "b1": "#B5563C",
+  "b2": "#C46748",
+  "b3": "#A44C35",
+  "cream": "#E8D9B0",
+  "cream2": "#DCCB9E",
+  "stone": "#8C93A3",
+  "stone2": "#7D8495",
+  "stone3": "#9AA1B0",
+  "ivy": "#3F8A3F",
+  "ivy2": "#55A04A",
+  "slit": "#2A2230",
+  "eye": "#FFF0A6"
+ },
+ "fills": [
+  {
+   "box": [
+    3,
+    -5,
+    0,
+    10,
+    5,
+    8
+   ],
+   "g": "Body",
+   "c": [
+    "stone",
+    "stone2",
+    "stone3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    8,
+    11,
+    9,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2",
+    "b3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    8,
+    12,
+    10,
+    10
+   ],
+   "g": "Body",
+   "c": [
+    "cream",
+    "cream2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    18,
+    12,
+    10,
+    19
+   ],
+   "g": "Body",
+   "c": [
+    "cream",
+    "cream2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    31,
+    12,
+    10,
+    33
+   ],
+   "g": "Body",
+   "c": [
+    "cream",
+    "cream2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    9,
+    -10,
+    33,
+    12,
+    -7,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    9,
+    7,
+    33,
+    12,
+    10,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    3,
+    -10,
+    33,
+    6,
+    -8,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    9,
+    -2,
+    33,
+    12,
+    2,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -2,
+    33,
+    1,
+    2,
+    36
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    33,
+    1,
+    -8,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    23,
+    8,
+    -8,
+    27
+   ],
+   "g": "Body",
+   "c": [
+    "slit"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -9,
+    24,
+    6,
+    -8,
+    27
+   ],
+   "g": "Body",
+   "c": [
+    "eye"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -9,
+    24,
+    4,
+    -8,
+    26
+   ],
+   "g": "Body",
+   "c": [
+    "ink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    27,
+    9,
+    -9,
+    28
+   ],
+   "g": "Body",
+   "c": [
+    "cream"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    26,
+    3,
+    -9,
+    27
+   ],
+   "g": "Body",
+   "c": [
+    "cream"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    11,
+    5,
+    -8,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    16,
+    4,
+    -8,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    11,
+    4,
+    -8,
+    12
+   ],
+   "g": "Body",
+   "c": [
+    "pink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    0,
+    -9,
+    16,
+    1,
+    -8,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -9,
+    16,
+    3,
+    -8,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    4,
+    -9,
+    15,
+    5,
+    -8,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    1,
+    -9,
+    11,
+    2,
+    -8,
+    12
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    3,
+    -9,
+    11,
+    4,
+    -8,
+    13
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    11,
+    -3,
+    20,
+    15,
+    3,
+    28
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2",
+    "b3"
+   ],
+   "mirror": true
+  },
+  {
+   "seg": [
+    14,
+    -1,
+    21,
+    16,
+    -4,
+    15,
+    2.4
+   ],
+   "g": "Body",
+   "c": [
+    "b1",
+    "b2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    13,
+    -10,
+    5,
+    23,
+    1,
+    15
+   ],
+   "g": "FistR",
+   "c": [
+    "stone",
+    "stone2",
+    "stone3"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  },
+  {
+   "box": [
+    13,
+    -10,
+    7,
+    23,
+    -9,
+    8
+   ],
+   "g": "Body",
+   "c": [
+    "stone2"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    13,
+    -10,
+    11,
+    23,
+    -9,
+    12
+   ],
+   "g": "Body",
+   "c": [
+    "stone2"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    -12,
+    -10,
+    10,
+    -11,
+    -9,
+    22
+   ],
+   "g": "Body",
+   "c": [
+    "ivy",
+    "ivy2"
+   ]
+  },
+  {
+   "box": [
+    -11,
+    -10,
+    19,
+    -9,
+    -9,
+    21
+   ],
+   "g": "Body",
+   "c": [
+    "ivy",
+    "ivy2"
+   ]
+  },
+  {
+   "box": [
+    8,
+    -10,
+    28,
+    10,
+    -9,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "ivy",
+    "ivy2"
+   ]
+  },
+  {
+   "box": [
+    10,
+    -10,
+    21,
+    11,
+    -9,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "ivy",
+    "ivy2"
+   ]
+  }
+ ]
+}

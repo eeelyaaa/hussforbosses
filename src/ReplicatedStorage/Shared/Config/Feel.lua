@@ -183,6 +183,40 @@ Feel.EVENTS = {
 	-- M6-FE-1 (audit A6, m6-design.md s4): a boss is sold (Base.Result action sell, ok): the cash pop (incomeCollect's coins x 2) and
 	-- a short thud, the sound is Audio's (`sell` / `cash_collect` on bossSold). info = { cash }.
 	bossSold = { trauma = 0.1, coins = 16, dust = 6, punch = { pos = 0.1, up = 0, pitch = -0.25, roll = 0, dur = 0.1 }, haptic = { strength = 0.4, dur = 0.06, kind = "GameplayCollision" } },
+	-- M7 W1 (animator-vfx, m7-spec 1.7; Controllers/Giant plays them, flag GIANT): the giant's moments. `falloff` (giant rows only): the camera, haptic and
+	-- punch fade with the avatar's distance from info.at (x (1 - d / falloff)) and are skipped beyond it; particles still burst at info.at. The names are the
+	-- sound moments of spec 1.7 (Audio hears them through Feel.onEvent; giantStep carries weight 4).
+	giantRumble = { trauma = 0.14, haptic = { strength = 0.3, dur = 0.35, kind = "GameplayExplosion" } }, -- the 60 s warning, in zone 1 and the hub (played 3 times over 1.2 s)
+	giantArrive = { trauma = 0.6, punch = { pos = -0.3, up = 0.15, pitch = 0, roll = 0, dur = 0.45 }, dust = 14, cubes = 10, haptic = { strength = 0.8, dur = 0.25, kind = "GameplayExplosion" }, falloff = 160 },
+	giantStep = { trauma = 0.12, dust = 3, haptic = { strength = 0.15, dur = 0.04, kind = "GameplayCollision" }, falloff = 80 }, -- each footfall, heard to 80 studs (spec)
+	giantSlam = { trauma = 0.15, dust = 8, cubes = 8, falloff = 60 }, -- the two-fist slam lands (the fighter's own blow is `hit`, weight 4, on top)
+	giantDown = { trauma = 0.45, dust = 16, cubes = 24, haptic = { strength = 0.9, dur = 0.3, kind = "GameplayExplosion" }, falloff = 120 }, -- the topple hits the ground
+	giantKeep = { confetti = 30, haptic = { strength = 0.6, dur = 0.12, kind = "UINotification" } }, -- first win: the crate leaves for the plot
+	giantLeave = { trauma = 0.25, dust = 10, falloff = 120 }, -- the leap away at the hour's end
+}
+
+-- M7 W1 (animator-vfx; m7-spec 1.6 / 1.7, requirements/m7-giant-look.md): the giant's numbers for Controllers/Giant and the Feel layer. Structure only (studs,
+-- seconds, counts); colours come from the world (the eyes' own colour, the crate's) or Skin.Effects.feel. The creature and roamer ids are Config.Giant's;
+-- the fallbacks here are only for a place where Config.Giant has not landed.
+Feel.GIANT = {
+	HIT_WEIGHT = 4, -- the giant's blows land at weight 4 (spec 1.7, M6's table); Shared/Weights would give 2 (a special is 9 studs). HFB_HitWeight still wins
+	POLL_S = 0.2, -- how often Controllers/Giant looks for the drawn giant (the roamer is drawn by BossVisuals)
+	ARRIVE_WINDOW_S = 3, -- the giant drawn within this of its Boss Hour's start (or of a giantHere banner) plays the arrival; a later joiner sees it standing
+	ANNOUNCE_WINDOW_S = 4,
+	RUMBLE = { times = 3, every = 1 / 2.5 }, -- giantSoon in zone 1 or the hub (zones 0 and 1): the rumble row this many times
+	RUMBLE_ZONES = { [0] = true, [1] = true },
+	STEP_STUDS = 80, -- footfalls are felt within this of the avatar (and heard: spec 1.7)
+	-- the eyes: dark until the landing, then they flicker on (off / on pairs in seconds), and stay lit
+	EYES = { AFTER_LAND_S = 0.25, FLICKER = { 0.07, 0.1, 0.06, 0.14 }, DARK_KEY = "ink" },
+	-- the landing shockwave: a ring of cubes on the ground that runs out from the feet and sinks (stepped, no soft glow; style guide 7)
+	RING = { cubes = { [1] = 10, [2] = 14, [3] = 18 }, from = 3, toH = 1.6, s = 0.7, size = 1.4, sink = 1.2 },
+	SLAM_RING = { cubes = { [1] = 8, [2] = 10, [3] = 12 }, from = 1.5, toH = 0.7, s = 0.4, size = 1.0, sink = 0.8 },
+	HOP_STUDS = 50, HOP_MAX = 6, HOP_STAGGER = 0.06, -- other roamers this close hop (notice) at the landing, nearest first
+	-- the dizzy stars after the topple (the winner's view): small cubes circling over the face
+	DIZZY = { stars = 5, radiusH = 0.14, heightH = 0.85, spinS = 0.9, size = 1.0, bob = 0.3 },
+	-- first win: a copy shrinks into a crate that arcs to the winner's plot crate (or straight up and away when it has no plot)
+	KEEP = { delay = 1.3, shrinkS = 0.55, flyS = 1.1, arcH = 0.8, crate = 3, startScale = 1, endScale = 0.12 },
+	LEAVE_FADE = { from = 1.9, s = 0.6 }, -- seconds into `leave`, fade length
 }
 
 -- Refusals the Feel layer answers with a shake of the button last pressed (the Upgrades screen shakes its own rows).

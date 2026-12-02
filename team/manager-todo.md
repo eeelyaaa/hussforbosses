@@ -3,6 +3,43 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## M7 looks (art-director, 2026-12-02): Look at, nothing waits on them (the build uses each default, PROVISIONAL)
+### Look at
+- **The giant:** `requirements/m7-giant-look.md`, board `requirements/m7-look/giant/board_giant_looks.png`. Pick A Grumble Hill, B Thunder Hippo or C Castle Clobber, and the name. **Default: A, Grumble Hill.**
+- **The teaser** (hub wall and zone 1 gate, giant blacked out, two lit eyes, "???"): draft `requirements/m7-look/giant/teaser_hub_gate.png`; the real one is re-shot in Studio with the picked model. **Default: this framing.**
+- **Zone 7 theme:** `requirements/m7-zone7-themes.md`, board `requirements/m7-look/zone7/board_zone7_themes.png`. Note: C Neon Grid breaks the style guide's "no dark zone" rule. **Default: A, Dino Studs.**
+- **Bag 7 (Strength 31-35):** `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. **Default: 7A Fossil Bag** (follows the Zone 7 theme).
+- **Bosses in a base show rarity:** `requirements/m7-base-rarity.md`, board `requirements/m7-look/rarity/board_base_rarity.png`, on the real base `requirements/m7-look/rarity/rarity_A_on_capture.png`. A tier plate, B tier spot rim, C tier plinth. **Default: A + B together.**
+- **New creature (P2-ART2, not a mantis):** `requirements/m7-zone7-themes.md` (last section), board `requirements/m7-look/creature/board_new_creature.png`. **Default: Munch Fern takes a Zone 7 slot.**
+
+## M7 numbers and the carry stack (game-designer, 2026-12-02): questions, nothing waits on them
+Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and `requirements/m7-carry-stack.md`. The build uses each default.
+- **Q-M7-GD-1, the giant fights your slower economy. Please answer before Saturday 14:00 UTC.** As you accepted it, the giant earns like an
+  Epic of your best zone and levels up like Champ Roo. In the paper model a new player wins it in their first hour, levels it to 7, and it
+  makes 30 to 90% of their income for the next hour and a half. Result: during the event a free player reaches $1.4B at about 60 minutes
+  (with your slowdown 74, before it 63) and $10B at 99 (before the slowdown 115). It stays after the event for everyone who won it.
+  Options, each one setting: **(a) as accepted** (default); (b) no level-ups, the stars are its only growth: $1.4B at 63 min; (c) earns
+  like a Rare, no level-ups: 66 min; (d) a Rare that levels: about 62 min. Reply with a letter.
+- **Q-M7-GD-2, the Huss Meter is set a little slower than offered.** Offered: 150 releases per player, 2x Power for 5 minutes. Built:
+  twice the target and 3 minutes, because at the offered numbers the meter alone gave back half of the slowdown you asked for (more 2x
+  Power than all the free gifts together). **Default: the slower numbers.** Reply "meter as offered" to go back (one value each).
+- **Q-M7-GD-3, carry more than one boss: the two open points.** (1) How the 2nd and 3rd boss are picked up. **Default: win another fight
+  while carrying; the boss goes on top if there is room** (at the limit the fight is refused as today). (2) Where players learn it.
+  **Default: the Rebirth screen says "Carry 2 bosses at once" / "Carry 3"**, the FIGHT button stays lit while there is room, and the first
+  stacked win shows "2 ON YOUR HEAD!" once. Also decided by the team (say if you disagree): one grab picks the whole dropped pile back up;
+  losing a fight does not drop the stack; leaving the game while carrying loses the won bosses, as it does with one today.
+- **Q-M7-GD-4, the red panda (part two) and the Auto Collect pass.** The red panda's job was planned as "runs to your fullest cash pad every
+  45 s", chosen because nothing in the shop sold collecting. The Auto Collect pass (R$ 99) now does: every pad, every 10 s. **Default: keep
+  the runner** (a small free taste of what the pass does; for a pass owner it just earns). Reply "trainer" for the other role (it sits on
+  your bag and adds one extra huss to every tenth Perfect in a row).
+
+## M7 contract (tech-lead, 2026-12-02): one question, nothing waits on it
+- **Q-M7-CT-1, Champ Roo's level cap.** The M7 spec proposes caps by highest zone beaten of 3, 6, 9, 12, 15, 18, then 20 for zone 7
+  (today: 3, 6, 10, 13, 16, 20). That lowers zones 3 to 6 by one or two levels, and until Zone 7 is out (part two, 9 to 12 Dec) the
+  top a zone-6 player can reach is level 18, not 20. No player can own a Champ Roo before about 6 December, so if this goes in the
+  first publish after Wednesday nobody ever sees a cap go down. **Default: the spec's table, shipped in the next publish.** Reply
+  "keep the old caps" to leave today's table (then zone 7 adds nothing to specials). (`requirements/m7-contract.md` section 9)
+
 ## Answered 2026-11-30, release: nothing to decide
 - Update 1 (M7 to M9 and the Huss Boxing Ring) goes live **in parts**; not everything is an event. The "How it is released" column in `requirements/roadmap/roadmap.md` is the team's proposal: change any row by saying so.
 - **You publish; the team saves the place and prepares the build** and tells you when it is ready (flags right, checks passed, committed locally). Bug fixes can go out at any time the same way.
@@ -349,3 +386,13 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
   Experiences > Add): 100565015513028 (thud take 1), 108300744517076 / 95367516286614 / 121316088414700 (cash piles S/M/B),
   107484821578647 (cash pile texture), 107079293119205 (Jab3 R15). Not done by the team: a dashboard change the pack did not
   approve. Medium confidence; same-group assets normally need no grant (`verification/perm-and-rate.md`).
+
+### Map question before Zone 7 (orchestrator, 2026-12-02; the map rule, 2026-11-30)
+- Zone 7 is a new area. Make a map mockup (top-down plan + views) for it before its world build in part two? Default: no; the builder
+  extends the lane end as `m7-spec.md` 3 describes (room, Big Stomp, Big Bag moved 200 studs). Part two's world work waits for this
+  answer or the default, after part one's gate.
+
+### Computer use for the main session (orchestrator, 2026-12-02)
+- The M7 giant's model is built (`assets-src/models/m7/`, 11,752 triangles) but its import is Studio's File > Import, which needs
+  computer use. Reply in the chat ("go ahead") and approve the Roblox Studio access card: the main session then imports it under the
+  group, saves to Roblox (the overnight fixes too) and does the on-screen checks. Until then the giant runs on a stand-in model.

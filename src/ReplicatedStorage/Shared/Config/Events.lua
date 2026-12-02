@@ -57,7 +57,38 @@ Events.GLOBAL = {
 	BEATEN_MIN_ZONE = 5, -- a zone 5 or 6 Mythic Titan beaten anywhere
 	BEATEN_TIER = 6,
 	SHOW_EVERY_S = 120, -- at most one shown per server per 2 minutes
-	TITAN_HOUR = { ROLL_CHANCE = 1 / 5, MIN_GAP_S = 5 * 60, WINDOWS_UTC = {} :: { any } }, -- times: the manager's
+	-- M7 (R0-2 contract, requirements/m7-contract.md section 3; m7-spec 4.1): Titan Hours daily at 01:00, 11:00 and 19:00 UTC for
+	-- LEN_S (the times are a proposal; the manager's audience decides). WINDOWS_UTC = seconds after UTC midnight. Inert until W1
+	-- (scripter A, Systems/Events titanRule) and only while the flag CALENDAR is on. Despite the GLOBAL key, nothing is cross-server:
+	-- every server computes the same window from os.time().
+	TITAN_HOUR = { ROLL_CHANCE = 1 / 5, MIN_GAP_S = 5 * 60, WINDOWS_UTC = { 3600, 39600, 68400 } :: { any }, LEN_S = 3600 },
+}
+
+-- ================================================================================================================
+-- M7 (R0-2 contract, requirements/m7-contract.md section 3; m7-spec 1.1 and 4.1). Inert until W1 (scripter A owns the readers).
+-- ================================================================================================================
+
+-- Boss Hours (flags BOSS_HOURS + GIANT). Hour index h = floor((now - START_UNIX) / EVERY_S); live while
+-- (now - START_UNIX) % EVERY_S < LIVE_S and START_UNIX <= now < END_UNIX. now = the server's os.time() (+ the CalendarOffset hook).
+-- 214 Boss Hours: the last starts 2026-12-14 11:00 UTC. The card says "ends Sunday 13 December".
+Events.BOSS_HOURS = {
+	START_UNIX = 1796479200, -- 2026-12-05 14:00:00 UTC
+	END_UNIX = 1797249600, -- 2026-12-14 12:00:00 UTC (the event is over; no hour starts at or after it)
+	EVERY_S = 3600,
+	LIVE_S = 600,
+	LATE_START_MIN_S = 30, -- a server that starts mid-hour shows the giant only with more than this left
+	SOON_S = 60, -- giantSoon banner ("THE GIANT WAKES IN 1:00")
+	LEAVING_S = 60, -- giantLeaving banner ("THE GIANT LEAVES IN 1:00")
+}
+
+-- Rush Weekend (flag CALENDAR): Saturday 00:00 to Monday 06:00 UTC, a Rare Rush every EVERY_S +/- JITTER_S instead of
+-- RUSH.EVERY_S +/- RUSH.JITTER_S. START_WDAY = os.date("!*t").wday (Sunday 1 .. Saturday 7).
+Events.RUSH_WEEKEND = {
+	START_WDAY = 7,
+	START_S = 0, -- seconds after that day's UTC midnight
+	LEN_S = 54 * 3600, -- to Monday 06:00
+	EVERY_S = 10 * 60,
+	JITTER_S = 2 * 60,
 }
 
 return Events

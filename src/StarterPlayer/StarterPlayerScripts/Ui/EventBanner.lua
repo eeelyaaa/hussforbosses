@@ -39,10 +39,11 @@ EventBanner.NOTICE_WAIT_S = 15 -- a notice that waited this long behind a fight 
 EventBanner._now = nil -- check seam: function() -> server time
 EventBanner._reduced = nil -- check seam: boolean overrides the Feel option
 
-local BIG_KEYS = { titanHere = "titan", rushStart = "rush" } -- announcement key -> event kind
-local KIND_OF_KEY = { titanSoon = "titan", titanHere = "titan", titanBeaten = "titan", titanMore = "titan", titanLeaving = "titan", titanGone = "titan", titanBeatenGlobal = "titan", rushStart = "rush", rushEnd = "rush" }
-local ORDER = { "titan", "rush" }
-local ICON_KEY = { titan = "titan", rush = "rareRush" }
+local BIG_KEYS = { titanHere = "titan", rushStart = "rush", giantHere = "giant" } -- announcement key -> event kind (M7 W1: the Boss Hour start callout)
+local KIND_OF_KEY = { titanSoon = "titan", titanHere = "titan", titanBeaten = "titan", titanMore = "titan", titanLeaving = "titan", titanGone = "titan", titanBeatenGlobal = "titan", rushStart = "rush", rushEnd = "rush",
+	giantSoon = "giant", giantHere = "giant", giantLeaving = "giant", giantGone = "giant", titanHourStart = "titanHour", rushWeekendStart = "rushWeekend" }
+local ORDER = { "giant", "titan", "rush" } -- M7 W1: the giant first (spec 4.2 priority); its state exists only while BOSS_HOURS is on
+local ICON_KEY = { titan = "titan", rush = "rareRush", giant = "titan" } -- Skin.Icons keys; the giant borrows the Titan's until its own icon is uploaded
 local BIG_MAX_W, BIG_H, BIG_MIN_W = 300, 50, 280 -- EVT-UI-1: the brief plate (was 400 x 92)
 local CHIP_W, CHIP_H, CHIP_BIAS, CHIP_ICON = 84, 32, 96, 22 -- the timer chip, design px; CHIP_BIAS = how far right of centre it prefers
 local NOTICE_MAX_W = 340
@@ -55,7 +56,7 @@ local built = false
 local manual = false
 local slot = nil
 local hbConn, scaleSub, fightConn = nil, nil, nil
-local state = { titan = nil, rush = nil }
+local state = { giant = nil, titan = nil, rush = nil }
 local queue = {}
 local stage = nil -- { kind = "big" | "notice", key, ev, group, plate, t, phase, countdown, text }
 local banner = nil -- { root, button, timer, shown, text }
@@ -125,6 +126,9 @@ local function iconFor(kind: string): string?
 end
 
 local function eventColour(kind: string): Color3
+	if kind == "giant" then
+		return C.hussRed
+	end
 	return if kind == "titan" then C.alarmOrange else C.plateBlue
 end
 
@@ -134,6 +138,13 @@ local function clampState(p, kind: string)
 	end
 	local zone = if typeof(p.zone) == "number" then p.zone else nil
 	local endsAt = if typeof(p.endsAt) == "number" then p.endsAt else nil
+	if kind == "giant" then
+		-- M7 W1: Events.State.giant = { hour, endsAt, roamerId }; drawn only while the server's BOSS_HOURS flag copy is on (drawing only, the server decides)
+		if not Config.Features.client("BOSS_HOURS") then
+			return nil
+		end
+		return { zone = Config.Giant.ZONE, endsAt = endsAt, hour = if typeof(p.hour) == "number" then p.hour else nil }
+	end
 	if kind == "titan" then
 		return { zone = zone, creatureId = if typeof(p.creatureId) == "string" then p.creatureId else nil, roamerId = p.roamerId, endsAt = endsAt }
 	end
@@ -217,7 +228,7 @@ local function fit(maxW: number, tall: boolean, hiLimit: number?, bias: number?)
 	if x0 + w > hi then
 		x0 = hi - w
 	end
-	return w, x0 + w / 2 - mid
+	return w, x0 + w / 2 - mid, hi - lo -- M7 W1: the third value is the room between the left and right keep-outs (design px)
 end
 
 -- design-px left edge of the Huss button and the hold bar (the banner stays left of them where they share its rows)
@@ -288,6 +299,9 @@ local function slotsFor(key: string, args)
 	local st = kind and state[kind]
 	local zone = if typeof(args.zone) == "number" then args.zone else (st and st.zone)
 	local creatureId = if typeof(args.creatureId) == "string" then args.creatureId else (st and st.creatureId)
+	if zone == nil and kind == "giant" then
+		zone = Config.Giant.ZONE
+	end
 	return {
 		zone = zone,
 		creature = creatureId and N.creatures[creatureId] or nil,
@@ -295,6 +309,8 @@ local function slotsFor(key: string, args)
 		count = args.count,
 		seconds = args.seconds,
 		minutes = args.minutes,
+		time = if typeof(args.seconds) == "number" then fmtTime(args.seconds) else nil, -- M7 W1: giantSoon / giantLeaving
+		x = if typeof(args.count) == "number" then (math.floor(args.count) / 10) else nil, -- M7 W1: underdog (count = floor(ratio x 10))
 	}, creatureId, zone
 end
 
@@ -310,7 +326,8 @@ end
 local function bannerText(kind: string): string
 	local w = words()
 	local st = state[kind]
-	return fill(w.banner, { tag = if kind == "titan" then w.titanTag else w.rushTag, zone = st and st.zone })
+	local tag = if kind == "giant" then w.giantTag elseif kind == "titan" then w.titanTag else w.rushTag
+	return fill(w.banner, { tag = tag, zone = st and st.zone })
 end
 
 local function timerText(kind: string): string
@@ -356,7 +373,7 @@ local function buildBig(key: string, kind: string, args)
 	local textW = w - left - 10
 	local head = Kit.Text(plate, { name = "Headline", text = announceText(key, args), size = TY.name, position = UDim2.fromOffset(left, 5), sizeU = UDim2.fromOffset(textW, 22) })
 	head.TextTruncate = Enum.TextTruncate.AtEnd
-	local subText = if kind == "titan" then (creatureId and N.creatures[creatureId]) or "" else words().rushLine
+	local subText = if kind == "giant" then words().giantLine elseif kind == "titan" then (creatureId and N.creatures[creatureId]) or "" else words().rushLine
 	if subText ~= "" then
 		local sub = Kit.Text(plate, { name = "Sub", text = subText, size = TY.small, position = UDim2.fromOffset(left, 27), sizeU = UDim2.fromOffset(textW, 18) })
 		sub.TextTruncate = Enum.TextTruncate.AtEnd
@@ -498,7 +515,7 @@ end
 -- ---------------------------------------------------------------- the small banner and the card
 
 local function warnColour(kind: string): Color3
-	return if kind == "titan" then C.hussRed else C.alarmOrange -- the chip's last seconds: one step up from its own colour
+	return if kind == "titan" then C.hussRed else C.alarmOrange -- the chip's last seconds: one step up from its own colour (the giant's red goes orange)
 end
 
 local function buildBanner()
@@ -552,9 +569,17 @@ local function styleBanner(kind: string)
 	b.timer.Size = UDim2.fromOffset(CHIP_W - left - 6, CHIP_H)
 end
 
+-- M7 W1: with CALENDAR on, Ui/EventChip draws the one chip (the Titan / Rush timers too) in this slot; the small banner stays out of its way
+local function chipOwns(): boolean
+	local ok, EC = pcall(function()
+		return require(script.Parent.EventChip)
+	end)
+	return ok and EC.owns() == true
+end
+
 refreshBanner = function()
 	local act = activeKinds()
-	if #act == 0 then
+	if #act == 0 or chipOwns() then
 		destroyBanner()
 		Hud.linkPad()
 		return
@@ -624,14 +649,16 @@ local function cardText(kind: string): string
 	local r = remaining(kind)
 	local vals = {
 		zone = st.zone,
+		power = if kind == "giant" then Config.Giant.POWER_MULT else Config.Events.TITAN.POWER_MULT,
 		creature = st.creatureId and N.creatures[st.creatureId] or nil,
-		power = Config.Events.TITAN.POWER_MULT,
 		income = Config.Events.TITAN.INCOME_MULT,
 		top = Config.Events.RUSH.TOP_TIER_MULT,
 		time = if r then fmtTime(r) else nil,
 	}
 	local lines
-	if kind == "titan" then
+	if kind == "giant" then
+		lines = { w.giantWhat, w.giantWhere, w.giantReward, w.cardEnds }
+	elseif kind == "titan" then
 		lines = { w.titanWhat, w.titanWhere, w.titanReward, w.titanOnce, w.cardEnds }
 	else
 		lines = { w.rushWhat, w.rushWhere, w.rushReward, w.cardEnds }
@@ -658,7 +685,7 @@ function EventBanner.openCard(kind: string?)
 	card.kind = kind
 	card.modal = card.modal or Hud.modal("Event", { title = "", width = 380 })
 	local m = card.modal
-	m.params.titleText = if kind == "titan" then words().cardTitan else words().cardRush
+	m.params.titleText = if kind == "giant" then words().cardGiant elseif kind == "titan" then words().cardTitan else words().cardRush
 	m.open(function(body)
 		-- M5 P4: as tall as its measured text (no hidden inner scroll); the modal scrolls on a short screen
 		local h = math.max(120, Kit.measure(cardText(kind), Skin.Tokens.type.small, 380 - 2 * Skin.Tokens.ui.panelPad - 18, false).Y + 14)
@@ -695,12 +722,16 @@ local function pollHook()
 		EventBanner.onState({})
 	elseif a == "titan" then
 		EventBanner.onState({ titan = { zone = zone or 1, creatureId = parts[3], endsAt = now() + (tonumber(parts[4]) or Config.Events.TITAN.LIFE_S) }, rush = state.rush })
+	elseif a == "giant" then
+		EventBanner.onState({ giant = { endsAt = now() + (tonumber(parts[4]) or 600) }, titan = state.titan, rush = state.rush })
 	elseif a == "rush" then
 		EventBanner.onState({ rush = { zone = zone or 1, endsAt = now() + (tonumber(parts[3]) or Config.Events.RUSH.LIFE_S) }, titan = state.titan })
 	elseif table.find(Ids.EVENT_ANNOUNCES, a) then
 		local creatureId = if parts[3] and parts[3] ~= "" then parts[3] else nil
 		if a == "titanHere" then
 			EventBanner.onState({ titan = { zone = zone or 1, creatureId = creatureId, endsAt = now() + (tonumber(parts[4]) or Config.Events.TITAN.LIFE_S) }, rush = state.rush })
+		elseif a == "giantHere" then
+			EventBanner.onState({ giant = { endsAt = now() + (tonumber(parts[4]) or 600) }, titan = state.titan, rush = state.rush })
 		elseif a == "rushStart" then
 			EventBanner.onState({ rush = { zone = zone or 1, endsAt = now() + (tonumber(parts[4]) or Config.Events.RUSH.LIFE_S) }, titan = state.titan })
 		end
@@ -788,7 +819,7 @@ end
 
 -- EVT-UI-1: the chip's tap: the brief plate again (NOTIFY_S) for the event the chip shows. Skipped in a fight like any arrival.
 function EventBanner.reshow(kind: string): boolean
-	if not built or (kind ~= "titan" and kind ~= "rush") or not state[kind] then
+	if not built or (kind ~= "titan" and kind ~= "rush" and kind ~= "giant") or not state[kind] then
 		return false
 	end
 	if stage and stage.kind == "big" and stage.ev == kind then
@@ -799,7 +830,7 @@ function EventBanner.reshow(kind: string): boolean
 			return false
 		end
 	end
-	table.insert(queue, 1, { key = if kind == "titan" then "titanHere" else "rushStart", args = {}, at = os.clock(), reshow = true })
+	table.insert(queue, 1, { key = if kind == "giant" then "giantHere" elseif kind == "titan" then "titanHere" else "rushStart", args = {}, at = os.clock(), reshow = true })
 	pump()
 	return true
 end
@@ -816,6 +847,7 @@ function EventBanner.onState(p)
 	if typeof(p) ~= "table" then
 		return
 	end
+	state.giant = clampState(p.giant, "giant")
 	state.titan = clampState(p.titan, "titan")
 	state.rush = clampState(p.rush, "rush")
 	if built then
@@ -824,6 +856,28 @@ function EventBanner.onState(p)
 			EventBanner.closeCard()
 		end
 	end
+end
+
+-- M7 W1 (Ui/EventChip): the slot is free for the calendar chip when no plate, notice, zone card or tutorial speech holds it.
+function EventBanner.slotFree(): boolean
+	if not built or stage ~= nil or Hud.tutorialHolds() then
+		return false
+	end
+	local okZ, ZC = pcall(function()
+		return require(script.Parent.ZoneCard)
+	end)
+	return not (okZ and ZC and ZC.busy())
+end
+
+-- M7 W1 (Ui/EventChip): where a chip of up to w x h design px goes in the slot, the way the timer chip is placed: right of centre, clear of the counters,
+-- the slot stacks, the right column and the Huss button, under the fight plate in a fight. Returns width, dx (from the slot's centre), y (design px), room (design px free between the keep-outs).
+function EventBanner.chipSpot(w: number, h: number, bias: number): (number, number, number)
+	local y = yOffset()
+	local hroot = Hud.root()
+	local slotTop = hroot and slot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
+	local lim = rightLimit(slotTop + y, slotTop + y + h + 10)
+	local cw, dx, room = fit(w, true, lim and (lim - 11) or nil, bias)
+	return cw, dx, y, room
 end
 
 function EventBanner.snapshot()
@@ -915,6 +969,13 @@ function EventBanner.start(ctx)
 		end)
 	end
 	Hud.setPadExtra(function() -- M4-05: gamepad focus (Hud.linkPad): the banner button, while it shows
+		local okC, EC = pcall(function()
+			return require(script.Parent.EventChip)
+		end)
+		local face = okC and EC.padFace() or nil -- M7 W1: the calendar chip, while it shows
+		if face then
+			return face
+		end
 		return if banner and banner.root and banner.root.Visible then banner.button.face else nil
 	end)
 	listen("State", EventBanner.onState)

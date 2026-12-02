@@ -160,8 +160,18 @@ L.check(ctx, "M5 the Bag Brute winds up, the client's release counters it (Fight
 	("result %s, windups %d, countered %d, hit %d"):format(won and won.kind or "-", wu, co, hi))
 local cb = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 3)
 L.check(ctx, "M5 carrying z1_t0 after the win", cb ~= nil and cb.creatureId == "z1_t0", cb and cb.creatureId)
-L.check(ctx, "M10a the Bag Brute is gone for this player (anchor beaten, back in 10 s)", Roam.isBeaten(p, BAG) == true)
+L.check(ctx, "M10a the Bag Brute is gone for this player (captured, it leaves; back RESPAWN_S later, REL-BOSS-3)", Roam.isBeaten(p, BAG) == true)
 local bagBeatenAt = os.clock()
+-- GATE-REBASE (2026-12-02): REL-BOSS-1/-3 made an anchor follow the roll rule: a captured Bag Brute leaves for everyone and is back
+-- Config.Zones.M5.RESPAWN_S (3 s) later, not 10 s (ANCHOR_BACK_S no longer applies). M6 to M8 take about 8 s, so the row used to read the
+-- elapsed time of the steps in between; a watcher now records when it first stands there again (present, not beaten for this player).
+local bagBackAt
+task.spawn(function()
+	while bagBackAt == nil and os.clock() - bagBeatenAt < 30 do
+		if Roam.get(BAG) ~= nil and not Roam.isBeaten(p, BAG) then bagBackAt = os.clock() - bagBeatenAt end
+		game:GetService("RunService").Heartbeat:Wait()
+	end
+end)
 
 -- M6 carried home past the log; M7 placed; M8 income
 local placed
@@ -180,8 +190,9 @@ if placed then
 	workspace:SetAttribute("HFB_ClockOffset", nil)
 	L.check(ctx, "M8 income: 40 s later the pad holds about $20 (z1_t0 $0.50/s)", onPad ~= nil and onPad <= 21, onPad)
 end
-local backT = L.waitFor(function() return not Roam.isBeaten(p, BAG) end, math.max(0.5, 12 - (os.clock() - bagBeatenAt)))
-L.check(ctx, ("M10a the Bag Brute is back for this player %.1f s after the win (10 s)"):format(os.clock() - bagBeatenAt), backT == true and os.clock() - bagBeatenAt >= 9.5)
+local backT = L.waitFor(function() return bagBackAt ~= nil end, 3)
+L.check(ctx, ("M10a the Bag Brute is back for this player %.1f s after the win (RESPAWN_S %s after it leaves, REL-BOSS-3; was 10 s)"):format(bagBackAt or -1, tostring(Config.Zones.M5.RESPAWN_S)),
+	backT == true and bagBackAt >= Config.Zones.M5.RESPAWN_S - 0.4 and bagBackAt <= Config.Zones.M5.RESPAWN_S + 3, bagBackAt)
 
 -- M9 the Chomp Frog: hold through a strike (heart lost, why 'hit'), then the honest player wins
 setPower(30)

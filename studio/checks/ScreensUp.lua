@@ -15,6 +15,7 @@ local Kit = require(Ui.Kit)
 local Counters = require(Ui.Counters)
 local Toasts = require(Ui.Toasts)
 local Upgrades = require(Ui.Upgrades)
+local Alerts = require(Ui.Alerts) -- W1 merge: the badge state is reset per size (see the affordable-badge row)
 local ScreenFun = require(Ui.ScreenFun)
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
@@ -213,7 +214,13 @@ else
 			local root = setup(v)
 			local s = Kit.scale()
 			-- ---------------------------------------------------------- the panel, cash 1240
+			-- W1 merge (2026-12-02): the affordable badge is checked BEFORE the panel opens, on a fresh Alerts state. Once any earlier
+			-- edit check (TextFit, UiFun, ScreensRewards, ...) has wired Alerts.hook in this module instance, opening the panel acks the
+			-- slot (clear-on-open, friction F7) and the badge rightly goes: asserting it with the panel open failed by check order.
+			Alerts.reset()
 			feed(1240, levelsAll(1), 2, 1)
+			local tile0 = root.Tiles:FindFirstChild("Tile_upgrades")
+			check(tile0 ~= nil and tile0:FindFirstChild("Badge", true) ~= nil, tag .. ": HUD slot shows the affordable badge")
 			check(Hud.open("upgrades") == true, tag .. ": the HUD slot opens the Upgrades panel")
 			task.wait()
 			local f = modalFrame()
@@ -275,8 +282,6 @@ else
 						check(r.price.enabled == yes and isGrey(r.price.face) == not yes, tag .. ": " .. t .. (yes and " buy enabled" or " buy disabled (grey) at cash 1240"))
 					end
 				end
-				local tile = root.Tiles:FindFirstChild("Tile_upgrades")
-				check(tile ~= nil and tile:FindFirstChild("Badge", true) ~= nil, tag .. ": HUD slot shows the affordable badge")
 				-- buys: one press = one remote, the right one
 				sent = {}
 				local function tap(track)
@@ -307,7 +312,7 @@ else
 				-- cash falls: the rows go grey in place
 				Upgrades.onProfile({ cash = 10 })
 				check(isGrey(Upgrades.parts().rows.speed.price.face) and not Upgrades.parts().rows.speed.price.enabled, tag .. ": cash 10 greys the buttons in place")
-				check(tile:FindFirstChild("Badge", true) == nil, tag .. ": badge clears when nothing is affordable")
+				check(tile0 ~= nil and tile0:FindFirstChild("Badge", true) == nil, tag .. ": badge clears when nothing is affordable")
 				-- the close button and B/Esc path
 				check(f:FindFirstChild("Close", true) ~= nil, tag .. ": close button exists")
 				check(Hud.closeTop() == true and not Upgrades.isOpen(), tag .. ": Hud.closeTop (B / Esc) closes the panel")

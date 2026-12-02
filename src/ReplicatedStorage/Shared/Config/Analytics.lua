@@ -99,7 +99,7 @@ Analytics.CUSTOM = {
 	FightEnd = { value = "seconds", fields = { "result", "band", "counterRate" } }, -- result win|loss|run|time (W5-FIX-A); counterRate none|some|all
 	BossCaptured = { value = "tier", fields = { "zoneFought", "homeZone", "kind" } }, -- kind anchor|roll|titan
 	HazardHit = { value = "1", fields = { "zone", "carryingTier" } },
-	EventJoined = { value = "1", fields = { "kind", "zone" } }, -- kind titan|rush
+	EventJoined = { value = "1", fields = { "kind", "zone" } }, -- kind titan|rush|giant|titanHour|rushWeekend
 	TutorialSkipped = { value = "step", fields = {} },
 	DailyClaimed = { value = "day", fields = { "weeksBucket" } }, -- 0 | 1 | 2-4 | 5+
 	ReturnedNextDay = { value = "days", fields = { "rebirthBucket" } }, -- 1, 2, 3+ (capped 7)
@@ -114,6 +114,10 @@ Analytics.CUSTOM = {
 	ServerIssue = { value = "1", fields = { "kind", "where" } }, -- once per player per server visit per (kind, where): saveFailed | stopsSaving | tempProfile | remoteRate | remoteShape
 	-- PTR-2 (16 of 100): one per playtime gift granted; value = the gift index 1..8; how tap | carryOver
 	PlaytimeClaimed = { value = "index", fields = { "how", "rebirthBucket" } },
+	-- M7 (m7-spec 8; W1 merge, 18 of 100): the Boss Hour giant won (value = the win number, capped at 9; dayOfEvent 1..9 or "forced"),
+	-- and the Server Huss Meter filled (value = seconds the fill took; players = how many were present, as a string)
+	GiantWin = { value = "win", fields = { "rebirthBucket", "dayOfEvent" } },
+	MeterFilled = { value = "seconds", fields = { "players" } },
 }
 -- REL-AN: the first-ever marks that go to the FirstTime event (Funnel.mark; never onboarding steps, so the straight-line funnel is not
 -- filled out of order). The first three are the brief's older marks (Ids.FUNNEL) that reached no dashboard before.

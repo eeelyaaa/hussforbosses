@@ -85,6 +85,10 @@ function Upgrades.tryUpgrade(player: Player, uid: any): string?
 	-- TEAM CALL M6-ORC-ROO: the special's level is capped by the highest zone ever beaten (Config.Upgrades.specialLevelCap);
 	-- at or above that cap (and below the top level, which answers 'cap' as for any boss) it answers 'specialCap', nothing changes
 	if Ids.isSpecial(boss.creatureId) and boss.level < Config.Upgrades.LEVEL_CAP then
+		-- Q-M7-GD-1 options (b)-(d) (W1 merge): Config.Giant.LEVELS == false stops the giant's level-ups (one value; default true = option a)
+		if Config.Giant and boss.creatureId == Config.Giant.CREATURE and Config.Giant.LEVELS == false then
+			return answer(player, uid, "specialCap", boss.level)
+		end
 		local lcap = Config.Upgrades.specialLevelCap(p.zonesBeaten)
 		if boss.level >= lcap then
 			return answer(player, uid, "specialCap", boss.level)

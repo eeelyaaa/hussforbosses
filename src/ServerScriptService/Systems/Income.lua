@@ -83,15 +83,36 @@ end
 
 -- M6-D7-1: a creature's base income a second (level 1, no multipliers), or nil for an unknown id. The special's is the Epic
 -- (DAY7.INCOME_TIER) of zone bestZone (1 when not given) x DAY7.INCOME_MULT; every other id ignores bestZone.
-function Income.baseOf(creatureId: string, bestZone: number?): number?
+-- M7 (scripter A, W1; contract section 4): every special earns like its tier (Ids.SPECIAL_TIERS; Champ Roo DAY7.INCOME_TIER) of B x its
+-- row's incomeMult (Config.Specials.ROWS; Champ Roo DAY7.INCOME_MULT) x (1 + Specials.STAR_STEP x stars). Champ Roo's M6 numbers are the
+-- stars = 0 case, unchanged. stars: the owner's specials[id].stars (nil / 0 = none; clamped to STARS_MAX).
+function Income.starMult(stars: number?): number
+	local S = (Config :: any).Specials
+	local n = if typeof(stars) == "number" and stars == stars then math.clamp(math.floor(stars), 0, if S then S.STARS_MAX else 4) else 0
+	return 1 + (if S then S.STAR_STEP else 0.25) * n
+end
+
+-- The stars of a special for its owner's profile (0 when none or not a special).
+function Income.starsOf(p: any, creatureId: string): number
+	local sp = type(p) == "table" and type(p.specials) == "table" and p.specials[creatureId]
+	local n = if type(sp) == "table" then sp.stars else nil
+	return if typeof(n) == "number" and n == n and n > 0 then n else 0
+end
+
+function Income.baseOf(creatureId: string, bestZone: number?, stars: number?): number?
 	if Ids.isSpecial(creatureId) then
 		local D = (Config.Rewards :: any).DAY7
+		local S = (Config :: any).Specials
+		local row = S and S.ROWS and S.ROWS[creatureId]
+		local champ = creatureId == Ids.SPECIAL
+		local tier = if champ then D.INCOME_TIER else ((Ids :: any).SPECIAL_TIERS and (Ids :: any).SPECIAL_TIERS[creatureId] or D.INCOME_TIER)
+		local mult = if champ or type(row) ~= "table" then D.INCOME_MULT else row.incomeMult
 		local z = math.clamp(math.floor(tonumber(bestZone) or 1), 1, 6)
-		local b = Config.Zones.INCOME[Ids.creature(z, D.INCOME_TIER)]
+		local b = Config.Zones.INCOME[Ids.creature(z, tier)]
 		if typeof(b) ~= "number" then
 			return nil
 		end
-		return b * D.INCOME_MULT
+		return b * mult * Income.starMult(stars)
 	end
 	local base = Config.Zones.INCOME[creatureId]
 	if typeof(base) ~= "number" then
@@ -103,15 +124,16 @@ end
 -- The base income of a saved boss for its owner now (B read from the profile only for a special).
 function Income.baseFor(p: any, boss: any): number?
 	if Ids.isSpecial(boss.creatureId) then
-		return Income.baseOf(boss.creatureId, Income.bestZone(p))
+		return Income.baseOf(boss.creatureId, Income.bestZone(p), Income.starsOf(p, boss.creatureId))
 	end
 	return Income.baseOf(boss.creatureId)
 end
 
 -- Cash a second of one boss at a level, before the player's multipliers (M1 name). variant: the saved boss's (M4-F10-1).
 -- bestZone (M6-D7-1, TEAM CALL M6-CT1-4): B for the special (1 when not given); every other id ignores it.
-function Income.perSecond(creatureId: string, level: number, variant: string?, bestZone: number?): number
-	local base = Income.baseOf(creatureId, bestZone)
+-- M7: stars (a special's specials[id].stars; nil = 0) multiply a special's base (Income.starMult).
+function Income.perSecond(creatureId: string, level: number, variant: string?, bestZone: number?, stars: number?): number
+	local base = Income.baseOf(creatureId, bestZone, stars)
 	if base == nil then
 		return 0
 	end
@@ -155,10 +177,12 @@ function Income.rate(p: any, boss: any, mult: number, bz: number?): number
 		return 0
 	end
 	local z: number? = nil
+	local stars: number? = nil
 	if Ids.isSpecial(boss.creatureId) then
 		z = bz or Income.bestZone(p)
+		stars = Income.starsOf(p, boss.creatureId) -- M7: a special's stars (0 for Champ Roo until DAY7_ROTATION)
 	end
-	return Income.perSecond(boss.creatureId, boss.level, boss.variant, z) * mult
+	return Income.perSecond(boss.creatureId, boss.level, boss.variant, z, stars) * mult
 end
 
 -- M3-F6-1: a player's pad cap in seconds (Boosts padCap: the Pad Vault track and pet_vault). Never yields.

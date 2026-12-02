@@ -21,6 +21,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local Kit = require(script.Parent.Kit)
 local HussButton = require(script.Parent.HussButton)
 local Skin = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Skin"))
@@ -60,6 +61,11 @@ local PLATE_W, PLATE_H = 385, 82
 local PLATE_TOP = 46 -- below the counter row
 local RUN_POS = Vector2.new(12, 59)
 local RUN_W, RUN_H = 108, 50
+-- FIX-RUN (the manager, 2026-12-01 evening: on PC the Run button shows over the chat; "more in the middle of the left side ... a little lower"):
+-- Roblox's chat window sits top left under the top bar: 0.25 of the screen tall (the default window; 0.3 to 0.4 wide) plus its input bar.
+-- With a mouse the Run button sits on the left edge at the screen's middle height and never above the chat's bottom + a gap. The left slots
+-- are hidden during a fight, so the middle of the left edge is free. Touch keeps the kit's place (the thumb zone; the chat is collapsed there).
+local CHAT_H_FRAC, CHAT_BAR_PX, CHAT_GAP_PX = 0.25, 44, 8
 local HEART_CELL = 4 -- 28 px wide hearts (m5-fun-ui 3.7: the stakes are bigger than the boss name)
 local HEART_Y, HEART_ROW_H = 52, 24
 local EDGE_PX = 18 -- the red edge flash's band, design px
@@ -430,6 +436,9 @@ function FightOverlay.build(parent: Instance)
 		if S then
 			local h = math.max(RUN_H, Kit.minDesign(U.touchMin))
 			run.root.Size = UDim2.fromOffset(math.max(RUN_W, Kit.minDesign(U.touchMin)), h)
+			if S.placeArgs then
+				run.root.Position = UDim2.fromOffset(S.placeArgs[1], FightOverlay.runTop(S.placeArgs[2])) -- a new size or input mode moves the mouse place
+			end
 		end
 	end)
 	run.root.Size = UDim2.fromOffset(math.max(RUN_W, Kit.minDesign(U.touchMin)), math.max(RUN_H, Kit.minDesign(U.touchMin)))
@@ -710,6 +719,22 @@ function FightOverlay.show(info)
 	end
 end
 
+-- Run's top (design px). Touch: the place Hud passes (under the counters). Mouse: the left edge's middle, never above that place nor above the
+-- chat window's bottom (screen px: top bar + 0.25 of the screen + the input bar + a gap).
+function FightOverlay.runTop(hudY: number): number
+	if not (Kit.isMouse() and S and S.group and S.group.Parent and S.group.Parent:IsA("GuiObject")) then
+		return hudY
+	end
+	local s = Kit.scale()
+	local rootH = S.group.Parent.AbsoluteSize.Y / s
+	if rootH <= 0 then
+		return hudY
+	end
+	local h = S.run.root.Size.Y.Offset
+	local chatBottom = (GuiService.TopbarInset.Max.Y + CHAT_H_FRAC * rootH * s + CHAT_BAR_PX + CHAT_GAP_PX) / s
+	return math.max(hudY, rootH / 2 - h / 2, chatBottom)
+end
+
 -- Hud places the overlay under the real top bar: Run sits under the Power/cash plates (kit: top left, below the counter row),
 -- the plate's top is never above plateTop (design px). Called by Hud.place on every scale or TopbarInset change.
 function FightOverlay.place(runX: number, runY: number, plateTop: number?, plateMinLeft: number?, rootW: number?)
@@ -717,7 +742,7 @@ function FightOverlay.place(runX: number, runY: number, plateTop: number?, plate
 		return
 	end
 	S.placeArgs = { runX, runY, plateTop, plateMinLeft, rootW }
-	S.run.root.Position = UDim2.fromOffset(runX, runY)
+	S.run.root.Position = UDim2.fromOffset(runX, FightOverlay.runTop(runY))
 	-- the plate stays centred, but is pushed right when the counter row (plateMinLeft, design px) would reach it
 	local dx = 0
 	if plateMinLeft and rootW then

@@ -34,7 +34,7 @@ table.insert(Ids.CREATURES, Ids.STARTER_CREATURE)
 -- the Starter Pack. ALL_CREATURES = every id a save may hold (the 37, then the specials). Its zone/tier answer and helpers
 -- are in the M6 block at the end of this file.
 Ids.SPECIAL = "sp_champ"
-Ids.SPECIALS = { Ids.SPECIAL }
+Ids.SPECIALS = { Ids.SPECIAL, "sp_giant" } -- M7 (W1 merge): the Boss Hour giant joins with its skin rows (contract 2; its Models row is a STAND-IN until the import)
 Ids.ALL_CREATURES = table.clone(Ids.CREATURES)
 for _, sid in ipairs(Ids.SPECIALS) do
 	table.insert(Ids.ALL_CREATURES, sid)
@@ -183,6 +183,8 @@ function Ids.roamer(zone: number, kind: string, k: number?): string
 		return ("z%d_anchor"):format(zone)
 	elseif kind == "titan" then
 		return ("z%d_titan"):format(zone)
+	elseif kind == "giant" then
+		return ("z%d_giant"):format(zone) -- M7 (contract 2): only z1_giant parses
 	end
 	return ("z%d_roam%d"):format(zone, k or 1)
 end
@@ -206,6 +208,10 @@ function Ids.parseRoamer(id: any): (number?, string?, number?)
 	z = tonumber(string.match(id, "^z(%d)_titan$") or "")
 	if z and z >= 1 and z <= 6 then
 		return z, "titan", nil
+	end
+	-- M7 (contract 2, scripter A W1): the giant of the Boss Hours roams zone 1 only; any other z<n>_giant is nil
+	if id == "z1_giant" then
+		return 1, "giant", nil
 	end
 	local zs, ks = string.match(id, "^z(%d)_roam(%d)$")
 	local zn, kn = tonumber(zs), tonumber(ks)
@@ -231,6 +237,12 @@ function Ids.parseCreature(id: any): (number?, number?)
 	-- M6-CT-1 (audit A4): the special answers zone 1, tier SPECIAL_TIER (4, Epic) so every table indexed by zone/tier or
 	-- by "z<z>_t<t>" (income, Power, upgrade cost, sounds, tier colours) has a row and nothing indexes nil. Its RARITY is
 	-- "special" (rarityOf), never "epic"; its income follows the owner's best zone (Income, D7-1), not zone 1.
+	-- M7 (contract 2): every special a save may hold answers zone 1 and the tier it earns like (Ids.SPECIAL_TIERS, declared in the M7
+	-- block below; Champ Roo stays 1, 4).
+	local spTier = Ids.SPECIAL_TIERS and Ids.SPECIAL_TIERS[id]
+	if spTier and Ids.SAVE_SPECIALS and table.find(Ids.SAVE_SPECIALS, id) then
+		return 1, spTier
+	end
 	if id == Ids.SPECIAL then
 		return 1, 4
 	end
@@ -258,7 +270,7 @@ end
 Ids.RARITY_STARTER = "starter"
 -- The rarity key of a creature: "starter" for z1_t0, Ids.RARITY[tier] for the 36, nil for a bad id.
 function Ids.rarityOf(id: any): string?
-	if id == Ids.SPECIAL then
+	if id == Ids.SPECIAL or (typeof(id) == "string" and Ids.SAVE_SPECIALS and table.find(Ids.SAVE_SPECIALS, id) ~= nil) then
 		return "special" -- M6-CT-1: Ids.RARITY_SPECIAL (declared in the M6 block below)
 	end
 	local _, tier = Ids.parseCreature(id)
@@ -316,8 +328,12 @@ end
 -- The day-7 special (Ids.SPECIAL above). Rarity key 'special' (chip word Names.rarity.special, colour Tokens.colors.rarity.special).
 Ids.RARITY_SPECIAL = "special"
 Ids.SPECIAL_TIER = 4 -- the tier parseCreature answers: its tables read the Epic row (D: "earns like an Epic of your best zone")
+-- M7 (TEAM CALL M7-A-1, scripter A W1): any special a SAVE may hold (Ids.SAVE_SPECIALS, declared below) is a special to every rule
+-- (income like its tier of the best zone, kept through rebirth, the precious sale, the level cap), so a giant granted while its skin
+-- rows are still on the way is never treated as a plain creature. Ids.SPECIALS (what skins and creature loops walk) is unchanged
+-- until the id's skin rows land (contract 2).
 function Ids.isSpecial(id: any): boolean
-	return typeof(id) == "string" and table.find(Ids.SPECIALS, id) ~= nil
+	return typeof(id) == "string" and (table.find(Ids.SPECIALS, id) ~= nil or (Ids.SAVE_SPECIALS ~= nil and table.find(Ids.SAVE_SPECIALS, id) ~= nil))
 end
 -- Any id a save may hold (the 37 and the specials). Schema.validate keeps using parseCreature, which answers for all of them.
 function Ids.isOwnable(id: any): boolean
@@ -327,7 +343,7 @@ end
 -- The Skin.Icons key of a creature's portrait. "portraitZ<z>T<t>" for the 37 (as Ui/BossPanel, Ui/Rewards and Ui/ScreenFun build
 -- it today); the special has its own key (its parse answer z1/t4 would show Headbutt Ram's). nil for a bad id. UI-1 moves the
 -- callers onto this (m6-contract.md section 6); an id 0 under the key = no picture yet = the reveal fallback (never an empty frame).
-Ids.PORTRAIT_SPECIAL = { sp_champ = "portraitSpChamp" } :: { [string]: string }
+Ids.PORTRAIT_SPECIAL = { sp_champ = "portraitSpChamp", sp_giant = "portraitSpGiant" } :: { [string]: string } -- M7: sp_giant (contract 2)
 function Ids.portraitKey(id: any): string?
 	if typeof(id) == "string" and Ids.PORTRAIT_SPECIAL[id] then
 		return Ids.PORTRAIT_SPECIAL[id]
@@ -358,5 +374,26 @@ Ids.MUSIC_AREAS = { "hub", "lane" }
 Ids.GROUPS_M6 = { "LegL", "LegR", "WingL", "WingR", "Legs", "FistL2", "FistR2" }
 -- Batch A ids (zones 1 and 2 minus the two built bosses), in m6-creatures-a.md s0.10's build order; CR-S1 turns each Models row real.
 Ids.BATCH_A = { "z1_t6", "z1_t4", "z2_t3", "z1_t2", "z2_t1", "z1_t3", "z1_t5", "z2_t4", "z2_t5", "z2_t6" }
+
+-- ================================================================================================================
+-- M7 (requirements/m7-contract.md section 2; scripter A, W1). Ids only; words are in Names.
+-- ================================================================================================================
+-- The tier each special earns like, and what parseCreature answers (zone 1, that tier). Champ Roo 4 (Epic), the giant 4 (Epic,
+-- Q-M7-GD-1 default), the red panda 3 (Rare, part two).
+Ids.SPECIAL_TIERS = { sp_champ = 4, sp_giant = 4, sp_scrap = 3 } :: { [string]: number }
+Ids.GIANT = "sp_giant" -- the giant of the Boss Hours (Config.Giant.CREATURE)
+Ids.GIANT_ROAMER = "z1_giant" -- its roamer (Config.Giant.ROAMER)
+-- Event kinds (analytics EventJoined kind) and the announcement keys of M7 part one.
+table.insert(Ids.EVENTS, "giant")
+table.insert(Ids.EVENTS, "titanHour")
+table.insert(Ids.EVENTS, "rushWeekend")
+for _, k in ipairs({ "giantSoon", "giantHere", "giantLeaving", "giantGone", "titanHourStart", "rushWeekendStart", "meterFull" }) do
+	table.insert(Ids.EVENT_ANNOUNCES, k)
+end
+-- Fight.Start refusals the giant adds (Fight.State refused reason), in the order the server checks them, before every other one.
+Ids.GIANT_REFUSALS = { "tutorial", "closed", "wonThisHour" }
+-- What a giant win gave (Fight.State giant reveal; Systems/Giant): first = it went to the crate; star = one more star; back = a sold
+-- giant came back with its stars; boost = 2x Power for 10 minutes.
+Ids.GIANT_REWARDS = { "first", "star", "back", "boost" }
 
 return Ids

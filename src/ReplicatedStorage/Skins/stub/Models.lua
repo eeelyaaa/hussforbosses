@@ -143,6 +143,16 @@ do
 	real("z6_t4", 5, 8.3, { "Body", "FistL", "FistR", "Head", "Upper" }, { "Upper" })
 	real("z6_t5", 1, 10.9, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Body", "Head" })
 end
+-- M7 (W1 merge, 2026-12-02): STAND-IN row for the Boss Hour giant sp_giant ("Grumble Hill", PROVISIONAL) until its import lands
+-- (verification/m7-model-import.md; the real row replaces this one, standIn = false). Draws z1_t6 (Star Golem) at the giant's 28 studs
+-- (Config.Giant.ROOM_HEIGHT; Systems/Roam scales the room copy to that height anyway), as the Titan's look rule.
+do
+	local C = M.creatures
+	C.sp_giant = {
+		model = C.z1_t6.model, bodyType = C.z1_t6.bodyType, heightStuds = 28, groups = C.z1_t6.groups, textureId = C.z1_t6.textureId,
+		standIn = true, baseId = "z1_t6", scale = 28 / C.z1_t6.heightStuds,
+	}
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }
 

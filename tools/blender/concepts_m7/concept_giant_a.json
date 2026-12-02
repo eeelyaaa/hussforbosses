@@ -1,0 +1,566 @@
+{
+ "_doc": "M7 giant, look A (CONCEPT): Grumble Hill. A stepped, flat-topped hill of zone 1 (grass ledges, dirt and slate-cliff sides) on two stumpy slate legs, a tree on its top, two huge slate-cliff fists with grass on the knuckles. Face on the middle step; eyes lit. Colours are zone 1's (style guide 3, World: zones).",
+ "id": "concept_giant_a",
+ "cube": 0.7,
+ "groups": {
+  "Body": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistL": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "FistR": {
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "glow": [
+  "eye"
+ ],
+ "palette": {
+  "white": "#F2F5F8",
+  "ink": "#14151C",
+  "mouth": "#6E1E2E",
+  "pink": "#F197BA",
+  "grass": "#A9D86B",
+  "grass2": "#9CCF5C",
+  "lime": "#8FD13B",
+  "dirt": "#7A4B33",
+  "dirt2": "#86543A",
+  "dirt3": "#6C4230",
+  "slate": "#5C6BA8",
+  "slate2": "#52609A",
+  "slate3": "#6878B4",
+  "leaf": "#3F8A3F",
+  "leaf2": "#4E9C47",
+  "trunk": "#B5563C",
+  "flower": "#FF7FB6",
+  "eye": "#FFF0A6"
+ },
+ "fills": [
+  {
+   "box": [
+    4,
+    -6,
+    0,
+    12,
+    5,
+    6
+   ],
+   "g": "Body",
+   "c": [
+    "slate",
+    "slate2",
+    "slate3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    4,
+    -8,
+    0,
+    12,
+    -6,
+    3
+   ],
+   "g": "Body",
+   "c": [
+    "slate2",
+    "slate"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -12,
+    6,
+    18,
+    12,
+    15
+   ],
+   "g": "Body",
+   "c": [
+    "slate",
+    "slate2",
+    "slate3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -12,
+    15,
+    18,
+    12,
+    17
+   ],
+   "g": "Body",
+   "c": [
+    "grass",
+    "grass2",
+    "lime"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    17,
+    15,
+    10,
+    25
+   ],
+   "g": "Body",
+   "c": [
+    "dirt",
+    "dirt2",
+    "dirt3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    25,
+    15,
+    10,
+    27
+   ],
+   "g": "Body",
+   "c": [
+    "grass",
+    "grass2",
+    "lime"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -8,
+    27,
+    11,
+    7,
+    31
+   ],
+   "g": "Body",
+   "c": [
+    "dirt",
+    "dirt2",
+    "dirt3"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -8,
+    31,
+    11,
+    7,
+    33
+   ],
+   "g": "Body",
+   "c": [
+    "grass",
+    "grass2",
+    "lime"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -1,
+    33,
+    1,
+    1,
+    37
+   ],
+   "g": "Body",
+   "c": [
+    "trunk"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -4,
+    37,
+    4,
+    3,
+    40
+   ],
+   "g": "Body",
+   "c": [
+    "leaf",
+    "leaf2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -3,
+    40,
+    3,
+    2,
+    42
+   ],
+   "g": "Body",
+   "c": [
+    "leaf",
+    "leaf2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    17,
+    7,
+    -9,
+    21
+   ],
+   "g": "Body",
+   "c": [
+    "mouth"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    0,
+    -10,
+    17,
+    6,
+    -9,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "pink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    1,
+    -10,
+    20,
+    2,
+    -9,
+    21
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    3,
+    -10,
+    20,
+    4,
+    -9,
+    21
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    5,
+    -10,
+    20,
+    6,
+    -9,
+    21
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -10,
+    17,
+    3,
+    -9,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    5,
+    -10,
+    17,
+    6,
+    -9,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "white"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -10,
+    21,
+    7,
+    -9,
+    24
+   ],
+   "g": "Body",
+   "c": [
+    "eye"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    2,
+    -10,
+    21,
+    4,
+    -9,
+    23
+   ],
+   "g": "Body",
+   "c": [
+    "ink"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    1,
+    -11,
+    24,
+    8,
+    -10,
+    25
+   ],
+   "g": "Body",
+   "c": [
+    "slate2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    1,
+    -11,
+    23,
+    3,
+    -10,
+    24
+   ],
+   "g": "Body",
+   "c": [
+    "slate2"
+   ],
+   "mirror": true
+  },
+  {
+   "seg": [
+    15,
+    -1,
+    22,
+    22,
+    -5,
+    14,
+    2.6
+   ],
+   "g": "Body",
+   "c": [
+    "slate",
+    "slate2"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    19,
+    -12,
+    3,
+    29,
+    -1,
+    13
+   ],
+   "g": "FistR",
+   "c": [
+    "slate",
+    "slate2",
+    "slate3"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  },
+  {
+   "box": [
+    19,
+    -12,
+    13,
+    29,
+    -1,
+    14
+   ],
+   "g": "FistR",
+   "c": [
+    "grass",
+    "grass2"
+   ],
+   "mirror": true,
+   "mirror_group": "FistL"
+  },
+  {
+   "box": [
+    19,
+    -12,
+    5,
+    29,
+    -11,
+    6
+   ],
+   "g": "Body",
+   "c": [
+    "slate2"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    19,
+    -12,
+    8,
+    29,
+    -11,
+    9
+   ],
+   "g": "Body",
+   "c": [
+    "slate2"
+   ],
+   "mirror": true,
+   "paint": true
+  },
+  {
+   "box": [
+    8,
+    -12,
+    17,
+    9,
+    -11,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "flower"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    14,
+    -9,
+    17,
+    15,
+    -8,
+    18
+   ],
+   "g": "Body",
+   "c": [
+    "flower"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    4,
+    -8,
+    33,
+    5,
+    -7,
+    34
+   ],
+   "g": "Body",
+   "c": [
+    "flower"
+   ],
+   "mirror": true
+  },
+  {
+   "box": [
+    11,
+    -10,
+    27,
+    12,
+    -9,
+    28
+   ],
+   "g": "Body",
+   "c": [
+    "flower"
+   ]
+  },
+  {
+   "box": [
+    -9,
+    -6,
+    33,
+    -8,
+    -5,
+    34
+   ],
+   "g": "Body",
+   "c": [
+    "flower"
+   ]
+  }
+ ]
+}

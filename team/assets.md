@@ -628,3 +628,9 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 | 108300744517076 | CashPile_S | Skins/brickbrawl/Models.lua (cashPile) |
 | 95367516286614 | CashPile_M | Skins/brickbrawl/Models.lua (cashPile) |
 | 121316088414700 | CashPile_B | Skins/brickbrawl/Models.lua (cashPile) |
+
+## M7 giant (W0-MOD, modeler-giant, 2026-12-02): PENDING import (`verification/m7-model-import.md`)
+| Kind | Source | Asset id | Skin key | Check |
+|---|---|---|---|---|
+| Meshes Body, FistL, FistR, Sig + texture | `assets-src/models/m7/sp_giant_atlas.fbx`, `m7-atlas.png` | PENDING (main session, File > Import, Studio Default preset, group) | `Models.creatures.sp_giant.groups`, `.textureId` | group-owned read back after import |
+| Mesh Body_Neon | `assets-src/models/m7/sp_giant_neon.fbx` | PENDING | `Models.creatures.sp_giant.neon.Body` | as above |

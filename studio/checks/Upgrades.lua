@@ -111,23 +111,26 @@ Base.tryPlace(p, 3)
 L.check(ctx, "the level travels with the boss: picked up from 2, placed on 3, still level 1 with the same uid; upgradable there", at(3) and at(3).uid == uid2 and at(3).level == 1 and Upgrades.tryUpgrade(p, uid2) == nil and at(3).level == 2)
 
 -- TEAM CALL M6-ORC-ROO (Q-M6-SEC1 answered (c)): the day-7 special's level is capped by the highest zone EVER beaten (saved
--- zonesBeaten): 3 / 6 / 10 / 13 / 16 / 20 for zones 1..6, none beaten = 3. The check keeps its own copy of the table, so it
+-- zonesBeaten): 3 / 6 / 9 / 12 / 15 / 18 / 20 for zones 1..7 (M7 W1, TEAM CALL M7-CT-3; was 3 / 6 / 10 / 13 / 16 / 20), none beaten = 3.
+-- With ZONE7 off (zone count 6) zone 6 gives 18 and capZone is nil: nobody is pointed at zone 7. The check keeps its own copy of the table, so it
 -- fails (not errors) on code without the cap. At the cap: refused 'specialCap', nothing changed; Base.State carries levelCap,
 -- capped, capZone. Over the cap: the level and income are kept, no upgrade until the cap passes it. Rebirth keeps zonesBeaten.
 do
-	local CAPS, NONE = { 3, 6, 10, 13, 16, 20 }, 3
+	local CAPS, NONE = { 3, 6, 9, 12, 15, 18, 20 }, 3
 	local SP = Ids.SPECIAL
 	local Rebirth = require(SSS.Systems.Rebirth)
 	local UP = Config.Upgrades
 	local hasFn = type(UP.specialLevelCap) == "function"
-	local function lc(list) if not hasFn then return nil, nil end return UP.specialLevelCap(list) end
+	local function lc(list, zc) if not hasFn then return nil, nil end return UP.specialLevelCap(list, zc) end
 	local pure = {}
-	for _, c in ipairs({ { nil, 3, 2 }, { {}, 3, 2 }, { { 1 }, 3, 2 }, { { 1, 2 }, 6, 3 }, { { 3 }, 10, 4 }, { { 1, 2, 3, 4 }, 13, 5 }, { { 5 }, 16, 6 }, { { 2, 6 }, 20, nil }, { { 9, "x", 0 }, 3, 2 } }) do
-		local a, z = lc(c[1])
+	for _, c in ipairs({ { nil, 3, 2 }, { {}, 3, 2 }, { { 1 }, 3, 2 }, { { 1, 2 }, 6, 3 }, { { 3 }, 9, 4 }, { { 1, 2, 3, 4 }, 12, 5 }, { { 5 }, 15, 6 }, { { 2, 6 }, 18, nil }, { { 9, "x", 0 }, 3, 2 },
+		{ { 1, 2, 3, 4, 5, 6 }, 18, 7, 7 }, { { 6, 7 }, 20, nil, 7 }, { { 7 }, 20, nil }, { { 5 }, 15, 6, 99 } }) do
+		local a, z = lc(c[1], c[4])
 		if a ~= c[2] or z ~= c[3] then table.insert(pure, ("%s -> %s,%s want %s,%s"):format(L.s(c[1]), s(a), s(z), s(c[2]), s(c[3]))) end
 	end
-	L.check(ctx, "roo1 Config.Upgrades.specialLevelCap(zonesBeaten): 3/6/10/13/16/20 by the highest zone beaten, none = 3, and the zone that opens more (nil at 20)",
-		hasFn and #pure == 0, hasFn and table.concat(pure, "; ") or "no Config.Upgrades.specialLevelCap")
+	L.check(ctx, "roo1 Config.Upgrades.specialLevelCap(zonesBeaten, zoneCount?): 3/6/9/12/15/18/20 by the highest zone beaten, none = 3; the zone that opens more is never above zoneCount (default 6: zone 6 -> 18, nil); zoneCount 7 -> 7; specialCapShown never below the level",
+		hasFn and #pure == 0 and type(UP.specialCapShown) == "function" and select(1, UP.specialCapShown({ 1, 2 }, 15)) == 15 and select(2, UP.specialCapShown({ 1, 2 }, 15)) == 3
+			and select(3, UP.specialCapShown({ 1, 2 }, 15)) == 6 and select(1, UP.specialCapShown({ 1, 2 }, 2)) == 6 and select(1, UP.specialCapShown({ 6 }, 20)) == 20, hasFn and table.concat(pure, "; ") or "no Config.Upgrades.specialLevelCap")
 	clearCarry()
 	L.hook(ctx, "GrantBoss", SP .. ",to=4")
 	task.wait(0.3)
@@ -158,7 +161,7 @@ do
 	end
 	L.check(ctx, "roo2 each cap edge (no zone, zones 1..6): cap-1 -> cap accepted; at the cap refused 'specialCap' (20: 'cap'), level and cash unchanged; Base.State levelCap / capped / capZone",
 		#edges == 0, table.concat(edges, " | "))
-	-- over the cap: level 15 with zones 1..2 beaten (cap 6) keeps its level and income, can't upgrade; zone 5 beaten (cap 16) opens one more
+	-- over the cap: level 15 with zones 1..2 beaten (cap 6) keeps its level and income, can't upgrade; zone 6 beaten (cap 18) opens L17 -> 18
 	setBeaten({ 1, 2 })
 	setLevel(15)
 	local m = Income.mult(p, prof())
@@ -172,10 +175,15 @@ do
 		rOver == "specialCap" and at(4).level == 15 and prof().cash == c1 and near(rate15, want15, 1e-6) and payO and payO.level == 15 and payO.capped == true and payO.capZone == 3 and near(payO.income, rate15, 1e-6),
 		("r=%s L=%s rate=%s want=%s capped=%s zone=%s"):format(tostring(rOver), s(at(4).level), s(rate15), s(want15), tostring(payO and payO.capped), s(payO and payO.capZone)))
 	setBeaten({ 1, 2, 5 })
+	local rFive = Upgrades.tryUpgrade(p, spb.uid)
+	setBeaten({ 1, 2, 6 })
+	setLevel(17)
 	local rPass = Upgrades.tryUpgrade(p, spb.uid)
 	local rStop = Upgrades.tryUpgrade(p, spb.uid)
-	L.check(ctx, "roo4 zone 5 beaten (cap 16): the L15 special upgrades once to 16, then 'specialCap' again",
-		rPass == nil and rStop == "specialCap" and at(4).level == 16, ("%s %s L%s"):format(tostring(rPass), tostring(rStop), s(at(4).level)))
+	local payS = Base.payload(plot).spots[4]
+	L.check(ctx, "roo4 zone 5 beaten (cap 15): the L15 special stays 'specialCap'; zone 6 beaten (cap 18, ZONE7 off): L17 upgrades once to 18, then 'specialCap', State capZone nil (never zone 7)",
+		rFive == "specialCap" and rPass == nil and rStop == "specialCap" and at(4).level == 18 and payS and payS.capped == true and payS.capZone == nil,
+		("%s %s %s L%s zone=%s"):format(tostring(rFive), tostring(rPass), tostring(rStop), s(at(4).level), s(payS and payS.capZone)))
 	-- a plain boss carries no cap fields and is never refused 'specialCap'
 	local payP = Base.payload(plot).spots[3]
 	L.check(ctx, "roo5 a plain boss: no levelCap / capped / capZone in Base.State", payP and payP.levelCap == nil and payP.capped == nil and payP.capZone == nil)
@@ -188,9 +196,9 @@ do
 	local kept = nil
 	for _, b in ipairs(t.bosses) do if b.creatureId == SP then kept = b end end
 	local capAfter = lc(t.zonesBeaten)
-	L.check(ctx, "roo6 rebirth: zonesBeaten is KEPT (not RESET), the op leaves it {1,2,3}; the special keeps L12 over its cap 10",
+	L.check(ctx, "roo6 rebirth: zonesBeaten is KEPT (not RESET), the op leaves it {1,2,3}; the special keeps L12 over its cap 9",
 		okR and table.find(Config.Rebirth.KEPT, "zonesBeaten") ~= nil and table.find(Config.Rebirth.RESET, "zonesBeaten") == nil and table.concat(t.zonesBeaten, ",") == "1,2,3"
-			and kept ~= nil and kept.level == 12 and capAfter == 10, ("ok=%s zb=%s kept=%s cap=%s"):format(tostring(okR), table.concat(t.zonesBeaten, ","), s(kept and kept.level), s(capAfter)))
+			and kept ~= nil and kept.level == 12 and capAfter == 9, ("ok=%s zb=%s kept=%s cap=%s"):format(tostring(okR), table.concat(t.zonesBeaten, ","), s(kept and kept.level), s(capAfter)))
 	setBeaten({})
 end
 

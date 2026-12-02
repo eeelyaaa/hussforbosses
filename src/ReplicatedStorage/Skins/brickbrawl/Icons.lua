@@ -78,6 +78,7 @@ return {
 	portraitZ6T6 = 72871339135327,
 	portraitZ1T0 = 110849410048143, -- M5-B-2: the Bag Brute (z1_t0), image id from verification/m5-uploads-2.md (assets.md)
 	portraitSpChamp = 0, -- M6-CT-1: the day-7 special (sp_champ; key = Ids.portraitKey). 0 = not uploaded: the reveal fallback draws, never an empty frame
+	portraitSpGiant = 0, -- M7 (W1 merge): the Boss Hour giant (sp_giant; Ids.portraitKey). 0 = not uploaded: the reveal fallback draws, never an empty frame
 	-- pet portraits (M3-F9-6; assets-src/renders/pet_<id>_portrait.png; 0 = not uploaded, the card keeps its stud well with the name)
 	pet_power = 124252892826132,
 	pet_cash = 93904547849772,

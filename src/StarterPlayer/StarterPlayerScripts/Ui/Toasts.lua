@@ -315,8 +315,53 @@ function Toasts.start(ctx)
 		end
 		-- M4-Q1 fix 5: a lost fight and a refused start say why. Loss = the hearts ran out (no reason); a death or leave says nothing.
 		-- Refusals worth words: cooldown ('closed' is the roamer's own cooldown) and beaten -> "Wait a moment."
+		-- M7 W1 merge (m7-spec 1.6; verification/m7-giant.md line 9): the giant's own refusals in the skin's words. A 'closed' while a giant
+		-- is up (Events.State.giant) is the player's own post-loss cooldown on it: that falls through to the usual "Wait a moment.", never
+		-- "The giant is asleep". Flags off: no giant roamer exists, so nothing here runs.
+		local function giantRefusal(p): boolean
+			local okC, Config = pcall(function()
+				return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+			end)
+			local roamer = okC and Config.Giant and Config.Giant.ROAMER
+			local g = N.ui.giantRefusals
+			if not roamer or p.padId ~= roamer or typeof(g) ~= "table" then
+				return false
+			end
+			local up, nextText = false, nil
+			local okE, EC = pcall(function()
+				return require(script.Parent.EventChip)
+			end)
+			if okE and type(EC) == "table" and type(EC.giantNow) == "function" then
+				up, nextText = EC.giantNow()
+			end
+			local function withTime(line: string?): string
+				if not line then
+					return N.ui.reasons.state or N.ui.reasons.generic
+				end
+				if string.find(line, "{time}", 1, true) and not nextText then
+					return N.ui.reasons.state or N.ui.reasons.generic -- no next start known (the event is over): no half sentence
+				end
+				return (string.gsub(line, "{time}", function()
+					return nextText or ""
+				end))
+			end
+			if p.reason == "tutorial" then
+				Toasts.show(g.tutorial or N.ui.reasons.generic, "warn")
+				return true
+			elseif p.reason == "wonThisHour" then
+				Toasts.show(withTime(g.wonThisHour), "warn")
+				return true
+			elseif p.reason == "closed" and not up then
+				Toasts.show(withTime(g.closed), "warn")
+				return true
+			end
+			return false
+		end
 		listen("Fight", "State", function(p)
 			if typeof(p) ~= "table" then
+				return
+			end
+			if p.state == "refused" and giantRefusal(p) then
 				return
 			end
 			if p.state == "loss" and p.reason == "time" then

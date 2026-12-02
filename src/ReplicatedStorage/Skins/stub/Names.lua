@@ -42,7 +42,13 @@ return {
 		day7 = { daysLeft = "daysLeft", tomorrow = "tomorrow", crate = "crate", grows = "grows", growsShort = "growsShort" },
 	},
 
-	events = byKey(Ids.EVENT_ANNOUNCES), -- M4-F10-2
+	events = (function() -- M4-F10-2; M7 W1: the eight new announce keys are listed here too, so the two skins keep one shape before and after the Ids edit lands
+		local t = byKey(Ids.EVENT_ANNOUNCES)
+		for _, k in ipairs({ "giantSoon", "giantHere", "giantLeaving", "giantGone", "titanHourStart", "rushWeekendStart", "underdog", "meterFull" }) do
+			t[k] = k
+		end
+		return t
+	end)(),
 
 	-- M2 screens: every word is its own key.
 	-- M2-13 (gui-designer, 2026-11-25). The stub skin has the same keys, each value its own key.
@@ -51,7 +57,17 @@ return {
 		plotBoard = "plotBoard", -- mirrors brickbrawl (no {name}: the stub shows its own key)
 		leaderboards = byKey({ "timeTitle", "powerTitle", "cashTitle", "bossesTitle", "thisWeek", "resets", "you", "youRank", "youBeyond", "youNone", "empty", "unknownName", "days", "hoursMins", "mins" }), -- LB-W-1 mirrors brickbrawl
 		suffix = { "K", "M", "B", "T" }, -- number shortening (B16)
-		events = byKey({ "titanTag", "rushTag", "banner", "endsIn", "rushLine", "cardTitan", "cardRush", "titanWhat", "titanWhere", "titanReward", "titanOnce", "rushWhat", "rushWhere", "rushReward", "cardEnds", "unknownPlayer" }), -- M4-F10-2
+		events = byKey({ "titanTag", "rushTag", "banner", "endsIn", "rushLine", "cardTitan", "cardRush", "titanWhat", "titanWhere", "titanReward", "titanOnce", "rushWhat", "rushWhere", "rushReward", "cardEnds", "unknownPlayer", "giantTag", "giantLine", "cardGiant", "giantWhat", "giantWhere", "giantReward" }), -- M4-F10-2; M7 W1 giant words
+		giantRefusals = byKey({ "tutorial", "closed", "wonThisHour" }), -- M7 W1 merge: mirrors brickbrawl
+		calendar = { -- M7 W1: mirrors brickbrawl's ui.calendar, each value its own key (the arrays keep their length)
+			run = byKey({ "giant", "titan", "rush", "titanHour", "rushWeekend" }),
+			nxt = byKey({ "giant", "titanHour", "rushWeekend" }),
+			fmtMS = "fmtMS", fmtHM = "fmtHM", fmtDH = "fmtDH", title = "title", hint = "hint", now = "now", rowGiant = "rowGiant", rowWins = "rowWins",
+			rowBeaten = "rowBeaten", rowEnds = "rowEnds", rowTitan = "rowTitan", rowTitanLeft = "rowTitanLeft", rowTitanNone = "rowTitanNone",
+			rowRush = "rowRush", rowRushSpan = "rowRushSpan", today = "today", tomorrow = "tomorrow",
+			days = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
+			fmtDate = "fmtDate", fmtTime = "fmtTime", fmtTimeHour = "fmtTimeHour", am = "am", pm = "pm", timesJoin = "timesJoin", chipLabel = "chipLabel",
+		},
 		perSecond = "perSecond",
 		cashPrefix = "cashPrefix",
 		percent = "percent",

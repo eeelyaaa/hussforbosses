@@ -565,7 +565,9 @@ end
 
 function Carry.start()
 	Fight.onEnd(function(player, f, state)
-		if state == "win" and player.Parent == Players then
+		-- M7 (W1 merge): the giant is never carried (m7-spec 1.2: the first win sends it to the crate, Systems/Giant); no carry, no
+		-- BossCaptured for a giant win
+		if state == "win" and player.Parent == Players and not (f :: any).giant then
 			Carry.begin(player, f.creatureId, { variant = (f :: any).variant }) -- M4-F10-1: a Titan win carries 'titan'
 		end
 	end)

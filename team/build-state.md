@@ -418,3 +418,37 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - Vertical video: layout draft `assets-src/page/video/vertical/vertical-a-draft.mp4` by `src/build_vertical_a.sh`; faults: line 2
   too wide, the cash shot shows a tutorial banner and cursor, the end card's wordmark cropped. Waiting on the manager's wording picks.
 - Waiting on the manager: pick the overnight fixes and the wordings. Nothing committed in this chat yet.
+
+## 2026-12-02 10:40, overnight fixes committed; M7 W0 starts (orchestrator)
+- Overnight fixes (REL-MODEL-1, REL-UPG-3 + handshake, LOAD-1, REL-HUD-5, PACE-3 + welcome, TUT-ZONE1, NET-RATE-1, BUG-PERM-1) committed `b799e51`.
+  Gate: `verification/release-2026-12-02-overnight-gate.md` (no failure from tonight's fixes; stale rows listed). NOT saved to Roblox:
+  computer use was not granted (manager away). On-screen list (gate report, items 1-20) UNVERIFIED. BLOCKED: manager: File > Save to Roblox.
+- M7 state: W0-FLAGS done (Features.lua, 25 flags), R0-1 done (save now v7). Not started: R0-2, W0-GD, W0-ART, W0-MOD, W0-ORC, P2-ART, W1-W3, part two.
+- Wave now: R0-2 contract (tech-lead opus), W0-GD numbers + carry-stack spec (game-designer opus), W0-ART giant looks + bag 7 look + rarity
+  treatments + zone 7 themes (art-director opus), GATE-REBASE stale check rows (scripter sonnet), FIX-RUN desktop RUN button (gui-designer sonnet).
+- FigCraft MCP is disconnected this session: art goes as Blender renders / markdown until it reconnects.
+
+## 2026-12-02 ~11:30, W0 done (except the model), W1 running (orchestrator)
+- W0 done: R0-2 contract `requirements/m7-contract.md` (stubs in Config, 4 new flags); W0-GD `m7-numbers.md` + `m7-carry-stack.md`;
+  W0-ART looks (`m7-giant-look.md`, `m7-zone7-themes.md`, `m7-bag7-look.md`, `m7-base-rarity.md`, renders in `requirements/m7-look/`).
+- FIX-RUN code + check written, NOT run (Studio queue): run it at W1's sync. GATE-REBASE (scripter sonnet) still running.
+- Running: W0-MOD giant model (modeler opus), W1: scripter A giant/Boss Hours (opus), scripter B meter/calendar/cap (opus),
+  animator giant feel (opus), gui chip/list (sonnet). Common brief `requirements/m7-w1-common.md`.
+- Manager questions that matter most: Q-M7-GD-1 (giant earns like an Epic + levels undoes PACE-3 in event week; default as accepted,
+  built as Config values), Q-M7-CT-1 (Roo cap table lowers zones 3-6 caps; ships in the next publish). Zone 7 map mockup question.
+- Next: when W1 lands: one sync + smoke, run FIX-RUN's check, then W2 (contract section 7 owners).
+- 2026-12-02 ~12:40: GATE-REBASE done (all rows pass, `verification/gate-rebase-2026-12-02.md`); Curves/m5 new bands 27/0 x2; FIX-RUN
+  RunButtonDesktop 112/0 (on screen UNVERIFIED). NEW for W2 gui-designer B (FightOverlay owner): ScreensFight F11 at 640x300, the
+  TIME! stamp plate (fixed 164 px, ~FightOverlay:455) overlaps the hold bar by ~15 px; shrink/shift at small widths; ScreensFight
+  leaves `ScreensFightRun` attribute behind (check bug). W0-MOD giant built, import BLOCKED on computer use (manager-todo).
+- ~13:30: W1 gui chip DONE (ScreensM7Chip 518/0; gamepad + on-screen UNVERIFIED). W1 scripter B DONE (Calendar 49/0, Meter 34/0,
+  Upgrades 24/0, Huss a/c, Bag, Features pass). OPEN at wave end: ScreensUp 5 fails "HUD slot shows the affordable badge" (all sizes;
+  was 3177/0 overnight) - find the cause at the W1 smoke; Analytics row `MeterFilled` to add (W2 owner of Config/Analytics);
+  `Config.Calendar.SEEN_REPORT` stale value (gui W2); Base.lua specialCapShown line sent to scripter A; `TutFixProbe` left in
+  StarterGui by an earlier run (remove before save).
+- ~13:45: W1 animator DONE (GiantFeel 31/0 edit, 11/0 play; Feel 69/0) on a stand-in rig. Import notes for the main session:
+  import `Body_Neon` untextured (colour from the skin), add a `Head` joint (StreamingEnabled: BossMoves waits 10 s for a Head);
+  measure hub/zone 1 client script time with the real model. GiantShow hook + Roam facing lines sent to scripter A.
+- ~14:20: W1 scripter A DONE (ContractM7 28/0, GiantA a-d pass; server uses a 28-stud fallback box until the import). All four W1 tasks
+  done. Running: W1-MERGE (scripter opus): cross-owner lines, Saving/a 59/1 and ScreensUp affordable-badge regressions, wave-end smoke
+  incl. all-M7-flags-off. Next: commit W1 locally, then W2 (contract section 7 owners; add FightOverlay F11 stamp fix to gui B).

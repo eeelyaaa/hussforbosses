@@ -108,6 +108,18 @@ local function bag()
 	end
 end
 
+-- GATE-REBASE (2026-12-02): REL-FIGHT-1 (11-30) multiplies every punch's damage by Config.Fight.overPowerMult(r) = (1/r)^2.5 above
+-- r 1, so a fight's burst count is ceil(maxHealth / (Power x units x dmgMult)) (units = what one burst is worth: HUSS_VALUE x
+-- the hussies, the third counted BIG_MULT times: 8 for "three", 4 for "two"). At r <= 1 that is the old ceil(2.5 r) / ceil(1.25 r)
+-- table (checked below); above r 1 it is computed from the config. A fight that would need more than the 24 s the loop allows
+-- (the clock is 30 s; a perfect player cannot win from about r 2.5) plays CAP bursts, is checked against the formula, then ends.
+local CAP = 3
+local function unitsOf(grade)
+	local nh = Config.Punch.HUSSIES[grade]
+	return Config.Punch.HUSS_VALUE[grade] * (nh + (if nh >= 3 then Config.Punch.BIG_MULT - 1 else 0))
+end
+local function cycle10() return Config.Punch.T(10) + Config.Punch.BURST_LEN end
+
 -- a fight with every release of one grade; returns accepted releases until the win, the fight's values, beats
 local function fight(power, grade)
 	setPower(power)
@@ -118,8 +130,11 @@ local function fight(power, grade)
 	if not f then return nil, Fight.canStart(p, "z1_anchor") end
 	local fid = f.fightId
 	local info = { ratio = f.ratio, band = f.band, zoneMult = f.zoneMult, health = f.health, bursts = 0, refused = 0, seqs = {} }
+	info.dmgMult, info.power, info.maxHealth = f.dmgMult, f.playerPower, f.maxHealth
+	info.N = math.ceil(f.maxHealth / (f.playerPower * unitsOf(grade) * f.dmgMult) - 1e-9)
+	info.partial = info.N * cycle10() + 2 > 24
 	local t0 = os.clock()
-	while Fight.get(p) == f and os.clock() - t0 < 25 do
+	while Fight.get(p) == f and os.clock() - t0 < 25 and not (info.partial and info.bursts >= CAP) do
 		local r, sq = release("fight", grade)
 		if r and r.accepted then info.bursts += 1; table.insert(info.seqs, sq) else info.refused += 1; task.wait(0.2) end
 	end
@@ -129,6 +144,8 @@ local function fight(power, grade)
 	info.beats = {}
 	for _, e in ipairs(Fight.stats.log) do if e.fightId == fid and e.kind == "beat" then table.insert(info.beats, e) end end
 	info.hearts = f.hearts
+	info.healthLeft = f.health
+	if Fight.get(p) == f then Fight.finish(p, f, "run"); task.wait(0.05) end -- a partial fight ends here (a "run": that pad is closed 5 s)
 	if Carry.get(p) then Carry.lose(p, "check") end
 	return info
 end
@@ -148,8 +165,24 @@ local function fights(grade, idx)
 			local band = Config.Fight.band(info.ratio)
 			L.check(ctx, ("r=%s: band %s, zoneMult %s"):format(s(c[1]), c[5], s(Config.Fight.ZONE_MULT[c[5]])),
 				info.band == c[5] and band.id == c[5] and info.zoneMult == Config.Fight.ZONE_MULT[c[5]], ("r=%.4f %s %s"):format(info.ratio, info.band, s(info.zoneMult)))
-			L.check(ctx, ("r=%s: all-%s wins in %d bursts"):format(s(c[1]), grade, c[idx]), info.won and info.bursts == c[idx] and info.hearts == 3,
-				("won %s, bursts %d, refused %d, hearts %s"):format(tostring(info.won), info.bursts, info.refused, s(info.hearts)))
+			-- the old table is the REL-FIGHT-1 formula at r <= 1 (mult 1 exactly)
+			if c[1] <= 1 then
+				L.check(ctx, ("r=%s: at or under the boss's Power the damage is not cut (x%s) and the old count %d holds"):format(s(c[1]), s(info.dmgMult), c[idx]), info.dmgMult == 1 and info.N == c[idx], ("N %d mult %s"):format(info.N, s(info.dmgMult)))
+			else
+				local want = Config.Fight.overPowerMult(info.ratio)
+				L.check(ctx, ("r=%s: REL-FIGHT-1 cut x(1/r)^%s = %.4f"):format(s(c[1]), s(Config.Fight.OVERPOWER.EXP), want), math.abs(info.dmgMult - want) < 1e-9, s(info.dmgMult))
+			end
+			if not info.partial then
+				L.check(ctx, ("r=%s: all-%s wins in %d bursts (ceil(health / Power / %d / x%.4f))"):format(s(c[1]), grade, info.N, unitsOf(grade), info.dmgMult), info.won and info.bursts == info.N and info.hearts == 3,
+					("won %s, bursts %d (want %d), refused %d, hearts %s"):format(tostring(info.won), info.bursts, info.N, info.refused, s(info.hearts)))
+			else
+				local d = info.power * unitsOf(grade) * info.dmgMult
+				local drop = info.maxHealth - info.healthLeft
+				L.check(ctx, ("r=%s: needs %d bursts = %.0f s at Speed 10 (clock %d s; r 2 with two-grade is 29.6 s, a win with no refused burst and no margin; r 3 and up are far past it): not played out, 3 bursts checked"):format(s(c[1]), info.N, info.N * cycle10(), Config.Fight.TIME.LIMIT_S), info.N * cycle10() > 22, ("N %d x %.2f"):format(info.N, cycle10()))
+				L.check(ctx, ("r=%s: %d bursts took %.2f of the bar (each x%.4f), not the old %d-burst win"):format(s(c[1]), info.bursts, info.bursts * d, info.dmgMult, c[idx]),
+					info.bursts == CAP and not info.won and math.abs(drop - info.bursts * d) < 0.01 * info.bursts * d, ("drop %.2f want %.2f, won %s"):format(drop, info.bursts * d, tostring(info.won)))
+				task.wait(Config.Fight.PAD_COOLDOWN_S + 0.2) -- the ended fight closed that pad
+			end
 		end
 		task.wait(0.1)
 	end

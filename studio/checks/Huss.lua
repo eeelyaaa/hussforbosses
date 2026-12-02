@@ -544,17 +544,21 @@ local function phaseC()
 	endFight(f)
 
 	-- Hard (r about 1.25): a one-huss costs a heart after it lands; a two does not; zoneMult 0.75
+	-- GATE-REBASE (2026-12-02): REL-FIGHT-1 cuts every punch of a fight above the boss's Power by (1/r)^2.5, here r 1.25: x0.5724
+	-- (health 250 = 10 x 25; the numbers below were 20 and 20 x 4 before 11-30). M = f.dmgMult, checked against the config.
 	f, why = startFight(20)
 	if L.check(ctx, "setup: a Hard fight (Power 20 vs 25), zoneMult 0.75", f ~= nil and f.band == "hard" and f.zoneMult == 0.75, why or (f and f.band)) then
+		local M = f.dmgMult
+		L.check(ctx, "Hard: REL-FIGHT-1 cuts the damage x(1/1.25)^2.5 = 0.5724", math.abs(M - Config.Fight.overPowerMult(f.ratio)) < 1e-9 and math.abs(M - 0.5724) < 0.0001, tostring(M))
 		local r, hd = hold("fight", 0.05)
 		task.wait(0.1)
 		local fl = fightLog(f.fightId)
-		L.check(ctx, "Hard: zone 60/150 ms (80 x 0.75); a tap deals 20, THEN one heart why 'one' (beat before heart)",
-			hd and ms(hd.zone.w3) == 60 and ms(hd.zone.w2) == 150 and r and near(f.health, 230) and f.hearts == 2 and #fl == 2 and fl[1].kind == "beat" and fl[2].kind == "heart" and fl[2].why == "one", order(f.fightId))
+		L.check(ctx, "Hard: zone 60/150 ms (80 x 0.75); a tap deals 20 x 0.5724 = 11.45, THEN one heart why 'one' (beat before heart)",
+			hd and ms(hd.zone.w3) == 60 and ms(hd.zone.w2) == 150 and r and near(f.health, 250 - 20 * M) and f.hearts == 2 and #fl == 2 and fl[1].kind == "beat" and fl[2].kind == "heart" and fl[2].why == "one", order(f.fightId))
 		idle()
 		r = hold("fight", 1.05 - 0.10)
 		task.wait(0.3)
-		L.check(ctx, "Hard: a two (h = centre - 100 ms) deals 20 x 4 and costs no heart", r and r.grade == "two" and near(f.health, 150) and f.hearts == 2, order(f.fightId))
+		L.check(ctx, "Hard: a two (h = centre - 100 ms) deals 20 x 4 x 0.5724 = 45.79 and costs no heart", r and r.grade == "two" and near(f.health, 250 - 20 * M - 80 * M) and f.hearts == 2, order(f.fightId))
 		idle()
 		r = hold("fight", 0.4) -- early: a one-huss of another kind
 		task.wait(0.1)

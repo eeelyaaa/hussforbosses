@@ -142,6 +142,15 @@ local HOOKS: { [string]: Hook } = {
 	LbWeek = { kind = "config", type = "number", doc = "a week id (floor((unix - 345600) / 604800); this week + 1 = next week): Systems/Leaderboards uses it as the current UTC week (stores, endsAt, the rollover at the next tick while players are in); the test clears it" },
 	LbFake = { kind = "config", type = "number", doc = "1..10: every board's top list becomes that many fake rows (userId -1001.., names Tester1.., big power and cash values) at the next refresh; nothing is written. The display's look hook; set HFB_LbRefresh after it, clear both after" },
 	LbRefresh = { kind = "state", type = "boolean", doc = "true: Systems/Leaderboards fetches the three top lists now and sends State to every tracked player (instead of waiting up to 120 s)" },
+	-- M7 part one (requirements/m7-contract.md section 8; scripter A W1 owns this block, scripter B's two are its contract rows)
+	CalendarOffset = { kind = "config", type = "number", doc = "seconds added to the server's calendar clock (os.time(): Boss Hours, Titan Hours, Rush Weekend; Systems/Giant.calNow); Events.State follows (times sent on the real clock), so clients agree. Not the ClockOffset of pads and hazards" },
+	GiantForce = { kind = "state", type = "string", doc = "'start[,s=<seconds left>]': a Boss Hour now (ignores the calendar; GIANT and BOSS_HOURS must be on; default s = LIVE_S 600; its hour index is the calendar's inside the event, else the unix hour); 'soon': the 60 s warning now and that forced hour 60 s later; 'stop': the giant leaves now (running fights finish and count) and this hour is not shown again (Systems/Giant)" },
+	SetGiant = { kind = "state", type = "string", doc = "'wins=<n>,window=<hour>' | 'window=none': every real player's events.giant becomes { window, wins } ('none' removes the entry), one claimed write; the attributes follow (Systems/Giant)" },
+	SetSpecial = { kind = "state", type = "string", doc = "'<specialId>,stars=<0..4>,got=1|0': every real player's specials entry for that id (an Ids.SAVE_SPECIALS id): got=1 sets { got (kept, or now), stars }, got=0 removes it (Schema.track adds it back while one is on the plot or in the crate) (Systems/Giant)" },
+	MeterSet = { kind = "state", type = "string", doc = "'count=<n>' | 'full' | 'rest' | 'reset': the server Huss Meter (Systems/Meter, scripter B; flag HUSS_METER)" },
+	MeterTarget = { kind = "config", type = "number", doc = "replaces the meter's target for fills that start while it is set (Systems/Meter, scripter B)" },
+	-- the animator-vfx's line (verification/m7-giant-feel.md), added by scripter A
+	GiantShow = { kind = "client", type = "string", doc = "'arrive' | 'slam' | 'down' | 'keep' | 'getUp' | 'leave' | 'rumble' | 'stars' | 'walk' | 'idle' | 'standIn' | 'standInOff': Controllers/Giant plays that moment on the drawn giant, else on a stand-in rig made 40 studs ahead of the camera (needs the GIANT flag); cleared after use (M7 W1 animator)" },
 }
 
 -- PTR-0 (W0-FLAGS): the feature-flag family. HFB_Flag_<NAME> = "on" | "off" forces Config.Features.FLAGS[NAME] either way in

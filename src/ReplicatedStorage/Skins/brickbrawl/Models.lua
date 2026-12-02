@@ -248,6 +248,16 @@ do
 	real("z6_t5", 1, 10.9, { Body = 103136247501881, FistL = 106233632191834, FistR = 78037307601170, Head = 114179974934949, LegL = 106695423247951, LegR = 84507923080879, Sig = 91151113761354 },
 		{ Body = 111975625689850, Head = 117984139129743 })
 end
+-- M7 (W1 merge, 2026-12-02): STAND-IN row for the Boss Hour giant sp_giant ("Grumble Hill", PROVISIONAL) until its import lands
+-- (verification/m7-model-import.md; the real row replaces this one, standIn = false). Draws z1_t6 (Star Golem) at the giant's 28 studs
+-- (Config.Giant.ROOM_HEIGHT; Systems/Roam scales the room copy to that height anyway), as the Titan's look rule.
+do
+	local C = M.creatures
+	C.sp_giant = {
+		model = C.z1_t6.model, bodyType = C.z1_t6.bodyType, heightStuds = 28, groups = C.z1_t6.groups, textureId = C.z1_t6.textureId,
+		standIn = true, baseId = "z1_t6", scale = 28 / C.z1_t6.heightStuds,
+	}
+end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:
 -- arrow_voxel; M6: re-imported under the group, the ids below)
 M.arrow = { meshId = 98812445471240, textureId = 122945619682059 } -- M6 re-import under the GROUP (verification/m6-model-import.md arrow_voxel)

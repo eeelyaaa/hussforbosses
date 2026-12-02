@@ -104,6 +104,14 @@ Rewards.DAY7 = {
 	CHEER_GAP_S = 10, CHEER_JUMP = 1.5, CHEER_S = 0.35, CHEER_CONFETTI = 24,
 	AURA_CUBES = 8, AURA_STEP_DEG = 45, AURA_STEP_S = 0.25,
 	SWEEP_POLL_S = 1, -- M6-D7-1: Systems/Income drops a leaver's B record once their profile is gone (checked this often)
+	-- M7 (R0-2 contract, requirements/m7-contract.md section 3; m7-spec 2.1): the weekly rotation, flag DAY7_ROTATION. This week's
+	-- special = the ACTIVE list's [(daily.weeks mod #active) + 1], where active = ROTATION minus every id whose ROTATION_FLAG is off
+	-- (so until RED_PANDA is on the list is Champ Roo alone and NEXT WEEK shows the silhouette with "COMING SOON"). Owned: a star
+	-- (Config.Specials); sold: given back with its stars; four stars: an Epic of the best zone (the pre-M6 day 7 row) + the cash.
+	-- Inert until W2 (Systems/Rewards).
+	ROTATION = { "sp_champ", "sp_scrap" },
+	ROTATION_FLAG = { sp_scrap = "RED_PANDA" } :: { [string]: string },
+	FULL_STARS_ROW = { kind = "boss", tier = 4, level = 1 }, -- four stars already: this, plus ROW's cash
 }
 -- M6-D7-1: the switch. Day 7 is the special (Ids.SPECIAL to the crate + 30 min of income, at least $5,000, ONE write).
 if Rewards.DAY7.LIVE then

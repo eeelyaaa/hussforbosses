@@ -353,7 +353,8 @@ local function pickTarget(player: Player, r: RT): string?
 	if not id then
 		id = nearest(player, Roam.list(), function(x)
 			local info = Roam.get(x)
-			return info ~= nil and info.zone == 1 and info.variant == nil and freeFor(player, x)
+			-- M7 (W1 merge): never the Boss Hour giant (its fight refuses 'tutorial')
+			return info ~= nil and info.zone == 1 and info.variant == nil and info.kind ~= "giant" and freeFor(player, x)
 		end)
 	end
 	if r.target and id ~= r.target then

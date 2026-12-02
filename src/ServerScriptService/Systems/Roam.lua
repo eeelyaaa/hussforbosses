@@ -74,6 +74,14 @@
 --   Roam.roll(zone, rush?) -> creatureId            one roll (ZONE_MIX x ROLL_ODDS), the distribution check calls it
 --   Roam.spawnTitan(zone, creatureId, lifeS) -> roamerId?, Roam.removeTitan(), Roam.setRush(zone, endsAt?) (Events)
 --   Roam.payload(full?) / Roam.legPayload(id)      for checks; Roam.stats (sends, entries, bytes, spawns, leaves)
+--   Roam.spawnGiant(endsAt, loop?) -> roamerId?, Roam.removeGiant(), Roam.giantLoop() (Systems/Giant, M7)
+-- M7 (scripter A, W1; requirements/m7-contract.md section 4; m7-numbers 1.1): the giant of the Boss Hours, roamer 'z1_giant' (kind
+-- 'giant', creature sp_giant). ONE extra roamer in zone 1's far half on a FIXED loop (Config.Giant.LOOP_POINTS waypoints fitted to the
+-- room's keep-outs, WALK_SPEED, LOOP_PAUSE_S at each), shared like the Titan (REL-BOSS-2): many fights at once (Roam.hold is not
+-- exclusive), never 'taken', never captured, never counted in a zone's live count, never in a roll, Rare Rush never touches it. It
+-- notices nobody and steps around nobody. Its box is its template scaled to Config.Giant.ROOM_HEIGHT. It leaves at its endsAt (the
+-- Boss Hour's end in this module's clock), held fights or not after FIGHT_EXTEND_MAX_S, or at Roam.removeGiant; a running fight keeps
+-- its creature. Off (flags GIANT / BOSS_HOURS) nothing calls spawnGiant, so none of this runs.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -91,7 +99,7 @@ type Leg = { id: string, a: Vector3, b: Vector3, t: number, s: number, p: number
 type Roamer = {
 	id: string,
 	zone: number,
-	kind: string, -- 'anchor' | 'roam' | 'titan'
+	kind: string, -- 'anchor' | 'roam' | 'titan' | 'giant' (M7)
 	k: number?,
 	creatureId: string,
 	variant: string?,
@@ -119,6 +127,9 @@ type Roamer = {
 	-- REL-BOSS-1
 	spare: boolean?, -- a tutorial spare bag boss: removed (not respawned) after its leave
 	retire: boolean?, -- a spare asked to go: it leaves at its release (or now when nothing holds it)
+	-- M7: the giant's fixed loop and where it is on it
+	loop: { Vector3 }?,
+	loopIdx: number?,
 }
 
 local Roam = {}
@@ -458,6 +469,13 @@ function Roam.extent(idOrCreature: string): any
 		local s = if T and type(T.SCALE) == "number" then T.SCALE else 1
 		return { sizeX = e.sizeX * s, sizeY = e.sizeY * s, sizeZ = e.sizeZ * s, H = e.H * s, half = e.half * s, source = e.source }
 	end
+	if r and r.kind == "giant" then
+		-- M7: the giant in the room is Config.Giant.ROOM_HEIGHT tall (its template, or the skin's stand-in, scaled to it)
+		local G = (Config :: any).Giant
+		local want = if G and type(G.ROOM_HEIGHT) == "number" and G.ROOM_HEIGHT > 0 then G.ROOM_HEIGHT else e.H
+		local s = want / math.max(e.H, 0.1)
+		return { sizeX = e.sizeX * s, sizeY = e.sizeY * s, sizeZ = e.sizeZ * s, H = want, half = e.half * s, source = e.source }
+	end
 	return e
 end
 
@@ -602,6 +620,9 @@ end
 
 -- M5 capture (defined after leave(), below)
 local capture: (Roamer, number) -> ()
+-- M7: the giant's next loop leg and the way it faces on arrival / leave (defined with the loop, below)
+local giantLeg: (Roamer) -> ()
+local giantFace: () -> Vector3
 
 -- After a fight win on a roamer (Zones.markBeaten, from Systems/Fight.finish). Returns the fought creature id.
 function Roam.markBeaten(player: Player, id: string): string?
@@ -751,8 +772,8 @@ end
 -- too (they were per player). REL-BOSS-2: a Titan is NEVER captured (every player may beat it once, D 6.1 / M4-F10-1). If nothing
 -- holds it any more it leaves now, else at its release (Roam.release) or, mid-fight past the extension cap, at hardEnd (step).
 capture = function(r: Roamer, userId: number)
-	if not capturesOn() or r.kind == "titan" or r.gone or r.captured ~= nil then
-		return
+	if not capturesOn() or r.kind == "titan" or r.kind == "giant" or r.gone or r.captured ~= nil then
+		return -- M7: the giant is never captured either (shared like the Titan)
 	end
 	r.captured = userId
 	Roam.stats.captures += 1
@@ -886,12 +907,12 @@ end
 -- M5 (TEAM CALL M5-Z2-1): MIN_LIVE is the zone's full count, so a natural leave needs every other boss live (the floor
 -- is MIN_LIVE - 1 during a leave). A capture never asks (it was won); Rare Rush extras count as live bosses.
 local function canLeave(r: Roamer): boolean
-	if r.kind == "titan" then
+	if r.kind == "titan" or r.kind == "giant" then
 		return true
 	end
 	local n = 0
 	for _, o in pairs(roamers) do
-		if o.zone == r.zone and o.kind ~= "titan" and not o.gone then
+		if o.zone == r.zone and o.kind ~= "titan" and o.kind ~= "giant" and not o.gone then
 			n += 1
 		end
 	end
@@ -946,8 +967,8 @@ end
 -- One step of a roamer's notice. true = it is noticing (the caller makes no new leg this step).
 local function noticeStep(r: Roamer, t: number, roots: { [Player]: Vector3 }): boolean
 	local N = R().NOTICE
-	if not N or clockOverride ~= nil or r.nHolds > 0 or r.captured ~= nil then
-		return false
+	if not N or clockOverride ~= nil or r.nHolds > 0 or r.captured ~= nil or r.kind == "giant" then
+		return false -- M7: the giant notices nobody
 	end
 	local range = RoamMath.range(Roam.extent(r.id).half, R().FIGHT_RANGE_PAD)
 	local nt = r.notice
@@ -996,8 +1017,8 @@ end
 -- A walking boss whose remaining leg passes a player root closer than avoidClear re-picks its waypoint from where it is.
 local function sidestepStep(r: Roamer, t: number, avoid: { Vector3 })
 	local A = R().AVOID
-	if not A or #avoid == 0 or not RoamMath.walking(r.leg, t) or t < (r.sidestepAt or 0) then
-		return
+	if not A or #avoid == 0 or r.kind == "giant" or not RoamMath.walking(r.leg, t) or t < (r.sidestepAt or 0) then
+		return -- M7: the giant steps around nobody
 	end
 	local pos = RoamMath.at(r.leg, t)
 	-- look AHEAD_S of walking ahead (not the whole leg: a player far down a long leg is met by a later sidestep or notice)
@@ -1012,6 +1033,84 @@ local function sidestepStep(r: Roamer, t: number, avoid: { Vector3 })
 	-- stand here now (p = t - TURN_S so the new leg's turn starts at once), then a leg that keeps clear of every player
 	r.leg = { id = r.id, a = pos, b = pos, t = t, s = 0, p = t - R().TURN_S, e = r.endsAt }
 	newLeg(r, avoid)
+end
+
+-- ---------------------------------------------------------------- M7: the giant's fixed loop
+-- Config.Giant.LOOP_POINTS waypoints on an ellipse in zone 1's far half (Config.Zones.M5.TITAN_SPAWN along ALONG_MIN..ALONG_MAX), half
+-- as wide as LOOP_ACROSS of the room. Fitted to the keep-outs: the ellipse shrinks (x0.85, at most 8 times) until no waypoint is inside
+-- a keep-out and no stretch between two crosses one. Pure given the room (the same loop every Boss Hour).
+function Roam.giantLoop(): { Vector3 }
+	local G = (Config :: any).Giant or {}
+	local zone = G.ZONE or 1
+	local n = math.max(3, math.floor(G.LOOP_POINTS or 6))
+	local far = Roam.titanSpawnArea(zone)
+	local full = Roam.rect(zone)
+	local blocks = Roam.blocks(zone)
+	local acrossShare = math.clamp((G.LOOP_ACROSS or 0.55) * full.halfX / math.max(far.halfX, 1), 0.05, 0.95)
+	local best: { Vector3 } = {}
+	local shrink = 1
+	for _ = 0, 8 do
+		local pts = {}
+		for i = 1, n do
+			local a = (i - 1) / n * 2 * math.pi
+			table.insert(pts, RoamMath.point(far, acrossShare * shrink * math.cos(a), 0.8 * shrink * math.sin(a)))
+		end
+		best = pts
+		local ok = true
+		for i = 1, n do
+			local p, q = pts[i], pts[i % n + 1]
+			if RoamMath.pointBlocked(blocks, p) then
+				ok = false
+				break
+			end
+			for _, b in ipairs(blocks) do
+				if RoamMath.segmentHits(b, p, q) then
+					ok = false
+					break
+				end
+			end
+			if not ok then
+				break
+			end
+		end
+		if ok then
+			return pts
+		end
+		shrink *= 0.85
+	end
+	return best
+end
+
+-- The way the giant faces when it arrives and leaves: AWAY from zone 1's far wall (toward the gate), so the client's arrival (it drops
+-- in from behind and above) and leave (a leap up and back) both cross that wall (animator-vfx, verification/m7-giant-feel.md).
+giantFace = function(): Vector3
+	local G = (Config :: any).Giant or {}
+	local zone = G.ZONE or 1
+	local d = Roam.rect(zone).cf.Position - Roam.titanSpawnArea(zone).cf.Position
+	d = Vector3.new(d.X, 0, d.Z)
+	return if d.Magnitude > 1e-3 then d.Unit else -flatUnit(Config.Zones.LANE.axis)
+end
+Roam.giantFace = giantFace
+
+-- The next stretch of the loop: it stands at its waypoint until leg.p, turns for TURN_S, walks to the next at WALK_SPEED, pauses.
+giantLeg = function(r: Roamer)
+	local G = (Config :: any).Giant or {}
+	local loop = r.loop
+	if not loop or #loop == 0 then
+		r.leg = { id = r.id, a = r.leg.b, b = r.leg.b, t = r.leg.p, s = 0, p = r.leg.p + 5, e = r.endsAt }
+		markDirty(r.id)
+		return
+	end
+	local nextIdx = ((r.loopIdx or 1) % #loop) + 1
+	local from = r.leg.b
+	local to = loop[nextIdx]
+	local speed = if type(G.WALK_SPEED) == "number" and G.WALK_SPEED > 0 then G.WALK_SPEED else 3
+	local walkT = math.max(r.leg.p, now() - R().TICK_S) + R().TURN_S
+	local dist = Vector3.new(to.X - from.X, 0, to.Z - from.Z).Magnitude
+	r.loopIdx = nextIdx
+	r.leg = { id = r.id, a = from, b = to, t = walkT, s = speed, p = walkT + dist / speed + (G.LOOP_PAUSE_S or 2), e = r.endsAt }
+	Roam.stats.legs += 1
+	markDirty(r.id)
 end
 
 local function step()
@@ -1049,8 +1148,8 @@ local function step()
 		end
 		if r.gone then
 			if r.nextAt and t >= r.nextAt then
-				if r.kind == "titan" then
-					roamers[r.id] = nil
+				if r.kind == "titan" or r.kind == "giant" then
+					roamers[r.id] = nil -- M7: the giant, like a Titan, is gone for good after its leave
 					pendingFull = true
 				elseif r.extra and not rushAt(r.zone, r.nextAt :: number) then
 					-- M5: a Rare Rush extra after the rush: its life is done and it is not replaced (its leave already
@@ -1070,6 +1169,21 @@ local function step()
 			end
 		elseif r.endsAt and t >= (r.endsAt :: number) and canLeave(r) then
 			leave(r, math.max(r.endsAt :: number, t - R().TICK_S))
+		elseif r.kind == "giant" then
+			local G = (Config :: any).Giant or {}
+			local leaveAt = if r.endsAt then (r.endsAt :: number) - (G.LEAVE_S or 2.5) else nil
+			if leaveAt and t >= leaveAt then
+				if not (r :: any).leaving then
+					-- M7 (animator-vfx's ask): its last LEAVE_S it stands still facing away from the far wall, so the client's leave
+					-- (a leap up and back) goes out over that wall
+					(r :: any).leaving = true
+					local pos = RoamMath.at(r.leg, t)
+					r.leg = { id = r.id, a = pos, b = pos + giantFace() * R().HOLD_FACE, t = t, s = 0, p = r.endsAt :: number, e = r.endsAt }
+					markDirty(r.id)
+				end
+			elseif t >= r.leg.p then
+				giantLeg(r) -- M7: the next waypoint of its fixed loop
+			end
 		elseif noticeStep(r, t, roots) then
 			-- M5 W1-FIX: standing, facing the player it noticed (until the notice ends)
 		elseif t >= r.leg.p then
@@ -1093,7 +1207,7 @@ function Roam.hold(id: string, fightId: number, player: Player?): boolean
 		return true
 	end
 	-- REL-BOSS-2: a Titan takes several fights at once (M4-F10-1, as before REL-BOSS-1): no exclusivity
-	if r.kind ~= "titan" and (r.nHolds > 0 or r.captured ~= nil) then
+	if r.kind ~= "titan" and r.kind ~= "giant" and (r.nHolds > 0 or r.captured ~= nil) then -- M7: the giant too
 		Roam.stats.refusedHolds = (Roam.stats.refusedHolds or 0) + 1
 		return false
 	end
@@ -1117,8 +1231,8 @@ end
 -- REL-BOSS-1: who holds a roamer now: the fighter's UserId, true for a stand-in hold (checks), nil when free (or gone).
 function Roam.takenBy(id: string): any
 	local r = roamers[id]
-	if not r or r.gone or r.nHolds == 0 or r.kind == "titan" then
-		return nil -- REL-BOSS-2: a Titan is never taken
+	if not r or r.gone or r.nHolds == 0 or r.kind == "titan" or r.kind == "giant" then
+		return nil -- REL-BOSS-2: a Titan is never taken (M7: nor the giant)
 	end
 	for _, who in pairs(r.holds) do
 		if typeof(who) == "Instance" and who:IsA("Player") then
@@ -1132,8 +1246,8 @@ end
 -- REL-BOSS-1: is this roamer someone ELSE's right now (held by another fight, or captured)? The 'taken' refusal.
 function Roam.isTaken(player: Player, id: string): boolean
 	local r = roamers[id]
-	if not r or r.gone or r.kind == "titan" then
-		return false -- REL-BOSS-2: a Titan is never 'taken' (M4-F10-1: every player may fight it, several at once)
+	if not r or r.gone or r.kind == "titan" or r.kind == "giant" then
+		return false -- REL-BOSS-2: a Titan is never 'taken' (M4-F10-1: every player may fight it, several at once); M7: the giant neither
 	end
 	if r.captured ~= nil and r.captured ~= player.UserId then
 		return true
@@ -1350,6 +1464,57 @@ end
 function Roam.removeTitan()
 	for id, r in pairs(roamers) do
 		if r.kind == "titan" and not r.gone then
+			leave(r, now())
+			pendingFull = true
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- M7: the giant (Systems/Giant)
+-- Roam.spawnGiant(endsAt, loop?) -> 'z1_giant'?: the giant appears at its loop's first waypoint and stands there through its arrival
+-- (Config.Giant.ARRIVE_S), then walks the loop. endsAt = server time (this module's clock, Zones.now) of its leave. nil when one is
+-- already up, the module has not started, or endsAt is not ahead. A fresh roll id each time (a winner of the last Boss Hour's giant is
+-- never 'beaten' by this one: Roam.isBeaten keys on the roll).
+local giantRolls = 0
+function Roam.spawnGiant(endsAt: number, loop: { Vector3 }?): string?
+	local G = (Config :: any).Giant or {}
+	local zone = G.ZONE or 1
+	local id = Ids.roamer(zone, "giant")
+	local t = now()
+	if not started or not Net.isNumber(endsAt) or endsAt <= t + 1 then
+		return nil
+	end
+	if roamers[id] and not roamers[id].gone then
+		return nil
+	end
+	local r = make(zone, "giant")
+	giantRolls += 1
+	r.rollId = giantRolls * 1000
+	r.speed = G.WALK_SPEED
+	r.endsAt = endsAt
+	r.loop = loop or Roam.giantLoop()
+	arrive(r, t, G.CREATURE or Ids.GIANT, { area = Roam.titanSpawnArea(zone), away = 0 })
+	-- it lands at the waypoint nearest the far wall, facing away from it (animator-vfx: the arrival comes over that wall)
+	local face = giantFace()
+	local loopPts = r.loop :: { Vector3 }
+	local idx, best = 1, math.huge
+	for i, q in ipairs(loopPts) do
+		local d = q:Dot(face)
+		if d < best then
+			idx, best = i, d
+		end
+	end
+	local at = loopPts[idx] or r.leg.a
+	r.loopIdx = idx
+	r.leg = { id = r.id, a = at, b = at + face * R().HOLD_FACE, t = t, s = 0, p = t + (G.ARRIVE_S or 2.5), e = r.endsAt }
+	pendingFull = true
+	return id
+end
+
+-- The giant leaves now (the GiantForce stop hook, the flags going off). A running fight keeps its creature and still pays.
+function Roam.removeGiant()
+	for _, r in pairs(roamers) do
+		if r.kind == "giant" and not r.gone then
 			leave(r, now())
 			pendingFull = true
 		end
