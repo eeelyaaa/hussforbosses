@@ -66,6 +66,9 @@ function Shop.setPromptFn(fn: ((any, string, number) -> ())?)
 	promptFn = fn or promptRoblox
 end
 
+-- Shop keys that belong to a feature behind a flag (Config.Features): refused while that flag is off (Shop.buy).
+Shop.FLAGGED = { pass_auto_collect = "AUTO_COLLECT" } :: { [string]: string }
+
 function Shop.id(key: string): number
 	local ids = (Config :: any).Shop.IDS
 	local id = ids and ids[key]
@@ -364,6 +367,12 @@ function Shop.buy(player: any, payload: any): string?
 	end
 	Analytics.shop(player, "ItemViewed", if key == "pass_starter_pack" then "offer" else "pointOfNeed") -- AN-1 (the card tap; the source only counts when no shop session is open)
 	if Shop.id(key) <= 0 then
+		return refuse(player, key, "unknown")
+	end
+	-- Auto Collect (requirements/auto-collect-pass.md; TEAM CALL ACP-S-3): a key behind a feature flag is refused like a stand-in
+	-- id while its flag is off on this server (no prompt for a feature players cannot have yet, whatever a client sends).
+	local flagName = Shop.FLAGGED[key]
+	if flagName ~= nil and not (Config :: any).Features.on(flagName) then
 		return refuse(player, key, "unknown")
 	end
 	-- M6-SAVE-FIX (A2): a product while the profile is not saving: refused before the quote, the client's toast is

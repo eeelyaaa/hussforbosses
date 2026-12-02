@@ -166,6 +166,9 @@ GATE_DATA = {
 		{ est = 40, fresh = true, id = "RelCarry/s4", module = "RelCarry", arg = { phase = "s4" } },
 		{ est = 50, fresh = true, id = "RelCarry/s5", module = "RelCarry", arg = { phase = "s5" } },
 		{ est = 50, fresh = true, id = "RelCarry/s6", module = "RelCarry", arg = { phase = "s6" } },
+		-- REL-BOSS-1 (scripter-boss-lock, 2026-12-01; verification/release-boss-lock.md): one fighter, one capture, the tutorial's own target
+		{ est = 45, fresh = true, id = "BossLock/a", module = "BossLock", arg = { phase = "a" } },
+		{ est = 30, fresh = true, id = "BossLock/t", module = "BossLock", arg = { phase = "t" } },
 	},
 	-- after "arm" (HFB_ForceSkin = "stub" set in EDIT mode before play starts): skin check part 2 and part 3's load half
 	STUB = {

@@ -16,6 +16,8 @@
 --   T6  a counter (the release's Punch.Result counter) or the   T14 Advance = CLAIM: $100 + tutorialDone in ONE write,
 --       fight's end                                                 then the 2x Power boost (Boosts.addTimed)
 --   T7  the fight won (Fight.onEnd 'win'); a loss -> T4, a run -> T5
+-- REL-BOSS-1 (2026-12-01): T5's target is per player (pickTarget: a free Bag Brute nobody else is sent to, else a spare spawned for
+-- them, Roam.spawnSpare, capped by Config.Tutorial.SPARE), re-picked the moment another player fights or captures it.
 -- Out of order: what the player does is latched as a FACT while the tutorial runs (this session), and a step whose fact
 -- is already true completes the moment it is reached (fighting the Frog first, placing before the cash step...).
 -- Rejoin: the saved tutorialStep, through Config.Tutorial.RESUME (a fight step resumes at T5, the place step at T8; T8
@@ -208,8 +210,10 @@ type RT = {
 	goalGateD: number?, -- M5-G3-c: flat distance to gate 1 then
 	lossSub: string?, -- W5-FIX-A (F2): the sub a tutorial loss sets ('counterLost' when the Power was enough, else 'winLost')
 	upgradesOpenedAt: number?, -- W5-FIX-A (SF3): os.clock() of the last server-received Profile.ScreenOpened 'upgrades'
+	target: string?, -- REL-BOSS-1: this player's own T5 boss (kept while it stays free for them; Config.Tutorial.TARGET_ROAMERS)
 }
 local rt: { [Player]: RT } = {}
+Tutorial._rt = rt -- REL-BOSS-1: checks (BossLock/t reads a player's target and adds a stand-in tutorial player for one pick)
 local writing: { [Player]: boolean } = {}
 local resetting: { [Player]: boolean } = {}
 
@@ -267,14 +271,134 @@ local function fireListeners(player: Player, step: number, done: boolean)
 end
 
 -- ------------------------------------------------ targets and the State payload
-local function bagTarget(player: Player): string?
-	for _, id in ipairs(T.TARGET_ROAMERS) do
-		if Roam.get(id) and not Roam.isBeaten(player, id) then
-			return id
+-- REL-BOSS-1: each tutorial player's own T5 target (Config.Tutorial, TARGET_ROAMERS comment). Every boss is shared (one fighter, one
+-- capture), so the target is free FOR THIS PLAYER: live, not captured, no other player's fight on it, not beaten by them.
+local function freeFor(player: Player, id: string): boolean
+	local info = Roam.get(id)
+	return info ~= nil and not info.captured and not info.retire and not Roam.isTaken(player, id) and not Roam.isBeaten(player, id)
+end
+
+local function targetOfOther(player: Player, id: string): boolean
+	for pl, rr in pairs(rt) do
+		if pl ~= player and rr.target == id and rr.step == STEP.goToBoss then
+			return true
 		end
 	end
-	return nil
+	return false
 end
+
+-- the live Bag Brutes (z1_anchor2 and the spares), in zone 1
+local function bagBosses(): { string }
+	local out = {}
+	for _, id in ipairs(Roam.list()) do
+		local info = Roam.get(id)
+		if info and info.zone == 1 and info.creatureId == T.TARGET_CREATURE and info.variant == nil then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+local function nearest(player: Player, ids: { string }, ok: (string) -> boolean): string?
+	local root = Bag.root(player)
+	local t = Zones.now()
+	local best, bd = nil, math.huge
+	for _, id in ipairs(ids) do
+		if ok(id) then
+			local p = Roam.positionAt(id, t)
+			local d = if root and p then Vector3.new(root.Position.X - p.X, 0, root.Position.Z - p.Z).Magnitude else 0
+			if d < bd then
+				best, bd = id, d
+			end
+		end
+	end
+	return best
+end
+
+Tutorial.stats.retargets = 0
+Tutorial.stats.sparesSpawned = 0
+local spareWanted: { [string]: number } = {} -- spare id -> os.clock() a tutorial player last targeted or fought it
+
+local function pickTarget(player: Player, r: RT): string?
+	if r.target and freeFor(player, r.target) then
+		return r.target
+	end
+	local bags = bagBosses()
+	-- 1. a free Bag Brute nobody else in the tutorial is sent to
+	local id = nearest(player, bags, function(x)
+		return freeFor(player, x) and not targetOfOther(player, x)
+	end)
+	-- 2. a spare spawned for them in the bag boss's area (capped)
+	if not id then
+		id = Roam.spawnSpare(1, T.TARGET_CREATURE)
+		if id then
+			Tutorial.stats.sparesSpawned += 1
+			spareWanted[id] = os.clock()
+		end
+	end
+	-- 3. a free Bag Brute shared with another tutorial player, then the rest of TARGET_ROAMERS, then any free zone 1 boss
+	if not id then
+		id = nearest(player, bags, function(x)
+			return freeFor(player, x)
+		end)
+	end
+	if not id then
+		for _, x in ipairs(T.TARGET_ROAMERS) do
+			if freeFor(player, x) then
+				id = x
+				break
+			end
+		end
+	end
+	if not id then
+		id = nearest(player, Roam.list(), function(x)
+			local info = Roam.get(x)
+			return info ~= nil and info.zone == 1 and info.variant == nil and freeFor(player, x)
+		end)
+	end
+	if r.target and id ~= r.target then
+		Tutorial.stats.retargets += 1
+		logStep(player, "retarget", r.step, ("%s -> %s"):format(r.target, tostring(id)))
+	end
+	return id
+end
+Tutorial._pickTarget = function(player: Player): string? -- checks
+	local r = rt[player]
+	if not r then
+		return nil
+	end
+	r.target = pickTarget(player, r)
+	return r.target
+end
+
+-- Spares nobody targets or fights for SPARE.IDLE_S leave (Roam.retireSpare); a held one waits for its fight to end.
+local function sweepSpares()
+	local S = T.SPARE
+	local clk = os.clock()
+	for _, id in ipairs(Roam.spares()) do
+		local wanted = false
+		for _, rr in pairs(rt) do
+			if rr.target == id or rr.fightRoamer == id then
+				wanted = true
+			end
+		end
+		local info = Roam.get(id)
+		if wanted or (info and info.held) then
+			spareWanted[id] = clk
+		elseif clk - (spareWanted[id] or clk) >= S.IDLE_S then
+			spareWanted[id] = nil
+			Roam.retireSpare(id)
+		elseif spareWanted[id] == nil then
+			spareWanted[id] = clk
+		end
+	end
+	for id in pairs(spareWanted) do
+		if not Roam.get(id) then
+			spareWanted[id] = nil
+		end
+	end
+end
+Tutorial._sweepSpares = sweepSpares
 
 local function bossByUid(p: any, uid: string?): any
 	if type(p.bosses) ~= "table" then
@@ -310,7 +434,7 @@ function Tutorial.state(player: Player): any
 	end
 	local target: any = nil
 	if step == STEP.goToBoss then
-		local id = bagTarget(player)
+		local id = r.target -- REL-BOSS-1: this player's own target (picked in evaluate, every POLL_S)
 		target = if id then { roamerId = id } else nil
 	elseif step == STEP.counter or step == STEP.win then
 		target = if r.fightRoamer then { roamerId = r.fightRoamer } else nil
@@ -652,6 +776,10 @@ local function evaluate(player: Player)
 		end
 	end
 	liveSubs(player, r)
+	-- REL-BOSS-1: T5's own target, re-checked every evaluate: another player's fight or capture moves it at once
+	if r.step == STEP.goToBoss and Fight.get(player) == nil then
+		r.target = pickTarget(player, r)
+	end
 	send(player)
 end
 Tutorial.evaluate = evaluate
@@ -973,6 +1101,10 @@ function Tutorial.start()
 			if not ok then
 				warn("[HFB] Tutorial: evaluate errored: " .. tostring(err))
 			end
+		end
+		local okS, errS = pcall(sweepSpares) -- REL-BOSS-1
+		if not okS then
+			warn("[HFB] Tutorial: sweepSpares errored: " .. tostring(errS))
 		end
 	end)
 	if RunService:IsStudio() then

@@ -546,6 +546,33 @@ local function onCollected(p)
 	refreshPads()
 end
 
+-- ACP-UI-4: Base.AutoCollected { amount, spots } (Auto Collect, once per server tick): the listed spots' pads draw empty as onCollected does, and
+-- Controllers/AutoCollectFeedback shows ONE rate-limited "+$N" at the counter (no coin flight, no sound every tick).
+local function onAutoCollected(p)
+	if typeof(p) ~= "table" or typeof(p.amount) ~= "number" then
+		return
+	end
+	local mine = Players.LocalPlayer.UserId
+	if typeof(p.spots) == "table" then
+		for plotId, plot in pairs(plots) do
+			if plot.owner == mine then
+				for _, idx in ipairs(p.spots) do
+					local data = typeof(idx) == "number" and plot.spots[idx] or nil
+					if data then
+						data.stamp = Clock.now()
+						data.padCash = 0
+					end
+				end
+			end
+		end
+		refreshPads()
+	end
+	local ok, Feedback = pcall(require, script.Parent.AutoCollectFeedback)
+	if ok and type(Feedback) == "table" then
+		Feedback.onMessage(p)
+	end
+end
+
 -- ------------------------------------------------------------------ Place prompt
 -- The nearest glowing spot of the player's plot the server would accept, or nil.
 local function placeTarget(): number?
@@ -1036,6 +1063,12 @@ function Base.init(deps)
 	CollectionService:GetInstanceAddedSignal("HFB_Spot"):Connect(trackSpot)
 	Net.get("Base", "State").OnClientEvent:Connect(onState)
 	Net.get("Base", "Collected").OnClientEvent:Connect(onCollected)
+	task.spawn(function() -- the remote is the server's (Shared/Net): absent until it exists, never an error here
+		local ok, r = pcall(Net.get, "Base", "AutoCollected")
+		if ok and r then
+			r.OnClientEvent:Connect(onAutoCollected)
+		end
+	end)
 	Net.get("Base", "Crate").OnClientEvent:Connect(function(p)
 		if typeof(p) == "table" and typeof(p.items) == "table" then
 			crateItems = p.items

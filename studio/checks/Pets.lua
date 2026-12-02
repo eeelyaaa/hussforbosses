@@ -95,7 +95,8 @@ local function one(petId) own({ [petId] = true }) end
 
 local origGap = Config.Shop.PASS_RETRY_GAP_S
 local ok, err = pcall(function()
-	C("Passes.KEYS = Ids.PASSES (the 7 M2 passes + the 4 pet passes, W3); each pet's pass is one of them", #Passes.KEYS == #Ids.PASSES and #Ids.PASSES == 7 + #Ids.PET_PASSES_NEW
+	-- auto-collect-pass (2026-12-01; changed row): + pass_auto_collect
+	C("Passes.KEYS = Ids.PASSES (the 7 M2 passes + the 4 pet passes, W3, + Auto Collect); each pet's pass is one of them", #Passes.KEYS == #Ids.PASSES and #Ids.PASSES == 7 + #Ids.PET_PASSES_NEW + 1
 		and (function() for _, id in ipairs(Ids.PETS) do if not Passes.isKey(Config.Pets.PASS[id]) then return false end end return true end)(), #Passes.KEYS)
 	L.hook(ctx, "Wipe", true)
 	task.wait(0.5)

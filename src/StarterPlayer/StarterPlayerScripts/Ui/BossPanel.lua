@@ -240,7 +240,7 @@ local function build(body: Frame)
 		modal.close()
 	end)
 	-- M6 N12 (the manager: "is there no way to sell a boss?"): SELL $X beside PICK UP, on every input (it is a Kit button: click, tap,
-	-- gamepad select). It opens the shared confirm (Confirm.sellPlaced); a bought boss or a Titan gets the stronger, two-press confirm.
+	-- gamepad select). It opens the shared confirm (Confirm.sellPlaced); a bought boss or a Titan gets the same hold-to-sell card as every boss (REL-SELL-1).
 	-- The value shown is the confirm's estimate (20 x the income now); the server computes the real one. Hidden while the tutorial
 	-- runs (its T10 / T11 need this boss; the server refuses it then too).
 	local tutorialOn = false
@@ -256,47 +256,18 @@ local function build(body: Frame)
 		local sx = 170 + 12
 		local sell = Kit.Button(right, { name = "Sell", text = sellText, fill = C.white, ink = true, textSize = TY.button, size = UDim2.new(1, -sx, 0, th), position = UDim2.fromOffset(sx, 134 + th + rowGap + capH) })
 		sell.root.ZIndex = 3
-		-- the game designer's confirm rule (requirements/m6-design.md section 4): an ordinary boss = two taps (SELL turns into
-		-- "SELL FOR $X?" for Config.Base.SELL_CONFIRM_S); a precious one (info.precious: bought, Titan, the special, level 5+, the
-		-- top earner, the last boss) = the confirm card with hold-to-sell, which alone sends sure = true
-		local armedAt = nil
-		local askText = Hud.fill(N.ui.boss.sellAsk or sellText, { amount = Counters.short(amount) })
+		-- REL-SELL-1 / REL-SELL-2 (the manager, 2026-12-01): every boss sells the one way: SELL opens the shared card (Confirm.sellPlaced)
+		-- and the sale is a HOLD on its button (Config.Base.SELL_HOLD_S). The card has no timer (it stays until CANCEL, the X, B or a
+		-- completed hold), so the player can read the price and try again after an early release. Before: an ordinary boss was two
+		-- taps in a 3 s window (SELL_CONFIRM_S), a precious one the hold card.
 		sell.onActivated(function()
 			if not okC then
 				return
 			end
-			local spot = info.spot
-			if info.precious then
-				local d = { creatureId = info.creatureId, level = info.level, amount = amount, bought = info.bought or false, titan = info.variant == "titan", precious = true, income = info.income, spotIndex = spot }
-				modal.close()
-				task.defer(function()
-					Confirm.sellPlaced(d)
-				end)
-				return
-			end
-			local now = os.clock()
-			if armedAt and now - armedAt <= (Config.Base.SELL_CONFIRM_S or 3) then
-				armedAt = nil
-				send("Base", "Sell", { spotIndex = spot })
-				modal.close()
-				return
-			end
-			armedAt = now
-			sell.setText(askText)
-			pcall(function()
-				sell.restyle(C.alarmOrange, C.white)
-			end)
-			sell.root:SetAttribute("Armed", true)
-			local mine = now
-			task.delay(Config.Base.SELL_CONFIRM_S or 3, function()
-				if armedAt == mine and sell.root.Parent then
-					armedAt = nil
-					sell.setText(sellText)
-					pcall(function()
-						sell.restyle(C.white, C.ink)
-					end)
-					sell.root:SetAttribute("Armed", false)
-				end
+			local d = { creatureId = info.creatureId, level = info.level, amount = amount, bought = info.bought or false, titan = info.variant == "titan", precious = true, income = info.income, spotIndex = info.spot }
+			modal.close()
+			task.defer(function()
+				Confirm.sellPlaced(d)
 			end)
 		end)
 		BossPanel._sellButton = sell

@@ -90,6 +90,32 @@ Funnel.TUT_UI = {
 	GHOST_HOLD_S = 0.5, -- the band flashes this long when it arrives
 	DONE_FLASH_S = 0.15,
 	NUDGE_SHAKE_PX = 4,
+	-- TUT-PHONE-1 / TUT-ARROW-1 (the manager, 2026-12-01, after playing the published game on a phone). A phone = a touch layout (not the mouse
+	-- scale) whose Kit scale is at most PHONE_MAX_SCALE (874x402 is 1.0; the biggest phones are about 1.07, tablets 1.3 and up). On a phone the
+	-- banner is one short line and a thin bar, a world step has no dim and no box (the arrows point), and the arrows are a little smaller.
+	PHONE_MAX_SCALE = 1.2,
+	PHONE = {
+		PLATE_W = 320, -- the plate is as wide as its line needs, at most this
+		PLATE_MIN_W = 150,
+		PLATE_H = 34,
+		PLATE_H2 = 52,
+		LINE_PX = 16, -- design px; the kit's 14 px text floor lifts it on the 640x300 phone
+		LINE_PAD = 8,
+		GLOVE_PX = 30,
+		PROGRESS_H = 4,
+		PROGRESS_GAP = 3,
+		CHIP_W = 170,
+		CHIP_ICON = 28,
+		VIGNETTE_SHARE = 0.04,
+		ARROW_PX = 60,
+		TEXT_PAD = 8, -- plate padding above and below the line
+	},
+	-- TUT-ARROW-1: a world target on screen within this many studs of the player: the arrow steps aside (outside the target's box) and shows no
+	-- distance; farther, the arrow's tip sits on the target's screen position and a distance in studs hangs under it.
+	ARROW_CLOSE_STUDS = 14,
+	DIST_GAP = 2,
+	POINTER_STEP = 8, -- the edge pointer slides along the screen edge in steps of this to get clear of the banner, tiles and touch controls
+	POINTER_BOUNCE = 8,
 }
 
 return Funnel

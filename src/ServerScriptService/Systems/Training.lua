@@ -181,7 +181,8 @@ function Training.buy(player: Player, payload: any): string?
 	if Config.Training.REFUSE_IN_FIGHT and Fight.get(player) ~= nil then
 		return answer(player, track, "fight", level)
 	end
-	if Config.Training.REFUSE_WHILE_CARRYING and (Carry.get(player) ~= nil or p.carry ~= nil) then
+	local okCarrying = type(Config.Training.WHILE_CARRYING_OK) == "table" and Config.Training.WHILE_CARRYING_OK[track] == true -- REL-UPG-1
+	if Config.Training.REFUSE_WHILE_CARRYING and not okCarrying and (Carry.get(player) ~= nil or p.carry ~= nil) then
 		return answer(player, track, "carrying", level)
 	end
 	if not (p.cash >= cost) then

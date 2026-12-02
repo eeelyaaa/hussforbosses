@@ -242,10 +242,10 @@ else
 			end
 			confirmCase(tag .. " sell", function()
 				Confirm.sell({ creatureId = "z1_t1", level = 3, amount = 30, bought = false })
-			end, { title = "SELL THIS BOSS?", text = "Chomp Frog, level 3, is sold for $30.\n\nYou can't get it back.", button = "SELL $30", color = C.cashGreen, bought = false })
+			end, { title = "SELL THIS BOSS?", text = "Chomp Frog, level 3, is sold for $30.\n\nYou can't get it back.", button = "HOLD TO SELL $30", color = C.cashGreen, bought = false })
 			confirmCase(tag .. " sell bought", function()
 				Confirm.sell({ creatureId = "z1_t4", level = 1, amount = 240, bought = "pack" })
-			end, { title = "SELL THIS BOSS?", text = "Headbutt Ram, level 1, is sold for $240.\n\nYou can't get it back.\n\nThis boss was bought with Robux.\nSelling it is for good.", button = "SELL $240", color = C.cashGreen, bought = true })
+			end, { title = "SELL THIS BOSS?", text = "Headbutt Ram, level 1, is sold for $240.\n\nYou can't get it back.\n\nThis boss was bought with Robux.\nSelling it is for good.", button = "HOLD TO SELL $240", color = C.cashGreen, bought = true })
 			confirmCase(tag .. " swap bought", function()
 				Confirm.swap({ creatureId = "z1_t1", level = 3, amount = 30, bought = "spin", spotIndex = 1 })
 			end, { title = "SWAP BOSSES?", text = "Chomp Frog, level 3, is sold for $30 and the boss you carry takes its spot.\n\nThis boss was bought with Robux.\nSelling it is for good.", button = "SWAP", color = C.alarmOrange, bought = true })

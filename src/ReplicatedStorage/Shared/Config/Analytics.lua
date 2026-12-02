@@ -38,6 +38,7 @@ Analytics.SHOP_SOURCES = { "tile", "offer", "pointOfNeed" }
 Analytics.CURRENCIES = { "Cash", "SpinTickets" }
 Analytics.ECONOMY = {
 	pad_collect = { flow = "Source", type = "Gameplay", currency = "Cash" }, -- summed per player, one event a minute at most
+	auto_collect = { flow = "Source", type = "Gameplay", currency = "Cash" }, -- the Auto Collect pass (requirements/auto-collect-pass.md): summed, one a minute at most
 	sell_boss = { flow = "Source", type = "Gameplay", currency = "Cash" },
 	group_reward = { flow = "Source", type = "Gameplay", currency = "Cash" },
 	invite_inviter = { flow = "Source", type = "Gameplay", currency = "Cash" },

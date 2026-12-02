@@ -1,14 +1,14 @@
 --!nonstrict
 -- Ui/Confirm: the one shared confirm dialog for Sell and Swap (M2-17; brief screen 11; ui-kit/phone-confirm-sell.png, phone-confirm-swap-bought.png),
 -- function version built on Hud.modal (same frame as the rebirth confirm). Every plate, chip and tag carries the quiet stud tile (manager 2026-11-26).
---   Confirm.sell(info)    "SELL THIS BOSS?"  CANCEL / SELL $n (green). The carried boss is sold; sends Base.Sell {}.
+--   Confirm.sell(info)    "SELL THIS BOSS?"  CANCEL / HOLD TO SELL $n (green). The carried boss is sold when the hold completes; sends Base.Sell {}.
 --   Confirm.swap(info)    "SWAP BOSSES?"     CANCEL / SWAP (orange). The placed boss is sold, the carried one takes its spot; sends Base.Swap { spotIndex }.
 --   info = { creatureId, level, amount, bought = true|'spin'|'pack'|false, spotIndex? (swap) }
 --          amount is the sale value the caller read (the server computes the real one and Base.Result.amount reports it; Confirm.estimate is for the caller's number).
 --   A bought boss gets the gold BOUGHT tag and the line that selling it is for good (brief system 7, "Bought bosses").
---   Confirm.sellPlaced(info)  M6 N12: a PRECIOUS placed boss from its panel (bought, Titan, the special, level 5+, the top earner, the
---                         last boss; an ordinary one sells by two taps on the panel): "Earns $Y/s. Sell for $X?" and a HOLD TO SELL
---                         button (Config.Base.SELL_HOLD_S); only the completed hold sends Base.Sell { spotIndex, sure = true }.
+--   Confirm.sellPlaced(info)  M6 N12 / REL-SELL-1: ANY placed boss from its panel: "Earns $Y/s. Sell for $X?" and a HOLD TO SELL
+--                         button (Config.Base.SELL_HOLD_S, the same fill and time as the carried sale); only the completed hold sends
+--                         Base.Sell { spotIndex, sure = true }. No timer: the card stays until CANCEL / X / B / a completed hold (REL-SELL-2).
 --   Confirm.close()  Confirm.isOpen()  Confirm.estimate(income) -> income x Config.Base.SELL_MULT (display only)
 -- Closes itself when the player stops carrying (Carry.State) and on the dim, the X, CANCEL or the B button. One press sends once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -72,7 +72,7 @@ local function open(kind: string, info)
 	local cn = N.ui.confirm
 	local bought = info.bought == true or info.bought == "spin" or info.bought == "pack"
 	local titan = info.titan == true
-	local stronger = placedSale -- M6 N12: Confirm.sellPlaced is only opened for a precious boss (an ordinary one sells by two taps on the panel)
+	local stronger = not isSwap -- REL-SELL-1 (the manager, 2026-12-01): every sale, carried or placed, any boss, is the same HOLD to sell (a swap stays a tap)
 	local amount = Counters.short(info.amount or 0)
 	local vals = { boss = N.creatures[info.creatureId] or tostring(info.creatureId), n = info.level or 1, amount = amount, income = if (info.income or 0) < 1000 then string.format("%.2f", info.income or 0) else Counters.short(info.income) } -- as the boss panel writes it ($1.50/s)
 	local text = fill(if isSwap then cn.swapText elseif placedSale and cn.preciousText then cn.preciousText else cn.sellText, vals)
@@ -128,7 +128,7 @@ local function open(kind: string, info)
 			Confirm.close()
 		end
 		if stronger then
-			-- M6 N12 (requirements/m6-design.md section 4): a precious boss sells only by HOLDING the button for Config.Base.SELL_HOLD_S
+			-- REL-SELL-1 (M6 N12 before it): a boss sells only by HOLDING the button for Config.Base.SELL_HOLD_S
 			-- (a fill runs across it; letting go early empties it). Mouse, touch, gamepad A and Enter all hold.
 			local holdS = Config.Base.SELL_HOLD_S or 0.8
 			local fillF = Instance.new("Frame")

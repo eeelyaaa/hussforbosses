@@ -65,11 +65,10 @@ return {
 			pickUp = "pickUp",
 			maxLevel = "maxLevel",
 			sell = "sell",
-			sellAsk = "sellAsk",
 			capLine = "capLine",
 			capLevel = "capLevel",
 		},
-		fun = byKey({ "lv", "newBoss", "multFmt", "rebirthRibbon", "youGot", "rebirthSub", "gotIt", "thanks", "rebirthPower", "rebirthSpot", "rebirthCash", "rebirthNeed", "bannerStart", "bannerCash", "perHuss", "bagBar" }), -- M5 UF-2 (applied at G3)
+		fun = byKey({ "lv", "newBoss", "multFmt", "rebirthRibbon", "youGot", "rebirthSub", "gotIt", "thanks", "rebirthPower", "rebirthSpot", "rebirthCash", "rebirthNeed", "bannerStart", "bannerCash", "autoSticker", "perHuss", "bagBar" }), -- M5 UF-2 (applied at G3)
 		upgrades = {
 			title = "title",
 			hint = "hint",
@@ -144,7 +143,7 @@ return {
 		},
 		-- M2-17 (gui-designer, 2026-11-25): the wave B screens. {x} marks a number or name the view fills in.
 		bought = "bought",
-		prices = { pass_auto_punch = 249, pass_perfect_auto_punch = 399, pass_2x_power = 349, pass_2x_cash = 349, pass_fast_carry = 149, pass_extra_spots = 249, pass_starter_pack = 99, product_cash_small = 29, product_cash_medium = 79, product_cash_large = 199, product_cash_huge = 399, product_spin_1 = 49, product_spin_3 = 129, product_spin_10 = 399 }, -- display fallback; Config.Shop.PRICES wins when M2-18 fills it
+		prices = { pass_auto_punch = 249, pass_perfect_auto_punch = 399, pass_auto_collect = 99, pass_2x_power = 349, pass_2x_cash = 349, pass_fast_carry = 149, pass_extra_spots = 249, pass_starter_pack = 99, product_cash_small = 29, product_cash_medium = 79, product_cash_large = 199, product_cash_huge = 399, product_spin_1 = 49, product_spin_3 = 129, product_spin_10 = 399 }, -- display fallback; Config.Shop.PRICES wins when M2-18 fills it
 		confirm = {
 			sellTitle = "sellTitle",
 			swapTitle = "swapTitle",
@@ -195,6 +194,7 @@ return {
 			desc = {
 				pass_auto_punch = "pass_auto_punch",
 				pass_perfect_auto_punch = "pass_perfect_auto_punch",
+				pass_auto_collect = "pass_auto_collect",
 				pass_2x_power = "pass_2x_power",
 				pass_2x_cash = "pass_2x_cash",
 				pass_fast_carry = "pass_fast_carry",
@@ -233,7 +233,7 @@ return {
 		boosts = { power2x = "power2x", income2x = "income2x", left = "left" },
 		rewards = { boostChip = "boostChip", title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", afterTutorial = "afterTutorial", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
 		playtime = { tabDaily = "tabDaily", tabPlaytime = "tabPlaytime", played = "played", nextIn = "nextIn", at = "at", claim = "claim", claimed = "claimed", chipReady = "chipReady", allDone = "allDone", held = "held", paused = "paused", readyIn = "readyIn", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", plusBoostCash = "plusBoostCash", carryOver = "carryOver", carryOverBoost = "carryOverBoost", bigGift = "bigGift", reasonNotYet = "reasonNotYet", reasonClaimed = "reasonClaimed", reasonState = "reasonState", reasonSave = "reasonSave", reasonError = "reasonError", timeMS = "timeMS", timeHM = "timeHM", timeM = "timeM" },
-		tutorial = { walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", firstHussPad = "firstHussPad", counterPad = "counterPad", counterRetryPad = "counterRetryPad", counterLostPad = "counterLostPad", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
+		tutorial = { distance = "distance", walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", firstHussPad = "firstHussPad", counterPad = "counterPad", counterRetryPad = "counterRetryPad", counterLostPad = "counterLostPad", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
 		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan" },
 		toasts = { fightLost = "fightLost", nextGoal = "nextGoal", clockHurry = "clockHurry", timeUp = "timeUp" },
 		fightClock = { timeUp = "timeUp", secs = "secs" },
@@ -260,6 +260,7 @@ return {
 			power = "power",
 			max = "max",
 			cooldown = "cooldown",
+			taken = "taken",
 			save = "save",
 			none = "none",
 			fight = "fight",

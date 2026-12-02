@@ -123,7 +123,7 @@ try("D", function()
 		M.REGION.ROOM_START == 30 and M.REGION.ROOM_END == 200 and M.REGION.ROOM_WIDTH == 92 and M.REGION.ROAM_ALONG_MIN == 34 and M.REGION.ROAM_ALONG_MAX == 196
 		and M.REGION.ROAM_HALF_WIDTH == 42 and M.FALLBACK_AREA.GATE_FIRST == 236 and M.FALLBACK_AREA.GATE_STEP == 200 and M.LANE_END_Z == 1436)
 	C("D5 Zones.M5 roam = D 2.3 (rolling 2, life 60, stagger 30, respawn 6, anchor back 10, spawn away 20, live 3 / zone 1 4, spacing 20, rush 4)",
-		M.ROAM.ROLLING == 2 and M.ROAM.LIFE_S == 60 and M.ROAM.STAGGER_S == 30 and M.RESPAWN_S == 6 and M.ROAM.ANCHOR_BACK_S == 10 and M.ROAM.SPAWN_AWAY == 20
+		M.ROAM.ROLLING == 2 and M.ROAM.LIFE_S == 60 and M.ROAM.STAGGER_S == 30 and M.RESPAWN_S == 3 --[[ REL-BOSS-3: was 6 ]] and M.ROAM.ANCHOR_BACK_S == 10 and M.ROAM.SPAWN_AWAY == 20
 		and M.ROAM.MIN_LIVE == 3 and M.ROAM.MIN_LIVE_BY_ZONE[1] == 4 and M.ROAM.TARGET_SPACING == 20 and M.RUSH_ROLLING == 4 and M.TITAN_SPAWN.ALONG_MIN == 110)
 	C("D6 zone 1 anchors: z1_t1 and the bag boss z1_t0 at along 50, across -14, leash 30, speed 3",
 		M.ANCHORS[1][1].creatureId == "z1_t1" and M.ANCHORS[1][2].creatureId == "z1_t0" and M.ANCHORS[1][2].ALONG == 50 and M.ANCHORS[1][2].ACROSS == -14 and M.ANCHORS[1][2].LEASH == 30 and M.ANCHORS[1][2].SPEED == 3)

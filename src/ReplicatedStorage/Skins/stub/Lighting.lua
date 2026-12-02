@@ -5,6 +5,7 @@ local g = Color3.fromRGB(160, 160, 160)
 local zone = { atmosphereColor = g, atmosphereDensity = 0.3, tint = Color3.fromRGB(255, 255, 255), outdoorAmbient = g }
 return {
 	enabled = false,
+	setName = "stub", -- brickbrawl names its active lighting set here (REL-LIGHT-1)
 	tweenS = 1.0,
 	base = {
 		lightingStyle = "Soft",

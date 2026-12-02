@@ -776,7 +776,7 @@ end
 -- ================================================================ end of attacks
 
 -- Fight.Start's checks, in order; returns nil when the fight may start, else the refusal reason.
--- Reasons (TEAM CALL M1-06c): bad, pad, dead, running, knocked, carrying, closed, ring.
+-- Reasons (TEAM CALL M1-06c): bad, pad, dead, running, knocked, carrying, closed, ring; REL-BOSS-1: taken.
 function Fight.canStart(player: Player, padId: any): string?
 	if not Net.isShortString(padId, 40) then
 		return "bad"
@@ -840,6 +840,11 @@ function Fight.canStartRoamer(player: Player, id: string): string?
 	local t = Zones.now()
 	if info.kind == "titan" and info.endsAt and t >= info.endsAt then
 		return "closed" -- M4-F10-1: a Titan past its 5 minutes (still held by a running fight) takes no new fights
+	end
+	-- REL-BOSS-1 (the manager, 2026-12-01: "when one player is fighting a boss, another player in server should NOT be able to
+	-- fight that same boss"): another player's fight holds it, or another player captured it -> 'taken'
+	if Roam.isTaken(player, id) then
+		return "taken"
 	end
 	local ok = Roam.inRange(id, r.Position, t)
 	local at = Roam.positionAt(id, t) :: Vector3
@@ -952,6 +957,12 @@ local function beginRoamer(player: Player, id: string): FightT?
 	local p = Session.get(player) :: Session.Profile
 	local ratio, band = Fight.rate(info.power, p.power)
 	nextId += 1
+	-- REL-BOSS-1: the claim, in the same run as the checks above (nothing yields in between): the first Fight.Start on a boss holds
+	-- it; a second one in the same frame finds it held and is refused 'taken'. Nothing of the fight exists before this succeeds.
+	if not Roam.hold(id, nextId, player) then
+		refuse(player, id, "taken")
+		return nil
+	end
 	local health = Config.Fight.HEALTH_PER_POWER * info.power
 	local f: FightT = {
 		fightId = nextId,

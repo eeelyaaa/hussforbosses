@@ -47,17 +47,29 @@ Shop.own = own
 
 
 -- 2x Power, 2x Cash and Fast Carry are pets now (m3-feedback-design 4.4, 5.2): their cards live on the Pets screen, behind the Pets card here
-local CARDS_PASSES = { "pass_auto_punch", "pass_perfect_auto_punch", "pass_extra_spots", "pass_starter_pack", "pets_card" }
+local CARDS_PASSES = { "pass_auto_punch", "pass_perfect_auto_punch", "pass_auto_collect", "pass_extra_spots", "pass_starter_pack", "pets_card" }
+-- ACP-UI-1: Auto Collect is drawn only while the server's copy of its feature flag is on (Features.client, drawing only; the server decides what is allowed)
+local FLAGGED = { pass_auto_collect = "AUTO_COLLECT" }
+local function flagOn(flagName: string): boolean
+	local ok, on = pcall(function()
+		return Config.Features.client(flagName)
+	end)
+	return ok and on == true
+end
+function Shop.cardShown(key: string): boolean -- the check reads it
+	local f = FLAGGED[key]
+	return f == nil or flagOn(f)
+end
 local CARDS_PACKS = { "product_cash_small", "product_cash_medium", "product_cash_large", "product_cash_huge" }
 local CARDS_SPIN = { "spin_card" }
 
 -- structure only: which token colours a card, which icon key it uses (names and pictures are the skin's)
 local FILL = {
 	product_cash_small = "cashGreen", product_cash_medium = "cashGreen", product_cash_large = "cashGreen", product_cash_huge = "cashGreen",
-	spin_card = "shopGold", pets_card = "plateBlue",
+	spin_card = "shopGold", pets_card = "plateBlue", pass_auto_collect = "cashGreen",
 }
 local ICON = {
-	pass_auto_punch = "autoPunch", pass_perfect_auto_punch = "perfectAutoPunch",
+	pass_auto_punch = "autoPunch", pass_perfect_auto_punch = "perfectAutoPunch", pass_auto_collect = "autoCollect",
 	pass_2x_power = "power2x", pass_2x_cash = "cash2x", pass_fast_carry = "fastCarry", product_spin_1 = "spin1", product_spin_3 = "spin3", product_spin_10 = "spin10", -- only the purchase card reads these (their cards live on Pets and Spin)
 	pass_extra_spots = "extraSpots", pass_starter_pack = "starterPack", product_cash_small = "cashPackSmall",
 	product_cash_medium = "cashPackMedium", product_cash_large = "cashPackLarge", product_cash_huge = "cashPackHuge", spin_card = "luckySpin", pets_card = "pets",
@@ -144,6 +156,16 @@ local function card(parent: Instance, key: string, x: number, y: number, w: numb
 	local icon = Kit.Icon(f, ICON[key], { name = "Icon", size = SC.ICON, position = UDim2.fromOffset(8, -SC.ICON_OVER), standIn = C.white })
 	icon.ZIndex = 6
 	Kit.tilt(icon, -4)
+	if key == "pass_auto_collect" and Skin.Icons.autoCollectSticker == true then
+		-- ACP-UI-2: the stand-in for the icon that is not made yet: the cash icon with an "AUTO" sticker (one flag in Skins/<skin>/Icons.lua removes it)
+		local st = ScreenFun.sticker(f, { name = "AutoSticker", text = ScreenFun.word("autoSticker"), fill = C.plateBlue, height = SC.STICKER_H, size = 18, deg = SC.STICKER_DEG, position = UDim2.fromOffset(8 + SC.ICON - 6, SC.ICON - SC.ICON_OVER + 2), anchor = Vector2.new(1, 1) })
+		st.ZIndex = 7
+		for _, d in ipairs(st:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 8
+			end
+		end
+	end
 	local title = if key == "spin_card" then N.ui.spin.title elseif key == "pets_card" then N.ui.shop.petsTitle else N.products[key]
 	local t = Kit.Text(f, { name = "Title", text = string.upper(title), size = TY.name, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(SC.ICON + 16, 6), sizeU = UDim2.new(1, -(SC.ICON + 24), 0, 44) })
 	t.TextWrapped = true
@@ -277,8 +299,8 @@ local function layout(scroll: ScrollingFrame, W: number)
 	local cw = math.floor((W - gap * (cols - 1)) / cols) -- REL-PT-4: whole px, so a centred row is centred to the pixel
 	-- M5 P4: the description well is as tall as the longest description measured at this width (66 at least): no text is cut
 	DESC_H = 66
-	for _, text in pairs(N.ui.shop.desc) do
-		if type(text) == "string" then
+	for dk, text in pairs(N.ui.shop.desc) do
+		if type(text) == "string" and Shop.cardShown(dk) then -- ACP-UI-1: an off feature's text does not change the layout
 			DESC_H = math.max(DESC_H, Kit.measure(text, TY.small, cw - 16 - 12, true).Y + 8)
 		end
 	end
@@ -359,7 +381,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 	-- passes: Perfect Auto Punch only for an owner of Auto Punch (or of Perfect itself)
 	local passes = {}
 	for _, k in ipairs(CARDS_PASSES) do
-		if k ~= "pass_perfect_auto_punch" or Shop.owned("pass_auto_punch") or Shop.owned("pass_perfect_auto_punch") then
+		if (k ~= "pass_perfect_auto_punch" or Shop.owned("pass_auto_punch") or Shop.owned("pass_perfect_auto_punch")) and Shop.cardShown(k) then
 			table.insert(passes, { key = k })
 		end
 	end
@@ -508,6 +530,15 @@ function Shop.build()
 	end)
 end
 
+local function watchFlag()
+	local ok = pcall(function()
+		Config.Features.clientChanged("AUTO_COLLECT", function()
+			Shop.refresh()
+		end)
+	end)
+	return ok
+end
+
 function Shop.start()
 	if not Hud.root() then
 		return
@@ -516,6 +547,7 @@ function Shop.start()
 	local c = ctl()
 	c.onChange(Shop.refresh)
 	c.onGrant(Shop.onGrant)
+	watchFlag() -- ACP-UI-1: the card appears or goes when the server's flag copy changes
 	for _, e in ipairs({ { "Base", "State", Shop.onBaseState }, { "Profile", "Changed", Shop.onProfile } }) do
 		task.spawn(function()
 			local ok, r = pcall(Net.get, e[1], e[2])

@@ -353,3 +353,11 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - After the publish: the manager restarts servers ("Restart Servers for Updates"); never publish older code over v7. Ads are paused by the manager until the publish.
 - Next action: wait for the manager. Evening check in a new chat: `team/handoffs/2026-12-01-evening-check.md`. M7 in its own chat; it must build on save v7 and the existing Features.lua.
 - Studio end state: Workspace attributes HussForBosses only; device view "Current device"; both locks released.
+
+## 2026-12-01 15:59, second build of the day, saved to Roblox (not published), ready for the manager's publish
+- On top of the 14:50 save (which the manager published): REL-BOSS-1/2/3 (bosses shared: one fighter, one capture, per-player tutorial target with spares; the Titan exempt; respawn 3 s), REL-UI-9 (Upgrades header cash), REL-UPG-1 (walk and carry upgrades while carrying), TUT-PHONE-1 + TUT-ARROW-1 (small phone tutorial, on-screen arrows), EVT-UI-1 (event plate then timer chip), REL-SELL-1/2 (hold to sell for every boss, the card stays), the Auto Collect pass (ACP-*, flag AUTO_COLLECT on for Live, pass 2105488880 created and OFF SALE). Lighting tried and reverted (the place holds the classic values). Save stays v7.
+- Seen on screen by the orchestrator (decisions.md): Upgrades while carrying and the header cash; the phone tutorial at T1 and T5; the event chip; the shop's Auto Collect card with its icon; the sell card (HOLD TO SELL $40, still open after 10 s, one sale on a held press). Boot check: 0 errors, both flags on, respawn 3.
+- Not seen: a "taken" boss and its toast, two players at all, the Auto Collect "+$N" pop as an owner with placed bosses, the event's 3 s plate, phone/tablet for the shop and sell cards, controller.
+- Not re-run after the last edits of the day: the full regression gate (each agent ran its own checks and named regressions; see team/verification/release-*.md and auto-collect-pass*.md).
+- RELEASE ORDER for Auto Collect (security read SF-1): the manager publishes, restarts servers, THEN the pass is put on sale at 99 Robux (main session, on the manager's word that the publish is done).
+- Studio end state: Workspace attributes HussForBosses only; device view "Current device"; both locks released.

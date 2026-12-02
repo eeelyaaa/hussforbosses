@@ -27,6 +27,19 @@
 -- inside its fight range + ROAM.NOTICE.PAD: a notice leg (n = true; stands, faces them) for NOTICE.HOLD_S, one player per
 -- boss and one boss per player, then NOTICE.COOLDOWN_S of walking; and its legs keep the boss's half-extent +
 -- ROAM.AVOID.CLEAR from every player root (new legs, and a sidestep when a player is on the remaining leg).
+-- REL-BOSS-1 (scripter-boss-lock, 2026-12-01; the manager: "when one player is fighting a boss, another player in server should NOT
+-- be able to fight that same boss ... one boss per player if captured that's it. first come first served"). REPLACES the per-player
+-- anchors (M5-GD-3 / M5-D1-3) and the "others may start fights on it too" rule below, for every roamer (rolling, anchors, the bag
+-- boss, the tutorial spares) EXCEPT THE TITAN (REL-BOSS-2, the manager: "exempt the titan"): a Titan keeps M4-F10-1 exactly (many
+-- fights at once, each player beats it once, a win removes nothing; it leaves when its event ends):
+--   * ONE FIGHTER: Roam.hold is exclusive (returns false when another fight holds it or it is captured); Fight refuses 'taken'.
+--     The held leg (f = true) is what every client reads as "in a fight" (no FIGHT prompt, no ring, the beaten ghost look).
+--   * ONE CAPTURE: the first win captures any roamer; it leaves for everyone at the fight's release (x = true) and the next roll
+--     (an anchor: the same creature) arrives RESPAWN_S later. Studio: an anchor's respawn reads the PadFastBack hook when set.
+--   * FREED AT ONCE: a loss, run, death or leave releases the hold (Fight.onEnd); a hold whose player left or whose fight is over
+--     is swept on the next step (never a stuck boss).
+--   * Tutorial spares (Roam.spawnSpare, Config.Tutorial.SPARE): extra bag bosses 'z1_anchor3..' for new players whose target was
+--     taken; shared like any boss; removed (never respawned) when captured or retired by Systems/Tutorial; capped per server.
 -- The server decides everything: the roll (Zones.rollCreature, the ONE roll function), every leg, where a roamer is at
 -- any server time (Shared/Roam.at on the last leg: nothing per frame), who has beaten which roll, holds, respawns.
 -- Server instances: NONE per roamer. Clients draw each roamer as a clone of the Persistent Boss_* template models
@@ -41,7 +54,7 @@
 --   inRange / hold / spotArea / extent and Zones.isOpen (the loss cooldown).
 --
 -- A fight (D 2.3/2.5): Roam.hold(id, fightId, player) freezes the roamer for EVERYONE (a leg with f = true, s = 0,
--- facing its most recent fighter); every player still fights their own copy, so others may start fights on it too.
+-- facing its fighter). REL-BOSS-1: ONE fight at a time (the hold is exclusive; others are refused 'taken').
 -- Its life is extended while any fight on it runs, at most ROAM.FIGHT_EXTEND_MAX_S past its end; after the last fight
 -- (Fight.onEnd -> release) it pauses, then walks on, or leaves at once if its life is over.
 --
@@ -103,6 +116,9 @@ type Roamer = {
 	notice: { player: Player, untilT: number, refaceAt: number }?, -- noticing this player (standing, facing them)
 	noticeReady: number?, -- server time it may notice someone again (the cooldown after a notice)
 	sidestepAt: number?, -- server time it may re-pick its waypoint around a player again
+	-- REL-BOSS-1
+	spare: boolean?, -- a tutorial spare bag boss: removed (not respawned) after its leave
+	retire: boolean?, -- a spare asked to go: it leaves at its release (or now when nothing holds it)
 }
 
 local Roam = {}
@@ -131,6 +147,7 @@ local extents: { [string]: any } = {}
 -- M5 W1-FIX: which boss is noticing each player (one boss at a time per player; cleared at the notice's end and on leave)
 local noticing: { [Player]: string } = {}
 local started = false
+local FightMod: any = nil -- REL-BOSS-1: Systems/Fight (set in Roam.start; the stale-hold sweep reads Fight.get)
 local rollRng = Random.new()
 
 -- Roam.simulate sets this for the length of a non-yielding run on a private copy of the state (never otherwise).
@@ -197,6 +214,18 @@ end
 
 local function capturesOn(): boolean
 	return m5() and type(Config.Zones.M5.RESPAWN_S) == "number"
+end
+
+-- REL-BOSS-1: a captured roamer's respawn time. An anchor reads the PadFastBack hook (Studio: the checks' "the anchor is back in
+-- N s", formerly its per-player back time) when it is set.
+local function respawnFor(r: any): number
+	if r.kind == "anchor" then
+		local fast = TestHooks.get("PadFastBack")
+		if Net.isNumber(fast, 0, 3600) then
+			return fast
+		end
+	end
+	return respawnS()
 end
 
 -- Rare Rush rollers (Config.Events.RUSH.ROLLING / STAGGER_S; M5 only): nil when there are no extras.
@@ -563,12 +592,9 @@ function Roam.isBeaten(player: Player, id: string): boolean
 	if not r then
 		return false
 	end
-	if r.kind == "anchor" then
-		local t = anchorBack[player.UserId] and anchorBack[player.UserId][id]
-		return t ~= nil and now() < t
-	end
+	-- REL-BOSS-1: anchors are no longer per player (anchorBack is no longer written); every roamer follows the roll rule
 	if r.captured ~= nil then
-		return true -- M5: a captured roll takes no new fight from anyone (it leaves once its running fights end)
+		return true -- M5: a captured roll takes no new fight from anyone (it leaves at its fight's release)
 	end
 	local b = beaten[player.UserId] and beaten[player.UserId][id]
 	return b ~= nil and b == r.rollId
@@ -583,21 +609,14 @@ function Roam.markBeaten(player: Player, id: string): string?
 	local r = roamers[id]
 	local cid = if fo and fo.id == id then fo.creatureId elseif r then r.creatureId else nil
 	local entryOut: any
-	if r and r.kind == "anchor" then
-		local fast = TestHooks.get("PadFastBack")
-		local back = if Net.isNumber(fast, 0, 3600) then fast else R().ANCHOR_BACK_S
-		local at = now() + back
-		byPlayer(anchorBack, player)[id] = at
-		entryOut = { id = id, backAt = at }
-	else
-		local rid = if fo and fo.id == id then fo.rollId elseif r then r.rollId else 0
-		byPlayer(beaten, player)[id] = rid
-		entryOut = { id = id }
-		if r and r.rollId ~= rid then
-			entryOut = nil -- the fought roll is already gone: nothing to fade
-		elseif r and not r.gone then
-			capture(r, player.UserId) -- M5: the first win takes this roll (it leaves once its fights end)
-		end
+	-- REL-BOSS-1: every roamer (anchors included) is captured by its first win, for everyone; a Titan is not (REL-BOSS-2, capture())
+	local rid = if fo and fo.id == id then fo.rollId elseif r then r.rollId else 0
+	byPlayer(beaten, player)[id] = rid
+	entryOut = { id = id }
+	if r and r.rollId ~= rid then
+		entryOut = nil -- the fought roll is already gone: nothing to fade
+	elseif r and not r.gone then
+		capture(r, player.UserId) -- the first win takes this roll (it leaves at the fight's release)
 	end
 	if entryOut and player.Parent == Players then
 		Net.fire("Zones", "RoamBeaten", player, { beaten = { entryOut } })
@@ -722,17 +741,17 @@ local function leave(r: Roamer, t: number)
 	r.gone = true
 	r.leftAt = t
 	r.capturedGone = r.captured ~= nil
-	r.nextAt = t + (if r.capturedGone then respawnS() else R().LEAVE_S)
+	r.nextAt = t + (if r.capturedGone then respawnFor(r) else R().LEAVE_S)
 	r.captured = nil
 	Roam.stats.leaves += 1
 	markDirty(r.id)
 end
 
--- M5 capture (TEAM CALL M5-GD-3): the first win on a live roll. Idempotent; a Titan is never captured (every player
--- may beat it once, D 6.1 unchanged); anchors are per player. If nothing holds it any more it leaves now, else at its
--- last release (Roam.release) or, mid-fight past the extension cap, at hardEnd (step).
+-- M5 capture (TEAM CALL M5-GD-3): the first win on a live roll. Idempotent. REL-BOSS-1: anchors and the bag boss are captured
+-- too (they were per player). REL-BOSS-2: a Titan is NEVER captured (every player may beat it once, D 6.1 / M4-F10-1). If nothing
+-- holds it any more it leaves now, else at its release (Roam.release) or, mid-fight past the extension cap, at hardEnd (step).
 capture = function(r: Roamer, userId: number)
-	if not capturesOn() or r.kind ~= "roam" or r.gone or r.captured ~= nil then
+	if not capturesOn() or r.kind == "titan" or r.gone or r.captured ~= nil then
 		return
 	end
 	r.captured = userId
@@ -1012,6 +1031,22 @@ local function step()
 		return a
 	end
 	for _, r in pairs(roamers) do
+		-- REL-BOSS-1: a hold whose player left or whose fight is no longer running is released now (never a stuck boss);
+		-- stand-in holds (no player: checks, Roam.simulate) are the caller's to release
+		if r.nHolds > 0 and FightMod and clockOverride == nil then
+			for fid, who in pairs(table.clone(r.holds)) do
+				if typeof(who) == "Instance" then
+					local f = if who.Parent == Players then FightMod.get(who) else nil
+					if not f or f.fightId ~= fid then
+						Roam.stats.swept = (Roam.stats.swept or 0) + 1
+						Roam.release(r.id, fid)
+					end
+				end
+			end
+		end
+		if r.retire and not r.gone and r.nHolds == 0 then
+			leave(r, t) -- REL-BOSS-1: a retired tutorial spare goes once nothing holds it
+		end
 		if r.gone then
 			if r.nextAt and t >= r.nextAt then
 				if r.kind == "titan" then
@@ -1021,6 +1056,8 @@ local function step()
 					-- M5: a Rare Rush extra after the rush: its life is done and it is not replaced (its leave already
 					-- told every client to drop it)
 					roamers[r.id] = nil
+				elseif r.spare then
+					roamers[r.id] = nil -- REL-BOSS-1: a tutorial spare is never respawned (captured or retired)
 				else
 					arrive(r, r.nextAt :: number)
 				end
@@ -1044,10 +1081,21 @@ local function step()
 end
 
 -- ---------------------------------------------------------------- holds (fights)
-function Roam.hold(id: string, fightId: number, player: Player?)
+-- REL-BOSS-1: the CLAIM. Exclusive: true when this fight holds the roamer (already, or now), false when another fight holds it,
+-- it is captured, gone or unknown. Systems/Fight calls it before it commits a fight, in the same run as its checks (no yield), so
+-- two Fight.Start in one frame give exactly one fight on a boss.
+function Roam.hold(id: string, fightId: number, player: Player?): boolean
 	local r = roamers[id]
-	if not r or r.gone or r.holds[fightId] then
-		return
+	if not r or r.gone then
+		return false
+	end
+	if r.holds[fightId] then
+		return true
+	end
+	-- REL-BOSS-2: a Titan takes several fights at once (M4-F10-1, as before REL-BOSS-1): no exclusivity
+	if r.kind ~= "titan" and (r.nHolds > 0 or r.captured ~= nil) then
+		Roam.stats.refusedHolds = (Roam.stats.refusedHolds or 0) + 1
+		return false
 	end
 	local t = now()
 	local pos = RoamMath.at(r.leg, t)
@@ -1063,6 +1111,39 @@ function Roam.hold(id: string, fightId: number, player: Player?)
 	Roam.stats.holds += 1
 	r.leg = { id = r.id, a = pos, b = pos + face * R().HOLD_FACE, t = t, s = 0, p = t, e = r.endsAt, f = true }
 	markDirty(r.id)
+	return true
+end
+
+-- REL-BOSS-1: who holds a roamer now: the fighter's UserId, true for a stand-in hold (checks), nil when free (or gone).
+function Roam.takenBy(id: string): any
+	local r = roamers[id]
+	if not r or r.gone or r.nHolds == 0 or r.kind == "titan" then
+		return nil -- REL-BOSS-2: a Titan is never taken
+	end
+	for _, who in pairs(r.holds) do
+		if typeof(who) == "Instance" and who:IsA("Player") then
+			return who.UserId
+		end
+		return true
+	end
+	return nil
+end
+
+-- REL-BOSS-1: is this roamer someone ELSE's right now (held by another fight, or captured)? The 'taken' refusal.
+function Roam.isTaken(player: Player, id: string): boolean
+	local r = roamers[id]
+	if not r or r.gone or r.kind == "titan" then
+		return false -- REL-BOSS-2: a Titan is never 'taken' (M4-F10-1: every player may fight it, several at once)
+	end
+	if r.captured ~= nil and r.captured ~= player.UserId then
+		return true
+	end
+	for _, who in pairs(r.holds) do
+		if who ~= player then
+			return true
+		end
+	end
+	return false
 end
 
 function Roam.release(id: string, fightId: number)
@@ -1076,8 +1157,8 @@ function Roam.release(id: string, fightId: number)
 		return
 	end
 	local t = now()
-	if r.captured ~= nil then
-		leave(r, t) -- M5 capture: the last fight on it ended; it leaves for everyone, the next roll in RESPAWN_S
+	if r.captured ~= nil or r.retire then
+		leave(r, t) -- M5 capture (or a retired spare): the fight on it ended; it leaves for everyone, the next roll in RESPAWN_S
 		return
 	end
 	if r.endsAt and t >= (r.endsAt :: number) and canLeave(r) then
@@ -1131,7 +1212,68 @@ function Roam.get(id: string): any
 		extra = r.extra == true, -- M5: a Rare Rush extra roller
 		noticing = if r.notice then r.notice.player.UserId else nil, -- M5 W1-FIX: the player it stands facing
 		noticeReady = r.noticeReady,
+		takenBy = Roam.takenBy(r.id), -- REL-BOSS-1: the fighter's UserId (true = a stand-in hold), nil = free
+		spare = r.spare == true, -- REL-BOSS-1: a tutorial spare bag boss
+		retire = r.retire == true,
 	}
+end
+
+-- ---------------------------------------------------------------- REL-BOSS-1: tutorial spares
+-- Roam.spawnSpare(zone, creatureId, nearPos?) -> roamerId?: one more copy of an anchor's creature (the bag boss), kind 'anchor',
+-- id 'z<zone>_anchor<k>' with k 3..2 + Config.Tutorial.SPARE.MAX, walking the same leash as the anchor whose creature it copies,
+-- spawning at least SPARE.AWAY studs from every player. nil when the cap is reached. Shared like any boss (one fighter, one
+-- capture). It never respawns: captured, it is removed after its leave; Roam.retireSpare makes it leave once nothing holds it.
+function Roam.spawnSpare(zone: number, creatureId: string): string?
+	local S = Config.Tutorial and (Config.Tutorial :: any).SPARE
+	local max = if S and type(S.MAX) == "number" then S.MAX else 0
+	if not started or max <= 0 or not Net.isInt(zone, 1, 6) then
+		return nil
+	end
+	local row = nil
+	for _, a in ipairs(anchorsOf(zone)) do
+		if a.creatureId == creatureId then
+			row = a
+		end
+	end
+	if not row then
+		return nil
+	end
+	for k = 3, math.min(9, 2 + max) do
+		local id = Ids.roamer(zone, "anchor", k)
+		if not roamers[id] then
+			local r = make(zone, "anchor", k)
+			r.fixed = creatureId
+			r.spare = true
+			r.speed = if type(row.SPEED) == "number" then row.SPEED else nil
+			r.area = leashArea(zone, row)
+			arrive(r, now(), nil, { area = areaOf(r), away = if type(S.AWAY) == "number" then S.AWAY else R().SPAWN_AWAY })
+			Roam.stats.spares = (Roam.stats.spares or 0) + 1
+			return id
+		end
+	end
+	return nil
+end
+
+function Roam.retireSpare(id: string)
+	local r = roamers[id]
+	if r and r.spare and not r.gone then
+		r.retire = true
+		if r.nHolds == 0 then
+			leave(r, now())
+		end
+	end
+end
+
+-- the live spares (ids, sorted)
+function Roam.spares(): { string }
+	local out = {}
+	for id, r in pairs(roamers) do
+		if r.spare and not r.gone then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 function Roam.positionAt(id: string, t: number): Vector3?
@@ -1291,6 +1433,7 @@ function Roam.start()
 
 	-- fights: who holds which roamer (lazy require: Fight requires Zones and this module)
 	local Fight = require(script.Parent.Fight) :: any
+	FightMod = Fight
 	Fight.onStart(function(player: Player, f: any)
 		local r = roamers[f.padId]
 		if r then
@@ -1409,9 +1552,8 @@ function Roam.simulate(seconds: number, opts: any?): any
 				local ids = Roam.list()
 				local id = ids[rng:NextInteger(1, #ids)]
 				local r = roamers[id]
-				if r and not r.captured then
+				if r and not r.captured and Roam.hold(id, fid, nil) then -- REL-BOSS-1: a held roamer takes no second fight
 					local long = rng:NextInteger(1, o.longEvery or 6) == 1
-					Roam.hold(id, fid, nil)
 					table.insert(held, { id = id, fid = fid, untilT = t + (if long then 45 else rng:NextNumber(5, 25)), pos = RoamMath.at(r.leg, t), rollId = r.rollId })
 					fid -= 1
 					rep.holds += 1

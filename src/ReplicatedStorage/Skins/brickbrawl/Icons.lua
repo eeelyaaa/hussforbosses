@@ -53,6 +53,10 @@ return {
 	-- shop products
 	autoPunch = 138194846781544,
 	perfectAutoPunch = 104250534482294,
+	-- ACP-UI-2 (auto-collect pass): the real icon (Higgsfield from the cash icon, assets-src/icons/dashboard/autoCollect.png, uploaded 2026-12-01; it carries the idea,
+	-- so the code-drawn "AUTO" sticker is OFF). To bring the stand-in back (cash icon id 126151825903225 + sticker), set that id and autoCollectSticker = true.
+	autoCollect = 77865582015880,
+	autoCollectSticker = false,
 	power2x = 130777104391363,
 	cash2x = 88019184782182,
 	fastCarry = 98348462521276,

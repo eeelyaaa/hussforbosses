@@ -215,8 +215,8 @@ local backR = leftAt and L.waitFor(function() local r = Roam.get(rid); return r 
 local gap = (leftAt and backR) and (backR - leftAt) or -1
 local pos = backR and Roam.positionAt(rid, Zones.now())
 local away = pos and Vector3.new(pos.X - hrp.Position.X, 0, pos.Z - hrp.Position.Z).Magnitude or -1
-L.check(ctx, ("M10 captured: it left after the fight, a new roll came %.1f s later (RESPAWN 6), %.0f studs from the player (>= 20)"):format(gap, away),
-	leftAt ~= nil and backR ~= nil and gap >= 5.6 and gap <= 7 and away >= 20)
+L.check(ctx, ("M10 captured: it left after the fight, a new roll came %.1f s later (RESPAWN_S, REL-BOSS-3: 3), %.0f studs from the player (>= 20)"):format(gap, away),
+	leftAt ~= nil and backR ~= nil and gap >= Config.Zones.M5.RESPAWN_S - 0.4 and gap <= Config.Zones.M5.RESPAWN_S + 1 and away >= 20)
 
 -- M11 a pet
 L.passesOff(ctx, { pass_2x_power = "on" })

@@ -19,7 +19,7 @@ local Settings = require(Ui.Settings)
 local Toasts = require(Ui.Toasts)
 local Skin = require(game:GetService("ReplicatedStorage").Shared.Skin)
 local U, C, N = Skin.Tokens.ui, Skin.Tokens.colors, Skin.Names
-local Config = require(game:GetService("ReplicatedStorage").Shared.Config) -- M6 N12: Base.SELL_CONFIRM_S / SELL_HOLD_S
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config) -- M6 N12: Base.SELL_HOLD_S
 
 local VPS = {
 	{ name = "phone 874x402", key = "phone", vp = Vector2.new(874, 402), mouse = false },
@@ -246,35 +246,52 @@ else
 				end
 				local function press(btn) for _, fn in ipairs(btn.callbacks) do fn() end task.wait() end
 				local function sellFrame() local m = Hud.layer():FindFirstChild("Modal_Boss") return m and m:FindFirstChild("Sell", true) end
-				for _, case in ipairs({ { "ordinary", false, nil, false }, { "bought", "spin", nil, true }, { "titan", false, "titan", true }, { "level 5+ / top earner / last boss", false, nil, true } }) do
+				-- REL-SELL-1 / REL-SELL-2 (the manager, 2026-12-01): every boss sells the same way: SELL opens the hold card (no double tap, no
+				-- 3 s ask); an early release keeps the card open; a full hold sends exactly one sell.
+				for _, case in ipairs({ { "ordinary (common)", false, nil, false }, { "bought", "spin", nil, true }, { "titan", false, "titan", true }, { "level 5+ / top earner / last boss", false, nil, true } }) do
 					table.clear(sent)
 					Confirm.close()
 					BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 1.5, spot = 2, bought = case[2], variant = case[3], precious = case[4] }); task.wait()
 					local sb = BossPanel._sellButton
 					local sf = sellFrame()
 					check(sb ~= nil and sf ~= nil and allText(sf):find("SELL %$30") ~= nil, tag .. " N12 " .. case[1] .. ": the boss panel shows SELL $30 (20 x $1.50/s)", sf and allText(sf))
-					if sb and not case[4] then
-						press(sb)
-						check(#sent == 0 and not Confirm.isOpen() and allText(sellFrame()):find("SELL FOR %$30%?") ~= nil, tag .. " N12 ordinary: the first tap only asks (SELL FOR $30?), nothing sent", allText(sellFrame()))
+					if sb then
 						press(sb); task.wait(0.05)
-						check(#sent == 1 and sent[1].spotIndex == 2 and sent[1].sure == nil and not BossPanel.isOpen(), tag .. " N12 ordinary: the second tap sends Base.Sell { spotIndex = 2 } and closes the panel", #sent)
-						BossPanel.open({ uid = "4242-1", creatureId = "z1_t1", level = 3, income = 1.5, spot = 2 }); task.wait()
-						press(BossPanel._sellButton)
-						task.wait(Config.Base.SELL_CONFIRM_S + 0.3)
-						check(#sent == 1 and allText(sellFrame()):find("SELL %$30") ~= nil and BossPanel._sellButton.root:GetAttribute("Armed") == false, tag .. " N12 ordinary: the ask times out after 3 s (back to SELL $30, nothing sent)", allText(sellFrame()))
-					elseif sb then
-						press(sb); task.wait(0.05)
-						check(Confirm.isOpen() and Confirm.kind() == "sellPlaced" and #sent == 0, tag .. " N12 " .. case[1] .. ": SELL opens the precious card (nothing sent)", tostring(Confirm.kind()))
+						check(Confirm.isOpen() and Confirm.kind() == "sellPlaced" and #sent == 0 and sb.root:GetAttribute("Armed") == nil, tag .. " SELL-1 " .. case[1] .. ": SELL opens the hold card (nothing sent, no double-tap ask)", tostring(Confirm.kind()))
 						local t3 = allText(Hud.layer():FindFirstChild("Modal_Confirm") or Hud.layer())
 						local line = (case[1] == "bought" and "bought with Robux") or (case[1] == "titan" and "Titan") or "earns $1.50/s"
-						check(t3:find("earns $1.50/s", 1, true) ~= nil and t3:find(line, 1, true) ~= nil and t3:find("HOLD TO SELL $30", 1, true) ~= nil, tag .. " N12 " .. case[1] .. ": the card says what it earns, the value, and HOLD TO SELL", (t3:gsub("%c", "|")))
+						check(t3:find("earns $1.50/s", 1, true) ~= nil and t3:find(line, 1, true) ~= nil and t3:find("HOLD TO SELL $30", 1, true) ~= nil and t3:find("SELL FOR", 1, true) == nil, tag .. " N12 " .. case[1] .. ": the card says what it earns, the value, and HOLD TO SELL", (t3:gsub("%c", "|")))
 						Confirm._beginHold(); task.wait(0.3); Confirm._endHold(); task.wait(0.1)
-						check(#sent == 0 and Confirm.isOpen(), tag .. " N12 " .. case[1] .. ": a short hold (0.3 s) sells nothing", #sent)
+						check(#sent == 0 and Confirm.isOpen(), tag .. " SELL-2 " .. case[1] .. ": a short hold (0.3 s) sells nothing and the card stays open", #sent)
+						if case[1] == "ordinary (common)" then
+							task.wait(6.5) -- longer than the old 3 s ask and the 6 s suggested window: the card has no timer
+							check(#sent == 0 and Confirm.isOpen(), tag .. " SELL-2 " .. case[1] .. ": still armed 6.5 s after the early release", #sent)
+						end
 						Confirm._beginHold(); task.wait(Config.Base.SELL_HOLD_S + 0.3)
-						check(#sent == 1 and sent[1].spotIndex == 2 and sent[1].sure == true and not Confirm.isOpen(), tag .. " N12 " .. case[1] .. ": a full hold (0.8 s) sends { spotIndex = 2, sure = true }", #sent)
+						check(#sent == 1 and sent[1].spotIndex == 2 and sent[1].sure == true and not Confirm.isOpen(), tag .. " SELL-1 " .. case[1] .. ": a full hold (0.8 s) sends exactly one { spotIndex = 2, sure = true }", #sent)
 					end
 					task.wait(0.7)
 				end
+				-- REL-SELL-1: every entry point and every rarity shows the one hold label. The HUD's SELL tile (Base.sell) opens Confirm.sell:
+				-- a common (z1_t1), a mid tier (z3_t3) and the highest (z6_t6); and the panel's SELL for the highest placed boss.
+				for _, cid in ipairs({ "z1_t1", "z3_t3", "z6_t6" }) do
+					table.clear(sent)
+					Confirm.close()
+					Confirm.sell({ creatureId = cid, level = 2, amount = 30, bought = false }); task.wait()
+					local tc = allText(Hud.layer():FindFirstChild("Modal_Confirm") or Hud.layer())
+					check(Confirm.kind() == "sell" and tc:find("HOLD TO SELL $30", 1, true) ~= nil and tc:find("TAP", 1, true) == nil, tag .. " SELL-1 carried " .. cid .. ": the card says HOLD TO SELL $30", (tc:gsub("%c", "|")))
+					Confirm._beginHold(); task.wait(0.3); Confirm._endHold(); task.wait(0.1)
+					check(#sent == 0 and Confirm.isOpen(), tag .. " SELL-2 carried " .. cid .. ": an early release keeps the card open, nothing sent", #sent)
+					Confirm._beginHold(); task.wait(Config.Base.SELL_HOLD_S + 0.3)
+					check(#sent == 1 and sent[1].spotIndex == nil and not Confirm.isOpen(), tag .. " SELL-1 carried " .. cid .. ": a full hold sends exactly one Base.Sell {}", #sent)
+					task.wait(0.7)
+				end
+				table.clear(sent)
+				BossPanel.open({ uid = "4242-1", creatureId = "z6_t6", level = 1, income = 1.5, spot = 3 }); task.wait()
+				press(BossPanel._sellButton); task.wait(0.05)
+				local tt = allText(Hud.layer():FindFirstChild("Modal_Confirm") or Hud.layer())
+				check(Confirm.kind() == "sellPlaced" and tt:find("HOLD TO SELL $30", 1, true) ~= nil, tag .. " SELL-1 placed z6_t6 (highest): the card says HOLD TO SELL $30", (tt:gsub("%c", "|")))
+				Confirm.close()
 				NetM.get = realGet
 				Confirm.close()
 				BossPanel.close()

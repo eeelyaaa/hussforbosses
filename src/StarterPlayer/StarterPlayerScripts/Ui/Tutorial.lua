@@ -44,6 +44,19 @@ Tutorial.AUTO_START = false
 
 local T = Config.Funnel.TUT_UI
 local RENDER_NAME = "HFB_TutorialOverlay"
+-- TUT-PHONE-1: a phone is a touch layout at a small Kit scale (the kit's own size classes: Kit.isMouse() and Kit.scale()), not a new device test
+local function isPhone(): boolean
+	return not Kit.isMouse() and Kit.scale() <= T.PHONE_MAX_SCALE
+end
+local function P(key: string)
+	if isPhone() then
+		local v = T.PHONE[key]
+		if v ~= nil then
+			return v
+		end
+	end
+	return T[key]
+end
 local ZI ={ DIM = 1, RIM = 3, GHOST = 4, ARROW = 6, PLATE = 8, SKIP = 9, CONFIRM = 20 }
 
 local targets: { [string]: () -> any } = {}
@@ -155,6 +168,15 @@ local function corners(cf: CFrame, size: Vector3)
 	return out
 end
 
+local function distFromPlayer(p: Vector3): number?
+	if Tutorial.testDist ~= nil then
+		return Tutorial.testDist -- the checks (edit mode has no character): a number stands for the player's distance
+	end
+	local ch = Players.LocalPlayer and Players.LocalPlayer.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	return if hrp then ((hrp :: BasePart).Position - p).Magnitude else nil
+end
+
 -- A world target (Vector3 / BasePart / Model) on the screen: { rect, world = true } on screen, { off = true, dir } off it (dir: unit vector in screen space).
 local function worldDesc(tv)
 	local cam = workspace.CurrentCamera
@@ -208,14 +230,17 @@ local function worldDesc(tv)
 	local cv = cam:WorldToViewportPoint(centre)
 	local inView = cv.Z > 0 and cv.X >= 0 and cv.X <= W and cv.Y >= 0 and cv.Y <= H
 	if front == 0 or not inView then
-		local d = Vector2.new(cv.X - W / 2, cv.Y - H / 2)
-		if cv.Z < 0 then
-			d = -d
+		-- TUT-ARROW-1: the direction in the CAMERA's space, so a target behind the player is still on the right side (left or right) and tilted
+		-- toward the bottom edge ("turn around"), where a mirrored projection used to flip it
+		local rel = cam.CFrame:PointToObjectSpace(centre)
+		local d = Vector2.new(rel.X, -rel.Y)
+		if rel.Z > 0 then
+			d = Vector2.new(rel.X, math.abs(rel.Z))
 		end
 		if d.Magnitude < 1e-3 then
 			d = Vector2.new(0, 1)
 		end
-		return { off = true, dir = d.Unit, world = true }
+		return { off = true, dir = d.Unit, world = true, dist = distFromPlayer(centre) }
 	end
 	local box = T.WORLD_BOX_PX * s
 	local mx, my = (minX + maxX) / 2, (minY + maxY) / 2
@@ -224,7 +249,7 @@ local function worldDesc(tv)
 	-- hole on its target if an engine ever lays the gui out inside an inset)
 	local o = S.root.AbsolutePosition
 	mx, my = mx - o.X, my - o.Y
-	return { world = true, rect = { x0 = (mx - w / 2) / s, y0 = (my - h / 2) / s, x1 = (mx + w / 2) / s, y1 = (my + h / 2) / s } }
+	return { world = true, at = Vector2.new(mx / s, my / s), dist = distFromPlayer(centre), rect = { x0 = (mx - w / 2) / s, y0 = (my - h / 2) / s, x1 = (mx + w / 2) / s, y1 = (my + h / 2) / s } }
 end
 
 local function describe(tv, name: string?)
@@ -396,7 +421,7 @@ end
 local function paintVignette(level: number)
 	local sz = rootSize()
 	local W, H = sz.X, sz.Y
-	local band = math.min(W, H) * T.VIGNETTE_SHARE
+	local band = math.min(W, H) * P("VIGNETTE_SHARE")
 	local defs = {
 		{ 0, 0, W, band },
 		{ 0, H - band, W, band },
@@ -491,7 +516,7 @@ local function plateBounds()
 				for _, h in ipairs(col:GetChildren()) do
 					if h:IsA("GuiObject") and h.Visible and h.AbsoluteSize.X > 1 then
 						local r = guiRect(h)
-						if r.y0 < top + T.PLATE_H2 + 10 and r.y1 > top then
+						if r.y0 < top + P("PLATE_H2") + 10 and r.y1 > top then
 							hi = math.min(hi, r.x0 - U.gap)
 						end
 					end
@@ -508,39 +533,55 @@ local function layoutPlate()
 		return
 	end
 	local lo, hi, top, sz = plateBounds()
-	local w = math.clamp(hi - lo, T.PLATE_MIN_W, T.PLATE_W)
-	local roomy = w >= T.PLATE_W - 80
+	local phone = isPhone()
+	local PLATE_W, PLATE_H, PLATE_H2, GLOVE_PX, LINE_PX, LINE_PAD, PROGRESS_H = P("PLATE_W"), P("PLATE_H"), P("PLATE_H2"), P("GLOVE_PX"), P("LINE_PX"), P("LINE_PAD"), P("PROGRESS_H")
+	local w = math.clamp(hi - lo, P("PLATE_MIN_W"), PLATE_W)
+	local roomy = not phone and w >= PLATE_W - 80
+	-- TUT-PHONE-1: the line's size, the glove's, the chip's and the bar's follow the size class
+	if S.linePx ~= LINE_PX then
+		S.linePx = LINE_PX
+		Kit.setTextSize(S.label, LINE_PX)
+	end
+	S.glove.Size = UDim2.fromOffset(GLOVE_PX, GLOVE_PX)
+	S.chip.Size = UDim2.fromOffset(P("CHIP_W"), T.CHIP_H)
+	S.chipIcon.Size = UDim2.fromOffset(P("CHIP_ICON"), P("CHIP_ICON"))
+	S.chipIcon.Position = UDim2.fromOffset(-P("CHIP_ICON") / 2 - 4, T.CHIP_H / 2 - P("CHIP_ICON") / 2)
 	if roomy then
 		-- REL-UI-SMALL-2 (the manager, 2026-12-01: "fix the three small things"; the glove touched the cash counter on a tablet): the glove
 		-- hangs GLOVE_OVERLAP left of the plate, so the plate starts that much further right and the glove keeps the gap to the counters.
 		-- When the narrower plate is no longer roomy, the glove goes inside it instead (no overhang).
 		-- (the glove is tilted GLOVE_TILT degrees, which widens its box on each side by a few px)
 		local rad = math.rad(T.GLOVE_TILT)
-		local over = T.GLOVE_OVERLAP + math.ceil(T.GLOVE_PX * (math.cos(rad) + math.sin(rad) - 1) / 2) + 1 -- +1: whole-pixel rounding at a fractional UI scale
-		local w2 = math.clamp(hi - (lo + over), T.PLATE_MIN_W, T.PLATE_W)
-		if w2 >= T.PLATE_W - 80 then
+		local over = T.GLOVE_OVERLAP + math.ceil(GLOVE_PX * (math.cos(rad) + math.sin(rad) - 1) / 2) + 1 -- +1: whole-pixel rounding at a fractional UI scale
+		local w2 = math.clamp(hi - (lo + over), P("PLATE_MIN_W"), PLATE_W)
+		if w2 >= PLATE_W - 80 then
 			lo, w = lo + over, w2
 		else
 			roomy = false
 		end
 	end
-	local textX = if roomy then T.GLOVE_PX - T.GLOVE_OVERLAP + 8 else T.GLOVE_PX + 10
+	local textX = if roomy then GLOVE_PX - T.GLOVE_OVERLAP + 8 else GLOVE_PX + (if phone then 6 else 10)
 	if S.redTag.Visible then
-		textX += 38
+		textX += if phone then 30 else 38
 	end
-	local textW = w - textX - T.LINE_PAD
-	local m = Kit.measure(S.lineText, T.LINE_PX, textW, false)
-	local h = math.max(T.PLATE_H, math.ceil(m.Y) + 16)
-	if m.Y > Kit.textSize(T.LINE_PX) * 1.8 then
-		h = math.max(h, T.PLATE_H2)
+	if phone then
+		-- the plate is only as wide as its line needs (one line when it fits), at most PLATE_W
+		local one = Kit.measure(S.lineText, LINE_PX, 10000, false)
+		w = math.clamp(math.ceil(one.X / (1 - (U.measureSlack or 0.06))) + textX + LINE_PAD, P("PLATE_MIN_W"), math.max(P("PLATE_MIN_W"), math.min(PLATE_W, hi - lo))) -- max >= min: the room can be under the minimum for a frame at join (the error seen in Play, 2026-12-01)
+	end
+	local textW = w - textX - LINE_PAD
+	local m = Kit.measure(S.lineText, LINE_PX, textW, false)
+	local h = math.max(PLATE_H, math.ceil(m.Y) + (if phone then P("TEXT_PAD") else 16))
+	if m.Y > Kit.textSize(LINE_PX) * 1.8 then
+		h = math.max(h, PLATE_H2)
 	end
 	S.plate.Size = UDim2.fromOffset(w, h)
 	S.shadow.Size = UDim2.fromOffset(w, h)
 	S.label.Position = UDim2.fromOffset(textX, 0)
 	S.label.Size = UDim2.fromOffset(textW, h)
-	S.redTag.Position = UDim2.fromOffset(textX - 36, h / 2 - 13)
+	S.redTag.Position = UDim2.fromOffset(textX - (if phone then 28 else 36), h / 2 - 13)
 	-- the glove: overlapping the plate's left edge when there is room, else inside it
-	S.glove.Position = if roomy then UDim2.fromOffset(-T.GLOVE_OVERLAP, h / 2 - T.GLOVE_PX / 2) else UDim2.fromOffset(4, h / 2 - T.GLOVE_PX / 2)
+	S.glove.Position = if roomy then UDim2.fromOffset(-T.GLOVE_OVERLAP, h / 2 - GLOVE_PX / 2) else UDim2.fromOffset(4, h / 2 - GLOVE_PX / 2)
 	-- the group: left edge near the centre, kept inside [lo, hi]; under the fight plate while one shows
 	local x0 = math.clamp(sz.X / 2 - w / 2, lo, math.max(lo, hi - w))
 	local y = top
@@ -550,7 +591,8 @@ local function layoutPlate()
 		y = math.max(y, guiRect(fp.plate).y1 + 6)
 	end
 	-- REL-PT-1: an open screen. Not the step's own: the plate group hides. The step's own: above or below the panel where it fits, else hidden.
-	local fullH = h + 4 + T.PROGRESS_H + (if S.chip.Visible then 6 + T.CHIP_H else 0)
+	local gap = if phone then P("PROGRESS_GAP") else 4
+	local fullH = h + gap + PROGRESS_H + (if S.chip.Visible then 6 + T.CHIP_H else 0)
 	local suppress = false
 	local ms = S.modal
 	if ms then
@@ -580,11 +622,11 @@ local function layoutPlate()
 	S.plateWrap.Visible = not suppress
 	g.Position = UDim2.fromOffset(x0, y)
 	g.Size = UDim2.fromOffset(w, h)
-	local yy = h + 4
+	local yy = h + gap
 	S.progress.frame.Position = UDim2.fromOffset(0, yy)
-	S.progress.frame.Size = UDim2.fromOffset(w, T.PROGRESS_H)
-	yy += T.PROGRESS_H + 6
-	S.chip.Position = UDim2.fromOffset((w - T.CHIP_W) / 2 + T.CHIP_ICON / 4, yy)
+	S.progress.frame.Size = UDim2.fromOffset(w, PROGRESS_H)
+	yy += PROGRESS_H + 6
+	S.chip.Position = UDim2.fromOffset((w - P("CHIP_W")) / 2 + P("CHIP_ICON") / 4, yy)
 	S.plateRect = if suppress then nil else { x0 = x0, y0 = y, x1 = x0 + w, y1 = y + fullH }
 end
 
@@ -623,7 +665,7 @@ end
 
 local function arrowSide(r)
 	local sz = rootSize()
-	local need = T.ARROW_PX + T.ARROW_GAP
+	local need = P("ARROW_PX") + T.ARROW_GAP
 	local top = 0
 	if S.plateRect then
 		top = S.plateRect.y1 + 4
@@ -640,7 +682,7 @@ local function arrowSide(r)
 		top = math.max(top, S.modal.own.headerBottom + 4)
 		room.above = r.y0 - top
 	end
-	if r.y0 - plateBottom >= T.ARROW_PX + 2 * T.ARROW_GAP then
+	if r.y0 - plateBottom >= P("ARROW_PX") + 2 * T.ARROW_GAP then
 		return "above"
 	end
 	local order = { "left", "right" }
@@ -692,21 +734,23 @@ local function startBounce(side: string)
 	tw:Play()
 end
 
-local function placeArrow(r)
+-- sets the arrow's size to the size class's (TUT-PHONE-1)
+local function sizeArrow()
+	local a = S.arrow
+	local px = P("ARROW_PX")
+	if a.px ~= px then
+		a.px = px
+		a.holder.Size = UDim2.fromOffset(px, px)
+		a.img.Size = UDim2.fromOffset(px, px)
+	end
+	return px
+end
+
+-- the arrow drawn at (cx, cy) on a side (it points AT the target from that side); shared by the box arrow and the world arrow
+local function placeArrowPose(cx: number, cy: number, side: string)
 	local a = S.arrow
 	local sz = rootSize()
-	local side = arrowSide(r)
-	local half = T.ARROW_PX / 2
-	local cx, cy
-	if side == "above" then
-		cx, cy = (r.x0 + r.x1) / 2, r.y0 - T.ARROW_GAP - half
-	elseif side == "below" then
-		cx, cy = (r.x0 + r.x1) / 2, r.y1 + T.ARROW_GAP + half
-	elseif side == "left" then
-		cx, cy = r.x0 - T.ARROW_GAP - half, (r.y0 + r.y1) / 2
-	else
-		cx, cy = r.x1 + T.ARROW_GAP + half, (r.y0 + r.y1) / 2
-	end
+	local half = sizeArrow() / 2
 	cx, cy = math.clamp(cx, half, sz.X - half), math.clamp(cy, half, sz.Y - half)
 	if S.modal and S.modal.own then
 		cy = math.max(cy, S.modal.own.headerBottom + 4 + half) -- REL-PT-1: never over the step's own screen's header
@@ -726,6 +770,54 @@ local function placeArrow(r)
 	end
 end
 
+local function placeArrow(r)
+	local side = arrowSide(r)
+	local half = sizeArrow() / 2
+	local cx, cy
+	if side == "above" then
+		cx, cy = (r.x0 + r.x1) / 2, r.y0 - T.ARROW_GAP - half
+	elseif side == "below" then
+		cx, cy = (r.x0 + r.x1) / 2, r.y1 + T.ARROW_GAP + half
+	elseif side == "left" then
+		cx, cy = r.x0 - T.ARROW_GAP - half, (r.y0 + r.y1) / 2
+	else
+		cx, cy = r.x1 + T.ARROW_GAP + half, (r.y0 + r.y1) / 2
+	end
+	placeArrowPose(cx, cy, side)
+	S.dist.Visible = false
+end
+
+-- TUT-ARROW-1: a world target on screen. Far (or the distance unknown): the arrow's tip sits ON the target's screen position, above it (below
+-- it where the banner is in the way), with the distance in studs under the tip. Close (within ARROW_CLOSE_STUDS): the arrow steps aside to the
+-- outside of the target's box and shows no distance.
+local function placeWorldArrow(h)
+	local close = h.dist ~= nil and h.dist <= T.ARROW_CLOSE_STUDS
+	if close or h.at == nil then
+		placeArrow(h.cur)
+		return
+	end
+	local half = sizeArrow() / 2
+	local top = if S.plateRect then S.plateRect.y1 + 4 else Kit.safeInsets().top
+	local side, cy = "above", h.at.Y - half
+	if cy - half < top then
+		side, cy = "below", h.at.Y + half
+	end
+	placeArrowPose(h.at.X, cy, side)
+	local d = S.dist
+	local n = math.floor((h.dist or 0) + 0.5)
+	if h.dist ~= nil then
+		if S.distN ~= n then
+			S.distN = n
+			d.Text = string.upper(Hud.fill(N.ui.tutorial.distance, { n = n }))
+		end
+		local a = S.arrow.rect
+		d.Position = UDim2.fromOffset((a.x0 + a.x1) / 2, a.y1 + T.DIST_GAP)
+		d.Visible = true
+	else
+		d.Visible = false
+	end
+end
+
 local function hideArrow()
 	local a = S.arrow
 	if a.shown then
@@ -742,6 +834,76 @@ local function hideArrow()
 	end
 	a.holder.Visible = false
 	a.rect = nil
+	if S.dist then
+		S.dist.Visible = false
+	end
+end
+
+-- Everything the pointer must stay off (design px, root space): the banner group, the counters, the HUD tile columns, Skip, the Huss button and
+-- hold bar, and on a touch layout the thumbstick and jump button zones.
+local function pointerObstacles()
+	local out = {}
+	local function add(r, p: number?)
+		if r then
+			local g = p or 0
+			table.insert(out, { x0 = r.x0 - g, y0 = r.y0 - g, x1 = r.x1 + g, y1 = r.y1 + g })
+		end
+	end
+	local function addGui(o: Instance?)
+		if o and o:IsA("GuiObject") and o.Visible and o.AbsoluteSize.X > 1 and o.AbsoluteSize.Y > 1 then
+			add(guiRect(o), 2)
+		end
+	end
+	add(S.plateRect, 4)
+	local ok, counters = pcall(function()
+		return require(script.Parent.Counters).instance()
+	end)
+	if ok then
+		addGui(counters)
+	end
+	local hroot = Hud.root and Hud.root()
+	if hroot then
+		for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
+			local col = hroot:FindFirstChild(nm)
+			if col then
+				for _, h in ipairs(col:GetChildren()) do
+					addGui(h)
+				end
+			end
+		end
+	end
+	if S.skip and S.skip.root.Visible then
+		addGui(S.skip.root)
+	end
+	for _, nm in ipairs({ "HussButton", "HussBar" }) do
+		local m = lazy(nm)
+		local inst = m and ((m.instance and m.instance()) or (m.parts and m.parts() and m.parts().root))
+		if inst then
+			addGui(inst)
+		end
+	end
+	if not Kit.isMouse() then
+		local ko = Kit.keepOut(rootSize())
+		add(ko.jump)
+		add(ko.thumb)
+	end
+	return out
+end
+
+local function startPointerBounce()
+	local p = S.pointer
+	if p.tween then
+		p.tween:Cancel()
+		p.tween = nil
+	end
+	p.img.Position = UDim2.fromScale(0, 0)
+	if Kit.reduced() then
+		return
+	end
+	-- the holder is rotated so its local "down" is the way to the target: bounce along it
+	local tw = TweenService:Create(p.img, TweenInfo.new(T.ARROW_S, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.fromOffset(0, T.POINTER_BOUNCE) })
+	p.tween = tw
+	tw:Play()
 end
 
 local function placePointer(dir: Vector2)
@@ -752,16 +914,85 @@ local function placePointer(dir: Vector2)
 	local m = T.POINTER_MARGIN
 	local x0, x1 = ins.left + m + half, sz.X - ins.right - m - half
 	local y0, y1 = ins.top + m + half, sz.Y - ins.bottom - m - half
-	local cx, cy = sz.X / 2, sz.Y / 2
+	local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
 	-- the point where the ray from the centre along dir leaves the inset box
 	local tx = if dir.X > 1e-4 then (x1 - cx) / dir.X elseif dir.X < -1e-4 then (x0 - cx) / dir.X else math.huge
 	local ty = if dir.Y > 1e-4 then (y1 - cy) / dir.Y elseif dir.Y < -1e-4 then (y0 - cy) / dir.Y else math.huge
 	local t = math.min(tx, ty)
 	local px, py = cx + dir.X * t, cy + dir.Y * t
+	-- TUT-ARROW-1: clear of the banner, the tiles, Skip, the Huss controls and the touch controls: slide along the screen edge (the perimeter
+	-- of the inset box) from the ideal point, the nearest clear spot either way
+	local obs = pointerObstacles()
+	local function clear(x: number, y: number): boolean
+		local r = { x0 = x - half, y0 = y - half, x1 = x + half, y1 = y + half }
+		for _, o in ipairs(obs) do
+			if rectsCross(r, o) then
+				return false
+			end
+		end
+		return true
+	end
+	if not clear(px, py) then
+		local W, H = x1 - x0, y1 - y0
+		local per = 2 * (W + H)
+		local u0
+		if math.abs(py - y0) < 0.5 then
+			u0 = px - x0
+		elseif math.abs(px - x1) < 0.5 then
+			u0 = W + (py - y0)
+		elseif math.abs(py - y1) < 0.5 then
+			u0 = W + H + (x1 - px)
+		else
+			u0 = 2 * W + H + (y1 - py)
+		end
+		local function at(u: number): (number, number)
+			u = u % per
+			if u <= W then
+				return x0 + u, y0
+			elseif u <= W + H then
+				return x1, y0 + (u - W)
+			elseif u <= 2 * W + H then
+				return x1 - (u - W - H), y1
+			end
+			return x0, y1 - (u - 2 * W - H)
+		end
+		local step = T.POINTER_STEP
+		for k = 1, math.ceil(per / 2 / step) do
+			local ax, ay = at(u0 + k * step)
+			if clear(ax, ay) then
+				px, py = ax, ay
+				break
+			end
+			local bx, by = at(u0 - k * step)
+			if clear(bx, by) then
+				px, py = bx, by
+				break
+			end
+		end
+	end
 	p.holder.Position = UDim2.fromOffset(px, py)
 	p.holder.Rotation = math.deg(math.atan2(-dir.X, dir.Y))
 	p.holder.Visible = true
 	p.rect = { x0 = px - half, y0 = py - half, x1 = px + half, y1 = py + half }
+	p.dir = dir
+	if not p.shown or p.reduced ~= Kit.reduced() then
+		p.shown, p.reduced = true, Kit.reduced()
+		startPointerBounce()
+	end
+end
+
+local function hidePointer()
+	local p = S.pointer
+	p.holder.Visible = false
+	p.rect = nil
+	p.dir = nil
+	if p.shown then
+		p.shown = false
+		if p.tween then
+			p.tween:Cancel()
+			p.tween = nil
+		end
+	end
 end
 
 -- ---------------------------------------------------------------- the T3 ghost
@@ -874,6 +1105,12 @@ function Tutorial.build(parentGui: Instance?, override)
 	local pi = Kit.Icon(ph, "firstArrow", { name = "Img", size = T.POINTER_PX })
 	pi.Active = false
 	S.pointer = { holder = ph, img = pi }
+	-- TUT-ARROW-1: the distance in studs under a far world arrow (kit text, white with the ink outline)
+	local dist = Kit.Text(root, { name = "Dist", text = "", size = TY.small, sizeU = UDim2.fromOffset(120, TY.small + 8) })
+	dist.AnchorPoint = Vector2.new(0.5, 0)
+	dist.ZIndex = ZI.ARROW
+	dist.Visible = false
+	S.dist = dist
 	-- the ghost
 	local gt = frame(root, "GhostTrack", ZI.GHOST)
 	gt.BackgroundColor3 = C.pipEmpty
@@ -949,6 +1186,7 @@ function Tutorial.build(parentGui: Instance?, override)
 	local chipIcon = Kit.Icon(chip, "power", { name = "Icon", size = T.CHIP_ICON, position = UDim2.fromOffset(-T.CHIP_ICON / 2 - 4, T.CHIP_H / 2 - T.CHIP_ICON / 2) })
 	chipIcon.ZIndex = ZI.PLATE + 4
 	chipIcon.Active = false
+	S.chipIcon = chipIcon
 	-- Skip: a white 84 x 44 button top right
 	local skip = Kit.Button(root, { name = "Skip", text = string.upper(N.ui.tutorial.skip), fill = C.white, ink = true, textSize = TY.small, size = UDim2.fromOffset(T.SKIP_W, T.SKIP_H) })
 	skip.root.ZIndex = ZI.SKIP
@@ -1177,8 +1415,7 @@ function Tutorial.hide()
 		r.ink.Visible, r.white.Visible = false, false
 	end
 	hideArrow()
-	S.pointer.holder.Visible = false
-	S.pointer.rect = nil
+	hidePointer()
 	S.ghostState = nil
 	S.ghostFrames.track.Visible = false
 	S.sig = ""
@@ -1385,7 +1622,7 @@ local function targetsNow(now: number, dt: number)
 		end
 		if d then
 			if d.rect then
-				table.insert(holes, { live = pad(d.rect, T.HOLE_PAD), world = d.world, modal = inModal })
+				table.insert(holes, { live = pad(d.rect, T.HOLE_PAD), world = d.world, modal = inModal, at = d.at, dist = d.dist })
 			elseif d.off and not off then
 				off = d
 			end
@@ -1411,7 +1648,7 @@ local function targetsNow(now: number, dt: number)
 		else
 			cur = h.live
 		end
-		out[i] = { cur = cur, live = h.live, from = (prev and prev.from) or from, world = h.world, modal = h.modal }
+		out[i] = { cur = cur, live = h.live, from = (prev and prev.from) or from, world = h.world, modal = h.modal, at = h.at, dist = h.dist }
 	end
 	if moveA ~= nil and moveA >= 1 then
 		S.moveAt = nil
@@ -1470,6 +1707,18 @@ function Tutorial._frame(dt: number)
 	if spec.kind == "screen" and spec.dim == 0 then
 		dimT, vigT = 0, 0
 	end
+	-- TUT-PHONE-1 (the manager: "you can barely see under it"): on a phone a step that points at the WORLD (any hole on a world target) has no
+	-- dim and no box over it: the world stays as it is, the arrows point. A screen step on a HUD button keeps its dim and hole (they are small).
+	local phone = isPhone()
+	local worldStep = false
+	for _, h in ipairs(S.holes) do
+		if h.world then
+			worldStep = true
+		end
+	end
+	if phone and worldStep then
+		dimT, vigT = 0, spec.vignette or Config.Tutorial.VIGNETTE
+	end
 	-- M5 W5 (friction audit F8): a screen the player opened themselves hides the dim, the vignette, the rims, the arrow and the edge pointer
 	-- until it closes (the plate stays); the dim sat over the screen and its close button, and a hole over a screen read as "opaque"
 	local hidden = S.dimHidden == true or foreign
@@ -1486,7 +1735,7 @@ function Tutorial._frame(dt: number)
 	end
 	-- repaint only on change
 	local sz = rootSize()
-	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s|%s|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge), tostring(hidden), tostring(ms ~= nil and ms.own ~= nil)) }
+	local parts = { string.format("%.0f,%.0f|%.3f,%.3f|%s|%s|%s|%s", sz.X, sz.Y, lv.dim, lv.vig, tostring(spec.keepEdge), tostring(hidden), tostring(ms ~= nil and ms.own ~= nil), tostring(phone)) }
 	for _, h in ipairs(S.holes) do
 		table.insert(parts, string.format("%.1f,%.1f,%.1f,%.1f", h.cur.x0, h.cur.y0, h.cur.x1, h.cur.y1))
 	end
@@ -1506,7 +1755,7 @@ function Tutorial._frame(dt: number)
 		paintVignette(lv.vig)
 		for i, r in ipairs(S.rims) do
 			local h = S.holes[i]
-			if h and spec.kind == "screen" and not hidden then
+			if h and spec.kind == "screen" and not hidden and not (phone and h.world) then
 				local rc = h.cur
 				r.white.Visible, r.ink.Visible = true, true
 				r.white.Position = UDim2.fromOffset(rc.x0, rc.y0)
@@ -1520,18 +1769,24 @@ function Tutorial._frame(dt: number)
 	end
 	layoutPlate()
 	-- the arrow: at the first hole of a screen step
-	local wantArrow = spec.arrow ~= false and spec.kind == "screen" and haveHoles and not hidden
+	-- TUT-ARROW-1: a world hole with no box drawn (a phone, or a world step) gets the world arrow on the target's screen position; a hole that is
+	-- drawn (a HUD button, or a world box on a tablet or desktop) keeps the arrow beside its box
+	local first = S.holes[1]
+	local wantArrow = spec.arrow ~= false and haveHoles and not hidden and (spec.kind == "screen" or first.world == true)
 	if wantArrow then
-		placeArrow(S.holes[1].cur)
+		if first.world and (phone or spec.kind ~= "screen") then
+			placeWorldArrow(first)
+		else
+			placeArrow(first.cur)
+		end
 	else
 		hideArrow()
 	end
-	-- the edge pointer: a target not on screen (world steps and screen steps alike)
-	if off and not haveHoles and not hidden then
+	-- the edge pointer: a world target not on screen (world steps and screen steps alike)
+	if off and (not haveHoles or spec.kind == "world" or phone) and not hidden then
 		placePointer(off.dir)
 	else
-		S.pointer.holder.Visible = false
-		S.pointer.rect = nil
+		hidePointer()
 	end
 	paintGhost(now)
 end
@@ -1557,7 +1812,7 @@ function Tutorial.snapshot()
 	end
 	return {
 		built = true, active = S.spec ~= nil, kind = S.spec and S.spec.kind, holes = holes, dimLevel = S.levels.dim, vigLevel = S.levels.vig, dimFrames = S.dimUsed or 0,
-		arrow = S.arrow.rect, arrowSide = S.arrow.side, arrowShown = S.arrow.shown == true, pointer = S.pointer.rect, plate = S.plateRect, line = S.lineText,
+		arrow = S.arrow.rect, arrowSide = S.arrow.side, arrowShown = S.arrow.shown == true, pointer = S.pointer.rect, pointerDir = S.pointer.dir, arrowPx = S.arrow.px, dist = S.dist.Visible and S.dist.Text or nil, distRect = S.dist.Visible and S.dist.AbsoluteSize or nil, phone = isPhone(), plate = S.plateRect, line = S.lineText,
 		chipShown = S.chip.Visible, skipShown = S.skip.root.Visible, confirmOpen = S.confirm.dim.Visible, ghost = S.ghostState ~= nil,
 		redTag = S.redTag.Visible, blockers = blockers, rootSize = rootSize(), reward = S.reward ~= nil,
 		plateSuppressed = S.plateSuppressed == true, modalOpen = S.modal ~= nil, modalOwn = S.modal ~= nil and S.modal.own ~= nil and S.modal.own.name or nil,

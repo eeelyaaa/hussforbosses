@@ -283,11 +283,12 @@ local ok, err = pcall(function()
 		C("44 malformed Buy (unknown key, number key, long or number quoteKey): 'bad', nothing opened", b1 == "bad" and b2 == "bad" and b3 == "bad" and b4 == "bad" and #opened == nOpen)
 		-- M6-G1 (changed row, K22 / verification/m6-dashboard.md): the four new pet passes were created on the dashboard and their ids are in
 		-- Config.Shop, so every shop key has a Roblox id now (14 + the 4 new pet passes = 18)
-		C("45 all 18 live shop keys have a Roblox id (Config.Shop.IDS), the 4 new pet passes included (M6 K22)", (function()
+		-- auto-collect-pass (scripter-autocollect, 2026-12-01; changed row): + pass_auto_collect (id 2105488880) = 19
+		C("45 all 19 live shop keys have a Roblox id (Config.Shop.IDS), the 4 new pet passes and Auto Collect included (M6 K22)", (function()
 			for _, k in ipairs(Ids.SHOP_KEYS) do
 				if Shop.id(k) <= 0 then return false end
 			end
-			return #Ids.SHOP_KEYS == 14 + #Ids.PET_PASSES_NEW
+			return #Ids.SHOP_KEYS == 14 + #Ids.PET_PASSES_NEW + 1
 		end)())
 		C("46 every product id maps back to its key (the handler's lookup)", (function() for _, k in ipairs(Ids.PRODUCTS) do if Receipts.keyFor(Shop.id(k)) ~= k then return false end end return Receipts.keyFor(123) == nil end)())
 		-- M2-27 SF2: the held amount survives a failed write
@@ -402,7 +403,8 @@ local ok, err = pcall(function()
 		C("6 a retired receipt for a player not in the server: PurchaseGranted too (nothing to deliver later)", dPlayerGone == GRANTED)
 		local dUnknown = Receipts.process({ PlayerId = p.UserId, ProductId = 123, PurchaseId = "chk-" .. RUN .. "-r4", CurrencySpent = 1 })
 		C("7 an id that is neither a product nor retired: still NotProcessedYet", dUnknown == NOT_YET)
-		C("8 the shop has 11 passes (7 + the 4 pet passes, W3) and 7 products, none of the retired six", #Ids.PASSES == 11 and #Ids.PRODUCTS == 7 and #Ids.SHOP_KEYS == 18)
+		-- auto-collect-pass (2026-12-01; changed row): + Auto Collect = 12 passes, 19 keys
+		C("8 the shop has 12 passes (7 + the 4 pet passes, W3, + Auto Collect) and 7 products, none of the retired six", #Ids.PASSES == 12 and #Ids.PRODUCTS == 7 and #Ids.SHOP_KEYS == 19)
 		task.wait(0.3) -- the warn lines above arrive through LogService a moment later
 		ctx.errs = (function() local k = {} for _, m in ipairs(ctx.errs) do if not m:find("retired product", 1, true) and not m:find("unknown product", 1, true) then table.insert(k, m) end end return k end)()
 	elseif phase == "c" then

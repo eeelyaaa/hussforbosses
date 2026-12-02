@@ -1020,6 +1020,14 @@ local function isBeaten(id: string, now: number): boolean
 	return now < b
 end
 
+-- REL-BOSS-1: another player's fight holds this boss (its server leg is a held leg, f = true, and the fight is not this client's).
+-- It is drawn "taken" with the looks a beaten boss already has: the ghost fade, no ring, no tag, and no FIGHT on the Huss button.
+-- The leg comes in every Zones.Roam full set, so a late joiner or a boss drawn again on coming into view shows it at once.
+-- REL-BOSS-2: never a Titan (several players fight it at once, as before).
+local function takenFor(rec): boolean
+	return rec.leg ~= nil and rec.leg.f == true and not rec.mine and not rec.dying and rec.kind ~= "titan" and rec.v ~= "titan"
+end
+
 -- An ANCHOR this player beat is gone for them until its back time (G7: "anchors vanish for the winner only"): no ghost, a leave
 -- burst when it goes (unless the carry's hop already hid it) and a spawn burst + pop when it returns. A rolling roamer is not
 -- hidden this way: the server captures it for everyone (the leave path). Not while this player's fight or carry hop holds it.
@@ -1154,7 +1162,7 @@ function V.roamState(id: string)
 	return {
 		id = id, creatureId = rec.c, variant = rec.v, drawn = rec.boss ~= nil, pos = pos, wanted = want,
 		err = if pos then (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(want.X, 0, want.Z)).Magnitude else nil,
-		walking = Roam.walking(rec.leg, now), anim = rec.anim == true, beaten = isBeaten(id, now), held = rec.leg.f == true,
+		walking = Roam.walking(rec.leg, now), anim = rec.anim == true, beaten = isBeaten(id, now), held = rec.leg.f == true, taken = takenFor(rec),
 		frozen = rec.frozen ~= nil, dying = rec.dying ~= nil, range = rec.range, band = rec.band, boss = rec.boss, ring = rec.ring,
 		popping = rec.born ~= nil, gone = rec.gone == true, kind = rec.kind, ringShown = rec.ring ~= nil and rec.ring.Transparency < 1, tag = rec.gui ~= nil, leg = rec.leg,
 		power = rec.power and rec.power.Text, power_color = rec.power and rec.power.TextColor3:ToHex(),
@@ -1179,7 +1187,7 @@ function V.inRange(rootPos: Vector3): string?
 	local now = Clock.now()
 	local best, bestF = nil, math.huge
 	for id, rec in pairs(recs) do
-		if rec.boss and rec.range and not rec.dying and not isBeaten(id, now) then
+		if rec.boss and rec.range and not rec.dying and not isBeaten(id, now) and not takenFor(rec) then
 			local p = Roam.at(rec.leg, now)
 			local d = Vector2.new(rootPos.X - p.X, rootPos.Z - p.Z).Magnitude
 			if d <= rec.range and math.abs(rootPos.Y - p.Y) <= 10 and d / rec.range < bestF then
@@ -1319,7 +1327,7 @@ local function slowTick(camPos: Vector3?, now: number)
 		-- this player's beaten copy is faded (the carry's hop puts its own hide and show on the same model)
 		local body = rec.boss.PrimaryPart
 		if body and rec.boss:GetAttribute("CarryHidden") ~= true then
-			local ghost = isBeaten(rec.id, now)
+			local ghost = isBeaten(rec.id, now) or takenFor(rec) -- REL-BOSS-1: another player's fight: the same ghost look
 			local wantA = if ghost then 0.75 else 0
 			if not rec.dying and not rec.born and body.LocalTransparencyModifier ~= wantA then
 				fadeParts(rec.boss, wantA)
@@ -1327,11 +1335,11 @@ local function slowTick(camPos: Vector3?, now: number)
 		end
 		if rec.ring then
 			local near = e.d <= (ROAM.RING_SHOW or 40) + rec.range
-			local show = near and not isBeaten(rec.id, now) and not rec.dying
+			local show = near and not isBeaten(rec.id, now) and not rec.dying and not takenFor(rec)
 			rec.ring.Transparency = if show then RING_ALPHA else 1
 		end
 		if rec.gui then
-			rec.gui.Enabled = not isBeaten(rec.id, now) and not rec.dying
+			rec.gui.Enabled = not isBeaten(rec.id, now) and not rec.dying and not takenFor(rec)
 		end
 	end
 end

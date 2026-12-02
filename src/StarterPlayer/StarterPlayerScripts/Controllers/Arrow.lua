@@ -75,7 +75,7 @@ local function bossTarget(): Vector3?
 	local ids = Config.Funnel.ARROW.BOSS_ROAMERS or { ANCHOR }
 	for _, id in ipairs(ids) do
 		local st = BV.roamState(id)
-		if st and not st.beaten then
+		if st and not st.beaten and not st.taken then -- REL-BOSS-1: not one another player is fighting
 			return st.wanted -- the ground point under it from its leg (drawn or not); Config.Funnel.ARROW.LIFT.boss lifts the tip
 		end
 	end

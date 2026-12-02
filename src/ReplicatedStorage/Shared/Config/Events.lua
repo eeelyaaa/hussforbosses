@@ -46,6 +46,11 @@ Events.RUSH = {
 -- The announcement banner (D 6): one at a time, queued, 4 s each, top centre, never over the fight health bar.
 Events.BANNER_S = 4
 Events.BANNER_QUEUE_MAX = 6
+-- EVT-UI-1 (the manager, 2026-12-01): an event's own arrival is a BRIEF compact banner (NOTIFY_S), then a small timer chip at the side for the
+-- rest of the event; the chip turns to the warning colour and pulses for its last CHIP_WARN_S seconds. A tap on the chip shows the banner again.
+-- Notices (soon, leaving, over, beaten) keep BANNER_S. Display only: no event rule reads these.
+Events.NOTIFY_S = 3
+Events.CHIP_WARN_S = 10
 
 -- 6.3 Cross-server (M5, MessagingService): declared, not built.
 Events.GLOBAL = {

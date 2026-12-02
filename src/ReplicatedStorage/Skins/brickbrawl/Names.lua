@@ -61,6 +61,7 @@ return {
 	products = {
 		pass_auto_punch = "Auto Punch",
 		pass_perfect_auto_punch = "Perfect Auto Punch",
+		pass_auto_collect = "Auto Collect", -- ACP-UI-3
 		pass_2x_power = "2x Power",
 		pass_2x_cash = "2x Cash",
 		pass_fast_carry = "Fast Carry",
@@ -146,14 +147,13 @@ return {
 			pickUp = "PICK UP",
 			maxLevel = "MAX LEVEL",
 			sell = "SELL ${amount}", -- M6 N12: sell the placed boss from its panel
-			sellAsk = "SELL FOR ${amount}?", -- M6 N12: the ordinary boss's second tap (requirements/m6-design.md section 4)
 			capLine = "Beat {zone} to unlock more levels", -- M6-ORC-ROO: the day-7 special at its level cap ({zone} = the zone that opens more)
 			capLevel = "Level {a} / {b}", -- M6-ORC-ROO: the day-7 special under its cap ({a} = level, {b} = the cap)
 		},
 		-- M5 UF-2 (applied at G3): the fun pass's words (Ui/ScreenFun.word)
 		fun = { lv = "LV {n}", newBoss = "NEW!", multFmt = "x{n}", rebirthRibbon = "REBIRTH {n}!", youGot = "YOU GOT", rebirthSub = "Power on every huss",
 			gotIt = "GOT IT!", thanks = "THANKS!", rebirthPower = "x{n} POWER", rebirthSpot = "+1 BOSS SPOT", rebirthCash = "x{n} CASH",
-			rebirthNeed = "Reach {n} Power to rebirth", bannerStart = "BEST START", bannerCash = "MOST CASH", perHuss = "per huss", bagBar = "STRENGTH {a} / {b}" },
+			rebirthNeed = "Reach {n} Power to rebirth", bannerStart = "BEST START", bannerCash = "MOST CASH", autoSticker = "AUTO", perHuss = "per huss", bagBar = "STRENGTH {a} / {b}" },
 		-- M3-F6-2 (gui-designer, 2026-11-28): the Upgrades panel. {a} = now, {b} = next, {n} = level, {max} = top level.
 		upgrades = {
 			title = "UPGRADES",
@@ -286,7 +286,7 @@ return {
 		},
 		-- M2-17 (gui-designer, 2026-11-25): the wave B screens. {x} marks a number or name the view fills in.
 		bought = "BOUGHT",
-		prices = { pass_auto_punch = 249, pass_perfect_auto_punch = 399, pass_2x_power = 349, pass_2x_cash = 349, pass_fast_carry = 149, pass_extra_spots = 249, pass_starter_pack = 99, product_cash_small = 29, product_cash_medium = 79, product_cash_large = 199, product_cash_huge = 399, product_spin_1 = 49, product_spin_3 = 129, product_spin_10 = 399 }, -- display fallback; Config.Shop.PRICES wins when M2-18 fills it
+		prices = { pass_auto_punch = 249, pass_perfect_auto_punch = 399, pass_auto_collect = 99, pass_2x_power = 349, pass_2x_cash = 349, pass_fast_carry = 149, pass_extra_spots = 249, pass_starter_pack = 99, product_cash_small = 29, product_cash_medium = 79, product_cash_large = 199, product_cash_huge = 399, product_spin_1 = 49, product_spin_3 = 129, product_spin_10 = 399 }, -- display fallback; Config.Shop.PRICES wins when M2-18 fills it
 		confirm = {
 			sellTitle = "SELL THIS BOSS?",
 			swapTitle = "SWAP BOSSES?",
@@ -339,6 +339,7 @@ return {
 			desc = {
 				pass_auto_punch = "The bag punches itself while you stand on its pad.",
 				pass_perfect_auto_punch = "Every auto tap is a Perfect. Includes Auto Punch.",
+				pass_auto_collect = "Your boss pads' cash comes to you every 10 seconds while you're in the game.",
 				pass_2x_power = "Every bag punch gives double Power.",
 				pass_2x_cash = "Every boss you own earns double.",
 				pass_fast_carry = "Carry at full run speed on the lane.",
@@ -378,7 +379,7 @@ return {
 		boosts = { power2x = "2x POWER", income2x = "2x CASH", left = "{n}m" },
 		rewards = { boostChip = "{x}x {time}", title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", afterTutorial = "Finish the tutorial to claim Day 1", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", inviteHow = "Your friend gets {friend} when they finish the tutorial. You get {cash} + 2x Cash {n} min when they place their first boss.", inviteWaiting = "Rewards on the way: {p}", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
 		playtime = { tabDaily = "DAILY", tabPlaytime = "PLAYTIME", played = "Played today: {time}", nextIn = "Next gift in {time}", at = "{m} MIN", claim = "CLAIM", claimed = "CLAIMED", chipReady = "GIFT!", allDone = "All gifts claimed! New gifts in {time}", held = "Finish the tutorial to open gifts", paused = "Paused: move to keep the clock going", readyIn = "Ready in {time}", cash = "+{cash}", boostPower = "2x Power {n}m", boostCash = "2x Cash {n}m", plusBoostCash = "+2x Cash {n}m", carryOver = "Gifts from yesterday: +{cash}", carryOverBoost = "Gifts from yesterday: {boost}", bigGift = "BIG GIFT!", reasonNotYet = "Not ready yet.", reasonClaimed = "Already claimed.", reasonState = "Not right now.", reasonSave = "Couldn't save. Try again.", reasonError = "Something went wrong. Try again.", timeMS = "{m}:{s}", timeHM = "{h}h {m}m", timeM = "{m}m" }, -- PTR-3 (requirements/playtime-rewards.md section 6.6): the PLAYTIME tab, the countdown chip and the claim lines
-		tutorial = { walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! Tap or let go NOW!", counterRetry = "Too slow! Tap while it's red!", counterLost = "Tap while it's red to win!", firstHussPad = "Press RT to HUSS!", counterPad = "It's attacking! Press RT or let go NOW!", counterRetryPad = "Too slow! Press RT while it's red!", counterLostPad = "Press RT while it's red to win!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
+		tutorial = { distance = "{n} studs", walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! Tap or let go NOW!", counterRetry = "Too slow! Tap while it's red!", counterLost = "Tap while it's red to win!", firstHussPad = "Press RT to HUSS!", counterPad = "It's attacking! Press RT or let go NOW!", counterRetryPad = "Too slow! Press RT while it's red!", counterLostPad = "Press RT while it's red to win!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
 		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN" },
 		toasts = { fightLost = "Too strong! Get more Power at your bag.", nextGoal = "Next: get {power} Power, then beat a {boss}!", clockHurry = "Hurry! Beat it before time runs out!", timeUp = "Time's up! Get more Power and try again." }, -- M5 W5: nextGoal after the tutorial (friction F1); the fight clock's lines (m5-fight-rules-2)
 		fightClock = { timeUp = "TIME!", secs = "{s}s" },
@@ -405,6 +406,7 @@ return {
 			power = "Not enough Power.",
 			max = "You are at the top rebirth.",
 			cooldown = "Wait a moment.",
+			taken = "Someone is already fighting that boss.", -- REL-BOSS-1: Fight.Start refused 'taken'
 			save = "Couldn't save. Try again.",
 			none = "Nothing to collect.",
 			fight = "Not during a fight.",

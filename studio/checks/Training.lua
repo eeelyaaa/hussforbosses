@@ -162,7 +162,9 @@ else
 		passes()
 		grant("z1_t1") -- on the head, as if beaten
 		before = snapUp()
-		L.check(ctx, "'carrying': a boss on the head", Carry.get(p) ~= nil and buy("walk") == "carrying" and snapUp() == before, L.carryState(ctx))
+		L.check(ctx, "'carrying': a boss on the head refuses a track outside WHILE_CARRYING_OK (focus; REL-UPG-1: walk and carry are allowed)", Carry.get(p) ~= nil and buy("focus") == "carrying" and snapUp() == before, L.carryState(ctx))
+		local wl = lv("walk")
+		L.check(ctx, "REL-UPG-1: walk is bought while carrying", Carry.get(p) ~= nil and buy("walk") == nil and lv("walk") == wl + 1, snapUp())
 		clearCarry()
 		task.wait(0.2)
 		L.check(ctx, "after the carry ends: bought", buy("walk") == nil, snapUp())

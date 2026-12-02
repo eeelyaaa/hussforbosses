@@ -184,18 +184,21 @@ local function phaseA()
 	-- TUT-FIX: step 0 is the client's state request (accepted by the shape check; Tutorial.advance answers it with a State)
 	C("a8 Advance: int 0..14 only (0 = state request)", V.Advance({ step = 12 }) and V.Advance({ step = 0 }) and not V.Advance({ step = -1 }) and not V.Advance({ step = 15 }) and not V.Advance({ step = 1.5 }) and not V.Advance({ step = "12" }))
 	C("a9 Skip: confirmed exactly true", V.Skip({ confirmed = true }) and not V.Skip({ confirmed = 1 }) and not V.Skip({}))
-	-- the Bag Brute per player: another player's win and capture do not hide it from this one
+	-- REL-BOSS-1 (the manager, 2026-12-01): every boss is shared now. a10-a12 were "another player's win and capture do not hide the
+	-- Bag Brute from this one; the T5 target is still the Bag Brute". Now another player's capture takes it for everyone, and this
+	-- player's T5 target moves at once to a free Bag Brute (a spare spawned for them). BossLock/t covers the rest.
 	local other = { UserId = -77, Name = "Other77", Parent = nil }
 	local okM = pcall(Roam.markBeaten, other, BAG)
 	pcall(Roam.captureForCheck, BAG, -77)
 	local info = Roam.get(BAG)
-	C("a10 another player's win and capture on the Bag Brute: still live, not captured, not beaten for this player",
-		okM and info ~= nil and info.captured == false and Roam.isBeaten(p, BAG) == false and Roam.isBeaten(other, BAG) == true,
-		info and ("captured %s beaten(p) %s"):format(tostring(info.captured), tostring(Roam.isBeaten(p, BAG))) or "no Bag Brute")
+	C("a10 (REL-BOSS-1) another player's win on the Bag Brute captures it for everyone (gone for this player too)",
+		okM and info == nil and Roam.isBeaten(other, BAG) == true, info and ("captured %s"):format(tostring(info.captured)) or "gone")
 	freshAt(STEP.goToBoss)
-	local st = Tutorial.state(p)
-	C("a11 ... and the T5 target is still the Bag Brute (Tutorial.State target.roamerId)", st.target and st.target.roamerId == BAG, st.target and st.target.roamerId)
-	C("a12 and Fight.canStartRoamer does not refuse it 'beaten'", Fight.canStartRoamer(p, BAG) ~= "beaten", Fight.canStartRoamer(p, BAG))
+	local st = L.waitFor(function() local x = Tutorial.state(p); return x.target and x.target.roamerId and x end, 2)
+	local tid = st and st.target.roamerId
+	local tinfo = tid and Roam.get(tid)
+	C("a11 (REL-BOSS-1) ... the T5 target is another free Bag Brute (a spare or the respawned one), never the captured roll", tinfo ~= nil and tinfo.creatureId == TC.TARGET_CREATURE and not tinfo.captured, tid)
+	C("a12 and Fight.canStartRoamer does not refuse the target 'beaten' or 'taken'", tid ~= nil and Fight.canStartRoamer(p, tid) ~= "beaten" and Fight.canStartRoamer(p, tid) ~= "taken", tid and Fight.canStartRoamer(p, tid))
 	-- windupOverride only in T6 (and T5 with a fight running)
 	C("a13 windupOverride nil at T5 with no fight", Tutorial.windupOverride(p) == nil)
 	L.hook(ctx, "TutorialStep", STEP.counter)

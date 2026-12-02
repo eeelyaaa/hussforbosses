@@ -207,7 +207,9 @@ Zones.M5 = {
 	},
 	-- D 2.3 "if captured it respawns" (TEAM CALL M5-GD-3): a rolling roamer's first win captures it for everyone (after
 	-- every running fight on it ends); a new roll appears RESPAWN_S later, SPAWN_AWAY from every player, fresh LIFE_S.
-	RESPAWN_S = 6,
+	-- REL-BOSS-3 (the manager, 2026-12-01: "crowding sounds good"): 6 -> 3, every captured boss (rollers, anchors, the Bag Brute;
+	-- REL-BOSS-1). The client's leave burst (ROAM.LEAVE_S 0.5) and arrival pop (POP_S 0.6) fit well inside it.
+	RESPAWN_S = 3,
 	-- Anchors per zone, in roamer order (Ids.roamer(z, "anchor", k)): k = 1 the zone's Common (as today); zone 1 adds k = 2,
 	-- the punching-bag boss (D 3): leash LEASH studs around (ALONG, ACROSS), walk SPEED studs/s (heavy).
 	ANCHORS = {

@@ -240,6 +240,7 @@ else
 			end
 		end
 		EXPECT_CARDS.pets_card = true
+		EXPECT_CARDS.pass_auto_collect = nil -- ACP-UI: drawn only while its flag is on (its own block below; absent in the rows above, where the flag copy is off)
 		local function noPetPassCards(keys, tag)
 			for _, k in ipairs(PET_PASSES) do
 				check(keys[k] == nil, tag .. ": no card for " .. k .. " (a pet, not listed twice)")
@@ -388,6 +389,91 @@ else
 			do
 				local keys = cardKeys(modalFrame("Shop"))
 				check(ownedTag(keys.pass_starter_pack), tag .. ": Starter Pack given shows the OWNED tag")
+			end
+
+			-- ===================================================== ACP-UI: the Auto Collect card (flag-gated; stand-in "AUTO" sticker icon; the passes row)
+			do
+				local FF = ReplicatedStorage:FindFirstChild("FeatureFlags")
+				local madeFF = false
+				if not FF then
+					FF = Instance.new("Configuration"); FF.Name = "FeatureFlags"; FF.Parent = ReplicatedStorage; madeFF = true
+				end
+				local hadFlag = FF:GetAttribute("AUTO_COLLECT")
+				local function flag(v) FF:SetAttribute("AUTO_COLLECT", v); Shop.refresh(); task.wait() end
+				local function shopFrame() return modalFrame("Shop") end
+				local function wordsOf(fr)
+					local w = {}
+					for _, o in ipairs(fr:GetDescendants()) do if o:IsA("TextLabel") then table.insert(w, string.lower(o.Text)) end end
+					return table.concat(w, " ")
+				end
+				-- flag off (and an id of 0 / a missing remote changes nothing): no card, no sticker, no words, the other cards as before
+				ST(state({ pass_auto_punch = true }, false))
+				flag(false)
+				local k0, n0 = cardKeys(shopFrame())
+				check(k0.pass_auto_collect == nil and n0 == 10 and not wordsOf(shopFrame()):find("auto collect") and not wordsOf(shopFrame()):find("every 10 seconds"), tag .. ": AUTO_COLLECT flag off: no Auto Collect card, no words of it, the other 10 cards unchanged", n0)
+				-- flag on, not owned, an Auto Punch owner: Auto Punch, Perfect, Auto Collect in one row, then Extra Spots...
+				flag(true)
+				local f1 = shopFrame()
+				local k1, n1 = cardKeys(f1)
+				local c = k1.pass_auto_collect
+				check(c ~= nil and n1 == n0 + 1, tag .. ": flag on: the Auto Collect card is added (one more card)", n1)
+				if c then
+					local pr1, cr = rect(root, f1.Panel), rect(root, c)
+					check(cr.x0 >= pr1.x0 - 0.5 and cr.x1 <= pr1.x1 + 0.5, tag .. ": the card is inside the shop panel (x)", fmt(cr) .. " in " .. fmt(pr1))
+					check(c.Title.Text == "AUTO COLLECT", tag .. ": title from the skin", c.Title.Text)
+					check(c.DescWell.Desc.Text == "Your boss pads' cash comes to you every 10 seconds while you're in the game.", tag .. ": line from the skin", c.DescWell.Desc.Text)
+					check(c.BackgroundColor3 == C.cashGreen, tag .. ": card fill is the cash accent")
+					check(btnText(c, "Buy") == "R$ 99" and not disabled(c, "Buy"), tag .. ": buy button R$ 99 (the skin's fallback), enabled", btnText(c, "Buy"))
+					local ic, st = c:FindFirstChild("Icon"), c:FindFirstChild("AutoSticker")
+					check(ic ~= nil and ic:IsA("ImageLabel") and ic.Image:find(tostring(Skin.Icons.autoCollect), 1, true) ~= nil and ic.Size.X.Offset == Config.UiScreens.SHOP.ICON, tag .. ": icon = the skin's autoCollect id (the cash icon for now), 80 px", ic and ic.Image)
+					check(Skin.Icons.autoCollect == 77865582015880 and Skin.Icons.autoCollectSticker == false, tag .. ": the real icon id is wired and the AUTO sticker flag is off")
+					local hadS0 = Skin.Icons.autoCollectSticker; Skin.Icons.autoCollectSticker = true; Shop.refresh(); task.wait(); do local f9 = cardKeys(shopFrame()).pass_auto_collect; st = f9 and f9:FindFirstChild("AutoSticker") end; c = cardKeys(shopFrame()).pass_auto_collect; cr = rect(root, c)
+					check(st ~= nil and st.BackgroundColor3 == C.plateBlue and math.abs(st.Rotation) <= 8, tag .. ": the AUTO sticker is on the icon (plate blue, tilted)")
+					local lab = st and st:FindFirstChildWhichIsA("TextLabel", true)
+					check(lab ~= nil and lab.Text == N.ui.fun.autoSticker and lab.Text == "AUTO", tag .. ": the sticker's word comes from Names.ui.fun.autoSticker", lab and lab.Text)
+					if st then
+						local sr = rect(root, st)
+						check(sr.x0 >= cr.x0 - 0.5 and sr.x1 <= cr.x1 + 0.5, tag .. ": the sticker stays inside the card", fmt(sr) .. " in " .. fmt(cr))
+					end
+					Skin.Icons.autoCollectSticker = hadS0; Shop.refresh(); task.wait(); f1 = shopFrame(); k1 = cardKeys(f1); c = k1.pass_auto_collect
+					-- gamepad: the Buy face is a stop, and the passes row reads Auto Punch, Perfect, Auto Collect left to right (the engine walks by position)
+					local face = c.Buy.Face
+					local function cx(card) return card.AbsolutePosition.X end
+					check(face:IsA("GuiButton") and face.Selectable == true and face.Active == true, tag .. ": gamepad: the Buy face is selectable")
+					check(k1.pass_auto_punch and k1.pass_perfect_auto_punch and cx(k1.pass_auto_punch) < cx(k1.pass_perfect_auto_punch) and cx(k1.pass_perfect_auto_punch) < cx(c) and c:GetAttribute("ShopRow") == k1.pass_perfect_auto_punch:GetAttribute("ShopRow"), tag .. ": gamepad order: Auto Punch, Perfect Auto Punch, Auto Collect in one row")
+					check(k1.pass_extra_spots and (k1.pass_extra_spots:GetAttribute("ShopRow") or 0) >= (c:GetAttribute("ShopRow") or 0), tag .. ": the cards after it keep their order (Extra Spots follows)")
+				end
+				audit(tag .. " shop + Auto Collect", root, f1, touch)
+				-- the real price from Roblox's product info wins over the fallback
+				ShopCtl._onPrices({ prices = { pass_auto_collect = 120 } })
+				task.wait()
+				check(btnText(cardKeys(shopFrame()).pass_auto_collect, "Buy") == "R$ 120", tag .. ": the price is Roblox's when it answered (R$ 120 stand-in)", btnText(cardKeys(shopFrame()).pass_auto_collect, "Buy"))
+				ShopCtl._onPrices({ prices = {} })
+				-- not an Auto Punch owner: the card sits after Auto Punch
+				ST(state({}, false))
+				task.wait()
+				local k2 = cardKeys(shopFrame())
+				check(k2.pass_auto_collect ~= nil and k2.pass_perfect_auto_punch == nil and k2.pass_auto_punch.AbsolutePosition.X < k2.pass_auto_collect.AbsolutePosition.X and k2.pass_auto_collect.AbsolutePosition.X < k2.pass_extra_spots.AbsolutePosition.X, tag .. ": without Auto Punch the card follows Auto Punch, before Extra Spots")
+				-- owned: the cash-green OWNED tag, no buy button
+				ST(state({ pass_auto_punch = true, pass_auto_collect = true }, false))
+				task.wait()
+				local k3 = cardKeys(shopFrame())
+				check(ownedTag(k3.pass_auto_collect), tag .. ": owned shows the OWNED tag with the done tick")
+				audit(tag .. " shop + Auto Collect owned", root, shopFrame(), touch)
+				-- the sticker is removable by the one flag in Icons.lua: with it false, the card is the plain icon
+				local hadSticker = Skin.Icons.autoCollectSticker
+				Skin.Icons.autoCollectSticker = false
+				ST(state({ pass_auto_punch = true }, false))
+				task.wait()
+				local k4 = cardKeys(shopFrame())
+				check(k4.pass_auto_collect ~= nil and k4.pass_auto_collect:FindFirstChild("AutoSticker") == nil, tag .. ": autoCollectSticker = false removes the sticker (nothing else changes)")
+				Skin.Icons.autoCollectSticker = hadSticker
+				-- back: flag off again, the card goes
+				ST(state({ pass_auto_punch = true }, false))
+				flag(false)
+				check(cardKeys(shopFrame()).pass_auto_collect == nil, tag .. ": flag off again: the card is gone")
+				if madeFF then FF:Destroy() else FF:SetAttribute("AUTO_COLLECT", hadFlag) end
+				Shop.refresh()
 			end
 
 			-- ===================================================== restricted: the Spin card, screen and spin products are gone, the rest unchanged
@@ -690,7 +776,8 @@ else
 			end
 			-- the Pets entry calls Pets.open (guarded); the repo scan covers the removed items; the shop has exactly the 14 keys of Ids
 			check(src("Shop"):find("Pets.open()", 1, true) ~= nil and src("Shop"):find("pets_card", 1, true) ~= nil, "Ui/Shop: the Pets entry calls Pets.open()")
-			check(#Ids.SHOP_KEYS == 18, "Ids.SHOP_KEYS has 18 keys (11 passes incl. the 4 pet passes, W3; 7 products)", #Ids.SHOP_KEYS)
+			check(#Ids.SHOP_KEYS == (if table.find(Ids.PASSES, "pass_auto_collect") then 19 else 18), "Ids.SHOP_KEYS has 18 keys (11 passes incl. the 4 pet passes, W3; 7 products), 19 with pass_auto_collect", #Ids.SHOP_KEYS)
+			check(N.ui.shop.desc.pass_auto_collect ~= nil and N.products.pass_auto_collect ~= nil and N.ui.prices.pass_auto_collect == 99, "Auto Collect: name, line and the R$ 99 fallback in the skin")
 			check(src("Spin"):find("SpinTable.ODDS", 1, true) ~= nil, "Ui/Spin reads the one odds table (Shared/SpinTable)")
 			check(not src("Spin"):find("percent%s*=%s*%d"), "Ui/Spin holds no odds number of its own")
 			for _, name in ipairs({ "Shop", "Spin", "StarterOffer" }) do

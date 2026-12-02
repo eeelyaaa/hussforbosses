@@ -70,5 +70,8 @@ Training.BUY_RATE = 5
 -- (the panel opens from the HUD tile and the bag sign, D 3.2).
 Training.REFUSE_IN_FIGHT = true
 Training.REFUSE_WHILE_CARRYING = true
+-- REL-UPG-1 (the manager, 2026-12-01: "we should allow upgrading walk and carry speed while holding a boss"): these tracks are bought
+-- while carrying too (the speed applies at once: Boosts.onChanged -> Carry.refreshSpeed). Every other track is still refused then.
+Training.WHILE_CARRYING_OK = { walk = true, carry = true }
 
 return Training

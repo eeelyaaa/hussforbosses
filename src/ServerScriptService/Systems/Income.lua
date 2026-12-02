@@ -324,6 +324,66 @@ function Income.collect(player: Player, spotIndex: number): number
 	return amount
 end
 
+-- The Auto Collect pass (requirements/auto-collect-pass.md; Systems/AutoCollect is the only caller): collects EVERY pad of the
+-- player's own placed bosses in ONE mutate, each exactly as a walk-over collect does (settleOp at Income.mult, then padCash = 0,
+-- then Session.ops.addCash earned). Only the owner's own profile bosses are read: a boss in the crate is not in p.bosses, and the
+-- boss the owner is carrying off its spot is skipped (its pad keeps what it had, as a walk-over would find it after the carry).
+-- No mutate when no pad holds cash. Records the stats and the funnel mark like a walk-over collect, but sends NO per-spot
+-- Base.Collected and no pad_collect analytics (the caller sends Base.AutoCollected and the auto_collect source).
+-- Returns (amount added, ascending spot indexes emptied); (0, {}) when nothing was collected or the mutate was refused.
+function Income.collectAll(player: Player): (number, { number })
+	local p = Session.get(player)
+	if not p or type(p.bosses) ~= "table" or #p.bosses == 0 then
+		return 0, {}
+	end
+	local now = Zones.now()
+	local mult = Income.mult(player, p)
+	local any = false
+	for _, b in ipairs(p.bosses) do
+		if typeof(b.spot) == "number" and not carried(p, b) and Income.onPad(p, b, now, mult) > 0 then
+			any = true
+			break
+		end
+	end
+	if not any then
+		return 0, {}
+	end
+	local total = 0
+	local spots: { number } = {}
+	local per: { [number]: number } = {}
+	local ok = Session.mutate(player, function(q)
+		total = 0
+		table.clear(spots)
+		table.clear(per)
+		for _, qb in ipairs(q.bosses) do
+			if typeof(qb.spot) == "number" and not carried(q, qb) then
+				local amount = Income.settleOp(q, qb, now, mult)
+				if amount > 0 then
+					qb.padCash = 0
+					total += amount
+					per[qb.spot] = amount
+					table.insert(spots, qb.spot)
+				end
+			end
+		end
+		if total > 0 then
+			Session.ops.addCash(q, total, false)
+		end
+	end)
+	if not ok or total <= 0 then
+		return 0, {}
+	end
+	table.sort(spots)
+	for _, i in ipairs(spots) do
+		table.insert(Income.stats.collects, { userId = player.UserId, spotIndex = i, amount = per[i], at = now, auto = true })
+		if #Income.stats.collects > 100 then
+			table.remove(Income.stats.collects, 1)
+		end
+	end
+	Funnel.mark(player, "FirstCashCollected")
+	return total, spots
+end
+
 -- The cash pads of a plot by SpotIndex (cached per plot model; re-read when one is added).
 local padCache: { [Instance]: { [number]: BasePart } } = {}
 local function padsOf(plot: Model): { [number]: BasePart }

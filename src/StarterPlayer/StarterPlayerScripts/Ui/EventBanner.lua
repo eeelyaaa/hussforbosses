@@ -1,14 +1,16 @@
 --!nonstrict
 -- Ui/EventBanner: the server-wide event announcements (F10; M4-F10-2, gui-designer). Contract: team/requirements/m3-feedback-contract.md sections 1, 5, 6.
 -- Lives in Hud.eventSlot() (top centre, 340 x 40 design px). The slot shows ONE thing at a time:
---   1. BIG arrival (titanHere, rushStart): a stud plate drops in (0.15 s, one 4 px shake), holds Config.Events.BANNER_S (4 s), then shrinks away.
---      Icon (Icons.titan / rareRush / event; id 0 = no icon, label only), headline from Names.events[key], the creature name + rarity chip
---      (Titan) or a rush line, and a live countdown.
+--   1. BRIEF arrival (titanHere, rushStart; EVT-UI-1): a compact stud plate (one headline line + one short line, 300 x 50 design px, was 400 x 92)
+--      drops in (0.15 s, one 4 px shake), holds Config.Events.NOTIFY_S (3 s), then shrinks and flies into the chip. Icon (Icons.titan / rareRush /
+--      event; id 0 = no icon), headline from Names.events[key], the creature name (Titan) or the rush line. A tap on the plate opens the card.
 --   2. NOTICE (every other key: titanSoon, titanBeaten, titanMore, titanLeaving, titanGone, rushEnd, titanBeatenGlobal): a white stud plate with the
 --      text, the same 4 s. The end of an event (titanGone, rushEnd) is such a notice.
---   3. the small BANNER (while Events.State says an event runs): a stud button with the icon, "TITAN  ZONE 3" and a live M:SS timer. Tap (or the
---      gamepad button) opens a small card (what it is, where, reward, "once per player" for the Titan). With both a Titan and a Rush up, the
---      banner alternates every BANNER_S.
+--   3. the timer CHIP (while Events.State says an event runs; EVT-UI-1): a small stud button, the event's icon and a live M:SS, right of centre
+--      (CHIP_BIAS), clear of the counters, the slot stacks and the Huss button. The last Config.Events.CHIP_WARN_S seconds it turns to the warning
+--      colour and pops each second. Tap (or the gamepad button) shows the brief plate again for NOTIFY_S (Controllers/EventGuide still aims
+--      the arrow on that tap). Hidden while the tutorial holds the top slot, under the fight plate in a fight (as before). With both a Titan and
+--      a Rush up, the chip alternates every BANNER_S.
 -- Announcements queue (Config.Events.BANNER_QUEUE_MAX), one at a time. While a fight shows (Hud.fightShowing) nothing big is shown: the small
 -- banner moves under the fight plate, big arrivals are skipped (the state already carries the banner), notices wait up to NOTICE_WAIT_S.
 -- Reduced motion (Controllers/Feel options): no drop, no shake, no shrink; the plate only fades. The banner never moves the Huss button, the hold bar
@@ -41,9 +43,9 @@ local BIG_KEYS = { titanHere = "titan", rushStart = "rush" } -- announcement key
 local KIND_OF_KEY = { titanSoon = "titan", titanHere = "titan", titanBeaten = "titan", titanMore = "titan", titanLeaving = "titan", titanGone = "titan", titanBeatenGlobal = "titan", rushStart = "rush", rushEnd = "rush" }
 local ORDER = { "titan", "rush" }
 local ICON_KEY = { titan = "titan", rush = "rareRush" }
-local BIG_MAX_W, BIG_H, BIG_MIN_W = 400, 92, 280
+local BIG_MAX_W, BIG_H, BIG_MIN_W = 300, 50, 280 -- EVT-UI-1: the brief plate (was 400 x 92)
+local CHIP_W, CHIP_H, CHIP_BIAS, CHIP_ICON = 84, 32, 96, 22 -- the timer chip, design px; CHIP_BIAS = how far right of centre it prefers
 local NOTICE_MAX_W = 340
-local BANNER_H, TIMER_W = 40, 66
 local IN_S, OUT_S, DROP_PX, SHAKE_PX = 0.15, 0.2, 24, 4
 local OVERDUE_S = 3 -- a state whose end passed this long ago is hidden even if the server has not cleared it
 
@@ -173,7 +175,7 @@ end
 -- Where a plate of up to maxW design px goes at the top centre: centred when it fits between the counters (and, for something tall, the slot
 -- stack) on the left and the screen edge (or `hi`, a limit from a button on the right), else slid right (or left) to clear them, else narrower.
 -- Returns width, dx (design px from the centre).
-local function fit(maxW: number, tall: boolean, hiLimit: number?): (number, number)
+local function fit(maxW: number, tall: boolean, hiLimit: number?, bias: number?): (number, number)
 	local root, s = rootInfo()
 	if not root then
 		return maxW, 0
@@ -206,7 +208,8 @@ local function fit(maxW: number, tall: boolean, hiLimit: number?): (number, numb
 		end
 	end
 	local w = math.clamp(math.min(maxW, hi - lo), math.min(BIG_MIN_W, maxW), maxW)
-	local c = rootW / 2
+	local mid = rootW / 2
+	local c = mid + (bias or 0) -- EVT-UI-1: the chip prefers a spot right of centre; the limits above still win
 	local x0 = c - w / 2
 	if x0 < lo then
 		x0 = lo
@@ -214,7 +217,7 @@ local function fit(maxW: number, tall: boolean, hiLimit: number?): (number, numb
 	if x0 + w > hi then
 		x0 = hi - w
 	end
-	return w, x0 + w / 2 - c
+	return w, x0 + w / 2 - mid
 end
 
 -- design-px left edge of the Huss button and the hold bar (the banner stays left of them where they share its rows)
@@ -346,44 +349,33 @@ local function buildBig(key: string, kind: string, args)
 	local icon = iconFor(kind)
 	local left = 12
 	if icon then
-		local ic = Kit.Icon(plate, icon, { name = "Icon", size = 64, position = UDim2.fromOffset(10, (BIG_H - 64) / 2) })
+		local ic = Kit.Icon(plate, icon, { name = "Icon", size = 36, position = UDim2.fromOffset(8, (BIG_H - 36) / 2) })
 		ic.ZIndex = 3
-		left = 84
+		left = 52
 	end
-	local textW = w - left - 12
-	local head = Kit.Text(plate, { name = "Headline", text = announceText(key, args), size = TY.title, position = UDim2.fromOffset(left, 6), sizeU = UDim2.fromOffset(textW, 30) })
+	local textW = w - left - 10
+	local head = Kit.Text(plate, { name = "Headline", text = announceText(key, args), size = TY.name, position = UDim2.fromOffset(left, 5), sizeU = UDim2.fromOffset(textW, 22) })
 	head.TextTruncate = Enum.TextTruncate.AtEnd
-	local row = Instance.new("Frame")
-	row.Name = "Row"
-	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromOffset(left, 38)
-	row.Size = UDim2.fromOffset(textW, 24)
-	row.Parent = plate
-	local list = Instance.new("UIListLayout")
-	list.FillDirection = Enum.FillDirection.Horizontal
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0, 8)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = row
-	local _, tier = Ids.parseCreature(creatureId)
-	if kind == "titan" and creatureId and N.creatures[creatureId] then
-		local nm = Kit.Text(row, { name = "Creature", text = N.creatures[creatureId], size = TY.name, sizeU = UDim2.fromOffset(0, 24) })
-		nm.AutomaticSize = Enum.AutomaticSize.X
-		nm.LayoutOrder = 1
-		if tier then
-			-- M5 G2 (M5-B-2 patch 2): RarityTag clamps tier 0 to COMMON; the Starter has its own chip
-			local chip = if tier == 0
-				then Kit.Chip(row, { name = "Rarity", fill = C.rarity.starter, text = string.upper(N.rarity.starter), textColor = C.ink })
-				else Kit.RarityTag(row, { name = "Rarity", tier = tier })
-			chip.LayoutOrder = 2
-		end
-	elseif kind == "rush" then
-		local line = Kit.Text(row, { name = "RushLine", text = words().rushLine, size = TY.name, sizeU = UDim2.fromOffset(textW, 24) })
-		line.TextTruncate = Enum.TextTruncate.AtEnd
+	local subText = if kind == "titan" then (creatureId and N.creatures[creatureId]) or "" else words().rushLine
+	if subText ~= "" then
+		local sub = Kit.Text(plate, { name = "Sub", text = subText, size = TY.small, position = UDim2.fromOffset(left, 27), sizeU = UDim2.fromOffset(textW, 18) })
+		sub.TextTruncate = Enum.TextTruncate.AtEnd
 	end
-	local cd = Kit.Text(plate, { name = "Countdown", text = "", size = TY.small, position = UDim2.fromOffset(left, 64), sizeU = UDim2.fromOffset(textW, 22) })
-	return group, plate, cd, zone, BIG_H, dx
+	-- a tap on the brief plate opens the card (what it is, where, reward): the chip's job is the re-show, the plate's is the detail
+	-- (a Frame that takes taps, not a button: the plate is a transient read-out, the touch-floor audit is for buttons)
+	local hit = Instance.new("Frame")
+	hit.Name = "CardHit"
+	hit.BackgroundTransparency = 1
+	hit.Active = true
+	hit.Size = UDim2.fromScale(1, 1)
+	hit.ZIndex = 10
+	hit.Parent = plate
+	hit.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			EventBanner.openCard(kind)
+		end
+	end)
+	return group, plate, nil, zone, BIG_H, dx
 end
 
 local function buildNotice(key: string, kind: string, args)
@@ -424,7 +416,7 @@ local function startStage(item)
 	stats.shown += 1
 	local y = yOffset()
 	local motion = not reduced()
-	stage = { kind = if isBig then "big" else "notice", key = key, ev = kind, group = group, plate = plate, countdown = countdown, t = 0, phase = "in", h = h, y = y, dx = dx, text = announceText(key, item.args), motion = motion }
+	stage = { kind = if isBig then "big" else "notice", key = key, ev = kind, group = group, plate = plate, countdown = countdown, t = 0, phase = "in", h = h, y = y, dx = dx, text = announceText(key, item.args), motion = motion, hold = if isBig then Config.Events.NOTIFY_S else Config.Events.BANNER_S }
 	if motion then
 		group.Position = UDim2.new(0.5, dx, 0, y - h - DROP_PX)
 		tweenTo(group, { Position = UDim2.new(0.5, dx, 0, y) }, IN_S)
@@ -452,10 +444,13 @@ local function beginOut()
 	local g = stage.group
 	if stage.motion then
 		local sc = g:FindFirstChild("Shrink")
+		-- EVT-UI-1: a brief plate flies into the chip's spot while it shrinks (the chip pops in where it lands)
+		local fly = stage.kind == "big" and banner ~= nil and banner.dx ~= nil
 		if sc then
-			tweenTo(sc, { Scale = 0.5 }, OUT_S, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tweenTo(sc, { Scale = if fly then 0.3 else 0.5 }, OUT_S, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		end
-		tweenTo(g, { GroupTransparency = 1, Position = UDim2.new(0.5, stage.dx, 0, stage.y - 8) }, OUT_S, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local target = if fly then UDim2.new(0.5, banner.dx, 0, banner.y or stage.y) else UDim2.new(0.5, stage.dx, 0, stage.y - 8)
+		tweenTo(g, { GroupTransparency = 1, Position = target }, OUT_S, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	else
 		tweenTo(g, { GroupTransparency = 1 }, OUT_S)
 	end
@@ -502,6 +497,10 @@ end
 
 -- ---------------------------------------------------------------- the small banner and the card
 
+local function warnColour(kind: string): Color3
+	return if kind == "titan" then C.hussRed else C.alarmOrange -- the chip's last seconds: one step up from its own colour
+end
+
 local function buildBanner()
 	if banner or not slot then
 		return
@@ -511,24 +510,19 @@ local function buildBanner()
 	root.BackgroundTransparency = 1
 	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Position = UDim2.new(0.5, 0, 0, 0)
-	root.Size = UDim2.fromOffset(340, BANNER_H)
+	root.Size = UDim2.fromOffset(CHIP_W, CHIP_H)
 	root.ZIndex = 41
 	root.Parent = slot
-	local b = Kit.Button(root, { name = "Banner", text = "", fill = C.alarmOrange, size = UDim2.fromScale(1, 1), textSize = TY.name })
+	local b = Kit.Button(root, { name = "Banner", text = "", fill = C.alarmOrange, size = UDim2.fromScale(1, 1), textSize = TY.small })
 	b.face.Selectable = true
-	local label = b.label
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	local timer = Kit.Text(b.face, { name = "Timer", text = "", size = TY.button, align = Enum.TextXAlignment.Right, anchor = Vector2.new(1, 0), position = UDim2.new(1, -10, 0, 0), sizeU = UDim2.fromOffset(TIMER_W, BANNER_H) })
+	local label = b.label -- keeps the event's name ("TITAN ZONE 3") for checks and screen readers; the chip shows icon + time only
+	label.Visible = false
+	local timer = Kit.Text(b.face, { name = "Timer", text = "", size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(8, 0), sizeU = UDim2.fromOffset(CHIP_W - 14, CHIP_H) })
 	timer.ZIndex = 4
 	banner = { root = root, button = b, label = label, timer = timer, shown = nil, icon = nil }
 	b.onActivated(function()
 		if banner and banner.kind then
-			if card and card.modal and card.modal.isOpen() and card.kind == banner.kind then
-				EventBanner.closeCard()
-			else
-				EventBanner.openCard(banner.kind)
-			end
+			EventBanner.reshow(banner.kind) -- EVT-UI-1: a tap shows the brief plate again
 		end
 	end)
 end
@@ -542,20 +536,20 @@ end
 
 local function styleBanner(kind: string)
 	local b = banner
-	b.button.restyle(eventColour(kind), C.white)
+	b.warn = nil -- refreshBanner re-applies the colour for the new kind
 	local icon = iconFor(kind)
 	if b.icon then
 		b.icon:Destroy()
 		b.icon = nil
 	end
-	local left = 12
+	local left = 8
 	if icon then
-		b.icon = Kit.Icon(b.button.face, icon, { name = "Icon", size = 30, position = UDim2.fromOffset(6, 5) })
+		b.icon = Kit.Icon(b.button.face, icon, { name = "Icon", size = CHIP_ICON, position = UDim2.fromOffset(6, (CHIP_H - CHIP_ICON) / 2) })
 		b.icon.ZIndex = 4
-		left = 42
+		left = 6 + CHIP_ICON + 4
 	end
-	b.label.Position = UDim2.fromOffset(left, 0)
-	b.label.Size = UDim2.new(1, -(left + TIMER_W + 10), 1, 0)
+	b.timer.Position = UDim2.fromOffset(left, 0)
+	b.timer.Size = UDim2.fromOffset(CHIP_W - left - 6, CHIP_H)
 end
 
 refreshBanner = function()
@@ -571,13 +565,14 @@ refreshBanner = function()
 	end
 	rot = ((rot - 1) % #act) + 1
 	local kind = act[rot]
-	local visible = stage == nil
+	-- the brief plate, a notice and the zone card own the slot while they show; the tutorial's speech plate lives there too (EVT-UI-1)
+	local visible = stage == nil and not Hud.tutorialHolds()
 	do
 		local okZ, ZC = pcall(function()
 			return require(script.Parent.ZoneCard)
 		end)
 		if okZ and ZC and ZC.busy() then
-			visible = false -- the zone card owns the slot while it shows
+			visible = false
 		end
 	end
 	if banner.kind ~= kind then
@@ -587,15 +582,28 @@ refreshBanner = function()
 	end
 	banner.label.Text = bannerText(kind)
 	banner.timer.Text = timerText(kind)
+	local r = remaining(kind)
+	local warn = r ~= nil and r <= Config.Events.CHIP_WARN_S
+	if banner.warn ~= warn then
+		banner.warn = warn
+		banner.button.restyle(if warn then warnColour(kind) else eventColour(kind), C.white)
+	end
+	if warn and visible and r then
+		local sec = math.ceil(r)
+		if banner.pulse ~= sec then
+			banner.pulse = sec
+			Kit.popScale(banner.root, 1.12, 0.06, 0.1) -- a pop each second (Kit.popScale is a no-op under reduced motion)
+		end
+	end
 	local y = yOffset()
 	local hroot = Hud.root()
 	local slotTop = hroot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
-	-- M5 G0: the arrival pop scales the banner to 1.06 about its centre, so keep half of that growth (6% of 340 / 2,
-	-- rounded up) clear of the Huss button too (ScreensEvent E10 measured 2 px of overlap mid-pop at 874x402 and 640x300)
-	local lim = rightLimit(slotTop + y, slotTop + y + 50)
-	local w, dx = fit(340, false, lim and (lim - 11) or nil)
-	banner.root.Size = UDim2.fromOffset(w, BANNER_H)
+	-- the arrival pop scales the chip to 1.06 about its centre: keep half of that growth clear of the Huss button too (M5 G0)
+	local lim = rightLimit(slotTop + y, slotTop + y + CHIP_H + 10)
+	local w, dx = fit(CHIP_W, true, lim and (lim - 11) or nil, CHIP_BIAS)
+	banner.root.Size = UDim2.fromOffset(w, CHIP_H)
 	banner.root.Position = UDim2.new(0.5, dx, 0, y)
+	banner.dx, banner.y = dx, y
 	local was = banner.root.Visible
 	banner.root.Visible = visible
 	if visible and (not was or banner.shown ~= kind) then
@@ -607,7 +615,7 @@ refreshBanner = function()
 	if not visible then
 		banner.shown = nil
 	end
-	Hud.linkPad() -- M4-05: the gamepad focus chain follows the banner's visibility
+	Hud.linkPad() -- M4-05: the gamepad focus chain follows the chip's visibility
 end
 
 local function cardText(kind: string): string
@@ -712,7 +720,7 @@ function EventBanner.tick(dt: number)
 		if fighting and stage.phase ~= "out" then
 			beginOut()
 		end
-		local hold = Config.Events.BANNER_S
+		local hold = stage.hold or Config.Events.BANNER_S
 		if stage.phase == "in" and stage.t >= IN_S then
 			stage.phase = "hold"
 			if stage.motion and not reduced() then
@@ -774,6 +782,24 @@ function EventBanner.show(key: string, args)
 		table.remove(queue, 1)
 		stats.dropped += 1
 	end
+	pump()
+	return true
+end
+
+-- EVT-UI-1: the chip's tap: the brief plate again (NOTIFY_S) for the event the chip shows. Skipped in a fight like any arrival.
+function EventBanner.reshow(kind: string): boolean
+	if not built or (kind ~= "titan" and kind ~= "rush") or not state[kind] then
+		return false
+	end
+	if stage and stage.kind == "big" and stage.ev == kind then
+		return false
+	end
+	for _, q in ipairs(queue) do
+		if q.reshow then
+			return false
+		end
+	end
+	table.insert(queue, 1, { key = if kind == "titan" then "titanHere" else "rushStart", args = {}, at = os.clock(), reshow = true })
 	pump()
 	return true
 end

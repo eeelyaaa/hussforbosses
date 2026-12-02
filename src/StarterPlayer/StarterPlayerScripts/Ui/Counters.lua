@@ -144,7 +144,10 @@ end
 -- plate (same Kit.Counter, cash green, the cash icon, "$" + Counters.short) for a modal header (Hud.modal p.cash). It follows the cash live:
 -- every Counters.setCash sets it too (and bumps it on a rise). Sized by the header (sizeHeaderCash): the plate, its icon and its number
 -- scale down together so plate and icon stay inside the header with the close button's gap.
-local headerCash = setmetatable({}, { __mode = "k" }) -- value label -> true
+-- REL-UI-9 (the manager, 2026-12-01: buying in Upgrades "doesn't update the money counter on the overlay"): this was a weak-keyed table.
+-- A label held only by the game tree has no strong Lua reference, so the garbage collector dropped its entry after a while and the header
+-- copy stopped following the cash. Strong keys now; an entry leaves when its label is destroyed (below) or found without a parent.
+local headerCash = {} -- value label -> true
 local function headerFmt(n: number): string
 	return CASH_PREFIX .. Counters.short(n)
 end
@@ -157,6 +160,9 @@ function Counters.headerCash(parent: Instance)
 		end
 	end
 	headerCash[v] = true
+	v.Destroying:Connect(function()
+		headerCash[v] = nil
+	end)
 	f:SetAttribute("HeaderCash", true)
 	return f
 end

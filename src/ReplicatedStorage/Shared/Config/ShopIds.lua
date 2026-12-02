@@ -18,6 +18,9 @@ local ShopIds = {
 	pass_pet_guard = 2100320261,
 	pass_pet_focus = 2099132306,
 	pass_pet_vault = 2098658341,
+	-- Auto Collect (requirements/auto-collect-pass.md; created 2026-12-01 by the main session, group-owned, OFF SALE until the
+	-- release puts it on sale at 99; team/assets.md). Behind Config.Features AUTO_COLLECT: Shop.Buy refuses it while the flag is off.
+	pass_auto_collect = 2105488880,
 	-- developer products
 	product_cash_small = 3736423996,
 	product_cash_medium = 3736424184,

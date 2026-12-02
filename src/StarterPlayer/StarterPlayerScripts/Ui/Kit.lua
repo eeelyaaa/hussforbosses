@@ -2131,6 +2131,11 @@ local TextService = game:GetService("TextService")
 function Kit.textSize(designSize: number): number
 	return floorSize(designSize)
 end
+-- TUT-PHONE-1: change a Kit.Text label's design size later (the floor and the rescale keep working)
+function Kit.setTextSize(label: TextLabel, designSize: number)
+	state.texts[label] = designSize
+	label.TextSize = floorSize(designSize)
+end
 function Kit.measure(text: string, designSize: number, width: number, body: boolean?): Vector2
 	-- REL-UI-1: text that sat in a well in the body face now stands on the studs in the heavy face (Kit.unplain), so every measure is
 	-- the heavy face's: a box measured for body text would cut the wider heavy words. `body` is kept in the signature for the callers.

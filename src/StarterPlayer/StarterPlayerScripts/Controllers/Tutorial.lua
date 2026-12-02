@@ -241,7 +241,7 @@ local function bossPoint(): Vector3?
 	end
 	for _, id in ipairs(ids) do
 		local st = BV.roamState(id)
-		if st and not st.beaten then
+		if st and not st.beaten and not st.taken then -- REL-BOSS-1: skip a boss another player is fighting
 			return st.wanted
 		end
 	end
@@ -264,7 +264,7 @@ local function bossRoamer(): any
 	end
 	for _, id in ipairs(ids) do
 		local st = BV.roamState(id)
-		if st and not st.beaten then
+		if st and not st.beaten and not st.taken then -- REL-BOSS-1: skip a boss another player is fighting
 			return st
 		end
 	end
@@ -714,7 +714,7 @@ local function goalTarget(): (string?, (() -> Vector3?)?)
 		local me = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		for _, rid in ipairs(BV.roamIds()) do
 			local st = BV.roamState(rid)
-			if st and st.creatureId == id and not st.beaten and st.wanted then
+			if st and st.creatureId == id and not st.beaten and not st.taken and st.wanted then
 				local d = if me then (st.wanted - (me :: BasePart).Position).Magnitude else 0
 				if d < bd then
 					best, bd = st.wanted, d

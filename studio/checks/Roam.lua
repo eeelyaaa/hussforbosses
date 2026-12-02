@@ -135,9 +135,9 @@ local function phaseA()
 		Z.m5Live() and G.ROOM_END == M.REGION.ROOM_END and G.ROOM_WIDTH == M.REGION.ROOM_WIDTH and G.ROAM_ALONG_MIN == M.REGION.ROAM_ALONG_MIN and G.ROAM_ALONG_MAX == M.REGION.ROAM_ALONG_MAX
 		and G.ROAM_HALF_WIDTH == M.REGION.ROAM_HALF_WIDTH and Z.gateZ(1) == M.FALLBACK_AREA.GATE_FIRST and Z.gateZ(6) == M.FALLBACK_AREA.GATE_FIRST + 5 * M.FALLBACK_AREA.GATE_STEP,
 		("room %s..%s width %s, roam %s..%s x %s, gate 2 %s, gate 6 %s"):format(s(G.ROOM_START), s(G.ROOM_END), s(G.ROOM_WIDTH), s(G.ROAM_ALONG_MIN), s(G.ROAM_ALONG_MAX), s(G.ROAM_HALF_WIDTH), s(Z.gateZ(2)), s(Z.gateZ(6))))
-	L.check(ctx, "M5 roam numbers: ROLLING 2, LIFE 60, STAGGER 30, SPACING 20, SPAWN_AWAY 20, RESPAWN 6, ANCHOR_BACK 10; MIN_LIVE 3 (zone 1: 4) = each zone's full count",
+	L.check(ctx, "M5 roam numbers: ROLLING 2, LIFE 60, STAGGER 30, SPACING 20, SPAWN_AWAY 20, RESPAWN 3 (REL-BOSS-3; was 6), ANCHOR_BACK 10; MIN_LIVE 3 (zone 1: 4) = each zone's full count",
 		P.ROLLING == M.ROAM.ROLLING and P.LIFE_S == M.ROAM.LIFE_S and P.STAGGER_S == M.ROAM.STAGGER_S and P.TARGET_SPACING == M.ROAM.TARGET_SPACING and P.SPAWN_AWAY == M.ROAM.SPAWN_AWAY
-		and M.RESPAWN_S == 6 and P.ANCHOR_BACK_S == 10 and Roam.minLive(1) == #Roam.anchorsOf(1) + P.ROLLING and Roam.minLive(2) == #Roam.anchorsOf(2) + P.ROLLING,
+		and M.RESPAWN_S == 3 and P.ANCHOR_BACK_S == 10 and Roam.minLive(1) == #Roam.anchorsOf(1) + P.ROLLING and Roam.minLive(2) == #Roam.anchorsOf(2) + P.ROLLING,
 		("full count per zone 1..6: %d, %d x5; minLive %d / %d"):format(#Roam.anchorsOf(1) + P.ROLLING, #Roam.anchorsOf(2) + P.ROLLING, Roam.minLive(1), Roam.minLive(2)))
 	local A2 = Roam.anchorsOf(1)[2]
 	L.check(ctx, "M5 anchors: zone 1 = z1_t1 (z1_anchor) + the bag boss z1_t0 (z1_anchor2, leash 30 around along 50 / across -14, speed 3); zones 2-6 one Common",
@@ -333,6 +333,7 @@ local function phaseC()
 	local id = "z1_anchor"
 	local f = startIn(id)
 	if not L.check(ctx, "C1 Fight.Start in range on the zone 1 anchor (a roaming boss) starts a fight", f ~= nil, f and f.creatureId) then return end
+	local rollC1 = Roam.raw(id).rollId -- REL-BOSS-1: the roll this fight captures
 	local leg = Roam.legPayload(id)
 	local p1 = Roam.positionAt(id, Zones.now())
 	task.wait(0.5)
@@ -345,9 +346,10 @@ local function phaseC()
 	for i = #Fight.stats.log, 1, -1 do if Fight.stats.log[i].fightId == f.fightId and Fight.stats.log[i].kind == "win" then lastWin = Fight.stats.log[i] break end end
 	L.check(ctx, "C2 the fight on the roamer is won", lastWin ~= nil)
 	L.check(ctx, "C2 zonesBeaten gains 1 (the creature's home zone)", table.find(zonesBeaten(), 1) ~= nil, table.concat(zonesBeaten(), ","))
-	L.check(ctx, "C2 the anchor is beaten for this player (Zones.RoamBeaten sent with backAt)", Roam.isBeaten(p, id))
+	L.check(ctx, "C2 the anchor is beaten for this player", Roam.isBeaten(p, id))
 	task.wait(0.2)
-	L.check(ctx, "C2 released after the fight: no longer held", not Roam.get(id).held)
+	-- REL-BOSS-1: was "released after the fight: no longer held" (the anchor stayed, per player); now the win captures it for everyone
+	L.check(ctx, "C2 (REL-BOSS-1) the win captured the anchor: gone for everyone (Roam.get nil, x = true on the wire)", Roam.get(id) == nil and Roam.legPayload(id) ~= nil and Roam.legPayload(id).x == true)
 	local c = L.waitFor(function() local x = Carry.get(p); return x and x.state == "carrying" and x end, 2)
 	L.check(ctx, "C3 carrying z1_t1 after the win (Carry from Fight.onEnd)", c ~= nil and c.creatureId == "z1_t1", c and c.creatureId)
 	-- C4 the loop's end: place it on the plot
@@ -363,9 +365,12 @@ local function phaseC()
 		L.check(ctx, "C4 the roamer's creature placed on the plot (core loop: fight a roaming boss -> carry -> place)", why == nil and placed and Carry.get(p) == nil, tostring(why))
 	end
 	-- C5 beaten until back (PadFastBack 2 was set before the win)
-	local f2 = startIn(id)
-	L.check(ctx, "C5 the beaten anchor: Fight.Start refused 'beaten' (no fight)", f2 == nil and Fight.canStart(p, id) == "beaten", tostring(Fight.canStart(p, id)))
-	L.waitFor(function() return not Roam.isBeaten(p, id) end, 3)
+	-- REL-BOSS-1: was "refused 'beaten'" (still on the map for others); captured, it is gone for everyone until it respawns
+	local why5 = Fight.canStart(p, id)
+	local raw5 = Roam.raw(id)
+	L.check(ctx, "C5 (REL-BOSS-1) the captured roll takes no fight ('bad' while gone, or 'beaten'); or it already respawned as a NEW roll",
+		((why5 == "bad" or why5 == "beaten") and Fight.begin(p, id) == nil) or (raw5 ~= nil and raw5.rollId > (rollC1 or math.huge)), tostring(why5) .. " roll " .. tostring(raw5 and raw5.rollId) .. " won " .. tostring(rollC1))
+	L.waitFor(function() return Roam.get(id) ~= nil and not Roam.isBeaten(p, id) end, 4)
 	standFrom(id, 2)
 	L.check(ctx, "C5 the anchor is back for this player after its back time", not Roam.isBeaten(p, id) and Fight.canStart(p, id) == nil, tostring(Fight.canStart(p, id)))
 	-- C6 a mixed roll: a zone 3 creature in zone 1 pays zonesBeaten 3
@@ -376,17 +381,24 @@ local function phaseC()
 	setv("SetPower", 1e7)
 	local f3 = startIn("z1_roam1")
 	L.check(ctx, "C6 the fight's creature is the roll's (z3_t1), power 2,500", f3 ~= nil and f3.creatureId == "z3_t1" and f3.bossPower == 2500, f3 and f3.creatureId)
-	-- M5-Z-2: another player's fight is running on the same roll (a stand-in hold: Studio has one player)
+	-- M5-Z-2 had a stand-in second fight on the same roll here (it stayed on the map for it). REL-BOSS-1: one fighter, so the stand-in's
+	-- hold is REFUSED while this player fights; the win captures the roll and it leaves for everyone at the release.
 	local OTHER = -7707
-	Roam.hold("z1_roam1", OTHER, nil)
+	local otherOk = Roam.hold("z1_roam1", OTHER, nil)
+	L.check(ctx, "C6 (REL-BOSS-1) a second fighter's hold on the held roll is refused (one fighter per boss)", otherOk == false)
 	local roll0 = Roam.raw("z1_roam1").rollId
+	-- the respawn is lengthened at runtime for SF1 (the roll must still be gone through the Leave + Rejoin); BossLock measures the real 6 s
+	local respawn0 = Config.Zones.M5.RESPAWN_S
+	Config.Zones.M5.RESPAWN_S = 40
+	local t0 = Zones.now()
 	if f3 then winNow(f3) end
 	L.check(ctx, "C6 zonesBeaten gains 3 (home zone), not a second 1 (D 1.3)", table.find(zonesBeaten(), 3) ~= nil, table.concat(zonesBeaten(), ","))
 	clearCarry()
-	local g6 = Roam.get("z1_roam1")
-	L.check(ctx, "M5 C6 capture: the first win captures the roll; while another fight still holds it, it stays on the map for that fight (held, captured)", g6 ~= nil and g6.captured == true and g6.held and Roam.raw("z1_roam1").rollId == roll0, g6 and ("captured %s held %s"):format(tostring(g6.captured), tostring(g6.held)))
-	L.check(ctx, "C6 the beaten roll is refused 'beaten' (once per roll; M5: a captured roll takes no new fight)", Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
-	-- SF1 (M3-06): a leave and rejoin on the same server is the same player: still 'beaten' for that roll. Studio's
+	local raw = Roam.raw("z1_roam1")
+	L.check(ctx, "M5 C6 (REL-BOSS-1) the win captured the roll and it left for everyone at the fight's release (gone, x = true on the wire)", raw.gone == true and raw.rollId == roll0 and Roam.get("z1_roam1") == nil and Roam.legPayload("z1_roam1").x == true)
+	L.check(ctx, "C6 the captured roll takes no fight ('bad': gone) and is beaten for this player", Fight.canStart(p, "z1_roam1") == "bad" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
+	L.check(ctx, "M5 C6 respawn scheduled RESPAWN_S after the capture leave (raw.nextAt - leftAt; runtime 40 for SF1)", raw.nextAt ~= nil and raw.leftAt ~= nil and math.abs(raw.nextAt - raw.leftAt - 40) < 0.05 and raw.leftAt - t0 < 15, raw.nextAt and ("%.2f s"):format(raw.nextAt - raw.leftAt))
+	-- SF1 (M3-06): a leave and rejoin on the same server is the same player: the same roll is still not theirs to fight. Studio's
 	-- Leave / Rejoin hooks keep the Player object, so the leave's own cleanup (Roam.playerLeft) is called by hand.
 	L.hook(ctx, "Leave", true)
 	L.waitFor(function() return Session.get(p) == nil end, 10)
@@ -395,18 +407,13 @@ local function phaseC()
 	L.waitFor(function() return Session.get(p) ~= nil and Session.state(p) == "live" end, 15)
 	task.wait(0.3)
 	setv("SetPower", 1e7)
-	local stillSame = Roam.raw("z1_roam1") and Roam.raw("z1_roam1").rollId == roll0 and not Roam.raw("z1_roam1").gone
-	if stillSame then standFrom("z1_roam1", Roam.extent("z1_roam1").half + 1) end
-	L.check(ctx, "C6 SF1: after Leave + the leave's cleanup + Rejoin on the same server, the same roll is still refused 'beaten' (keyed by UserId)", stillSame and Fight.canStart(p, "z1_roam1") == "beaten" and Roam.isBeaten(p, "z1_roam1"), tostring(Fight.canStart(p, "z1_roam1")))
-	-- the other fight ends: the roll leaves for everyone at once; the next roll RESPAWN_S later, SPAWN_AWAY from the player
+	local stillSame = Roam.raw("z1_roam1") and Roam.raw("z1_roam1").rollId == roll0
+	L.check(ctx, "C6 SF1: after Leave + the leave's cleanup + Rejoin on the same server, the same roll is still beaten for this player and takes no fight", stillSame and Roam.isBeaten(p, "z1_roam1") and Fight.canStart(p, "z1_roam1") ~= nil, tostring(Fight.canStart(p, "z1_roam1")))
+	Config.Zones.M5.RESPAWN_S = respawn0
+	-- the next roll now (ForceRoam: arrive), SPAWN_AWAY from the player, a fresh life
 	local me = L.Bag.root(p)
-	local t0 = Zones.now()
-	Roam.release("z1_roam1", OTHER)
-	local raw = Roam.raw("z1_roam1")
-	L.check(ctx, "M5 C6 the last fight on the captured roll ended: it leaves for everyone at once (gone, x = true on the wire)", raw.gone == true and Roam.get("z1_roam1") == nil and Roam.legPayload("z1_roam1").x == true)
-	local back = L.waitFor(function() local r = Roam.raw("z1_roam1"); return r and not r.gone and r.rollId > roll0 and r end, Config.Zones.M5.RESPAWN_S + 2)
-	local gap = Zones.now() - t0
-	L.check(ctx, ("M5 C6 respawn: the next roll arrives RESPAWN_S (%s s) after the capture leave"):format(s(Config.Zones.M5.RESPAWN_S)), back ~= nil and math.abs(gap - Config.Zones.M5.RESPAWN_S) <= 0.35, ("%.2f s"):format(gap))
+	setv("ForceRoam", "z1_roam1=z1_t2")
+	local back = L.waitFor(function() local r = Roam.raw("z1_roam1"); return r and not r.gone and r.rollId > roll0 and r end, 2)
 	local d = back and me and L.flat(back.leg.a, me.Position)
 	L.check(ctx, ("M5 C6 the new roll spawns at least SPAWN_AWAY (%s) studs from the player, with a fresh life"):format(s(P.SPAWN_AWAY)), back ~= nil and d ~= nil and d >= P.SPAWN_AWAY - 1e-3 and back.endsAt and math.abs((back.endsAt - back.leg.t) - P.LIFE_S) < 0.5, d and ("%.1f studs"):format(d))
 	L.check(ctx, "C6 after the respawn: not beaten (a new roll), not captured", not Roam.isBeaten(p, "z1_roam1") and Roam.get("z1_roam1") ~= nil and not Roam.get("z1_roam1").captured)
@@ -424,12 +431,15 @@ local function phaseC()
 	if f8 then winNow(f8) end
 	local tw = Zones.now()
 	clearCarry()
-	L.check(ctx, "M5 C8 won: beaten for this player only (anchorBack by UserId), back in ANCHOR_BACK_S 10; the bag boss stays on the server for everyone", Roam.isBeaten(p, "z1_anchor2") and Roam.get("z1_anchor2") ~= nil and not Roam.get("z1_anchor2").captured and Fight.canStart(p, "z1_anchor2") == "beaten",
+	-- REL-BOSS-1: was "beaten for this player only (anchorBack), back in ANCHOR_BACK_S; it stays on the server for everyone" and
+	-- "RoamBeaten carries backAt". Now the win captures the bag boss for everyone; it returns RESPAWN_S after its leave.
+	local raw8 = Roam.raw("z1_anchor2")
+	L.check(ctx, "M5 C8 (REL-BOSS-1) won: the bag boss is captured for EVERYONE (gone, x = true), beaten for this player, no fight", raw8 ~= nil and raw8.gone == true and Roam.get("z1_anchor2") == nil and Roam.legPayload("z1_anchor2").x == true and Roam.isBeaten(p, "z1_anchor2") and Fight.canStart(p, "z1_anchor2") == "bad",
 		tostring(Fight.canStart(p, "z1_anchor2")))
 	local payload = Roam.beatenPayload(p)
-	local backAt
-	for _, e in ipairs(payload.beaten) do if e.id == "z1_anchor2" then backAt = e.backAt end end
-	L.check(ctx, "M5 C8 Zones.RoamBeaten carries backAt = the win + 10 s (the client hides it for this player and brings it back with the spawn burst)", backAt ~= nil and math.abs((backAt - tw) - P.ANCHOR_BACK_S) <= 0.3, backAt and ("%.2f s"):format(backAt - tw))
+	local backAt = false
+	for _, e in ipairs(payload.beaten) do if e.id == "z1_anchor2" and e.backAt ~= nil then backAt = true end end
+	L.check(ctx, ("M5 C8 (REL-BOSS-1) no per-player backAt; the bag boss respawns RESPAWN_S (%s s) after its leave, the same creature"):format(s(Config.Zones.M5.RESPAWN_S)), backAt == false and raw8 ~= nil and math.abs((raw8.nextAt or 0) - (raw8.leftAt or 0) - Config.Zones.M5.RESPAWN_S) < 0.05 and (raw8.leftAt or 0) - tw < 1, raw8 and raw8.nextAt and ("%.2f s"):format(raw8.nextAt - raw8.leftAt))
 	-- C7 a loss: knocked, then closed; the roamer is released and walks on
 	setv("SetPower", 1)
 	local id2 = walkingRoamer(2)

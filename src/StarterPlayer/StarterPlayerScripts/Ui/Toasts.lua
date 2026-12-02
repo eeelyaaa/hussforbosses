@@ -329,6 +329,8 @@ function Toasts.start(ctx)
 				if not (okT and type(T) == "table" and T.active and T.active() and T.enoughPower and T.enoughPower()) then
 					Toasts.show(N.ui.toasts.fightLost, "warn")
 				end
+			elseif p.state == "refused" and p.reason == "taken" then
+				Toasts.reason("taken") -- REL-BOSS-1: another player got there first (a same-frame start, or a stale FIGHT on screen)
 			elseif p.state == "refused" and (p.reason == "cooldown" or p.reason == "closed" or p.reason == "beaten") then
 				-- REL-FIGHT-HDR: a refusal that lands while a fight is running or showing (a second FIGHT tap, the HUSS tap that starts it) is noise:
 				-- the fight IS on. Only a refusal with no fight up says "Wait a moment."

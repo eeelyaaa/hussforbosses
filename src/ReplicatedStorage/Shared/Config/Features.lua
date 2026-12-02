@@ -57,12 +57,15 @@ Features.FLAGS = {
 	BOSS_RUSH = { Studio = true, Live = false },
 	BOXING_RING = { Studio = true, Live = false },
 	SEASON = { Studio = true, Live = false },
+	-- the Auto Collect pass (requirements/auto-collect-pass.md, 2026-12-01; quiet release, the pass created off sale until then)
+	AUTO_COLLECT = { Studio = true, Live = true },
 } :: { [string]: Flag }
 
 -- flag -> the verification file (repo path from the game root) that holds its passed release gate. A flag may be Live = true
 -- only with an entry here whose file carries "GATE: PASS" (tools/check_features.py reads the file; the Studio check cannot).
 Features.GATES = {
 	PLAYTIME_REWARDS = "team/verification/playtime-rewards.md",
+	AUTO_COLLECT = "team/verification/auto-collect-pass.md",
 } :: { [string]: string }
 
 Features.FOLDER = "FeatureFlags" -- ReplicatedStorage.<FOLDER>: the clients' read-only copy (one boolean attribute per flag)

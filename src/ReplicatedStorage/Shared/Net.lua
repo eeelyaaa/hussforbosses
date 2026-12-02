@@ -142,6 +142,13 @@ Net.FAMILIES = {
 		--   On start the roamer stops (Roam.hold(roamerId, fightId)) and its life extends up to ROAM.FIGHT_EXTEND_MAX_S;
 		--   bossPos = the roamer's position then; spot = a fight spot from it, clear of the region walls and keep-outs.
 		-- Fight.State gains: roamerId?, hearts = Boosts hearts (up to 8), variant? ('titan').
+		-- REL-BOSS-1 (2026-12-01): every roamer is shared, one fighter and one capture. After 'beaten' (and a Titan's 'closed'):
+		--   another player's fight holds it, or another player captured it -> state 'refused', reason 'taken' (toast
+		--   Names.ui.reasons.taken). The claim is Roam.hold inside the same handler run, so one of two same-frame starts wins.
+		--   Anchors are no longer per player: the first win captures any roamer (Titan included) for everyone; it leaves
+		--   (Zones.Roam x = true) at the fight's release and an anchor returns RESPAWN_S later. Zones.RoamBeaten no longer
+		--   carries backAt (kept optional in the payload for old clients' code paths). A held roamer's leg has f = true:
+		--   clients draw it "in a fight" for everyone but the fighter (no FIGHT prompt, no ring, the beaten ghost).
 
 		-- M5-C-1 (m5-contract.md section 1; m5-design.md 1.2 to 1.8, P3: fights fight back). Sent by Systems/Fight
 		-- (M5-F-1), read by Controllers/Fight (M5-F-2), which raises the client view events (Controllers/FightEvents).
@@ -192,6 +199,10 @@ Net.FAMILIES = {
 		Place = ev("c2s", "{ spotIndex: number }"),
 		-- s2c to owner. The server collects when the owner's character is within Config.Base.COLLECT_RANGE of the cash pad.
 		Collected = ev("s2c", "{ spotIndex: number, amount: number }"),
+		-- s2c to owner (requirements/auto-collect-pass.md; Config.Features AUTO_COLLECT). The Auto Collect pass: once per server tick
+		-- (Config.AutoCollect.EVERY_S) that took cash, amount = cash added (> 0; fractional like Collected's, the client floors it), spots = the spot indexes whose pads were
+		-- emptied (ascending). No c2s remote: a client cannot start, speed up or aim a collect. Never sent while the flag is off.
+		AutoCollected = s2c("{ amount: number, spots: { number } }", "auto-collect-pass"),
 		-- c2s. Own plot, boss on that spot, within PLACE_RANGE, not carrying; the pad's cash stays on the pad (brief 8).
 		PickUp = c2s("{ spotIndex: number }", 4, "M2-11"),
 		-- c2s. Carrying, spot occupied, own plot, in range: the placed boss is

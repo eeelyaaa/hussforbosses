@@ -57,9 +57,20 @@ Tutorial.HOLD_BACK = { autoPunch = true, badges = true, starterOffer = true, dai
 
 -- M5-T-1 (Systems/Tutorial, server): how the steps are watched.
 Tutorial.POLL_S = 0.1 -- the server looks at each tutorial player's state this often (releases, pad, gate 1, plot, collects)
--- T5 target: the first of these that is live and not beaten by THIS player (anchors are per player: another player's
--- win or capture never hides the Bag Brute from a tutorial player; Systems/Roam M5-Z-2)
+-- T5 target. REL-BOSS-1 (the manager, 2026-12-01: "make sure that tutorial boss is shown specific for user. and if another user takes
+-- that boss, you send them to another one or spawn another one for them in the area"): every boss is shared now (one fighter, one
+-- capture), so Systems/Tutorial gives each tutorial player THEIR OWN target and keeps it while it stays free for them:
+--   1. a live Bag Brute (TARGET_CREATURE: z1_anchor2 or a spare) that is free (no other fight, not captured) and not already
+--      another tutorial player's target, nearest first;
+--   2. else a SPARE Bag Brute spawned for them in the bag boss's area (Roam.spawnSpare, SPARE.AWAY studs from every player);
+--   3. else (the spare cap reached) a free Bag Brute shared with another tutorial player, then the rest of TARGET_ROAMERS
+--      (Chomp Frog), then any free zone 1 boss.
+-- The target is re-checked every POLL_S; the moment another player fights or captures it, the next pick is made.
+-- Spares: at most SPARE.MAX at once per server; a spare nobody targets for SPARE.IDLE_S (and nobody fights) leaves and is removed;
+-- a captured spare is removed (never respawned).
+Tutorial.TARGET_CREATURE = "z1_t0"
 Tutorial.TARGET_ROAMERS = { "z1_anchor2", "z1_anchor" }
+Tutorial.SPARE = { MAX = 3, IDLE_S = 20, AWAY = 8 }
 -- T12 to T14 (doneBy client): Tutorial.Advance is refused 'early' sooner than this after the step began (seconds). The
 -- client's own pacing (UPGRADES_DWELL_S, TILE_SHOW_S, a tap) is longer; this only stops a scripted Advance chain.
 Tutorial.ADVANCE_MIN_S = { [12] = 1.0, [13] = 1.0, [14] = 0.5 }

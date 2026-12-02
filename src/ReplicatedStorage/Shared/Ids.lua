@@ -45,6 +45,7 @@ end
 Ids.PASSES = {
 	"pass_auto_punch",
 	"pass_perfect_auto_punch",
+	"pass_auto_collect", -- requirements/auto-collect-pass.md (2026-12-01): Systems/AutoCollect, behind Config.Features AUTO_COLLECT
 	"pass_2x_power",
 	"pass_2x_cash",
 	"pass_fast_carry",
@@ -175,8 +176,9 @@ Ids.VARIANTS = { "titan" }
 -- "z<zone>_roam<k>"; a Titan is "z<zone>_titan". These replace the pad ids "z<zone>_fixed" / "z<zone>_roll<k>".
 function Ids.roamer(zone: number, kind: string, k: number?): string
 	if kind == "anchor" then
-		if k == 2 then
-			return ("z%d_anchor2"):format(zone) -- M5: the second anchor (zone 1's bag boss)
+		if k and k >= 2 and k <= 9 then
+			-- M5: k 2 = the second anchor (zone 1's bag boss); REL-BOSS-1: k 3..9 = a tutorial spare (Systems/Roam.spawnSpare)
+			return ("z%d_anchor%d"):format(zone, k)
 		end
 		return ("z%d_anchor"):format(zone)
 	elseif kind == "titan" then
@@ -194,9 +196,12 @@ function Ids.parseRoamer(id: any): (number?, string?, number?)
 		return z, "anchor", nil
 	end
 	-- M5 (D 2.3): a zone's second anchor "z<z>_anchor2" (zone 1: the punching-bag boss, Config.Zones.M5.ANCHORS)
-	z = tonumber(string.match(id, "^z(%d)_anchor2$") or "")
-	if z and z >= 1 and z <= 6 then
-		return z, "anchor", 2
+	-- REL-BOSS-1: "z<z>_anchor3".."z<z>_anchor9" = a tutorial spare of that zone's bag boss (Systems/Roam.spawnSpare)
+	local za, ka = string.match(id, "^z(%d)_anchor(%d)$")
+	z = tonumber(za)
+	local kk = tonumber(ka)
+	if z and kk and z >= 1 and z <= 6 and kk >= 2 and kk <= 9 then
+		return z, "anchor", kk
 	end
 	z = tonumber(string.match(id, "^z(%d)_titan$") or "")
 	if z and z >= 1 and z <= 6 then

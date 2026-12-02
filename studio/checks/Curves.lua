@@ -67,7 +67,7 @@ local M5_ECON = {
 		["Zones.INCOME.z4_t1"] = 720, ["Zones.INCOME.z5_t1"] = 6300, ["Zones.INCOME.z6_t1"] = 50000,
 		["Zones.INCOME.z6_t6"] = 3000000, ["Zones.INCOME.z1_t0"] = 0.5, ["Zones.POWER.z1_t0"] = 10,
 		["Zones.ROAM.ROLLING"] = 2, ["Zones.ROAM.LIFE_S"] = 60, ["Zones.ROAM.STAGGER_S"] = 30,
-		["Zones.M5.RESPAWN_S"] = 6, ["Events.RUSH.ROLLING"] = 4, ["Events.RUSH.STAGGER_S"] = 15,
+		["Zones.M5.RESPAWN_S"] = 3, -- REL-BOSS-3 (was 6; m5-economy: no income difference between 3, 6 and 12 s) ["Events.RUSH.ROLLING"] = 4, ["Events.RUSH.STAGGER_S"] = 15,
 	},
 	milestones = { -- seconds from join
 		FirstBossPlaced = { 31, 36, 45 },

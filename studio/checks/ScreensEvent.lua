@@ -15,6 +15,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   E7 reduced motion: the plate only fades (starts transparent, no drop, no shake, no shrink); with motion it drops from above and shakes once
 --   E8 guards: missing fields, garbage payloads, unknown keys, an overdue state, nothing raises
 --   E9 look: strict stud audit (Kit.studAudit) of the slot, the card; no text under 14 px on screen (Kit.audit); touch target 44 px; tile alpha
+--   E11 EVT-UI-1 (the manager, 2026-12-01): the brief plate (<= 300 x 50 design px, NOTIFY_S) flies into the timer chip; chip clear of everything, ticking m:ss,
+--      warning colour in the last CHIP_WARN_S s, tap re-shows the plate, gone with the event, hidden while the tutorial holds the slot
 --   E10 overlap rows (design px, measured rects): the big plate, notice and banner against the Huss button, the hold bar, the fight plate, the
 --      counters and the left slot stack; inside the screen
 -- Leaves nothing behind (HUD destroyed, Config restored). Prints INFO lines with the measured rectangles.
@@ -143,6 +145,7 @@ for _, g in ipairs(StarterGui:GetChildren()) do
 end
 local oldBanner, oldQueue = Config.Events.BANNER_S, Config.Events.BANNER_QUEUE_MAX
 local BANNER_S = Config.Events.BANNER_S
+local NOTIFY_S = Config.Events.NOTIFY_S -- EVT-UI-1: the brief plate's hold (E2 and E7 replaced their 4 s rows)
 
 local ok, err = pcall(function()
 	for vi, v in ipairs(VPS) do
@@ -186,7 +189,7 @@ local ok, err = pcall(function()
 		end
 		local rootW = root.AbsoluteSize.X / Kit.scale()
 		check(br.x0 >= 0 and br.x1 <= rootW, tag .. ": E10 banner inside the screen", fmt(br))
-		check(br.x1 - br.x0 >= 250, tag .. ": banner at least 250 design px wide", fmt(br))
+		check(br.x1 - br.x0 >= 80 and br.x1 - br.x0 <= 100 and br.y1 - br.y0 <= 36, tag .. ": E1 EVT-UI-1 the chip is compact (80 to 100 x <= 36 design px; was 340 x 40)", fmt(br))
 		print(("ScreensEvent: INFO %s scale %.3f banner %s huss %s bar %s counters %s tiles %s"):format(tag, Kit.scale(), fmt(br), fmt(hr), barR and fmt(barR) or "-", cr and fmt(cr) or "-", tr and fmt(tr) or "-"))
 		-- toasts drop under the banner (the slot holds a child)
 		Toasts.show("x")
@@ -205,13 +208,9 @@ local ok, err = pcall(function()
 		check(s.banner == nil or not s.banner.visible, tag .. ": E2 the small banner is hidden while the big plate shows")
 		EventBanner.tick(0.2)
 		local plate = s.stage and s.stage.plate
-		local nm = plate and findText(plate, function(d) return d.Name == "Creature" end)
-		check(nm ~= nil and nm.Text == N.creatures.z3_t5, tag .. ": E2 creature name from the skin", nm and nm.Text)
-		local chip = plate and plate:FindFirstChild("Rarity", true)
-		local chipText = chip and chip:FindFirstChild("Text")
-		check(chipText ~= nil and chipText.Text == string.upper(N.tiers[5]), tag .. ": E2 rarity chip LEGENDARY", chipText and chipText.Text)
-		local cd = plate and plate:FindFirstChild("Countdown")
-		check(cd ~= nil and cd.Text == "ENDS IN 5:00", tag .. ": E2 countdown from state", cd and cd.Text)
+		local nm = plate and findText(plate, function(d) return d.Name == "Sub" end)
+		check(nm ~= nil and nm.Text == N.creatures.z3_t5, tag .. ": E2 (EVT-UI-1) second line is the creature name from the skin", nm and nm.Text)
+		check(plate ~= nil and plate:FindFirstChild("Countdown", true) == nil and plate:FindFirstChild("Rarity", true) == nil, tag .. ": E2 (EVT-UI-1) the brief plate has no countdown and no rarity chip (the chip has the time)")
 		check(plate ~= nil and plate.BackgroundColor3 == C.alarmOrange, tag .. ": E2 Titan plate is alarm orange (not a tier colour)")
 		check(plate ~= nil and plate:FindFirstChild("Studs") ~= nil, tag .. ": E2 big plate carries the stud tile")
 		task.wait(0.25)
@@ -231,13 +230,13 @@ local ok, err = pcall(function()
 		end
 		check(pr.x0 >= 0 and pr.x1 <= rootW, tag .. ": E10 big plate inside the screen", fmt(pr))
 		print(("ScreensEvent: INFO %s big plate %s (%.0f x %.0f design px)"):format(tag, fmt(pr), pr.x1 - pr.x0, pr.y1 - pr.y0))
-		advance(BANNER_S - 0.2 + 0.05, 0.05)
+		advance(NOTIFY_S - 0.2 + 0.05, 0.05)
 		s = snap()
-		check(s.stage ~= nil and s.stage.phase == "out", tag .. ": E2 after the hold the big plate shrinks away", s.stage and s.stage.phase)
+		check(s.stage ~= nil and s.stage.phase == "out", tag .. ": E2 after the 3 s hold (Config.Events.NOTIFY_S) the big plate shrinks away", s.stage and s.stage.phase)
 		advance(0.3)
 		s = snap()
 		check(s.stage == nil and s.banner ~= nil and s.banner.visible, tag .. ": E2 then the small banner is back")
-		check(s.banner ~= nil and (s.banner.timer == "4:55" or s.banner.timer == "4:56"), tag .. ": E2 timer after the arrival", s.banner and s.banner.timer)
+		check(s.banner ~= nil and (s.banner.timer == "4:56" or s.banner.timer == "4:57"), tag .. ": E2 timer after the arrival", s.banner and s.banner.timer)
 
 		-- E3 notices ------------------------------------------------------------------------------------------------------------------
 		EventBanner.onAnnounce({ key = "titanBeaten", userId = -5, creatureId = "z3_t5" })
@@ -285,7 +284,7 @@ local ok, err = pcall(function()
 		s = snap()
 		check(s.stage ~= nil and s.stage.kind == "big" and s.stage.ev == "rush" and s.stage.text == "RARE RUSH IN ZONE 2!", tag .. ": E4 rushStart big plate", s.stage and s.stage.text)
 		check(s.stage ~= nil and s.stage.plate.BackgroundColor3 == C.plateBlue, tag .. ": E4 Rush plate is plate blue")
-		local line = s.stage and findText(s.stage.plate, function(d) return d.Name == "RushLine" end)
+		local line = s.stage and findText(s.stage.plate, function(d) return d.Name == "Sub" end)
 		check(line ~= nil and line.Text == N.ui.events.rushLine, tag .. ": E4 rush line from the skin")
 		drain()
 		s = snap()
@@ -382,7 +381,7 @@ local ok, err = pcall(function()
 		EventBanner.tick(0.2)
 		task.wait(0.05)
 		check(g ~= nil and math.abs(g.Position.X.Offset - snap().stage.dx) < 0.5, tag .. ": E7 reduced: no shake", g and g.Position.X.Offset)
-		advance(BANNER_S - 0.2 + 0.05, 0.05)
+		advance(NOTIFY_S - 0.2 + 0.05, 0.05)
 		task.wait(0.25)
 		local sc = g and g.Parent and g:FindFirstChild("Shrink")
 		check(sc ~= nil and math.abs(sc.Scale - 1) < 0.01, tag .. ": E7 reduced: no shrink (the plate only fades)", sc and sc.Scale)
@@ -398,6 +397,62 @@ local ok, err = pcall(function()
 		Kit.forceMotion(false)
 		task.wait(0.01)
 		check(g ~= nil and math.abs(g.Position.X.Offset - dx0) > 0.5, tag .. ": E7 with motion the plate shakes once", g and g.Position.X.Offset)
+		drain()
+
+		-- E11 EVT-UI-1: the brief plate, then the chip -----------------------------------------------------------------------------------
+		EventBanner.onState({})
+		EventBanner.tick(0)
+		drain()
+		T = T0
+		EventBanner.onState({ rush = { zone = 2, endsAt = T + 40 } })
+		EventBanner.onAnnounce({ key = "rushStart", zone = 2, minutes = 3 })
+		task.wait(0.25)
+		local ps = settled()
+		local pr11 = rect(root, ps.plate)
+		local pw, ph = pr11.x1 - pr11.x0, pr11.y1 - pr11.y0
+		check(pw <= 302 and ph <= 52, tag .. ": E11 the brief plate is compact (<= 300 x 50 design px; was 400 x 92)", ("%.0f x %.0f"):format(pw, ph))
+		local topInset = game:GetService("GuiService").TopbarInset.Max.Y / Kit.scale()
+		check(pr11.y0 >= topInset - 0.5, tag .. ": E11 the plate sits below Roblox's top bar", ("%.1f vs %.1f"):format(pr11.y0, topInset))
+		local vpArea = v.vp.X * v.vp.Y
+		print(("ScreensEvent: INFO %s E11 brief plate %s %.0f x %.0f design = %.1f%% of the screen (was 400 x 92 = %.1f%% for 4 s, then 340 x 40 = %.1f%% for the whole event)"):format(tag, fmt(pr11), pw, ph, pw * ph * Kit.scale() ^ 2 / vpArea * 100, 400 * 92 * Kit.scale() ^ 2 / vpArea * 100, 340 * 40 * Kit.scale() ^ 2 / vpArea * 100))
+		advance(NOTIFY_S + 0.05, 0.05)
+		check(snap().stage ~= nil and snap().stage.phase == "out", tag .. ": E11 the plate leaves after NOTIFY_S (3 s)")
+		advance(0.3)
+		s = snap()
+		check(s.stage == nil and s.banner ~= nil and s.banner.visible, tag .. ": E11 then the chip shows")
+		task.wait()
+		local cr11 = rect(root, s.banner.face)
+		local cw, ch = cr11.x1 - cr11.x0, cr11.y1 - cr11.y0
+		check(string.match(s.banner.timer, "^%d+:%d%d$") ~= nil, tag .. ": E11 the chip shows m:ss", s.banner.timer)
+		check(cw <= 100 and ch <= 36, tag .. ": E11 chip size", ("%.0f x %.0f"):format(cw, ch))
+		print(("ScreensEvent: INFO %s E11 chip %s %.0f x %.0f design = %.2f%% of the screen"):format(tag, fmt(cr11), cw, ch, cw * ch * Kit.scale() ^ 2 / vpArea * 100))
+		check(cr11.y0 >= topInset - 0.5 and cr11.x0 >= 0 and cr11.x1 <= rootW, tag .. ": E11 chip inside the safe area", fmt(cr11))
+		local others = { { "Huss button", Hud.huss.instance() }, { "hold bar", bar and bar.root }, { "counters", require(Ui.Counters).instance() }, { "Tiles", root:FindFirstChild("Tiles") }, { "TilesR", root:FindFirstChild("TilesR") }, { "TilesS", root:FindFirstChild("TilesS") } }
+		for _, o in ipairs(others) do
+			local inst = o[2]
+			local rr11 = inst and inst:IsA("GuiObject") and inst.Visible and inst.AbsoluteSize.X > 0 and rect(root, inst)
+			check(not rr11 or not overlap(cr11, rr11), tag .. ": E11 chip clear of the " .. o[1], rr11 and (fmt(cr11) .. " vs " .. fmt(rr11)))
+		end
+		local pc = root:FindFirstChild("PlaytimeChipAnchor", true)
+		local pcc = pc and pc:FindFirstChild("PlaytimeChip")
+		local pcr = pcc and pcc.Visible and rect(root, pcc)
+		check(not pcr or not overlap(cr11, pcr), tag .. ": E11 chip clear of the playtime chip", pcr and fmt(pcr))
+		local t0txt = snap().banner.timer
+		advance(5, 0.5)
+		check(snap().banner.timer ~= t0txt and string.match(snap().banner.timer, "^0:%d%d$") ~= nil, tag .. ": E11 the chip counts down (" .. t0txt .. " -> " .. snap().banner.timer .. ")")
+		check(snap().banner.face.BackgroundColor3 ~= C.alarmOrange, tag .. ": E11 not in the warning colour before the last 10 s", tostring(snap().banner.face.BackgroundColor3))
+		advance(T0 + 40 - 9.5 - T, 0.5) -- 9.5 s left
+		check(snap().banner.face.BackgroundColor3 == C.alarmOrange, tag .. ": E11 warning colour in the last 10 s", tostring(snap().banner.face.BackgroundColor3))
+		check(EventBanner.reshow("rush"), tag .. ": E11 a tap re-shows the brief plate")
+		task.wait(0.25)
+		s = snap()
+		check(s.stage ~= nil and s.stage.kind == "big" and s.stage.text == "RARE RUSH IN ZONE 2!", tag .. ": E11 the re-shown plate is the same arrival text", s.stage and s.stage.text)
+		advance(NOTIFY_S + 0.3, 0.1)
+		check(snap().stage == nil and snap().banner ~= nil and snap().banner.visible, tag .. ": E11 the re-shown plate leaves after 3 s and the chip is back")
+		-- the tutorial holds the slot: the chip yields (Hud.tutorialHolds is the live gate; checked in play with the tutorial, here only the end)
+		EventBanner.onState({}) -- the server's State without the event
+		EventBanner.tick(0)
+		check(snap().banner == nil, tag .. ": E11 the chip is gone when the event ends", snap().banner and snap().banner.timer)
 		drain()
 
 		-- E8 guards -------------------------------------------------------------------------------------------------------------------

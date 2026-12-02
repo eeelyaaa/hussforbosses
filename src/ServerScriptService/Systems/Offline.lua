@@ -99,6 +99,21 @@ function Offline.pending(player: Player): any
 	return s and payload(s)
 end
 
+-- Auto Collect (requirements/auto-collect-pass.md): os.clock() seconds since the pending summary was held, or nil when none is
+-- pending; and whether this join's summary has been worked out yet (false from the join until begin has computed it, which
+-- can wait up to PASS_WAIT_S for the pass answers), so nothing drains the pads before the summary reads them.
+local heldAt: { [Player]: number } = {}
+local decided: { [Player]: boolean } = {}
+function Offline.pendingAge(player: Player): number?
+	if pendings[player] == nil then
+		return nil
+	end
+	return os.clock() - (heldAt[player] or os.clock())
+end
+function Offline.ready(player: Player): boolean
+	return decided[player] == true
+end
+
 -- Computes and (if there is something) holds the summary, then sends it at each SEND_AT_S while not collected.
 local function begin(player: Player, atJoin: boolean?)
 	gens[player] = (gens[player] or 0) + 1
@@ -133,10 +148,13 @@ local function begin(player: Player, atJoin: boolean?)
 	TestHooks.reports.offline = { userId = player.UserId, away = away, shown = s ~= nil, summary = s and payload(s) or nil, waited = waited, answered = Passes.answered(player), capSeconds = Income.capSeconds(player) }
 	if not s then
 		pendings[player] = nil
+		decided[player] = true
 		return
 	end
 	s.gen = gen
 	pendings[player] = s
+	heldAt[player] = os.clock()
+	decided[player] = true
 	print(("[HFB][offline] %d away %d s, earned $%d on %d pads"):format(player.UserId, away, s.total, (function()
 		local n = 0
 		for _ in pairs(s.perBoss) do
@@ -214,11 +232,14 @@ function Offline.start()
 		Offline.collect(player)
 	end)
 	Session.onJoin(function(player)
+		decided[player] = false -- Auto Collect waits until this join's summary is worked out
 		begin(player, true)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		pendings[player] = nil
 		gens[player] = nil
+		heldAt[player] = nil
+		decided[player] = nil
 	end)
 	-- Studio: LeaveAt n -> leftAt = now - n and every pad stamp n seconds earlier, then the join's computation again.
 	TestHooks.onSet("LeaveAt", function(v)

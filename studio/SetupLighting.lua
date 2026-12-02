@@ -16,6 +16,8 @@ local skins = RS:FindFirstChild("Skins")
 local mod = skins and skins:FindFirstChild("brickbrawl") and skins.brickbrawl:FindFirstChild("Lighting")
 if not mod then error("SetupLighting: ReplicatedStorage.Skins.brickbrawl.Lighting missing; run the DevSync sync first", 0) end
 local L = require(mod)
+-- REL-LIGHT-1: the skin returns one named set (classic / lt1 / warm); the switch is ACTIVE in Skins/brickbrawl/Lighting.lua.
+print(("SetupLighting: applying lighting set '%s'"):format(tostring(L.setName)))
 local passed, failed = 0, 0
 local function result(ok, what, detail)
 	if ok then passed += 1 else failed += 1 end
@@ -116,4 +118,4 @@ end
 local n = 0
 for _, c in ipairs(Lighting:GetChildren()) do if c:IsA("PostEffect") or c:IsA("Atmosphere") then n += 1 end end
 result(n == 5, "exactly 5 effect objects in Lighting (Atmosphere, Bloom, DepthOfField, ColorCorrection, SunRays)", tostring(n))
-print(("SetupLighting: %d passed, %d failed (phone preview = %s)"):format(passed, failed, tostring(PHONE)))
+print(("SetupLighting: %d passed, %d failed (set = %s, phone preview = %s)"):format(passed, failed, tostring(L.setName), tostring(PHONE)))
