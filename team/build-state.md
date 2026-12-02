@@ -539,3 +539,11 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
   cover, idle nudges), `ClientReady` analytics event. Build all after scripter-presave2 ends, then a short regression, then save.
 
 - 2026-12-02: M8 must START with a manager planning session (agenda at the top of `requirements/m8-plan.md`: BASE-RARITY-2 + all open questions/mockups). Do not launch M8 build tasks before it.
+
+## 2026-12-02 15:55 local: saved to Roblox, commit 12dbf96 (+ this note)
+- Combined regression READY (`verification/release-2026-12-03-presave3.md`). Saved with File > Save to Roblox at 15:55; NOT published (the manager's).
+- In this save: NET-RATE-2, MOVES-TAILED-1, SND-404 cleanup, tutorial trail fix + LOOK + ClientReady event, giant template held out when GIANT is off, ADMIN-GIFT (creator panel + pending gifts). Behind M7 flags: could-have lines, real giant, locked spots, meter reward chip, no TOO STRONG.
+- Live pending gift written 15:54: `HFB_Live_PendingGifts` / `gift_3201111213` (@Shnec1der): pet_zoom (Rocket Duck), pet_focus (Zen Panda). Lands on his first join after the publish.
+- Main session looked on screen (Studio play, desktop viewport): join onto the bag with the tutorial card, GIFT button in the top bar, GIVE PETS panel (all BOUGHT for the manager), user-id FIND shows "Waiting for Shnec1der". Everything else in section 8 of the presave3 evidence is still UNVERIFIED on screen (the manager tests in Studio).
+- Incident: scripter-presave3 ran one ~15 s Play on the manager's Studio profile without the save guard (Studio test data only).
+- Next: the manager tests in Studio and publishes; M7 event setup with the manager (tonight or tomorrow morning); M8 planning session (boards in `requirements/m8-look/`); M7 part two.
