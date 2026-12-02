@@ -169,6 +169,8 @@ local TestHooks = {}
 -- LOAD-1 (gui-loading): the join loading screen (ReplicatedFirst/Loading.client.lua)
 HOOKS.LoadingForce = { kind = "client", type = "string", doc = "'ready' = the loading screen treats the join as ready at once (no handshake signal needed); 'hold' = it never becomes ready, so the hard timeout is what ends it; unset = the real signal (Players.LocalPlayer HFB_ClientReady). Read at the start and live while the screen shows" }
 HOOKS.LoadingDelay = { kind = "client", type = "number", doc = "seconds: the loading screen stays up at least this long (to look at it on a device size); the client-ready signal and the HUD are still required after it" }
+-- ADMIN-GIFT (scripter-gift, 2026-12-02): Studio only, like every hook; Systems/AdminGift also checks RunService:IsStudio() itself (a seam the check turns off)
+HOOKS.AdminAs = { kind = "config", type = "string", doc = "'creator' | 'other': replaces the Config.Admin.CREATORS answer for EVERY player in Systems/AdminGift (act as the creator, or as anyone else); any other value = unset. Read on each Gift call and at the access send; a change re-sends GiftAccess. Nil on Live" }
 HOOKS.LoadingTimeout = { kind = "client", type = "number", doc = "seconds: replaces Config.Loading.TIMEOUT_S (the hard limit after which the screen fades anyway with a warning), to test the timeout without waiting 25 s" }
 
 TestHooks.HOOKS = HOOKS

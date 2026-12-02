@@ -11,6 +11,8 @@
 --            The power2x icon, then the bar with "120 / 300" (and the words HUSS METER when they fit).
 --   Moves:   at most once a second (Config.Meter.PUBLISH_S): the server publishes at that rate and the bar applies the latest value no sooner than
 --            that after the last one, with a short fill tween.
+--   Reward:  METER-REWARD (the manager, 2026-12-02: "have it show on the right of it what it gives"): a chip "2x POWER 3 MIN" from Config.Meter.REWARD beside the bar,
+--            kept while resting (what is coming). Desktop: right of the bar. Touch: the bar sits on the right margin, so the chip is on its left (TEAM CALL); no room = no chip.
 --   States:  filling (plate blue); near (>= Config.Meter.NEAR_FRAC: alarm orange, "ALMOST!", a gentle punch every few seconds); full (green, "FULL! 2x POWER",
 --            FULL_HOLD_S, the sound moment "meterFull"); resting (grey, "RESTING 9:12" from RestUntil, the sound moment "meterRest" once as it starts).
 --   The hub tube is Controllers/MeterTube (builder). Sounds are moments (Kit.emitSound: meterNear, meterFull, meterRest); "meterTick" belongs to the
@@ -45,7 +47,7 @@ local L = { H = 24, ICON = 22, MAX_W = 270, MAX_W_MOUSE = 340, MIN_W = 120, GAP 
 
 local built = false
 local manual = false
-local root, icon, bar = nil, nil, nil
+local root, icon, bar, chip = nil, nil, nil, nil
 local hbConn, scaleSub = nil, nil
 local acc = 0
 local shown = { count = 0, target = 1, restUntil = 0, filledAt = 0 } -- what the bar draws now (changes at most once per PUBLISH_S)
@@ -180,6 +182,19 @@ local function atBagOrPlot(): boolean
 	return false
 end
 
+-- ---------------------------------------------------------------- what the fill gives (METER-REWARD, the manager 2026-12-02)
+
+-- "2x POWER 3 MIN", from Config.Meter.REWARD (the boost key, the seconds), never typed here; the boost's name is the skin's own (ui.boosts)
+local function rewardText(): string
+	local R = CFG.REWARD
+	if not R then
+		return ""
+	end
+	local w = N.ui.meter
+	local what = N.ui.boosts[R.key] or R.key
+	return fill(w.reward, { what = what, n = math.max(1, math.floor((R.seconds or 0) / 60 + 0.5)) })
+end
+
 -- ---------------------------------------------------------------- the view
 
 -- view(): nil (hide) or { mode = "fill" | "near" | "full" | "rest", frac, text, short, fill, left? }
@@ -252,7 +267,7 @@ local function destroyBar()
 	if root then
 		root:Destroy()
 	end
-	root, icon, bar = nil, nil, nil
+	root, icon, bar, chip = nil, nil, nil, nil
 	lastText, lastMode = nil, nil
 end
 
@@ -278,6 +293,17 @@ local function buildBar()
 	bar.frame.ZIndex = 41
 	bar.bar.ZIndex = 42
 	bar.label.ZIndex = 43
+	-- the reward chip: what the fill gives, beside the bar (right of it on desktop; left of it on touch, where the right margin is taken)
+	local txt = rewardText()
+	if txt ~= "" then
+		chip = Kit.Chip(root, { name = "Reward", text = txt, fill = C.white, height = L.H, size = TY.small })
+		chip.ZIndex = 41
+		for _, d in ipairs(chip:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = math.max(d.ZIndex, 42)
+			end
+		end
+	end
 end
 
 local function rectOf(o: GuiObject?)
@@ -370,7 +396,11 @@ local function refresh()
 	local wShort = math.clamp(pad + textWidth(v.short), L.MIN_W, maxW)
 	-- METER-10X / METER-NAME (2026-12-02): "SERVER HUSS METER 12,200 / 17,000" is longer than the bar may grow: the words go, the count stays
 	local fullFits = needFull <= maxW
-	local cw, x0, y0, text, corner
+	local rtext = rewardText()
+	local chipW = if rtext ~= "" then textWidth(rtext) + 16 else 0 -- chipPadX 8 each side
+	local cgap = if chipW > 0 then L.SIDE_GAP else 0
+	local showChip = chipW > 0
+	local cw, x0, y0, text, corner, barOff
 	if Kit.isMouse() then
 		-- desktop: bottom left, on the left margin; right of any slot tile it would touch (the left block is centred on the screen's height)
 		corner = "bottomLeft"
@@ -381,9 +411,10 @@ local function refresh()
 		end
 		x0 = L.EDGE + ins.left
 		y0 = rootH - L.BOTTOM - ins.bottom - L.H
+		barOff = 0
 		for _ = 1, 2 do
 			for _, t in ipairs(tileRects({ "Tiles", "TilesC" })) do
-				if hits({ x0 = x0, y0 = y0, x1 = x0 + cw, y1 = y0 + L.H }, t) then
+				if hits({ x0 = x0, y0 = y0, x1 = x0 + cw + cgap + chipW, y1 = y0 + L.H }, t) then
 					x0 = t.x1 + L.SIDE_GAP
 				end
 			end
@@ -413,17 +444,30 @@ local function refresh()
 		if under then
 			y0 = under + L.SIDE_GAP
 		end
+		-- METER-REWARD TEAM CALL: the right edge is the margin, so the reward chip sits on the bar's LEFT; the bar's words shrink first, then the chip goes
 		cw, text = wFull, v.text
-		if x1 - wFull < lb or not fullFits then
+		if x1 - (wFull + cgap + chipW) < lb or not fullFits then
 			cw, text = wShort, v.short
 		end
-		x0 = x1 - cw
+		if x1 - (cw + cgap + chipW) < lb then
+			showChip = false
+		end
+		barOff = if showChip then chipW + cgap else 0
+		x0 = x1 - cw - barOff
 	end
+	local total = cw + (if showChip then cgap + chipW else 0)
 	root:SetAttribute("Corner", corner)
 	root.AnchorPoint = Vector2.zero
-	root.Size = UDim2.fromOffset(cw, L.H)
+	root.Size = UDim2.fromOffset(total, L.H)
 	root.Position = UDim2.fromOffset(x0, y0)
+	icon.Position = UDim2.fromOffset(barOff, (L.H - L.ICON) / 2)
+	bar.frame.Position = UDim2.fromOffset(barOff + L.ICON + L.GAP, 0)
 	bar.frame.Size = UDim2.fromOffset(cw - L.ICON - L.GAP, L.H)
+	if chip then
+		chip.Visible = showChip
+		chip.Position = UDim2.fromOffset(if Kit.isMouse() then cw + cgap else 0, 0)
+	end
+	root:SetAttribute("RewardChip", showChip)
 	if bar.bar.BackgroundColor3 ~= v.fill then
 		bar.bar.BackgroundColor3 = v.fill
 	end
@@ -479,6 +523,7 @@ function MeterBar.snapshot()
 		root = root,
 		bar = bar,
 		icon = icon,
+		chip = chip,
 		visible = root ~= nil and root.Visible,
 		mode = lastMode,
 		text = lastText,

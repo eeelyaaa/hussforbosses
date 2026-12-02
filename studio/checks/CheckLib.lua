@@ -255,7 +255,7 @@ function L.muteClient(ctx, on)
 		-- that frame are handled, so no client report finds a free slot (a 0.05 s loop let one through, run 1)
 		local lim = L.Config.Punch.RATE["Punch.Report"]
 		ctx.muteConn = game:GetService("RunService").Heartbeat:Connect(function()
-			for _ = 1, lim + 1 do L.Net.rateOk(ctx.p, "Punch.Report", lim) end
+			for _ = 1, lim + 1 do L.Net.limitOk(ctx.p, "Punch.Report", lim) end
 		end)
 		table.insert(ctx.conns, ctx.muteConn)
 		task.wait(0.1)

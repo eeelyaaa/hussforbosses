@@ -4,7 +4,9 @@
 -- yellow) laid along the REAL walkable route from the player to the world step's target, a window of MAX_AHEAD studs ahead of the player, with
 -- a bright wave that marches toward the target. The route is the client's own PathfindingService path (it goes through the gate opening and the
 -- plot driveways); when that fails it falls back to the straight line, bent through the zone 1 gate when the target is on the other side of it.
--- It is re-laid from where the player stands every RECALC_S while they or the target moved, so a player who wanders is led back.
+-- It is re-laid from where the player stands every RECALC_S while they or the target moved, so a player who wanders is led back. The dashes are fixed
+-- on the route (counted back from the target), begin FIRST_STUDS ahead of the player's place on it, never within CLEAR_STUDS of them, flat on
+-- solid ground (the character, the carried boss and effects are not ground), all one yellow (2026-12-02 fix: extra and white slabs round the player).
 -- TEMPORARY: only the tutorial's world steps set it (Controllers/Tutorial); it is gone with the step. It is not a permanent floor arrow (the
 -- manager's G1/G2 dislike of the lane chevrons does not apply: nothing of this stays in the world).
 -- World-label rule: real parts in studs, never a BillboardGui (they shrink with distance like the world). Display only; nothing here decides.
@@ -63,6 +65,7 @@ local function ensureFolder(): Folder
 	if folder and folder.Parent then
 		return folder
 	end
+	table.clear(pool) -- parts of a destroyed folder are gone with it
 	local f = Instance.new("Folder")
 	f.Name = "HFB_TutorialTrail"
 	f.Parent = workspace
@@ -91,22 +94,34 @@ local function rayParams(): RaycastParams
 	if folder then
 		table.insert(list, folder)
 	end
-	local ch = Players.LocalPlayer and Players.LocalPlayer.Character
-	if ch then
-		table.insert(list, ch)
+	-- every character (mine, the carried boss on my head is a copy in HFB_ClientFx, other players' carries) is never ground
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then
+			table.insert(list, pl.Character)
+		end
 	end
-	local a = workspace:FindFirstChild("HFB_FirstArrow") -- stream-ok: the client's own arrow (Controllers/Arrow), re-read on every ray
-	if a then
-		table.insert(list, a)
+	for _, name in ipairs({ "HFB_FirstArrow", "HFB_ClientFx" }) do -- stream-ok: client-made folders (arrow, boss copies, effects), re-read on every ray
+		local a = workspace:FindFirstChild(name)
+		if a then
+			table.insert(list, a)
+		end
 	end
 	rp.FilterDescendantsInstances = list
 	return rp
 end
 
--- the ground height under (x, z) near a known height; a hit far from it (a wall top, an invisible blocker) is ignored
+-- the ground height under (x, z) near a known height. Only a solid, flat-topped, opaque hit close to that height counts (a curb edge, a wall
+-- top, a pad rim, a boss or an invisible blocker is not ground); otherwise the route's own height is used, so a dash is flat and never lifted.
 local function groundY(rp: RaycastParams, x: number, z: number, near: number): number
-	local hit = workspace:Raycast(Vector3.new(x, near + 6, z), Vector3.new(0, -14, 0), rp)
-	if hit and hit.Instance and hit.Instance.Transparency < 0.99 and math.abs(hit.Position.Y - near) <= 3 then
+	local hit = workspace:Raycast(Vector3.new(x, near + 4, z), Vector3.new(0, -10, 0), rp)
+	if
+		hit
+		and hit.Instance
+		and hit.Instance.CanCollide
+		and hit.Instance.Transparency < 0.99
+		and hit.Normal.Y >= 0.97
+		and math.abs(hit.Position.Y - near) <= 1.2
+	then
 		return hit.Position.Y
 	end
 	return near
@@ -249,69 +264,82 @@ local function frame(dt: number)
 		-- nothing computed yet: the straight line, so the first frame is never empty
 		pts = linePoints(mine, dest)
 	end
-	-- the polyline from the player: drop the route's points the player has passed
-	local line = { mine }
-	local started = false
-	for i, p in ipairs(pts) do
-		local flat = Vector3.new(p.X - mine.X, 0, p.Z - mine.Z).Magnitude
-		if started or flat > C.PASSED_STUDS or i == #pts then
-			started = true
-			table.insert(line, p)
+	-- cumulative lengths of the WHOLE route (dashes are fixed on it by their distance from the target, so they do not slide as the player walks)
+	local cum = { 0 }
+	for i = 2, #pts do
+		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
+	end
+	local total = cum[#pts]
+	-- the player's place ON the route: the nearest point of it (flat); a later segment wins a tie, so a route that doubles back is not read backwards
+	local s0, bestD = 0, math.huge
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local ab = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		local len2 = ab:Dot(ab)
+		local t = if len2 > 1e-6 then math.clamp(Vector3.new(mine.X - a.X, 0, mine.Z - a.Z):Dot(ab) / len2, 0, 1) else 0
+		local d = Vector3.new(a.X + ab.X * t - mine.X, 0, a.Z + ab.Z * t - mine.Z).Magnitude
+		if d <= bestD + 0.25 then
+			bestD = math.min(bestD, d)
+			s0 = cum[i] + (cum[i + 1] - cum[i]) * t
 		end
 	end
-	-- the end: STOP studs short of the target
 	local stop = spec.stop or C.STOP_STUDS
-	-- cumulative lengths
-	local cum = { 0 }
-	for i = 2, #line do
-		cum[i] = cum[i - 1] + (line[i] - line[i - 1]).Magnitude
-	end
-	local total = cum[#line]
-	local endAt = math.min(total - stop, C.MAX_AHEAD)
-	if endAt < C.FIRST_STUDS then
+	local sEnd = total - stop -- the last dash
+	local sFirst = s0 + C.FIRST_STUDS -- never nearer than this along the route (so none under or beside the player)
+	local sLast = math.min(sEnd, s0 + C.MAX_AHEAD)
+	if sLast < sFirst then
 		hideAll()
 		return
+	end
+	-- dash distances: sEnd, sEnd - SPACING, ... (anchored to the target), those inside [sFirst, sLast], laid from the nearest to the farthest
+	local ds = {}
+	local first = sEnd - math.floor((sEnd - sFirst) / C.SPACING) * C.SPACING
+	local d = first
+	while d <= sLast + 1e-3 and #ds < C.MAX_MARKERS do
+		table.insert(ds, d)
+		d += C.SPACING
 	end
 	local f = ensureFolder()
 	local lit = now < pulseUntil
 	local still = reducedMotion()
 	local speed = if lit then C.WAVE_SPEED * 2 else C.WAVE_SPEED
 	local count = 0
-	local d = C.FIRST_STUDS
 	local seg = 1
-	while d <= endAt and count < C.MAX_MARKERS do
-		while seg < #line - 1 and cum[seg + 1] < d do
+	for _, dd in ipairs(ds) do
+		while seg < #pts - 1 and cum[seg + 1] < dd do
 			seg += 1
 		end
-		local a, b = line[seg], line[seg + 1]
+		local a, b = pts[seg], pts[seg + 1]
 		local len = cum[seg + 1] - cum[seg]
-		local u = if len > 1e-3 then (d - cum[seg]) / len else 0
+		local u = if len > 1e-3 then (dd - cum[seg]) / len else 0
 		local pos = a:Lerp(b, math.clamp(u, 0, 1))
-		local dir = b - a
-		local flatDir = Vector3.new(dir.X, 0, dir.Z)
-		flatDir = if flatDir.Magnitude > 1e-3 then flatDir.Unit else Vector3.new(0, 0, 1)
-		count += 1
-		local m = pool[count]
-		if not m then
-			m = newMarker()
-			pool[count] = m
+		-- a dash never lies at the player's own spot (a route that bends back past them): skipped, not moved
+		if Vector3.new(pos.X - me.X, 0, pos.Z - me.Z).Magnitude >= C.CLEAR_STUDS then
+			local dir = b - a
+			local flatDir = Vector3.new(dir.X, 0, dir.Z)
+			flatDir = if flatDir.Magnitude > 1e-3 then flatDir.Unit else Vector3.new(0, 0, 1)
+			count += 1
+			local m = pool[count]
+			if not m then
+				m = newMarker()
+				pool[count] = m
+			end
+			local y = groundY(rp, pos.X, pos.Z, pos.Y)
+			-- the wave: dashes near the wave's front grow a little; it moves toward the target. One colour: the yellow, always, flat.
+			local wave = false
+			if not still then
+				local phase = (dd - (now - t0) * speed) % C.WAVE_PERIOD
+				wave = phase < C.WAVE_LEN
+			end
+			local grow = if wave or lit then C.WAVE_GROW else 1
+			local cf = CFrame.lookAt(Vector3.new(pos.X, y, pos.Z), Vector3.new(pos.X, y, pos.Z) + flatDir)
+			m.ink.Size = Vector3.new(C.INK[1] * grow, C.INK[2], C.INK[3] * grow)
+			m.ink.CFrame = cf * CFrame.new(0, C.INK_Y, 0)
+			m.tip.Size = Vector3.new(C.TIP[1] * grow, C.TIP[2], C.TIP[3] * grow)
+			m.tip.CFrame = cf * CFrame.new(0, C.TIP_Y, 0)
+			m.tip.Color = Skin.Tokens.colors.arrowYellow
+			m.ink.Parent, m.tip.Parent = f, f
 		end
-		local y = groundY(rp, pos.X, pos.Z, pos.Y)
-		-- the wave: markers within WAVE_LEN studs of the wave's front lift and brighten; it moves toward the target
-		local wave = false
-		if not still then
-			local phase = (d - (now - t0) * speed) % C.WAVE_PERIOD
-			wave = phase < C.WAVE_LEN
-		end
-		local grow = if wave then C.WAVE_GROW else 1
-		local cf = CFrame.lookAt(Vector3.new(pos.X, y, pos.Z), Vector3.new(pos.X, y, pos.Z) + flatDir)
-		m.ink.Size = Vector3.new(C.INK[1] * grow, C.INK[2], C.INK[3] * grow)
-		m.ink.CFrame = cf * CFrame.new(0, C.INK_Y, 0)
-		m.tip.Size = Vector3.new(C.TIP[1] * grow, C.TIP[2], C.TIP[3] * grow)
-		m.tip.CFrame = cf * CFrame.new(0, C.TIP_Y + (if wave then C.WAVE_LIFT else 0), 0)
-		m.tip.Color = if wave or lit then Skin.Tokens.colors.white else Skin.Tokens.colors.arrowYellow
-		m.ink.Parent, m.tip.Parent = f, f
-		d += C.SPACING
 	end
 	for i = count + 1, #pool do
 		pool[i].ink.Parent = nil

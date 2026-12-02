@@ -44,6 +44,7 @@ Pets.stats = {
 	refused = {} :: { [string]: number },
 	shows = 0,
 	bought = {} :: { any }, -- { userId, petId, at } per first confirmed purchase this session
+	gifted = {} :: { any }, -- ADMIN-GIFT: { userId, petId, at } per first gift this session (Pets.gifted)
 	sent = { state = 0, followers = 0 },
 }
 
@@ -170,7 +171,8 @@ local function same(a: { string }, b: { string }): boolean
 end
 
 -- A confirmed purchase of a pet pass: the pet goes to the front of the saved list (once per pet per session).
-local function onBought(player: Player, passKey: string)
+-- ADMIN-GIFT: a pet the creator gave takes the same path (Pets.gifted, why = "gift"), counted in Pets.stats.gifted, never in bought.
+local function onBought(player: Player, passKey: string, why: string?)
 	local petId = petForPass(passKey)
 	if not petId or not isReal(player) or not Session.get(player) or not ownsPet(player, petId) then
 		return
@@ -184,9 +186,10 @@ local function onBought(player: Player, passKey: string)
 		return
 	end
 	seen[petId] = true
-	table.insert(Pets.stats.bought, { userId = player.UserId, petId = petId, at = os.clock() })
-	if #Pets.stats.bought > 50 then
-		table.remove(Pets.stats.bought, 1)
+	local log = if why == "gift" then Pets.stats.gifted else Pets.stats.bought
+	table.insert(log, { userId = player.UserId, petId = petId, at = os.clock() })
+	if #log > 50 then
+		table.remove(log, 1)
 	end
 	-- M5 design section 11: once the player has chosen, a bought pet joins only when fewer than FOLLOW_MAX follow (also
 	-- after "none": buying is a wish to see it) and never pushes a chosen one out.
@@ -207,6 +210,15 @@ local function onBought(player: Player, passKey: string)
 		warn(("[HFB] Pets: could not show bought pet %s for %d"):format(petId, player.UserId))
 	end
 	markDirty(player)
+end
+
+-- ADMIN-GIFT (Systems/AdminGift, after its write): a gifted pet joins the followers by the purchase rule (front of the list, or not
+-- at all once the player chose and three follow). Not a purchase: nothing in Pets.stats.bought, no analytics.
+function Pets.gifted(player: Player, petId: string)
+	local pass = Config.Pets.PASS[petId]
+	if pass then
+		onBought(player, pass, "gift")
+	end
 end
 
 -- ------------------------------------------------------------------------------------------------ Pets.Show

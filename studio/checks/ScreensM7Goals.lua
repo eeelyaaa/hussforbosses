@@ -23,7 +23,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   R the NEXT WEEK card: silhouette + "???" while next week's special is unowned, COMING SOON with one entry, picture + name once owned; none with the
 --   flag off or without the server's fields; clear of the SPECIAL chip and inside the body; stud audit, 14 px, touch targets
 --   B the carry lines: "Carry 2 bosses at once" at rebirth 1, "3" at rebirth 2, none at 3 and with CARRY_STACK off (then no "{carry}" is left in the text)
---   T the ring words: TOO STRONG strictly above Config.ZoneGoals.TOO_STRONG_RATIO (2.5) x Power; the giant's "1.5x YOU"; none when flags are off, or beaten / leaving
+--   T the ring words: only the giant's "1.5x YOU" (no ordinary boss has one, however strong); none when GIANT is off, or beaten / leaving
 --   G every flag off: nothing of any of it is built or drawn
 -- Leaves nothing behind (HUD destroyed, hooks and flags restored). Prints INFO lines with the measured rectangles.
 local StarterGui = game:GetService("StarterGui")
@@ -168,28 +168,19 @@ local ok, err = pcall(function()
 	-- T the ring words
 	do
 		local tag = "ring"
-		Ring._zoneGoalsOn, Ring._giantOn = true, true
+		Ring._giantOn = true
 		local function st(over)
 			local s = { kind = "anchor", power = "300", creatureId = "z1_t1", drawn = true }
 			for k, v in pairs(over or {}) do s[k] = v end
 			return s
 		end
-		local ratio = ZG.TOO_STRONG_RATIO or 2.5
-		check(ratio == 2.5, tag .. ": T the limit is 2.5 (m7-numbers 1.5)", ZG.TOO_STRONG_RATIO)
-		check(Ring.wantedFor(st({ power = "251" }), 100) == "tooStrong", tag .. ": T 2.51x is TOO STRONG")
-		check(Ring.wantedFor(st({ power = "250" }), 100) == nil, tag .. ": T exactly 2.5x is not (strictly above)")
-		check(Ring.wantedFor(st({ power = "300" }), 100) == "tooStrong", tag .. ": T 3x is TOO STRONG")
-		check(Ring.wantedFor(st({ power = "100" }), 100) == nil, tag .. ": T an equal boss is not")
-		check(Ring.wantedFor(st({ power = "5,000,000" }), 0) == "tooStrong", tag .. ": T zero Power does not divide by zero")
+		check(Ring.wantedFor(st({ power = "5,000,000" }), 0) == nil and Ring.wantedFor(st({ power = "300" }), 100) == nil, tag .. ": T no ordinary boss gets a ring word, however strong (the manager 2026-12-02)")
 		check(Ring.wantedFor(st({ kind = "giant", power = "10" }), 100) == "giant", tag .. ": T the giant's ring says 1.5x YOU (whatever its number)")
 		check(Ring.wantedFor(st({ beaten = true }), 100) == nil and Ring.wantedFor(st({ dying = true }), 100) == nil and Ring.wantedFor(st({ taken = true }), 100) == nil, tag .. ": T a beaten, leaving or taken boss gets no word")
-		Ring._zoneGoalsOn = false
-		check(Ring.wantedFor(st(), 100) == nil, tag .. ": T ZONE_GOALS off: no TOO STRONG")
-		check(Ring.wantedFor(st({ kind = "giant" }), 100) == "giant", tag .. ": T ZONE_GOALS off does not touch the giant's own label")
 		Ring._giantOn = false
 		check(Ring.wantedFor(st({ kind = "giant" }), 100) == nil, tag .. ": T GIANT off: no 1.5x YOU")
-		Ring._zoneGoalsOn, Ring._giantOn = nil, nil
-		check(W.tooStrong == "TOO STRONG" and W.ringGiant == "1.5x YOU", tag .. ": T the words are the spec's", W.tooStrong .. " / " .. W.ringGiant)
+		Ring._giantOn = nil
+		check(W.ringGiant == "1.5x YOU", tag .. ": T the giant's word is the spec's", W.ringGiant)
 		local snap = Ring.snapshot()
 		check(next(snap.labels) == nil, tag .. ": T no label is left behind")
 	end
@@ -360,6 +351,14 @@ local ok, err = pcall(function()
 		end
 		check(math.abs((mr.x0 + mr.x1) / 2 - rootW / 2) > rootW * 0.15, tag .. ": H the Huss Meter is out of the middle of the screen", fmt(mr))
 		check(ms.root:GetAttribute("Corner") == (touch and "topRight" or "bottomLeft"), tag .. ": H the corner is named", tostring(ms.root:GetAttribute("Corner")))
+		do -- METER-REWARD: the reward chip beside the bar (desktop right of it, touch left of it), what the top slot holds (debug)
+			local sl = Hud.eventSlot()
+			local parts = {}
+			for _, ch in ipairs(sl and sl:GetChildren() or {}) do
+				if ch:IsA("GuiObject") and ch.Visible then table.insert(parts, ch.Name .. fmt(rect(root, ch))) end
+			end
+			print(("ScreensM7Goals: INFO %s reward chip attr %s slot %s"):format(tag, tostring(msnap().root and msnap().root:GetAttribute("RewardChip")), table.concat(parts, " ")))
+		end
 		print(("ScreensM7Goals: INFO %s scale %.3f root %.0fx%.0f zone %s mode %s | meter %s mode %s corner %s | huss %s | jump keep-out %s thumb %s"):format(tag, Kit.scale(), rootW, rootH, fmt(zr), tostring(zs.mode), fmt(mr), tostring(ms.mode), tostring(ms.root:GetAttribute("Corner")), fmt(hr), fmt(ko.jump), fmt(ko.thumb)))
 		-- the words are never cut: every goal text the chip can show, at every size
 		local function whole(label)
@@ -678,7 +677,7 @@ end
 offSound()
 ZoneGoal._on, ZoneGoal._power, ZoneGoal._rebirths, ZoneGoal._now, ZoneGoal._tutorial, ZoneGoal._fight, ZoneGoal._reduced = nil, nil, nil, nil, nil, nil, nil
 MeterBar._on, MeterBar._state, MeterBar._now, MeterBar._bag, MeterBar._tutorial, MeterBar._fight, MeterBar._toast, MeterBar._reduced = nil, nil, nil, nil, nil, nil, nil, nil
-Ring._zoneGoalsOn, Ring._giantOn, Ring._power = nil, nil, nil
+Ring._giantOn = nil
 EventChip._now, EventChip._reduced, EventChip._calendarOn, EventChip._bossHoursOn = nil, nil, nil, nil
 EventBanner._now, EventBanner._reduced = nil, nil
 Rewards._fire, Rewards._now = nil, nil

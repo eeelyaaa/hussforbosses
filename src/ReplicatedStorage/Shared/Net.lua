@@ -443,6 +443,11 @@ Net.FAMILIES = {
 		-- prices = Robux per shop key as Roblox answered MarketplaceService:GetProductInfo (PriceInRobux), read once per
 		-- key on the server and cached; a key whose read failed is absent and the client keeps Names.ui.prices.
 		Prices = { kind = "event", dir = "both", payload = "c2s {} | s2c { prices: { [string]: number } }", rate = 1, owner = "M6-SAVE-FIX" },
+		-- M7 COULD-HAVE [PET_PROMPTS, gui-couldhave 2026-12-02]: the "you could have had" line. c2s { pet: string } (rate 2): "may I show the line for
+		-- this pet now?" (the client asks right after a collect / burst that a pet it does not own would have doubled; the server decides every cap,
+		-- Systems/Offers.askCouldHave, and records nothing in the save). s2c { pet: string, ok: boolean, reason: string? }: ok = draw it. Off
+		-- (flag) or refused: ok = false, nothing drawn. The tap on the line is reported with Shop.OfferSeen { key = the pet's pass key, offer = 'couldHave' }.
+		CouldHave = { kind = "event", dir = "both", payload = "c2s { pet: string } | s2c { pet: string, ok: boolean, reason: string? }", rate = 2, owner = "M7-COULDHAVE" },
 	},
 	Offline = {
 		-- s2c to owner, once on join when away >= 60 s and earned > 0. perBoss: { [uid] = amount }.
@@ -607,6 +612,32 @@ do
 	Net.FAMILIES.Profile.Ready = { kind = "event", dir = "both", rate = 1, passive = true, owner = "REL-UPG-3", payload = "c2s {} | s2c { phase: 'begin'|'done', expect: { string }? }" }
 end
 
+-- ================================================================================================================
+-- ADMIN-GIFT (scripter-gift, 2026-12-02; team/decisions.md "Creator pet gifts"): the creator gives pets for free. Handled and sent by
+-- Systems/AdminGift; drawn by Ui/AdminGift. No new family (Net.FAMILY_COUNT stays 19). Who is the creator is decided ONLY on the server
+-- (Config.Admin.CREATORS, checked on every Gift call). A call from anyone else is refused silently: no answer, nothing written, one
+-- ServerIssue 'adminRefused' row. Non-creators are never sent GiftAccess or GiftState.
+-- ================================================================================================================
+do
+	local A = (Config :: any).Admin
+	local giftRate = if A and typeof(A.GIFT_RATE) == "number" then A.GIFT_RATE else 4
+	-- c2s (creators only). action 'list' = send me GiftState; 'give' / 'remove' need userId (Net.isInt; a player in THIS server) and petId
+	-- (one of Config.Pets.ORDER). Refusals (answered on GiftState with ok false, creators only): 'bad' (shape) | 'rate' (over ACTION_RATE)
+	-- | 'target' (not in this server, or no live profile) | 'owned' (give: already owned, bought or given) | 'notGifted' (remove: no gift
+	-- to take back; a bought pet is never removed) | 'save' (the write failed: nothing changed).
+	-- Offline (TEAM CALL ADMIN-GIFT-2): 'pend' / 'unpend' add or take back a PENDING gift for userId (an int >= 1, petId as above; a userId
+	-- in this server gets the normal give instead), 'peek' (userId only) reads it. Each answers GiftState with pending = { userId, name, pets }.
+	Net.FAMILIES.Profile.Gift = c2s("{ action: 'list'|'give'|'remove'|'peek'|'pend'|'unpend', userId: number?, petId: string? }", giftRate, "ADMIN-GIFT (Systems/AdminGift)")
+	-- s2c, ONLY to a creator: on join (again at Config.Admin.RESEND_S) { on = true }: build the GIFT button. { on = false } only to a player
+	-- who was told on = true and no longer is (the Studio AdminAs hook).
+	Net.FAMILIES.Profile.GiftAccess = s2c("{ on: boolean }", "ADMIN-GIFT (Systems/AdminGift)")
+	-- s2c, ONLY to a creator: after every Gift call and when the server's players or their pets change. players = everyone in this server
+	-- (<= Config.Admin.MAX_ROWS): pets[petId] = 'bought' (Roblox) | 'gift' | 'both'; a pet not owned is absent.
+	Net.FAMILIES.Profile.GiftState = s2c("{ ok: boolean, action: string?, reason: string?, userId: number?, petId: string?, pending: { userId: number, name: string, pets: { string } }?, players: { { userId: number, name: string, user: string, pets: { [string]: 'bought'|'gift'|'both' } } } }", "ADMIN-GIFT (Systems/AdminGift)")
+	-- s2c to the RECEIVER of a gift: petId given, from = the giver's display name (else user name). The client toasts it (Names.ui.adminGift.toast).
+	Net.FAMILIES.Profile.Gifted = s2c("{ petId: string, from: string }", "ADMIN-GIFT (Systems/AdminGift)")
+end
+
 -- PTR-2 (requirements/playtime-rewards.md 4.1): Net.onActivity(fn(player, family, name)), SERVER only. fn runs whenever any c2s
 -- remote of the contract (every c2s / both entry; not the Studio-only TestReport) is received from that player with a table
 -- payload (the shape check). Activity is "this player is at the keyboard", for the playtime clock's idle pause; nothing else may
@@ -723,6 +754,40 @@ function Net.rateOk(player: Player, key: string, perSec: number): boolean
 	return true
 end
 
+-- NET-RATE-2: the remotes' front door is a token bucket: `perSec` tokens a second, up to `burst` saved (default 2 x perSec, at least 2).
+-- Same sustained limit as the old 1 s window, but a lag burst (events queued during a stall, delivered in one frame) is not refused.
+-- Net.rateOk (sliding window) stays for accepted-action guards (Training.BUY_RATE, Offers, Tutorial).
+Net.BURST = {} :: { [string]: number } -- per "Family.Name" override; none needed today
+local buckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
+if RunService:IsServer() then
+	Players.PlayerRemoving:Connect(function(p)
+		buckets[p] = nil
+	end)
+end
+function Net.limitOk(player: Player, key: string, perSec: number, burst: number?): boolean
+	local cap = burst or Net.BURST[key] or math.max(2, perSec * 2)
+	local byKey = buckets[player]
+	if not byKey then
+		byKey = {}
+		buckets[player] = byKey
+	end
+	local now = os.clock()
+	local b = byKey[key]
+	if not b then
+		b = { tokens = cap, at = now }
+		byKey[key] = b
+	end
+	b.tokens = math.min(cap, b.tokens + (now - b.at) * perSec)
+	b.at = now
+	if b.tokens < 1 then
+		local d = TestHooks.reports._dropped
+		d[key] = (d[key] or 0) + 1
+		return false
+	end
+	b.tokens -= 1
+	return true
+end
+
 -- Calls per second allowed for a c2s remote: the entry's rate (M2), else Config.Punch.RATE["Family.Name"] (M1).
 function Net.rateFor(family: string, name: string): number?
 	local s = spec(family, name)
@@ -752,7 +817,7 @@ function Net.onServerEvent(family: string, name: string, handler: (Player, any) 
 	assert(typeof(Net.rateFor(family, name)) == "number", "Net: no rate limit for " .. key)
 	return Net.get(family, name).OnServerEvent:Connect(function(player: Player, payload: any)
 		local perSec = Net.rateFor(family, name) :: number
-		if not Net.rateOk(player, key, perSec) then
+		if not Net.limitOk(player, key, perSec) then -- NET-RATE-2: token bucket (burst 2 x rate)
 			dropped(player, key, "rate")
 			return
 		end

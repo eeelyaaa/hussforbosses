@@ -74,7 +74,7 @@ local function mute(on)
 	if on and not hussMute then
 		local lim = P.RATE["Punch.Huss"]
 		hussMute = RunService.Heartbeat:Connect(function()
-			for _ = 1, lim + 1 do Net.rateOk(p, "Punch.Huss", lim) end
+			for _ = 1, lim + 1 do Net.limitOk(p, "Punch.Huss", lim) end
 		end)
 		table.insert(ctx.conns, hussMute)
 		task.wait(0.1)

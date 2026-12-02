@@ -60,3 +60,16 @@ bottom right I think." Then, on the hours list: "Put it in Rewards".
 Rule for the next session: after CheckSkin, a stub arm, or any `HFB_ForceSkin`, clear the attribute AND make a file change (or touch a src file) so the sync swaps the modules, then check `require(Skin).Id` before screen checks.
 
 Harness notes (this run): play checks need `HFB_SaveOff = true` and `HFB_AgentGuard = os.time() + 1800` (a NUMBER, `true` gives a temp profile that never saves: E1/E10 then fail), set last in edit mode, and each play script starts with `require(TmpChecks.StandIn)()`. E2E leaves two placed bosses in the stand-in store, so CoreLoop/a (its authority row) failed 19/1 "spots changed with no place or collect" until the stand-in was wiped (`HFB_Wipe` once in a play call, then a fresh play). FlagsOffM7 is not in Gate's module list; installed by hand as a wrapped ModuleScript. Gate `cleanup` removed TmpChecks and probes.
+
+## METER-REWARD: the reward chip beside the Server Huss Meter (gui-meterreward, 2026-12-02)
+The manager: "have it show on the right of it what it gives." Chip "2x POWER 3 MIN" built from `Config.Meter.REWARD` (`Names.ui.meter.reward`, boost name from `ui.boosts`), white chip, kept while resting, hidden with the bar. Files: `Ui/MeterBar.lua`, `Names.lua` (brickbrawl, stub), `studio/checks/ScreensM7Goals.lua` (debug INFO line only).
+Where: desktop (bottom left): RIGHT of the bar, as asked. Touch (top right): the bar's right edge is the margin, so the chip is on the bar's LEFT (TEAM CALL in decisions.md); the bar's words shrink first, then the chip is left out.
+| Check (brickbrawl skin, after clearing HFB_ForceSkin and forcing a module swap) | Result |
+|---|---|
+| ScreensM7Goals (5 sizes) | 1261 / 0 |
+| TextFit | 1121 / 0 |
+| CheckSkin | 13 / 0 |
+| HudViews | 287 / 0 |
+Chip shown: 874x402, 1024x768, 1280x720, 1920x1080. **Not shown at 640x300 in the test scene**: the test's Titan small banner (x 491-575) leaves no room left of the 167 px count-only bar. Without a live Titan banner the room is larger (UNVERIFIED on screen).
+Note: first runs read the stub skin (CheckSkin had left `HFB_ForceSkin = stub`): 91 false fails; fixed per the lesson above (clear attribute, touch Skin.lua, sync, revert).
+On-screen checks: 874x402 touch: chip left of the bar, same row, "2x POWER 3 MIN" whole, clear of the counters and right column; 640x300 without a Titan: chip present or absent cleanly; 1280x720 mouse: chip right of the bar at the bottom left, clear of the Huss area; while RESTING the chip stays.

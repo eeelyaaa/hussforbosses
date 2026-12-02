@@ -146,3 +146,81 @@ PROTECTED), `Shared/Net` (M7 block, `onServerEvent`), `TestHooks.get/onSet`, `Co
 5. Flags off (`Flag_<NAME> = off`): `Profile.Seen`, `Shop.OfferSeen { offer }`, `Fight.Start z1_giant` all refused or ignored,
    no `HussMeter` folder, no M7 field in any payload.
 6. Published build only: a Boss Hour across two live servers (the same hour index, one win per account across both).
+
+## Addendum 2026-12-03: `Shop.CouldHave` and `Shop.openAt` (scripter-presave2, opus; pre-save regression)
+Read of the working tree after `42c70a9` (COULD-HAVE and LOCKED-SPOTS, uncommitted): `Shared/Net.lua` (the `Shop.CouldHave` entry,
+`onServerEvent`, `rateOk`), `Systems/Offers.lua` (`canShowCouldHave`, `askCouldHave`, the `Shop.CouldHave` handler in `start`,
+`validReport`, `opened`), `Systems/Shop.lua` (`cachedPrice`, `promptOpen`, `id`), `Systems/Passes.lua` (`owns`, `answered`),
+`Ui/Shop.lua` (`openAt`), `Controllers/LockedSpots.lua` (its callers). Run, not only read: FlagsOffM7 O8, O10f, O11 (play, every
+Live-off flag off from the server's start: the real remote from the client answers `{ ok = false, reason = "off" }`, nothing pending),
+CouldHave a (play, the caps in order) and CouldHave edit (the client half). **Verdict: 0 CRITICAL, 0 HIGH, 0 MEDIUM, 1 LOW, 1 INFO.**
+
+**`Shop.CouldHave` (RemoteEvent, both ways; c2s `{ pet }`):**
+- **Type:** `Net.onServerEvent` drops a non-table payload (`shape`) before the handler; `askCouldHave` accepts only a string that is a
+  key of `Config.PetPrompts.COULD_HAVE.PETS` (two pets) and answers `bad` for anything else. The reply echoes at most 40 characters of
+  the pet string. No number, position or price is read from the client.
+- **Rate:** `rate = 2` per player per second (`Net.rateOk`, a sliding one-second window), checked before the handler runs.
+- **State:** the server decides everything from its own state, in this order: flag `off`, `bad`, `profile`, `tutorial`, stand-in id,
+  `price` (the server's cached Roblox price), `passes` not yet answered, `owned` (the server's pass cache: an owner never gets a line),
+  `busy` (in a fight, a Robux prompt open, a tile or line pending), `tile` (a pet tile in the last 2 minutes), then the time caps
+  (3 per session, none in the first 5 minutes, 4 minutes apart, 15 minutes per pet). `OfferForce` lifts only the time caps and is a
+  Studio test hook (`TestHooks.get` answers nil on Live).
+- **Cannot change a price or eligibility:** the answer is only "draw the line or not". The tap opens the pet's card on the client; the
+  only purchase path is the unchanged `Shop.Buy`, where the server uses its own product id; the `offer` field there is attribution only
+  (validated 1-32 chars, `validReport` accepts `couldHave` only as the pending offer). Nothing is written to the save (session memory).
+- **Cost to the server when spammed:** every path is O(1) table reads (`Shop.cachedPrice`, `Passes.owns/answered`, `Fight.get`,
+  `Shop.promptOpen` are cache lookups; nothing yields, no DataStore, no MarketplaceService call) plus one `FireClient` reply. A refusal
+  adds one row to `Offers.stats.log` (capped at 100) and bumps a counter keyed by a fixed reason word (bounded set). Analytics fire only
+  on a SHOWN line (max 3 per session) and once per opened / bought (de-duplicated keys). At 2 per second the reply traffic is a few
+  dozen bytes a second per player.
+- **LOW-CH-1:** a refused ask still sends a reply with the reason word (`owned`, `tutorial`, `early`, ...). It tells a client nothing it
+  cannot already see (its own passes, its tutorial state) and it is rate-limited; keep as is (the client needs `ok = false` to back
+  off). No change.
+- **INFO-CH-2:** an accepted line sets the session's pending offer for `LIFE_S + 6` = 14 s (120 s once the card is opened), which blocks
+  a pet tile for that long; at most 3 times a session, so a client cannot use it to suppress tiles beyond that.
+
+**`Shop.openAt` (client only):** `Ui/Shop.openAt(key)` opens the shop screen scrolled to a card (or scrolls an open one). It sends
+nothing to the server, opens no purchase prompt (the player still presses BUY, which is the unchanged `Shop.Buy` path) and grants
+nothing. Its callers (`Controllers/LockedSpots`, own plot only) pass `Config.Base.EXTRA_PASS`. No server surface.
+
+**Live with flags off (the build being saved):** PET_PROMPTS is off for Live, so the remote answers `off` to every ask (FlagsOffM7
+O8/O10f/O11 21/0). Item 5 of the part-one gate: no new remote without validation; this addendum finds no CRITICAL or HIGH.
+
+## Addendum: ADMIN-GIFT, the creator's pet gifts (scripter-gift, 2026-12-02)
+Scope: `Systems/AdminGift`, the `Passes.owns` change, `Profile.Gift` / `GiftAccess` / `GiftState` / `Gifted`, `Ui/AdminGift`,
+`studio/GiftPending.lua`. Not behind a flag: it ships with the next publish. Read against the `roblox-security` and `roblox-networking` skills.
+
+**Who may use it.** `AdminGift.isCreator(player)` runs on the server at the top of EVERY `Profile.Gift` call and before every send of
+panel data: the caller must be a `Player` parented to `Players` and its `UserId` must be in `Config.Admin.CREATORS` (one list, `{ 28683760 }`).
+No client value takes part (no name, no flag, no "I am admin" field). The client's GIFT button is cosmetic: a forged client that builds
+it, or fires `Profile.Gift` by hand, is refused. The only override is the `AdminAs` test hook, behind two gates: `AdminGift.seam.isStudio()`
+(`RunService:IsStudio()`) and `TestHooks.get` (nil outside Studio). Check H2 turns the first gate off with `AdminAs = creator` set and the
+non-creator is still refused. A hook saved into the place by mistake does nothing on Live and `TestHooks.warnIfSetLive` names it.
+
+**Non-creators.** Refused silently: no reply, nothing written, nothing sent (checks N1-N4, play P3). Each refusal is counted and logged
+once per player per server visit as ServerIssue `adminRefused` (Analytics' own once-guard: spam cannot flood analytics). They are never
+sent `GiftAccess` or `GiftState`; `GiftAccess { on = false }` goes only to someone previously told `on = true` (Studio hook only). The
+remote instances are visible to everyone (all remotes are); knowing a remote's name grants nothing.
+
+**Arguments.** `action` one of six fixed words; `userId` `Net.isInt` (NaN, fractions, strings, huge numbers refused); `petId`
+`Net.isOneOf(Config.Pets.ORDER)` and must map to a pass; a give/remove target must be a Player in THIS server with a live profile
+(`target`). Order: creator, shape, action rate, target, ownership, write (B1-B3). A creator's refusal answers with a fixed reason word.
+
+**Rate.** Front door: `Net.onServerEvent` token bucket at `GIFT_RATE` 4/s (burst 8, L2). Then give/remove/pend/unpend/peek share
+`ACTION_RATE` 3/s (sliding window, L1). Each list reply is O(players x 7) table reads, at most 60 rows; pushes to creators are debounced.
+
+**Economy and saves.** A gift writes one key in `flags` (bounded: 7 possible keys, each <= 40 chars, value `true`); `Schema.validate`
+accepts it (G6). A give never touches cash, Robux, receipts or `purchases`; it never fires `Passes.onPurchased` (G4), so no purchase
+analytics, no revenue line, no Offers "bought", no Shop "GOT IT" card (play P6). Remove clears only the gift flag; a pet bought through
+Roblox stays owned and 'remove' on it answers `notGifted` (R3, R4). Gifts survive reload (G7) and rebirth (G8, P8).
+
+**Pending gifts (offline).** Written to a separate store (`HFB_<Env>_PendingGifts`, key `gift_<UserId>`), never to another player's save
+(no session-lock fight). Values are rebuilt by `cleanEntry` on every read and write: only pet ids, `from` <= 40 chars, `at` an int; junk
+is dropped and counted (P5, P12), so the entry is bounded (7 keys). Applied only to a live, saving profile, cleared only after a successful
+save (P6-P10). The creator path validates the UserId (int >= 1) and is rate-limited; non-creators cannot write (P1). `studio/GiftPending.lua`
+is edit-mode only, refuses without four explicit attributes (no default store), and is the only Studio code that names the Live store.
+
+**Findings.** No CRITICAL or HIGH. LOW-AG-1: anyone can see the four remote names (all remotes are visible); accepted. INFO-AG-2: the
+creator's account is the single key to free pets; if that account is compromised, an attacker can gift pets (cosmetic + benefits, no
+Robux moved). Mitigation is the account's own 2-step verification (manager's). INFO-AG-3: a gift toast carries the giver's user name,
+which every player can already see.

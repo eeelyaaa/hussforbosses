@@ -423,3 +423,6 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
   gone, should the list live somewhere (e.g. a row in Rewards), or go? Default: it goes; the start notifications remain. ANSWERED 2026-12-02: "Put it in Rewards". DONE: the EVENTS tab in Rewards (M7-HUD-5).
 
 - 2026-12-02: Zone 7 looks APPROVED by the manager ("cool. I love it"): Dino Studs, the 11 creatures as drawn, Rascal Ringtail, the zone plan and views.
+
+### M8 opens with a planning session (your ask, 2026-12-02)
+- Before any M8 building: a session with you on rarity on base pads (rarer = larger and cooler; mockups of shine / outline / size options) and every open question and mockup. Agenda: top of `requirements/m8-plan.md`.

@@ -527,8 +527,9 @@ if phase == "e" then
 	L.check(ctx, "nothing changed by the fuzz", prof().cash == before.cash and prof().daily.lastDay == before.last and prof().groupRewarded == before.g)
 	L.check(ctx, "Net rates: Quote 2, Claim 2, GroupClaim 1, GroupPromptReport 2, InviteReport 8 (NET-RATE-1)", Net.rateFor("Rewards", "Quote") == 2 and Net.rateFor("Rewards", "Claim") == 2 and Net.rateFor("Rewards", "GroupClaim") == 1 and Net.rateFor("Rewards", "GroupPromptReport") == 2 and Net.rateFor("Rewards", "InviteReport") == 8)
 	local k = "Rewards.Claim.R1check"
-	local a, b2, c = Net.rateOk(p, k, 2), Net.rateOk(p, k, 2), Net.rateOk(p, k, 2)
-	L.check(ctx, "rate limiter: the 3rd call in a second dropped", a and b2 and not c)
+	-- NET-RATE-2: the remote's front door is the token bucket (burst 2 x rate): 4 pass in one frame, the 5th is dropped
+	local a, b2, c, d, e = Net.limitOk(p, k, 2), Net.limitOk(p, k, 2), Net.limitOk(p, k, 2), Net.limitOk(p, k, 2), Net.limitOk(p, k, 2)
+	L.check(ctx, "rate limiter (token bucket, burst 4 at 2/s): the 5th call in one frame dropped", a and b2 and c and d and not e)
 	wipe()
 end
 

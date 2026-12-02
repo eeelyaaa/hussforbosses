@@ -249,7 +249,7 @@ events), Acquisition, and the server error report.
 | Day | Spend A / B | Impr. B | Clicks B | CTR B (clicks / impr.) | Plays A / B | CPP A / B | Playtime per play A / B | K&S progress (x / 100) | Joined | FirstHuss | FirstBossBeaten | FirstBossPlaced | TutorialComplete | Phone share of Joined | ReturnedNextDay (users) | Errors seen / bugs reported |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Tue 1 (read 22:15 PST by the evening chat; ads live from 14:30 PST) | $0.06 / $2.00 | 17,191 | 229 | 1.3% | not yet (48 h delay) | not yet | not yet | 0 (as of 18:00) | 20 (7 days, 2 are test accounts; data to 20:00) | 19 | 15 | 14 | 12 | not read | too early | 111 after the 22:04 publish (95 "Failed to load sound: Requester does not have permission"), 0 before; 0 reports (Feedback empty, community channels empty) |
-| Wed 2 | | | | | | | | | | | | | | | | |
+| Wed 2 (read 11:20 PST by the day chat; spend/impr./clicks are campaign totals since Dec 1) | $6.18 / $5.68 | 35,937 | 520 | 1.4% | — / — (still in the 48 h delay) | — | — | 5 (as of Dec 2 08:00) | 115 (7 days; data to Dec 2 09:00) | 101 | 84 | 75 | 63 | not read | 1 user (most players joined Dec 1 evening: too early) | 150 in the last day, one spike ~22:30 Dec 1 then near 0, all first seen V841 (before V963 went live ~07:45); 0 reports (Feedback 2 upvotes, no comments; community channels empty) |
 | Thu 3 | | | | | | | | | | | | | | | | |
 | Fri 4 | | | | | | | | | | | | | | | | |
 | Sat 5 (to 12:00 UTC) | | | | | | | | | | | | | | | | |
@@ -257,6 +257,23 @@ events), Acquisition, and the server error report.
 **Tue 1 notes.** Both campaigns on, status Learning, both scheduled Dec 1 14:30 to Dec 7 23:59 PST (Plays now has an end
 date), gameplay video attached to both. Kids & Select ($10/day) delivered only 227 impressions, 5 clicks (2.2%): it is
 barely serving while the game is 16+ only. Learning period: compare nothing yet (rule 1).
+
+**Wed 2 notes (day chat, 11:20 PST).** Both still Learning. Kids & Select now serves: 9,984 impressions, 151 clicks (1.5%),
+$6.18 in all, so about $6 of its $10 today. Plays: 35,937 impr., 520 clicks (1.4%), about $3.70 of its $6 today. No plays,
+CPP or playtime yet. Image table not read today.
+- Onboarding (7 days, 115 users): Joined 115 > OnBagPad 106 > FirstHuss 101 > ReachedFirstBossPower 100 > **EnteredZone1 86
+  (-14%, the biggest tutorial drop)** > FirstBossBeaten 84 > CarriedHome 77 > FirstBossPlaced 75 > FirstBossUpgraded 67 >
+  TutorialComplete 63 (55%) > Zone2BossPlaced 48 > Zone3BossPlaced 27.
+- Playtime (75 users reached 2 min): 5 min 41 (55%), 10 min 33, 15 min 24, 30 min 11, 60 min 4.
+- SessionEnd by phase (unique users, 28 days): loop 63, **t5 16**, t1 10, t11 7, t8 7, t2 4, t12 4, t9 2, t3/t7/t10 1.
+  Tue 1 was loop 16, t5 4, t1 3, t11 3, t8 2, t2 1. Nearly all of today's data is from before V963.
+- FightEnd (28 days): win 529, run 74, time 53, loss 28.
+- ServerIssue: all `remoteRate`, by remote: Punch.Huss 72, Boss.Upgrade 11, Fight.Start 4, Rewards.InviteReport 4,
+  Upgrades.Buy 3, Shop.Buy 2, Carry.Drop 1 (Tue 1: 26). Punch.Huss went 8/s -> 20/s in b799e51; check it after V963.
+- New warning: `Moves.tailed:131: attempt to index nil with 'A'` (Base play/loop failed x9, BossVisuals Moves.warm z4_t1/t2/t4):
+  zone 4 squat/biped bosses built with the tailed rig, the same wrong-body-type glitch as REL-MODEL-1. First seen V841.
+- Server: "Failed to load sound: Request asset was not found" x14 (first V773). Pass sales 0. Group 12 members.
+- Performance page: too few players for charts.
 
 Image table, Tue 1, Plays campaign (rows as Ads Manager lists them; image described by its text and picture):
 | Image | Spent | Impr. | Clicks | CTR |

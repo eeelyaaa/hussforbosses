@@ -13,6 +13,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   M  every creature id: make (placed, carried, dropped, other players' carry, roamers: all go through makeModel) and portraitModel
 --      draw the id's OWN Body mesh and BodyType, and Moves.warm(BodyType, id) builds (the live "Moves.tailed:131 index nil with 'A'"
 --      for z4_t4 was a biped warmed as tailed: the Fox's BodyType on a Frost Byte clone)
+--   M5 MOVES-TAILED-1: Moves corrects a caller's wrong body type to the creature's own (Moves.trueType), warms never throw; M5d
+--      reproduces the live tailed:131 on the builder directly
 -- Install / remove the client probe for the play check (checks/RelModel.lua, phase "a"):
 --   Workspace.RelModelProbe = "install" (or "remove"), then run this script; the rows are skipped in that mode.
 -- Before the fix (BossVisuals as of 2e7f340) rows R1, R2, R3 fail (R3 errors: no V.onTemplate). M passes on both (all templates present).
@@ -136,6 +138,37 @@ else
 	check("M2 portraitModel: every id's picture is its own Body mesh", #badP == 0, table.concat(badP, "; "))
 	check("M4 Kit.Portrait by portrait key (boss panel, cards, rewards, reveals): every id's picture is its own model", #badK == 0, table.concat(badK, "; "):sub(1, 600))
 	check("M3 Moves.warm(the drawn model's BodyType, id) builds for every id (live: tailed:131 on z4_t4)", #badW == 0, table.concat(badW, "; "):sub(1, 600))
+
+	-- M5 MOVES-TAILED-1 (scripter-netrate2, 2026-12-02; team/verification/net-rate-2.md): (a) every world template's BodyType equals its
+	-- skin row's; (b) a wrong body type asked never errors, warns once, and builds the row's set; (c) mismatches are counted;
+	-- (d) the cause, on the builder itself: the tailed builder fed Frost Byte's biped row errors with the live text (old Moves.get did this)
+	local badA, badB = {}, {}
+	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do
+		local id = m:GetAttribute("CreatureId")
+		local row = type(id) == "string" and Skin.creature(id)
+		if row and not row.standIn and m:GetAttribute("BodyType") ~= row.bodyType then
+			table.insert(badA, id .. "=" .. tostring(m:GetAttribute("BodyType")) .. "/" .. tostring(row.bodyType))
+		end
+	end
+	local before = Moves.mismatches or 0
+	for _, id in ipairs({ "z4_t1", "z4_t2", "z4_t4", "z2_t4", "z5_t2", "z5_t6", "z6_t4" }) do
+		for _, wrong in ipairs({ 1, 2, 3, 5 }) do
+			local okB, eB = pcall(function()
+				local set = Moves.get(wrong, id)
+				assert(set and set.guard, "no guard")
+				assert(Moves.resolve(wrong, id, "attack"), "no attack")
+				Moves.warm(wrong, id)
+				assert(Moves.isWarm(wrong, id), "not warm")
+			end)
+			if not okB then table.insert(badB, id .. "@" .. wrong .. ": " .. tostring(eB)) end
+		end
+	end
+	check("M5a world BodyType = skin row for every modelled creature", #badA == 0, table.concat(badA, "; "))
+	check("M5b a wrong body type builds the row's set, resolves, warms: no error", #badB == 0, table.concat(badB, "; "):sub(1, 600))
+	check("M5c mismatches counted (one warning per id and asked type)", type(Moves.trueType) == "function" and (Moves.mismatches or 0) > before, (Moves.mismatches or 0) - before)
+	local Geo = require(RS.Shared.Moves._geo)
+	local okD, eD = pcall(require(RS.Shared.Moves.tailed).build, Geo.of("z4_t4", 3))
+	check("M5d cause: tailed.build on z4_t4's own (biped) row errors 'index nil with 'A'' (what old Moves.get(3, 'z4_t4') did)", not okD and tostring(eD):find("index nil with 'A'", 1, true) ~= nil, tostring(eD):sub(1, 200))
 
 	for _, m in ipairs(made) do m:Destroy() end
 	print(("RelModelEdit: TOTAL pass=%d fail=%d"):format(pass, fail))

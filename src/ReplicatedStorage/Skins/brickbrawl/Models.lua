@@ -248,14 +248,17 @@ do
 	real("z6_t5", 1, 10.9, { Body = 103136247501881, FistL = 106233632191834, FistR = 78037307601170, Head = 114179974934949, LegL = 106695423247951, LegR = 84507923080879, Sig = 91151113761354 },
 		{ Body = 111975625689850, Head = 117984139129743 })
 end
--- M7 (W1 merge, 2026-12-02): STAND-IN row for the Boss Hour giant sp_giant ("Grumble Hill", PROVISIONAL) until its import lands
--- (verification/m7-model-import.md; the real row replaces this one, standIn = false). Draws z1_t6 (Star Golem) at the giant's 28 studs
--- (Config.Giant.ROOM_HEIGHT; Systems/Roam scales the room copy to that height anyway), as the Titan's look rule.
+-- M7 (W3, scripter-giantwire, 2026-12-02): the Boss Hour giant sp_giant ("Grumble Hill", look A, PROVISIONAL) as a REAL row (standIn = false), replacing the W1
+-- merge's stand-in (Star Golem at 28 studs). The group's import of 2026-12-02 (verification/m7-model-import.md): Body FistL FistR Sig + Body_Neon (the eyes),
+-- ONE atlas (m7-atlas.png). bodyType 1 (biped moves, Moves/sig/sp_giant); NO Head group (BossMoves' REQUIRED list skips it for this id). heightStuds = 28 =
+-- Config.Giant.ROOM_HEIGHT (the model is 28.7 tall with the tree; the moves are fractions of 28; a spot copy is clamped to Config.Giant.SPOT_HEIGHT 9 by H).
+-- The eyes are UNTEXTURED in the skin's Effects.creatureFx.sp_giant.eye (studio/SetupBosses), so Controllers/Giant can take them dark and light them.
 do
 	local C = M.creatures
 	C.sp_giant = {
-		model = C.z1_t6.model, bodyType = C.z1_t6.bodyType, heightStuds = 28, groups = C.z1_t6.groups, textureId = C.z1_t6.textureId,
-		standIn = true, baseId = "z1_t6", scale = 28 / C.z1_t6.heightStuds,
+		model = "Boss_sp_giant", bodyType = 1, standIn = false, heightStuds = 28, textureId = 78242115033255,
+		groups = { Body = 75560447697384, FistL = 135119128654217, FistR = 117492775478339, Sig = 115298731416138 },
+		neon = { Body = 140095054117459 },
 	}
 end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:

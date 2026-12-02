@@ -29,6 +29,8 @@
 --   Shop.Buy { key, offer }: Systems/Shop hands the offer here (Shop.onOfferBuy) when the prompt opened; a confirmed purchase of that pass
 --     (Passes.onPurchased) is then "bought".
 -- Analytics: OfferShown (value 1; offer, result = shown | opened | bought), once each per tile.
+-- THIRD KIND, "YOU COULD HAVE HAD" (the manager, 2026-12-02): Offers.askCouldHave / canShowCouldHave, answered on Shop.CouldHave; its own caps
+-- (Config.PetPrompts.COULD_HAVE), session memory only, see the section above Offers.decorateForTest. Analytics OfferShown offer 'couldHave'.
 -- Test hooks (Studio; read only when listed in TestHooks.HOOKS, scripter D adds them in W2): OfferForce (config, string: fightLost |
 -- offlineCapped | none), OfferReset (state, boolean: clears profile.offers and this session's counters). Checks may call
 -- Offers.forceForTest / Offers.resetForTest / Offers.setJoinAtForTest instead.
@@ -51,14 +53,20 @@ local Offers = {}
 
 local PP = Config.PetPrompts
 
-type Pending = { key: string, pass: string, day: number, at: number, opened: boolean, buyKey: string?, bought: boolean }
-type S = { joinAt: number, shown: number, losses: number, pending: Pending? }
+type Pending = { key: string, pass: string, day: number, at: number, opened: boolean, buyKey: string?, bought: boolean, window: number? }
+type CH = { n: number, lastAt: number, byPet: { [string]: number } }
+type S = { joinAt: number, shown: number, losses: number, pending: Pending?, ch: CH, lastTileAt: number }
+
+local CHP = PP.COULD_HAVE
+local function newState(joinAt: number): S
+	return { joinAt = joinAt, shown = 0, losses = 0, pending = nil, ch = { n = 0, lastAt = -1e9, byPet = {} }, lastTileAt = -1e9 }
+end
 
 local states: { [Player]: S } = {}
 local forceOverride: string? = nil
 
 Offers.stats = {
-	shown = { fightLost = 0, offlineCapped = 0 } :: { [string]: number },
+	shown = { fightLost = 0, offlineCapped = 0, couldHave = 0 } :: { [string]: number },
 	refused = {} :: { [string]: number }, -- by reason (canShow), plus 'report:<why>' for client reports
 	losses = 0,
 	opened = 0,
@@ -83,7 +91,7 @@ end
 local function stateOf(player: Player): S
 	local s = states[player]
 	if not s then
-		s = { joinAt = os.clock(), shown = 0, losses = 0, pending = nil }
+		s = newState(os.clock())
 		states[player] = s
 	end
 	return s
@@ -124,7 +132,7 @@ end
 local function pendingOf(player: Player): Pending?
 	local s = states[player]
 	local pd = s and s.pending
-	if pd and os.clock() - pd.at > PP.OPEN_WINDOW_S then
+	if pd and os.clock() - pd.at > (pd.window or PP.OPEN_WINDOW_S) then
 		return nil
 	end
 	return pd
@@ -221,6 +229,7 @@ function Offers.try(player: Player, key: string): boolean
 	end
 	local s = stateOf(player)
 	s.shown += 1
+	s.lastTileAt = os.clock()
 	s.pending = { key = key, pass = Offers.passKey(key) :: string, day = today, at = os.clock(), opened = false, buyKey = nil, bought = false }
 	Offers.stats.shown[key] = (Offers.stats.shown[key] or 0) + 1
 	logEvent({ userId = player.UserId, key = key, shown = true })
@@ -283,7 +292,7 @@ local function validReport(player: Player, offer: any, passKey: any, what: strin
 		count("report:off")
 		return nil
 	end
-	if not Net.isOneOf(offer, PP.ORDER) or not Net.isShortString(passKey, 40) then
+	if not (Net.isOneOf(offer, PP.ORDER) or offer == CHP.KEY) or not Net.isShortString(passKey, 40) then
 		count("report:bad")
 		return nil
 	end
@@ -305,6 +314,9 @@ function Offers.opened(player: Player, payload: any): boolean
 		return false
 	end
 	pd.opened = true
+	if pd.key == CHP.KEY then
+		pd.at, pd.window = os.clock(), CHP.OPEN_WINDOW_S -- the card is open: a BUY on it counts for the whole window
+	end
 	Offers.stats.opened += 1
 	report(player, pd.key, "opened", pd.day)
 	return true
@@ -334,7 +346,7 @@ end
 
 -- Clears profile.offers and this session's counters (checks; the OfferReset hook).
 function Offers.resetForTest(player: Player): boolean
-	states[player] = { joinAt = (states[player] and states[player].joinAt) or os.clock(), shown = 0, losses = 0, pending = nil }
+	states[player] = newState((states[player] and states[player].joinAt) or os.clock())
 	return Session.mutate(player, function(q: any)
 		q.offers = {}
 	end, Session.claim("Offers"))
@@ -356,7 +368,96 @@ function Offers.closePendingForTest(player: Player)
 end
 function Offers.session(player: Player): any
 	local s = states[player]
-	return s and { joinAt = s.joinAt, shown = s.shown, losses = s.losses, pending = s.pending and table.clone(s.pending) }
+	return s and { joinAt = s.joinAt, shown = s.shown, losses = s.losses, pending = s.pending and table.clone(s.pending), couldHave = s.ch and { n = s.ch.n, lastAt = s.ch.lastAt, byPet = table.clone(s.ch.byPet) } }
+end
+
+-- ================= "You could have had" (the manager, 2026-12-02; Config.PetPrompts.COULD_HAVE; requirements/m7-could-have.md) =================
+-- The client asks (Shop.CouldHave { pet }) right after a collect / burst the pet would have doubled; this decides every cap and answers
+-- { pet, ok, reason? }. Session memory only (nothing in the save). ok = the client draws the line; the open "tile" is pending as key 'couldHave'
+-- (so no pet tile and no second line can show over it, and the tap's Shop.OfferSeen / the card's BUY are validated like a tile's).
+-- Order of reasons: off, bad (not a listed pet), profile, tutorial, standIn, price, passes, owned, busy (a fight, an open Robux prompt, a pending
+-- tile or line), tile (a pet tile in the last AFTER_TILE_S), then the time caps session / early / gap / pet. OfferForce = 'couldHave' lifts only
+-- the time caps (as it does for the tiles). Never prompts; opens nothing.
+function Offers.canShowCouldHave(player: Player, petId: string): string?
+	if not Offers.enabled() then
+		return "off"
+	end
+	local spec = CHP.PETS[petId]
+	local passKey = Config.Pets.PASS[petId]
+	local benefit = Config.Pets.BENEFITS[petId]
+	local b = spec and benefit and benefit[spec.field]
+	if not spec or not passKey or not b or typeof(b.mult) ~= "number" or b.mult <= 1 or b.add ~= nil then
+		return "bad"
+	end
+	local p = Session.get(player) :: any
+	if not p then
+		return "profile"
+	end
+	if PP.NEEDS_TUTORIAL_DONE and p.tutorialDone ~= true then
+		return "tutorial"
+	end
+	if not Ids.isPass(passKey) or Shop.id(passKey) <= 0 then
+		return "standIn"
+	end
+	if Shop.cachedPrice(passKey) == nil then
+		return "price"
+	end
+	if not Passes.answered(player) then
+		return "passes"
+	end
+	if Passes.owns(player, passKey) then
+		return "owned"
+	end
+	if Fight.get(player) ~= nil or Shop.promptOpen(player) ~= nil or pendingOf(player) ~= nil then
+		return "busy"
+	end
+	local s = stateOf(player)
+	local now = os.clock()
+	if now - s.lastTileAt < CHP.AFTER_TILE_S then
+		return "tile"
+	end
+	if forced() == CHP.KEY then
+		return nil
+	end
+	if s.ch.n >= CHP.PER_SESSION then
+		return "session"
+	end
+	if now - s.joinAt < CHP.MIN_SESSION_S then
+		return "early"
+	end
+	if now - s.ch.lastAt < CHP.GAP_S then
+		return "gap"
+	end
+	local last = s.ch.byPet[petId]
+	if last ~= nil and now - last < CHP.PER_PET_S then
+		return "pet"
+	end
+	return nil
+end
+
+-- The ask: true = the line shows (counted, pending, analytics 'shown'); false + the reason otherwise. Never yields.
+function Offers.askCouldHave(player: Player, petId: any): (boolean, string?)
+	if typeof(petId) ~= "string" or CHP.PETS[petId] == nil then
+		count("couldHave:bad")
+		return false, "bad"
+	end
+	local why = Offers.canShowCouldHave(player, petId)
+	if why then
+		count("couldHave:" .. why)
+		logEvent({ userId = player.UserId, key = CHP.KEY, pet = petId, refused = why })
+		return false, why
+	end
+	local s = stateOf(player)
+	local now = os.clock()
+	s.ch.n += 1
+	s.ch.lastAt = now
+	s.ch.byPet[petId] = now
+	local today = Offers.today()
+	s.pending = { key = CHP.KEY, pass = Config.Pets.PASS[petId], day = today, at = now, opened = false, buyKey = nil, bought = false, window = CHP.LIFE_S + 6 }
+	Offers.stats.shown[CHP.KEY] = (Offers.stats.shown[CHP.KEY] or 0) + 1
+	logEvent({ userId = player.UserId, key = CHP.KEY, pet = petId, shown = true })
+	report(player, CHP.KEY, "shown", today)
+	return true, nil
 end
 
 -- Checks: the decorate listener itself, called with a fight table of their own
@@ -379,8 +480,13 @@ function Offers.start()
 		end
 		Offers.opened(player, payload)
 	end)
+	Net.onServerEvent("Shop", "CouldHave", function(player: Player, payload: any)
+		local pet = payload.pet
+		local ok, why = Offers.askCouldHave(player, pet)
+		Net.fire("Shop", "CouldHave", player, { pet = if typeof(pet) == "string" then string.sub(pet, 1, 40) else "", ok = ok, reason = why })
+	end)
 	Session.onJoin(function(player)
-		states[player] = { joinAt = os.clock(), shown = 0, losses = 0, pending = nil }
+		states[player] = newState(os.clock())
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil

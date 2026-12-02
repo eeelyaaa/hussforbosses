@@ -18,7 +18,8 @@
 --   Analytics.economyNow(player, sku, amount, fields?)          the same, endingBalance read from the live profile
 --   Analytics.padCollect(player, amount)                        summed; one pad_collect event a minute at most per player
 --   Analytics.custom(player, eventName, value?, fields?, onceKey?)   fields = { [name]: value } in the event's own order, or an array
---   Analytics.once(player, key): boolean                        true the first time (per player per server visit)
+--   Analytics.clientReady(player): boolean                      TUT-BAG-1: the ClientReady event, once per visit (called by Systems/ClientReady)
+--   Analytics.once(player, key): boolean                     true the first time (per player per server visit)
 --   Analytics.purchased(player, key, amount?)                   a Shop product/pass confirmed: Shop.Purchased step + the IAP economy event
 -- Seams for checks (Studio only in effect: the real service is never touched there):
 --   Analytics.sender      { onboarding, funnel, economy, custom } = the four AnalyticsService calls (replace with recorders)
@@ -116,6 +117,8 @@ type PState = {
 	onceN: number,
 	eligibleFor: number,
 	shopSource: string?,
+	visit: string?, -- TUT-BAG-1: "first" | "return" as SessionStart's rule read it at the join
+	readyLogged: boolean?, -- TUT-BAG-1: ClientReady sent for this visit
 	econ: { [string]: any }, -- NET-RATE-1: economy events waiting (a coalescing window, or refused by the rate limit and kept for the tick)
 }
 local states: { [Player]: PState } = {}
@@ -673,7 +676,7 @@ function Analytics.issue(player: any, kind: string, where: string?)
 	if not Analytics.once(player, "issue|" .. kind .. "|" .. w) then
 		return
 	end
-	Analytics.custom(player, "ServerIssue", 1, { kind = kind, where = w })
+	Analytics.custom(player, "ServerIssue", 1, { kind = kind, where = w, placeVersion = game.PlaceVersion }) -- NET-RATE-2: split builds
 end
 
 -- ------------------------------------------------------------------------------------------------ start: listeners
@@ -775,6 +778,7 @@ local function onJoin(player: Player)
 	local p = profileOf(player)
 	local returning = p ~= nil and typeof(p.leftAt) == "number" and p.leftAt > 0
 	local days = if returning then math.max(0, math.floor((os.time() - p.leftAt) / 86400)) else 0
+	s.visit = if returning then "return" else "first"
 	if returning and days >= 1 then
 		Analytics.custom(player, "ReturnedNextDay", math.min(days, 7), { rebirthBucket = Analytics.bucket(p.rebirths or 0) })
 	end
@@ -784,6 +788,33 @@ local function onJoin(player: Player)
 	end
 	-- REL-AN-1: a player already able to rebirth logs the Rebirth funnel's step 1 on this visit (else the screen's Opened is an orphan)
 	pcall(checkEligible, player)
+end
+
+-- TUT-BAG-1: the client was ready (Systems/ClientReady's first answer of this visit). Once per visit; seconds since the join, capped at 60.
+-- Called inside a pcall by ClientReady, after the answer went out: it never delays it. Returns true when it logged.
+function Analytics.clientReady(player: Player): boolean
+	if not playerOk(player) then
+		return false
+	end
+	local s = stateOf(player)
+	if s.readyLogged then
+		return false
+	end
+	s.readyLogged = true
+	local secs = math.min(60, math.max(0, math.floor(Analytics.clock() - s.joinedAt)))
+	local word = A.WAIT_BUCKETS[1][2]
+	for _, row in ipairs(A.WAIT_BUCKETS) do
+		if secs >= row[1] then
+			word = row[2]
+		end
+	end
+	local visit = s.visit
+	if visit == nil then
+		local p = profileOf(player)
+		visit = if p ~= nil and typeof(p.leftAt) == "number" and p.leftAt > 0 then "return" else "first"
+	end
+	Analytics.custom(player, "ClientReady", secs, { visit = visit, wait = word })
+	return true
 end
 
 function checkEligible(player: Player)

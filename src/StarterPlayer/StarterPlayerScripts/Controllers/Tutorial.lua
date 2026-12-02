@@ -30,6 +30,7 @@ local Skin: any = nil
 local Ui: any = nil
 local Arrow: any = nil
 local Trail: any = nil -- Controllers/TutorialTrail (TUT-ZONE1): the ground dashes toward a world step's target
+local Look: any = nil -- Controllers/TutorialLook (TUT-ZONE1-2): the camera turns to the way at T1 and T5
 local Hud: any = nil
 local Counters: any = nil
 local ctxRef: any = nil
@@ -654,6 +655,16 @@ local function pollStage(s: any, n: number)
 	return false
 end
 
+-- TUT-ZONE1-2: the aim name Controllers/TutorialLook turns the camera to at this step (nil = no turn): T1 and the walk back to the bag at T2/T3, T5
+local function lookAim(n: number, s: any): string?
+	if n == 1 or ((n == 2 or n == 3) and s.sub == "walkToBag") then
+		return "bagPad"
+	elseif n == 5 then
+		return "bagBoss"
+	end
+	return nil
+end
+
 local function refresh(force: boolean?)
 	if not Ui then
 		return
@@ -666,6 +677,9 @@ local function refresh(force: boolean?)
 			end
 			shownStep = 0
 			drawnSub = nil
+			if Look then
+				Look.poll(nil, 0)
+			end
 			Ui.hide()
 			Ui.closeReward()
 			clearWorld()
@@ -710,6 +724,10 @@ local function refresh(force: boolean?)
 	elseif n == 4 then
 		-- the Power goal chip follows the wallet
 		showStep(s)
+	end
+	-- TUT-ZONE1-2: the camera to the way (its own 8 s nudge; never while a preview shows a step)
+	if Look then
+		Look.poll(if previewing then nil else lookAim(n, s), n)
 	end
 	-- the no-progress nudge
 	if os.clock() - lastProgress >= Config.Tutorial.IDLE_PULSE_S then
@@ -848,6 +866,39 @@ function Tutorial.start(ctx)
 	Arrow = if okA then ArrowMod else nil
 	local okT, TrailMod = pcall(require, script.Parent.TutorialTrail)
 	Trail = if okT then TrailMod else nil
+	local okL, LookMod = pcall(require, script.Parent.TutorialLook)
+	Look = if okL then LookMod else nil
+	if Look then
+		Look.init({
+			trail = Trail,
+			aimPoint = function(name)
+				local g = GETTERS[name]
+				return g and worldPos(g()) or nil
+			end,
+			pulse = function()
+				Ui.pulse()
+				if Arrow then
+					Arrow.pulse()
+				end
+				if Trail then
+					Trail.pulse()
+				end
+			end,
+			canTurn = function()
+				if Hud.modalShowing() or inReviewPlace() then
+					return false
+				end
+				local F = ctxRef and ctxRef.Fight
+				return not (F and F.active and F.active())
+			end,
+			reduced = function()
+				local okK, K = pcall(require, here.Ui.Kit)
+				return okK and type(K.reduced) == "function" and K.reduced() == true
+			end,
+		})
+	elseif not okL then
+		warn("[HFB] Controllers/Tutorial: TutorialLook could not load: " .. tostring(LookMod))
+	end
 	for name, getter in pairs(GETTERS) do
 		Ui.setTarget(name, getter)
 	end
@@ -942,6 +993,11 @@ function Tutorial.start(ctx)
 	-- T3: the ghost fill after every third one-huss release
 	local BC = ctx and ctx.BurstClock
 	if BC and type(BC.onBeat) == "function" then
+		BC.onBeat(function()
+			if Look then
+				Look.noteBeat() -- TUT-ZONE1-2: no camera turn within QUIET_AFTER_HUSS_S of a beat
+			end
+		end)
 		BC.onBeat(function(ev)
 			if shownStep ~= 3 or ev.noContact or ev.context ~= "bag" then
 				return

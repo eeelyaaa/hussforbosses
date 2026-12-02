@@ -25,6 +25,30 @@ PetPrompts.NEEDS_TUTORIAL_DONE = true
 PetPrompts.MIN_SESSION_S = 300 -- never in the first 5 minutes of a session (keys without ATJOIN)
 PetPrompts.OPEN_WINDOW_S = 120 -- a tile's "opened" / "bought" report is accepted this long after the server offered it
 
+-- "You could have had" (the manager, 2026-12-02: "we should add #1 behind the same m7 flag"; requirements/m7-could-have.md). After a collect or a
+-- bag burst that a paid pet the player does NOT own would have doubled, a small line shows what the pet would have given (the real amount x the
+-- pet's real multiplier in Config.Pets.BENEFITS; only a pet whose benefit is a clean multiplier of that gain is listed). Tapping the line opens
+-- that pet's card (offer 'couldHave'); nothing prompts until BUY. The SERVER decides every cap (Systems/Offers.askCouldHave) and keeps them in
+-- session memory only: nothing is written to the save, and the tiles' own per-day / per-key caps are untouched. TEAM CALLs M7-CH-1..: decisions.md.
+PetPrompts.COULD_HAVE = {
+	KEY = "couldHave", -- the `offer` key (Shop.OfferSeen, Shop.Buy, analytics OfferShown.offer)
+	-- pet -> the gain it multiplies: field = Config.Pets.BENEFITS[pet][field].mult; gain = 'cash' (a pad collect, Counters.popCash) | 'power' (a bag
+	-- burst, Counters.popPower). Rocket Duck, Zen Panda, Heart Hedgehog, Vault Hamster and Brawl Badger are not here: none is a multiplier of an
+	-- amount the player has just collected (the Badger's x1.5 is on the fight's damage number, which is not a collect).
+	PETS = {
+		pet_cash = { field = "income", gain = "cash" },
+		pet_power = { field = "power", gain = "power" },
+	},
+	MIN_SESSION_S = 300, -- never in the first 5 minutes of a session (a first session included: its clock starts at the join)
+	PER_PET_S = 900, -- the same pet's line not again within 15 minutes
+	GAP_S = 240, -- any two lines at least 4 minutes apart
+	PER_SESSION = 3, -- lines in a session (a visit to this server)
+	AFTER_TILE_S = 120, -- not within 2 minutes of a pet tile (fightLost / offlineCapped)
+	LIFE_S = 8, -- the line stays this long on screen, then leaves on its own
+	OPEN_WINDOW_S = 120, -- after the TAP, a BUY on the card counts as this line's for this long (an unopened line's report window is LIFE_S + 6)
+	MIN_GAIN = 1, -- the real amount must be at least this (so "instead of" is never "0")
+}
+
 -- Bonus chips (spec 7.3): display only, owners only; large the first time in a session, small after.
 PetPrompts.CHIP_BIG_FIRST = true
 

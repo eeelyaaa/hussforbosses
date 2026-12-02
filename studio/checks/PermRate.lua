@@ -10,7 +10,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --     E10    Fight controller: a non-'ring' refusal holds new starts for Config.Fight.REFUSED_HOLD_S (source + config)
 --   PLAY MODE (stand-in profile: HFB_SaveOff and HFB_AgentGuard set in edit mode before Play):
 --     require(game.ServerStorage.TmpChecksPermRate.PermRate)({ phase = "a" })
---     P*  the rates; fast legitimate sequences through the REAL limiter (Net.rateOk, real time) are never refused; floods still are
+--     P*  the rates; fast legitimate sequences through the REAL limiter (Net.limitOk since NET-RATE-2, real time) are never refused; floods still are
+--     E11-E15 / P9 / P11  NET-RATE-2: the ring hold, BagPanel through Shop.buy, the token bucket (burst 2 x rate), a lag stall's backlog, ServerIssue placeVersion
 --     A*  Analytics: a run of boss upgrades is coalesced, an economy event refused by the limiter waits and is sent, nothing dropped
 --   Clean up in edit mode: game.ServerStorage.TmpChecksPermRate:Destroy()
 local RunService = game:GetService("RunService")
@@ -29,6 +30,12 @@ if not RunService:IsRunning() then
 		if ok then pass += 1 else fail += 1 end
 		print(("PermRate: %s %s%s"):format(ok and "PASS" or "FAIL", what, detail ~= nil and (" [" .. tostring(detail) .. "]") or ""))
 	end
+	-- SND-404: the Audio rows build SoundGroups (with the M1 pool Sounds) in SoundService and folders in Workspace in edit mode; they
+	-- were saved with the place once. Remember what existed and remove what these rows made, whatever happens (below the pcall).
+	local SoundService = game:GetService("SoundService")
+	local hadBefore = {}
+	for _, c in ipairs(SoundService:GetChildren()) do hadBefore[c] = true end
+	for _, c in ipairs(workspace:GetChildren()) do hadBefore[c] = true end
 	local okAll, errAll = pcall(function()
 		-- E1-E4 Audio ------------------------------------------------------------------------------------------------------
 		local Audio = require(SP.Controllers.Audio)
@@ -125,8 +132,37 @@ if not RunService:IsRunning() then
 		local fsrc = SP.Controllers.Fight.Source
 		check(type(Config.Fight.REFUSED_HOLD_S) == "number" and Config.Fight.REFUSED_HOLD_S > 0 and 1 / Config.Fight.REFUSED_HOLD_S < Net.rateFor("Fight", "Start")
 			and fsrc:find("REFUSED_HOLD_S", 1, true) ~= nil, "E10 Fight: after a refusal the client waits REFUSED_HOLD_S (its send rate stays under Fight.Start's limit)", Config.Fight.REFUSED_HOLD_S)
+		-- NET-RATE-2 (scripter-netrate2, 2026-12-02; evidence team/verification/net-rate-2.md)
+		local ringHold = (Config.Fight.RING_RETRY_S or 0.25) * 0.9
+		check(fsrc:find("(Config.Fight.RING_RETRY_S or 0.25) * 0.9", 1, true) ~= nil and fsrc:find('if p.reason == "ring" then 0 else', 1, true) == nil
+			and 1 / ringHold < Net.rateFor("Fight", "Start"), "E11 Fight: a 'ring' refusal holds new starts ~0.9 x RING_RETRY_S (no longer 0: one send per tap)", ringHold)
+		local bagSrc = SP.Ui.BagPanel.Source
+		check(bagSrc:find('send("Shop", "Buy"', 1, true) == nil and bagSrc:find('Shop.buy("pass_auto_punch")', 1, true) ~= nil and bagSrc:find('Shop.buy("pass_perfect_auto_punch")', 1, true) ~= nil,
+			"E12 BagPanel: both pass buttons buy through Shop.buy (the controller's pending gate), no raw Shop.Buy send")
+		local netSrc = RS.Shared.Net.Source
+		local hasLimit = type(Net.limitOk) == "function" and netSrc:find("if not Net.limitOk(player, key, perSec) then", 1, true) ~= nil
+			and netSrc:find("if not Net.rateOk(player, key, perSec) then", 1, true) == nil
+		check(hasLimit, "E13 Net.onServerEvent's front door is the token bucket Net.limitOk (Net.rateOk kept for accepted-action guards)")
+		-- E14 the bucket itself (edit mode, synthetic player, real clock): a full burst of 2 x rate in one call batch, then refused
+		local fake = { UserId = -9731 } :: any
+		local kk = "PermRateE14." .. tostring(os.clock())
+		local n = 0
+		for _ = 1, 50 do if Net.limitOk(fake, kk, 20) then n += 1 end end
+		local n1 = 0
+		for _ = 1, 5 do if Net.limitOk(fake, kk .. "r1", 1) then n1 += 1 end end
+		check(n == 40 and n1 == 2, "E14 the token bucket: 50 in one batch at 20/s -> 40 pass (burst 2 x rate); a rate-1 remote's burst is 2", ("%d, %d"):format(n, n1))
+		local An = Config.Analytics
+		local asrc = SSS.Systems.Analytics.Source
+		check(table.concat(An.CUSTOM.ServerIssue.fields, ",") == "kind,where,placeVersion" and asrc:find("placeVersion = game.PlaceVersion", 1, true) ~= nil,
+			"E15 ServerIssue carries placeVersion (game.PlaceVersion) as its third field", table.concat(An.CUSTOM.ServerIssue.fields, ","))
 	end)
 	if not okAll then check(false, "the edit rows ran to the end", errAll) end
+	local made = {}
+	for _, c in ipairs(SoundService:GetChildren()) do if not hadBefore[c] and c.Name:sub(1, 4) == "HFB_" then table.insert(made, c.Name); c:Destroy() end end
+	for _, c in ipairs(workspace:GetChildren()) do if not hadBefore[c] and (c.Name == "HFB_Audio" or c.Name == "HFB_ClientFx") then table.insert(made, c.Name); c:Destroy() end end
+	local left = 0
+	for _, d in ipairs(SoundService:GetDescendants()) do if d:IsA("Sound") then left += 1 end end
+	check(left == 0, "SND-404 cleanup: the Audio rows' SoundGroups and folders removed, no Sound left in SoundService", table.concat(made, ","))
 	print(("PermRate edit TOTAL pass=%d fail=%d"):format(pass, fail))
 
 	-- install the play check
@@ -182,7 +218,7 @@ else
 		local refused = 0
 		for _, g in ipairs(gaps) do
 			if g > 0 then task.wait(g) end
-			if not Net.rateOk(p, key, lim) then refused += 1 end
+			if not Net.limitOk(p, key, lim) then refused += 1 end -- NET-RATE-2: the remotes' front door
 		end
 		return refused, lim
 	end
@@ -211,10 +247,26 @@ else
 		local r2 = run("Fight", "Start", { 0, Config.Fight.RING_RETRY_S, Config.Fight.REFUSED_HOLD_S, Config.Fight.REFUSED_HOLD_S }) -- walk-in retry then taps
 		L.check(ctx, "P8 FIGHT taps right after a fight ends (refused-hold pace, and the walk-in retry): none refused", r == 0 and r2 == 0, ("%d/%d"):format(r, r2))
 		-- P9 floods are still cut at the limit
-		local rh = run("Punch", "Huss", burst(30))
+		-- NET-RATE-2: the bucket lets one burst of 2 x rate through, then the rate
+		local rh = run("Punch", "Huss", burst(50))
 		local rb = run("Boss", "Upgrade", burst(30))
 		local rf = run("Fight", "Start", burst(15))
-		L.check(ctx, "P9 floods in one frame are still cut at the limit: Huss 30 -> 10 refused, Upgrade 30 -> 18, Fight.Start 15 -> 10", rh == 10 and rb == 18 and rf == 10, ("%d/%d/%d"):format(rh, rb, rf))
+		L.check(ctx, "P9 floods in one frame are still cut after one burst of 2 x rate: Huss 50 -> 10 refused, Upgrade 30 -> 6, Fight.Start 15 -> 5", rh == 10 and rb == 6 and rf == 5, ("%d/%d/%d"):format(rh, rb, rf))
+		-- P11 NET-RATE-2 a lag stall: 14 a second for 2 s, a 1 s stall whose 28 messages land in one frame, 14 a second for 2 s: none refused
+		local stall = every(1 / 14, 28)
+		table.insert(stall, 1.0)
+		for _ = 1, 27 do table.insert(stall, 0) end
+		for _ = 1, 28 do table.insert(stall, 1 / 14) end
+		local rs = run("Punch", "Huss", stall)
+		L.check(ctx, "P11a HUSS at 14 a second, a 1 s stall delivered in one frame (28 queued), then 14 a second again: none refused", rs == 0, rs)
+		-- a flood of 200 over ~1 s (10 a frame-ish): at most burst + rate x elapsed pass
+		local flood = {}
+		for i = 1, 200 do flood[i] = if i > 1 and (i - 1) % 10 == 0 then 0.05 else 0 end
+		local tf = os.clock()
+		local rfl = run("Punch", "Huss", flood)
+		local el = os.clock() - tf
+		local allowed = 40 + math.ceil(20 * el) + 1
+		L.check(ctx, ("P11b HUSS flood of 200 over %.2f s: at least %d refused (passes <= burst 40 + 20/s)"):format(el, 200 - allowed), rfl >= 200 - allowed, rfl)
 		-- P10 the server's own guards behind the limiter are unchanged (spam does not pay)
 		L.check(ctx, "P10 Punch's own timing guard (RATE_TOLERANCE) and Training's accepted-buy cap (BUY_RATE) are still in place",
 			type(Config.Punch.RATE_TOLERANCE) == "number" and Config.Punch.RATE_TOLERANCE > 0 and type(Config.Training.BUY_RATE) == "number" and Config.Training.BUY_RATE <= Net.rateFor("Upgrades", "Buy"))

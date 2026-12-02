@@ -1,10 +1,10 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- ZoneGoals (scripter C, M7 W2, 2026-12-02): zone goals on the server (Systems/ZoneGoals, Config.ZoneGoals). Spec m7-spec 6.1-6.3, numbers
--- m7-numbers 1.5 (TOO STRONG above 2.5x), contract m7-contract.md; evidence team/verification/m7-goals-underdog-prompts.md. Plan gate item 7.
+-- ZoneGoals (scripter C, M7 W2, 2026-12-02): zone goals on the server (Systems/ZoneGoals, Config.ZoneGoals). Spec m7-spec 6.1-6.2, numbers
+-- contract m7-contract.md; evidence team/verification/m7-goals-underdog-prompts.md. Plan gate item 7.
 -- PLAY MODE, installed by studio/checks/GoalsInstall.lua into ServerStorage.TmpChecks (after Gate "install"):
 --   require(game.ServerStorage.TmpChecks.StandIn)(); require(game.ServerStorage.TmpChecks.ZoneGoals)({ phase = "a" })
 --   a  the pure helpers (thresholds from Zones.POWER, zone 7 only at 7 zones, the chip's next goal and the rebirth target past the last
---      zone, TOO STRONG strictly above 2.5x); READY once per zone with one notice and the flag; two zones at once flash the higher only;
+--      zone); READY once per zone with one notice and the flag; two zones at once flash the higher only;
 --      a zone already entered is marked silently; waits for the tutorial, an open prompt and a fight, then shows; zone 7 never with
 --      ZONE7 off; the flag off writes and sends nothing; no zone is locked (a fight at 3x starts)
 -- The stand-in's power, flags, zonesSeen, zonesBeaten and tutorial state are put back at the end.
@@ -89,8 +89,6 @@ if ctx.phase == "a" then
 		g3 and (g3.kind .. " " .. s(g3.target)))
 	local gEnd = C.nextGoal(1e12, #Config.Rebirth.REQUIRED, 6)
 	L.check(ctx, "a4 past the last rebirth row: no goal (nil)", gEnd == nil)
-	L.check(ctx, "a5 TOO STRONG strictly above 2.5x (TOO_STRONG_RATIO, m7-numbers 1.5): 251 vs 100 yes, 250 vs 100 no, any boss vs 0 Power yes",
-		C.TOO_STRONG_RATIO == 2.5 and C.tooStrong(251, 100) == true and C.tooStrong(250, 100) == false and C.tooStrong(25, 0) == true and C.TOO_STRONG_BAND == nil)
 	L.check(ctx, "a6 ZoneGoals.zoneCount() is 6 with ZONE7 off (Studio default for ZONE7 is read from Features)", ZG.zoneCount() == (if Config.Features.on("ZONE7") then 7 else 6), ZG.zoneCount())
 
 	-- 2. READY once per zone
@@ -133,10 +131,10 @@ if ctx.phase == "a" then
 	L.check(ctx, "a15 the prompt closed: the READY shows", flag(2) and notices[1] == 2)
 	-- 7. waits: a fight (and no zone is locked: a fight at 3x starts)
 	fresh()
-	setPower(8) -- z1 anchor Power 25: ratio 3.1, above TOO STRONG
+	setPower(8) -- z1 anchor Power 25: ratio 3.1
 	L.tp(ctx, L.nearBoss(ctx, L.BOSS)); task.wait(0.1)
 	local f = Fight.begin(p, L.BOSS)
-	L.check(ctx, "a16 no zone is locked: a fight at 3x the player's Power (TOO STRONG) starts", f ~= nil and f.ratio > C.TOO_STRONG_RATIO and C.tooStrong(f.bossPower, f.playerPower), f and s(f.ratio) or Fight.canStart(p, L.BOSS))
+	L.check(ctx, "a16 no zone is locked: a fight at 3x the player's Power starts", f ~= nil and f.ratio > 3, f and s(f.ratio) or Fight.canStart(p, L.BOSS))
 	if f then
 		setPower(300); task.wait(1.4)
 		L.check(ctx, "a17 during a fight: waits (reason 'fight'), nothing written", not flag(2) and #notices == 0 and ZG.waitReason(p) == "fight", ZG.waitReason(p))

@@ -48,11 +48,47 @@ local Geo = require(script._geo)
 local Lib = require(script._lib)
 local built = {} -- sets made from a pivot layout, one per creature (or per body type when the creature has no layout yet)
 
+-- MOVES-TAILED-1: the body type is the creature's own (its skin row), never the caller's guess. A caller that asks with another
+-- type (a model cloned from another creature's template: REL-MODEL-1) gets the row's type and ONE warning per (id, asked type).
+-- Skin is required lazily (a Shared sibling that needs only Config and TestHooks: no cycle) so checks that load Moves alone still work.
+local skinMod = nil
+local function ownBodyType(creatureId: string?): number?
+	if type(creatureId) ~= "string" then
+		return nil
+	end
+	if skinMod == nil then
+		local ok, m = pcall(require, script.Parent.Skin)
+		skinMod = if ok then m else false
+	end
+	if not skinMod then
+		return nil
+	end
+	local ok, row = pcall(skinMod.creature, creatureId)
+	return if ok and type(row) == "table" and type(row.bodyType) == "number" then row.bodyType else nil
+end
+local mismatchWarned = {}
+Moves.mismatches = 0 -- for checks
+local function trueType(bodyType: number, creatureId: string?): number
+	local own = ownBodyType(creatureId)
+	if own and own ~= bodyType then
+		local k = tostring(creatureId) .. ":" .. tostring(bodyType)
+		Moves.mismatches += 1
+		if not mismatchWarned[k] then
+			mismatchWarned[k] = true
+			warn(("[HFB] Moves: %s asked as body type %s, is %d: using %d"):format(tostring(creatureId), tostring(bodyType), own, own))
+		end
+		return own
+	end
+	return bodyType
+end
+Moves.trueType = trueType
+
 -- The body type's set. Squat's is a plain table; the others are built from the creature's pivot layout (_geo.lua), the
 -- body type's reference boss when the creature has none.
 -- M6-G2: `step` (optional, Moves.warm only) yields between moves while the pad-safe copy is made; a plain call that lands meanwhile builds its own at once and
 -- wins (the warm's copy is then dropped), so a caller never waits and never sees half a set.
 function Moves.get(bodyType: number, creatureId: string?, step: (() -> ())?)
+	bodyType = trueType(bodyType, creatureId) -- MOVES-TAILED-1
 	local name = BODY_TYPE_MODULES[bodyType]
 	local row = creatureId and Geo.creatures[creatureId]
 	if bodyType == 1 and row and row.LegL then
@@ -250,6 +286,7 @@ local prebuilt = {}
 function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 	-- M6-CR-S3: the first move asked of a creature (its spawn: a base loop) also builds its derived fight moves, so a fight's FIRST wind-up never pays for building
 	-- them (the corner rule on the guard: 20-40 ms; Void Mantis's first 0.6 s wind-up ended 0.085 s late in play, FightBackFx 2026-11-30)
+	bodyType = trueType(bodyType, creatureId) -- MOVES-TAILED-1
 	local pk = creatureId and (tostring(bodyType) .. ":" .. creatureId)
 	if pk and not prebuilt[pk] and Geo.creatures[creatureId] and Geo.creatures[creatureId].boxes then
 		prebuilt[pk] = true
@@ -321,30 +358,39 @@ function Moves.warm(bodyType: number, creatureId: string)
 	if type(creatureId) ~= "string" or type(bodyType) ~= "number" then
 		return
 	end
+	bodyType = trueType(bodyType, creatureId) -- MOVES-TAILED-1
 	local pk = tostring(bodyType) .. ":" .. creatureId
 	if prebuilt[pk] or warming[pk] then
 		return
 	end
 	warming[pk] = true
-	local function step()
+	-- MOVES-TAILED-1: a failed build clears its flags and warns instead of throwing (before, `warming` stayed set and the pair never warmed again)
+	local ok, err = pcall(function()
+		local function step()
+			task.wait()
+		end
+		Moves.get(bodyType, creatureId, step)
 		task.wait()
-	end
-	Moves.get(bodyType, creatureId, step)
-	task.wait()
-	Moves.sig(creatureId, bodyType, step)
-	task.wait()
-	prebuilt[pk] = true
-	for _, n in ipairs(Moves.DERIVED) do
-		Moves.resolve(bodyType, creatureId, n)
+		Moves.sig(creatureId, bodyType, step)
 		task.wait()
-	end
-	for _, n in ipairs(Moves.NAMES) do
-		Moves.resolve(bodyType, creatureId, n)
-		task.wait()
-	end
+		prebuilt[pk] = true
+		for _, n in ipairs(Moves.DERIVED) do
+			Moves.resolve(bodyType, creatureId, n)
+			task.wait()
+		end
+		for _, n in ipairs(Moves.NAMES) do
+			Moves.resolve(bodyType, creatureId, n)
+			task.wait()
+		end
+	end)
 	warming[pk] = nil
+	if not ok then
+		prebuilt[pk] = nil
+		warn(("[HFB] Moves.warm %s (body %d) failed: %s"):format(creatureId, bodyType, tostring(err)))
+	end
 end
 function Moves.isWarm(bodyType: number, creatureId: string): boolean -- for checks
+	bodyType = trueType(bodyType, creatureId) -- MOVES-TAILED-1: the same key warm used
 	return prebuilt[tostring(bodyType) .. ":" .. creatureId] == true and not warming[tostring(bodyType) .. ":" .. creatureId]
 end
 

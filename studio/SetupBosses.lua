@@ -39,7 +39,7 @@ local function check(label, ok, extra)
 	if not ok then fails += 1 end
 end
 
-local skinTex, skinGroups, skinRows, skinAurora = {}, {}, {}, {}
+local skinTex, skinGroups, skinRows, skinAurora, skinEye = {}, {}, {}, {}, {}
 do
 	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
 	local ok, M = pcall(function() return require(mod) end)
@@ -49,6 +49,8 @@ do
 		local okE, E = pcall(function() return require(ReplicatedStorage.Skins.brickbrawl.Effects) end)
 		if okE and type(E) == "table" and E.creatureFx then
 			for id, row in pairs(E.creatureFx) do if row.aurora then skinAurora[id] = row.aurora end end
+			-- M7 W3: the giant's eye colour (its Body_Neon is untextured, in this colour)
+			for id, row in pairs(E.creatureFx) do if row.eye then skinEye[id] = row.eye end end
 			-- M6-CR-S3: Cinder Newt's fuse pieces (untextured like the owl's bands) start dim: every numbered piece takes the row's `fuse` dim colour
 			for id, row in pairs(E.creatureFx) do
 				if row.fuse and not row.aurora then
@@ -203,6 +205,24 @@ local function setup(B)
 	end
 	check(tag .. "joints have identity rotation in C0 and C1 (M1-09)", rotOk)
 
+	-- M7 W3 (the giant has no Head mesh: its face is on the Body): the client's template capture (Controllers/BossVisuals `complete`) and BossMoves' streaming
+	-- wait both need a part named Head under a joint, so an EMPTY Head is added: a 0.2 stud invisible part on the face step, jointed like any group. No move keys it.
+	local nExtra = 0
+	if ID == "sp_giant" and not parts.Head then
+		local pw = Vector3.new(0, 12, -6.8) -- the face step's centre (Roblox offsets from the feet; Controllers/Giant's stand-in rig has the same Head)
+		local h = Instance.new("Part")
+		h.Name = "Head"; h.Size = Vector3.new(0.2, 0.2, 0.2); h.Transparency = 1
+		h.CFrame = CFrame.new(pw); h.PivotOffset = CFrame.identity
+		h.Anchored = false; h.CanCollide = false; h.CanTouch = false; h.CanQuery = false; h.Massless = true; h.CastShadow = false
+		h.Parent = model
+		local m = Instance.new("Motor6D")
+		m.Name = "Head"; m.Part0 = body; m.Part1 = h
+		m.C0 = body.CFrame:ToObjectSpace(CFrame.new(pw)); m.C1 = CFrame.identity
+		m.Parent = body
+		nExtra = 1
+		check(tag .. "empty Head joint added (rest pose)", (body.CFrame * m.C0 * m.C1:Inverse()):FuzzyEq(h.CFrame, 1e-4))
+	end
+
 	-- M6-CR-S1: the Neon pieces. Each `<Group>_Neon` of BossScratch.<id>_neon becomes a child of the model welded to its group (WeldConstraint, no collision,
 	-- massless, Material Neon, white with the row's atlas), so it turns with the group. It is not a group (no joint, BossMoves never touches it).
 	local nNeon = 0
@@ -242,7 +262,11 @@ local function setup(B)
 				-- M6-CR-S3: a numbered piece is untextured only on a row with band colours (the owl's aurora, the newt's fuse)
 				local band = skinAurora[ID] and tonumber(pieceName:match("_Neon(%d)$")) or nil
 				if c:IsA("MeshPart") then
-					if band then
+					if skinEye[ID] and pieceName == "Body_Neon" then
+						-- M7 W3: the giant's eyes are UNTEXTURED in the skin's eye colour (Effects.creatureFx.<id>.eye): Controllers/Giant takes them dark and lights them
+						c.TextureID = ""
+						c.Color = skinEye[ID]
+					elseif band then
 						-- M6-CR-S2: an aurora band is UNTEXTURED (BossFx steps its Color); it starts in its band's colour (the skin's Effects.creatureFx.<id>.aurora)
 						c.TextureID = ""
 						c.Color = (skinAurora[ID] and skinAurora[ID][band]) or Color3.new(1, 1, 1)
@@ -258,7 +282,8 @@ local function setup(B)
 				nNeon += 1
 				check(tag .. pieceName .. ": Neon material, welded to " .. g .. ", mesh is the row's neon id" .. (band and ", untextured, its band's colour" or ""),
 					c.Material == Enum.Material.Neon and w.Part0 == parts[g] and c.MeshId:find(tostring(meshId), 1, true) ~= nil
-					and (not band or (c.TextureID == "" and skinAurora[ID] ~= nil and c.Color == skinAurora[ID][band])))
+					and (not band or (c.TextureID == "" and skinAurora[ID] ~= nil and c.Color == skinAurora[ID][band]))
+					and (not (skinEye[ID] and pieceName == "Body_Neon") or (c.TextureID == "" and c.Color == skinEye[ID])))
 			end
 		end
 		check(tag .. "all " .. (function() local n = 0 for _ in pairs(B.neon) do n += 1 end return n end)() .. " neon piece(s) welded", nNeon > 0)
@@ -277,13 +302,13 @@ local function setup(B)
 	local names, ok = {}, true
 	for _, c in ipairs(model:GetChildren()) do if c:IsA("BasePart") then names[c.Name] = true end end
 	for _, g in ipairs(GROUPS) do if not names[g] then ok = false end end
-	check(tag .. "model " .. MODEL_NAME .. " has exactly the groups " .. table.concat(GROUPS, ", "), ok and #model:GetChildren() == #GROUPS + nNeon)
+	check(tag .. "model " .. MODEL_NAME .. " has exactly the groups " .. table.concat(GROUPS, ", "), ok and #model:GetChildren() == #GROUPS + nNeon + nExtra)
 	local unanch = true
 	for g, p in pairs(parts) do if g ~= "Body" and (p.Anchored or not p.Massless or p.CanCollide) then unanch = false end end
 	check(tag .. "PrimaryPart = Body, anchored; the others unanchored, massless, no collision", model.PrimaryPart == body and body.Anchored and not body.CanCollide and unanch)
 	local joints = 0
 	for _, g in ipairs(GROUPS) do if g ~= "Body" and body:FindFirstChild(g) and body[g]:IsA("Motor6D") then joints += 1 end end
-	check(tag .. (#GROUPS - 1) .. " Motor6Ds under Body named after their group", joints == #GROUPS - 1 and #body:GetChildren() == #GROUPS - 1)
+	check(tag .. (#GROUPS - 1) .. " Motor6Ds under Body named after their group", joints == #GROUPS - 1 and #body:GetChildren() == #GROUPS - 1 + nExtra)
 	check(tag .. "model pivot is at BossAnchor", (model:GetPivot().Position - anchor.Position).Magnitude < 1e-3)
 	check(tag .. "attributes CreatureId/BodyType/H and tag HFB_Boss", model:GetAttribute("CreatureId") == ID and model:GetAttribute("BodyType") == B.bt and model:GetAttribute("H") == B.H and CollectionService:HasTag(model, "HFB_Boss"))
 	check(tag .. "ModelStreamingMode is Persistent (M2-34)", model.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)

@@ -273,14 +273,86 @@ function FlagWorld.state(): { [string]: any }
 	return out
 end
 
+-- ---------------------------------------------------------------- the specials' world templates (pre-save 2026-12-03, scripter-presave2)
+-- A special's Boss_<id> template (tag HFB_Boss, built by studio/SetupBosses on its zone's Fixed pad, Persistent) is in the SAVED place so the
+-- client can take its template when the feature is on. While the special's flag (Config.Specials.ROWS[id].flag) is OFF the template is not in
+-- Workspace at all: it waits in ServerStorage.<TEMPLATES> under its own name and goes back to its old parent when the flag turns on (Studio
+-- hooks only; a Live server's flags never change). So on Live with GIANT off no client streams, draws (not even for the first seconds of a
+-- join, before BossVisuals hides the pads), raycasts or downloads the giant. Runs first in FlagWorld.start (Main starts FlagWorld first).
+FlagWorld.TEMPLATES = "HFB_FlagTemplates"
+type TplRec = { model: Model, parent: Instance }
+local heldTemplates: { [string]: { TplRec } } = {} -- flag -> templates this server took out
+
+local function specialsByFlag(): { [string]: { [string]: boolean } }
+	local out = {}
+	local rows = (Config :: any).Specials and (Config :: any).Specials.ROWS
+	if type(rows) == "table" then
+		for id, row in pairs(rows) do
+			if type(row) == "table" and type(row.flag) == "string" then
+				out[row.flag] = out[row.flag] or {}
+				out[row.flag][id] = true
+			end
+		end
+	end
+	return out
+end
+
+function FlagWorld.applyTemplates(flag: string)
+	local ids = specialsByFlag()[flag]
+	if not ids or not knownFlag(flag) then
+		return
+	end
+	local on = features().on(flag)
+	local held = heldTemplates[flag]
+	if on then
+		if held then
+			for _, r in ipairs(held) do
+				if r.model.Parent ~= nil and r.parent.Parent ~= nil then
+					r.model.Parent = r.parent
+				end
+			end
+			heldTemplates[flag] = nil
+			local box = ServerStorage:FindFirstChild(FlagWorld.TEMPLATES)
+			if box and #box:GetChildren() == 0 then
+				box:Destroy()
+			end
+		end
+		return
+	end
+	for _, m in ipairs(CollectionService:GetTagged("HFB_Boss")) do -- stream-ok: server
+		local cid = m:GetAttribute("CreatureId")
+		if m:IsA("Model") and typeof(cid) == "string" and ids[cid] and m:IsDescendantOf(workspace) then
+			heldTemplates[flag] = heldTemplates[flag] or {}
+			table.insert(heldTemplates[flag], { model = m :: Model, parent = m.Parent :: Instance })
+			m.Parent = folderIn(ServerStorage, FlagWorld.TEMPLATES)
+		end
+	end
+end
+
+-- For checks (FlagsOffM7 O9 reads the folder; TplToggle reads this list): the template ids held out of Workspace now, per flag.
+function FlagWorld.heldTemplates(): { [string]: { string } }
+	local out = {}
+	for flag, list in pairs(heldTemplates) do
+		out[flag] = {}
+		for _, r in ipairs(list) do
+			table.insert(out[flag], tostring(r.model:GetAttribute("CreatureId")))
+		end
+	end
+	return out
+end
+
 local started = false
 function FlagWorld.start()
 	if started then
 		return
 	end
 	started = true
+	for flag in pairs(specialsByFlag()) do
+		FlagWorld.applyTemplates(flag)
+	end
 	FlagWorld.refresh()
 	features().onChanged(function(name: string, _on: boolean)
+		FlagWorld.applyTemplates(name)
 		-- the flag itself, and every flag whose UNLESS names it
 		FlagWorld.apply(name)
 		for flag, list in pairs(FlagWorld.UNLESS) do

@@ -24,6 +24,8 @@ return {
 		z5_t3 = { snort = { light, grey }, snortN = 3 },
 		z5_t4 = { puff = { light, grey }, puffN = 10, smoke = { light, grey }, smokeN = 1, erupt = { light, grey }, eruptN = 4 },
 		z6_t3 = { puff = { light, grey }, puffN = 4 },
+		-- M7 (W3): same keys as brickbrawl's
+		sp_giant = { eye = light },
 	},
 	bossOutline = { color = grey, outlineAlpha = 0, fillAlpha = 1 },
 	titan = { main = grey, accent = light, tint = grey },

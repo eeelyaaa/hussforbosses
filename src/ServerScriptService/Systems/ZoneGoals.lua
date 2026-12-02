@@ -1,11 +1,11 @@
 --!strict
--- Systems/ZoneGoals: "ZONE n READY", M7 part one (scripter C, W2, 2026-12-02). Spec requirements/roadmap/m7-spec.md 6.1-6.3; numbers
+-- Systems/ZoneGoals: "ZONE n READY", M7 part one (scripter C, W2, 2026-12-02). Spec requirements/roadmap/m7-spec.md 6.1-6.2; numbers
 -- requirements/m7-numbers.md 1.5 (they win); contract requirements/m7-contract.md sections 1, 4, 8. Evidence
 -- team/verification/m7-goals-underdog-prompts.md.
 --
 -- Runs only while the flag ZONE_GOALS is on (Config.Features; off on Live until its release). Off: nothing written, nothing sent.
--- No zone is locked anywhere (the manager: "don't block, keep going"); TOO STRONG is words on the ring and the fight button only
--- (Config.ZoneGoals.tooStrong, drawn by the client), and the fight still starts if pressed: nothing here or in Fight refuses it.
+-- No zone is locked anywhere (the manager: "don't block, keep going"); every boss can be fought (the manager 2026-12-02: no strength
+-- label; the tag's difficulty words are the only signal): nothing here or in Fight refuses a fight.
 --
 -- READY (spec 6.2): the first time the player's Power reaches zone n's threshold (Config.ZoneGoals.threshold: zone n's Common Power;
 -- zones FIRST_GOAL_ZONE .. the live zone count, zone 7 only while ZONE7 is on):

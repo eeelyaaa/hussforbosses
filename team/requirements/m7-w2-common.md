@@ -21,3 +21,4 @@ Autonomous mode, `/build huss-for-bosses until M7`. Read: your role's `vault/pla
   Meter attributes, EventChip, Fight.decorate, Punch.onPaid).
 - Held for the manager's look pick (do NOT build): bag 7's model, the base rarity treatment. Code may leave a clean seam.
 - Agent ids for the lock: scripterC-m7w2, scripterD-m7w2, scripterE-m7w2, guiA-m7w2, guiB-m7w2, builder-m7w2, audio-m7w2, anim-m7w2.
+- **The manager, 2026-12-02: no TOO STRONG anywhere** (labels, ring text, FIGHT button text, ratio logic). Bosses show only the existing difficulty words (VERY HARD, NEAR IMPOSSIBLE ...).

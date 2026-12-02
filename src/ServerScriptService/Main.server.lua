@@ -21,7 +21,9 @@ local Data = ServerScriptService:WaitForChild("Data")
 -- Dependency order: Data first, then the M1 systems. Any other module in Systems with a start() (M1-11's Carry,
 -- Hazards, Base, Income, and later milestones') starts after these, in the order of ORDER_AFTER then by name, so
 -- adding a system needs no edit here unless its order matters.
-local ORDER = { Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems.Punch }
+-- FlagWorld first (pre-save 2026-12-03): an off flag's world pieces and special templates (Boss_sp_giant) leave Workspace before any
+-- start() can yield, so no joining client ever receives them (Systems/FlagWorld, "the specials' world templates").
+local ORDER = { Systems.FlagWorld, Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems.Punch }
 -- M3-FC-1 (m3-feedback-contract.md section 6): Boosts first (its pets provider and the Passes hook), then the feedback
 -- systems (stubs until W3/M4 fill them; each has a safe start()). Roam after Zones, Events after Roam.
 -- M5-C-1 (m5-contract.md section 6): Analytics first (a stub that only prints; everything may call it), then the M3 order,

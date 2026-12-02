@@ -42,16 +42,44 @@ local function markers()
 end
 local function flat(a, b) return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude end
 
+-- TRAIL FIX (gui-trailfix, 2026-12-02): the dashes the manager saw around the walking player. Every dash: none within CLEAR_STUDS of the player,
+-- flat (up-vector within 3 degrees of Y), one yellow (tip) over one ink slab, and no leftover parts (the folder holds exactly 2 per shown dash).
+local Skin = require(RS.Shared.Skin)
+local function clean(label)
+	local me = hrp().Position
+	local fo = workspace:FindFirstChild("HFB_TutorialTrail")
+	local snap = Trail.snapshot()
+	local near, tilt, odd, parts = math.huge, 0, 0, 0
+	if fo then
+		for _, p in ipairs(fo:GetChildren()) do
+			parts += 1
+			if p.Name == "Tip" or p.Name == "Ink" then
+				near = math.min(near, flat(p.Position, me))
+				tilt = math.max(tilt, math.deg(math.acos(math.clamp(p.CFrame.UpVector.Y, -1, 1))))
+				local want = if p.Name == "Tip" then Skin.Tokens.colors.arrowYellow else Skin.Tokens.colors.ink
+				if p.Color ~= want then odd += 1 end
+			else
+				odd += 1
+			end
+		end
+	end
+	check(label .. ": no dash within " .. T.CLEAR_STUDS .. " studs of the player", near >= T.CLEAR_STUDS - 0.01, near)
+	check(label .. ": every dash is flat (max tilt " .. string.format("%.2f", tilt) .. " deg)", tilt <= 3, tilt)
+	check(label .. ": no non-yellow tip, no stray part", odd == 0, odd)
+	check(label .. ": no leftover parts (" .. parts .. " parts, " .. snap.shown .. " dashes)", parts == snap.shown * 2, parts)
+end
+
 -- the trail's geometry against the player and the target
 local function geometry(label, wantNav)
 	local me = hrp().Position
 	local snap = Trail.snapshot()
 	info(("%s: trail key=%s kind=%s shown=%d route=%d dest=%s player=%s"):format(label, tostring(snap.key), snap.kind, snap.shown, #snap.route, f(snap.dest), f(me)))
 	local ms = markers()
+	clean(label)
 	check(label .. ": dashes are on the ground", #ms >= 1 or (snap.dest and flat(me, snap.dest) < T.FIRST_STUDS + (T.STOP[snap.key] or T.STOP_STUDS) + 1), "markers " .. #ms)
 	if #ms >= 1 and snap.dest then
 		table.sort(ms, function(a, b) return flat(a.Position, me) < flat(b.Position, me) end)
-		check(label .. ": the nearest dash is within " .. (T.FIRST_STUDS + 4) .. " studs of the player", flat(ms[1].Position, me) <= T.FIRST_STUDS + 4, flat(ms[1].Position, me))
+		check(label .. ": the nearest dash is ahead, within " .. (T.FIRST_STUDS + T.SPACING + 3) .. " studs of the player", flat(ms[1].Position, me) <= T.FIRST_STUDS + T.SPACING + 3, flat(ms[1].Position, me))
 		local worstY = 0
 		for _, m in ipairs(ms) do worstY = math.max(worstY, math.abs(m.Position.Y - (me.Y - 3))) end
 		check(label .. ": no dash floats or sinks (within 4 studs of the player's feet height)", worstY <= 4, worstY)
@@ -68,6 +96,19 @@ local ok1 = waitFor(function() local s = TutC.state() return s and s.step == 1 a
 check("T1 reached on a fresh profile", ok1 ~= nil)
 if not ok1 then say("DONE passes=" .. passes .. " fails=" .. fails) return end
 task.wait(1)
+do -- PRESAVE2 (2026-12-03): a screen opened at the join (the daily Rewards pop-up fires for the join's first profile, BEFORE StandIn moves the
+	-- player and HFB_TutorialReset puts it at step 1; a real new player's pop-up is held by the server during the tutorial, TUT-FIX-2) hides the
+	-- trail and the pointer (REL-PT-1). Close it, as the player would, and say so.
+	local okH, HudM = pcall(require, PS.Ui.Hud)
+	local n = 0
+	while okH and HudM.modalShowing and HudM.modalShowing() and n < 4 do
+		local top = HudM.topModal and HudM.topModal()
+		info("T1 harness: a screen was open at the join (" .. tostring(top and (top.name or top.frame and top.frame.Name)) .. "): closed")
+		HudM.closeTop()
+		n += 1
+		task.wait(0.5)
+	end
+end
 waitFor(function() return Trail.snapshot().key == "bagPad" end, 6)
 local s1 = Trail.snapshot()
 check("T1: the trail is aimed at the bag pad", s1.key == "bagPad", s1.key)
@@ -168,6 +209,51 @@ if s8.dest then
 	for i = 1, #rt - 1 do if (rt[i].Z - gz) * (rt[i + 1].Z - gz) <= 0 then crossed = true end end
 	info("T8: route points=" .. #rt .. " crosses the gate line=" .. tostring(crossed))
 end
+
+-- walking during T8 with the boss on the head: sample the trail every 0.15 s for 6 s while the character walks toward the target
+if s8.dest then
+	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	local carried = 0
+	local fx = workspace:FindFirstChild("HFB_ClientFx")
+	if fx then for _, m in ipairs(fx:GetChildren()) do if m:GetAttribute("CarryUid") then carried += 1 end end end
+	info("T8 walk: carried boss copies in HFB_ClientFx = " .. carried)
+	local worst = { near = math.huge, tilt = 0, odd = 0, leftover = 0, n = 0 }
+	if hum then hum:MoveTo(s8.dest) end
+	local t = os.clock()
+	while os.clock() - t < 6 do
+		task.wait(0.15)
+		local fo = workspace:FindFirstChild("HFB_TutorialTrail")
+		local me = hrp().Position
+		local snap = Trail.snapshot()
+		local parts = 0
+		if fo then
+			for _, p in ipairs(fo:GetChildren()) do
+				parts += 1
+				worst.near = math.min(worst.near, flat(p.Position, me))
+				worst.tilt = math.max(worst.tilt, math.deg(math.acos(math.clamp(p.CFrame.UpVector.Y, -1, 1))))
+				local want = if p.Name == "Tip" then Skin.Tokens.colors.arrowYellow else Skin.Tokens.colors.ink
+				if p.Color ~= want then worst.odd += 1 end
+			end
+		end
+		if parts ~= snap.shown * 2 then worst.leftover += 1 end
+		worst.n += 1
+	end
+	check("T8 walking with a carried boss (" .. worst.n .. " samples): no dash within " .. T.CLEAR_STUDS .. " studs of the player", worst.near >= T.CLEAR_STUDS - 0.01, worst.near)
+	check("T8 walking: every dash flat", worst.tilt <= 3, worst.tilt)
+	check("T8 walking: every dash yellow over ink", worst.odd == 0, worst.odd)
+	check("T8 walking: no leftover parts in any sample", worst.leftover == 0, worst.leftover)
+end
+
+-- rebuild and clear leave nothing behind
+Trail.set({ key = "probeA", pos = function() return hrp().Position + Vector3.new(60, 0, 0) end })
+task.wait(1)
+clean("rebuild A")
+Trail.set({ key = "probeB", pos = function() return hrp().Position + Vector3.new(0, 0, 70) end })
+task.wait(1)
+clean("rebuild B")
+Trail.clear()
+task.wait(0.3)
+check("clear: the folder and every dash are gone", workspace:FindFirstChild("HFB_TutorialTrail") == nil and Trail.snapshot().shown == 0)
 
 -- the no-progress flash does not error
 Trail.pulse()

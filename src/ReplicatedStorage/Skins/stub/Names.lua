@@ -68,16 +68,18 @@ return {
 			days = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
 			fmtDate = "fmtDate", fmtTime = "fmtTime", fmtTimeHour = "fmtTimeHour", am = "am", pm = "pm", timesJoin = "timesJoin", chipLabel = "chipLabel", tabEvents = "tabEvents",
 		},
-		zoneGoal = { next = "next", nextShort = "nextShort", nextCompact = "nextCompact", rebirthCompact = "rebirthCompact", rebirth = "rebirth", rebirthShort = "rebirthShort", ready = "ready", tooStrong = "tooStrong", ringGiant = "ringGiant" }, -- M7 W2: mirrors brickbrawl
-		meter = { title = "title", count = "count", near = "near", rest = "rest", full = "full", fmtMS = "fmtMS" }, -- M7 W2: mirrors brickbrawl
+		zoneGoal = { next = "next", nextShort = "nextShort", nextCompact = "nextCompact", rebirthCompact = "rebirthCompact", rebirth = "rebirth", rebirthShort = "rebirthShort", ready = "ready", ringGiant = "ringGiant" }, -- M7 W2: mirrors brickbrawl
+		meter = { title = "title", count = "count", near = "near", rest = "rest", full = "full", fmtMS = "fmtMS", reward = "reward" }, -- M7 W2: mirrors brickbrawl
 		petTile = { fightLost = { say = "say", free = "free", pet = "pet" }, offlineCapped = { say = "say", free = "free", pet = "pet" } }, -- M7 W2: mirrors brickbrawl
 		bonusChips = { hearts = "hearts", vault = "vault", mole = "mole", pig = "pig", duck = "duck", badger = "badger" },
+		couldHave = { cash = "cash", power = "power" }, -- M7 COULD-HAVE: mirrors brickbrawl
 		giantBeaten = "giantBeaten",
 		perSecond = "perSecond",
 		cashPrefix = "cashPrefix",
 		percent = "percent",
 		tiles = { rebirth = "rebirth", settings = "settings", bag = "bag", shop = "shop", upgrades = "upgrades", pets = "pets", rewards = "rewards", speed = "speed", carry = "carry" },
 		robuxPrefix = "robuxPrefix",
+		lockedSpots = { rebirth = "rebirth", extra = "extra", robux = "robux", robuxPrice = "robuxPrice", rebirthAction = "rebirthAction", extraAction = "extraAction" }, -- LOCKED-SPOTS
 		baseActions = { sell = "sell", swap = "swap", pickUp = "pickUp", boss = "boss", bag = "bag", crate = "crate", take = "take", drop = "drop" }, -- REL-CARRY-2
 		boss = {
 			zone = "zone",
@@ -158,6 +160,14 @@ return {
 			done = "done",
 		},
 		settings = { title = "title", music = "music", effects = "effects", less = "-", more = "+", shake = "shake", reducedMotion = "reducedMotion" },
+		-- ADMIN-GIFT: every word its own key ({from} and {pet} kept so the toast still fills)
+		adminGift = {
+			tile = "tile", title = "title", give = "give", remove = "remove", bought = "bought", none = "none",
+			toast = "toast {from} {pet}", gave = "gave {pet} {name}", took = "took {pet} {name}",
+			byId = "byId", idHint = "idHint", find = "find", pend = "pend", waiting = "waiting",
+			pended = "pended {pet} {name} {id}", unpended = "unpended {pet} {name}", pendingNone = "pendingNone {name} {id}", pendingFor = "pendingFor {name} {id}",
+			reasons = { bad = "bad", rate = "rate", target = "target", owned = "owned", notGifted = "notGifted", save = "save" },
+		},
 		-- M3-F9-6: the Pets screen, every word its own key.
 		petsScreen = {
 			unfollowAll = "unfollowAll", -- M5 G2 (M5-ZC-1 patch)

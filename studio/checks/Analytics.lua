@@ -125,11 +125,12 @@ local function phaseA()
 		BossDropped = { 4, { origin = "fight", zone = 2 } }, -- REL-CARRY-2
 		FirstTime = { 3, { what = "FirstSpin" } }, ShopPrompt = { 1, { item = "pass_vip", kind = "pass", source = "tile" } }, -- REL-AN-2
 		ShopPurchase = { 1, { item = "product_cash_small", kind = "product" } }, SessionStart = { 2, { visit = "return", gap = "2-6", rebirthBucket = "0" } },
-		ServerIssue = { 1, { kind = "saveFailed", where = "autosave" } },
+		ServerIssue = { 1, { kind = "saveFailed", where = "autosave", placeVersion = 963 } }, -- NET-RATE-2: + placeVersion
 		PlaytimeClaimed = { 8, { how = "tap", rebirthBucket = "0" } }, -- PTR-2
 		GiantWin = { 3, { rebirthBucket = "1", dayOfEvent = "2" } }, MeterFilled = { 95, { players = "4" } }, -- M7 (W1 merge)
 		Underdog = { 23, { band = "brutal", homeZone = 3 } }, ZoneReady = { 3, { minutesBucket = "15-29" } }, -- M7 W2 (scripter C)
 		OfferShown = { 1, { offer = "fightLost", result = "shown" } }, CarryStack = { 2, { limit = "2", held = "2", ["end"] = "placed" } }, -- M7 W2
+		ClientReady = { 7, { visit = "first", wait = "5-9" } }, -- TUT-BAG-1 (23 of 100)
 	}
 	local okC = true
 	for name, row in pairs(sample) do
@@ -146,7 +147,7 @@ local function phaseA()
 			okC = okC and count(f) == #A.CUSTOM[name].fields
 		end
 	end
-	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed + M7's GiantWin, MeterFilled; M7 W2's Underdog, ZoneReady, OfferShown, CarryStack = 22) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 22 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
+	C("a15 custom events: every name (15 + PTR-2's PlaytimeClaimed + M7's GiantWin, MeterFilled; M7 W2's Underdog, ZoneReady, OfferShown, CarryStack = 22) sent with value and fields in their own order (REL-CARRY-2: BossDropped; REL-AN-2: the last five)", okC and #ofKind("custom") == count(A.CUSTOM) and count(A.CUSTOM) == 23 and count(sample) == count(A.CUSTOM), #ofKind("custom"))
 	Analytics.custom(p, "NotAnEvent", 1); Analytics.custom(p, "HazardHit", "x"); Analytics.custom(p, "HazardHit", 0 / 0)
 	C("a16 custom: unknown name, non-number value, NaN dropped", #ofKind("custom") == count(A.CUSTOM)) -- PTR-2: one per name (22 now, M7 W2)
 	Analytics.custom(p, "EventJoined", 1, { kind = "titan", zone = 2 }, "titan123")
@@ -420,11 +421,43 @@ local function phaseC()
 	local spc = names("custom", "ShopPrompt")
 	if okP then Shop.promptClosed(p, id, false) end
 	if id > 0 then
-		C("c12 Shop.prompt (real id, stub dialog): PromptShown and one ShopPrompt naming the item", okP == true and #spc == 1 and spc[1].args[3].CustomField01 == key and spc[1].args[3].CustomField02 == "product", ("id %d ok %s n %d"):format(id, tostring(okP), #spc))
+		C("c12 Shop.prompt (real id, stub dialog): PromptShown and one ShopPrompt naming the item", okP == true and #spc == 1 and spc[1].args[3].CustomField01 == key and spc[1].args[3].CustomField02 == "product", ("id %d ok %s n %d saving %s%s"):format(id, tostring(okP), #spc, tostring(Session.isSaving(p)), Session.isSaving(p) and "" or " (temp profile: a product prompt is refused by design, M6-SAVE-FIX; run with the StandIn swap)"))
 	else
 		C("c12 Shop.prompt with a stand-in id 0 opens no prompt and sends no ShopPrompt", okP == false and #spc == 0)
 	end
 	C("c13 nothing threw inside Systems/Analytics during c", Analytics.counts.errors == err0, Analytics.counts.errors - err0)
+	-- c14 ClientReady (TUT-BAG-1): once per visit, seconds since the join capped at 60, visit by SessionStart's rule, the wait bucket; and through
+	-- Systems/ClientReady's own first answer (a second answer in the same visit logs nothing; a join whose Ready never came logs nothing)
+	do
+		local now = 1000
+		Analytics.clock = function() return now end
+		local function readyEvents() return names("custom", "ClientReady") end
+		local wantVisit = if (Session.get(p) or {}).leftAt and Session.get(p).leftAt > 0 then "return" else "first"
+		table.clear(sent); Analytics.reset(p); Analytics.test.onJoin(p)
+		C("c14a a join whose Ready never came logs no ClientReady", #readyEvents() == 0)
+		now = 1007
+		local first = Analytics.clientReady(p)
+		local again = Analytics.clientReady(p)
+		local ev = readyEvents()
+		C("c14b the first Ready of the visit: one ClientReady, value 7, visit as SessionStart read it, wait '5-9'; the second logs nothing", first == true and again == false and #ev == 1 and ev[1].args[2] == 7 and ev[1].args[3].CustomField01 == wantVisit and ev[1].args[3].CustomField02 == "5-9", #ev)
+		local want = { [0] = "0-4", [4] = "0-4", [5] = "5-9", [9] = "5-9", [10] = "10-14", [14] = "10-14", [15] = "15-24", [24] = "15-24", [25] = "25+", [59] = "25+", [90] = "25+" }
+		local okB, bad = true, ""
+		for secs, word in pairs(want) do
+			table.clear(sent); Analytics.reset(p); now = 2000; Analytics.test.onJoin(p); now = 2000 + secs
+			Analytics.clientReady(p)
+			local e = readyEvents()[1]
+			local valueWant = math.min(secs, 60)
+			if not (e and e.args[2] == valueWant and e.args[3].CustomField02 == word) then okB, bad = false, bad .. secs .. " " end
+		end
+		C("c14c buckets 0-4 | 5-9 | 10-14 | 15-24 | 25+ at their edges; the value capped at 60", okB, bad)
+		Analytics.clock = origClock
+		table.clear(sent); Analytics.reset(p); Analytics.test.onJoin(p)
+		local CR = require(SSS.Systems.ClientReady)
+		local k1 = CR.answer(p)
+		local k2 = CR.answer(p)
+		local ev2 = readyEvents()
+		C("c14d Systems/ClientReady.answer: one ClientReady for the visit (a second answer, past the cooldown, logs nothing)", k1 ~= nil and k2 ~= nil and #ev2 == 1 and ev2[1].args[3].CustomField02 == "0-4", #ev2)
+	end
 end
 
 -- d: everything Systems/Analytics ACCEPTED since this play started (Analytics.log, the last 200: sent, or printed in Studio).

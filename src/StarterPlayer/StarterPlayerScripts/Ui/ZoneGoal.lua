@@ -15,7 +15,7 @@
 --                (Controllers/Arrow, owner "zoneReady") aims at that zone's gate until the player is past it, a fight or the tutorial starts, or
 --                Config.ZoneGoals.ARROW_S passes. If a fight or the tutorial holds it, the moment waits (up to PENDING_S) then is dropped.
 --                ZoneGoal.onReady(fn) lets the Feel pass hang the avatar's burst on the same moment.
--- Also starts Controllers/Ring's words (TOO STRONG on the ring and the fight button, 1.5x YOU on the giant's ring): Ring is wired by hand in Main.client
+-- Also starts Controllers/Ring's words (1.5x YOU on the giant's ring): Ring is wired by hand in Main.client
 -- and is not auto-started.
 -- Display only; every word is Names.ui.zoneGoal; every colour a Tokens name; every number Config.ZoneGoals / Config.Zones / Config.Rebirth.
 -- API for checks: build(opts), destroy(), tick(dt), view(), goal(power, rebirths), snapshot(), onNotice(p), onProfile(p), step() (the arrow poll),

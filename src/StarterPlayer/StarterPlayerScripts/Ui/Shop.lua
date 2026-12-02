@@ -38,6 +38,9 @@ local modal, tile = nil, nil
 local listeners = {}
 local myPlot = nil
 local scrollY = 0
+local focusKey = nil -- LOCKED-SPOTS: the card Shop.openAt scrolls to
+local cardY = {} -- card key -> its top y in the scroll canvas (set by layout)
+local curScroll = nil
 Shop.grants = 0 -- purchase cards shown (the check reads it)
 Shop._fresh = false
 
@@ -305,6 +308,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 		end
 	end
 	local ch = cardH()
+	cardY = {}
 	local y = SC.ICON_OVER + 2 -- the first icons hang over their cards' tops: room above them
 	local first = nil
 	local items = {} -- what arrives one after another when the screen opens
@@ -367,6 +371,7 @@ local function layout(scroll: ScrollingFrame, W: number)
 			for ci, it in ipairs(r) do
 				local x = x0 + (ci - 1) * (cw + gap)
 				local cf, b = card(scroll, it.key, x, y, cw, ch)
+				cardY[it.key] = y
 				cf:SetAttribute("ShopRow", ri)
 				cardButton(it.key, b, cf)
 				if table.find(CARDS_PACKS, it.key) then
@@ -437,6 +442,11 @@ local function build(body: Frame, m)
 	local viewH = math.max(math.min(canvasH, avail), 80)
 	scroll.Size = UDim2.new(1, 0, 0, viewH)
 	scroll.CanvasSize = UDim2.fromOffset(0, canvasH)
+	curScroll = scroll
+	if focusKey and cardY[focusKey] then
+		scrollY = math.max(cardY[focusKey] - SC.ICON_OVER - 12, 0) -- LOCKED-SPOTS: the card on top (its icon hangs over the top)
+	end
+	focusKey = nil
 	scroll.CanvasPosition = Vector2.new(0, math.min(scrollY, math.max(canvasH - viewH, 0)))
 	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = scroll.CanvasPosition.Y
@@ -459,6 +469,22 @@ function Shop.open()
 	modal.open(function(body, m)
 		return build(body, m)
 	end)
+end
+
+-- LOCKED-SPOTS: open the shop with a card brought to the top (nothing prompts: the player still presses BUY). Open already: it scrolls there.
+function Shop.openAt(key: string): boolean
+	if modal and modal.isOpen() then
+		local y = cardY[key]
+		if y and curScroll and curScroll.Parent then
+			scrollY = math.max(y - SC.ICON_OVER - 12, 0)
+			curScroll.CanvasPosition = Vector2.new(0, math.min(scrollY, math.max(curScroll.CanvasSize.Y.Offset - curScroll.AbsoluteSize.Y, 0)))
+		end
+		return true
+	end
+	focusKey = key
+	local ok = ctl().open()
+	focusKey = nil
+	return ok == true
 end
 
 function Shop.close()

@@ -7,6 +7,21 @@ Planned by the producer on 2026-11-30 from `roadmap/roadmap.md` (sections 3 and 
 (`roadmap/manager-picks-2026-11-30.md`, last section). **None of M8 is specced to build level yet.** Each feature needs its own spec first (section
 "Specs needed first"). Run it with `/build huss-for-bosses until M8` once M7 is done; M8b with `/build huss-for-bosses until M8b`.
 
+
+## M8 starts with a planning session (the manager, 2026-12-02)
+The manager's words: "make a note in m8 that more rare bosses should appear larger on the platforms in the base, and also, they should
+look cooler. I think we should adjust each model a bit based on its rarity. maybe it shines or something a bit or has different color
+outlines or something. idk. we cna think about that in m8. we should start m8 with a planning session with this and any other
+outstanding questions/mockups before building m8."
+
+- **No M8 build task starts before this session.** It is the manager and the main session, with mockups, before the producer plans M8.
+- **Agenda item 1, rarity on base platforms (BASE-RARITY-2):** rarer bosses stand larger on their pads, and each model is adjusted a
+  little by rarity so it looks cooler (the manager's ideas, not decided: a shine, a different colour outline). Bring mockups of the
+  options per rarity on a real pad, with the size steps, to the session. This extends `m7-base-rarity.md` (flag `BASE_RARITY`, whose
+  treatment pick is still open in `manager-todo.md`); decide there whether the two become one feature.
+- **Agenda item 2:** every outstanding question and mockup at that time: the open rows of `manager-todo.md` (bag 7 look, base rarity
+  treatment, Q-M7-GD-1, Q-M7-CT-1, sound picks, carry-stack points) and the M8 / M8b questions in this plan.
+
 ## The manager's words, per feature (verbatim, 2026-11-30)
 | # | Feature | The manager said |
 |---|---|---|

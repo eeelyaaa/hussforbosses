@@ -223,7 +223,7 @@ local function phaseB()
 	local fl = prof().flags
 	local nf = 0
 	for _ in pairs(fl) do nf += 1 end
-	C("b1 fresh stand-in profile: Power 0, tutorial at T1 (not done), flags only Joined + the funnel's enrol flag", ok and L.power(ctx) == 0 and prof().tutorialDone == false and fl.Joined == true and fl[Funnel.ENROLL_FLAG] == true and nf == 2, nf)
+	C("b1 fresh stand-in profile: Power 0, tutorial at T1 (not done), flags only Joined + the funnel's enrol flag", ok and L.power(ctx) == 0 and prof().tutorialDone == false and fl.Joined == true and fl[Funnel.ENROLL_FLAG] == true and nf == 2, ("%d flags, saving %s%s"):format(nf, tostring(Session.isSaving(p)), Session.isSaving(p) and "" or " (temp profile: run through GateRun with the StandIn swap)"))
 	local ob = onboardingSince(w0)
 	C("b2 onboarding step 1 (Joined) logged once", #ob == 1 and ob[1] == 1, table.concat(ob, ","))
 	local stt = lastState()

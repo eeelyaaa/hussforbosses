@@ -89,13 +89,49 @@ function Passes.source(player: any, key: string): string
 	return "none"
 end
 
-function Passes.owns(player: any, key: string): boolean
+-- ADMIN-GIFT (the manager, 2026-12-02; Systems/AdminGift): a pet pass the creator GAVE is owned exactly like a bought one. The gift
+-- is saved as profile.flags[Config.Admin.GIFT_FLAG .. petId] = true (TEAM CALL ADMIN-GIFT-1); only Systems/AdminGift writes it.
+-- Only the pets' passes (Config.Pets.PASS) can be gifts. Never yields.
+local function petOfPass(key: string): string?
+	local P = (Config :: any).Pets
+	if not P or type(P.PASS) ~= "table" then
+		return nil
+	end
+	for petId, passKey in pairs(P.PASS) do
+		if passKey == key then
+			return petId
+		end
+	end
+	return nil
+end
+Passes.petOfPass = petOfPass
+
+function Passes.gifted(player: any, key: string): boolean
+	local petId = petOfPass(key)
+	local A = (Config :: any).Admin
+	if not petId or not A then
+		return false
+	end
+	local p = Session.get(player)
+	local f = p and (p :: any).flags
+	return type(f) == "table" and f[A.GIFT_FLAG .. petId] == true
+end
+
+-- Owned through Roblox (or the PassOwned hook in Studio), gifts left out: what a removed gift falls back to.
+function Passes.ownsBought(player: any, key: string): boolean
 	local h = hookOwned(key)
 	if h ~= nil then
 		return h
 	end
 	local c = cache[player]
 	return c ~= nil and c[key] == true
+end
+
+function Passes.owns(player: any, key: string): boolean
+	if Passes.gifted(player, key) then
+		return true
+	end
+	return Passes.ownsBought(player, key)
 end
 
 function Passes.ownedKeys(player: any): { [string]: boolean }
@@ -134,7 +170,9 @@ local function lazy(name: string): any
 end
 
 -- Everything that reads a pass is told once (spots, carry speed, the bag panel, then the listeners).
-local function changed(player: any, key: string, owned: boolean, fresh: boolean?)
+-- why = "gift" when Systems/AdminGift gave or took back a gift (Passes.notifyGift): listeners get it as a 5th argument, so the shop's
+-- purchase card stays for purchases (a gift is not a purchase: no onPurchased, no analytics).
+local function changed(player: any, key: string, owned: boolean, fresh: boolean?, why: string?)
 	if typeof(player) == "Instance" and player.Parent == Players then
 		local Base, Carry, Bag = lazy("Base"), lazy("Carry"), lazy("Bag")
 		if Base and Base.refresh then
@@ -148,8 +186,13 @@ local function changed(player: any, key: string, owned: boolean, fresh: boolean?
 		end
 	end
 	for _, fn in ipairs(table.clone(listeners)) do
-		task.spawn(fn, player, key, owned, fresh == true)
+		task.spawn(fn, player, key, owned, fresh == true, why)
 	end
+end
+
+-- ADMIN-GIFT: Systems/AdminGift calls this after its write changed what owns() returns (never a purchase: onPurchased does not fire).
+function Passes.notifyGift(player: any, key: string, owned: boolean)
+	changed(player, key, owned, false, "gift")
 end
 
 -- Asks Roblox for one pass. Yields. nil on a failed call.
@@ -374,7 +417,7 @@ function Passes.start()
 			for _, k in ipairs(Passes.KEYS) do
 				local c = cache[p]
 				local cached = c ~= nil and c[k] == true
-				local before = if old[k] ~= nil then old[k] else cached
+				local before = Passes.gifted(p, k) or (if old[k] ~= nil then old[k] else cached) -- ADMIN-GIFT: a gift holds either way
 				local after = Passes.owns(p, k)
 				if before ~= after then
 					changed(p, k, after)

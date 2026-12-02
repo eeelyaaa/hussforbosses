@@ -304,11 +304,11 @@ local function phaseB()
 	L.check(ctx, "F5 after a run the roamer is closed to that player (PAD_COOLDOWN_S) -> 'closed', and released (not held)", Fight.canStart(p, id) == "closed" and not Roam.get(id).held, tostring(Fight.canStart(p, id)))
 	-- the rate limit in front of the handler (Net, Config.Punch.RATE Fight.Start)
 	local rate = Net.rateFor("Fight", "Start")
-	task.wait(1.05)
+	task.wait(2.05) -- NET-RATE-2: the token bucket refills to its burst (2 x rate)
 	local okN = 0
-	for _ = 1, rate + 10 do if Net.rateOk(p, "Fight.Start", rate) then okN += 1 end end
-	L.check(ctx, ("F5 Fight.Start rate limit: %d a second pass Net's limiter, the rest are dropped before the handler"):format(rate), okN == rate, ("%d of %d"):format(okN, rate + 10))
-	task.wait(1.05) -- the window empties
+	for _ = 1, 2 * rate + 10 do if Net.limitOk(p, "Fight.Start", rate) then okN += 1 end end
+	L.check(ctx, ("F5 Fight.Start rate limit: a burst of %d (2 x %d a second) passes Net's limiter, the rest are dropped before the handler"):format(2 * rate, rate), okN == 2 * rate, ("%d of %d"):format(okN, 2 * rate + 10))
+	task.wait(2.05) -- the bucket refills
 	-- the payload shape on the real remote handler path: { roamerId = <number> } starts nothing
 	local nb = Fight.stats.refused.bad or 0
 	Fight.begin(p, ({ roamerId = 5 }).roamerId :: any)

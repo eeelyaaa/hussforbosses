@@ -111,7 +111,7 @@ Analytics.CUSTOM = {
 	ShopPrompt = { value = "1", fields = { "item", "kind", "source" } }, -- a Robux prompt really opened (Shop.prompt); item = the shop key, kind pass|product, source tile|offer|pointOfNeed
 	ShopPurchase = { value = "1", fields = { "item", "kind" } }, -- a purchase confirmed (a product's receipt granted; a pass confirmed by Roblox, once per pass per server visit)
 	SessionStart = { value = "days", fields = { "visit", "gap", "rebirthBucket" } }, -- each join; visit first|return; days (= gap) since the last leave: 0 | 1 | 2-6 | 7+
-	ServerIssue = { value = "1", fields = { "kind", "where" } }, -- once per player per server visit per (kind, where): saveFailed | stopsSaving | tempProfile | remoteRate | remoteShape
+	ServerIssue = { value = "1", fields = { "kind", "where", "placeVersion" } }, -- once per player per server visit per (kind, where): saveFailed | stopsSaving | tempProfile | remoteRate | remoteShape; placeVersion = game.PlaceVersion (NET-RATE-2: split builds)
 	-- PTR-2 (16 of 100): one per playtime gift granted; value = the gift index 1..8; how tap | carryOver
 	PlaytimeClaimed = { value = "index", fields = { "how", "rebirthBucket" } },
 	-- M7 (m7-spec 8; W1 merge, 18 of 100): the Boss Hour giant won (value = the win number, capped at 9; dayOfEvent 1..9 or "forced"),
@@ -127,6 +127,9 @@ Analytics.CUSTOM = {
 	-- M7 W2 (scripter E's carry stack, 22 of 100; the row added by Config/Analytics' W2 owner from E's call site in Systems/Carry): one per
 	-- carry that held 2 or more; value = bosses placed from it; limit = the stack limit then, held = the most held, end = how it ended
 	CarryStack = { value = "placed", fields = { "limit", "held", "end" } },
+	-- TUT-BAG-1 (gui-look, 2026-12-02): once per visit, on the first answered Profile.Ready (the client finished loading and asked for its states).
+	-- value = whole seconds since the join (capped 60); visit first|return (SessionStart's rule); wait = WAIT_BUCKETS. Joined minus ClientReady = left before they could play.
+	ClientReady = { value = "seconds", fields = { "visit", "wait" } },
 }
 -- REL-AN: the first-ever marks that go to the FirstTime event (Funnel.mark; never onboarding steps, so the straight-line funnel is not
 -- filled out of order). The first three are the brief's older marks (Ids.FUNNEL) that reached no dashboard before.
@@ -135,7 +138,8 @@ Analytics.FIRST_TIME = {
 	"EnteredZone5", "EnteredZone6", "FirstRebirth", "FirstSpin", "FirstPurchase",
 	"FirstPlaytimeClaimed", -- PTR-2: the first playtime gift claimed by a tap
 }
-Analytics.ISSUE_KINDS = { "saveFailed", "stopsSaving", "tempProfile", "remoteRate", "remoteShape" }
+Analytics.ISSUE_KINDS = { "saveFailed", "stopsSaving", "tempProfile", "remoteRate", "remoteShape", "adminRefused" } -- adminRefused: ADMIN-GIFT, a non-creator called Profile.Gift
+Analytics.WAIT_BUCKETS = { { 0, "0-4" }, { 5, "5-9" }, { 10, "10-14" }, { 15, "15-24" }, { 25, "25+" } } -- ClientReady wait: seconds from the join to the client being ready
 Analytics.GAP_BUCKETS = { { 0, "0" }, { 1, "1" }, { 2, "2-6" }, { 7, "7+" } } -- SessionStart gap (days since the last leave)
 Analytics.FIELD_KEYS = { "CustomField01", "CustomField02", "CustomField03" } -- Enum.AnalyticsCustomFieldKeys names
 

@@ -204,8 +204,8 @@ local ok, err = pcall(function()
 		end
 		local F = { UserId = -9729, Name = "RateProbe" }
 		local passed = 0
-		for _ = 1, 20 do if Net.rateOk(F, "PlaytimeRewards.Claim", Net.rateFor("PlaytimeRewards", "Claim")) then passed += 1 end end
-		check("D5 20 claims of a granted gift: 0 more grants (all 'claimed'); and the Net rate lets 2 of 20 calls in a second through", okAll and nOk == 0 and prof(A).cash == cashB and passed == 2, j({ nOk, passed }))
+		for _ = 1, 20 do if Net.limitOk(F, "PlaytimeRewards.Claim", Net.rateFor("PlaytimeRewards", "Claim")) then passed += 1 end end -- NET-RATE-2: token bucket
+		check("D5 20 claims of a granted gift: 0 more grants (all 'claimed'); and the Net limiter (burst 2 x rate 2) lets 4 of 20 calls in one frame through", okAll and nOk == 0 and prof(A).cash == cashB and passed == 4, j({ nOk, passed }))
 		-- shown = granted when the income moves: a boss placed, a quote taken, more income, the claim pays the quote
 		Session.mutate(A, function(q) table.insert(q.bosses, { uid = "pt-b1", creatureId = "z3_t3", level = 5, spot = 1, padCash = 0, padStamp = os.time() }) end)
 		T.setSeconds(A, 10 * 60)

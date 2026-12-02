@@ -632,5 +632,7 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 ## M7 giant (W0-MOD, modeler-giant, 2026-12-02): PENDING import (`verification/m7-model-import.md`)
 | Kind | Source | Asset id | Skin key | Check |
 |---|---|---|---|---|
-| Meshes Body, FistL, FistR, Sig + texture | `assets-src/models/m7/sp_giant_atlas.fbx`, `m7-atlas.png` | PENDING (main session, File > Import, Studio Default preset, group) | `Models.creatures.sp_giant.groups`, `.textureId` | group-owned read back after import |
-| Mesh Body_Neon | `assets-src/models/m7/sp_giant_neon.fbx` | PENDING | `Models.creatures.sp_giant.neon.Body` | as above |
+| Meshes Body, FistL, FistR, Sig + texture | `assets-src/models/m7/sp_giant_atlas.fbx`, `m7-atlas.png` | imported 2026-12-02 (group): Body 75560447697384, FistL 135119128654217, FistR 117492775478339, Sig 115298731416138, texture 78242115033255; wired in Models.lua W3 | `Models.creatures.sp_giant.groups`, `.textureId` | group-owned read back after import |
+| Mesh Body_Neon | `assets-src/models/m7/sp_giant_neon.fbx` | 140095054117459 (wired W3; untextured, Color from Effects.creatureFx.sp_giant.eye) | `Models.creatures.sp_giant.neon.Body` | as above |
+
+- 2026-12-02 M7 giant `sp_giant` (Grumble Hill, PROVISIONAL look), imported by the main session, all Group:432262304: Body 75560447697384, FistL 135119128654217, FistR 117492775478339, Sig 115298731416138, Body_Neon 140095054117459, texture 78242115033255. Source `assets-src/models/m7/`.

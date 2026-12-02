@@ -378,6 +378,18 @@ local function attachChip(label: TextLabel, text: string, textSize: number, chip
 	plate.ZIndex = label.ZIndex
 end
 
+-- M7 COULD-HAVE (PET_PROMPTS): a pop that carries a pet chip is a gain that pet doubles. For a player who does NOT own the pet, Ui/CouldHave asks the
+-- server whether the "with <pet>: ... instead of ..." line may show (the server holds every cap); it never draws for an owner or with the flag off.
+local function considerCouldHave(chip, amount)
+	if typeof(chip) ~= "table" or typeof(chip.pet) ~= "string" then
+		return
+	end
+	local ok, CouldHave = pcall(require, script.Parent.CouldHave)
+	if ok and type(CouldHave) == "table" and type(CouldHave.consider) == "function" then
+		pcall(CouldHave.consider, chip.pet, amount)
+	end
+end
+
 -- "+N" flies to the Power plate (0.35 s, Quad In) and the plate bumps; the third punch (big) is bigger.
 -- fromPos: a Vector2 in design px relative to the root; default is below and right of the plate.
 function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?, chip: any?)
@@ -397,6 +409,7 @@ function Counters.popPower(amount: number, big: boolean?, fromPos: Vector2?, chi
 	})
 	label.ZIndex = 20
 	attachChip(label, label.Text, big and 26 or TY.huss, chip) -- M7: Muscle Mole "x2" (Main.client passes it for a bag burst)
+	considerCouldHave(chip, amount)
 	S.flyLand.power = os.clock() + 0.35
 	Kit.tween(label, { Position = UDim2.fromOffset(target.X, target.Y) }, 0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	local plateRef = S.powerPlate
@@ -427,6 +440,7 @@ function Counters.popCash(amount: number, fromScreen: Vector2?, coins: boolean?,
 	})
 	label.ZIndex = 20
 	attachChip(label, label.Text, TY.huss, chip) -- M7: Penny Pig "x2" (Controllers/Base and AutoCollectFeedback pass it for a pad collect)
+	considerCouldHave(chip, amount)
 	S.flyLand.cash = os.clock() + 0.35
 	if coins ~= false then
 		-- A-2 3.1: a cash collect, claim or sell also flies six coins to the plate (the count-up waits for the first landing)

@@ -110,6 +110,63 @@ C("O6 no GiantWin / MeterFilled / EventJoined giant in this session's analytics"
 local p = P and Session.get(P)
 C("O7 the stand-in profile is live (core loop data)", p ~= nil and Session.state(P) == "live", P and Session.state(P))
 
+-- O8 (gui-couldhave): the "you could have had" line with PET_PROMPTS off from the start: the server refuses the ask, nothing pending, no OfferShown couldHave
+local Offers = sys("Offers")
+if Offers and P then
+	local okA, whyA = Offers.askCouldHave(P, "pet_cash")
+	local shown = 0
+	for _, e in ipairs(Analytics and Analytics.log or {}) do
+		if e.kind == "custom" and e.name == "OfferShown" and type(e.fields) == "table" and e.fields.CustomField01 == "couldHave" then shown += 1 end
+	end
+	C("O8 PET_PROMPTS off: Offers.askCouldHave refused 'off', nothing pending, no OfferShown couldHave", okA == false and whyA == "off" and Offers.pending(P) == nil and shown == 0, tostring(whyA) .. " shown " .. shown)
+else
+	C("O8 Systems/Offers loaded", false, "no Offers or no player")
+end
+
+-- O9 (scripter-presave2, 2026-12-03): the giant's template (Boss_sp_giant, built by studio/SetupBosses on Z1's Fixed pad, Persistent) is NOT in
+-- Workspace with GIANT off: Systems/FlagWorld holds it in ServerStorage from the server's start, so no client ever receives it
+local inWs, heldN = 0, 0
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("Model") and (d.Name == "Boss_sp_giant" or d:GetAttribute("CreatureId") == "sp_giant") then inWs += 1 end
+end
+local box = ServerStorage:FindFirstChild("HFB_FlagTemplates")
+if box then for _, c in ipairs(box:GetChildren()) do if c:GetAttribute("CreatureId") == "sp_giant" then heldN += 1 end end end
+C("O9 GIANT off: no giant model or template in Workspace; Boss_sp_giant held in ServerStorage.HFB_FlagTemplates", inWs == 0 and heldN == 1, ("in Workspace %d, held %d"):format(inWs, heldN))
+C("O9b no Workspace.FlagWorld (every flag-gated world piece in ServerStorage)", workspace:FindFirstChild("FlagWorld") == nil)
+C("O9c the carry stack's CarryLimit is not published (CARRY_STACK off)", P ~= nil and P:GetAttribute("CarryLimit") == nil, P and P:GetAttribute("CarryLimit"))
+
+-- O10: the client (studio/checks/LiveSafetyProbe.client.lua, installed as StarterPlayerScripts.HFB_LiveSafetyProbe) reports what it has
+local TH = require(ReplicatedStorage.Shared.TestHooks)
+local rep
+local t0 = os.clock()
+while os.clock() - t0 < 30 do
+	rep = TH.reports and TH.reports.liveSafety
+	if rep then break end
+	task.wait(0.5)
+end
+if not rep then
+	C("O10 the client probe reported (HFB_LiveSafetyProbe installed?)", false, "no report in 30 s")
+else
+	local okJ, r = pcall(function() return game:GetService("HttpService"):JSONDecode(rep.json) end)
+	if not okJ then
+		C("O10 the client report decodes", false, rep.json)
+	else
+		local function off(s) return type(s) ~= "table" or (s.root == false and s.visible == false) end -- no root frame made, nothing shown
+		C("O10a client: no giant model in Workspace, none tagged HFB_Boss, no giant template taken", r.giantModels == 0 and r.giantTagged == 0 and r.giantTemplate == "none", rep.json:sub(1, 200))
+		C("O10b client: no meter bar, no zone-goal chip, no event chip (no root frame made, nothing shown, no HussMeterBar / ZoneGoalChip in PlayerGui)", off(r.meter) and off(r.zoneGoal) and off(r.eventChip) and #(r.namedUi or {}) == 0, rep.json:sub(1, 300))
+		C("O10c client: could-have line and bonus chips off", r.couldHaveOn == false and r.bonusChipsOn == false)
+		C("O10f client: Shop.CouldHave over the real remote answers ok = false, reason 'off'", type(r.couldHaveReply) == "table" and r.couldHaveReply.ok == false and r.couldHaveReply.reason == "off", rep.json:sub(-120))
+		C("O10d client: no Workspace.FlagWorld, no ReplicatedStorage.HussMeter, no CarryLimit", r.flagWorld == false and r.meterFolder == false and r.carryLimit == nil)
+		C("O10e client: every Live-off flag reads off in the client copy", #(r.clientOn or {}) == 0, table.concat(r.clientOn or {}, ","))
+	end
+end
+
+-- O11: Shop.CouldHave from the client with PET_PROMPTS off answers ok = false, reason 'off' (the remote's own handler; nothing pending)
+if Offers and P then
+	local okA, whyA = Offers.askCouldHave(P, "pet_power")
+	C("O11 Offers.askCouldHave (Shop.CouldHave's handler) refuses the other listed pet too with PET_PROMPTS off", okA == false and whyA == "off" and Offers.pending(P) == nil, tostring(whyA))
+end
+
 table.insert(out, ("FlagsOffM7 summary: %d PASS, %d FAIL"):format(nP, nF))
 print(table.concat(out, "\n"))
 return table.concat(out, "\n")

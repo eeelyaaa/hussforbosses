@@ -232,7 +232,7 @@ local function initState(model)
 	local st = {
 		model = model, body = body,
 		H = model:GetAttribute("H") or 4,
-		bodyType = model:GetAttribute("BodyType") or 2,
+		bodyType = Moves.trueType(model:GetAttribute("BodyType") or 2, model:GetAttribute("CreatureId")), -- MOVES-TAILED-1
 		creatureId = model:GetAttribute("CreatureId"),
 		restCF = body.CFrame,
 		restPivot = body:GetPivot(),

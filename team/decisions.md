@@ -2731,3 +2731,129 @@ Queued after the pre-save regression (files overlap).
   on (the game's wording was right); UiFun A4 counts only tweens on its own modal (the global counter caught badge hops); ScreensRewards
   removes the `ReplicatedStorage.FeatureFlags` copy it creates in edit mode (a leftover copy with Studio values sat in the place and
   turned on flag-gated UI in later edit checks; it would have been saved with the place).
+
+### "You could have had" lines: TEAM CALLs (gui-couldhave, sonnet, 2026-12-02; requirements/m7-could-have.md)
+- M7-CH-1 (caps): the same pet not again within 15 min (PER_PET_S 900), any two lines 4 min apart (GAP_S 240), 3 a session (PER_SESSION), not within
+  2 min of a pet tile (AFTER_TILE_S 120), first 5 minutes of a session never (MIN_SESSION_S 300, a first session included, counted from the join),
+  tutorial done. Session memory on the server: nothing in the save, and the tiles' own per-day / per-key caps are untouched. Reason: it must not nag;
+  3 lines in a visit at 15-min spacing is about one per quarter hour of play. One Config row each.
+- M7-CH-2 (server decides, new remote): the Offers caps were a server record, so the client asks (Shop.CouldHave { pet }, two-way event in Net.lua, rate 2)
+  and draws only on { ok }. Net.lua was not in the allowed files; the one entry is the smallest way to keep the caps authoritative (alternative: a
+  client-only cap, rejected). The line is a pending 'couldHave' so pet tiles and a second line cannot show over it; the BUY attribution reuses
+  Shop.OfferSeen / Shop.Buy `offer` unchanged. An unopened line's report window is 14 s (not 120 s) so it does not hold a tile back.
+- M7-CH-3 (which pets): only pets whose benefit is a clean multiplier of an amount just collected: Penny Pig (pad cash) and Muscle Mole (burst Power).
+  Brawl Badger x1.5 is a damage number inside Feel (not a collect), the others are not multipliers of an amount.
+- M7-CH-4 (words): full numbers with separators ("$24,800 instead of $12,400"), as the manager's example, not the counters' "24.8K". Power says "+2,400
+  Power instead of +1,200" (the manager's "+2x Power" would not be a real amount). No "only", no timer, no urgency; same strings in both skins.
+- M7-CH-5 (spot): a gold button at the HUD root, 34% height, centred (not at the pop: the pop flies away in 0.35 s and is below the topbar, the line
+  needs 8 s and a 44 px target). Gamepad: the line is an optional prompt like the loss tile and is not in a selection group; the same card is one
+  press away in PETS (D-pad reachable). Noted, not built.
+- M7-CH-6 (first session): the manager's rule (first 5 minutes) is applied as the session clock for every session; a first session after the
+  tutorial and 5 minutes can see it (the pet tiles stay held to later sessions as scripter C built them).
+- M7-CH-7 (analytics): OfferShown reused with offer = "couldHave"; no Config/Analytics change.
+
+### Locked base spots say how they open (the manager, 2026-12-02)
+Asked "how do those empty spots unlock?"; offered a label per locked spot; the manager: "yea let's add that." LOCKED-SPOTS: spots 11-15
+show "REBIRTH n" (n = the rebirth that opens it), spots 16-17 "EXTRA SPOTS" + Robux icon, tapping opens the Extra Spots pass card.
+World labels sized in studs (shrink with distance). Ships unflagged (a clarity fix).
+- LOCKED-SPOTS-2 (the manager): "I think the label should only appear when the player approaches the spot. not always visible. maybe
+  like once they're very close to it within say 5 studs". Labels hidden by default, shown within 5 studs.
+- TEAM CALL (gui-lockedspots, 2026-12-02): built in `Controllers/LockedSpots.lua` (AUTO_START). Owner's own plot only (a visitor has no use for the words). 5 studs
+  is measured from the spot's EDGE (flat), not its centre: the spot is 8 x 8, so a straight approach shows the label 9 studs from the centre and standing on the
+  spot always shows it. `LockedSpots.SHOW_WITHIN = 5`, one line to change; 0.5 stud of hysteresis (hidden again past 5.5) and a 0.15 s fade so it
+  does not flicker at the edge. Hidden = the tap target (ClickDetector) and the E / X prompt are off too. REBIRTH n taps open the Rebirth screen; EXTRA SPOTS taps
+  open the shop on the Extra Spots card (`Ui/Shop.openAt`, scrolls to it; nothing prompts until BUY) and show the live price ("R$ 249"). The Robux "icon" is the kit's
+  R$ glyph (the skin has no Robux image). Spots 16 and 17 are still not drawn without the pass (Base.look "h" is asserted by ClientA); only the label marks them.
+  Strings: Names.ui.lockedSpots, both skins. Ships unflagged.
+
+### No TOO STRONG (the manager, 2026-12-02)
+Their words: "also get rid of the 'too strong' labels and checks on the bosses. I don't like that. I like how you can start fight with
+everyone as it is today and it just says very hard or near impossible etc. tell this to the m7 agents."
+- M7-NO-TOO-STRONG: removed from M7 (spec 6.3 / plan "Zone goals" TOO STRONG): no TOO STRONG label on the ring or the FIGHT button,
+  no TOO_STRONG ratio logic. Every boss stays fightable; the existing difficulty words (VERY HARD, NEAR IMPOSSIBLE ...) are the only
+  signal. Zone goals keep the next-zone chip and ZONE n READY. Every M7 brief from now on says so.
+
+## METER-REWARD (gui-meterreward, 2026-12-02): the Server Huss Meter shows what it gives
+The manager: "also server huss meter have it show on the right of it what it gives. like for example: 2x power for 5 min or whatever."
+Built: a white reward chip "2x POWER 3 MIN" beside the bar (Ui/MeterBar). The text is built from `Config.Meter.REWARD` (`{what} {n} MIN`: `what` = `Names.ui.boosts[key]`, `n` = seconds / 60, rounded, at least 1), so a change of key or seconds is a Config edit only. It stays while the meter rests (it shows what is coming) and hides with the bar. Strings: `Names.ui.meter.reward` in brickbrawl, mirrored in stub.
+TEAM CALL (touch only): "right of it" does not fit on touch, the bar's right edge is the screen margin. The chip sits on the bar's LEFT there (same row, 6 px gap); the bar's words shrink to the count first, and only if even that does not fit beside the chip is the chip left out. Desktop (bottom left): the chip is on the right of the bar, as asked.
+
+TEAM CALL M7-W3-1 (scripter-giantwire, 2026-12-02): the giant's missing Head is an EMPTY jointed part added in `studio/SetupBosses.lua` (sp_giant only), not a BossMoves exemption: `BossVisuals.complete` also requires Head, so an exemption in BossMoves alone leaves the template uncaptured and the giant undrawn. Eyes: `Effects.creatureFx.sp_giant.eye` (#FFF0A6) colours the untextured Body_Neon. Row heightStuds 28 (model 28.7 with the tree). Reversible: add a Head mesh later and drop the branch.
+
+## TUT-ZONE1-2 / TUT-BAG-1 diagnosis (game-designer gd-tutdrop, 2026-12-02)
+Spec and findings: `requirements/tutorial-drop-2.md`. Paper only (no Studio, no src edits). Patterns applied:
+`vault/patterns/first-session-funnel-with-visual-cues.md` (docs), `funnels-logged-on-server-named-by-action.md` (docs).
+- TEAM CALL TUT2-1: both CHANGES are met by ONE small client change, LOOK: the tutorial turns the camera to the way (snapped under the
+  loading cover at T1, one 0.6 s ease at T5 only when the way is off screen, and a no-progress nudge every 8 s, 3 at most). It ships as an
+  unflagged tutorial fix with its own switch `Config.Tutorial.LOOK.ENABLED`, as the trail did (b799e51): it changes an existing feature,
+  and it must be live to be measured. Reversible: one value.
+- TEAM CALL TUT2-2: a new custom event `ClientReady` (seconds from join to the client being ready; first|return) ships unflagged. `Joined`
+  is marked at profile load, so today a player who leaves while loading counts as a T1 loss; this splits them.
+- TEAM CALL TUT2-3: not built now, waiting for numbers: the two-stage T5 banner line, the T1 control hint, tap-the-bag-to-walk, the
+  "GO" auto-walk button (would be flagged). Trail tidy (AgentCanJump false, WAVE_SPEED 60) only if the Studio route check shows the snag.
+- TEAM CALL TUT2-4: the trail alone is judged enough at 93%+ on ReachedFirstBossPower -> EnteredZone1 with 60+ V963-and-later players
+  (baseline 86 of 100); under 40 players no verdict. Small samples: directional, not proof.
+- For the manager (`manager-todo.md` material, not decided here): the first Bag Brute in the hub outside the plot, and spawning on the bag
+  pad. Both remove a walking step and both move something on the map.
+
+### Creator pet gifts (the manager, 2026-12-02)
+Their words: "can you make a way for me the creator of the game, eeelya https://www.roblox.com/users/28683760/profile to give people
+pets? maybe a small simple UI or something. give it to them for free basically". ADMIN-GIFT: only UserId 28683760, judged on the
+server; a small panel listing the players in the server and the pets; GIVE grants the pet's benefit for free (saved, permanent),
+with a remove button. Defaults the build uses (TEAM CALL, told to the manager): players in the same server only; all paid pets;
+the receiver sees a "gift from eeelya" toast. Queued behind the running regression (it edits src). Opus (saving + authority).
+- Built by scripter-gift (2026-12-02): `Systems/AdminGift`, `Ui/AdminGift`, `Config/Admin`, `studio/GiftPending.lua`, check `studio/checks/AdminGift.lua`;
+  evidence `verification/admin-gift.md`; security `audits/m7-security.md` (ADMIN-GIFT addendum). Patterns applied: server-authority and
+  remote validation (`roblox-networking`, `roblox-security` skills), `vault/patterns/test-hooks-gated-to-studio-and-listed.md`.
+- TEAM CALL ADMIN-GIFT-1 (scripter-gift): a gift is saved as `profile.flags["GiftPet_<petId>"] = true`, not a new schema key. `flags` is a
+  map every save version keeps as it is (reconcile drops unknown TOP-level keys: a new key would be erased by any server still on older
+  code, or by a rollback), it is kept through rebirth (Config.Rebirth.KEPT), and validate already accepts a <= 40-char key with `true`.
+  No version bump, SaveV checks untouched. Ownership: `Passes.owns` = gifted OR bought (`Passes.ownsBought`), so Pets, Boosts, the shop's
+  owned list and Offers read gifts with no change. Remove clears only the flag; a bought pet stays owned. Reversible: one function.
+- TEAM CALL ADMIN-GIFT-2 (scripter-gift; the manager's addition, 2026-12-02: "give this guy Shnec1der the rocket duck and zen panda pets
+  3201111213"): a gift for a UserId NOT in the server never touches that player's save. It goes to a separate DataStore
+  `HFB_<Env>_PendingGifts`, key `gift_<UserId>`, value `{ v = 1, pets = { [petId] = { from, at } } }` (only Config.Pets.ORDER ids, so at most
+  7). When that player's profile is live AND saving, 6 s after the join (Config.Admin.PENDING_DELAY_S, so the toast is not under the
+  loading screen), the server gives every valid pet not yet owned through the same path (flag, listeners, the toast "<from> gave you
+  <pet>!"), saves, and only after a successful save removes the keys it read with UpdateAsync (a key written meanwhile stays). A failed
+  read, a temp profile or a failed save leave the entry for the next join; an already-owned pet is skipped and cleared (idempotent).
+  Ways in: the panel's user-id box (Profile.Gift `pend` / `unpend` / `peek`, creator only, id an int >= 1, same action rate) and
+  `studio/GiftPending.lua` (the only Studio path to the LIVE store; refuses without explicit attributes). Only works once the ADMIN-GIFT
+  build is published (the live game reads pass ownership only).
+- TEAM CALL ADMIN-GIFT-3 (scripter-gift): the GIFT button sits in Roblox's top bar, right of Roblox's own buttons (GuiService.TopbarInset),
+  so it never shares space with the HUD columns, the counters, the event banner or the toasts (all below the bar). Keyboard T and gamepad
+  R1 open it (free keys per `docs/controls.md`), bound only while the server has granted access. Remotes go in the Profile family (no new
+  family: FAMILY_COUNT stays 19, which ContractM7 and Leaderboards assert). A refused non-creator call is silent and logs ServerIssue
+  `adminRefused` (new ISSUE_KINDS entry). A gift is not a purchase: no Passes.onPurchased, no "GOT IT" card (Shop skips `why == "gift"`).
+- Note (scripter-gift): UserId 28683760 is the account `@ixClassic` whose display name is `eeelya`; the receiver's toast uses the giver's
+  DISPLAY name, so it reads "eeelya gave you Penny Pig!" as the manager asked.
+
+## TEAM CALL PRESAVE2-1 (scripter-presave2, 2026-12-03): a special's world template is not in Workspace while its flag is off
+`studio/SetupBosses` builds `Boss_sp_giant` on Z1's Fixed pad like every boss template, so with GIANT off it still replicated to every Live
+client (downloaded, drawn for the first seconds of a join until BossVisuals hid the pads, raycastable). The rule "nothing of an off feature is
+visible to players" (team/CLAUDE.md) wins: `Systems/FlagWorld` now moves every template whose special has a flag (`Config.Specials.ROWS[id].flag`)
+to `ServerStorage.HFB_FlagTemplates` at server start while the flag is off, and back to its pad when it turns on; `Main.server.lua` starts
+FlagWorld first so no joining client receives it. The saved place keeps the template on its pad (the build script and GIANT-on need it). Covers
+`sp_scrap` (RED_PANDA) when its template exists. Checks: FlagsOffM7 O9/O10a, TplToggle. Evidence `verification/release-2026-12-03-presave.md`.
+
+## TEAM CALL PRESAVE2-2 (scripter-presave2, 2026-12-03): `tools/sync_group_data.py` refuses to write
+Fixed the stale source list (every `*.groups.json` under `assets-src/models`), but `--check` shows 26 data files that differ from their
+sources (batches B/C in `studio/data` are hand-made pivot-only copies; z2_t2's source is a newer build than the imported model's data).
+Writing would change the pivots SetupBosses gives imported models, so the script now refuses without `--write`; modeler-3d decides per file.
+
+## M8 planning session first; rarity on base pads (the manager, 2026-12-02)
+"more rare bosses should appear larger on the platforms in the base, and also, they should look cooler... we should start m8 with a planning session with this and any other outstanding questions/mockups before building m8." Recorded at the top of `requirements/m8-plan.md` (BASE-RARITY-2). No M8 build before that session.
+
+## TEAM CALL TUTLOOK-1 (gui-look, 2026-12-02): the camera turn lives in its own module; the T5 entry turn ignores the HUSS-beat quiet window
+LOOK (TUT-ZONE1-2 / TUT-BAG-1, the manager's yes) is `Controllers/TutorialLook` (new, client) driven by 3 narrow hooks in `Controllers/Tutorial` (not 997 more lines in it, and two other agents edit near it); config `Config.Tutorial.LOOK`, `ENABLED = true`, unflagged. The spec's QUIET_AFTER_HUSS_S holds back the 8 s nudge turn, but not the one turn on entering T5: T4 ends with the thumb on HUSS, and that is the player who needs turning. The event `ClientReady` is `Analytics.clientReady` (once per visit), called by `Systems/ClientReady.answer`.
+
+
+## TEAM CALL NETRATE2-1 (scripter-netrate2, 2026-12-02): analytics bug fixes applied as diagnosed; one extra row, the place leftovers removed
+Applied `verification/analytics-fixes-diagnosis.md` 1a-1d, the Moves patch and the SND-404 probe (optional 1e not applied: 1a's numbers hold). Remote front door = token bucket `Net.limitOk` (burst 2 x rate); `Net.rateOk` stays for accepted-action guards. Also switched `CheckLib.muteClient` (Punch.Report) to `limitOk` (the diagnosis list missed it). SND-404: the dead id is not in the open place; the saved `HFB_*` SoundGroups (made by edit-mode Audio rows, PermRate E1-E4 among them) and the stray `ServerStorage.Folder.F` (a copy of the Burst Voice F take, no references) were deleted; `CheckPlace` now fails on any saved Sound and PermRate cleans up after itself. Vault: inbox note 2026-12-02 "rebaseline every check a number change touches" applied. Evidence `verification/net-rate-2.md`.
+
+## TEAM CALL PRESAVE3-1 (scripter-presave3, 2026-12-02): ADMIN-GIFT Live-safety hardening; the gui-look failures were harness
+- `Systems/AdminGift.hookAs` also returns nil unless `Config.Env == "Studio"` (Live semantics ignore `AdminAs` even when a check forces Env), and
+  `applyPending` pcalls the pending store's `get` / `update` (a throwing store no longer leaves `applying` set for the visit). New play check
+  `studio/checks/AdminGiftLive.lua` + client probe: 18/0.
+- Tutorial/b b1-b2 and Analytics/c c12 failed only on the in-memory temp profile (no StandIn swap): reproduced there, 12/0 and 19/0 on the stand-in.
+  The checks' detail strings now print `saving` and say to use the StandIn swap; conditions unchanged. Evidence `verification/release-2026-12-03-presave3.md`.

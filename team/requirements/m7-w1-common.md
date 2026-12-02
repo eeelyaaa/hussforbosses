@@ -17,3 +17,4 @@ Autonomous mode, `/build huss-for-bosses until M7`. Read: your role's `vault/pla
 - Report (short): what changed, checks run with pass/fail, lines sent to other owners, on-screen checks owed, team calls, blocked items.
 - Open manager question Q-M7-GD-1 (the giant's income/levels): build the accepted default (earns like an Epic of the best zone,
   levels like Champ Roo) but keep the income tier and the level-up on as Config values so options (b)-(d) are a one-line change.
+- **The manager, 2026-12-02: no TOO STRONG anywhere** (labels, ring text, FIGHT button text, ratio logic). Bosses show only the existing difficulty words (VERY HARD, NEAR IMPOSSIBLE ...).

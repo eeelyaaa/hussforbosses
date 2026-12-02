@@ -19,6 +19,7 @@ flat ring on the ground under each boss, in your difficulty colour, shows the ra
 | Open or close the shop | B, or click Shop (bound in `Controllers/Input` since REL-CONSOLE: B and D-pad up were documented but nothing fired them) | D-pad up | Shop button |
 | Open rebirth | N, or click Rebirth | D-pad right | Rebirth button |
 | Open settings | M, or click the gear | D-pad left | Gear tile |
+| Open or close the creator's pet gift panel (ADMIN-GIFT; ONLY the creator's account gets the GIFT button and these keys: the server sends access to Config.Admin.CREATORS alone). In the panel: GIVE / REMOVE per player and pet; a user-id box for a player not in the server (FIND, then SAVE GIFT / WAITING) | T, or click GIFT (top bar, right of Roblox's buttons) | R1; D-pad or stick between buttons, A presses, B closes | Tap GIFT |
 | Reach the HUD slots (Upgrades, Pets, Rewards, Bag... every slot) (REL-CONSOLE, TEAM CALL CONSOLE-1) | Click the slot | L1: the selection goes to the top slot; D-pad or stick walks the slots (and up to the event banner and the tutorial's Skip), A opens one, B or L1 leaves | Tap the slot |
 | Open Upgrades at the Run Speed row (REL-HUD-3: the SPEED chip right of the UPGRADES tile; shows until Run Speed is maxed, "!" while the next level is affordable; hidden in the tutorial and in a fight) | Click the chip | L1, then D-pad right from UPGRADES (the chip), A opens; the screen lands on the Run Speed row and the selection on its buy button; B closes | Tap the chip |
 | Open the Playtime gifts (PTR-3; shown only while the server's PlaytimeRewards.State says the feature is on): the PLAYTIME tab of the Rewards screen | Click the Rewards slot, then the PLAYTIME tab; or click the countdown chip beside the Rewards slot (it opens straight on that tab) | L1, D-pad to Rewards, A; then D-pad left or right to PLAYTIME (the tab bar is the first row), A. The chip is not a stop: the Rewards slot is the way in | Tap the Rewards slot then the PLAYTIME tab, or tap the countdown chip |
@@ -58,7 +59,7 @@ keys themselves.
 In use: keyboard W A S D, Space, F, E, B, N, M, G, Backspace, Enter (menus), left mouse; gamepad A, B, X, Y, right trigger, L1 (the HUD menu,
 REL-CONSOLE), the D-pad (up shop, right rebirth, left settings, down sell; while a menu holds the selection the D-pad and B are the menu's).
 Roblox's own on a gamepad: the Select / View button (it selects a GUI by itself, GuiService.AutoSelectGuiEnabled), Start (Roblox's menu). Roblox's own: Esc, Tab, `/`, I and O (zoom), Shift (shift lock). A new binding picks
-from what is left (keyboard Q, R, T, Z, C, V, H; gamepad R1, L2) and is added here and to `Input.BINDINGS` in the same change.
+from what is left (keyboard Q, R, Z, C, V, H; gamepad L2). ADMIN-GIFT (2026-12-02) took keyboard T and gamepad R1 for the creator's gift panel only (bound in `Ui/AdminGift` while the server has granted access; for every other player they do nothing) and is added here and to `Input.BINDINGS` in the same change.
 
 ## A dropped boss and a new fight (REL-CARRY-1, the manager 2026-11-30)
 A boss knocked off your head by a hazard, or put down with DROP (REL-CARRY-10), lies on the ground for 8 s (grab it back, or walk into

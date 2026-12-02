@@ -211,8 +211,8 @@ return {
 			chipLabel = "Events",
 			tabEvents = "EVENTS", -- the Rewards screen's third tab (the hours list; the manager 2026-12-02: "Put it in Rewards")
 		},
-		-- M7 W2 (gui-designer A, 2026-12-02): zone goals (Ui/ZoneGoal, Controllers/Ring; spec m7-spec.md 6.1 to 6.3). {n} the zone, {power} the number
-		-- (Kit.commas). ringGiant: the giant's ring label (spec 1.6 item 4); tooStrong: the ring and the fight button above Config.ZoneGoals.TOO_STRONG_RATIO.
+		-- M7 W2 (gui-designer A, 2026-12-02): zone goals (Ui/ZoneGoal, Controllers/Ring; spec m7-spec.md 6.1, 6.2). {n} the zone, {power} the number
+		-- (Kit.commas). ringGiant: the giant's ring label (spec 1.6 item 4).
 		zoneGoal = {
 			next = "ZONE {n} at {power}",
 			nextCompact = "ZONE {n}: {power}", -- {power} compact: 2.5K, 1M (M7 HUD: the bottom-right chip never truncates)
@@ -221,7 +221,6 @@ return {
 			rebirthCompact = "REBIRTH: {power}",
 			rebirthShort = "REBIRTH",
 			ready = "ZONE {n} READY!",
-			tooStrong = "TOO STRONG",
 			ringGiant = "1.5x YOU",
 		},
 		-- M7 W2 (gui-designer A): the Huss Meter bar (Ui/MeterBar; spec 5). {n} / {max} the count, {time} M:SS.
@@ -232,6 +231,7 @@ return {
 			rest = "RESTING {time}",
 			full = "FULL! 2x POWER",
 			fmtMS = "{m}:{s}",
+			reward = "{what} {n} MIN", -- METER-REWARD: what a fill gives, from Config.Meter.REWARD ({what} = ui.boosts[key])
 		},
 		-- M7 W2 (gui-designer B's lines, applied by A): the pet tiles (Ui/PetTile), the bonus chips (Ui/BonusChips), the giant's FIGHT face (Ui/FightOverlay)
 		petTile = {
@@ -239,6 +239,7 @@ return {
 			offlineCapped = { say = "Your pads were full for {t}.", free = "Pad Vault upgrade: {price}", pet = "Vault Hamster: pads hold 4 hours more." },
 		},
 		bonusChips = { hearts = "+{n}", vault = "Vault Hamster: +{cash}", mole = "x2", pig = "x2", duck = "FULL SPEED", badger = "x1.5" },
+		couldHave = { cash = "With {pet}: {with} instead of {now}", power = "With {pet}: +{with} Power instead of +{now}" }, -- M7 COULD-HAVE (PET_PROMPTS): the line under a collect for a player without the pet
 		giantBeaten = "BEATEN. Next in {time}",
 		perSecond = "/s",
 		cashPrefix = "$",
@@ -246,6 +247,7 @@ return {
 		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS", speed = "SPEED", carry = "CARRY SPEED" }, -- speed / carry: REL-HUD-3 (the upgrade shortcut chip: Run Speed, and Carry Speed while carrying); rewards: M5 (D 10, the BAG tile's slot)
 		robuxPrefix = "R$ ", -- Kit.Price (the Robux glyph stand-in, kit board 02)
 		-- M2-12 (scripter, TEAM CALL M2-12-3): the plain words of the base and bag interact prompts and the Sell button.
+		lockedSpots = { rebirth = "REBIRTH {n}", extra = "EXTRA SPOTS", robux = "R$", robuxPrice = "R$ {n}", rebirthAction = "REBIRTH", extraAction = "SEE PRICE" }, -- LOCKED-SPOTS: the world labels on a locked base spot
 		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE", drop = "DROP" }, -- REL-CARRY-2 / 10: drop = the carried boss put on the ground
 		boss = {
 			zone = "ZONE {n}  {name}",
@@ -363,6 +365,17 @@ return {
 			done = "REBIRTH {n}! Your new run starts now.",
 		},
 		settings = { title = "SETTINGS", music = "MUSIC", effects = "EFFECTS", less = "-", more = "+", shake = "SCREEN SHAKE", reducedMotion = "REDUCED MOTION" }, -- shake, reducedMotion: UI look pass (m3-feel.md Settings rows)
+		-- ADMIN-GIFT (scripter-gift, 2026-12-02): the creator's pet gift panel (only the creator ever sees it) and the receiver's toast.
+		-- {from} = the giver's user name, {pet} = Names.pets, {name} = a player's name, {id} = a UserId.
+		adminGift = {
+			tile = "GIFT", title = "GIVE PETS", give = "GIVE", remove = "REMOVE", bought = "BOUGHT", none = "Nobody else is here.",
+			toast = "{from} gave you {pet}!", gave = "Gave {pet} to {name}.", took = "Took {pet} back from {name}.",
+			byId = "NOT IN THIS SERVER: USER ID", idHint = "user id", find = "FIND", pend = "SAVE GIFT", waiting = "WAITING",
+			pended = "{pet} waits for {name} ({id}): it is theirs when they next join.", unpended = "{pet} is no longer waiting for {name}.",
+			pendingNone = "No gifts waiting for {name} ({id}).", pendingFor = "Waiting for {name} ({id}):",
+			reasons = { bad = "That did not work.", rate = "Slow down a little.", target = "That player left.", owned = "They already have it.",
+				notGifted = "That pet was bought, not given.", save = "Could not save. Try again." },
+		},
 		-- M3-F9-6 (gui-designer): the Pets screen. {x} marks a number the view fills in.
 		petsScreen = {
 			unfollowAll = "UNFOLLOW ALL", -- M5 G2 (M5-ZC-1 patch)

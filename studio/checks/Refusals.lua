@@ -81,7 +81,7 @@ local hussMute
 local function muteHuss()
 	if hussMute then return end
 	local lim = Config.Punch.RATE["Punch.Huss"]
-	hussMute = RunService.Heartbeat:Connect(function() for _ = 1, lim + 1 do Net.rateOk(p, "Punch.Huss", lim) end end)
+	hussMute = RunService.Heartbeat:Connect(function() for _ = 1, lim + 1 do Net.limitOk(p, "Punch.Huss", lim) end end)
 	table.insert(ctx.conns, hussMute)
 end
 local hseq = 800000

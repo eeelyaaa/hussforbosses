@@ -171,7 +171,7 @@ local function build(body: Frame)
 		end)
 	else
 		buyButton(right3, N.ui.bag.buy, C.shopGold, true, function()
-			send("Shop", "Buy", { key = "pass_auto_punch" })
+			Shop.buy("pass_auto_punch") -- NET-RATE-2: through the controller's pending gate, like every other buy button
 		end, true)
 	end
 	y += h3 + 6
@@ -185,7 +185,7 @@ local function build(body: Frame)
 			end)
 		else
 			buyButton(right4, Shop.robux("pass_perfect_auto_punch"), C.shopGold, true, function()
-				send("Shop", "Buy", { key = "pass_perfect_auto_punch" })
+				Shop.buy("pass_perfect_auto_punch") -- NET-RATE-2: the controller's pending gate
 			end, true)
 		end
 		y += h4 + 6

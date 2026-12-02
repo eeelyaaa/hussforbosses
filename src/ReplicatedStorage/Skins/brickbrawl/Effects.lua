@@ -51,6 +51,9 @@ return {
 			erupt = { Color3.fromHex("#FFC21A"), Color3.fromHex("#FF8A1F") }, eruptN = 4, -- the crater erupts: 4 ember cubes up
 		},
 		z6_t3 = { puff = { Color3.fromHex("#FFE36E"), Color3.fromHex("#F3F5FA") }, puffN = 4 }, -- the pounce's star cubes
+		-- M7 (W3, m7-giant-look.md): the giant's lit eyes #FFF0A6. `eye` = the colour of its UNTEXTURED Body_Neon (studio/SetupBosses), which Controllers/Giant takes
+		-- dark (Effects.feel.ink) and lights again. No main / accent: no tier aura (BossFx falls back to the tier's colours and the giant has none drawn).
+		sp_giant = { eye = Color3.fromHex("#FFF0A6") },
 	},
 	-- M4-F10-3 the Titan: gold-white (own colours, not a tier colour); tint is what the model's parts move toward
 	titan = { main = C.arrowYellow, accent = C.white, tint = C.arrowYellow },

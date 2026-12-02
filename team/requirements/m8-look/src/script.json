@@ -1,0 +1,404 @@
+[
+ {
+  "command": "page.rename",
+  "as": "n0",
+  "params": {
+   "name": "1a Rarity size"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n1",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 1a Rarity size",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 2390,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n2",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n1"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "1a. Rarity on base spots: the size ladder and the 17-spot fit check",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n3",
+  "params": {
+   "parent": {
+    "$ref": "n1"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_1a_rarity_size.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 2330,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n4",
+  "params": {
+   "name": "1b Rarity treatments"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n5",
+  "params": {
+   "index": 1
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n6",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 1b Rarity treatments",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 3472,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n7",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n6"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "1b. Rarity on base spots: four 'cooler' treatments",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n8",
+  "params": {
+   "parent": {
+    "$ref": "n6"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_1b_rarity_treatments.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 3412,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n9",
+  "params": {
+   "name": "1c Rarity recommended"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n10",
+  "params": {
+   "index": 2
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n11",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 1c Rarity recommended",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 1933,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n12",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n11"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "1c. Rarity on base spots: the recommendation, and the phone view",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n13",
+  "params": {
+   "parent": {
+    "$ref": "n11"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_1c_rarity_recommended.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 1873,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n14",
+  "params": {
+   "name": "2 Star bosses"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n15",
+  "params": {
+   "index": 3
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n16",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 2 Star bosses",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 1648,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n17",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n16"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "2. Star bosses: three looks",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n18",
+  "params": {
+   "parent": {
+    "$ref": "n16"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_2_star_bosses.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 1588,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n19",
+  "params": {
+   "name": "3 Fusion machine"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n20",
+  "params": {
+   "index": 4
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n21",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 3 Fusion machine",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 978,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n22",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n21"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "3. The fusion machine: three concepts",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n23",
+  "params": {
+   "parent": {
+    "$ref": "n21"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_3_fusion_machine.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 918,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n24",
+  "params": {
+   "name": "4 Bag upgrades"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n25",
+  "params": {
+   "index": 5
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n26",
+  "params": {
+   "type": "frame",
+   "name": "M8 / 4 Bag upgrades",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 1210,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n27",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n26"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "4. Bag upgrades: examples (spec not written)",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n28",
+  "params": {
+   "parent": {
+    "$ref": "n26"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m8-look/board_4_bag_upgrades.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 1150,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n29",
+  "params": {
+   "index": 0
+  }
+ }
+]

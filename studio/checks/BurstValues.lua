@@ -28,7 +28,7 @@ local function now() return workspace:GetServerTimeNow() end
 local function waitUntil(t) while now() < t do RunService.Heartbeat:Wait() end end
 local function muteHuss()
 	local lim = Config.Punch.RATE["Punch.Huss"]
-	table.insert(ctx.conns, RunService.Heartbeat:Connect(function() for _ = 1, lim + 1 do Net.rateOk(p, "Punch.Huss", lim) end end))
+	table.insert(ctx.conns, RunService.Heartbeat:Connect(function() for _ = 1, lim + 1 do Net.limitOk(p, "Punch.Huss", lim) end end))
 end
 local hseq = 810000
 -- one release of this grade: the down (queued behind the busy time if one runs), the up at the grade's h

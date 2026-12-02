@@ -506,3 +506,36 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
   likely gui-petshead mid-edit). On-screen: dim on the notch emulator.
 - ~22:20: PETS-HEADER done (follow strip moved inside the scroll; list now = modal room, +49-89 px; ScreensPets 474/0). UiFun A4 new?
   (A6/A8 known). Waiting on gui-rushchip; then a pre-save smoke (ScreensA Rebirth wording 5 fails, UiFun A4) and the save.
+
+## 2026-12-02 10:07 local: SAVED TO ROBLOX (commit `42c70a9`), safe to publish (orchestrator)
+- Pre-save regression READY (`verification/release-2026-12-02-presave.md`). Synced, clean place (attrs `HussForBosses` only, no
+  FeatureFlags folder, StarterGui empty). Play join: client ready 2.2 s, 11/15 states before the resend. "Saved new changes in Huss for
+  Bosses to Roblox" 10:07:37. Not published.
+- On screen not yet looked at: the modal dim on a notch phone, Pets list, Rush chip in a fight, SPEED beside SHOP, meter label.
+- Next: COULD-HAVE (#1, flag PET_PROMPTS), then W3 (giant import needs computer use + the manager's OK on screen time), performance,
+  part one gate.
+- ~10:40 local: COULD-HAVE built behind PET_PROMPTS (CouldHave 149/0 edit + 32/0 play, FlagsOffM7 11/0; `verification/m7-could-have.md`).
+  Adds remote `Shop.CouldHave` (RemoteFunction ask): the part-one gate's security re-read must cover it. Pets listed: Penny Pig, Muscle
+  Mole. Caps M7-CH-1. Not committed. Giant import DONE (ids in assets.md); scripter-giantwire wiring the real model. Place not saved
+  since 10:07 (the import is in the open place only, BossScratch).
+- TUT-TRAIL-FIX coded, NOT run (`verification/tutorial-trail-fix.md`): causes = route kept passed waypoints, white = the wave/pulse
+  recolour+lift, ground ray hit the carried boss/curbs. Run TutorialTrail probe + Tutorial a-j + TutorialPhone in the next pre-save run.
+  Running: scripter-giantwire, gui-lockedspots (labels within 5 studs), gui-meterreward. Next pre-save regression after these, then save.
+- M7-NO-TOO-STRONG coded, NOT run (`verification/m7-no-too-strong.md`): run ScreensM7Goals, ZoneGoals/a, ScreensFight, CheckSkin,
+  TextFit, FlagsOffM7, Features in the next pre-save run. Open question to the manager: the published loss toast "Too strong! Get more
+  Power at your bag." (kept).
+- LOCKED-SPOTS done (`verification/locked-spots.md`, LockedSpots 45/0): labels within 5 studs of the spot's edge, own plot only,
+  EXTRA SPOTS -> shop card (`Shop.openAt`), REBIRTH n -> Rebirth screen. On-screen UNVERIFIED. Still running: giantwire, meterreward.
+- Meter reward chip done ("2x POWER 3 MIN" from Config; right of the bar on desktop, LEFT of it on touch (no room right), absent at
+  640x300 with a Titan banner; ScreensM7Goals 1261/0). On-screen UNVERIFIED. Only scripter-giantwire still running; then pre-save run.
+- Giant wired (real Models row, Head joint TEAM CALL M7-W3-1, SetupBosses; StandIns 13/0, GiantA/GiantFeel pass). Perf (one noisy run):
+  giant +23.9k tris in view in zone 1 (2x its 11.7k: Highlight?), +0.3 ms client script. Running: scripter-presave2 (opus): full
+  regression of everything since 42c70a9 + Live-safety of the giant template + Shop.CouldHave security read + part one gate lines
+  (`verification/m7-part-one-gate.md`). Then: orchestrator on-screen, commit, save. `tools/sync_group_data.py` is unsafe (stale list).
+- Analytics fixes (manager's Wed 2 findings; `requirements/analytics-fixes-2026-12-02.md`): diagnosed, patches ready, NOT applied
+  (`verification/analytics-fixes-diagnosis.md`: NET-RATE-2 token bucket `Net.limitOk` + Fight ring hold + BagPanel Shop.buy +
+  placeVersion on ServerIssue; MOVES-TAILED-1 `Moves.trueType` guard; SND-404 Studio scan for a Sound saved in the place).
+  Tutorial drops: `requirements/tutorial-drop-2.md`: LOOK (camera ease to the way at T5 start + onto the bag at T1 under the loading
+  cover, idle nudges), `ClientReady` analytics event. Build all after scripter-presave2 ends, then a short regression, then save.
+
+- 2026-12-02: M8 must START with a manager planning session (agenda at the top of `requirements/m8-plan.md`: BASE-RARITY-2 + all open questions/mockups). Do not launch M8 build tasks before it.

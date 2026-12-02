@@ -89,6 +89,13 @@ function ClientReady.answer(player: Player): { string }?
 	ClientReady.stats.answers += 1
 	ClientReady.stats.byUser[player.UserId] = (ClientReady.stats.byUser[player.UserId] or 0) + 1
 	ClientReady.stats.last = { userId = player.UserId, keys = keys, at = os.clock() }
+	-- TUT-BAG-1: the analytics event "ClientReady", once per visit (Analytics keeps the once), after the answer is out; its own pcall
+	pcall(function()
+		local Analytics = require(ServerScriptService.Systems.Analytics) :: any
+		if Analytics.clientReady then
+			Analytics.clientReady(player)
+		end
+	end)
 	return keys
 end
 

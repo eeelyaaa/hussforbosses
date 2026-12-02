@@ -66,7 +66,7 @@ local function mute(on)
 	if on and not hussMute then
 		local lim = P.RATE["Punch.Huss"]
 		hussMute = RunService.Heartbeat:Connect(function()
-			for _ = 1, lim + 1 do Net.rateOk(p, "Punch.Huss", lim) end
+			for _ = 1, lim + 1 do Net.limitOk(p, "Punch.Huss", lim) end
 		end)
 		table.insert(ctx.conns, hussMute)
 		task.wait(0.1)
@@ -415,9 +415,11 @@ local function phaseB()
 	-- Net's limiter: P.RATE["Punch.Huss"] a second (20 since NET-RATE-1)
 	local HL = P.RATE["Punch.Huss"]
 	mute(false)
+	-- NET-RATE-2: the front door is a token bucket (Net.limitOk), burst 2 x rate: refill it fully (mute(false) waited 1.1 s), then one frame
+	task.wait(1.0)
 	local okN = 0
-	for _ = 1, HL + 4 do if Net.rateOk(p, "Punch.Huss", HL) then okN += 1 end end
-	L.check(ctx, ("Net's limiter for Punch.Huss: %d in one frame -> %d pass, 4 dropped"):format(HL + 4, HL), okN == HL, okN)
+	for _ = 1, 2 * HL + 4 do if Net.limitOk(p, "Punch.Huss", HL) then okN += 1 end end
+	L.check(ctx, ("Net's limiter for Punch.Huss: %d in one frame -> %d pass (burst 2 x rate), 4 dropped"):format(2 * HL + 4, 2 * HL), okN == 2 * HL, okN)
 	task.wait(1.1)
 	mute(true)
 
@@ -426,11 +428,11 @@ local function phaseB()
 	local passed = 0
 	mute(false) -- the forged edges take the limiter's slots themselves (the real client is idle: no hook set)
 	while os.clock() - t1 < 6 do
-		local okD = Net.rateOk(p, "Punch.Huss", HL)
+		local okD = Net.limitOk(p, "Punch.Huss", HL)
 		local hm, sm
 		if okD then hm, sm = down("bag") end
 		task.wait(0.05)
-		if okD and Net.rateOk(p, "Punch.Huss", HL) and hm and hm.accepted then up(sm); passed += 1 end
+		if okD and Net.limitOk(p, "Punch.Huss", HL) and hm and hm.accepted then up(sm); passed += 1 end
 		task.wait(0.05)
 	end
 	mute(true)

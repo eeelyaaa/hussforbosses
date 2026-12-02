@@ -114,7 +114,8 @@ Tutorial.TRAIL = {
 	STOP_STUDS = 3,
 	DROP = { bagBoss = 4, droppedBoss = 4 }, -- the target's point is this far above the ground (the boss arrow aims 4 studs up)
 	SPACING = 6, -- studs between dashes
-	FIRST_STUDS = 6, -- the first dash is this far ahead of the player
+	FIRST_STUDS = 7, -- the first dash is at least this far ahead of the player along the route
+	CLEAR_STUDS = 5, -- no dash within this many studs (flat) of the player, whatever the route does
 	MAX_AHEAD = 96, -- the dashes reach this far along the route
 	MAX_MARKERS = 18,
 	INK = { 3.2, 0.16, 3.6 }, -- the dark outline slab (across, thick, along)
@@ -124,18 +125,38 @@ Tutorial.TRAIL = {
 	WAVE_SPEED = 18, -- studs/s the bright wave moves toward the target
 	WAVE_PERIOD = 42, -- studs between wave fronts
 	WAVE_LEN = 13, -- studs of route lit by each front (about two dashes)
-	WAVE_GROW = 1.3,
-	WAVE_LIFT = 0.25,
-	PULSE_S = 1.6, -- the no-progress flash: every dash white, the wave twice as fast
+	WAVE_GROW = 1.15, -- the wave only swells the dash (no colour change, no lift: it read as stray white slabs)
+	PULSE_S = 1.6, -- the no-progress flash: every dash swells, the wave twice as fast
 	UPDATE_S = 0.1, -- dashes re-placed this often (the player walks 16 studs/s)
 	RECALC_S = 1.2, -- the route is looked at again at most this often ...
 	RECALC_MOVE_STUDS = 6, -- ... when the player moved this far from where it began ...
 	RECALC_TARGET_STUDS = 8, -- ... or the target moved this far
-	PASSED_STUDS = 5, -- a route point this close to the player is behind them
 	AGENT_RADIUS = 2.5,
 	AGENT_HEIGHT = 5,
 	WAYPOINT_SPACING = 12,
 	NAV_RETRY_BACK = 8, -- no route to the target itself: try this many studs short of it, toward the player
+}
+
+-- TUT-ZONE1-2 / TUT-BAG-1 (gui-look, 2026-12-02; the manager's yes in requirements/analytics-fixes-2026-12-02.md; spec requirements/tutorial-drop-2.md):
+-- the tutorial turns the camera to the way (Controllers/TutorialLook). At T5 the gate, the beacon and the trail's first dashes were behind the camera at
+-- every plot; at T1 the camera could look anywhere. Client only, the avatar is never turned, CameraType is never changed, input is never blocked: a drag
+-- of the camera (touch, right mouse button, right stick) stops it at once. ENABLED = false takes all of it out.
+Tutorial.LOOK = {
+	ENABLED = true,
+	STEPS = { bagPad = true, bagBoss = true }, -- aim names (Controllers/Tutorial ARROW_FOR): T1 and T2/T3 off the pad, T5. Not T8 to T10 (they follow the fight camera)
+	OFF_DEG = 25, -- turn only when the aim is more than this far (flat) from where the camera looks
+	TURN_S = 0.6, -- the ease (Quad Out); a snap with reduced motion
+	DELAY_S = 0.4, -- after the step begins, so the step-done flash reads first (T5)
+	AHEAD_STUDS = 40, -- the aim is the point this far along the trail's route (shows the plot's gap AND the gate side); no route: the target itself
+	ROUTE_WAIT_S = 1.0, -- wait at most this long for the trail's route before using the target
+	PITCH_DEG = 14, -- the camera looks this far down, so the dashes on the ground are in view
+	IDLE_S = 8, -- a walking step with no progress this long: the pulse + the turn again
+	PROGRESS_STUDS = 8, -- "progress" = the flat distance to the target dropped by this much since the last mark
+	MAX_NUDGES = 3, -- per step entry; after that the old IDLE_PULSE_S rule (45 s) carries on
+	QUIET_AFTER_HUSS_S = 3, -- no camera turn within this long of a HUSS beat (the pulse still plays)
+	DRAG_STICK = 0.2, -- the right stick counts as a camera drag past this deflection
+	DRAG_TOUCH_FROM = 0.35, -- a moving touch whose x is right of this share of the screen counts as a camera drag (the left is the walk thumbstick)
+	POLL_S = 0.1,
 }
 
 return Tutorial

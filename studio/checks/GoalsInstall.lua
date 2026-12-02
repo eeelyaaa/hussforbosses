@@ -15,7 +15,7 @@ local TMP = ServerStorage:FindFirstChild("TmpChecks")
 if not TMP or not TMP:FindFirstChild("CheckLib") or not TMP:FindFirstChild("StandIn") then
 	print("FAIL GoalsInstall: ServerStorage.TmpChecks with CheckLib and StandIn is missing (run Gate 'install' first)")
 else
-	for _, name in ipairs({ "ZoneGoals", "Underdog", "PetPrompts" }) do
+	for _, name in ipairs({ "ZoneGoals", "Underdog", "PetPrompts", "CouldHave" }) do
 		local old = TMP:FindFirstChild(name)
 		if old then old:Destroy() end
 		local m = Instance.new("ModuleScript")
