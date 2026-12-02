@@ -49,7 +49,7 @@ Created under the group's game (universe 10779089797), on sale at the brief's pr
 | pass_quick_hands | Quick Hands | 199 | 2101224215 |
 | pass_iron_grip | Iron Grip | 299 | 2101823523 |
 | pass_starter_pack | Starter Pack | 99 | 2099874270 |
-| pass_auto_collect | Auto Collect | 99 | 2105488880 (icon image 77865582015880; created 2026-12-01 by the main session through the Creator Dashboard in Chrome; OFF SALE until the release puts it on sale; requirements/auto-collect-pass.md) |
+| pass_auto_collect | Auto Collect | 99 | 2105488880 (icon image 77865582015880; created 2026-12-01 by the main session through the Creator Dashboard in Chrome; ON SALE at 99 since 2026-12-01 (ACP-DASH-2); was off sale until the release put it on sale; requirements/auto-collect-pass.md) |
 | product_cash_small | Small Cash Pack | 29 | 3736423996 |
 | product_cash_medium | Medium Cash Pack | 79 | 3736424184 |
 | product_cash_large | Large Cash Pack | 199 | 3736424519 |
