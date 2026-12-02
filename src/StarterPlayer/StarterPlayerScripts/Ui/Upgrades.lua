@@ -138,8 +138,15 @@ local function cost(track: string): number?
 	return if typeof(v) == "number" then v else Config.Training.cost(track, l)
 end
 
+-- REL-UPG-2 (the manager, 2026-12-01: "carry speed should always be there"): a track the server marks `hidden` (Carry Speed for a
+-- Rocket Duck owner, who already carries at full run speed) is no longer left out of the list. Its row stays, in the MAX look with
+-- nothing to buy (`atTop`). `shown` still means "something the player can buy here": the badges, the hero button and the chip use it.
 local function shown(track: string): boolean
 	return not S.hidden[track]
+end
+local function atTop(track: string, l: number): boolean
+	return l >= (if track == "strength" then Config.Bag.STRENGTH_MAX elseif track == "speed" then Config.Bag.SPEED_MAX else Config.Training.TRACKS[track].max)
+		or S.hidden[track] == true
 end
 
 local function tidy(v: number): string
@@ -228,7 +235,7 @@ end
 
 local function effectLine(track: string, l: number): string
 	local words = N.ui.upgrades
-	if l >= cap(track) then
+	if atTop(track, l) then
 		return Hud.fill(words.effectsMax[track], { a = effectAt(track, l) })
 	end
 	return Hud.fill(words.effects[track], { a = effectAt(track, l), b = effectAt(track, l + 1) })
@@ -308,7 +315,7 @@ end
 
 local function nnTexts(track: string, l: number)
 	local words = N.ui.upgrades
-	local capped = l >= cap(track)
+	local capped = atTop(track, l)
 	local spec = words.nn and words.nn[track]
 	local a = effectAt(track, l)
 	local b = if capped then "" else effectAt(track, l + 1)
@@ -421,11 +428,9 @@ end
 local function syncSpeedChip(force: boolean?)
 	local want: string? = nil
 	if not Hud.tutorialHolds() then
-		local first, second = "walk", "carry"
-		if carrying() then
-			first, second = "carry", "walk"
-		end
-		want = if buyable(first) then first elseif buyable(second) then second else nil
+		-- REL-HUD-4 (the manager, 2026-12-01: "don't switch the button just keep it speed on when carrying"): always the Run Speed
+		-- button, carrying or not; it hides when Run Speed has nothing left to buy. The "carry" branch below is no longer reached.
+		want = if buyable("walk") then "walk" else nil
 	end
 	if force or want ~= chipTrack then
 		chipTrack = want
@@ -460,7 +465,7 @@ local function updateRow(r, animate: boolean?)
 		S.animNext[track] = nil
 	end
 	local c = cost(track)
-	local capped = l >= cap(track)
+	local capped = atTop(track, l)
 	r.title.Text = string.upper(N.upgrades[track] or track)
 	local label, now, nxt = nnTexts(track, l)
 	r.effect.Text = label
@@ -517,7 +522,7 @@ local function press(track: string)
 		return
 	end
 	local l = level(track)
-	if l >= cap(track) then
+	if atTop(track, l) then
 		return
 	end
 	S.pending[track] = true
@@ -699,7 +704,7 @@ local function build(body: Frame, m)
 	for _, sec in ipairs(SECTIONS) do
 		local headed = false
 		for _, track in ipairs(sec.order) do
-			if shown(track) and (sectionOf(track) == sec) then
+			if sectionOf(track) == sec then -- REL-UPG-2: every track has its row (a `hidden` one in the MAX look)
 				n += 1
 				if not headed then
 					headed = true
@@ -989,7 +994,7 @@ function Upgrades.start(_ctx)
 	Hud.onOpen("speed", function()
 		Upgrades.openAt(chipTrack or "walk")
 	end)
-	Hud.setChipWords({ N.ui.tiles.speed or "SPEED", N.ui.tiles.carry or "CARRY SPEED" })
+	Hud.setChipWords({ N.ui.tiles.speed or "SPEED" }) -- REL-HUD-4: the one word it shows
 	Hud.onTileAdded(function(name: string)
 		if name == "speed" then
 			chipTrack = nil

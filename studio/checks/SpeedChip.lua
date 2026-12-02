@@ -239,7 +239,7 @@ local function walkOnce(v)
 	check(Alerts.active("speed") == true, tag .. ": exactly the price: the badge shows")
 	feed(5000, 1, { walk = true })
 	task.wait(0.2)
-	check(chip.Visible == true and Upgrades.chipTrack() == "carry", tag .. ": Run Speed hidden by the server: the chip points at Carry Speed")
+	check(chip.Visible == false and Upgrades.chipTrack() == nil, tag .. ": Run Speed hidden by the server: the chip hides (REL-HUD-4: it never points at Carry Speed)")
 	feed(5000, 1, { walk = true, carry = true })
 	task.wait(0.2)
 	check(chip.Visible == false, tag .. ": both tracks hidden by the server: hidden")
@@ -258,98 +258,68 @@ local function walkOnce(v)
 	Hud.fight.hide()
 	task.wait(0.3)
 	check(chip.Visible == true, tag .. ": back after the fight")
-	-- CARRY SPEED while carrying (the manager: "make it say 'carry speed' when the person is carrying")
+	-- REL-HUD-4 (the manager, 2026-12-01: "don't switch the button just keep it speed on when carrying"): carrying changes nothing
 	do
 		local function faceWord()
 			return chip:FindFirstChild("Label")
 		end
-		local function iconsShown()
-			local run, car = chip:FindFirstChild("Icon", true), chip:FindFirstChild("Icon_fastCarry", true)
-			return run and run.Visible, car and car.Visible
+		local function runIcon()
+			local run = chip:FindFirstChild("Icon", true)
+			return run and run.Visible
 		end
 		local walkC, carryC = Config.Training.cost("walk", 1), Config.Training.cost("carry", 1)
 		feed(walkC + carryC + 1000, 1)
 		task.wait(0.3)
 		local rest = rect(root, chip)
-		local runShows = iconsShown()
-		check(faceWord().Text == Skin.Names.ui.tiles.speed and runShows == true and Upgrades.chipTrack() == "walk", tag .. ": not carrying: SPEED with the run shoe, points at Run Speed")
+		check(faceWord().Text == Skin.Names.ui.tiles.speed and runIcon() == true and Upgrades.chipTrack() == "walk", tag .. ": not carrying: SPEED with the run shoe, points at Run Speed")
 		Upgrades._carryingFn = function() return true end
 		Upgrades.syncSpeedChip()
 		task.wait(0.4)
 		local rr1 = rect(root, chip)
-		local a, b = iconsShown()
-		check(faceWord().Text == Skin.Names.ui.tiles.carry and a == false and b == true and Upgrades.chipTrack() == "carry", tag .. ": carrying: CARRY SPEED with the fast-carry icon, points at Carry Speed", faceWord().Text)
-		check(math.abs(rr1.x0 - rest.x0) < 0.5 and math.abs(rr1.y0 - rest.y0) < 0.5 and math.abs(rr1.x1 - rest.x1) < 0.5 and math.abs(rr1.y1 - rest.y1) < 0.5, tag .. ": the label switch does not move or resize the chip", fmt(rest) .. " -> " .. fmt(rr1))
+		check(faceWord().Text == Skin.Names.ui.tiles.speed and runIcon() == true and Upgrades.chipTrack() == "walk", tag .. ": carrying: still SPEED with the run shoe, points at Run Speed", faceWord().Text)
+		check(math.abs(rr1.x0 - rest.x0) < 0.5 and math.abs(rr1.y0 - rest.y0) < 0.5 and math.abs(rr1.x1 - rest.x1) < 0.5 and math.abs(rr1.y1 - rest.y1) < 0.5, tag .. ": carrying does not move or resize the chip", fmt(rest) .. " -> " .. fmt(rr1))
 		local cl = faceWord()
-		check(cl.TextBounds.X <= cl.AbsoluteSize.X + 1.5, tag .. ": CARRY SPEED fits the chip", ("%.0f > %.0f"):format(cl.TextBounds.X, cl.AbsoluteSize.X))
-		local fr1 = chip:FindFirstChild("Face", true) and rect(root, chip:FindFirstChild("Face", true)) or rr1
-		check(fr1.x1 - fr1.x0 >= 43.5 and fr1.y1 - fr1.y0 >= 43.5, tag .. ": carrying: touch target >= 44 px")
-		-- nothing collides while carrying: the Sell and DROP row is on (stand-ins), plus everything the chip avoided before
+		check(cl.TextBounds.X <= cl.AbsoluteSize.X + 1.5, tag .. ": SPEED fits the chip", ("%.0f > %.0f"):format(cl.TextBounds.X, cl.AbsoluteSize.X))
 		local hits = ""
 		for name, r in pairs(others) do
 			if overlap(rr1, r) then
 				hits ..= name .. " "
 			end
 		end
-		check(hits == "", tag .. ": carrying (Sell and DROP row showing): the wider chip overlaps nothing", fmt(rr1) .. " hits " .. hits)
-		local sellR, dropR = rect(root, root:FindFirstChild("Tile_sell", true)), rect(root, root:FindFirstChild("Tile_drop", true))
-		info(("%s: carrying: chip x %.0f..%.0f (%.0f wide); Sell/DROP row starts at x %.0f; gap %.0f px; Huss band starts at x %.0f"):format(tag, rr1.x0, rr1.x1, rr1.x1 - rr1.x0, math.min(sellR.x0, dropR.x0), math.min(sellR.x0, dropR.x0) - rr1.x1, others.hussBand.x0))
-		-- badge follows the CARRY track while carrying (cash around both first-level prices)
+		check(hits == "", tag .. ": carrying (Sell and DROP row showing): the chip overlaps nothing", fmt(rr1) .. " hits " .. hits)
+		-- the badge follows Run Speed while carrying too
 		local okBadge = true
 		local why = ""
-		for _, cash in ipairs({ carryC - 1, carryC, walkC - 1, walkC, math.max(walkC, carryC) + 5 }) do
+		for _, cash in ipairs({ walkC - 1, walkC, math.max(walkC, carryC) + 5 }) do
 			feed(cash, 1)
 			task.wait(0.25)
-			local want = cash >= carryC
+			local want = cash >= walkC
 			if Alerts.active("speed") ~= want then
 				okBadge, why = false, why .. ("cash %d wants %s; "):format(cash, tostring(want))
 			end
 		end
-		check(okBadge, tag .. ": carrying: the '!' follows whether the next Carry Speed level is affordable (carry $" .. carryC .. ", run $" .. walkC .. ")", why)
-		feed(5000, 1)
-		-- Fast Carry pass owner: Carry Speed is hidden by the server: the chip stays the Run Speed button while carrying
-		feed(5000, 1, { carry = true })
-		task.wait(0.3)
-		check(faceWord().Text == Skin.Names.ui.tiles.speed and Upgrades.chipTrack() == "walk" and chip.Visible, tag .. ": carrying, Carry Speed hidden (pass owner): stays the Run Speed button")
-		Upgrades.parts().state.focused = nil
-		Hud.open("speed")
-		task.wait(0.9)
-		check(Upgrades.parts().rows.walk ~= nil and Upgrades.parts().state.focused == "walk", tag .. ": pass owner carrying: the press opens at Run Speed")
-		Upgrades.close()
-		task.wait(0.4)
-		-- Carry Speed maxed while carrying: back to Run Speed; both maxed: hidden
-		feed(5000, 1, nil, CARRY_MAX)
-		task.wait(0.3)
-		check(faceWord().Text == Skin.Names.ui.tiles.speed and Upgrades.chipTrack() == "walk" and chip.Visible, tag .. ": carrying, Carry Speed maxed: back to the Run Speed button")
-		feed(5000, WALK_MAX, nil, CARRY_MAX)
-		task.wait(0.3)
-		check(chip.Visible == false and Upgrades.chipTrack() == nil, tag .. ": carrying, both maxed: hidden")
+		check(okBadge, tag .. ": carrying: the '!' follows the next Run Speed level (run $" .. walkC .. ")", why)
+		-- Run Speed maxed, Carry Speed open, carrying: the chip hides, it does not become a Carry Speed button
 		feed(5000, WALK_MAX, nil, 1)
 		task.wait(0.3)
-		check(chip.Visible and Upgrades.chipTrack() == "carry", tag .. ": carrying, Run Speed maxed: CARRY SPEED")
-		Upgrades._carryingFn = function() return false end
-		Upgrades.syncSpeedChip()
-		task.wait(0.3)
-		check(chip.Visible and Upgrades.chipTrack() == "carry" and faceWord().Text == Skin.Names.ui.tiles.carry, tag .. ": not carrying, Run Speed maxed, Carry Speed open: the button stays, pointing at Carry Speed")
-		-- press while carrying opens at the Carry Speed row
+		check(chip.Visible == false and Upgrades.chipTrack() == nil, tag .. ": carrying, Run Speed maxed, Carry Speed open: hidden")
+		-- the press while carrying opens at the Run Speed row
 		feed(5000, 1, nil, 1)
-		Upgrades._carryingFn = function() return true end
-		Upgrades.syncSpeedChip()
 		task.wait(0.3)
-		Kit.forceMotion(true)
 		Upgrades.parts().state.focused = nil
 		Hud.open("speed")
 		task.wait(0.9)
-		local pp = Upgrades.parts()
-		local cl2, crow = pp.list, pp.rows and pp.rows.carry
-		if cl2 and crow then
-			local lr, rr = rect(root, cl2), rect(root, crow.row)
-			check(rr.y0 >= lr.y0 - 0.5 and rr.y1 <= lr.y1 + 0.5 and pp.state.focused == "carry", tag .. ": carrying: the press opens with the Carry Speed row fully inside the visible list", ("row y %.0f..%.0f, list y %.0f..%.0f"):format(rr.y0, rr.y1, lr.y0, lr.y1))
-			check(Kit.attentionOwner() == crow.block, tag .. ": carrying: the Carry Speed row's block holds the attention cue")
-		else
-			check(false, tag .. ": carrying: Upgrades parts after the press")
-		end
-		Kit.forceMotion(false)
+		check(Upgrades.parts().rows.walk ~= nil and Upgrades.parts().state.focused == "walk", tag .. ": carrying: the press opens at Run Speed")
+		-- REL-UPG-2 ("carry speed should always be there"): a Rocket Duck owner (server: hidden.carry) still has the row, in the MAX look
+		feed(1e9, 1, { carry = true })
+		task.wait(0.5)
+		local crow = Upgrades.parts().rows and Upgrades.parts().rows.carry
+		check(crow ~= nil and crow.row.Parent ~= nil and crow.row.Visible, tag .. ": Carry Speed row is listed for a pet owner")
+		check(crow ~= nil and crow.maxTag.Visible == true and crow.price.root.Visible == false, tag .. ": pet owner's Carry Speed row: MAX tag, no price button")
+		feed(1e9, 1)
+		task.wait(0.5)
+		crow = Upgrades.parts().rows and Upgrades.parts().rows.carry
+		check(crow ~= nil and crow.row.Parent ~= nil and crow.maxTag.Visible == false and crow.price.root.Visible == true, tag .. ": without the pet: the row sells its next level")
 		Upgrades.close()
 		task.wait(0.4)
 		Upgrades._carryingFn = nil

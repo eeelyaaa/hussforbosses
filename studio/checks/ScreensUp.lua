@@ -340,7 +340,8 @@ else
 				Hud.open("upgrades"); task.wait()
 				local f3 = modalFrame()
 				if f3 then
-					check(Upgrades.parts().rows.carry == nil and f3:FindFirstChild("Row_carry", true) == nil and Upgrades.parts().rows.walk ~= nil, tag .. ": a hidden track has no row")
+					local hc = Upgrades.parts().rows.carry -- REL-UPG-2: a hidden track keeps its row, in the MAX look with nothing to buy
+					check(hc ~= nil and hc.maxTag.Visible == true and hc.price.root.Visible == false and Upgrades.parts().rows.walk ~= nil, tag .. ": a hidden track keeps its row (MAX, no price)")
 					Upgrades.close()
 				end
 				feed(1240, levelsAll(1), 2, 1, {})
