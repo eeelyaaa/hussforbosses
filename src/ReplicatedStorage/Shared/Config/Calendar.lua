@@ -2,7 +2,8 @@
 -- Config.Calendar: the HUD chip and the hours list (requirements/roadmap/m7-spec.md section 4.2, 4.3; contract
 -- requirements/m7-contract.md section 3). Display rules only: WHEN things run is Config.Events (BOSS_HOURS, GLOBAL.TITAN_HOUR,
 -- RUSH_WEEKEND), computed by Shared/Calendar (pure). R0-2 stub (tech-lead, 2026-12-02). Flag CALENDAR (the chip and the list;
--- Titan Hours and Rush Weekend too). Nothing reads this module until W1 (gui-designer, Ui/EventChip).
+-- Titan Hours and Rush Weekend too). M7 HUD (2026-12-02, the manager): the HUD chip is gone; CHIP / COLOUR / ICON.* below are kept for the list rows
+-- (the tick, the NOW chip) and for checks; the list is the EVENTS tab of the Rewards screen. Read by Ui/EventChip.
 local Calendar = {}
 
 Calendar.PRIORITY = { "giant", "titanHour", "rushWeekend" } -- when two apply, the first wins

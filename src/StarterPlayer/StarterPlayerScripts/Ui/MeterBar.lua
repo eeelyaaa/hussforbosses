@@ -3,9 +3,12 @@
 -- The Server Huss Meter's bar. Flag HUSS_METER (Features.client; off = nothing is built; Systems/Meter creates no ReplicatedStorage.HussMeter either).
 --   Reads:   ReplicatedStorage.HussMeter attributes Count, Target, RestUntil (server time; 0 = filling), FilledAt (server time of the last fill). Sends nothing:
 --            the server counts the releases (Punch.onPaid), the client only draws what it was told.
---   Where:   a thin bar under the top strip (the chips of the HUD's top slot), centred, shown while the player stands at a bag or on their plot and
---            hidden in a fight, in the tutorial, while a banner / notice / zone card holds the slot and while a toast is up (a toast drops into
---            the bar's row). The power2x icon, then the bar with "120 / 300" (and the words HUSS METER when they fit).
+--   Where:   M7 HUD (the manager, 2026-12-02: "move huss meter to one of the corners, out of the way of the middle of screen"; TEAM CALL M7-HUD-4):
+--            a corner of the HUD frame, shown while the player stands at a bag or on their plot and hidden in a fight and in the tutorial.
+--            TOUCH (phone, tablet, console): TOP RIGHT, at the top edge, its right edge on the right margin and clear of the right column / Sell slot
+--            (it steps left of any slot tile it would touch) and of whatever the top slot shows (it takes the short words, then drops under it).
+--            MOUSE (desktop): BOTTOM LEFT, on the left margin at the bottom edge (no thumbstick there; the top right has Roblox's player list).
+--            The power2x icon, then the bar with "120 / 300" (and the words HUSS METER when they fit).
 --   Moves:   at most once a second (Config.Meter.PUBLISH_S): the server publishes at that rate and the bar applies the latest value no sooner than
 --            that after the last one, with a short fill tween.
 --   States:  filling (plate blue); near (>= Config.Meter.NEAR_FRAC: alarm orange, "ALMOST!", a gentle punch every few seconds); full (green, "FULL! 2x POWER",
@@ -21,7 +24,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
-local EventBanner = require(script.Parent.EventBanner)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Config = require(Shared:WaitForChild("Config"))
@@ -39,7 +41,7 @@ MeterBar._reduced = nil
 
 local CFG = Config.Meter
 -- design px (874 x 402 frame): layout, not tuning. FULL_HOLD_S: how long the full callout shows; NEAR_PUNCH_S: the near state's gentle punch.
-local L = { H = 24, ICON = 22, MAX_W = 270, MIN_W = 120, GAP = 4, PAD = 4, TICK_S = 0.25, FULL_HOLD_S = 3, NEAR_PUNCH_S = 3.5, PLOT_EVERY_S = 1 }
+local L = { H = 24, ICON = 22, MAX_W = 270, MAX_W_MOUSE = 340, MIN_W = 120, GAP = 4, PAD = 4, EDGE = 16, BOTTOM = 8, SIDE_GAP = 6, TICK_S = 0.25, FULL_HOLD_S = 3, NEAR_PUNCH_S = 3.5, PLOT_EVERY_S = 1 }
 
 local built = false
 local manual = false
@@ -287,26 +289,45 @@ local function rectOf(o: GuiObject?)
 	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
 end
 
--- the lowest bottom of the chips the slot holds now (design px in the HUD root), or the slot's own top when it holds none
-local function chipsBottom(slotRect)
-	local bottom = slotRect.y0
-	local function look(inst: GuiObject?)
-		if inst and inst.Visible then
-			local rc = rectOf(inst)
-			if rc then
-				bottom = math.max(bottom, rc.y1)
+-- every visible slot tile of the two right columns (touch) or the left block (mouse), as design-px rects in the HUD frame
+local function tileRects(names)
+	local out = {}
+	local hroot = Hud.root()
+	for _, nm in ipairs(names) do
+		local f = hroot and hroot:FindFirstChild(nm)
+		if f and f:IsA("GuiObject") then
+			for _, h in ipairs(f:GetChildren()) do
+				if h:IsA("GuiObject") and h.Visible then
+					local rc = rectOf(h)
+					if rc then
+						table.insert(out, rc)
+					end
+				end
 			end
 		end
 	end
+	return out
+end
+
+-- what the top slot shows now (banner plate, notice, small banner, zone card strip): design-px rects
+local function slotRects()
+	local out = {}
 	local slot = Hud.eventSlot()
 	if slot then
 		for _, ch in ipairs(slot:GetChildren()) do
-			if ch:IsA("GuiObject") and (ch.Name == "CalendarChip" or ch.Name == "ZoneGoalChip") then
-				look(ch)
+			if ch:IsA("GuiObject") and ch.Visible then
+				local rc = rectOf(ch)
+				if rc then
+					table.insert(out, rc)
+				end
 			end
 		end
 	end
-	return bottom
+	return out
+end
+
+local function hits(a, b)
+	return a.x0 < b.x1 - 0.5 and b.x0 < a.x1 - 0.5 and a.y0 < b.y1 - 0.5 and b.y0 < a.y1 - 0.5
 end
 
 local function textWidth(text: string): number
@@ -323,7 +344,7 @@ local function refresh()
 	local v = MeterBar.view()
 	local slot = Hud.eventSlot()
 	local have = folder() ~= nil or MeterBar._state ~= nil -- Systems/Meter makes the folder only while its flag is on
-	local show = v ~= nil and have and slot ~= nil and not fightActive() and not tutorialHolds() and atBagOrPlot() and EventBanner.slotFree() and not toastUp()
+	local show = v ~= nil and have and slot ~= nil and not fightActive() and not tutorialHolds() and atBagOrPlot()
 	if not show then
 		if root then
 			root.Visible = false
@@ -338,19 +359,70 @@ local function refresh()
 	if not sr then
 		return
 	end
+	local hroot = Hud.root()
+	local sc = Kit.scale()
+	local rootW, rootH = hroot.AbsoluteSize.X / sc, hroot.AbsoluteSize.Y / sc
+	local ins = Kit.safeInsets()
 	local pad = L.ICON + L.GAP + 2 * L.PAD
-	local wFull = math.clamp(pad + textWidth(v.text), L.MIN_W, L.MAX_W)
-	local wShort = math.clamp(pad + textWidth(v.short), L.MIN_W, L.MAX_W)
-	local cw, dx = EventBanner.chipSpot(wFull, L.H, 0)
-	local text = v.text
-	if cw < wFull then
-		cw, dx = EventBanner.chipSpot(wShort, L.H, 0)
-		text = v.short
+	local maxW = if Kit.isMouse() then L.MAX_W_MOUSE else L.MAX_W
+	local needFull = pad + textWidth(v.text)
+	local wFull = math.clamp(needFull, L.MIN_W, maxW)
+	local wShort = math.clamp(pad + textWidth(v.short), L.MIN_W, maxW)
+	-- METER-10X / METER-NAME (2026-12-02): "SERVER HUSS METER 12,200 / 17,000" is longer than the bar may grow: the words go, the count stays
+	local fullFits = needFull <= maxW
+	local cw, x0, y0, text, corner
+	if Kit.isMouse() then
+		-- desktop: bottom left, on the left margin; right of any slot tile it would touch (the left block is centred on the screen's height)
+		corner = "bottomLeft"
+		if fullFits then
+			cw, text = wFull, v.text
+		else
+			cw, text = wShort, v.short
+		end
+		x0 = L.EDGE + ins.left
+		y0 = rootH - L.BOTTOM - ins.bottom - L.H
+		for _ = 1, 2 do
+			for _, t in ipairs(tileRects({ "Tiles", "TilesC" })) do
+				if hits({ x0 = x0, y0 = y0, x1 = x0 + cw, y1 = y0 + L.H }, t) then
+					x0 = t.x1 + L.SIDE_GAP
+				end
+			end
+		end
+	else
+		-- touch: top right, level with the counters (the slot's top), left of any right-column tile or Sell slot it would touch
+		corner = "topRight"
+		y0 = sr.y0
+		local x1 = rootW - L.EDGE - ins.right
+		for _ = 1, 2 do
+			for _, t in ipairs(tileRects({ "TilesR", "TilesS" })) do
+				if t.y0 < y0 + L.H and t.y1 > y0 and t.x0 < x1 then
+					x1 = math.min(x1, t.x0 - L.SIDE_GAP)
+				end
+			end
+		end
+		-- the top slot's own things (a Titan's small banner, a plate): words shrink first, then the bar drops under them
+		local lb = 0
+		local under = nil
+		for _, o in ipairs(slotRects()) do
+			if o.y0 < y0 + L.H and o.y1 > y0 and o.x1 > x1 - wShort and o.x0 < x1 then
+				under = math.max(under or 0, o.y1)
+			elseif o.y0 < y0 + L.H and o.y1 > y0 then
+				lb = math.max(lb, o.x1 + L.SIDE_GAP)
+			end
+		end
+		if under then
+			y0 = under + L.SIDE_GAP
+		end
+		cw, text = wFull, v.text
+		if x1 - wFull < lb or not fullFits then
+			cw, text = wShort, v.short
+		end
+		x0 = x1 - cw
 	end
-	local mid = (sr.x0 + sr.x1) / 2
-	local y = chipsBottom(sr) + (if chipsBottom(sr) > sr.y0 then L.GAP else 0)
+	root:SetAttribute("Corner", corner)
+	root.AnchorPoint = Vector2.zero
 	root.Size = UDim2.fromOffset(cw, L.H)
-	root.Position = UDim2.fromOffset(mid + dx, y)
+	root.Position = UDim2.fromOffset(x0, y0)
 	bar.frame.Size = UDim2.fromOffset(cw - L.ICON - L.GAP, L.H)
 	if bar.bar.BackgroundColor3 ~= v.fill then
 		bar.bar.BackgroundColor3 = v.fill

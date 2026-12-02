@@ -1,18 +1,19 @@
 --!nonstrict
 -- Ui/ZoneGoal (M7 W2, gui-designer A; spec requirements/roadmap/m7-spec.md 6.1 to 6.3; contract requirements/m7-contract.md sections 3, 4, 7).
 -- The next-zone chip, "ZONE n READY!" and its guide arrow. Flag ZONE_GOALS (Features.client; off = nothing is built or shown: the M6 strip).
---   The chip.    One chip in the HUD's top slot (Hud.eventSlot()), left of the event chip (Ui/EventChip) when both fit, else under it: the zone's icon,
---                "ZONE 3 at 2,500" and a thin bar of the player's Power toward that number. The goal is the first zone from
+--   The chip.    M7 HUD (the manager, 2026-12-02: "move the zone goal chip to bottom right"): ONE chip in the HUD's BOTTOM RIGHT corner, in the HUD frame
+--                (no longer the top slot): on the bottom row: its right edge on the jump button's keep-out edge on touch (Kit.keepOut), on the right margin
+--                with a mouse, and in both just LEFT of the Huss button's holder (the holder reaches 34 px from the bottom, so the row cannot pass under it). The zone's icon, "ZONE 3 at 2,500" and a thin bar of the player's
+--                Power toward that number. Text never truncates: the full words, then "ZONE 3: 2.5K", then "ZONE 3" (the chip is measured to its text). The goal is the first zone from
 --                Config.ZoneGoals.FIRST_GOAL_ZONE whose Common Power (Config.Zones.POWER of Ids.creature(n, 1)) the player has not reached; past the last
 --                live zone it is "REBIRTH at 1,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]); nothing once every rebirth is done. Zone goals, not
---                gates: nothing is locked and the chip has no button (display only), so it is not in the gamepad chain. It shrinks to "ZONE 3" when
---                the event chip leaves no room, goes under the event chip when even that does not fit, and hides while a banner, a notice, the zone
---                card or the tutorial holds the slot, and in a fight (Ui/EventBanner.slotFree, Hud.fightShowing).
+--                gates: nothing is locked and the chip has no button (display only), so it is not in the gamepad chain. It hides in a fight and while the
+--                tutorial holds the HUD (Hud.fightShowing, Hud.tutorialHolds); a top banner, a notice or the zone card no longer matter (it is not in the slot).
 --   READY.       The server decides (Systems/ZoneGoals: once per zone per player, ever, waiting for a fight / carry / prompt, never in the tutorial) and
 --                sends Profile.Notice { kind = "zoneReady", n = zone }. Here: the chip turns green and reads "ZONE 3 READY!" for READY_S with a punch
 --                in and out (Kit.popScale), a burst of squares, the sound moment "zoneReady" (Kit.emitSound), and the world guide arrow
 --                (Controllers/Arrow, owner "zoneReady") aims at that zone's gate until the player is past it, a fight or the tutorial starts, or
---                Config.ZoneGoals.ARROW_S passes. If the slot or a fight holds it, the moment waits (up to PENDING_S) then is dropped.
+--                Config.ZoneGoals.ARROW_S passes. If a fight or the tutorial holds it, the moment waits (up to PENDING_S) then is dropped.
 --                ZoneGoal.onReady(fn) lets the Feel pass hang the avatar's burst on the same moment.
 -- Also starts Controllers/Ring's words (TOO STRONG on the ring and the fight button, 1.5x YOU on the giant's ring): Ring is wired by hand in Main.client
 -- and is not auto-started.
@@ -25,7 +26,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
-local EventBanner = require(script.Parent.EventBanner)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -44,7 +44,7 @@ ZoneGoal._reduced = nil
 
 local CFG = Config.ZoneGoals
 -- design px (874 x 402 frame): layout, not tuning. READY_S and PENDING_S are how long the moment shows and how long it waits for a free slot.
-local L = { H = 32, ICON = 22, MAX_W = 230, MIN_W = 60, PAD = 8, GAP = 6, STACK_GAP = 4, BAR_H = 8, TEXT_H = 18, TICK_S = 0.5, READY_S = 3.5, PENDING_S = 20, ENTER_PAST = 6 }
+local L = { H = 32, ICON = 22, MIN_W = 60, PAD = 8, GAP = 6, BAR_H = 8, TEXT_H = 18, TICK_S = 0.5, READY_S = 3.5, PENDING_S = 20, ENTER_PAST = 6, EDGE = 16, BOTTOM = 8, KEEP_GAP = 6, THUMB_GAP = 8 } -- EDGE / BOTTOM: design px from the screen edges; KEEP_GAP: from the jump button keep-out
 
 local built = false
 local manual = false
@@ -163,7 +163,23 @@ function ZoneGoal.goal(p: number, r: number)
 	return nil
 end
 
--- view(): nil (hide) or { goal, text, short, icon, frac, ready }. The READY moment replaces the text for READY_S.
+-- 2500 -> "2.5K", 1000000 -> "1M", 950 -> "950" (the compact wording of the chip)
+function ZoneGoal.compact(n: number): string
+	local function trim(x: number, unit: string): string
+		local t = string.format("%.1f", math.floor(x * 10 + 1e-6) / 10)
+		return string.gsub(t, "%.0$", "") .. unit
+	end
+	if n >= 1e9 then
+		return trim(n / 1e9, "B")
+	elseif n >= 1e6 then
+		return trim(n / 1e6, "M")
+	elseif n >= 1e3 then
+		return trim(n / 1e3, "K")
+	end
+	return tostring(math.floor(n))
+end
+
+-- view(): nil (hide) or { goal, text, compact, short, icon, frac, ready }. The READY moment replaces the text for READY_S.
 function ZoneGoal.view()
 	if not flagOn() then
 		return nil
@@ -173,16 +189,16 @@ function ZoneGoal.view()
 	local w = words()
 	if ready then
 		local t = fill(w.ready, { n = ready.n })
-		return { goal = g, ready = true, text = t, short = t, icon = "zone" .. ready.n, frac = 1 }
+		return { goal = g, ready = true, text = t, compact = t, short = t, icon = "zone" .. ready.n, frac = 1 }
 	end
 	if not g then
 		return nil
 	end
 	local frac = math.clamp(p / math.max(g.need, 1), 0, 1)
 	if g.kind == "zone" then
-		return { goal = g, text = fill(w.next, { n = g.zone, power = Kit.commas(g.need) }), short = fill(w.nextShort, { n = g.zone }), icon = "zone" .. g.zone, frac = frac }
+		return { goal = g, text = fill(w.next, { n = g.zone, power = Kit.commas(g.need) }), compact = fill(w.nextCompact, { n = g.zone, power = ZoneGoal.compact(g.need) }), short = fill(w.nextShort, { n = g.zone }), icon = "zone" .. g.zone, frac = frac }
 	end
-	return { goal = g, text = fill(w.rebirth, { power = Kit.commas(g.need) }), short = w.rebirthShort, icon = "rebirth", frac = frac }
+	return { goal = g, text = fill(w.rebirth, { power = Kit.commas(g.need) }), compact = fill(w.rebirthCompact, { power = ZoneGoal.compact(g.need) }), short = w.rebirthShort, icon = "rebirth", frac = frac }
 end
 
 -- ---------------------------------------------------------------- the chip
@@ -203,12 +219,12 @@ end
 local function buildChip()
 	if root or not slot then
 		return
-	end
+	end -- slot = the HUD frame now
 	root = Instance.new("Frame")
 	root.Name = "ZoneGoalChip"
 	root.BackgroundTransparency = 1
-	root.AnchorPoint = Vector2.new(0.5, 0)
-	root.Position = UDim2.new(0.5, 0, 0, 0)
+	root.AnchorPoint = Vector2.zero
+	root.Position = UDim2.fromOffset(0, 0)
 	root.Size = UDim2.fromOffset(L.MIN_W, L.H)
 	root.ZIndex = 41
 	root.Visible = false
@@ -216,8 +232,7 @@ local function buildChip()
 	plate = Kit.Plate(root, { name = "Plate", fill = C.plateBlue, size = UDim2.fromScale(1, 1) })
 	plate.ZIndex = 2
 	label = Kit.Text(plate, { name = "Label", text = "", size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(L.PAD + L.ICON + 4, 1), sizeU = UDim2.fromOffset(60, L.TEXT_H) })
-	label.ZIndex = 4
-	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.ZIndex = 4 -- never truncated: the chip is measured to its words (the manager saw "ZONE 4 at..." cut)
 	local pb = Kit.ProgressBar(plate, { name = "Goal", size = UDim2.fromOffset(60, L.BAR_H), position = UDim2.fromOffset(L.PAD, L.H - L.BAR_H - 4), value = 0, text = "", textSize = TY.small, fill = C.cashGreen })
 	pb.frame.ZIndex = 3
 	pb.bar.ZIndex = 4
@@ -251,48 +266,41 @@ local function rectOf(o: GuiObject?)
 	return { x0 = p.X / s, y0 = p.Y / s, x1 = (p.X + a.X) / s, y1 = (p.Y + a.Y) / s }
 end
 
-local function eventChipRect()
-	local okE, EC = pcall(function()
-		return require(script.Parent.EventChip)
-	end)
-	if not (okE and EC and type(EC.snapshot) == "function") then
-		return nil
-	end
-	local okS, snap = pcall(EC.snapshot)
-	if okS and snap and snap.root and snap.visible then
-		return rectOf(snap.root)
-	end
-	return nil
-end
-
--- Where the chip goes: width and slot-relative centre (dx) and top (y). Left of the event chip when it fits (full text, then the short text), else
--- under it. Between the counters / left stack and the right column and the Huss button (EventBanner.chipSpot owns those keep-outs).
+-- Where the chip goes (design px in the HUD frame): bottom right. Touch: right edge on the jump button's keep-out edge (left of the jump button);
+-- mouse: on the right margin; in both, left of the Huss button's holder where the bottom row meets it (measured: the holder ends 34 px above the bottom). The words: the longest of full / compact / short
+-- that fits between the thumbstick's zone (touch) or the screen's middle (mouse) and that edge; the shortest is used whatever the room (never "...").
+-- Returns mode, width, x0, y0, avail.
 local function place(v)
+	local r, s = rootInfo()
+	local rootW, rootH = r.AbsoluteSize.X / s, r.AbsoluteSize.Y / s
+	local ins = Kit.safeInsets()
+	local ko = Kit.keepOut(Vector2.new(rootW, rootH))
+	local x1 = rootW - L.EDGE - ins.right
+	local lo = rootW / 2
+	if not Kit.isMouse() then
+		x1 = math.min(x1, ko.jump.x0 - L.KEEP_GAP)
+		lo = ko.thumb.x1 + L.THUMB_GAP
+	end
+	local y1 = rootH - L.BOTTOM - ins.bottom
+	-- the Huss button's holder (its ring's start circle) ends only ~34 px above the bottom edge, so the chip's row would touch it: the chip sits
+	-- on the bottom row just LEFT of the holder (the nearest clear spot at the bottom right) when its row meets the holder
+	local hb = Hud.huss.instance()
+	local hr = hb and rectOf(hb)
+	if hr and y1 - L.H < hr.y1 + 0.5 and x1 > hr.x0 - L.KEEP_GAP then
+		x1 = hr.x0 - L.KEEP_GAP
+	end
 	local pad = L.PAD + L.ICON + 4 + L.PAD
-	local wFull = math.clamp(pad + textWidth(v.text), L.MIN_W, L.MAX_W)
-	local wShort = math.clamp(pad + textWidth(v.short), L.MIN_W, L.MAX_W)
-	local ev = eventChipRect()
-	local sr = slot and rectOf(slot)
-	local mid = if sr then (sr.x0 + sr.x1) / 2 else 0
-	if not ev then
-		local cw, dx, y = EventBanner.chipSpot(wFull, L.H, 0)
-		if cw < wFull then
-			cw, dx, y = EventBanner.chipSpot(wShort, L.H, 0)
-			return "short", cw, dx, y, false
-		end
-		return "full", cw, dx, y, false
-	end
-	for _, mode in ipairs({ "full", "short" }) do
-		local w = if mode == "full" then wFull else wShort
-		local cw, dxL, y = EventBanner.chipSpot(w, L.H, -10000) -- the left-most spot the keep-outs allow
-		local dx = (ev.x0 - L.GAP) - cw / 2 - mid -- right edge of the chip = the event chip's left edge - gap
-		if cw >= w and dx >= dxL - 0.5 then
-			return mode, cw, dx, y, false
+	local avail = x1 - lo
+	local mode, cw = "short", nil
+	for _, m in ipairs({ "full", "compact", "short" }) do
+		local text = if m == "full" then v.text elseif m == "compact" then v.compact else v.short
+		local w = math.max(L.MIN_W, pad + textWidth(text) + 4)
+		mode, cw = m, w
+		if w <= avail then
+			break
 		end
 	end
-	-- no room beside it: under it, centred as far as the keep-outs allow
-	local cw, dx, y = EventBanner.chipSpot(wShort, L.H, 0)
-	return "short", cw, dx, y + (ev.y1 - (sr and sr.y0 or 0)) + L.STACK_GAP, true
+	return mode, cw, x1 - cw, y1 - L.H, avail
 end
 
 local function refresh()
@@ -301,10 +309,10 @@ local function refresh()
 	end
 	if root and not root.Parent then
 		destroyChip() -- the HUD was rebuilt under it
-		slot = Hud.eventSlot()
+		slot = Hud.root()
 	end
 	local v = ZoneGoal.view()
-	local show = v ~= nil and slot ~= nil and not fightActive() and not tutorialHolds() and EventBanner.slotFree()
+	local show = v ~= nil and slot ~= nil and not fightActive() and not tutorialHolds()
 	if not show then
 		if root then
 			root.Visible = false
@@ -320,15 +328,15 @@ local function refresh()
 	if plate.BackgroundColor3 ~= fillC then
 		plate.BackgroundColor3 = fillC
 	end
-	local mode, cw, dx, y, stacked = place(v)
-	local text = if mode == "full" then v.text else v.short
+	local mode, cw, x0, y0, avail = place(v)
+	local text = if mode == "full" then v.text elseif mode == "compact" then v.compact else v.short
 	label.Text = text
 	local left = L.PAD + L.ICON + 4
 	label.Size = UDim2.fromOffset(math.max(10, cw - left - L.PAD), L.TEXT_H)
 	barFill.frame.Size = UDim2.fromOffset(math.max(10, cw - 2 * L.PAD), L.BAR_H)
 	barFill.set(v.frac, nil, false)
 	root.Size = UDim2.fromOffset(cw, L.H)
-	root.Position = UDim2.new(0.5, dx, 0, y)
+	root.Position = UDim2.fromOffset(x0, y0)
 	local was = root.Visible
 	root.Visible = true
 	if not was and not reduced() then
@@ -336,7 +344,7 @@ local function refresh()
 	end
 	lastMode = mode
 	root:SetAttribute("Mode", mode)
-	root:SetAttribute("Stacked", stacked)
+	root:SetAttribute("Avail", avail)
 	root:SetAttribute("Ready", v.ready == true)
 	root:SetAttribute("Zone", v.goal and v.goal.zone or 0)
 end
@@ -434,7 +442,7 @@ local function playReady(n: number)
 end
 
 local function canPlay(): boolean
-	return flagOn() and not fightActive() and not tutorialHolds() and EventBanner.slotFree()
+	return flagOn() and not fightActive() and not tutorialHolds()
 end
 
 -- Profile.Notice { kind = "zoneReady", n }: the server decided; this only draws it, when nothing else holds the slot
@@ -531,10 +539,10 @@ function ZoneGoal.destroy()
 	ready, pending = nil, nil
 end
 
--- Builds into the HUD's event slot. opts.manual = true: no Heartbeat (a check drives tick). Keeps power and rebirths (what the server last said).
+-- Builds into the HUD frame (bottom right). opts.manual = true: no Heartbeat (a check drives tick). Keeps power and rebirths (what the server last said).
 function ZoneGoal.build(opts)
 	ZoneGoal.destroy()
-	slot = Hud.eventSlot()
+	slot = Hud.root()
 	if not slot then
 		return false
 	end

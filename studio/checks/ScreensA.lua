@@ -413,7 +413,13 @@ else
 				if cf then
 					audit(tag .. " confirm", root, cf, touch)
 					local ct = allText(cf)
-					check(ct:find("REBIRTH RESETS: your Power") and ct:find("your 2 spin tickets") and ct:find("your 2 bought bosses at their levels") and ct:find("pad cash resets%) and %$5,000 bought cash") and ct:find("bag Power x2, boss income x1.5, %+1 boss spot %(11 spots%), and a rebirth star") and ct:find("REBIRTH NOW%?") and ct:find("CANCEL"), tag .. ": confirm wording with the numbers", ct:gsub("\n", "|"))
+					-- M7 W2 (CARRY_STACK, on in Studio): rebirth 1 also gives "carry 2 bosses at once, " in YOU GET (Ui/Rebirth.carryGain; "" with the flag off)
+					local cg = Rebirth.carryGain and Rebirth.carryGain(Rebirth.numbers().n) or nil
+					local getIn = "bag Power x2, boss income x1.5, +1 boss spot (11 spots), " .. (cg and ("carry " .. cg .. " bosses at once, ") or "") .. "and a rebirth star"
+					check(ct:find("REBIRTH RESETS: your Power") and ct:find("your 2 spin tickets") and ct:find("your 2 bought bosses at their levels") and ct:find("pad cash resets%) and %$5,000 bought cash") and ct:find(getIn, 1, true) and ct:find("REBIRTH NOW%?") and ct:find("CANCEL"), tag .. ": confirm wording with the numbers" .. (cg and " (+ carry " .. cg .. ")" or ""), ct:gsub("\n", "|"))
+					if cg then
+						check(t:find("Carry " .. cg .. " bosses at once", 1, true) ~= nil, tag .. ": YOU GET column carries the carry line (CARRY_STACK on)", t:gsub("\n", "|"))
+					end
 					check(cf:FindFirstChild("Confirm", true) ~= nil, tag .. ": second press button exists")
 				end
 				Rebirth.close()

@@ -14,6 +14,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   R8 look at 874x402, 640x300, 1024x768, 1280x720: strict stud audit, no string cut (Kit.textAudit), no text under the floor, touch targets 44 px
 --   R9 reduced motion: today's tile holds no Hop tween (Kit.motionStats().hops / pulses unchanged by the screen) and the claim ends at once
 --   R10 garbage payloads raise nothing
+--   R11 (M7 HUD, the manager 2026-12-02: "Put it in Rewards") the EVENTS tab: flag CALENDAR off = no tab; on = a tab in the bar (DAILY | EVENTS) with the red
+--      "!" until it was opened; a tap draws the hours list (Boss Hours, Titan Hours, Rush Weekend; every row inside the body, studs, no cut text, 44 px
+--      targets), clears the "!", and the pad's left / right walk the tabs
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -318,6 +321,72 @@ local ok, err = pcall(function()
 		local au = Kit.audit(frame)
 		check(#au.smallText == 0, tag .. ": R8 no text under the floor", au.smallText[1] and au.smallText[1].name)
 		check(#au.smallTarget == 0, tag .. ": R8 touch targets 44 px", au.smallTarget[1] and au.smallTarget[1].name)
+
+		-- R11 the EVENTS tab --------------------------------------------------------------------------------------------------------------------
+		do
+			local Features = Config.Features
+			local hadCopy = ReplicatedStorage:FindFirstChild(Features.FOLDER) ~= nil -- PRESAVE (2026-12-02): remove the copy again if this block made it
+			pcall(function() Features.publish() end)
+			local copy = ReplicatedStorage:FindFirstChild(Features.FOLDER)
+			local wasCal = copy and copy:GetAttribute("CALENDAR")
+			local EC = require(Ui.EventChip)
+			local BH = Config.Events.BOSS_HOURS
+			EC._now = function() return BH.START_UNIX - 1800 end
+			EC._calendarOn, EC._bossHoursOn, EC._offsetS, EC._wins = true, true, -8 * 3600, 2
+			if copy then
+				copy:SetAttribute("CALENDAR", false)
+				Rewards.reset(); Rewards.close(); task.wait()
+				feed(2, false, 20000, true)
+				Rewards.open(); task.wait(0.4)
+				check(find(body(), "Tab_events") == nil, tag .. ": R11 CALENDAR off: no EVENTS tab")
+				copy:SetAttribute("CALENDAR", true)
+				EC.markSeenLocal(false)
+				Rewards.reset(); Rewards.close(); task.wait()
+				feed(2, false, 20000, true)
+				Rewards.open(); task.wait(0.4)
+				local tabEv = find(body(), "Tab_events")
+				check(tabEv ~= nil, tag .. ": R11 CALENDAR on: an EVENTS tab in the bar")
+				check(tabEv ~= nil and hasText(tabEv, N.ui.calendar.tabEvents), tag .. ": R11 the tab says the skin's word")
+				check(tabEv ~= nil and tabEv:FindFirstChild("TabBadge", true) ~= nil, tag .. ": R11 the red ! sits on the tab until it was opened")
+				local tabs = Rewards.snapshot().refs.tabs
+				if tabs then
+					check(tabs.buttons.daily.face.NextSelectionRight == tabs.buttons.events.face and tabs.buttons.events.face.NextSelectionLeft == tabs.buttons.daily.face, tag .. ": R11 gamepad: left / right walk DAILY and EVENTS")
+					for _, cb in ipairs(tabs.buttons.events.callbacks or {}) do cb() end
+					task.wait(0.5)
+					local ev = body() and find(body(), "EventsContent")
+					check(ev ~= nil, tag .. ": R11 a tap shows the hours list")
+					if ev then
+						local nRows = 0
+						for _, d in ipairs(ev:GetDescendants()) do
+							if d:IsA("Frame") and string.match(d.Name, "^Row%d+$") then nRows += 1 end
+						end
+						check(nRows == #EC.rows() and nRows >= 4, tag .. ": R11 every row is drawn (" .. nRows .. ")", nRows)
+						check(hasText(ev, N.ui.calendar.hint), tag .. ": R11 the hint line (times are local)")
+						check(hasText(body(), "Wins 2 / 5") and hasText(body(), "Boss Hours end Sun 13 Dec"), tag .. ": R11 Wins n / 5 and the end date, in local time")
+						local bodyR, evR = body().AbsolutePosition, body().AbsoluteSize
+						for _, d in ipairs(ev:GetDescendants()) do
+							if d:IsA("Frame") and string.match(d.Name, "^Row%d+$") then
+								check(d.AbsolutePosition.X >= bodyR.X - 1 and d.AbsolutePosition.X + d.AbsoluteSize.X <= bodyR.X + evR.X + 1, tag .. ": R11 a row is inside the screen's width", d.Name)
+							end
+						end
+						local st2 = Kit.studAudit(body(), true)
+						check(#st2.flat == 0, tag .. ": R11 every surface studded", st2.flat[1])
+						local ta2 = Kit.textAudit(body())
+						check(#ta2.cut == 0, tag .. ": R11 no string cut", ta2.cut[1] and (ta2.cut[1].name or ta2.cut[1]))
+						local au2 = Kit.audit(body())
+						check(#au2.smallText == 0 and #au2.smallTarget == 0, tag .. ": R11 text 14 px and targets 44 px", au2.smallText[1] and au2.smallText[1].name or au2.smallTarget[1] and au2.smallTarget[1].name)
+					end
+					check(not EC.unseen(), tag .. ": R11 opening the list clears the !")
+				end
+				Rewards.close()
+				copy:SetAttribute("CALENDAR", wasCal or false)
+			end
+			EC._now, EC._calendarOn, EC._bossHoursOn, EC._offsetS, EC._wins = nil, nil, nil, nil, nil
+			if not hadCopy then
+				local made = ReplicatedStorage:FindFirstChild(Features.FOLDER)
+				if made then made:Destroy() end -- an edit-mode FeatureFlags copy would be saved with the place (Studio values) and stales later screen checks
+			end
+		end
 
 		-- R10 garbage
 		local okG, eG = pcall(function()

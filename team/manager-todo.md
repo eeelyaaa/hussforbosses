@@ -11,6 +11,22 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 - **Bag 7 (Strength 31-35):** `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. **Default: 7A Fossil Bag** (follows the Zone 7 theme).
 - **Bosses in a base show rarity:** `requirements/m7-base-rarity.md`, board `requirements/m7-look/rarity/board_base_rarity.png`, on the real base `requirements/m7-look/rarity/rarity_A_on_capture.png`. A tier plate, B tier spot rim, C tier plinth. **Default: A + B together.**
 - **New creature (P2-ART2, not a mantis):** `requirements/m7-zone7-themes.md` (last section), board `requirements/m7-look/creature/board_new_creature.png`. **Default: Munch Fern takes a Zone 7 slot.**
+- **Zone 7 creatures and zone mockups (P2-ART, your "figcraft mocks of all the new creatures and the new zone"), drawn for theme A Dino Studs:** open `requirements/m7-look/zone7/m7-zone7.figcraft` in FigCraft (pages Overview, Creatures, Zone 7), or the PNGs `requirements/m7-look/creatures/board_overview.png`, `board_<id>.png` and `requirements/m7-look/zone7/board_plan.png`, `board_view_gate.png`, `board_view_laneend.png`. Notes: `requirements/m7-zone7-creatures.md`. Reply line by line (OK, or swap + what you want):
+  - Theme: **A Dino Studs** (default) / B Candy Tiles / C Neon Grid. The sheets re-dress for B or C; body types, tiers and moves stay.
+  - Red panda's name: **Rascal Ringtail** (default) / Scrappy Red / Maple Mitts. Its mitts are taped cream, not red (Champ Roo and Brawl Badger already wear red).
+  - `z7_t1` Nip Raptor (Common, anchor): OK / swap
+  - `z7_t1b` Munch Fern (Common): OK / swap back to Crack Hatchling (the egg). **Default: Munch Fern takes this slot.**
+  - `z7_t2` Bonk Dome (Uncommon): OK / swap
+  - `z7_t2b` Swoop Ptero (Uncommon): OK / swap
+  - `z7_t3` Club Tail (Rare): OK / swap
+  - `z7_t3b` Sail Back (Rare): OK / swap
+  - `z7_t4` Triple Horn (Epic): OK / swap
+  - `z7_t4b` Spike Stego (Epic): OK / swap
+  - `z7_t5` Tower Neck (Legendary): OK / swap
+  - `z7_t6` Rumble Rex (Mythic): OK / swap. Its gloves are red like Champ Roo's: OK / another colour
+  - `sp_scrap` Rascal Ringtail (the red panda): OK / swap
+  - The zone plan and the two views (lane end cracking open, view from the gate): OK / change what
+  Until you answer, the modeler-3d builds from these (PROVISIONAL).
 
 ## M7 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
 ### Listen to
@@ -393,7 +409,7 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
   approve. Medium confidence; same-group assets normally need no grant (`verification/perm-and-rate.md`).
 
 ### Map question before Zone 7 (orchestrator, 2026-12-02; the map rule, 2026-11-30)
-- Zone 7 is a new area. Make a map mockup (top-down plan + views) for it before its world build in part two? Default: no; the builder
+- Zone 7 is a new area. Make a map mockup (top-down plan + views) for it before its world build in part two? ANSWERED 2026-12-02: the manager approved the Zone 7 FigCraft mockups ("cool. I love it"); the build follows them. Was: Default: no; the builder
   extends the lane end as `m7-spec.md` 3 describes (room, Big Stomp, Big Bag moved 200 studs). Part two's world work waits for this
   answer or the default, after part one's gate.
 
@@ -401,3 +417,9 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
 - The M7 giant's model is built (`assets-src/models/m7/`, 11,752 triangles) but its import is Studio's File > Import, which needs
   computer use. Reply in the chat ("go ahead") and approve the Roblox Studio access card: the main session then imports it under the
   group, saves to Roblox (the overnight fixes too) and does the on-screen checks. Until then the giant runs on a stand-in model.
+
+### M7 HUD (orchestrator, 2026-12-02)
+- The event chip was also the button that opened the events list (Boss Hours, Titan Hours, Rush Weekend in your local time). With the chip
+  gone, should the list live somewhere (e.g. a row in Rewards), or go? Default: it goes; the start notifications remain. ANSWERED 2026-12-02: "Put it in Rewards". DONE: the EVENTS tab in Rewards (M7-HUD-5).
+
+- 2026-12-02: Zone 7 looks APPROVED by the manager ("cool. I love it"): Dino Studs, the 11 creatures as drawn, Rascal Ringtail, the zone plan and views.

@@ -484,3 +484,25 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - ~19:30: security read `audits/m7-security.md`: 0 CRIT, 1 HIGH (H1 carrier held by a fight can place at home), 2 MED, 4 LOW. H1, M1,
   M2, L1 sent to the W2 MERGE agent. W2 animator DONE (M7Feel 24/0+5/0, Feel 78/0, FeelM6 60/0). Audio could hang stackHop/stackTopple/
   meterBoost sounds (optional, Feel pass). Running: W2 MERGE only.
+
+## 2026-12-02 ~20:25 UTC (07:22 local): SAVED TO ROBLOX, safe to publish (orchestrator)
+- W2 committed `149dd3c`. Place synced to it (253 files), clean (Workspace attrs `HussForBosses` only, StarterGui empty, no FlagWorld
+  in Workspace, no BaseExamples, no photo helper; `ServerStorage.HFB_Clips` left, server-only). File > Save to Roblox: "Saved new
+  changes in Huss for Bosses to Roblox" (07:22:42 local). NOT published.
+- Contents for Live: the overnight fixes + M7 W0-W2 with every M7 flag off (FlagsOffM7 10/0 at W2 merge). Unflagged on purpose:
+  desktop RUN lower, small-phone TIME! stamp, ACCEPT-7 (silent), Champ Roo cap table {3,6,9,12,15,18,20}.
+- Seen on screen (Studio desktop, stand-in profile): join with no errors; "client ready: 1.7 s, 9/15 join states had come before the
+  resend" (the handshake recovering missed join states); HUD columns edge-centred; tutorial T1 banner; Upgrades opens with LV 1 rows,
+  "LEVEL 1 / 35", Strength $150 (PACE-3). Not looked at: loading screen text (the first frame was the blurred backdrop), phone sizes,
+  rejoin with placed bosses, upgrade buy tap, tutorial trail, gamepad.
+- Manager after publishing: Shut Down All Servers. Next: FigCraft mockups of Zone 7 + its creatures (the manager asked), then W3.
+- ~21:30 UTC: the manager's HUD changes built (M7-HUD: no event chip, start notices, EVENTS tab in Rewards, meter top right on touch /
+  bottom left on mouse, zone chip bottom right; `verification/m7-hud-manager.md`); play checks pass (E2E all 20/0, m4a 14/0,
+  FlagsOffM7 10/0, CoreLoop, ScreensFight 506/0 x3 fresh; F11 was a stale stub Skin). Live bug fixes running (manager's phone):
+  modal dim not covering safe-area edges (gui-dimfix), Pets header taller than Upgrades/Shop (gui-petshead), Rare Rush/Titan timer
+  chip over the fight clock (gui-rushchip). Then: commit, save to Roblox, tell the manager it's safe; then W3.
+- ~22:00: DIM-EDGES-1 done (Hud.modal dim overhangs the root by 600 design px; ModalDim 210/0). OPEN for the pre-save smoke:
+  ScreensA 3020/5 (Rebirth confirm wording rows; likely W2 gui A's `{carry}` text) and ScreensPets 464/5 ("panel placed as Upgrades's",
+  likely gui-petshead mid-edit). On-screen: dim on the notch emulator.
+- ~22:20: PETS-HEADER done (follow strip moved inside the scroll; list now = modal room, +49-89 px; ScreensPets 474/0). UiFun A4 new?
+  (A6/A8 known). Waiting on gui-rushchip; then a pre-save smoke (ScreensA Rebirth wording 5 fails, UiFun A4) and the save.

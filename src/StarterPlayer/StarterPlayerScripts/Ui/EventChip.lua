@@ -1,28 +1,27 @@
 --!nonstrict
 -- Ui/EventChip (M7 W1, gui-designer; spec requirements/roadmap/m7-spec.md 4.2 and 4.3; contract requirements/m7-contract.md sections 1, 4, 7).
--- ONE chip in the HUD's top slot (Hud.eventSlot(), where Ui/EventBanner's timer chip sat) for whichever window is running or next, and the hours list
--- a tap on it opens. Flag CALENDAR (Features.client; off = nothing visible, and EventBanner's own timer chip is back exactly as in M6); the giant's
--- rows and chip entries need BOSS_HOURS as well.
---   The chip.     Running: "GIANT HERE 8:12", "TITAN HOUR 41:03", "RUSH WEEKEND" (the live Titan / Rare Rush keep their own timers: "TITAN 4:12").
---                 It pulses once every Config.Calendar.PULSE_EVERY_S (also in the minute before a Boss Hour). Not running: "GIANT in 23:10",
---                 "TITAN HOUR in 2h 14m", still, plate blue. A small tick when the player has won this Boss Hour. A red "!" until the list was opened
---                 once (Profile.Changed flags.CalendarSeen, or this session's first open, which also tells the server: Profile.Seen { key = 'calendar' }).
---                 Under an hour M:SS, from an hour "Xh Ym". In a fight it shrinks to its icon and sits under the fight plate. Hidden while a banner,
---                 notice, zone card or the tutorial holds the slot. The "!" is quiet in the tutorial like Config.Alerts.QUIET_IN_TUTORIAL says.
---   The list.     A Hud.modal: the next three Boss Hours (with "Wins n / 5"), "Boss Hours end Sun 13 Dec", today's and tomorrow's Titan Hours, the Rush
---                 Weekend; at most Config.Calendar.LIST_MAX_ROWS rows, one line each, an icon. Times are the player's LOCAL time, worked out from the
---                 server clock (workspace:GetServerTimeNow() + the CalendarOffset test hook) and Shared/Calendar's pure window answers; the list never
---                 invents a window. Gamepad: the chip's face is the pad extra (Hud.setPadExtra via EventBanner.start): A opens, B closes the modal.
+-- M7 HUD (the manager, 2026-12-02: "these seem a little distracting to just permanently be there. get rid of the permanent titan hour event chip.
+-- it should just do a brief on screen notification when titan hour starts"): THERE IS NO CHIP ANY MORE, in any state. This module is now the
+-- calendar's model and the hours list:
+--   Model.        Events.State -> what is running / next (onState, view, rows, giantNow). The Boss Hour, Titan Hour and Rush Weekend STARTS are
+--                 announced by Ui/EventBanner (giantHere's brief plate, the titanHourStart and rushWeekendStart notices, 4 s each, then gone); a live
+--                 Titan / Rare Rush shows the small M6 timer banner there, as in the released game. Nothing here draws in the HUD or the top slot.
+--   The list.     Reached from the REWARDS screen (the manager, 2026-12-02: "Put it in Rewards"): its third tab, EVENTS (Ui/Rewards, flag CALENDAR),
+--                 which draws EventChip.buildRows(body) in its content. The next three Boss Hours (with "Wins n / 5"), "Boss Hours end Sun 13 Dec",
+--                 today's and tomorrow's Titan Hours, the Rush Weekend; at most Config.Calendar.LIST_MAX_ROWS rows, one line each, an icon. Times are
+--                 the player's LOCAL time, worked out from the server clock (workspace:GetServerTimeNow() + the CalendarOffset test hook) and
+--                 Shared/Calendar's pure window answers; the list never invents a window. openList() (a modal) stays for checks and has no HUD
+--                 entry point. A red "!" sits on the EVENTS tab until the list was opened once (Profile.Changed flags.CalendarSeen, or this
+--                 session's first open, which also tells the server: Profile.Seen { key = 'calendar' }); EventChip.unseen() answers for the tab.
 -- Display only: it sends Profile.Seen once and nothing else. All words are Names.ui.calendar; numbers are Config.Calendar; colours Tokens names.
--- API for checks: build(opts), destroy(), onState(p), tick(dt), snapshot(), view(now?), rows(now?), openList(), closeList(), owns(), padFace(),
---   _now (clock), _offsetS (local UTC offset in seconds), _reduced, _calendarOn / _bossHoursOn (flag overrides), _wins (override GiantWins), _wonHour.
+-- API for checks: build(opts), destroy(), onState(p), tick(dt), snapshot(), view(now?), rows(now?), buildRows(body), openList(), closeList(), owns(), padFace(),
+--   unseen(), markSeen(), _now (clock), _offsetS (local UTC offset in seconds), _reduced, _calendarOn / _bossHoursOn (flag overrides), _wins, _wonHour.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local Hud = require(script.Parent.Hud)
-local EventBanner = require(script.Parent.EventBanner)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Skin = require(Shared:WaitForChild("Skin"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -46,8 +45,6 @@ local CHIP, LIST = CFG.CHIP, CFG.LIST
 local built = false
 local manual = false
 local slot = nil
-local root, button, label, icon, wonIcon, badge, badgeCtl = nil, nil, nil, nil, nil, nil, nil
-local iconKey, lastText, lastMode = nil, nil, nil
 local hbConn, scaleSub, fightConn, seenConn = nil, nil, nil, nil
 local acc = 0
 local pulseT = 0
@@ -416,7 +413,7 @@ end
 
 -- ---------------------------------------------------------------- the list (a modal)
 
-local function buildList(body, m)
+local function buildList(body, _m)
 	local w = words()
 	local rows = EventChip.rows()
 	local y = 0
@@ -448,6 +445,9 @@ local function buildList(body, m)
 	end
 	return math.max(60, y - LIST.GAP)
 end
+
+-- the list's rows drawn into body (a Rewards tab's content, or the modal): returns the height used (design px)
+EventChip.buildRows = buildList
 
 function EventChip.rowsSignature(rows): string
 	local parts = {}
@@ -499,161 +499,18 @@ function EventChip.isOpen(): boolean
 	return modal ~= nil and modal.isOpen()
 end
 
--- ---------------------------------------------------------------- the chip
-
-local function destroyChip()
-	if root then
-		root:Destroy()
-	end
-	root, button, label, icon, wonIcon, badge, badgeCtl = nil, nil, nil, nil, nil, nil, nil
-	iconKey, lastText, lastMode = nil, nil, nil
-end
-
-local function buildChip()
-	if root or not slot then
-		return
-	end
-	root = Instance.new("Frame")
-	root.Name = "CalendarChip"
-	root.BackgroundTransparency = 1
-	root.AnchorPoint = Vector2.new(0.5, 0)
-	root.Position = UDim2.new(0.5, 0, 0, 0)
-	root.Size = UDim2.fromOffset(CHIP.ICON_ONLY_W, CHIP.H)
-	root.ZIndex = 41
-	root.Visible = false
-	root.Parent = slot
-	button = Kit.Button(root, { name = "Chip", text = "", fill = colourOf("idle"), size = UDim2.fromScale(1, 1), textSize = TY.small })
-	button.face.Selectable = true
-	button.label.Visible = false
-	label = Kit.Text(button.face, { name = "Label", text = "", size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(6 + CHIP.ICON + 4, 0), sizeU = UDim2.fromOffset(60, CHIP.H) })
-	label.ZIndex = 4
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	button.onActivated(function()
-		EventChip.openList()
-	end)
-	local _badgeLabel
-	badge, _badgeLabel, badgeCtl = Kit.Badge(root, { name = "Seen", text = N.ui.alerts.badge, px = CHIP.BADGE_PX, anchor = Vector2.new(0.5, 0.5) })
-	badge.ZIndex = 8
-	badge.Visible = false
-end
-
-local function setIcon(key: string)
-	if iconKey == key and icon and icon.Parent then
-		return
-	end
-	if icon then
-		icon:Destroy()
-	end
-	iconKey = key
-	icon = Kit.Icon(button.face, key, { name = "Icon", size = CHIP.ICON, position = UDim2.fromOffset(6, (CHIP.H - CHIP.ICON) / 2) })
-	icon.ZIndex = 4
-end
-
-local function setWon(on: boolean)
-	if on and not wonIcon then
-		wonIcon = Kit.Icon(button.face, CFG.ICON.won, { name = "Won", size = CHIP.WON_PX, anchor = Vector2.new(1, 1), position = UDim2.new(1, -3, 1, -2) })
-		wonIcon.ZIndex = 6
-	elseif not on and wonIcon then
-		wonIcon:Destroy()
-		wonIcon = nil
-	end
-end
-
-local function textWidth(text: string): number
-	return math.ceil(Kit.measure(text, TY.small, 600, false).X)
-end
-
--- the chip's present need: width for the full text, the time only, or the icon alone
-local function placeChip(v, fighting: boolean)
-	local pad = 6 + CHIP.ICON + 4 + 8
-	local full = math.clamp(pad + textWidth(v.text) + 4, CHIP.ICON_ONLY_W, CHIP.MAX_W)
-	local short = if v.timeText ~= "" then math.clamp(pad + textWidth(v.timeText) + 4, CHIP.ICON_ONLY_W, CHIP.MAX_W) else CHIP.ICON_ONLY_W
-	local mode = if fighting then "icon" else "full"
-	local width = if fighting then CHIP.ICON_ONLY_W else full
-	local cw, dx, y, room = EventBanner.chipSpot(width, CHIP.H, CHIP.BIAS)
-	if mode == "full" and room < width then
-		mode, width = "time", short
-		cw, dx, y, room = EventBanner.chipSpot(width, CHIP.H, CHIP.BIAS)
-		if room < width then
-			mode, width = "icon", CHIP.ICON_ONLY_W
-			cw, dx, y, room = EventBanner.chipSpot(width, CHIP.H, CHIP.BIAS)
-		end
-	end
-	return mode, cw, dx, y
-end
+-- ---------------------------------------------------------------- the chip: gone (M7 HUD)
 
 local function refresh()
 	if not built then
 		return
 	end
-	local v = EventChip.view()
-	local visible = v ~= nil and slot ~= nil and EventBanner.slotFree()
-	if not v then
-		if root then
-			root.Visible = false
-		end
-		Hud.linkPad()
-		return
-	end
-	buildChip()
-	if not root then
-		return
-	end
-	local fighting = Hud.fightShowing()
-	local text = v.text
-	setIcon(CFG.ICON[v.kind] or CFG.ICON.list)
-	local fillC = colourOf(if v.running then v.kind else "idle")
-	if button.fillShown ~= fillC then
-		button.fillShown = fillC
-		button.restyle(fillC, C.white)
-	end
-	local mode, cw, dx, y = placeChip(v, fighting)
-	label.Visible = mode ~= "icon"
-	label.Text = if mode == "time" then v.timeText else text
-	local left = 6 + CHIP.ICON + 4
-	label.Position = UDim2.fromOffset(left, 0)
-	label.Size = UDim2.fromOffset(math.max(10, cw - left - 6), CHIP.H)
-	root.Size = UDim2.fromOffset(cw, CHIP.H)
-	root.Position = UDim2.new(0.5, dx, 0, y)
-	setWon(v.won == true and mode ~= "icon")
-	-- the "!" : until the list was opened once; quiet in the tutorial (the chip itself is hidden then too)
-	local bang = not seen and not Hud.tutorialHolds()
-	if badge.Visible ~= bang then
-		badge.Visible = bang
-		if bang and badgeCtl then
-			badgeCtl.appear()
-		end
-	end
-	badge.Position = UDim2.fromOffset(cw - 2, 4)
-	if bang and badgeCtl and not Kit.badgeHopping(badge) then
-		badgeCtl.hop()
-	end
-	local was = root.Visible
-	root.Visible = visible
-	if visible and not was and not reduced() then
-		Kit.popScale(root, 1.06, 0.06, 0.1)
-	end
-	lastMode, lastText = mode, label.Text
-	root:SetAttribute("Kind", v.kind)
-	root:SetAttribute("Running", v.running)
-	Hud.linkPad() -- the gamepad chain follows the chip's visibility
+	Hud.linkPad() -- the gamepad chain no longer has a calendar chip
 end
 
-function EventChip.tick(dt: number)
+function EventChip.tick(_dt: number)
 	if not built then
 		return
-	end
-	local v = EventChip.view()
-	-- the pulse: once every PULSE_EVERY_S while something runs (or the giant is a minute away)
-	if v and v.attention and root and root.Visible then
-		pulseT += dt
-		if pulseT >= CFG.PULSE_EVERY_S then
-			pulseT = 0
-			stats.pulses += 1
-			Kit.popScale(root, 1.12, 0.08, 0.12) -- a no-op under reduced motion
-		end
-	else
-		pulseT = 0
 	end
 	refresh()
 	if modal and modal.isOpen() then
@@ -666,16 +523,23 @@ end
 
 -- ---------------------------------------------------------------- API
 
+-- no chip: nothing owns the top slot (kept for callers; EventBanner's M6 timer banner is back for a live Titan / Rare Rush)
 function EventChip.owns(): boolean
-	return calendarOn()
+	return false
 end
 
--- the chip's face for the gamepad chain, only while it shows
+-- no chip, no pad face
 function EventChip.padFace(): GuiObject?
-	if built and root and root.Visible and button then
-		return button.face
-	end
 	return nil
+end
+
+-- the "!" on Rewards' EVENTS tab: CALENDAR on and the list not opened yet
+function EventChip.unseen(): boolean
+	return calendarOn() and not seen
+end
+
+function EventChip.markSeen()
+	markSeen()
 end
 
 function EventChip.snapshot()
@@ -683,15 +547,8 @@ function EventChip.snapshot()
 	return {
 		built = built,
 		view = v,
-		root = root,
-		face = button and button.face,
-		label = label,
-		icon = icon,
-		badge = badge,
-		won = wonIcon,
-		visible = root ~= nil and root.Visible,
-		mode = lastMode,
-		text = lastText,
+		root = nil,
+		visible = false,
 		seen = seen,
 		listOpen = EventChip.isOpen(),
 		modal = modal,
@@ -725,7 +582,6 @@ function EventChip.destroy()
 		modal.close()
 	end
 	modal = nil
-	destroyChip()
 	built, slot = false, nil
 	acc, pulseT, listSig = 0, 0, nil
 end
@@ -735,8 +591,7 @@ function EventChip.build(opts)
 	local keepState, keepSeen = state, seen
 	EventChip.destroy()
 	state, seen = keepState, keepSeen
-	slot = Hud.eventSlot()
-	if not slot then
+	if not Hud.root() then
 		return false
 	end
 	built = true
@@ -756,14 +611,6 @@ function EventChip.build(opts)
 			refresh()
 		end
 	end)
-	local parts = Hud.fight.parts()
-	if parts and parts.plate then
-		fightConn = parts.plate:GetPropertyChangedSignal("Visible"):Connect(function()
-			if built then
-				EventChip.tick(0)
-			end
-		end)
-	end
 	refresh()
 	return true
 end

@@ -2040,7 +2040,7 @@ end
 -- ordered bottom to top by CarryStackLevel (the top last).
 function Feel._pileModels(): { Model }
 	local out = {}
-	local fxf = workspace:FindFirstChild("HFB_ClientFx")
+	local fxf = workspace:FindFirstChild("HFB_ClientFx") -- stream-ok: the client makes this folder itself (never streamed); re-read on every call
 	local r = myRoot()
 	if not (fxf and r) then
 		return out

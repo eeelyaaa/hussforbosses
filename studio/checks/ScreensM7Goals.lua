@@ -4,18 +4,22 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensM7Goals.lua")     (edit mode, studio lock held, after a sync)
 -- Driven with overrides (ZoneGoal._power / _on / _now, MeterBar._state / _bag / _now, the published FeatureFlags copy), a fake Rewards.State and the
 -- EventChip's own state, so nothing needs the server. At 874x402, 640x300, 1024x768 and desktop 1280x720 (mouse) it builds the HUD with every slot
--- stand-in and the event chip showing, and checks:
+-- stand-in, and checks (M7 HUD, the manager 2026-12-02: the event chip is gone; the zone chip is bottom right, the Huss Meter in a corner):
 --   Z1 flag ZONE_GOALS off: no chip, no arrow aim, a READY notice is ignored          Z2 the goal: zone 2 at its Common's Power, never zone 1, zone 3.. as Power
 --   passes each threshold, then REBIRTH at Config.Rebirth.REQUIRED, then nothing when every rebirth is done; the bar is Power / need
---   Z3 the chip hides in a fight, in the tutorial and while a banner holds the slot                    Z4 READY: green "ZONE 3 READY!", the sound moment,
+--   Z3 the chip hides in a fight and in the tutorial; a banner / notice does not hide it (it is not in the top slot)                    Z4 READY: green "ZONE 3 READY!", the sound moment,
 --   the arrow aimed at gate 3 (owner zoneReady), back to the goal after READY_S, the arrow cleared after ARROW_S; zone 1 / garbage ignored; waits
 --   for a fight; dropped after PENDING_S                                                                Z5 display only: no button in the chip (not in the pad chain)
---   M1 flag HUSS_METER off: no bar (even with state); no HussMeter folder and no state: no bar        M2 fill "HUSS METER 120 / 300", plate blue, bar 0.4
+--   M1 flag HUSS_METER off: no bar (even with state); no HussMeter folder and no state: no bar        M2 fill "SERVER HUSS METER 12,200 / 17,000" (METER-NAME + METER-10X, 2026-12-02), plate blue, bar 0.72; the drawn words fit (the count alone where the words do not)
 --   M3 near (>= NEAR_FRAC): orange, "ALMOST!"; M4 a change applies at most once per PUBLISH_S; M5 resting: grey "RESTING 9:12"; M6 a new FilledAt:
 --   "FULL! 2x POWER" green for FULL_HOLD_S and the sound moment, none for the fill already there at join; M7 hidden in a fight, in the tutorial,
---   away from a bag, with a toast up, and while a banner holds the slot
+--   away from a bag; a toast or a banner does NOT hide it (it is in a corner now)
+--   H M7 HUD: the zone chip is in the BOTTOM RIGHT (touch: right edge on the jump button's keep-out edge, left of it and under the Huss button; mouse: on the
+--   right margin), its words are never cut (no "...", the label's text fits its box) at 640x300, 874x402, 1024x768, 1280x720 and 1920x1080, falling
+--   from "ZONE 4 at 2,500" to "ZONE 4: 2.5K" to "ZONE 4"; the Huss Meter is TOP RIGHT on touch (clear of the right column and Sell slot) and BOTTOM LEFT
+--   with a mouse, and never in the middle fifth of the width; both clear of the jump button's and the thumbstick's rectangles
 --   L overlap rows (design px) for the zone chip and the meter bar against the Huss button, the hold bar, the counters, the left stack, the right and
---   Sell columns, the event chip, each other, the fight plate and the screen edge; fit: one row high (chips), inside the screen
+--   Sell columns, the jump button and thumbstick keep-outs, a live Titan's timer banner, each other and the screen edge; fit: one row high (chips), inside the screen
 --   R the NEXT WEEK card: silhouette + "???" while next week's special is unowned, COMING SOON with one entry, picture + name once owned; none with the
 --   flag off or without the server's fields; clear of the SPECIAL chip and inside the body; stud audit, 14 px, touch targets
 --   B the carry lines: "Carry 2 bosses at once" at rebirth 1, "3" at rebirth 2, none at 3 and with CARRY_STACK off (then no "{carry}" is left in the text)
@@ -49,6 +53,7 @@ local VPS = {
 	{ name = "small phone 640x300", vp = Vector2.new(640, 300), mouse = false },
 	{ name = "tablet 1024x768", vp = Vector2.new(1024, 768), mouse = false },
 	{ name = "desktop 1280x720", vp = Vector2.new(1280, 720), mouse = true },
+	{ name = "desktop 1920x1080", vp = Vector2.new(1920, 1080), mouse = true },
 }
 
 local passed, failed = 0, 0
@@ -241,7 +246,7 @@ local ok, err = pcall(function()
 		check(s.view and s.view.goal.kind == "zone" and s.view.goal.zone == ZG.FIRST_GOAL_ZONE and s.view.goal.need == need2, tag .. ": Z2 first goal is zone 2 at its Common's Power (never zone 1)")
 		local want = ("ZONE 2 at %s"):format(Kit.commas(need2))
 		check(s.view and s.view.text == want, tag .. ": Z2 the chip reads '" .. want .. "'", s.view and s.view.text)
-		check(s.visible and s.text ~= nil and (s.text == want or s.text == W.nextShort:gsub("{n}", "2")), tag .. ": Z2 the chip is drawn", s.text)
+		check(s.visible and s.text ~= nil and (s.text == want or s.text == s.view.compact or s.text == s.view.short), tag .. ": Z2 the chip is drawn", s.text)
 		check(s.view and s.view.icon == "zone2", tag .. ": Z2 the zone's icon")
 		check(s.bar and math.abs(s.bar.value - 0) < 0.01, tag .. ": Z2 the bar is empty at 0 Power", s.bar and s.bar.value)
 		ZoneGoal._power = need2 / 2
@@ -278,7 +283,7 @@ local ok, err = pcall(function()
 		EventBanner.onAnnounce({ key = "giantHere" })
 		task.wait(0.25)
 		zt()
-		check(not zsnap().visible and not EventBanner.slotFree(), tag .. ": Z3 hidden while a banner holds the slot")
+		check(EventBanner.snapshot().stage ~= nil and zsnap().visible, tag .. ": Z3 a banner at the top does not hide the bottom-right chip")
 		local guard = 0
 		while (EventBanner.snapshot().stage or EventBanner.snapshot().queue > 0) and guard < 400 do
 			T += 0.25
@@ -287,19 +292,20 @@ local ok, err = pcall(function()
 			guard += 1
 		end
 		zt()
-		check(zsnap().visible, tag .. ": Z3 back after the banner")
+		check(zsnap().visible, tag .. ": Z3 still there after the banner")
 
 		-- Z5 display only -------------------------------------------------------------------------------------------------------------------
 		check(zsnap().root ~= nil and not hasButton(zsnap().root), tag .. ": Z5 the chip has no button (display only, not in the pad chain)")
 
-		-- overlap rows: with the event chip showing the longest text ------------------------------------------------------------------------------
-		evState({ giant = { hour = 4, endsAt = T + 492 }, titanHourNext = T + 8040 })
+		-- overlap rows: a live Titan's small banner is up (the top slot's only permanent thing) ---------------------------------------------------------
+		evState({ titan = { zone = 3, creatureId = "z3_t5", endsAt = T + 137 } })
 		ZoneGoal._power = need2 * 0.5
 		zt()
-		MeterBar._state = { Count = 120, Target = 300, RestUntil = 0, FilledAt = 0 }
+		MeterBar._state = { Count = 12200, Target = 17000, RestUntil = 0, FilledAt = 0 } -- METER-10X: 5-digit numbers (TARGET[8] = 17,000)
 		MeterBar.build({ manual = true })
 		mt()
 		local rootW, rootH = root.AbsoluteSize.X / Kit.scale(), root.AbsoluteSize.Y / Kit.scale()
+		local ko = Kit.keepOut(Vector2.new(rootW, rootH))
 		local hr = rect(root, Hud.huss.instance())
 		local hold = require(Ui.HussBar).parts()
 		local holdR = hold and rect(root, hold.root)
@@ -312,7 +318,11 @@ local ok, err = pcall(function()
 			clear("the Huss button", label, r, hr)
 			clear("the hold bar", label, r, holdR)
 			clear("the counters", label, r, ctrR)
-			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
+			if touch then
+				clear("the jump button's keep-out", label, r, ko.jump)
+				clear("the thumbstick zone", label, r, ko.thumb)
+			end
+			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS", "TilesC" }) do
 				local rc = root:FindFirstChild(nm)
 				if rc and rc.Visible then
 					for _, h in ipairs(rc:GetChildren()) do
@@ -324,30 +334,61 @@ local ok, err = pcall(function()
 			end
 			check(r.x0 >= 0 and r.x1 <= rootW and r.y0 >= 0 and r.y1 <= rootH, tag .. ": L " .. label .. " inside the screen", fmt(r))
 		end
-		local zs, es, ms = zsnap(), EventChip.snapshot(), msnap()
-		check(zs.visible and es.visible and ms.visible, tag .. ": L zone chip, event chip and meter bar all show together", tostring(zs.visible) .. tostring(es.visible) .. tostring(ms.visible))
-		local zr, er, mr = rect(root, zs.root), rect(root, es.root), rect(root, ms.root)
+		local zs, ms = zsnap(), msnap()
+		check(zs.visible and ms.visible, tag .. ": L zone chip and meter bar show together", tostring(zs.visible) .. tostring(ms.visible))
+		check(not EventChip.snapshot().visible and EventChip.snapshot().root == nil, tag .. ": L no event chip exists")
+		local zr, mr = rect(root, zs.root), rect(root, ms.root)
 		rowsAgainst("zone chip", zr)
-		rowsAgainst("event chip", er)
 		rowsAgainst("meter bar", mr)
-		clear("the event chip", "zone chip", zr, er)
 		clear("the zone chip", "meter bar", mr, zr)
-		clear("the event chip", "meter bar", mr, er)
+		local eb = EventBanner.snapshot().banner
+		if eb and eb.visible then
+			local br = rect(root, eb.root)
+			clear("the Titan's timer banner", "meter bar", mr, br)
+			clear("the Titan's timer banner", "zone chip", zr, br)
+		end
 		check(zr.y1 - zr.y0 <= 32.5 and mr.y1 - mr.y0 <= 24.5, tag .. ": L the chip is one row (32) and the bar 24 high", fmt(zr) .. " " .. fmt(mr))
-		print(("ScreensM7Goals: INFO %s scale %.3f zone %s mode %s stacked %s | event %s | meter %s mode %s | huss %s"):format(tag, Kit.scale(), fmt(zr), tostring(zs.mode), tostring(zs.root:GetAttribute("Stacked")), fmt(er), fmt(mr), tostring(ms.mode), fmt(hr)))
-		-- the longest goal text, the longest event text, then the zone card's strip
-		ZoneGoal._power = 0
-		ZoneGoal._rebirths = 0
-		for _, p in ipairs({ 0, needLast, needLast * 0 }) do
-			ZoneGoal._power = p
-			zt(); mt()
+		-- H the corners
+		check(zr.x1 > rootW * 0.5 and zr.y0 > rootH * 0.7, tag .. ": H the zone chip is in the bottom right", fmt(zr))
+		if touch then
+			check(zr.x1 <= ko.jump.x0 + 0.5, tag .. ": H touch: the zone chip is left of the jump button's keep-out", fmt(zr) .. " vs " .. fmt(ko.jump))
+			check(zr.x1 <= hr.x0 + 0.5, tag .. ": H touch: the zone chip sits just left of the Huss button's holder on the bottom row", fmt(zr) .. " vs " .. fmt(hr))
+			check(mr.x1 > rootW * 0.6 and mr.y0 < rootH * 0.3, tag .. ": H touch: the Huss Meter is in the top right", fmt(mr))
+		else
+			check(zr.x1 <= hr.x0 + 0.5 and zr.x1 > rootW * 0.5, tag .. ": H mouse: the zone chip is bottom right, left of the Huss button's holder", fmt(zr))
+			check(mr.x0 < rootW * 0.2 and mr.y1 > rootH * 0.9, tag .. ": H mouse: the Huss Meter is in the bottom left", fmt(mr))
+		end
+		check(math.abs((mr.x0 + mr.x1) / 2 - rootW / 2) > rootW * 0.15, tag .. ": H the Huss Meter is out of the middle of the screen", fmt(mr))
+		check(ms.root:GetAttribute("Corner") == (touch and "topRight" or "bottomLeft"), tag .. ": H the corner is named", tostring(ms.root:GetAttribute("Corner")))
+		print(("ScreensM7Goals: INFO %s scale %.3f root %.0fx%.0f zone %s mode %s | meter %s mode %s corner %s | huss %s | jump keep-out %s thumb %s"):format(tag, Kit.scale(), rootW, rootH, fmt(zr), tostring(zs.mode), fmt(mr), tostring(ms.mode), tostring(ms.root:GetAttribute("Corner")), fmt(hr), fmt(ko.jump), fmt(ko.thumb)))
+		-- the words are never cut: every goal text the chip can show, at every size
+		local function whole(label)
 			local z2 = zsnap()
-			if z2.visible then
+			if z2.visible and z2.label then
+				local lb = z2.label
+				check(not string.find(lb.Text, "...", 1, true) and not string.find(lb.Text, "\u{2026}", 1, true), tag .. ": H " .. label .. " no ellipsis in '" .. lb.Text .. "'")
+				check(lb.TextTruncate == Enum.TextTruncate.None, tag .. ": H " .. label .. " the label does not truncate")
+				check(lb.TextBounds.X <= lb.AbsoluteSize.X + 1, tag .. ": H " .. label .. " '" .. lb.Text .. "' fits its box (" .. lb.TextBounds.X .. " of " .. lb.AbsoluteSize.X .. ")")
 				local r2 = rect(root, z2.root)
-				rowsAgainst("zone chip (" .. tostring(z2.text) .. ")", r2)
-				clear("the event chip", "zone chip (" .. tostring(z2.text) .. ")", r2, rect(root, EventChip.snapshot().root))
+				rowsAgainst("zone chip (" .. lb.Text .. ")", r2)
 			end
 		end
+		local longest = nil
+		for _, p in ipairs({ 0, need2, need3, needLast, needLast * 100 }) do
+			ZoneGoal._power, ZoneGoal._rebirths = p, 0
+			zt(); mt()
+			whole("goal power " .. tostring(p))
+		end
+		ZoneGoal._power, ZoneGoal._rebirths = Config.Zones.POWER[Ids.creature(6, 1)] * 10, 0
+		zt()
+		whole("rebirth goal")
+		check(zsnap().visible and zsnap().label.Text ~= "", tag .. ": H the full text shows when it fits (" .. tostring(zsnap().label and zsnap().label.Text) .. ")")
+		-- wording chain: full -> compact -> short (the pure view; the chip picks by room)
+		ZoneGoal._power = 0
+		local vw = ZoneGoal.view()
+		check(vw.text == ("ZONE 2 at %s"):format(Kit.commas(need2)) and vw.compact == ("ZONE 2: %s"):format(ZoneGoal.compact(need2)) and vw.short == "ZONE 2", tag .. ": H the wording chain", vw.text .. " | " .. vw.compact .. " | " .. vw.short)
+		check(ZoneGoal.compact(2500) == "2.5K" and ZoneGoal.compact(1000000) == "1M" and ZoneGoal.compact(950) == "950" and ZoneGoal.compact(25000000) == "25M" and ZoneGoal.compact(1500000) == "1.5M", tag .. ": H compact numbers (2.5K, 1M, 950, 25M, 1.5M)")
+		ZoneGoal._rebirths = 0
 		ZoneGoal._power = need2 * 0.5
 		zt(); mt()
 		auditTree(tag .. " zone chip", zsnap().root, touch)
@@ -424,25 +465,35 @@ local ok, err = pcall(function()
 		mt()
 		-- M2 fill
 		ms = msnap()
-		check(ms.visible and ms.view.mode == "fill" and ms.view.text == "HUSS METER 120 / 300", tag .. ": M2 filling reads HUSS METER 120 / 300", ms.view and ms.view.text)
-		check(ms.bar and math.abs(ms.bar.value - 0.4) < 0.01 and ms.view.fill == C.plateBlue, tag .. ": M2 the bar is 0.4, plate blue", ms.bar and ms.bar.value)
+		check(ms.visible and ms.view.mode == "fill" and ms.view.text == "SERVER HUSS METER 12,200 / 17,000" and ms.view.short == "12,200 / 17,000", tag .. ": M2 filling reads SERVER HUSS METER 12,200 / 17,000 (short: the count)", ms.view and ms.view.text)
+		check(ms.bar and math.abs(ms.bar.value - 12200 / 17000) < 0.01 and ms.view.fill == C.plateBlue, tag .. ": M2 the bar is 0.72, plate blue", ms.bar and ms.bar.value)
+		do -- METER-10X / METER-NAME: the drawn words fit inside the bar at this size (the words, or the count alone), never cut
+			local lab = ms.bar and ms.bar.label
+			local drawn = lab and lab.Text or ""
+			check(lab ~= nil and (drawn == ms.view.text or drawn == ms.view.short) and lab.TextBounds.X <= lab.AbsoluteSize.X + 1 and lab.TextBounds.X <= ms.bar.frame.AbsoluteSize.X + 1 and not lab.TextScaled, tag .. ": M2 the drawn meter words fit the bar (" .. drawn .. ")", lab and ("%.0f > %.0f"):format(lab.TextBounds.X, lab.AbsoluteSize.X))
+			if Kit.isMouse() then
+				check(drawn == ms.view.text, tag .. ": M2 desktop shows the words SERVER HUSS METER with the 5-digit count", drawn)
+			end
+			local rr = rect(root, ms.root)
+			check(rr.x0 >= -0.5 and rr.x1 <= rootW + 0.5 and rr.y0 >= -0.5 and rr.y1 <= rootH + 0.5, tag .. ": M2 the bar is on screen (design px)", fmt(rr) .. (" in %.0f x %.0f"):format(rootW, rootH))
+		end
 		-- M4 at most once per PUBLISH_S: a change inside the window is held, then applied
-		MeterBar._state = { Count = 130, Target = 300, RestUntil = 0, FilledAt = 0 }
+		MeterBar._state = { Count = 12300, Target = 17000, RestUntil = 0, FilledAt = 0 }
 		mt()
-		check(msnap().shown.count == 120, tag .. ": M4 a change inside PUBLISH_S is held", msnap().shown.count)
+		check(msnap().shown.count == 12200, tag .. ": M4 a change inside PUBLISH_S is held", msnap().shown.count)
 		task.wait((MT.PUBLISH_S or 1) + 0.1)
 		mt()
-		check(msnap().shown.count == 130, tag .. ": M4 and applied after it", msnap().shown.count)
+		check(msnap().shown.count == 12300, tag .. ": M4 and applied after it", msnap().shown.count)
 		-- M3 near
-		MeterBar._state = { Count = 280, Target = 300, RestUntil = 0, FilledAt = 0 }
+		MeterBar._state = { Count = 15600, Target = 17000, RestUntil = 0, FilledAt = 0 }
 		task.wait((MT.PUBLISH_S or 1) + 0.1)
 		mt()
 		ms = msnap()
-		check(ms.view.mode == "near" and ms.view.fill == C.alarmOrange and ms.view.text == "ALMOST! 280 / 300", tag .. ": M3 near: orange, ALMOST! 280 / 300", ms.view.text)
+		check(ms.view.mode == "near" and ms.view.fill == C.alarmOrange and ms.view.text == "ALMOST! 15,600 / 17,000", tag .. ": M3 near: orange, ALMOST! 15,600 / 17,000", ms.view.text)
 		check((sounds.meterNear or 0) >= 1, tag .. ": M3 the sound moment meterNear", sounds.meterNear)
 		-- M6 full: a new FilledAt (the first read at join is not a callout)
 		sounds = {}
-		MeterBar._state = { Count = 0, Target = 300, RestUntil = T + MT.REST_S, FilledAt = T - 1 }
+		MeterBar._state = { Count = 0, Target = 17000, RestUntil = T + MT.REST_S, FilledAt = T - 1 }
 		task.wait((MT.PUBLISH_S or 1) + 0.1)
 		mt()
 		ms = msnap()
@@ -467,18 +518,34 @@ local ok, err = pcall(function()
 		check(not msnap().visible, tag .. ": M7 hidden in the tutorial")
 		MeterBar._tutorial = false; MeterBar._bag = false; mt()
 		check(not msnap().visible, tag .. ": M7 hidden away from the bag and the plot")
-		MeterBar._bag = true; MeterBar._toast = true; mt()
-		check(not msnap().visible, tag .. ": M7 hidden while a toast is up")
-		MeterBar._toast = false; mt()
+		MeterBar._bag = true; mt()
 		check(msnap().visible, tag .. ": M7 back when clear")
 		rowsAgainst("meter bar (resting)", rect(root, msnap().root))
-		-- the real toast in the real row: the bar yields
+		-- M7 HUD: a toast or a notice at the top no longer hides the bar (it is in a corner)
 		MeterBar._toast = nil
 		Toasts.show("Test line", nil, 2)
 		task.wait(0.3)
 		mt()
-		check(not msnap().visible, tag .. ": M7 a real toast hides the bar (they share the row)")
+		check(msnap().visible, tag .. ": M7 a toast does not hide the bar (it is in a corner)")
+		EventBanner.onAnnounce({ key = "titanHourStart" })
+		task.wait(0.3)
+		mt()
+		check(msnap().visible, tag .. ": M7 a notice does not hide the bar")
+		local mr2 = rect(root, msnap().root)
+		local stg = EventBanner.snapshot().stage
+		if stg and stg.plate then
+			clear("the notice plate", "meter bar", mr2, rect(root, stg.plate))
+		end
 		task.wait(2.5)
+		do
+			local guard2 = 0
+			while (EventBanner.snapshot().stage or EventBanner.snapshot().queue > 0) and guard2 < 400 do
+				T += 0.25
+				EventBanner.tick(0.25)
+				task.wait()
+				guard2 += 1
+			end
+		end
 
 		-- R the NEXT WEEK card ------------------------------------------------------------------------------------------------------------------
 		Rewards.reset()

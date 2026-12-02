@@ -498,7 +498,7 @@ local function card(parent: Instance, petId: string, x: number, y: number, w: nu
 	return f, first
 end
 
-local function layout(scroll: ScrollingFrame, W: number)
+local function layout(scroll: ScrollingFrame, W: number, yTop: number)
 	local gap = 8
 	local cols = 2
 	local cw = math.floor((W - gap * (cols - 1)) / cols)
@@ -511,26 +511,39 @@ local function layout(scroll: ScrollingFrame, W: number)
 		local col = (i - 1) % cols
 		local row = (i - 1) // cols
 		rows = math.max(rows, row + 1)
-		local cardF, face = card(scroll, petId, x0() + col * (cw + gap), Kit.edgePad() + SC.PIC_OVER + row * (ch + gap), -- REL-UI-3: the hanging portrait's outline stays inside the canvas top
+		local cardF, face = card(scroll, petId, x0() + col * (cw + gap), yTop + SC.PIC_OVER + row * (ch + gap), -- REL-UI-3: the hanging portrait's outline stays inside the canvas top
 			 cw, ch, wellH, i + row)
 		table.insert(cards, cardF)
 		first = first or face
 	end
-	return Kit.edgePad() + SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad()), first, cards -- REL-UI-6: the last row's outline stays inside the canvas (REL-PT-5: the button's lip is inside the card now, so no extra gap: on a 640 x 300 phone the last card must fit the short window whole)
+	return yTop + SC.PIC_OVER + rows * (ch + gap) - gap + math.max(6, Kit.edgePad()), first, cards -- REL-UI-6: the last row's outline stays inside the canvas (REL-PT-5: the button's lip is inside the card now, so no extra gap: on a 640 x 300 phone the last card must fit the short window whole)
 end
 
 local function build(body: Frame, m)
 	local S = SECTION()
 	local w = m.params.width
 	local inner = w - 2 * U.panelPad
+	-- 2026-12-02 (the manager, on a phone: "its header should be same height as upgrades and shop UI. it's a little hard to scroll"): the follow
+	-- strip used to sit ABOVE the list and take its height (and more when the hint wrapped), so the list was shorter than Upgrades' and
+	-- Shop's. The strip is now the first thing INSIDE the list's canvas: the list fills the modal's whole room (Hud.modalRoom, like them)
+	-- and the strip scrolls away with the cards.
+	local listW = inner - 12 - 2 * x0() -- the strip's and the cards' width inside the canvas
 	-- M5 G2: with UNFOLLOW ALL beside it the hint wraps; the strip is as tall as the wrapped hint at the text floor
 	local bwAll = if #shown > 0 and S.unfollowAll then math.ceil(Kit.measure(S.unfollowAll, TY.small, 300).X) + 28 + 22 else 0
 	local countW0 = math.ceil(Kit.measure(Hud.fill(S.following, { n = #shown, max = maxFollow() }), TY.name, 400).X) + 8
-	local hintW = inner - (8 + countW0 + 4 + (maxFollow() * 15 - 3) + 12) - 8 - (if bwAll > 0 then bwAll + 4 else 0)
+	local hintW = listW - (8 + countW0 + 4 + (maxFollow() * 15 - 3) + 12) - 8 - (if bwAll > 0 then bwAll + 4 else 0)
 	local hintH = math.ceil(Kit.measure(Hud.fill(S.hint, { max = maxFollow() }), TY.small, hintW, true).Y) + 4
 	local stripH = math.max(STRIP_H, thH(), hintH)
 	-- the strip: how many follow (a pip for each, then the sentence), and the one rule
-	local strip = Kit.Bare(body, { name = "Strip", fill = C.white, size = UDim2.fromOffset(inner, stripH), quiet = true, outline = U.wellOutlinePx })
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Scroll"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.ZIndex = 3
+	scroll.Parent = body
+	local strip = Kit.Bare(scroll, { name = "Strip", fill = C.white, position = UDim2.fromOffset(x0(), Kit.edgePad()), size = UDim2.fromOffset(listW, stripH), quiet = true, outline = U.wellOutlinePx })
 	strip.ZIndex = 3
 	local countText = Hud.fill(S.following, { n = #shown, max = maxFollow() })
 	local countW = math.ceil(Kit.measure(countText, TY.name, 400).X) + 8
@@ -562,22 +575,10 @@ local function build(body: Frame, m)
 		end)
 	end
 
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "Scroll"
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.Position = UDim2.fromOffset(0, stripH + 6)
-	scroll.ZIndex = 3
-	scroll.Parent = body
-	local total, first, cards = layout(scroll, inner - 12 - 2 * x0())
-	local _, dh = designSize()
-	local ins = Kit.safeInsets()
-	local avail = dh - 2 * math.max(ins.top, ins.bottom) - headerH() - 2 * U.panelPad - stripH - 6 - 12
-	avail = math.min(avail, Hud.modalRoom() - stripH - 6) -- REL-UI-6: never taller than the modal's own room (a taller list nests in the modal's scroll and the drag cannot reach its end)
+	local total, first, cards = layout(scroll, listW, Kit.edgePad() + stripH + 6)
+	local avail = Hud.modalRoom() -- the same room Upgrades and Shop give their list: the strip is inside it now
 	local viewH = math.max(math.min(total, avail), 120)
-	scroll.Size = UDim2.fromOffset(inner, viewH)
+	scroll.Size = UDim2.new(1, 0, 0, viewH)
 	scroll.CanvasSize = UDim2.fromOffset(0, total)
 	if focusPet then
 		local at = table.find(Config.Pets.ORDER, focusPet)
@@ -595,7 +596,7 @@ local function build(body: Frame, m)
 		Pets._fresh = false
 		Kit.stagger(cards, SC.STAGGER or 0.04, nil, 0.1) -- the cards arrive one after another once per open
 	end
-	return stripH + 6 + viewH, first
+	return viewH, first
 end
 
 function Pets.build()
@@ -627,8 +628,7 @@ function Pets.open(opts)
 		return
 	end
 	local dw = designSize()
-	local ins = Kit.safeInsets()
-	modal.params.width = math.min(780, dw - 24 - ins.left - ins.right)
+	modal.params.width = math.min(780, dw - 24) -- as Shop and Upgrades
 	scrollY = 0
 	modal.params.stack = if opts and opts.stack == true then true else nil
 	Pets._fresh = not modal.isOpen()

@@ -399,7 +399,7 @@ local function buyFx(r)
 end
 
 -- REL-HUD-3 (the manager: players "aren't finding the walk speed upgrade"; then "make it say 'carry speed' when the person is carrying"):
--- the speed chip on the HUD (Hud slot "speed", beside UPGRADES). Not carrying it is the Run Speed button (SPEED, the shoe, opens the screen at
+-- the speed chip on the HUD (Hud slot "speed", beside SHOP since SPEED-ROW 2026-12-02). Not carrying it is the Run Speed button (SPEED, the shoe, opens the screen at
 -- the Run Speed row). While a boss is carried (Controllers/Carry.state() == "carrying", the state Base's Sell/DROP row reads) it is CARRY SPEED
 -- (the fast-carry icon, the Carry Speed row). If the track it would point at has nothing to buy (maxed, or hidden by the server: the Fast
 -- Carry pass owner's Carry Speed) it points at the other one; it hides only when neither has anything left, and while the tutorial holds the

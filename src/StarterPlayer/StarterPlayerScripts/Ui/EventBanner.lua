@@ -163,7 +163,7 @@ local function activeKinds()
 	local out = {}
 	for _, k in ipairs(ORDER) do
 		local s = state[k]
-		if s then
+		if s and k ~= "giant" then -- M7 HUD: the Boss Hour has its start callout and no timer chip
 			local r = remaining(k)
 			if r == nil or r > -OVERDUE_S then
 				table.insert(out, k)
@@ -268,6 +268,51 @@ local function yOffset(): number
 		return math.max(0, math.ceil(plateBottom + 6 - slotTop))
 	end
 	return 90
+end
+
+
+-- Rush chip fix (gui-rushchip, 2026-12-02): in a fight the chip used to sit under the fight plate (plateBottom + 6) but the fight CLOCK plate hangs
+-- there (plateBottom + 4, 32 px) and the chip covered its number. Now it sits on the clock's row, to the right of the clock (and of the TIME! stamp
+-- while it shows), 8 px clear. No room to the right (the Huss button / hold bar, a narrow phone): it drops to the row under the clock, still
+-- clear of both. Returns width, dx (from the slot's centre), y (design px), room. Out of a fight: unchanged (yOffset, fit).
+local function fightSpot(w: number, h: number, bias: number?): (number, number, number, number?)
+	local y = yOffset()
+	local hroot = Hud.root()
+	local slotTop = hroot and slot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
+	local root, s = rootInfo()
+	local parts = Hud.fightShowing() and Hud.fight.parts() or nil
+	local clock = parts and parts.clock and parts.clock.plate
+	if not (root and parts and clock and clock.Visible and clock.AbsoluteSize.X > 0) then
+		local lim = rightLimit(slotTop + y, slotTop + y + h + 10)
+		local cw, dx, room = fit(w, true, lim and (lim - 11) or nil, bias)
+		return cw, dx, y, room
+	end
+	local function rel(inst: GuiObject): (number, number, number)
+		return (inst.AbsolutePosition.X - root.AbsolutePosition.X) / s, (inst.AbsolutePosition.X + inst.AbsoluteSize.X - root.AbsolutePosition.X) / s, (inst.AbsolutePosition.Y - root.AbsolutePosition.Y) / s
+	end
+	local _, cRight, cTop = rel(clock)
+	local cBottom = cTop + clock.AbsoluteSize.Y / s
+	local stamp = parts.timeUp and parts.timeUp.plate
+	if stamp and stamp.Visible and stamp.AbsoluteSize.X > 0 then
+		local _, sRight, _ = rel(stamp)
+		cRight = math.max(cRight, sRight)
+		cBottom = math.max(cBottom, (stamp.AbsolutePosition.Y + stamp.AbsoluteSize.Y - root.AbsolutePosition.Y) / s)
+	end
+	local rootW = root.AbsoluteSize.X / s
+	local mid = rootW / 2
+	local rowY = cTop - slotTop
+	local lim = rightLimit(cTop, cTop + h + 10)
+	local hi = math.min(rootW - 8, lim and (lim - 11) or math.huge)
+	local lo = cRight + 8
+	if hi - lo >= w then
+		local cw = math.min(w, hi - lo)
+		return cw, lo + cw / 2 - mid, rowY, hi - lo
+	end
+	-- no room beside the clock: the row under it
+	local y2 = cBottom + 4 - slotTop
+	local lim2 = rightLimit(cBottom + 4, cBottom + 4 + h + 10)
+	local cw, dx, room = fit(w, true, lim2 and (lim2 - 11) or nil, bias)
+	return cw, dx, y2, room
 end
 
 -- ---------------------------------------------------------------- text
@@ -569,12 +614,11 @@ local function styleBanner(kind: string)
 	b.timer.Size = UDim2.fromOffset(CHIP_W - left - 6, CHIP_H)
 end
 
--- M7 W1: with CALENDAR on, Ui/EventChip draws the one chip (the Titan / Rush timers too) in this slot; the small banner stays out of its way
+-- M7 HUD (the manager, 2026-12-02: "get rid of the permanent titan hour event chip"): there is no permanent calendar chip any more, so nothing
+-- takes the small timer banner's place. A live Titan / Rare Rush shows it exactly as in the released M6 game (W1's CALENDAR suppression is gone).
+-- A Boss Hour, a Titan Hour and the Rush Weekend show only their start notification (below), never a timer chip.
 local function chipOwns(): boolean
-	local ok, EC = pcall(function()
-		return require(script.Parent.EventChip)
-	end)
-	return ok and EC.owns() == true
+	return false
 end
 
 refreshBanner = function()
@@ -620,12 +664,8 @@ refreshBanner = function()
 			Kit.popScale(banner.root, 1.12, 0.06, 0.1) -- a pop each second (Kit.popScale is a no-op under reduced motion)
 		end
 	end
-	local y = yOffset()
-	local hroot = Hud.root()
-	local slotTop = hroot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
 	-- the arrival pop scales the chip to 1.06 about its centre: keep half of that growth clear of the Huss button too (M5 G0)
-	local lim = rightLimit(slotTop + y, slotTop + y + CHIP_H + 10)
-	local w, dx = fit(CHIP_W, true, lim and (lim - 11) or nil, CHIP_BIAS)
+	local w, dx, y = fightSpot(CHIP_W, CHIP_H, CHIP_BIAS)
 	banner.root.Size = UDim2.fromOffset(w, CHIP_H)
 	banner.root.Position = UDim2.new(0.5, dx, 0, y)
 	banner.dx, banner.y = dx, y
@@ -872,12 +912,7 @@ end
 -- M7 W1 (Ui/EventChip): where a chip of up to w x h design px goes in the slot, the way the timer chip is placed: right of centre, clear of the counters,
 -- the slot stacks, the right column and the Huss button, under the fight plate in a fight. Returns width, dx (from the slot's centre), y (design px), room (design px free between the keep-outs).
 function EventBanner.chipSpot(w: number, h: number, bias: number): (number, number, number)
-	local y = yOffset()
-	local hroot = Hud.root()
-	local slotTop = hroot and slot and (slot.AbsolutePosition.Y - hroot.AbsolutePosition.Y) / Kit.scale() or 0
-	local lim = rightLimit(slotTop + y, slotTop + y + h + 10)
-	local cw, dx, room = fit(w, true, lim and (lim - 11) or nil, bias)
-	return cw, dx, y, room
+	return fightSpot(w, h, bias)
 end
 
 function EventBanner.snapshot()

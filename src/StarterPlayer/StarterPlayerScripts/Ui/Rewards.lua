@@ -14,6 +14,10 @@
 -- SocialService:CanSendGameInviteAsync / PromptGameInvite, each in a pcall. The group claim after a Joined result is the player's, the
 -- server asks IsInGroupAsync only then.
 --   Rewards.start(ctx)  Rewards.open()  Rewards.close()  Rewards.isOpen()
+-- M7 HUD (the manager, 2026-12-02: "Put it in Rewards"; TEAM CALL M7-HUD-5): with the CALENDAR flag on, a third tab, EVENTS, holds the hours list
+-- (Ui/EventChip.buildRows: Boss Hours with Wins n / 5, Titan Hours today and tomorrow, the Rush Weekend, in the player's local time). It sits in the
+-- tab bar, so the D-pad / stick reaches it with the other tabs and B closes the screen. A red "!" sits on the tab until it was opened once (EventChip.unseen).
+-- With PLAYTIME off and CALENDAR on the bar is DAILY | EVENTS; with both off the screen is the daily screen exactly as before.
 -- PTR-3 (requirements/playtime-rewards.md section 6): when the server's PlaytimeRewards.State says the feature is on, a tab bar (DAILY | PLAYTIME)
 -- tops the screen and the PLAYTIME tab shows the 8 gift tiles (locked with a live countdown, ready, claimed); the claim moment is the daily's
 -- (claimMoment, below). With the feature off, or no State, the screen is exactly the daily screen (no tab bar). What it knows of the gifts
@@ -1280,6 +1284,18 @@ local function dailyHasClaim(): boolean
 	return d.claimable or (st.group ~= nil and st.group.claimable == true) or (st.invite ~= nil and st.invite.claimable == true)
 end
 
+-- M7 HUD: the hours list's module (lazy: a missing module or the flag off is no tab)
+local function eventChip()
+	local ok, EC = pcall(function()
+		return require(script.Parent.EventChip)
+	end)
+	return if ok and type(EC) == "table" and type(EC.buildRows) == "function" then EC else nil
+end
+
+local function eventsOn(): boolean
+	return Config.Features.client("CALENDAR") and eventChip() ~= nil
+end
+
 -- the screen: with the feature off (or no State) exactly the daily screen; on, a tab bar over the daily or the playtime content
 local function build(body, m)
 	S.clock += 1
@@ -1291,15 +1307,33 @@ local function build(body, m)
 		m.title.Position = UDim2.fromOffset(58, 0)
 	end
 	refs.cornerIcon = ci
-	if not Playtime.enabled() then
+	local ptOn = Playtime.enabled()
+	local evOn = eventsOn()
+	if not ptOn and not evOn then
 		return buildDaily(body, m, W)
 	end
-	local v = Playtime.view()
+	if S.tab == "playtime" and not ptOn then
+		S.tab = "daily"
+	elseif S.tab == "events" and not evOn then
+		S.tab = "daily"
+	end
+	local v = if ptOn then Playtime.view() else nil
 	local t = PTT()
-	local tabs = Kit.TabBar(body, { name = "Tabs", tabs = { { key = "daily", text = t.tabDaily }, { key = "playtime", text = t.tabPlaytime } }, selected = S.tab })
+	local tabList = { { key = "daily", text = t.tabDaily } }
+	if ptOn then
+		table.insert(tabList, { key = "playtime", text = t.tabPlaytime })
+	end
+	if evOn then
+		table.insert(tabList, { key = "events", text = N.ui.calendar.tabEvents })
+	end
+	local tabs = Kit.TabBar(body, { name = "Tabs", tabs = tabList, selected = S.tab })
 	refs.tabs = tabs
-	tabs.buttons.daily.face.NextSelectionRight = tabs.buttons.playtime.face -- the gamepad: D-pad left / right between the tabs
-	tabs.buttons.playtime.face.NextSelectionLeft = tabs.buttons.daily.face
+	-- the gamepad: D-pad left / right walks the tabs in order
+	for i, tb in ipairs(tabList) do
+		local face = tabs.buttons[tb.key].face
+		face.NextSelectionLeft = if tabList[i - 1] then tabs.buttons[tabList[i - 1].key].face else nil
+		face.NextSelectionRight = if tabList[i + 1] then tabs.buttons[tabList[i + 1].key].face else nil
+	end
 	tabs.onSelect(function(k: string)
 		if k ~= S.tab then
 			S.tab = k
@@ -1310,22 +1344,28 @@ local function build(body, m)
 		end
 	end)
 	-- the stopwatch on the PLAYTIME tab, beside its word
-	local pb = tabs.buttons.playtime
-	local tabW = (W - U.gap) / 2
-	local textW = Kit.measure(t.tabPlaytime, TY.name, 400).X
-	pb.label.Position = UDim2.fromOffset(PT.TAB_ICON / 2 + 2, 0)
-	local tix = math.max(6, tabW / 2 + PT.TAB_ICON / 2 + 2 - textW / 2 - PT.TAB_ICON - 4)
-	local ticon = Kit.Icon(pb.face, "timer", { name = "TabIcon", size = PT.TAB_ICON, position = UDim2.fromOffset(tix, (U.tabH - PT.TAB_ICON) / 2) })
-	ticon.ZIndex = 6
+	if ptOn then
+		local pb = tabs.buttons.playtime
+		local tabW = (W - U.gap * (#tabList - 1)) / #tabList
+		local textW = Kit.measure(t.tabPlaytime, TY.name, 400).X
+		pb.label.Position = UDim2.fromOffset(PT.TAB_ICON / 2 + 2, 0)
+		local tix = math.max(6, tabW / 2 + PT.TAB_ICON / 2 + 2 - textW / 2 - PT.TAB_ICON - 4)
+		local ticon = Kit.Icon(pb.face, "timer", { name = "TabIcon", size = PT.TAB_ICON, position = UDim2.fromOffset(tix, (U.tabH - PT.TAB_ICON) / 2) })
+		ticon.ZIndex = 6
+	end
 	if dailyHasClaim() then
 		tabBadge(tabs.buttons.daily)
 	end
-	if v.claimable > 0 then
-		tabBadge(pb)
+	if ptOn and v.claimable > 0 then
+		tabBadge(tabs.buttons.playtime)
+	end
+	local EC = eventChip()
+	if evOn and S.tab ~= "events" and EC and EC.unseen() then
+		tabBadge(tabs.buttons.events)
 	end
 	local top = U.tabH + U.lipPx + U.gap
 	local content = Instance.new("Frame")
-	content.Name = if S.tab == "playtime" then "PlaytimeContent" else "DailyContent"
+	content.Name = if S.tab == "playtime" then "PlaytimeContent" elseif S.tab == "events" then "EventsContent" else "DailyContent"
 	content.BackgroundTransparency = 1
 	content.Position = UDim2.fromOffset(0, top)
 	content.Size = UDim2.new(1, 0, 0, 10)
@@ -1333,12 +1373,32 @@ local function build(body, m)
 	local h, focus
 	if S.tab == "playtime" then
 		h, focus = buildPlaytime(content, W, v, tabs)
+	elseif S.tab == "events" then
+		h = EC.buildRows(content, m) -- the hours list (Ui/EventChip), in the player's local time
+		EC.markSeen()
+		local mine = S.clock
+		local sig = EC.rowsSignature(EC.rows())
+		task.spawn(function() -- a row goes NOW / drops out as the clock moves: rebuild only when the words change
+			while S.clock == mine and content.Parent do
+				task.wait(1)
+				if S.clock ~= mine or not content.Parent then
+					break
+				end
+				local now = EC.rowsSignature(EC.rows())
+				if now ~= sig then
+					sig = now
+					Rewards.refresh()
+					break
+				end
+			end
+		end)
 	else
 		h = buildDaily(content, m, W)
 		local cb = refs.claim
 		if cb then
-			tabs.buttons.daily.face.NextSelectionDown = cb.face
-			tabs.buttons.playtime.face.NextSelectionDown = cb.face
+			for _, tb in ipairs(tabList) do
+				tabs.buttons[tb.key].face.NextSelectionDown = cb.face
+			end
 		end
 	end
 	content.Size = UDim2.new(1, 0, 0, h)
@@ -1385,6 +1445,9 @@ function Rewards.open()
 		Playtime.request() -- a fresh State (rate 2 a second on the server)
 	else
 		S.tab = "daily"
+	end
+	if S.tab == "events" then
+		S.tab = "daily" -- the list is entered by a tap, never reopened by itself
 	end
 	Playtime.wantTab = nil
 	modal.open(build)

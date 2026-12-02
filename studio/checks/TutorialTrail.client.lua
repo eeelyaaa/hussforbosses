@@ -112,6 +112,13 @@ if dest then
 	cam.CFrame = CFrame.lookAt(eye, eye + (away.Magnitude > 1 and away.Unit or Vector3.new(0, 0, -1)))
 	task.wait(0.6)
 	local u = TutUi.snapshot()
+	do -- PRESAVE (2026-12-02): what the overlay sees when the pointer is missing (a screen up hides it, REL-PT-1)
+		local okH, HudM = pcall(require, PS.Ui.Hud)
+		local top = okH and HudM.topModal and HudM.topModal()
+		local names = {}
+		if okH and HudM.openPanels then for _, r in ipairs(HudM.openPanels()) do table.insert(names, tostring(r.name)) end end
+		info(("T5 overlay: dimHidden=%s modalShowing=%s top=%s rects=%s step=%s"):format(tostring(TutUi.dimHidden()), tostring(okH and HudM.modalShowing()), tostring(top and (top.name or top.frame and top.frame.Name)), table.concat(names, ","), tostring((TutC.state() or {}).step)))
+	end
 	check("T5 looking away: the edge pointer shows", u.pointer ~= nil, tostring(u.pointer))
 	check("T5 looking away: the distance in studs shows beside it", u.dist ~= nil and string.find(u.dist, "STUDS") ~= nil, tostring(u.dist))
 	check("T5 looking away: no screen arrow", not u.arrowShown)

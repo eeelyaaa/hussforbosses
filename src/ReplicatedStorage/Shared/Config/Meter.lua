@@ -10,7 +10,9 @@ local Meter = {}
 -- It may go DOWN mid-fill when players leave, never up (a join never empties the bar).
 -- W1 (scripter B, 2026-12-02): requirements/m7-numbers.md 1.4, TEAM CALL M7-GD-2 (the spec's row doubled; Q-M7-GD-2 offers the way back:
 -- the spec's row was { 150, 280, 400, 510, 610, 700, 780, 850 }).
-Meter.TARGET = { 300, 560, 800, 1020, 1220, 1400, 1560, 1700 }
+-- METER-10X (the manager, 2026-12-02: "I think it should be a lot more than 300. it should be a hard number to hit."): 10x the doubled row
+-- (TEAM CALL on the exact 10x; change later = this one row). Was { 300, 560, 800, 1020, 1220, 1400, 1560, 1700 }.
+Meter.TARGET = { 3000, 5600, 8000, 10200, 12200, 14000, 15600, 17000 }
 
 -- What one paid bag release adds (Ids.RELEASE_GRADES: 'three' = PERFECT). Auto Punch and Perfect Auto Punch count AUTO each.
 -- Fight punches never count.

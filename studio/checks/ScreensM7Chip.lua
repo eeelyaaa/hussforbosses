@@ -1,19 +1,21 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M7 W1 (gui-designer): the HUD event chip and the hours list (Ui/EventChip; spec m7-spec.md 4.2, 4.3; contract sections 1, 4, 7).
+-- M7 W1 + M7 HUD (gui-designer): the calendar's model, the start notifications and the hours list (Ui/EventChip, Ui/EventBanner).
+--   M7 HUD (the manager, 2026-12-02): there is NO permanent event chip in any state; a Titan Hour / Rush Weekend / Boss Hour START is a brief
+--   notification; a live Titan / Rare Rush shows the small M6 timer banner as in the released game; the hours list is the Rewards screen's EVENTS tab.
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ScreensM7Chip.lua")     (edit mode, studio lock held, after a sync)
 -- Driven with a fake server clock and tick(dt); the flags through EventChip._calendarOn / _bossHoursOn and the published FeatureFlags copy.
 -- At 874x402, 640x300, tablet 1024x768 and desktop 1280x720 (mouse) it builds the HUD with every slot stand-in and checks:
---   M1 flag CALENDAR off: no chip; EventBanner's own timer chip is back exactly as in M6
---   M2 nothing to show: no chip. Giant next: "GIANT in 23:00", still; giant running: "GIANT HERE 8:12", red, pulses every PULSE_EVERY_S
---   M3 priority: giant over Titan Hour over Rush Weekend; the soonest next wins, a tie goes to the giant; the live Titan keeps its timer
---   M4 formats: under an hour M:SS, from an hour "Xh Ym"; Rush Weekend running reads "RUSH WEEKEND"; the won tick; BOSS_HOURS off drops the giant
---   M5 the "!" until the list is opened once, quiet while the tutorial holds the slot; the list opens, closes (modal close = gamepad B)
+--   M1 no chip at any state (giant next / running, Titan Hour next / running, Rush Weekend, live Titan, live Rare Rush, idle), flag CALENDAR on and off:
+--      nothing named CalendarChip anywhere in the HUD; the top slot holds no calendar object; EventChip.owns() and padFace() are false / nil
+--   M1b the live Titan and Rare Rush keep the M6 small timer banner (CALENDAR on too); a Boss Hour / Titan Hour / Rush Weekend state draws no timer chip
+--   M1c the start notifications: titanHourStart, rushWeekendStart (notices) and giantHere (the brief plate) appear with their words and are GONE
+--      again within a few seconds (4 s notice, NOTIFY_S plate)
+--   M2-M4 the model: priority, formats (M:SS, Xh Ym, Xd Yh), the won mark, BOSS_HOURS off drops the giant (EventChip.view)
+--   M5 the "!" (EventChip.unseen) until the list is opened once; the modal list opens and closes
 --   M6 the list: at most 7 rows in the player's local time (UTC-8 and UTC+0 cases worked out by hand), Wins n / 5, "Boss Hours end Sun 13 Dec",
---      after the event the giant's rows drop out, nothing raises on garbage
---   M7 overlap rows (design px): the chip against the Huss button, the hold bar, the counters, the left stack, the right and Sell columns, the fight
---      plate (in a fight it is icon-only under it) and the screen edge; the chip, a banner plate and a notice never share the slot
---   M8 look: stud audit of the slot (strict), no text under 14 px, touch target 44 px on touch
--- Leaves nothing behind (HUD destroyed, hooks restored). Prints INFO lines with the measured rectangles.
+--      after the event the giant's rows drop out, nothing raises on garbage; every row drawn, inside the screen, studs and text floors
+--   M7 the Rewards EVENTS tab is covered in ScreensRewards.
+-- Leaves nothing behind (HUD destroyed, hooks restored).
 local StarterGui = game:GetService("StarterGui")
 local StarterPlayer = game:GetService("StarterPlayer")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -118,37 +120,91 @@ local ok, err = pcall(function()
 		local slot = Hud.eventSlot()
 		check(slot ~= nil, tag .. ": the event slot exists")
 
-		-- M1 flag off: nothing of the chip, the old timer chip is back ------------------------------------------------------------------
-		EventChip._calendarOn = false
-		state({ titan = { zone = 3, creatureId = "z3_t5", endsAt = T + 137 }, giantNext = T + 1380 })
-		check(not snap().visible and (snap().root == nil or not snap().root.Visible), tag .. ": M1 CALENDAR off: the chip is not visible")
-		check(not EventChip.owns(), tag .. ": M1 CALENDAR off: EventChip does not own the slot")
-		local eb = EventBanner.snapshot()
-		check(eb.banner ~= nil and eb.banner.visible and eb.banner.timer == "2:17", tag .. ": M1 CALENDAR off: EventBanner's timer chip shows as in M6", eb.banner and eb.banner.timer)
+		-- M1 no chip, any state, flag on and off ----------------------------------------------------------------------------------------------
+		local function noChip(why)
+			local found = nil
+			for _, d in ipairs(root:GetDescendants()) do
+				if d.Name == "CalendarChip" then found = d break end
+			end
+			check(found == nil, tag .. ": M1 no CalendarChip anywhere in the HUD (" .. why .. ")")
+			check(not snap().visible and snap().root == nil, tag .. ": M1 EventChip draws nothing (" .. why .. ")")
+			check(EventChip.padFace() == nil, tag .. ": M1 no calendar face in the gamepad chain (" .. why .. ")")
+		end
+		local STATES = {
+			{ "idle", {} },
+			{ "giant next", { giantNext = T + 1380 } },
+			{ "giant running", { giant = { hour = 4, endsAt = T + 492, roamerId = "z1_giant" }, giantNext = T + 3492 } },
+			{ "titan hour next", { titanHourNext = T + 8040 } },
+			{ "titan hour running", { titanHour = { endsAt = T + 2463 } } },
+			{ "rush weekend running", { rushWeekend = { endsAt = T + 90000 } } },
+			{ "rush weekend next", { rushWeekendNext = T + 86400 } },
+			{ "all windows", { giant = { hour = 4, endsAt = T + 300 }, titanHour = { endsAt = T + 2463 }, rushWeekend = { endsAt = T + 90000 } } },
+		}
+		for _, calOn in ipairs({ true, false }) do
+			EventChip._calendarOn = calOn
+			for _, st in ipairs(STATES) do
+				state(st[2])
+				noChip(st[1] .. (calOn and ", CALENDAR on" or ", CALENDAR off"))
+				check(EventBanner.snapshot().banner == nil, tag .. ": M1b " .. st[1] .. " draws no timer chip", EventBanner.snapshot().banner and EventBanner.snapshot().banner.timer)
+			end
+			-- the live Titan and Rare Rush: the M6 small banner, exactly as in the released game
+			state({ titan = { zone = 3, creatureId = "z3_t5", endsAt = T + 137 } })
+			local eb = EventBanner.snapshot()
+			check(eb.banner ~= nil and eb.banner.visible and eb.banner.timer == "2:17", tag .. ": M1b a live Titan keeps the M6 timer banner (CALENDAR " .. tostring(calOn) .. ")", eb.banner and eb.banner.timer)
+			noChip("live Titan")
+			state({ rush = { endsAt = T + 95 } })
+			eb = EventBanner.snapshot()
+			check(eb.banner ~= nil and eb.banner.visible and eb.banner.timer == "1:35", tag .. ": M1b a live Rare Rush keeps the M6 timer banner (CALENDAR " .. tostring(calOn) .. ")", eb.banner and eb.banner.timer)
+			state({ titan = { zone = 3, endsAt = T + 137 }, giant = { hour = 4, endsAt = T + 300 } })
+			eb = EventBanner.snapshot()
+			check(eb.banner ~= nil and eb.banner.timer == "2:17", tag .. ": M1b Titan + Boss Hour: only the Titan's timer shows", eb.banner and eb.banner.timer)
+			state({})
+		end
 		EventChip._calendarOn = true
-		state({})
-		check(EventBanner.snapshot().banner == nil, tag .. ": M1 CALENDAR on: EventBanner's own chip stays out of the slot")
+		check(not EventChip.owns(), tag .. ": M1 EventChip owns nothing")
 
-		-- M2 hidden, giant next, giant running -------------------------------------------------------------------------------------------
-		check(not snap().visible, tag .. ": M2 nothing to show: no chip")
+		-- M1c the start notifications come and go ------------------------------------------------------------------------------------------------
+		local function drain(maxS)
+			local t0, guard = T, 0
+			while (EventBanner.snapshot().stage or EventBanner.snapshot().queue > 0) and guard < 800 do
+				T += 0.25
+				EventBanner.tick(0.25)
+				task.wait()
+				guard += 1
+			end
+			return T - t0
+		end
+		for _, key in ipairs({ "titanHourStart", "rushWeekendStart", "giantHere" }) do
+			EventBanner.onAnnounce({ key = key, zone = 2 })
+			task.wait(0.25)
+			local st = EventBanner.snapshot().stage
+			check(st ~= nil and st.key == key, tag .. ": M1c " .. key .. " shows a notification", st and st.key)
+			check(st ~= nil and st.text ~= nil and #st.text > 3 and not string.find(st.text, "{"), tag .. ": M1c " .. key .. " has its words", st and st.text)
+			if st and st.plate then
+				local pr = rect(root, st.plate)
+				local rootW = root.AbsoluteSize.X / Kit.scale()
+				check(pr.x0 >= 0 and pr.x1 <= rootW, tag .. ": M1c " .. key .. " plate inside the screen", fmt(pr))
+			end
+			noChip("during " .. key)
+			local took = drain()
+			check(EventBanner.snapshot().stage == nil and took <= 8, tag .. ": M1c " .. key .. " is gone again within 8 s", took)
+			noChip("after " .. key)
+		end
+		EventBanner.onAnnounce({ key = "giantSoon", seconds = 60 })
+		check(N.events.giantSoon ~= nil and (EventBanner.snapshot().queue >= 1 or (EventBanner.snapshot().stage ~= nil and EventBanner.snapshot().stage.key == "giantSoon")), tag .. ": M1c giantSoon shows with its text")
+		drain()
+
+		-- M2 the model -------------------------------------------------------------------------------------------------------------------------
+		state({})
+		check(EventChip.view() == nil, tag .. ": M2 nothing to show: no view")
 		state({ giantNext = T + 1380 })
 		local s = snap()
-		check(s.visible and s.text == "GIANT in 23:00" or (s.visible and s.view and s.view.text == "GIANT in 23:00"), tag .. ": M2 giant next reads GIANT in 23:00", s.view and s.view.text)
+		check(s.view and s.view.text == "GIANT in 23:00", tag .. ": M2 giant next reads GIANT in 23:00", s.view and s.view.text)
 		check(s.view and not s.view.running and not s.view.attention, tag .. ": M2 not running: still")
-		check(s.badge ~= nil and s.badge.Visible and not s.seen, tag .. ": M5 the ! shows until the list is opened")
+		check(EventChip.unseen(), tag .. ": M5 the ! is owed until the list is opened")
 		state({ giant = { hour = 4, endsAt = T + 492, roamerId = "z1_giant" }, giantNext = T + 3492 })
 		s = snap()
 		check(s.view and s.view.text == "GIANT HERE 8:12" and s.view.running, tag .. ": M2 giant running reads GIANT HERE 8:12", s.view and s.view.text)
-		check(s.visible and s.face and s.face.Parent.Parent.Parent ~= nil, tag .. ": M2 the chip is visible")
-		check(EventChip.padFace() == s.face, tag .. ": M5 gamepad: the chip's face is the pad extra")
-		local pulses = s.stats.pulses
-		EventChip._reduced = false
-		for _ = 1, 9 do
-			T += 0.5
-			EventChip.tick(0.5)
-		end
-		check(snap().stats.pulses >= pulses + 1, tag .. ": M2 running pulses every " .. CFG.PULSE_EVERY_S .. " s", snap().stats.pulses - pulses)
-		EventChip._reduced = true
 
 		-- M3 priority ------------------------------------------------------------------------------------------------------------------
 		state({ giant = { hour = 4, endsAt = T + 300 }, titanHour = { endsAt = T + 2463 }, rushWeekend = { endsAt = T + 90000 } })
@@ -175,105 +231,26 @@ local ok, err = pcall(function()
 		state({ rushWeekendNext = T + 86400 * 2 + 3600 * 5 })
 		check(EventChip.view().text == "RUSH in 2d 5h", tag .. ": M4 over a day reads Xd Yh", EventChip.view().text)
 
-		-- won tick -----------------------------------------------------------------------------------------------------------------------
+		-- won mark ------------------------------------------------------------------------------------------------------------------------
 		EventChip._wonHour = 4
 		state({ giant = { hour = 4, endsAt = T + 300 } })
-		check(snap().won ~= nil, tag .. ": M4 the tick shows when the player won this Boss Hour")
+		check(EventChip.view().won == true, tag .. ": M4 the won mark is set when the player won this Boss Hour")
 		EventChip._wonHour = 3
 		state({ giant = { hour = 4, endsAt = T + 300 } })
-		check(snap().won == nil, tag .. ": M4 no tick for another hour")
+		check(not EventChip.view().won, tag .. ": M4 no mark for another hour")
 		EventChip._wonHour = nil
-
-		-- overlap rows: giant running, the longest text ------------------------------------------------------------------------------------
-		state({ giant = { hour = 4, endsAt = T + 492 }, titanHourNext = T + 8040 })
-		s = snap()
-		local cr = rect(root, s.root)
-		local hr = rect(root, Hud.huss.instance())
-		local bar = require(Ui.HussBar).parts()
-		local barR = bar and rect(root, bar.root)
-		local ctr = require(Ui.Counters).instance()
-		local ctrR = ctr and rect(root, ctr)
-		local rootW, rootH = root.AbsoluteSize.X / Kit.scale(), root.AbsoluteSize.Y / Kit.scale()
-		local function clear(name, r, rr)
-			check(not rr or not overlap(r, rr), tag .. ": M7 chip clear of " .. name, rr and (fmt(r) .. " vs " .. fmt(rr)))
-		end
-		local function rowsAgainst(r)
-			clear("the Huss button", r, hr)
-			clear("the hold bar", r, barR)
-			clear("the counters", r, ctrR)
-			for _, nm in ipairs({ "Tiles", "TilesR", "TilesS" }) do
-				local rc = root:FindFirstChild(nm)
-				if rc and rc.Visible then
-					-- every tile holder, not the grid frame (the frame may be wider than its cells)
-					for _, h in ipairs(rc:GetChildren()) do
-						if h:IsA("GuiObject") and h.Visible and h.AbsoluteSize.X > 0 then
-							clear(nm .. "." .. h.Name, r, rect(root, h))
-						end
-					end
-				end
-			end
-			check(r.x0 >= 0 and r.x1 <= rootW and r.y0 >= 0 and r.y1 <= rootH, tag .. ": M7 chip inside the screen", fmt(r))
-		end
-		rowsAgainst(cr)
-		local badgeR = s.badge and s.badge.Visible and rect(root, s.badge)
-		if badgeR then
-			rowsAgainst(badgeR)
-		end
-		print(("ScreensM7Chip: INFO %s scale %.3f mode %s chip %s text '%s' huss %s counters %s"):format(tag, Kit.scale(), tostring(s.mode), fmt(cr), tostring(s.text), fmt(hr), ctrR and fmt(ctrR) or "-"))
-		check(cr.y1 - cr.y0 <= CFG.CHIP.H + 1, tag .. ": M7 the chip is one row high", fmt(cr))
-		for _, mt in ipairs({ "TITAN HOUR in 2h 14m", "GIANT HERE 8:12", "RUSH WEEKEND" }) do
-			state(mt == "RUSH WEEKEND" and { rushWeekend = { endsAt = T + 90000 } } or (mt == "GIANT HERE 8:12" and { giant = { hour = 4, endsAt = T + 492 } } or { titanHourNext = T + 8040 }))
-			local r2 = rect(root, snap().root)
-			rowsAgainst(r2)
-			print(("ScreensM7Chip: INFO %s '%s' mode %s %s"):format(tag, mt, tostring(snap().mode), fmt(r2)))
-		end
-		state({ giant = { hour = 4, endsAt = T + 492 } })
-		auditTree(tag .. " chip", slot, touch)
-
-		-- a banner plate and a notice never share the slot ----------------------------------------------------------------------------------
-		EventBanner.onAnnounce({ key = "giantHere" })
-		task.wait(0.25)
-		EventChip.tick(0)
-		check(EventBanner.snapshot().stage ~= nil and EventBanner.snapshot().stage.key == "giantHere", tag .. ": M7 the giantHere callout plays")
-		check(not snap().visible, tag .. ": M7 the chip steps aside while the callout shows")
-		EventBanner.onAnnounce({ key = "giantSoon", seconds = 60 })
-		check(N.events.giantSoon ~= nil and EventBanner.snapshot().queue >= 1, tag .. ": M7 giantSoon queues with its text")
-		local guard = 0
-		while (EventBanner.snapshot().stage or EventBanner.snapshot().queue > 0) and guard < 400 do
-			T += 0.25
-			EventBanner.tick(0.25)
-			task.wait()
-			guard += 1
-		end
-		EventChip.tick(0)
-		check(snap().visible, tag .. ": M7 the chip is back after the callout")
-
-		-- fight: icon only, under the fight plate -----------------------------------------------------------------------------------------------
-		Hud.fight.show({ creatureId = "z1_t1", band = "hard", health = 150, maxHealth = 250, hearts = 3 })
-		task.wait()
-		tick()
-		s = snap()
-		local fp = Hud.fight.parts().plate
-		local fr = rect(root, fp)
-		local fcr = rect(root, s.root)
-		check(s.visible and s.mode == "icon", tag .. ": M7 in a fight the chip shrinks to its icon", s.mode)
-		check(not overlap(fcr, fr) and fcr.y0 >= fr.y1 - 0.5, tag .. ": M7 in a fight the chip sits under the fight plate", fmt(fcr) .. " vs " .. fmt(fr))
-		rowsAgainst(fcr)
-		Hud.fight.hide()
-		task.wait()
-		tick()
+		state({})
 
 		-- M5 the ! and the list --------------------------------------------------------------------------------------------------------------
-		check(snap().badge.Visible, tag .. ": M5 the ! is there before the first open")
+		check(EventChip.unseen(), tag .. ": M5 the ! is owed before the first open")
 		check(EventChip.openList(), tag .. ": M5 the list opens")
 		task.wait()
-		check(snap().listOpen and snap().seen, tag .. ": M5 opening sets seen")
-		tick()
-		check(not snap().badge.Visible, tag .. ": M5 the ! is gone after the first open")
+		check(snap().listOpen and snap().seen and not EventChip.unseen(), tag .. ": M5 opening sets seen")
 		EventChip.closeList()
 		check(not EventChip.isOpen(), tag .. ": M5 the list closes (the modal's close: gamepad B)")
 		EventChip.markSeenLocal(false)
 
+		local rootW = root.AbsoluteSize.X / Kit.scale()
 		-- M6 the list --------------------------------------------------------------------------------------------------------------------------
 		local function titles(rows)
 			local out = {}

@@ -1,0 +1,945 @@
+[
+ {
+  "command": "page.rename",
+  "as": "n0",
+  "params": {
+   "name": "Overview"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n1",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creatures overview",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2400,
+   "height": 1580,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n2",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n1"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Zone 7 creatures + the red panda (theme A Dino Studs, PROVISIONAL)",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n3",
+  "params": {
+   "parent": {
+    "$ref": "n1"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_overview.png",
+   "x": 0,
+   "y": 60,
+   "width": 2400,
+   "height": 1520,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n4",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Zone plan",
+   "select": false,
+   "x": 2520,
+   "y": 0,
+   "width": 2440,
+   "height": 2260,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n5",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n4"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Zone 7 top-down plan, to scale",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n6",
+  "params": {
+   "parent": {
+    "$ref": "n4"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/zone7/board_plan.png",
+   "x": 0,
+   "y": 60,
+   "width": 2440,
+   "height": 2200,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n7",
+  "params": {
+   "name": "Creatures"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n8",
+  "params": {
+   "index": 1
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n9",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t1 Nip Raptor",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n10",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n9"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Nip Raptor  \u00b7  z7_t1  \u00b7  Common",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n11",
+  "params": {
+   "parent": {
+    "$ref": "n9"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t1.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n12",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t1b Munch Fern",
+   "select": false,
+   "x": 1720,
+   "y": 0,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n13",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n12"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Munch Fern  \u00b7  z7_t1b  \u00b7  Common, second",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n14",
+  "params": {
+   "parent": {
+    "$ref": "n12"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t1b.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n15",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t2 Bonk Dome",
+   "select": false,
+   "x": 3440,
+   "y": 0,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n16",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n15"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Bonk Dome  \u00b7  z7_t2  \u00b7  Uncommon",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n17",
+  "params": {
+   "parent": {
+    "$ref": "n15"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t2.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n18",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t2b Swoop Ptero",
+   "select": false,
+   "x": 0,
+   "y": 1280,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n19",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n18"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Swoop Ptero  \u00b7  z7_t2b  \u00b7  Uncommon, second",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n20",
+  "params": {
+   "parent": {
+    "$ref": "n18"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t2b.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n21",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t3 Club Tail",
+   "select": false,
+   "x": 1720,
+   "y": 1280,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n22",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n21"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Club Tail  \u00b7  z7_t3  \u00b7  Rare",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n23",
+  "params": {
+   "parent": {
+    "$ref": "n21"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t3.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n24",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t3b Sail Back",
+   "select": false,
+   "x": 3440,
+   "y": 1280,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n25",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n24"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Sail Back  \u00b7  z7_t3b  \u00b7  Rare, second",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n26",
+  "params": {
+   "parent": {
+    "$ref": "n24"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t3b.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n27",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t4 Triple Horn",
+   "select": false,
+   "x": 0,
+   "y": 2560,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n28",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n27"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Triple Horn  \u00b7  z7_t4  \u00b7  Epic",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n29",
+  "params": {
+   "parent": {
+    "$ref": "n27"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t4.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n30",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t4b Spike Stego",
+   "select": false,
+   "x": 1720,
+   "y": 2560,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n31",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n30"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Spike Stego  \u00b7  z7_t4b  \u00b7  Epic, second",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n32",
+  "params": {
+   "parent": {
+    "$ref": "n30"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t4b.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n33",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t5 Tower Neck",
+   "select": false,
+   "x": 3440,
+   "y": 2560,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n34",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n33"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Tower Neck  \u00b7  z7_t5  \u00b7  Legendary",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n35",
+  "params": {
+   "parent": {
+    "$ref": "n33"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t5.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n36",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / z7_t6 Rumble Rex",
+   "select": false,
+   "x": 0,
+   "y": 3840,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n37",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n36"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Rumble Rex  \u00b7  z7_t6  \u00b7  Mythic",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n38",
+  "params": {
+   "parent": {
+    "$ref": "n36"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_z7_t6.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n39",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Creature / sp_scrap Rascal Ringtail",
+   "select": false,
+   "x": 1720,
+   "y": 3840,
+   "width": 1600,
+   "height": 1160,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n40",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n39"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Rascal Ringtail  \u00b7  sp_scrap  \u00b7  Special, the red panda",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n41",
+  "params": {
+   "parent": {
+    "$ref": "n39"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/creatures/board_sp_scrap.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 1100,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.add",
+  "as": "n42",
+  "params": {
+   "name": "Zone 7"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n43",
+  "params": {
+   "index": 2
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n44",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Zone plan",
+   "select": false,
+   "x": 0,
+   "y": 0,
+   "width": 2440,
+   "height": 2260,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n45",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n44"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Top-down plan, to scale",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n46",
+  "params": {
+   "parent": {
+    "$ref": "n44"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/zone7/board_plan.png",
+   "x": 0,
+   "y": 60,
+   "width": 2440,
+   "height": 2200,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n47",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / View from the gate",
+   "select": false,
+   "x": 2560,
+   "y": 0,
+   "width": 1640,
+   "height": 1420,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n48",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n47"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "From gate 7 into the room",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n49",
+  "params": {
+   "parent": {
+    "$ref": "n47"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/zone7/board_view_gate.png",
+   "x": 0,
+   "y": 60,
+   "width": 1640,
+   "height": 1360,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n50",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Lane end cracks open",
+   "select": false,
+   "x": 4320,
+   "y": 0,
+   "width": 1640,
+   "height": 1420,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n51",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n50"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Zone 6's end wall broken open on gate 7",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n52",
+  "params": {
+   "parent": {
+    "$ref": "n50"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/zone7/board_view_laneend.png",
+   "x": 0,
+   "y": 60,
+   "width": 1640,
+   "height": 1360,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n53",
+  "params": {
+   "type": "frame",
+   "name": "Z7 / Aerial",
+   "select": false,
+   "x": 6080,
+   "y": 0,
+   "width": 1600,
+   "height": 960,
+   "props": {
+    "fill": "#EAEEF3",
+    "clip": true
+   }
+  }
+ },
+ {
+  "command": "node.create",
+  "as": "n54",
+  "params": {
+   "type": "text",
+   "name": "Label",
+   "select": false,
+   "parent": {
+    "$ref": "n53"
+   },
+   "x": 16,
+   "y": 14,
+   "text": "Aerial, for orientation (not a game camera)",
+   "props": {
+    "fontFamily": "Montserrat",
+    "fontStyle": "Black",
+    "fontSize": 28,
+    "fill": "#101820"
+   }
+  }
+ },
+ {
+  "command": "image.place",
+  "as": "n55",
+  "params": {
+   "parent": {
+    "$ref": "n53"
+   },
+   "path": "C:/Users/elya/Desktop/ro-team/projects/huss-for-bosses/team/requirements/m7-look/zone7/z7_view_aerial.png",
+   "x": 0,
+   "y": 60,
+   "width": 1600,
+   "height": 900,
+   "name": "Board PNG"
+  }
+ },
+ {
+  "command": "page.select",
+  "as": "n56",
+  "params": {
+   "index": 0
+  }
+ }
+]

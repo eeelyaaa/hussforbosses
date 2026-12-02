@@ -175,7 +175,39 @@ else
 			check(cards == 7, tag .. ": 7 cards", tostring(cards))
 			check(frame:FindFirstChild("Strip", true) ~= nil and frame:FindFirstChild("Strip", true):GetAttribute("TextBare") == true, tag .. ": the follow strip is a bare box (REL-UI-1: no fill)")
 			check(frame:FindFirstChild("Count", true).Text == Hud.fill(S.following, { n = 1, max = Config.Pets.FOLLOW_MAX }), tag .. ": the strip counts the followers")
+			-- 2026-12-02 (the manager, on a phone: the Pets header band was taller than Upgrades' and Shop's, the list hard to scroll): the title band and
+			-- the scroll's height equal Upgrades' and Shop's at every size (within 2 px), and the panel's frame sits where theirs does.
+			local mine = { head = panel.Header.AbsoluteSize.Y, scroll = scroll and scroll.AbsoluteSize.Y or 0, panelY = panel.AbsolutePosition.Y, panelW = panel.AbsoluteSize.X, panelX = panel.AbsolutePosition.X }
+			check(scroll ~= nil and frame:FindFirstChild("Strip", true).Parent == scroll, tag .. ": the follow strip is inside the scroll (it does not take the list's height)")
+			local room = Hud.modalRoom() * Kit.scale()
+			check(math.abs(mine.scroll - room) <= 2, tag .. ": the list fills the modal's room, as Shop and Upgrades do", ("%.1f vs %.1f"):format(mine.scroll, room))
 			Pets.close()
+			for _, other in ipairs({ "Shop", "Upgrades" }) do
+				local okO, errO = pcall(function()
+					local M = require(Ui[other])
+					M.build()
+					M.open()
+					task.wait()
+					local fo = Hud.layer():FindFirstChild("Modal_" .. other)
+					local po = fo and fo:FindFirstChild("Panel")
+					local so = po and (po:FindFirstChild("Scroll", true) or po:FindFirstChildWhichIsA("ScrollingFrame", true))
+					local dh = po and (po.Header.AbsoluteSize.Y - mine.head)
+					check(po ~= nil and math.abs(dh) <= 2, tag .. ": the title band is as tall as " .. other .. "'s", po and (("%.1f vs %.1f"):format(mine.head, po.Header.AbsoluteSize.Y)))
+					if so then
+						check(math.abs(so.AbsoluteSize.Y - mine.scroll) <= 2, tag .. ": the list is as tall as " .. other .. "'s", ("%.1f vs %.1f"):format(mine.scroll, so.AbsoluteSize.Y))
+					else
+						print("ScreensPets: INFO " .. other .. " has no Scroll here (" .. tag .. ")")
+					end
+					if po then
+						-- the same top edge as theirs (Upgrades is a narrower panel by design, 640 against 780, so only Shop's width and x must match)
+						check(math.abs(po.AbsolutePosition.Y - mine.panelY) <= 2 and (other ~= "Shop" or (math.abs(po.AbsoluteSize.X - mine.panelW) <= 2 and math.abs(po.AbsolutePosition.X - mine.panelX) <= 2)), tag .. ": the panel is placed as " .. other .. "'s", ("y %.1f vs %.1f"):format(mine.panelY, po.AbsolutePosition.Y))
+					end
+					M.close()
+				end)
+				if not okO then
+					print("ScreensPets: INFO " .. other .. " comparison skipped at " .. tag .. ": " .. tostring(errO))
+				end
+			end
 			check(frameOf() == nil, tag .. ": closes")
 			Hud.destroy()
 		end

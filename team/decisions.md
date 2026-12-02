@@ -2516,6 +2516,10 @@ TEAM CALL M7-CT-9: seams instead of shared files: `Fight.decorate` (W1, scripter
 - TEAM CALL M7-ART-4: base rarity default **A + B** (tier-coloured level plate with a tier-word tab, plus a tier-coloured spot rim, aisle side kept kerb white so Uncommon green doesn't merge with the cash pad). Uses the existing rarity tokens; plates stay world-sized through `Ui/WorldLabel` (`requirements/m7-base-rarity.md`). Finding: today's plate is see-through and rounded (never list); A replaces it.
 - TEAM CALL M7-ART-5: Zone 7 default stays **Dino Studs** with a dry ochre ground `#CDBF7E` (the olive first try read as zone 1 grass). Neon Grid is shown with a note that it breaks the never list ("a dark zone, a dark ground").
 - TEAM CALL M7-ART-6: P2-ART2 proposal **Munch Fern** (a prehistoric snapping plant; no creature, special or pet is a plant), default a Zone 7 Common/Uncommon second slot (`requirements/m7-zone7-themes.md`).
+- TEAM CALL M7-ART-7 (artdir-p2art, 2026-12-02): Munch Fern takes `z7_t1b`, the second Common, in place of Crack Hatchling (held as the swap). Reasons: it keeps one squat and one flyer in the zone (taking `z7_t2b` would drop Swoop Ptero, the zone's only flyer, and leave two squats); an egg and a raptor at the same tier were two "baby dinosaur" jokes. Drawn at Common size (cube 0.20, 4.4 studs) from the P2-ART2 data.
+- TEAM CALL M7-ART-8: the eleven P2-ART creatures are drawn for theme A Dino Studs (PROVISIONAL, the theme is the manager's) with ten different main colours (mustard, berry, violet, sky blue, charcoal, slate blue, rose, forest green, teal, burnt orange) plus the panda's russet; zone palette accents (bone, fern, tar, amber) on each; amber the only Neon, inside the tier caps. Cube sizes as the family (m6-creatures-a.md 0.2).
+- TEAM CALL M7-ART-9: Rumble Rex wears red gloves (Huss red, as Champ Roo); the red panda's mitts are taped cream so it never reads as Champ Roo or the Brawl Badger pet. Both asked in manager-todo.
+- TEAM CALL M7-ART-10: the FigCraft mockups were built with `figcraft-cli run` from a script (the MCP was disconnected): `requirements/m7-look/zone7/m7-zone7.figcraft`, every board a frame holding its PNG plus an editable title. Vault applied: `vault/roblox-docs/figcraft-mcp.md` ("Fastest route for a large mockup"), art-director playbook "Map mockup before anything is built or modeled" (plan to scale, view from the entrance first; Blender in place of Higgsfield, 0 credits), style guide 4 and 5 (studded world, cube creatures, originality check against the 38 and the pets).
 - Patterns and playbook entries applied: art-director playbook "Map mockup before anything is built" (zone 7 vignettes as the first look, not a map: the map mockup for Zone 7's room is still owed before its world build), "Judge icons where they will sit; the game's own renders first" (rarity mocked on the real base capture), `vault/patterns/own-scene-and-approved-image-as-style-references.md` (the teaser on a real capture). Concept tooling: `tools/blender/concepts_m7/` (never writes the boss atlas or `atlas_cells.json`).
 - 2026-12-02 (gui-runbtn) FIX-RUN: on a mouse the fight's Run button moves to the left edge's middle height, never above the default chat window's bottom (`FightOverlay.runTop`); touch and gamepad unchanged; Hud.lua untouched. Code and check written, Studio run pending (lock busy). `verification/run-button-desktop.md`.
 
@@ -2679,3 +2683,51 @@ Patterns applied: `offer-at-the-point-of-need.md` (free route as visible as the 
 - TEAM CALL M7-W2M-6: the W1/W2 Feel rows meterNear/Full/FullQuiet/Boost, underdog, zoneReady, stackHop/HopTall/Topple make no sound in `Audio.onFeel` (their sounds come through Events.Announce / Kit kinds, or none in M7); the giant rows are AudioM7's.
 - TEAM CALL M7-W2M-7 (security M1/M2/L1): the giant reveal shows a boost only when granted; a crate take does not count the held spot boss's own spot; `Giant._failNextWrite` acts only in Studio.
 - TEAM CALL M7-W2M-8: E11 and ScreensFight F3 test the CALENDAR-off small banner or (E11) the event chip that replaces it; the product is unchanged.
+
+### The manager on the M7 HUD (2026-12-02, after seeing it in Studio)
+Their words: "these seem a little distracting to just permanently be there. get rid of the permanent titan hour event chip. it should
+just do a brief on screen notification when titan hour starts. move huss meter to one of the corners. out of the way of the middle of
+screen. move the zone goal chip to bottom right I think."
+- M7-HUD-1: no permanent event chip. A brief on-screen notification when a Titan Hour starts (and, the same way, Rush Weekend and a Boss
+  Hour, which already have start callouts). Built as said. The chip was also the way into the hours list (calendar, pick #8): the
+  list has no entry point now; asked in manager-todo (default: no list).
+- M7-HUD-2: the Huss Meter moves to a corner, out of the middle. M7-HUD-3: the zone goal chip moves to the bottom right. Where a
+  phone's controls (jump, Huss button) own that corner, the gui-designer takes the nearest clear spot and says so.
+- M7-HUD-4 (the manager, 2026-12-02): "Put it in Rewards": the events schedule list opens from the Rewards screen.
+
+### The manager approves the Zone 7 mockups (2026-12-02)
+Shown: `requirements/m7-look/zone7/m7-zone7.figcraft` (opened in the app), `creatures/board_overview.png`, `zone7/board_plan.png`,
+`zone7/board_view_gate.png`. Their words: "cool. I love it".
+- M7-Z7-OK: theme **Dino Studs**, the eleven creatures as drawn (Munch Fern at z7_t1b, Rumble Rex with red gloves), Rascal Ringtail,
+  and the zone plan + views are APPROVED. This is Zone 7's approved map mockup (the map rule): the world build follows `board_plan.png`.
+
+### M7 HUD: TEAM CALLs (gui-m7hud, 2026-12-02)
+- M7-HUD-4 (Huss Meter corner): **top right on touch (phone, tablet, console), bottom left on a mouse.** Why: the thumbstick (bottom left on touch, 150 px square, up to 205 design px at 640x300), the jump + Huss buttons (bottom right), Roblox's top bar and the counters + left column (top left) own three corners on touch; the top right is clear above and left of the right column. On desktop there is no thumbstick or jump button, but Roblox's player list sits at the very top right, so the bottom left is the clear corner. It steps left of the right column / Sell tile and of the top slot's things; short words, then under them. Not asked: nothing else moved.
+- M7-HUD-3b (zone chip spot): the Huss button's holder (ring start circle) ends only 34 px above the screen bottom, so a chip in the corner row overlapped it at all five sizes. The chip sits on the bottom row **just left of the Huss holder** (right edge on the jump keep-out edge when that is further left): the nearest clear spot at the bottom right. Truncation fixed by width-to-text and the chain full / "ZONE 4: 2.5K" / "ZONE 4" (never "...").
+- M7-HUD-1b: Boss Hour start (giantHere plate), Titan Hour start and Rush Weekend start (4 s notices) already announced; kept as they were. The giant no longer draws a timer chip (`activeKinds`); a live Titan / Rare Rush shows the M6 small banner exactly as released.
+- M7-HUD-5 (hours list in Rewards, the manager: "Put it in Rewards"): a third **EVENTS tab** in Rewards' tab bar, not a modal on a modal or a row: it needs no stacked modal, the gamepad already walks tabs, it scrolls with the screen. The red "!" sits on the tab until opened (CalendarSeen flag, Profile.Seen unchanged). Without PLAYTIME the bar appears with two tabs. Behind CALENDAR.
+- M7-HUD-6: the zone chip and the meter no longer hide for a top banner, notice, zone card or toast (they are out of the top slot); fight and tutorial hides unchanged. Models: gui work on Sonnet.
+
+### The manager adds "you could have had" lines (2026-12-02)
+Asked how to push Robux sales ("tell people hey if you buy this pet or buy this thing you can get 2x"), the orchestrator listed four
+vault ideas; the manager: "we should add #1 behind the same m7 flag." #1 = after a collect / gain a paid pet doubles, a line shows the
+amount the pet would have given ("With Penny Pig: $24,800 instead of $12,400"), free route never hidden, real price shown, capped so it
+does not nag. Flag: PET_PROMPTS (the M7 flag of the pet prompts and bonus chips). Requirement: `requirements/m7-could-have.md` (to write).
+Queued after the pre-save regression (files overlap).
+
+## Pre-save build, 2026-12-02 (scripter-presave): the manager's three changes and the check fixes
+- **SPEED-ROW (the manager, 2026-12-02): "move the speed icon to be in line with the shop icon instead of the upgrades icon".** The SPEED chip
+  (REL-HUD-3) now hangs level with SHOP (the left column's first tile), at every size and input, desktop edge-centred columns (REL-HUD-5)
+  included; its "!" badge and hop are on the chip, so they follow. Gamepad: D-pad right from SHOP reaches it, left returns. `Ui/Hud.lua`
+  (`CHIP_BESIDE = "shop"`); check rows: SpeedChip (new "level with SHOP" row, gamepad row), HudDesktopCenter.
+- **METER-NAME (the manager, 2026-12-02): the Huss Meter's label reads "SERVER HUSS METER".** brickbrawl `ui.meter.title`. The hub tube
+  carries no words (BuildMeterTube), nothing to change there. The full announce line (`meterFull`, "HUSS METER FULL! ...") is not the
+  label and is unchanged. TEAM CALL: where "SERVER HUSS METER n / max" is wider than the bar may grow (touch 270 design px), the bar
+  shows the count alone ("12,200 / 17,000"); on desktop the bar may grow to 340 so the words show. `Ui/MeterBar.lua`.
+- **METER-10X (the manager, 2026-12-02): "I think it should be a lot more than 300. it should be a hard number to hit."**
+  `Config/Meter.lua` `TARGET = { 3000, 5600, 8000, 10200, 12200, 14000, 15600, 17000 }`. TEAM CALL on the exact 10x of the doubled row
+  (M7-GD-2): change later = one Config row. Reward 180 s and rest 600 s unchanged. Meter check rows read `Config.Meter.TARGET` now.
+- TEAM CALL PRESAVE-CHECKS: ScreensA's Rebirth confirm row expects "carry n bosses at once, " in YOU GET while CARRY_STACK's client copy is
+  on (the game's wording was right); UiFun A4 counts only tweens on its own modal (the global counter caught badge hops); ScreensRewards
+  removes the `ReplicatedStorage.FeatureFlags` copy it creates in edit mode (a leftover copy with Studio values sat in the place and
+  turned on flag-gated UI in later edit checks; it would have been saved with the place).

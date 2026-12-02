@@ -103,9 +103,11 @@ local RIGHT_PAD = HUDC.RIGHT_PAD -- design px from the right edge (plus a notch 
 local LEFT_THUMB_KEEP = HUDC.LEFT_THUMB_KEEP -- the left column stops this share of the thumb zone above the bottom edge (the resting thumb stays free)
 local SELL_GAP = HUDC.SELL_GAP -- design px between the Sell column and the right column
 local SC_CHIP = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.SAVE_CHIP
+local CHIP_BESIDE = "shop" -- SPEED-ROW (the manager, 2026-12-02: "move the speed icon to be in line with the shop icon instead of the upgrades icon"): the Run Speed chip's row
 local JUMP_CLEAR = HUDC.JUMP_CLEAR -- design px the right column keeps above the jump button's keep-out rectangle
 local tiles = {}
 local modalStack = {}
+local DIM_BLEED = 600 -- design px a modal's dim overhangs the HUD root on each side (the safe-area strips and the top bar are at most ~200 screen px)
 local fightConn = nil
 local Clock = nil
 local staggerOpen, tileEnterIdx = false, 0 -- M5-U-1: the tiles stagger in once per HUD build (the first 2 s), never on a resize
@@ -278,7 +280,7 @@ function placeNow()
 			leftTop = math.clamp(rootH / 2 - colHL / 2, leftTop, math.max(leftTop, leftLimit - colHL))
 		end
 		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
-		-- REL-HUD-3: the Run Speed chip: one cell hung just right of the left block, level with the UPGRADES tile (no new column, no wrap)
+		-- REL-HUD-3: the Run Speed chip: one cell hung just right of the left block, level with the SHOP tile (SPEED-ROW, 2026-12-02; was UPGRADES) (no new column, no wrap)
 		if tilesRowC then
 			local list = {}
 			for name, t in pairs(tiles) do
@@ -291,7 +293,7 @@ function placeNow()
 			end)
 			local row = 0
 			for i, t in ipairs(list) do
-				if t == tiles.upgrades then
+				if t == tiles[CHIP_BESIDE] then
 					row = (i - 1) % capL
 				end
 			end
@@ -576,7 +578,12 @@ function Hud.modal(name: string, p)
 		dim.BorderSizePixel = 0
 		dim.BackgroundColor3 = C.ink
 		dim.BackgroundTransparency = 1 - U.dimAlpha
-		dim.Size = UDim2.fromScale(1, 1)
+		-- DIM-EDGES-1 (the manager's phone, 2026-12-02: "the grey bars when opening any menu ... don't cover the edges fully"): this ScreenGui lays
+		-- its root out inside the device safe area (the notch strips) and below the top bar, so a dim sized to the root left bright strips there.
+		-- The dim overhangs the root by DIM_BLEED design px on every side (nothing clips it; the screen is the only edge), which reaches the
+		-- notch strips and the top bar area on any device. The panel and the buttons stay in the safe area: only this layer overhangs.
+		dim.Position = UDim2.fromOffset(-DIM_BLEED, -DIM_BLEED)
+		dim.Size = UDim2.new(1, 2 * DIM_BLEED, 1, 2 * DIM_BLEED)
 		dim.Parent = frame
 		dim.Activated:Connect(function()
 			if p.dismiss ~= false then
@@ -1049,8 +1056,8 @@ function Hud.linkPad()
 		colL[1].button.face.NextSelectionRight = colS[#colS].button.face -- the nearest cell of the row
 	end
 	if chip then
-		-- REL-HUD-3: a gamepad reaches it from UPGRADES with D-pad right (and L1 then A is the same as for any slot); left or up and down leave it
-		local up = tiles.upgrades
+		-- REL-HUD-3: a gamepad reaches it from the tile it sits beside (SHOP since SPEED-ROW) with D-pad right (and L1 then A is the same as for any slot); left or up and down leave it
+		local up = tiles[CHIP_BESIDE]
 		local cf = chip.button.face
 		cf.NextSelectionLeft, cf.NextSelectionRight, cf.NextSelectionUp, cf.NextSelectionDown = nil, nil, nil, nil
 		if up and up.holder.Visible and up.holder.Parent == tilesRow then

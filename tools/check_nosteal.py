@@ -44,6 +44,11 @@ ALLOWED = [
     ("studio/checks/ShopClient.client.lua", "retired shop key is unknown", "asserts the retired keys are gone"),
     ("studio/checks/Policy.lua", "no trading flag", "asserts the trading flag is gone"),
     ("tools/blender/make_m2_bosses.py", "shield-shaped chest plate", "a boss model's shape, not the mechanic"),
+    # PRESAVE (2026-12-02): the zone 7 creature concepts describe a creature's frill and horns, not the mechanic
+    ("tools/blender/concepts_m7/compose_z7.py", "a frill like a shield", "a zone 7 creature's shape (concept art), not the mechanic"),
+    ("tools/blender/concepts_m7/compose_z7.py", "Shield Horn", "a zone 7 creature name idea (concept art), not the mechanic"),
+    ("tools/blender/concepts_m7/concept_z7_t4.json", "a frill like a shield", "a zone 7 creature's shape (concept art), not the mechanic"),
+    ("tools/blender/concepts_m7/make_z7_creatures.py", "a frill like a shield", "a zone 7 creature's shape (concept art), not the mechanic"),
     ("tools/check_nosteal.py", "", "this scan"),
     ("studio/RemoveRetiredPlotParts.lua", "", "removes the retired plot parts from the place"),
     ("tools/gate_scans.py", "", "the gate's driver runs this scan by name (M3-50)"),

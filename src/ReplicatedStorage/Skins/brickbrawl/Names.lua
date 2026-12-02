@@ -209,13 +209,16 @@ return {
 			pm = "PM",
 			timesJoin = ", ",
 			chipLabel = "Events",
+			tabEvents = "EVENTS", -- the Rewards screen's third tab (the hours list; the manager 2026-12-02: "Put it in Rewards")
 		},
 		-- M7 W2 (gui-designer A, 2026-12-02): zone goals (Ui/ZoneGoal, Controllers/Ring; spec m7-spec.md 6.1 to 6.3). {n} the zone, {power} the number
 		-- (Kit.commas). ringGiant: the giant's ring label (spec 1.6 item 4); tooStrong: the ring and the fight button above Config.ZoneGoals.TOO_STRONG_RATIO.
 		zoneGoal = {
 			next = "ZONE {n} at {power}",
+			nextCompact = "ZONE {n}: {power}", -- {power} compact: 2.5K, 1M (M7 HUD: the bottom-right chip never truncates)
 			nextShort = "ZONE {n}",
 			rebirth = "REBIRTH at {power}",
+			rebirthCompact = "REBIRTH: {power}",
 			rebirthShort = "REBIRTH",
 			ready = "ZONE {n} READY!",
 			tooStrong = "TOO STRONG",
@@ -223,7 +226,7 @@ return {
 		},
 		-- M7 W2 (gui-designer A): the Huss Meter bar (Ui/MeterBar; spec 5). {n} / {max} the count, {time} M:SS.
 		meter = {
-			title = "HUSS METER",
+			title = "SERVER HUSS METER", -- METER-NAME (the manager, 2026-12-02)
 			count = "{n} / {max}",
 			near = "ALMOST! {n} / {max}",
 			rest = "RESTING {time}",

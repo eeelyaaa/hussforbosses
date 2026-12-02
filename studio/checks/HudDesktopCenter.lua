@@ -4,7 +4,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/HudDesktopCenter.lua")
 -- Builds the HUD at the desktop sizes (mouse) 1280x720, 1366x768, 1920x1080, 2560x1440 with every slot stand-in (shop, upgrades, pets |
 -- rewards, rebirth, settings | sell, drop | the SPEED chip) and measures: each column's block is centred on the screen's height (within one
--- slot step; never above its phone place), its edge margin is the phone value, the SPEED chip is level with UPGRADES, every badge, the
+-- slot step; never above its phone place), its edge margin is the phone value, the SPEED chip is level with SHOP (SPEED-ROW), every badge, the
 -- GIFT chip and the tile holders sit on their tiles, nothing overlaps the counters, the Huss button and band, the hold bar, the event slot,
 -- the bottom-centre prompts or the fight plate's place. A slot leaving re-centres the block. At phone and tablet sizes (touch) the left
 -- column still starts right under the counters (unchanged). Edit mode, stand-in payloads only; builds and removes its own HUD.
@@ -132,13 +132,13 @@ local function walkOnce(v)
 	else
 		check(L.y0 <= cr.y1 + 12 * s + 40 * s, tag .. ": touch layout unchanged: the left column starts under the counters", ("%.0f vs %.0f"):format(L.y0, cr.y1))
 	end
-	-- the SPEED chip is level with UPGRADES; badges and the holders sit on their tiles
-	local up, chip = root:FindFirstChild("Tile_upgrades", true), root:FindFirstChild("Tile_speed", true)
+	-- the SPEED chip is level with SHOP (SPEED-ROW, the manager 2026-12-02; was UPGRADES); badges and the holders sit on their tiles
+	local up, chip = root:FindFirstChild("Tile_shop", true), root:FindFirstChild("Tile_speed", true)
 	if up and chip and chip.Visible then
 		local ur, kr = rect(root, up), rect(root, chip)
-		check(math.abs(ur.y0 - kr.y0) < 1 and kr.x0 >= ur.x1, tag .. ": the SPEED chip is level with UPGRADES, to its right", fmt(ur) .. " " .. fmt(kr))
+		check(math.abs(ur.y0 - kr.y0) < 1 and kr.x0 >= ur.x1, tag .. ": the SPEED chip is level with SHOP, to its right", fmt(ur) .. " " .. fmt(kr))
 	else
-		check(false, tag .. ": UPGRADES and the SPEED chip exist")
+		check(false, tag .. ": SHOP and the SPEED chip exist")
 	end
 	for _, nm in ipairs({ "shop", "rewards", "speed" }) do
 		local tile = root:FindFirstChild("Tile_" .. nm, true)

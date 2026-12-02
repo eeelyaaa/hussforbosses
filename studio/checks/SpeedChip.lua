@@ -142,6 +142,10 @@ local function walkOnce(v)
 	check(cr.x0 >= ins.left - 0.5 and cr.x1 <= W - ins.right + 0.5 and cr.y0 >= topBar - 0.5 and cr.y1 <= H - ins.bottom + 0.5, tag .. ": the chip is inside the safe area", fmt(cr))
 	local face = chip:FindFirstChild("Face", true)
 	local fr = face and rect(root, face) or cr
+	-- SPEED-ROW (the manager, 2026-12-02: "move the speed icon to be in line with the shop icon instead of the upgrades icon")
+	local shopT = root:FindFirstChild("Tile_shop", true)
+	local sr = shopT and rect(root, shopT)
+	check(sr ~= nil and math.abs(sr.y0 - cr.y0) < 1 and cr.x0 >= sr.x1, tag .. ": SPEED-ROW the chip is level with SHOP, to its right", sr and (fmt(sr) .. " " .. fmt(cr)) or "no shop tile")
 	check(fr.x1 - fr.x0 >= 43.5 and fr.y1 - fr.y0 >= 43.5, tag .. ": touch target >= 44 px", ("%.1f x %.1f"):format(fr.x1 - fr.x0, fr.y1 - fr.y0))
 	-- label fits and is the same size as the UPGRADES label
 	local lab, upLab = nil, nil
@@ -329,8 +333,8 @@ local function walkOnce(v)
 	end
 	-- gamepad chain
 	Hud.linkPad()
-	local upFace = up:FindFirstChild("Face", true)
-	check(upFace and upFace.NextSelectionRight == face and face.NextSelectionLeft == upFace, tag .. ": gamepad: D-pad right from UPGRADES reaches the chip, left returns")
+	local upFace = shopT and shopT:FindFirstChild("Face", true) -- SPEED-ROW: the chip's neighbour is SHOP now
+	check(upFace and upFace.NextSelectionRight == face and face.NextSelectionLeft == upFace, tag .. ": gamepad: D-pad right from SHOP reaches the chip, left returns")
 	local seen, queue = {}, {}
 	local first = nil
 	for _, t in ipairs({ "shop" }) do

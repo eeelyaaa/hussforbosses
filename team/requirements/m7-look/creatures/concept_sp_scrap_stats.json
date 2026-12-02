@@ -1,0 +1,12 @@
+{
+ "id": "concept_sp_scrap",
+ "cube": 0.26,
+ "cubes": 2033,
+ "height_cubes": 23,
+ "height_studs": 5.98,
+ "width_studs": 5.2,
+ "depth_studs": 5.2,
+ "outside_faces": 1982,
+ "tris_unmerged": 3964,
+ "glow_share_outside": 0.0
+}

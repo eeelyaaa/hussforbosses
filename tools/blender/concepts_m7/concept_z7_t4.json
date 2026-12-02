@@ -1,0 +1,602 @@
+{
+"_doc": "Triple Horn (z7_t4, Epic, charger): a frill like a shield with amber spots, three bone horns, a hooked beak; rose with a bone frill. CONCEPT (P2-ART, 2026-12-02), tools/blender/concepts_m7/make_z7_creatures.py.",
+"id": "concept_z7_t4",
+"cube": 0.26,
+"height_cubes": 30,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"r1": "#C46F8F",
+"r2": "#B5637F",
+"r3": "#D07E9C",
+"bel": "#F2D9E2",
+"fr": "#EFE6CF",
+"fr2": "#E3D8BC",
+"rim": "#4A3A3E",
+"horn": "#F4EAD2",
+"beak": "#4A3A3E",
+"spot": "#F2A93A"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Head": {
+"pivot": [
+0,
+-6,
+14
+]
+},
+"FistL": {
+"pivot": [
+6,
+-3,
+12
+]
+},
+"FistR": {
+"pivot": [
+-6,
+-3,
+12
+]
+},
+"LegL": {
+"pivot": [
+6,
+12,
+12
+]
+},
+"LegR": {
+"pivot": [
+-6,
+12,
+12
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+0,
+-4,
+8,
+8,
+16,
+20
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-2,
+20,
+7,
+13,
+22
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+8,
+6,
+16,
+10
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"seg": [
+0,
+16,
+14,
+0,
+24,
+10,
+2.4
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+24,
+10,
+0,
+28,
+8,
+1.2
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+]
+},
+{
+"g": "LegL",
+"box": [
+4,
+10,
+0,
+8,
+15,
+10
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "FistL",
+"box": [
+5,
+-3,
+4,
+8,
+1,
+12
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-6,
+0,
+10,
+2,
+5
+],
+"c": [
+"r1",
+"r2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-7,
+0,
+5,
+-6,
+2
+],
+"c": [
+"horn"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-7,
+0,
+7,
+-6,
+2
+],
+"c": [
+"horn"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+8,
+-7,
+0,
+9,
+-6,
+2
+],
+"c": [
+"horn"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+7,
+5,
+-4,
+17
+],
+"c": [
+"r1",
+"r1",
+"r1",
+"r2",
+"r2",
+"r3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-5,
+12,
+11,
+-3,
+26
+],
+"c": [
+"fr",
+"fr2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-5,
+26,
+9,
+-3,
+28
+],
+"c": [
+"fr",
+"fr2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-5,
+28,
+6,
+-3,
+30
+],
+"c": [
+"fr",
+"fr2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+11,
+-5,
+13,
+12,
+-3,
+26
+],
+"c": [
+"rim"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+9,
+-5,
+26,
+11,
+-3,
+27
+],
+"c": [
+"rim"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+9,
+-5,
+27,
+10,
+-3,
+29
+],
+"c": [
+"rim"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+6,
+-5,
+29,
+9,
+-3,
+30
+],
+"c": [
+"rim"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-5,
+30,
+6,
+-3,
+31
+],
+"c": [
+"rim"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+7,
+-5,
+20,
+9,
+-4,
+22
+],
+"c": [
+"spot"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+3,
+-5,
+24,
+5,
+-4,
+26
+],
+"c": [
+"spot"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+8,
+-5,
+14,
+10,
+-4,
+16
+],
+"c": [
+"spot"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"seg": [
+3.5,
+-13,
+16,
+4.5,
+-21,
+22,
+1.1
+],
+"c": [
+"horn"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"seg": [
+0,
+-14,
+11,
+0,
+-17,
+14,
+1.0
+],
+"c": [
+"horn"
+]
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+12,
+4,
+-13,
+15
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+12,
+2,
+-13,
+14
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-15,
+15,
+4,
+-14,
+16
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-15,
+14,
+2,
+-14,
+15
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-16,
+9,
+3,
+-14,
+11
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+7,
+2,
+-14,
+8
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+8,
+2,
+-14,
+9
+],
+"c": [
+"pink"
+],
+"mirror": true
+}
+]
+}

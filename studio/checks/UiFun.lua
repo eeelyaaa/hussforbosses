@@ -221,11 +221,30 @@ local ok, err = pcall(function()
 			if ps then maxDev = math.max(maxDev, math.abs(ps.Scale - 1)) end
 		end
 		check(maxDev < 0.01, "A3: the open and the stagger are over by 0.45 s", maxDev)
-		local before = Kit.motionStats().started
-		m.refresh()
+		-- PRESAVE-A4 (2026-12-02): count only the tweens Kit starts on THIS modal. `motionStats().started` is global: a HUD badge hop or an
+		-- attention pulse elsewhere (TweenService direct, on the shared beat) landing inside the 0.1 s window failed this row at random.
+		local mine, total = 0, 0
+		local origTween = Kit.tween
+		Kit.tween = function(obj, ...)
+			total += 1
+			local fNow = Hud.layer():FindFirstChild("Modal_FunProbe")
+			if fNow and typeof(obj) == "Instance" and (obj == fNow or obj:IsDescendantOf(fNow)) then
+				mine += 1
+			end
+			return origTween(obj, ...)
+		end
+		local okR, errR = pcall(m.refresh)
 		task.wait(0.1)
+		Kit.tween = origTween
 		local f2 = Hud.layer():FindFirstChild("Modal_FunProbe")
-		check(Kit.motionStats().started == before and f2 ~= nil and f2.Panel:FindFirstChild("Open") == nil, "A4: refresh() on an open modal starts no tween and shows the panel at rest", tostring(Kit.motionStats().started - before))
+		local lowPop = 0
+		if f2 then
+			for _, c in ipairs(f2.Panel.Body:GetChildren()) do
+				local ps = c:FindFirstChild("Pop")
+				if ps and math.abs(ps.Scale - 1) > 0.01 then lowPop += 1 end
+			end
+		end
+		check(okR and mine == 0 and lowPop == 0 and f2 ~= nil and f2.Panel:FindFirstChild("Open") == nil, "A4: refresh() on an open modal starts no tween and shows the panel at rest", ("modal tweens %d (all Kit %d) popOff %d %s"):format(mine, total, lowPop, okR and "" or tostring(errR)))
 		m.close()
 		task.wait(0.05)
 		check(Hud.layer():FindFirstChild("Modal_FunProbe") ~= nil, "A5: the frame is still there 0.05 s after close()")

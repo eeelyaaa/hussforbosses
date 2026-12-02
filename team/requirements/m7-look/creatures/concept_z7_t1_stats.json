@@ -1,0 +1,12 @@
+{
+ "id": "concept_z7_t1",
+ "cube": 0.2,
+ "cubes": 1680,
+ "height_cubes": 21,
+ "height_studs": 4.2,
+ "width_studs": 2.8,
+ "depth_studs": 8.0,
+ "outside_faces": 1632,
+ "tris_unmerged": 3264,
+ "glow_share_outside": 0.0
+}

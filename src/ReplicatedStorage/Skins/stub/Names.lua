@@ -66,9 +66,9 @@ return {
 			rowBeaten = "rowBeaten", rowEnds = "rowEnds", rowTitan = "rowTitan", rowTitanLeft = "rowTitanLeft", rowTitanNone = "rowTitanNone",
 			rowRush = "rowRush", rowRushSpan = "rowRushSpan", today = "today", tomorrow = "tomorrow",
 			days = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
-			fmtDate = "fmtDate", fmtTime = "fmtTime", fmtTimeHour = "fmtTimeHour", am = "am", pm = "pm", timesJoin = "timesJoin", chipLabel = "chipLabel",
+			fmtDate = "fmtDate", fmtTime = "fmtTime", fmtTimeHour = "fmtTimeHour", am = "am", pm = "pm", timesJoin = "timesJoin", chipLabel = "chipLabel", tabEvents = "tabEvents",
 		},
-		zoneGoal = { next = "next", nextShort = "nextShort", rebirth = "rebirth", rebirthShort = "rebirthShort", ready = "ready", tooStrong = "tooStrong", ringGiant = "ringGiant" }, -- M7 W2: mirrors brickbrawl
+		zoneGoal = { next = "next", nextShort = "nextShort", nextCompact = "nextCompact", rebirthCompact = "rebirthCompact", rebirth = "rebirth", rebirthShort = "rebirthShort", ready = "ready", tooStrong = "tooStrong", ringGiant = "ringGiant" }, -- M7 W2: mirrors brickbrawl
 		meter = { title = "title", count = "count", near = "near", rest = "rest", full = "full", fmtMS = "fmtMS" }, -- M7 W2: mirrors brickbrawl
 		petTile = { fightLost = { say = "say", free = "free", pet = "pet" }, offlineCapped = { say = "say", free = "free", pet = "pet" } }, -- M7 W2: mirrors brickbrawl
 		bonusChips = { hearts = "hearts", vault = "vault", mole = "mole", pig = "pig", duck = "duck", badger = "badger" },
