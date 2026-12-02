@@ -398,3 +398,9 @@ the four boards with fake rows. NOT seen: the chip's CARRY SPEED state, a lane r
 bought or claimed by a command. Lesson in `lessons.md`: set the two attributes as the LAST edit-mode step and read them back before Play.
 
 End state: Workspace attributes `HussForBosses` only; both locks released; committed locally (not pushed).
+
+## 2026-12-01 22:05, after the evening build's ready block
+- The manager's top-speed test: a temporary Studio-only switch set run and carry to 75; they said "this speed feels good". Switch removed, no cap.
+- REL-UPG-2 and REL-HUD-4 (their words in `team/decisions.md`): Carry Speed row always listed; the Speed chip always SPEED. SpeedChip 195/0, ScreensUp pass; the row seen on screen, the chip while carrying not seen. Saved to Roblox 21:59:14. Commit `2e7f340`.
+- M7 notes added to `requirements/m7-plan.md` (`832302e`). Locks released; Workspace attributes `HussForBosses` only.
+- The manager was about to publish and Shut Down All Servers. Not confirmed here. Next action: the 9pm check chat (`team/handoffs/2026-12-01-evening-check.md`), starting with the play checks the evening gate did not run.

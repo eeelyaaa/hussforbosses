@@ -36,7 +36,12 @@ M7 is a separate chat (`/build huss-for-bosses until M7`), started by the manage
   Select" $10 a day, 6 images, ends Dec 7; "Plays" $6 a day, 9 or more images, **no end date when last read**. Both showed "Gameplay
   video not found". Read the real on/off state and start time in Ads Manager; do not assume. Plan: `team/requirements/ad-campaign-1.md`.
 
-## The evening build: READY TO PUBLISH since 20:21 (saved to Roblox, committed locally; `team/build-state.md`, last block)
+## The evening build: last saved to Roblox 21:59, commit `2e7f340` (`team/build-state.md`, last block)
+Update, about 22:05: after 20:21 two small changes went in and were saved (21:59): the Carry Speed row is always listed (MAX look for a
+Rocket Duck owner) and the Speed chip always reads SPEED (REL-UPG-2, REL-HUD-4; `team/decisions.md`). The manager tested the top speed
+(75) in Studio and said "this speed feels good": no cap. They were about to publish and shut down all servers at about 22:05: ASK
+whether they did; do not assume. Two new M7 notes are in `team/requirements/m7-plan.md` (rarity on bosses in a base; the fight's RUN
+button lower on PC), commit `832302e`. The top-speed test line below is done.
 After the manager publishes: **Shut Down All Servers**, not the gentle restart (old servers cut the new upgrade levels down and save).
 Then the manager's top-speed test: 75 studs a second (Run Speed 13 with Rocket Duck); they decide on a cap.
 Left for overnight: the play checks the evening gate did not run (list in `build-state.md`), the S3 check row, the badge-hop cap,
