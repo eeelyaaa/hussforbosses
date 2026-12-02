@@ -15,16 +15,16 @@ Boosts.KEYS = {
 	-- multiplier on the perfect (and through the fit rule the two-huss) half-width, after the rebirth factor, bag and
 	-- fights. focus track, pet_focus.
 	zone = { base = function(_) return 1 end, min = 1, reader = "Systems/Punch Punch.zoneFor (client: Controllers/Hold zoneFor)" },
-	-- hearts at fight start: 3 + (hearts - 1) + 2 with pet_guard, at most 8 (the overlay draws up to 8).
-	hearts = { base = function(C) return C.Fight.HEARTS end, min = 1, max = 8, int = true, reader = "Systems/Fight start" },
+	-- hearts at fight start: 3 + (hearts - 1) + 2 with pet_guard, at most 9 (LVL-1: hearts 5 + pet = 9; the overlay fits 9).
+	hearts = { base = function(C) return C.Fight.HEARTS end, min = 1, max = 9, int = true, reader = "Systems/Fight start" },
 	-- multiplier on every boss's income (on top of level and rebirth). cash track, pet_cash.
 	income = { base = function(_) return 1 end, min = 1, reader = "Systems/Income Income.mult" },
-	-- run speed, studs/s: 24 + 1.5 x (walk - 1), x1.25 with pet_zoom. Highest 36 x 1.25 = 45.
-	walk = { base = function(C) return C.Carry.WALK end, min = 1, max = 60, reader = "Systems/Carry (spawn, after a carry)" },
+	-- run speed, studs/s (LVL-1): 36 + run add (Training.boostAdd: 54 at level 9, 60 at level 13), x1.25 with pet_zoom: highest 75.
+	walk = { base = function(C) return C.Carry.WALK end, min = 1, max = 80, reader = "Systems/Carry (spawn, after a carry)" },
 	-- carry speed as a share of run speed: 0.75 + 0.05 x (carry - 1); 1.0 with pet_zoom (add 0.25, clamped).
 	carryShare = { base = function(C) return C.Carry.CARRY / C.Carry.WALK end, min = 0.1, max = 1, reader = "Systems/Carry Carry.speed" },
-	-- pad cap seconds: 3600 x (2 + (vault - 1)) + 14400 with pet_vault: 2 h .. 10 h.
-	padCap = { base = function(C) return C.Base.PAD_CAP_S end, min = 60, max = 36000, int = true,
+	-- pad cap seconds: 3600 x (2 + (vault - 1)) + 14400 with pet_vault: 2 h .. 12 h (LVL-1: vault 7 = 8 h, + 4 h).
+	padCap = { base = function(C) return C.Base.PAD_CAP_S end, min = 60, max = 43200, int = true,
 		reader = "Systems/Income Income.capSeconds (settleOp / secondsOn / onPad, so Offline; Base.State capSeconds); M3-F6-1" },
 } :: { [string]: Key }
 

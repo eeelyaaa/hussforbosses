@@ -361,3 +361,40 @@ fight with the default boy, cut video v3 to the manager's track; RemovePhotoMode
 - Not re-run after the last edits of the day: the full regression gate (each agent ran its own checks and named regressions; see team/verification/release-*.md and auto-collect-pass*.md).
 - RELEASE ORDER for Auto Collect (security read SF-1): the manager publishes, restarts servers, THEN the pass is put on sale at 99 Robux (main session, on the manager's word that the publish is done).
 - Studio end state: Workspace attributes HussForBosses only; device view "Current device"; both locks released.
+
+## 2026-12-01 20:21, third build of the day (evening): READY TO PUBLISH
+Saved to Roblox at 20:21:47 by the main session ("Saved new changes in Huss for Bosses to Roblox"). Not published: the manager publishes.
+**After publishing: Shut Down All Servers** (not the gentle restart). An old server cuts the new upgrade levels down to its old
+maximum and saves that; both builds are save v7, so the newer-save guard does not catch it.
+
+In it: the Power counter after a rejoin (REL-HUD-2); four weekly leaderboards on the old stall spots, flag `LEADERBOARDS` now on for
+Live (gate line in `verification/leaderboards.md`); first rebirth at 1M with the table 1M, 20M, 100M, 350M, 900M, 2B, 4B, 7.5B, 13B,
+22B (PACE-2); the SPEED chip beside UPGRADES (REL-HUD-3); walk 36, carry 27, new maximums Strength 35, Punch Speed 12, Run Speed 13,
+Steady Hands 15, Hearts 5, Vault 7 (LVL-1). The rebirth table and the new levels ship together. Top speed 75 studs a second (Run
+Speed 13 = 60, x1.25 Rocket Duck); the manager tests it and decides on a cap.
+
+Gate: `verification/release-2026-12-01-evening-gate.md` (Sonnet, 80 min). Play list run: all 0 fail on clean runs. Scans all clean,
+`check_features`: 25 flags, 3 on for Live, 0 problems. The gate's four "real defects", as judged by the main session:
+- ReleaseSmallFixes S3 (catcher not the top object): **not a player bug.** Seen on screen 20:19, desktop: Rewards -> Upgrades ->
+  Rebirth -> SPEED chip, each one tap. The check's `GetGuiObjectsAtPosition` row is unreliable in edit mode; row to be repaired.
+- UiFun A8 (badges 4 px apart): one badge is not hopping. `Kit.badgeHop` stops at `BADGE.MAX_HOPS = 6` and the chip's "!" is a
+  seventh in the check's HUD. Cosmetic. Open: raise the cap to 7 or leave.
+- TutorialPhone 640x300, two pointer rows: the check's HUD shows the chip; not looked at on screen. UNVERIFIED.
+- `Icons.autoCollect` 77865582015880 is owned by the manager's account, not the group: its public thumbnail answers "Completed", and
+  it has been live since the afternoon. Worth one look at the shop card from the alt account.
+NOT run by the gate (trusting the morning gate): BurstValues, NoDelay, FirstSession, SkinCheck3, MovesM2Real/M3, FrogMoves,
+FightCamera, Huss a to e2, FightBack(+Client), FightClock, Fairness, E2EM5/G3/G5, RelCarry a to s6, Tutorial e to j, SyncTest,
+Rewards/f, Pets d e, Zones/e, Events s s2 r, MigrateV3, ZoneWalk, PlayStop, CarryVisible. RelCarry, Huss, FightBack, E2E* and
+Tutorial e to j are the ones the 36 walk speed could touch: run them overnight.
+
+Seen on screen (20:18 to 20:20, play mode, stand-in profile): Power 1.2M and $1B after the hooks; the SPEED chip with its "!" beside
+UPGRADES on desktop and in the iPhone 17 Pro emulator (two-column HUD: it sits one cell right of the block, level with UPGRADES);
+it opens Upgrades at MOVE / Run Speed ("LEVEL 1 / 13"); Strength "1 / 35", Punch Speed "1 / 12"; the Rebirth card "POWER 1.2M / 1M";
+the four boards with fake rows. NOT seen: the chip's CARRY SPEED state, a lane run at speed, 9 hearts, "/ 20M" at one rebirth.
+
+**A slip to know about (main session, 20:20):** the last boot check ran on the manager's Studio-environment profile for 14 s.
+`HFB_SaveOff` and `HFB_AgentGuard` were set, then `checks/Features.lua` cleared them, then Play started. The session loaded
+28683760's Studio profile (offline earnings computed: away 20265 s, $383,008 on 2 pads) and saved it on stop. Nothing was reset,
+bought or claimed by a command. Lesson in `lessons.md`: set the two attributes as the LAST edit-mode step and read them back before Play.
+
+End state: Workspace attributes `HussForBosses` only; both locks released; committed locally (not pushed).

@@ -162,3 +162,19 @@ Evidence `verification/release-analytics.md`; TEAM CALL REL-AN-1..4. `tools/chec
 - [x] PTR-2 server: `Systems/PlaytimeRewards.lua`, Net family `PlaytimeRewards`, analytics names (`studio/checks/PlaytimeRewards.lua` 41/0, play smoke 11/0) (scripter-playtime). Pass 1 Function: server side verified; claim over the wire with the UI UNVERIFIED
 - [ ] PTR-3 UI (gui-playtime), PTR-ECON, PTR-SEC, PTR-GATE (adds `GATE: PASS` to `verification/playtime-rewards.md`, then the one-line Live flip)
 - Note for the M7 orchestrator: save is now **v7**; M7 code that asserts `VERSION == 6` rebases on v7 (plan 4.3).
+
+## Weekly leaderboards (2026-12-01; the manager: "3 different leaderboards that we can publish right away")
+- [x] LB-SERVER `Systems/Leaderboards.lua`, `Config/Leaderboards.lua`, Net family `Leaderboards`, flag `LEADERBOARDS` (Live off), `Session.onEarned`, hooks LbWeek/LbFake/LbRefresh; `studio/checks/Leaderboards.lua` 48/0; Features 14/0, PlaytimeRewards 45/0, Saving/a 60/0, Base/a 39/0, Base/b 15/0 (scripter-leaderboards). Pass 1 Function: server done.
+- [x] LB-RANK own rank (top 100 fetched, `you.rank` / `you.beyond`) 54/0; LB-4 fourth board `bosses` (captures), FLUSH_S 90: Leaderboards 63/0, Features 14/0, CoreLoop a/b 20/0, 36/0 (scripter-leaderboards)
+- [ ] LB-W display and hub boards (builder-leaderboards)
+- [ ] LB on-screen checks (main session, computer use) and the two-device published check after the Live flip: `UNVERIFIED`
+- [ ] LB-GATE: `GATE: PASS` in `verification/leaderboards.md`, then the one-line Live flip (main session)
+
+## Rebirth pacing (PACE-1 answer `requirements/first-rebirth-pacing.md`; PACE-2 in `decisions.md`)
+- [x] PACE-2 `Config.Rebirth.REQUIRED` = 1M, 20M, 100M, 350M, 900M, 2B, 4B, 7.5B, 13B, 22B (the manager: 1M first, later ones progressively harder; [4..10] with the new levels, LVL-PLAN-1); `Ui/Rebirth.lua` fallback, `Controllers/Tutorial.lua` fallback, `checks/Rebirth.lua`, `checks/ScreensA.lua` (scripter-rebirth-2m, opus). Checks: Rebirth a 18/1 (the 1 is pre-existing: "kept exactly" sees `flags.FirstRebirth`, written by REL-AN-2's Funnel mark at the rebirth; not the threshold), b 7/0, c 8/0; Tutorial b 12/0, c 9/0, d 19/0 (T13 -> T14); SaveV6 49/0, SaveV7 23/0; ScreensA 3025/0 (rebirth card "POWER 1.2M / 1M"); ScreensTutorial 5997/14 (dim/vignette/hole after step 6 at one viewport, varies by run: the overlay's, not this change). On-screen: `UNVERIFIED` (rebirth card and T13 line). Ships with the new levels (B.4).
+
+## Walk speed x1.5 and more levels (LVL-1, `requirements/more-levels-and-walk-speed.md`)
+- [x] LVL-1 built (scripter-levels, opus): walk 24 -> 36, Run Speed 13 levels (top 60, 75 with Rocket Duck), Strength 35, Punch Speed 12, Steady Hands 15, Hearts 5 (9 with the pet), Pad Vault 7; FightOverlay draws 9 hearts; checks updated; new `checks/Levels.lua`. Checks: Levels 20/0 (+ my SaveOff row), Training a/b/c, Bag a, Hazards a/b/c, CoreLoop a/b, Pets a, Robux a, RelCarry a/b/c, WalkSpeed, Tutorial a-c, Saving a-e, SaveV6, SaveV7, CarryVisible: all pass (`verification/release-levels-walk-speed.md`).
+- [ ] On-screen checks (main session): the lane at 75 on a phone view, hazards, stopping at a ring, Upgrades bars, 9 hearts: `UNVERIFIED`
+- [ ] Curves FirstBossPlaced band re-baseline (tuned at walk 24): not run
+- [ ] BLOCKED: manager: at publish, Creator Hub > Shut down all servers (old servers cut new track levels on save)

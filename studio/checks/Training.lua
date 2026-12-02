@@ -98,7 +98,7 @@ else
 
 	if ctx.phase == "a" then
 		-- the numbers on paper: D 3.1 verbatim
-		local D = { walk = { 9, 989000, 24 }, carry = { 6, 172500 }, focus = { 11, 32.8e6 }, hearts = { 4, 404e6 }, mult = { 21, 503e9 }, cash = { 11, 24.9e9 }, vault = { 5, 43.3e6 } }
+		local D = { walk = { 13, 79.9e6, 36 }, carry = { 6, 172500 }, focus = { 15, 2.02e9 }, hearts = { 5, 40.404e9 }, mult = { 21, 503e9 }, cash = { 11, 24.9e9 }, vault = { 7, 7.0433e9 } } -- LVL-1: walk, focus, hearts, vault
 		local bad = {}
 		for _, t in ipairs(NEW) do
 			local row = T.TRACKS[t]
@@ -108,7 +108,7 @@ else
 				table.insert(bad, ("%s max %s n %d total %s"):format(t, s(row.max), #row.COST, s(sum)))
 			end
 		end
-		L.check(ctx, "D 3.1: seven tracks, max = purchases + 1, totals 989K / 172.5K / 32.8M / 404M / 503B / 24.9B / 43.3M (1%)", #bad == 0 and #NEW == 7, table.concat(bad, "; "))
+		L.check(ctx, "D 3.1 + LVL-1: seven tracks, max = purchases + 1, totals 79.9M / 172.5K / 2.02B / 40.4B / 503B / 24.9B / 7.04B (1%)", #bad == 0 and #NEW == 7, table.concat(bad, "; "))
 		L.check(ctx, "Upgrades.Buy has a rate (5 a second) in Net", L.Net.rateFor("Upgrades", "Buy") == 5, L.Net.rateFor("Upgrades", "Buy"))
 		L.check(ctx, "a fresh profile: every track at level 1", (function() for _, t in ipairs(NEW) do if lv(t) ~= 1 then return false end end return true end)(), snapUp())
 
@@ -196,7 +196,7 @@ else
 		setCash(1e15)
 		setLevels({ walk = T.TRACKS.walk.max })
 		local s2 = Training.statePayload(p)
-		L.check(ctx, "State at Run Speed max: no next price for walk, level 9", s2.next.walk == nil and s2.levels.walk == T.TRACKS.walk.max)
+		L.check(ctx, "State at Run Speed max: no next price for walk, level 13 (LVL-1)", s2.next.walk == nil and s2.levels.walk == T.TRACKS.walk.max)
 		local n0 = Training.stats.states
 		Training.sendState(p)
 		Training.sendState(p)
@@ -210,45 +210,45 @@ else
 		T.BUY_RATE = 1000
 		local hum = ctx.hum
 		-- Boosts values at each track's max, alone and with every pet (D 3.1 formulas)
-		setLevels({ walk = 9, carry = 6, focus = 11, hearts = 4, mult = 21, cash = 11, vault = 5 })
+		setLevels({ walk = 13, carry = 6, focus = 15, hearts = 5, mult = 21, cash = 11, vault = 7 }) -- LVL-1 maxes
 		local v = Boosts.summary(p)
-		L.check(ctx, "every track at max: walk 36, carryShare 1.00, zone 1.30, hearts 6, power 2.00, income 1.50, padCap 21,600",
-			near(v.walk, 36) and near(v.carryShare, 1) and near(v.zone, 1.3) and v.hearts == 6 and near(v.power, 2) and near(v.income, 1.5) and v.padCap == 21600,
+		L.check(ctx, "every track at max (LVL-1): walk 60, carryShare 1.00, zone 1.42, hearts 7, power 2.00, income 1.50, padCap 28,800",
+			near(v.walk, 60) and near(v.carryShare, 1) and near(v.zone, 1.42) and v.hearts == 7 and near(v.power, 2) and near(v.income, 1.5) and v.padCap == 28800,
 			game:GetService("HttpService"):JSONEncode(v))
 		passes({ pass_2x_power = "on", pass_2x_cash = "on", pass_fast_carry = "on", pass_pet_guard = "on", pass_pet_focus = "on", pass_pet_vault = "on" })
 		v = Boosts.summary(p)
-		L.check(ctx, "with the pets: walk 45, carry 45, zone 1.625, hearts 8 (cap), power 4, income 3, padCap 36,000",
-			near(v.walk, 45) and near(Boosts.carrySpeed(p), 45) and near(v.zone, 1.625) and v.hearts == 8 and near(v.power, 4) and near(v.income, 3) and v.padCap == 36000,
+		L.check(ctx, "with the pets (LVL-1): walk 75, carry 75, zone 1.775, hearts 9 (cap), power 4, income 3, padCap 43,200 (cap)",
+			near(v.walk, 75) and near(Boosts.carrySpeed(p), 75) and near(v.zone, 1.775) and v.hearts == 9 and near(v.power, 4) and near(v.income, 3) and v.padCap == 43200,
 			game:GetService("HttpService"):JSONEncode(v))
 		passes()
 		setLevels({ walk = 1, carry = 1, focus = 1, hearts = 1, mult = 1, cash = 1, vault = 1 })
 		v = Boosts.summary(p)
-		L.check(ctx, "back at level 1: every key at its base (24, 0.75, 1, 3, 1, 1, 7,200)", near(v.walk, 24) and near(v.carryShare, 0.75) and near(v.zone, 1) and v.hearts == 3 and near(v.power, 1) and near(v.income, 1) and v.padCap == 7200)
+		L.check(ctx, "back at level 1: every key at its base (36, 0.75, 1, 3, 1, 1, 7,200)", near(v.walk, 36) and near(v.carryShare, 0.75) and near(v.zone, 1) and v.hearts == 3 and near(v.power, 1) and near(v.income, 1) and v.padCap == 7200)
 
 		-- Run Speed: the Humanoid's WalkSpeed, bought level by level (Carry applies Boosts on change)
 		setCash(1e9)
 		local speeds, okW = {}, true
 		for i = 1, 8 do
 			buy("walk")
-			local want = 24 + 1.5 * i
+			local want = 36 + 2.25 * i -- LVL-1: x1.5 of 24 + 1.5 x i
 			local got = L.waitFor(function() return near(hum.WalkSpeed, want) end, 2)
 			table.insert(speeds, s(hum.WalkSpeed))
 			if not got then okW = false end
 		end
-		L.check(ctx, "Run Speed bought 8 times: WalkSpeed 25.5, 27, ... 36 (measured on the Humanoid each time)", okW, table.concat(speeds, ","))
+		L.check(ctx, "Run Speed bought 8 times: WalkSpeed 38.25, 40.5, ... 54 (LVL-1; measured on the Humanoid each time)", okW, table.concat(speeds, ","))
 		-- Carry Speed: walk x share while carrying, measured on the Humanoid
 		grant("z1_t1")
 		local share1 = if Config.Carry.SLOWDOWN then 0.75 else 1 -- REL-CARRY-13: SLOWDOWN off = the carrier keeps the run speed
-		local c1 = L.waitFor(function() return near(hum.WalkSpeed, 36 * share1) end, 2)
-		L.check(ctx, ("carrying at Run 36, Carry level 1: WalkSpeed %s (SLOWDOWN=%s)"):format(tostring(36 * share1), tostring(Config.Carry.SLOWDOWN)), c1 == true, hum.WalkSpeed)
+		local c1 = L.waitFor(function() return near(hum.WalkSpeed, 54 * share1) end, 2)
+		L.check(ctx, ("carrying at Run 54, Carry level 1: WalkSpeed %s (SLOWDOWN=%s)"):format(tostring(54 * share1), tostring(Config.Carry.SLOWDOWN)), c1 == true, hum.WalkSpeed)
 		clearCarry()
 		task.wait(0.2)
 		for _ = 1, 5 do buy("carry") end
 		grant("z1_t1")
-		local c2 = L.waitFor(function() return near(hum.WalkSpeed, 36) end, 2)
-		L.check(ctx, "Carry bought 5 times (level 6): carrying at 36 (100% of run), Carry.speed 36", c2 == true and near(Carry.speed(p), 36), ("%s / %s"):format(s(hum.WalkSpeed), s(Carry.speed(p))))
+		local c2 = L.waitFor(function() return near(hum.WalkSpeed, 54) end, 2)
+		L.check(ctx, "Carry bought 5 times (level 6): carrying at 54 (100% of run), Carry.speed 54", c2 == true and near(Carry.speed(p), 54), ("%s / %s"):format(s(hum.WalkSpeed), s(Carry.speed(p))))
 		-- the hazard slack follows the carry speed (D 3.1: 1.5 x carry / 18)
-		L.check(ctx, "hazard tolerance: 1.5 at carry 18, 3.0 at 36, 3.75 at 45; this carrier 3.0", near(Config.Hazards.toleranceFor(18), 1.5) and near(Config.Hazards.toleranceFor(36), 3) and near(Config.Hazards.toleranceFor(45), 3.75) and near(Config.Hazards.toleranceFor(Carry.speed(p)), 3), Config.Hazards.toleranceFor(Carry.speed(p)))
+		L.check(ctx, "hazard tolerance (LVL-1): 2.25 at carry 27, 4.5 at 54, 6.25 at 75, 6.67 at 80+ (clamp); this carrier 4.5", near(Config.Hazards.toleranceFor(27), 2.25) and near(Config.Hazards.toleranceFor(54), 4.5) and near(Config.Hazards.toleranceFor(75), 6.25) and near(Config.Hazards.toleranceFor(100), 1.5 * 80 / 18) and near(Config.Hazards.toleranceFor(Carry.speed(p)), 4.5), Config.Hazards.toleranceFor(Carry.speed(p)))
 		-- Shared/Hazards honours the tolerance it is given: a body 2.0 .. 2.9 studs inside the log hits at 1.5 and not at 3.0
 		local track = Hazards.track(1)
 		local probeOk, probeDetail = false, "no log track in the place"
@@ -280,7 +280,7 @@ else
 		L.check(ctx, "Shared/Hazards.hitsId takes the tolerance (a body 2.0..2.9 inside: hit at 1.5, not at 3.0; default 1.5)", probeOk, probeDetail)
 		clearCarry()
 		task.wait(0.2)
-		L.check(ctx, "after the carry: WalkSpeed back to 36", L.waitFor(function() return near(hum.WalkSpeed, 36) end, 2) == true, hum.WalkSpeed)
+		L.check(ctx, "after the carry: WalkSpeed back to 54", L.waitFor(function() return near(hum.WalkSpeed, 54) end, 2) == true, hum.WalkSpeed)
 
 		-- Steady Hands: the perfect half-width Punch.zoneFor gives (bag; Speed 1, Power 0)
 		setLevels({ focus = 1 })
@@ -415,8 +415,8 @@ else
 		task.wait(0.5)
 		L.check(ctx, "Rejoin: the same levels and cash", Session.get(p) ~= nil and snapUp() == want, Session.get(p) and snapUp())
 		local function hws() local h = ctx.p.Character and ctx.p.Character:FindFirstChildOfClass("Humanoid"); return h and h.WalkSpeed or 0 end
-		local wsOk = L.waitFor(function() return near(hws(), 27) end, 3) == true
-		L.check(ctx, "and their effects: walk 27, hearts 4, power 1.10, padCap 10,800 (Boosts), Humanoid WalkSpeed 27", near(Boosts.get(p, "walk"), 27) and Boosts.get(p, "hearts") == 4 and near(Boosts.get(p, "power"), 1.1) and Boosts.get(p, "padCap") == 10800 and wsOk,
+		local wsOk = L.waitFor(function() return near(hws(), 40.5) end, 3) == true -- LVL-1: walk 3 = 36 + 4.5 (was 27)
+		L.check(ctx, "and their effects: walk 40.5, hearts 4, power 1.10, padCap 10,800 (Boosts), Humanoid WalkSpeed 40.5 (LVL-1)", near(Boosts.get(p, "walk"), 40.5) and Boosts.get(p, "hearts") == 4 and near(Boosts.get(p, "power"), 1.1) and Boosts.get(p, "padCap") == 10800 and wsOk,
 			("walk %s hearts %s power %s padCap %s, Humanoid %s"):format(s(Boosts.get(p, "walk")), s(Boosts.get(p, "hearts")), s(Boosts.get(p, "power")), s(Boosts.get(p, "padCap")), s(hws())))
 		workspace:SetAttribute("HFB_Leave", nil)
 		workspace:SetAttribute("HFB_Rejoin", nil)
@@ -430,7 +430,7 @@ else
 		local allOne = true
 		for _, t in ipairs(NEW) do if lv(t) ~= 1 then allOne = false end end
 		L.check(ctx, "rebirth accepted: every new track back to 1, rebirths 1", res and res.ok == true and allOne and prof().rebirths == 1 and Training.stats.resets == resets0 + 1, snapUp())
-		L.check(ctx, "after the rebirth: walk 24, hearts 3, power 1 (Boosts), padCap 7,200; the rebirth multiplier is separate (Bag.mult 1 x rebirth)", near(Boosts.get(p, "walk"), 24) and Boosts.get(p, "hearts") == 3 and near(Boosts.get(p, "power"), 1) and Boosts.get(p, "padCap") == 7200 and near(Bag.mult(p), Config.Rebirth.POWER_MULT(1)), Bag.mult(p))
+		L.check(ctx, "after the rebirth: walk 36, hearts 3, power 1 (Boosts), padCap 7,200; the rebirth multiplier is separate (Bag.mult 1 x rebirth)", near(Boosts.get(p, "walk"), 36) and Boosts.get(p, "hearts") == 3 and near(Boosts.get(p, "power"), 1) and Boosts.get(p, "padCap") == 7200 and near(Bag.mult(p), Config.Rebirth.POWER_MULT(1)), Bag.mult(p))
 		local okR = Session.save(p, "check")
 		local _, rec2 = Session._test.rawRead(p.UserId)
 		L.check(ctx, "the reset is in the saved record", okR == true and type(rec2) == "table" and rec2.upgrades and rec2.upgrades.walk == 1 and rec2.upgrades.mult == 1, rec2 and rec2.upgrades and rec2.upgrades.walk)

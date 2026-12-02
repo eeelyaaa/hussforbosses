@@ -18,7 +18,7 @@ local C = Config.Carry
 local Boosts = require(game:GetService("ServerScriptService").Systems.Boosts)
 local ZOOM = C.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult
 
-L.check(ctx, "Config: walk 24, carry 18, Fast Carry 24", C.WALK == 24 and C.CARRY == 18 and C.FAST_CARRY == 24,
+L.check(ctx, "Config (LVL-1, x1.5): walk 36, carry 27, Fast Carry 36", C.WALK == 36 and C.CARRY == 27 and C.FAST_CARRY == 36,
 	("%s %s %s"):format(L.s(C.WALK), L.s(C.CARRY), L.s(C.FAST_CARRY)))
 L.check(ctx, "ratios kept: carry 0.75 x walk, Fast Carry = walk", C.CARRY == C.WALK * 0.75 and C.FAST_CARRY == C.WALK)
 L.check(ctx, "hazard hit tolerance 1.5 studs", Config.Hazards.HAZARD_TOLERANCE == 1.5, Config.Hazards.HAZARD_TOLERANCE)
@@ -36,13 +36,13 @@ local function clearCarry()
 	task.wait(0.2)
 end
 
-L.check(ctx, "WalkSpeed on spawn = Boosts walk (24, or 30 when the account owns Fast Carry = pet_zoom)", ctx.hum.WalkSpeed == Boosts.get(p, "walk") and (ctx.hum.WalkSpeed == C.WALK or ctx.hum.WalkSpeed == ZOOM), ctx.hum.WalkSpeed)
+L.check(ctx, "WalkSpeed on spawn = Boosts walk (36, or 45 when the account owns Fast Carry = pet_zoom)", ctx.hum.WalkSpeed == Boosts.get(p, "walk") and (ctx.hum.WalkSpeed == C.WALK or ctx.hum.WalkSpeed == ZOOM), ctx.hum.WalkSpeed)
 
 -- a respawn gets it too
 p:LoadCharacter()
 task.wait(1.5)
 local hum2 = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-L.check(ctx, "WalkSpeed after a respawn = Boosts walk (24 or 30)", hum2 ~= nil and hum2.WalkSpeed == Boosts.get(p, "walk"), hum2 and hum2.WalkSpeed)
+L.check(ctx, "WalkSpeed after a respawn = Boosts walk (36 or 45)", hum2 ~= nil and hum2.WalkSpeed == Boosts.get(p, "walk"), hum2 and hum2.WalkSpeed)
 ctx.char, ctx.hum, ctx.hrp = p.Character, hum2, p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 
 L.hook(ctx, "Wipe", true)
@@ -51,13 +51,13 @@ passes()
 clearCarry()
 Carry.begin(p, "z1_t1")
 task.wait(0.3)
-L.check(ctx, "carrying: WalkSpeed = Carry.CARRY (18), Carry.speed 18", ctx.hum.WalkSpeed == C.CARRY and Carry.speed(p) == C.CARRY, ctx.hum.WalkSpeed)
+L.check(ctx, "carrying: WalkSpeed = Carry.CARRY (27), Carry.speed 27", ctx.hum.WalkSpeed == C.CARRY and Carry.speed(p) == C.CARRY, ctx.hum.WalkSpeed)
 passes({ pass_fast_carry = "on" })
 task.wait(0.2)
-L.check(ctx, "Fast Carry forced (pet_zoom): WalkSpeed = WALK x 1.25 (30), full run speed", ctx.hum.WalkSpeed == ZOOM and Carry.speed(p) == ZOOM, ctx.hum.WalkSpeed)
+L.check(ctx, "Fast Carry forced (pet_zoom): WalkSpeed = WALK x 1.25 (45), full run speed", ctx.hum.WalkSpeed == ZOOM and Carry.speed(p) == ZOOM, ctx.hum.WalkSpeed)
 passes()
 clearCarry()
-L.check(ctx, "carry ended: WalkSpeed back to Carry.WALK (24)", ctx.hum.WalkSpeed == C.WALK, ctx.hum.WalkSpeed)
+L.check(ctx, "carry ended: WalkSpeed back to Carry.WALK (36)", ctx.hum.WalkSpeed == C.WALK, ctx.hum.WalkSpeed)
 
 local SH = L.SH
 local H = Config.Hazards

@@ -48,12 +48,13 @@ return {
 	ui = {
 		close = "X",
 		plotBoard = "plotBoard", -- mirrors brickbrawl (no {name}: the stub shows its own key)
+		leaderboards = byKey({ "timeTitle", "powerTitle", "cashTitle", "bossesTitle", "thisWeek", "resets", "you", "youRank", "youBeyond", "youNone", "empty", "unknownName", "days", "hoursMins", "mins" }), -- LB-W-1 mirrors brickbrawl
 		suffix = { "K", "M", "B", "T" }, -- number shortening (B16)
 		events = byKey({ "titanTag", "rushTag", "banner", "endsIn", "rushLine", "cardTitan", "cardRush", "titanWhat", "titanWhere", "titanReward", "titanOnce", "rushWhat", "rushWhere", "rushReward", "cardEnds", "unknownPlayer" }), -- M4-F10-2
 		perSecond = "perSecond",
 		cashPrefix = "cashPrefix",
 		percent = "percent",
-		tiles = { rebirth = "rebirth", settings = "settings", bag = "bag", shop = "shop", upgrades = "upgrades", pets = "pets", rewards = "rewards" },
+		tiles = { rebirth = "rebirth", settings = "settings", bag = "bag", shop = "shop", upgrades = "upgrades", pets = "pets", rewards = "rewards", speed = "speed", carry = "carry" },
 		robuxPrefix = "robuxPrefix",
 		baseActions = { sell = "sell", swap = "swap", pickUp = "pickUp", boss = "boss", bag = "bag", crate = "crate", take = "take", drop = "drop" }, -- REL-CARRY-2
 		boss = {

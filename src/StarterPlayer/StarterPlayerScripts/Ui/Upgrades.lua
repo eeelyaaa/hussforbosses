@@ -85,6 +85,7 @@ do -- a track in no group is drawn at the end of the last one
 end
 Upgrades.SECTIONS = SECTIONS
 
+local focusRow -- (defined above build)
 local PRESS_LOCK_S = 0.6 -- one press = one remote; a second press on the same track waits for the Result or this long
 
 local modal = nil
@@ -390,7 +391,58 @@ local function buyFx(r)
 	end)
 end
 
+-- REL-HUD-3 (the manager: players "aren't finding the walk speed upgrade"; then "make it say 'carry speed' when the person is carrying"):
+-- the speed chip on the HUD (Hud slot "speed", beside UPGRADES). Not carrying it is the Run Speed button (SPEED, the shoe, opens the screen at
+-- the Run Speed row). While a boss is carried (Controllers/Carry.state() == "carrying", the state Base's Sell/DROP row reads) it is CARRY SPEED
+-- (the fast-carry icon, the Carry Speed row). If the track it would point at has nothing to buy (maxed, or hidden by the server: the Fast
+-- Carry pass owner's Carry Speed) it points at the other one; it hides only when neither has anything left, and while the tutorial holds the
+-- HUD. Its "!" (Alerts rule `speed`, condition runSpeedAffordable) follows whether the next level of ITS track is affordable. Same for everyone.
+local chipTrack: string? = nil -- "walk" | "carry" | nil (hidden)
+Upgrades._carryingFn = nil -- test seam: function() -> boolean replacing the Carry controller's state
+local function carrying(): boolean
+	if Upgrades._carryingFn then
+		return Upgrades._carryingFn() == true
+	end
+	local ok, Carry = pcall(function()
+		return require(script.Parent.Parent.Controllers.Carry)
+	end)
+	if ok and type(Carry) == "table" and type(Carry.state) == "function" then
+		local good, st = pcall(Carry.state)
+		return good and st == "carrying"
+	end
+	return false
+end
+local function buyable(track: string): boolean
+	return shown(track) and cost(track) ~= nil
+end
+function Upgrades.chipTrack(): string?
+	return chipTrack
+end
+local function syncSpeedChip(force: boolean?)
+	local want: string? = nil
+	if not Hud.tutorialHolds() then
+		local first, second = "walk", "carry"
+		if carrying() then
+			first, second = "carry", "walk"
+		end
+		want = if buyable(first) then first elseif buyable(second) then second else nil
+	end
+	if force or want ~= chipTrack then
+		chipTrack = want
+		if want == "carry" then
+			Hud.setSlotFace("speed", N.ui.tiles.carry or "CARRY SPEED", "fastCarry")
+		elseif want == "walk" then
+			Hud.setSlotFace("speed", N.ui.tiles.speed or "SPEED", "run")
+		end
+		Hud.slotVisible("speed", want ~= nil)
+	end
+	local c = want and cost(want) or nil
+	Alerts.set("runSpeedAffordable", want ~= nil and c ~= nil and S.cash >= c)
+end
+Upgrades.syncSpeedChip = syncSpeedChip
+
 local function refreshTail()
+	syncSpeedChip()
 	refreshHero()
 	local any = affordableAny()
 	S.hudBadge = any
@@ -609,6 +661,27 @@ local function headerH(): number
 	return Hud.headerH() -- REL-UI-5: the modal header's own height (taller on touch)
 end
 
+-- REL-HUD-3: the Run Speed chip's cue: one short attention hop on the row's block (Kit.attention above the hero pulse, FOCUS_CUE_S), once per
+-- open from the chip. The scroll itself is set in build (the row's design-px offset is known there; reading it back from the screen mid-open
+-- measured the rows while they were still arriving). The cue waits for the open and the row stagger to settle.
+local FOCUS_CUE_S = 1.6
+local FOCUS_CUE_AT = 0.45
+function focusRow(list: ScrollingFrame, track: string)
+	task.wait(FOCUS_CUE_AT)
+	local r = S.rows[track]
+	if not list.Parent or not r or not r.row.Parent then
+		return
+	end
+	S.focused = track
+	if r.block and r.block.Parent then
+		local release = Kit.attention(r.block, 80, { mode = "hop", px = 6, period = 0.8 })
+		task.delay(FOCUS_CUE_S, release)
+	end
+	if not Upgrades._noGamepad and r.price and r.price.face then
+		Kit.padSelect(r.price.face) -- a gamepad lands on the row's own buy button
+	end
+end
+
 local function build(body: Frame, m)
 	S.rows = {}
 	local list = Kit.ScrollList(body, { name = "List", gap = ROW_GAP })
@@ -621,6 +694,8 @@ local function build(body: Frame, m)
 	local firstFace = nil
 	local n = 0
 	local staggered = {}
+	local y = Kit.edgePad() + hintH + ROW_GAP -- REL-HUD-3: the design-px offset of each strip and row in the list (the chip's scroll target)
+	local rowY, rowH, stripY = {}, {}, {}
 	for _, sec in ipairs(SECTIONS) do
 		local headed = false
 		for _, track in ipairs(sec.order) do
@@ -641,10 +716,14 @@ local function build(body: Frame, m)
 					end
 					table.insert(staggered, strip)
 					total += (U.sectionH or 28) + ROW_GAP
+					stripY[sec.key] = y
+					y += (U.sectionH or 28) + ROW_GAP
 				end
 				local r, h = buildRow(list, track, n, sec.accent)
 				table.insert(staggered, r.row)
 				total += h + ROW_GAP
+				rowY[track], rowH[track] = y, h
+				y += h + ROW_GAP
 				firstFace = firstFace or r.price.face
 				if S.flash[track] then
 					S.flash[track] = nil
@@ -663,9 +742,34 @@ local function build(body: Frame, m)
 	local avail = Hud.modalRoom() -- M5 P4: the same room the modal uses, so the list scrolls and the panel itself never does
 	local viewH = math.max(math.min(total, avail), 120)
 	list.Size = UDim2.new(1, 0, 0, viewH)
+	local focus = S.focus
+	S.focus = nil
+	if focus and rowY[focus] then
+		-- the row (with its group strip above it when both fit in the view) goes to the top of the list, a few px of air above
+		local want = rowY[focus] - 8
+		local sk = sectionOf(focus).key
+		if stripY[sk] and rowY[focus] + rowH[focus] - stripY[sk] <= viewH - 8 then
+			want = stripY[sk] - 6
+		end
+		S.scrollY = math.max(0, want) * Kit.scale() -- CanvasPosition is in screen px (the offsets here are design px)
+	end
 	task.defer(function()
 		if list.Parent then
 			list.CanvasPosition = Vector2.new(0, S.scrollY) -- after the canvas has measured itself
+			if focus then
+				task.spawn(focusRow, list, focus)
+				-- the canvas is not measured yet in this deferred step (the clamp keeps the position at 0): set it again each frame until it holds
+				local target = S.scrollY
+				task.spawn(function()
+					for _ = 1, 30 do
+						if not list.Parent or math.abs(list.CanvasPosition.Y - target) < 1 then
+							break
+						end
+						list.CanvasPosition = Vector2.new(0, target)
+						task.wait() -- a bounded retry (30 frames), not a polling loop
+					end
+				end)
+			end
 		end
 	end)
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
@@ -709,6 +813,16 @@ function Upgrades.open()
 	if S.firstFace and not Upgrades._noGamepad then
 		Kit.padSelect(S.firstFace)
 	end
+end
+
+-- REL-HUD-3: open the screen already scrolled to a track's row (the Run Speed chip: Upgrades.openAt("walk")); the UPGRADES tile keeps open()
+function Upgrades.openAt(track: string)
+	if not modal or not S.rows or Config.Training.TRACKS[track] == nil and track ~= "strength" and track ~= "speed" then
+		return
+	end
+	S.focus = track
+	Upgrades.open()
+	S.focus = nil -- a refused open (a fight) never leaves it for the next one
 end
 
 function Upgrades.close()
@@ -872,6 +986,37 @@ function Upgrades.start(_ctx)
 	Upgrades.build()
 	ScreenFun.start() -- the rarity reveal listens for boss wins from here (idempotent)
 	Hud.onOpen("upgrades", Upgrades.open)
+	Hud.onOpen("speed", function()
+		Upgrades.openAt(chipTrack or "walk")
+	end)
+	Hud.setChipWords({ N.ui.tiles.speed or "SPEED", N.ui.tiles.carry or "CARRY SPEED" })
+	Hud.onTileAdded(function(name: string)
+		if name == "speed" then
+			chipTrack = nil
+			syncSpeedChip(true) -- the chip is built hidden: show it (and its badge) as the state says, also after a HUD rebuild
+		end
+	end)
+	-- the tutorial hides the chip until it is over; a State from the server says when (the controller's own copy updates first: deferred)
+	task.spawn(function()
+		local ok, r = pcall(Net.get, "Tutorial", "State")
+		if ok and r then
+			r.OnClientEvent:Connect(function()
+				task.defer(syncSpeedChip)
+			end)
+		end
+	end)
+	-- the label switches the moment a carry starts or ends (the Carry controller's own handler runs first: deferred)
+	task.spawn(function()
+		local ok, r = pcall(Net.get, "Carry", "State")
+		if ok and r then
+			r.OnClientEvent:Connect(function()
+				task.defer(syncSpeedChip)
+			end)
+		end
+	end)
+	task.delay(26, function()
+		syncSpeedChip() -- the "tutorial unknown" hold (Tutorial.UNKNOWN_HOLD_S) ends on its own
+	end)
 	local parts = Counters.parts()
 	if parts and typeof(parts.cash) == "number" then
 		S.cash = parts.cash

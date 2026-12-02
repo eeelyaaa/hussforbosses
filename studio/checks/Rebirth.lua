@@ -104,8 +104,8 @@ if ctx.phase == "a" then
 	for k in pairs(seen) do if not keys[k] then table.insert(extra, k) end end
 	L.check(ctx, "[M2] RESET + KEPT name every schema key (and lock) exactly once", #missing == 0 and #extra == 0 and #dup == 0,
 		("missing %s extra %s dup %s"):format(table.concat(missing, ","), table.concat(extra, ","), table.concat(dup, ",")))
-	L.check(ctx, "the table: 10 rebirths, 10M .. 650M; multipliers x(1+n) bag, x(1+0.5n) income",
-		#Config.Rebirth.REQUIRED == 10 and Config.Rebirth.REQUIRED[1] == 10e6 and Config.Rebirth.REQUIRED[10] == 650e6 and Config.Rebirth.POWER_MULT(3) == 4 and Config.Rebirth.INCOME_MULT(3) == 2.5)
+	L.check(ctx, "the table (PACE-2): 10 rebirths, 1M, 20M .. 22B, rising; multipliers x(1+n) bag, x(1+0.5n) income",
+		#Config.Rebirth.REQUIRED == 10 and Config.Rebirth.REQUIRED[1] == 1e6 and Config.Rebirth.REQUIRED[2] == 20e6 and Config.Rebirth.REQUIRED[4] == 350e6 and Config.Rebirth.REQUIRED[10] == 22e9 and Config.Rebirth.POWER_MULT(3) == 4 and Config.Rebirth.INCOME_MULT(3) == 2.5)
 
 	-- build the run
 	Session.addCash(p, 5000, true) -- bought (as the Starter Pack would)
@@ -134,10 +134,10 @@ if ctx.phase == "a" then
 	local r2 = req({ confirmed = "true" })
 	local r3 = req({ confirmed = 1 })
 	L.check(ctx, "confirmed missing, 'true' or 1: refused 'state'", not r1.ok and r1.reason == "state" and r2.reason == "state" and r3.reason == "state" and same(before, snapshot()))
-	setPower(9999999)
+	setPower(Config.Rebirth.REQUIRED[1] - 1)
 	before = snapshot()
 	local r4 = req({ confirmed = true })
-	L.check(ctx, "Power 9,999,999 < 10M: refused 'power', nothing changed", not r4.ok and r4.reason == "power" and same(before, snapshot()), r4.reason)
+	L.check(ctx, "Power REQUIRED[1] - 1 (999,999 < 1M): refused 'power', nothing changed", not r4.ok and r4.reason == "power" and same(before, snapshot()), r4.reason)
 	setPower(12e6)
 	Carry.begin(p, "z1_t1", { level = 1 })
 	task.wait(0.05)
@@ -163,7 +163,10 @@ if ctx.phase == "a" then
 	L.check(ctx, "cash = min(cash, boughtCash): $50,000 with $5,000 bought -> $5,000; boughtCash 5,000 kept", q.cash == 5000 and q.boughtCash == 5000, ("%s / %s"):format(s(q.cash), s(q.boughtCash)))
 	local keptOk, keptBad = true, {}
 	for _, k in ipairs(Config.Rebirth.KEPT) do
-		if k ~= "rebirths" and k ~= "lock" and not same(before[k], q[k]) then keptOk = false; table.insert(keptBad, k) end
+		-- evening gate 2026-12-01: the rebirth now writes the once-flag flags.FirstRebirth (analytics); it is not a "kept" change, so compare flags without it
+		local qv = q[k]
+		if k == "flags" and type(qv) == "table" then qv = table.clone(qv); qv.FirstRebirth = nil end
+		if k ~= "rebirths" and k ~= "lock" and not same(before[k], qv) then keptOk = false; table.insert(keptBad, k) end
 	end
 	L.check(ctx, "kept exactly: version, boughtCash, zonesBeaten {1,2}, 3 tickets, starterPackGiven, purchases, nextUid, leftAt, flags, settings",
 		keptOk and q.rebirths == before.rebirths + 1 and j(q.zonesBeaten) == "[1,2]" and q.spinTickets == 3 and q.starterPackGiven == true and q.settings.music == 0.5,
@@ -183,7 +186,7 @@ if ctx.phase == "a" then
 		return type(x) == "table" and x.rebirths == 1 and x
 	end, 8)
 	L.check(ctx, "one save operation: the store's record already holds the rebirth (rebirths 1, 2 bosses, cash 5,000)", rec and #rec.bosses == 2 and rec.cash == 5000 and #rec.crate == 0, rec and ("%d bosses cash %s"):format(#rec.bosses, s(rec.cash)))
-	setPower(20e6)
+	setPower(Config.Rebirth.REQUIRED[2]) -- PACE-2: enough for rebirth 2, so only the cooldown refuses
 	local rc = req({ confirmed = true })
 	L.check(ctx, "a second request within 5 s: refused 'cooldown'", not rc.ok and rc.reason == "cooldown", rc.reason)
 elseif ctx.phase == "b" then
@@ -195,7 +198,7 @@ elseif ctx.phase == "b" then
 	task.wait(0.1)
 	local uids = {}
 	for i = 1, 15 do table.insert(uids, boughtAt("z1_t" .. ((i - 1) % 6 + 1), nil, (i % 20) + 1, "spin")) end
-	setPower(17e6)
+	setPower(Config.Rebirth.REQUIRED[2]) -- PACE-2: the live requirement for rebirth 2 (was 17e6 against 16M)
 	local r = req({ confirmed = true })
 	local q = prof()
 	local spots = {}

@@ -111,6 +111,24 @@ return {
 	ui = {
 		close = "X",
 		plotBoard = "{name}", -- the plot's name board (Controllers/NameBoards): the owner's Roblox display name; {name} is filled in. TEAM CALL release-name-board: the name alone, it reads biggest on a 16 x 4 stud board
+		-- LB-W-1 (builder, 2026-12-01): the weekly leaderboard boards in the hub (Controllers/Leaderboards). {time} / {d} {h} {m} are filled in by the controller.
+		leaderboards = {
+			timeTitle = "TIME PLAYED",
+			powerTitle = "MOST POWER",
+			cashTitle = "MOST CASH EARNED",
+			bossesTitle = "BOSSES CAPTURED", -- LB-W-10: the fourth board
+			thisWeek = "THIS WEEK",
+			resets = "Resets in {time}",
+			you = "YOU",
+			youRank = "YOU #{rank}", -- the pinned row when the server sends you.rank (top 100)
+			youBeyond = "YOU 100+", -- you.beyond: a score, but outside the top 100
+			youNone = "No score yet", -- value 0 and no rank
+			empty = "Be the first this week!",
+			unknownName = "Player", -- the server sends "" when a name cannot be resolved (verification/leaderboards.md, LB-S-5)
+			days = "{d}d {h}h",
+			hoursMins = "{h}h {m}m",
+			mins = "{m}m",
+		},
 		suffix = { "K", "M", "B", "T" }, -- number shortening (B16)
 		-- M4-F10-2 (gui-designer): the event banner (Ui/EventBanner). {tag} {zone} {time} {creature} {power} {income} {top} are filled by the banner from state and Config.
 		events = {
@@ -134,7 +152,7 @@ return {
 		perSecond = "/s",
 		cashPrefix = "$",
 		percent = "%",
-		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS" }, -- rewards: M5 (D 10, the BAG tile's slot)
+		tiles = { rebirth = "REBIRTH", settings = "SETTINGS", bag = "BAG", shop = "SHOP", upgrades = "UPGRADES", pets = "PETS", rewards = "REWARDS", speed = "SPEED", carry = "CARRY SPEED" }, -- speed / carry: REL-HUD-3 (the upgrade shortcut chip: Run Speed, and Carry Speed while carrying); rewards: M5 (D 10, the BAG tile's slot)
 		robuxPrefix = "R$ ", -- Kit.Price (the Robux glyph stand-in, kit board 02)
 		-- M2-12 (scripter, TEAM CALL M2-12-3): the plain words of the base and bag interact prompts and the Sell button.
 		baseActions = { sell = "SELL", swap = "SWAP", pickUp = "PICK UP", boss = "BOSS", bag = "BAG", crate = "CRATE", take = "TAKE", drop = "DROP" }, -- REL-CARRY-2 / 10: drop = the carried boss put on the ground

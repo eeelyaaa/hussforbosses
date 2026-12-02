@@ -405,7 +405,13 @@ do
 		B(St, ("S%d_Crate"):format(i), x + 13, x + 15, 0, 2, z + 1, z + 3, "fenceRail", PROP)
 		F.round(St, ("S%d_Melon"):format(i), "Ball", x + 6, 4, z + 1, 1.4, 1.4, 1.4, "pop", 1, {})
 	end
-	stall(1, 104, 218, "plateBlue"); stall(2, 164, 218, "pop"); stall(3, 296, 218, "pop"); stall(4, 236, 218, "plateBlue")
+	-- LB-W-7 (builder-leaderboards, 2026-12-01; the manager: "put the leaderboards in place of these 'shops'"): stalls 1, 2 and 4 (X 104, 164, 236) are NOT built any more:
+	-- the three leaderboard boards stand on those spots (studio/BuildLeaderboards.lua, Workspace.Leaderboards). All four spots are boards now. Set a number to true to bring a stall back.
+	local STALL_REPLACED = { [1] = true, [2] = true, [3] = true, [4] = true } -- LB-W-10: stall 3 (X 296) is the fourth board (BOSSES CAPTURED) now
+	for i, def in ipairs({ { 104, "plateBlue" }, { 164, "pop" }, { 296, "pop" }, { 236, "plateBlue" } }) do
+		local id = (i == 3) and 3 or ((i == 4) and 4 or i)
+		if not STALL_REPLACED[id] then stall(id, def[1], 218, def[2]) end
+	end
 end
 
 -- 5.4 / H-14 benches (8) and 5.5 / H-15 lamp posts along the track (8)

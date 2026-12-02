@@ -26,13 +26,13 @@ Hazards.METEOR = { circle_r = 14, lap_s = 4, radius = 3, height = 3.5 }
 Hazards.HAZARD_TOLERANCE = 1.5 -- 1.0 before M3-08b: scaled with carry speed 12 -> 18
 -- M3-F6-1 (D 3.1): the tolerance grows with each player's own carry speed (Carry Speed / Run Speed tracks, pet_zoom), so
 -- a faster player is not hit unfairly: HAZARD_TOLERANCE x carrySpeed / TOLERANCE_REF_SPEED, never below
--- HAZARD_TOLERANCE (18 studs/s, the base carry, gives exactly 1.5; the highest carry 45 gives 3.75).
+-- HAZARD_TOLERANCE (18 studs/s gives exactly 1.5; LVL-1: the base carry is 27 -> 2.25, 54 -> 4.5, the highest carry 75 -> 6.25).
 Hazards.TOLERANCE_REF_SPEED = 18
 function Hazards.toleranceFor(carrySpeed: number): number
 	if typeof(carrySpeed) ~= "number" or carrySpeed ~= carrySpeed or carrySpeed <= Hazards.TOLERANCE_REF_SPEED then
 		return Hazards.HAZARD_TOLERANCE
 	end
-	return Hazards.HAZARD_TOLERANCE * math.min(carrySpeed, 60) / Hazards.TOLERANCE_REF_SPEED
+	return Hazards.HAZARD_TOLERANCE * math.min(carrySpeed, 80) / Hazards.TOLERANCE_REF_SPEED -- LVL-1: clamp 60 -> 80 (top speed 75)
 end
 -- Every hazard shows where it will be at least 0.6 s ahead (brief system 6): the client draws the pose at t + WARN_S.
 Hazards.WARN_S = 0.6

@@ -55,14 +55,14 @@ local SIDE_PAD = 16 -- design px from the left edge (plus the top bar's own left
 local HUSS_FROM_BOTTOM = 142
 local JUMP_PX, JUMP_MARGIN_PX, JUMP_GAP_PX = U.jumpPx, U.jumpMarginPx, U.jumpGapPx -- the kit draws the jump button 80 px across, 22 px from the right edge
 
-Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", drop = "drop", event = "event" }
-local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash", drop = "hazard" } -- pets: the dedicated outlined Pets icon (Icons.pets, M5 look review M3; the pale pet_cash portrait read weakly on the white tile)
+Hud.SLOTS = { shop = "shop", upgrades = "upgrades", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bag", rewards = "rewards", sell = "sell", drop = "drop", event = "event", speed = "speed" }
+local SLOT_ICON = { shop = "shop", upgrades = "upgrade", pets = "pets", rebirth = "rebirth", settings = "settings", bag = "bagPanel", rewards = "rewards", sell = "cash", drop = "hazard", speed = "run" } -- speed: REL-HUD-3, the Run Speed row's shoe -- pets: the dedicated outlined Pets icon (Icons.pets, M5 look review M3; the pale pet_cash portrait read weakly on the white tile)
 -- M3 look review F1 (art-director, 2026-11-28): the kit's slots are WHITE stud buttons; the icon carries the colour. Pink is a rarity
 -- tier colour and orange means warning or can't-undo (both on the style guide's Never list for buttons), plate blue is for headers and
 -- bars. Only the two money slots keep a job colour: gold is Robux (the shop), green spends earned cash (upgrades, sell). White slots
 -- take the full 2-layer stud tile (Kit.Button gives the quiet one only to ink text), so the studs stay visible on white.
-local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen", drop = "white" }
-local SCREEN_SLOT = { shop = true, upgrades = true, pets = true, rebirth = true, settings = true, rewards = true } -- REL-PT-6: slots that open a screen
+local SLOT_FILL = { shop = "shopGold", upgrades = "cashGreen", pets = "white", rebirth = "white", settings = "white", bag = "white", rewards = "white", sell = "cashGreen", drop = "white", speed = "cashGreen" }
+local SCREEN_SLOT = { shop = true, upgrades = true, pets = true, rebirth = true, settings = true, rewards = true, speed = true } -- REL-PT-6: slots that open a screen
 -- REL-UI-SMALL-3: the screens (modal names) a tap on another screen tile switches away from in one tap. Confirm cards, the offline summary and the
 -- promo cards are not here: a tile never acts through them.
 local SWITCH_FROM = { Shop = true, Upgrades = true, Pets = true, Rebirth = true, Settings = true, Rewards = true, Spin = true, Bag = true, Boss = true }
@@ -91,6 +91,8 @@ local layer, tilesRow = nil, nil
 -- columns. `Tiles` (left edge, under the counters) and `TilesR` (right edge, above the jump button); `TilesS` is the Sell slot, a one-cell
 -- column just left of TilesR (it shows only while carrying; REL-CARRY-2: DROP shares it, a one-cell-tall row: SELL then DROP to its left). Tutorial targets are found by name (Tile_<slot>, searched recursively).
 local tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
+local chipWords: { string } = {} -- REL-HUD-3 (Hud.setChipWords)
+local tilesRowC, gridC = nil, nil -- REL-HUD-3: the Run Speed chip hangs right of the UPGRADES tile (SIDE "C")
 local saveChip, saveConn, notSaving, saveGen = nil, nil, false, 0 -- M6 UI-1 (save-fix A2): the "NOT SAVING" chip under the counters, shown while Profile.Changed says saving = false
 -- M6 UI-1 (contract s3, ContractM6 C10): one source. These are Config.UiScreens.HUD_COLUMNS, no longer Hud's own locals.
 local HUDC = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.HUD_COLUMNS
@@ -111,6 +113,9 @@ local topLayer = nil
 
 -- left edge of a phone's notch / rounded corner in screen px (0 when the API or a notch is absent)
 local function deviceLeftPx(): number
+	if Kit.testInsets then
+		return math.max(0, Kit.testInsets.left or 0) -- REL-HUD-3: the checks' simulated notch (Kit.safeInsets reads the same table)
+	end
 	local ok, r = pcall(function()
 		return GuiService:GetSafeZoneOffsets()
 	end)
@@ -122,6 +127,9 @@ end
 
 -- right edge of a phone's notch / rounded corner in screen px (0 when the API or a notch is absent)
 local function deviceRightPx(): number
+	if Kit.testInsets then
+		return math.max(0, Kit.testInsets.right or 0)
+	end
 	local ok, r = pcall(function()
 		return GuiService:GetSafeZoneOffsets()
 	end)
@@ -253,6 +261,26 @@ function placeNow()
 		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
 		tilesGrid.FillDirectionMaxCells = capL
 		tilesRow.Position = UDim2.fromOffset(cx, leftTop)
+		-- REL-HUD-3: the Run Speed chip: one cell hung just right of the left block, level with the UPGRADES tile (no new column, no wrap)
+		if tilesRowC then
+			local list = {}
+			for name, t in pairs(tiles) do
+				if SIDE[name] == "L" and t.holder.Parent == tilesRow and t.holder.Visible then
+					table.insert(list, t)
+				end
+			end
+			table.sort(list, function(a, b)
+				return a.holder.LayoutOrder < b.holder.LayoutOrder
+			end)
+			local row = 0
+			for i, t in ipairs(list) do
+				if t == tiles.upgrades then
+					row = (i - 1) % capL
+				end
+			end
+			local ncolsL = math.max(1, math.ceil(#list / capL))
+			tilesRowC.Position = UDim2.fromOffset(cx + ncolsL * natCell + (ncolsL - 1) * COL_PAD + 4, leftTop + row * step)
+		end
 	end
 	if eventSlot then
 		eventSlot.Position = UDim2.new(0.5, 0, 0, cy)
@@ -818,7 +846,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 	-- M6 UI-0 (A-2 / N16, TEAM CALL UI0-2): the HUD slots take the quiet stud tile (one layer, not two); the Huss button and the
 	-- primary buttons keep the full tile.
 	local side = SIDE[name] or "L"
-	local home = if side == "R" then tilesRowR elseif side == "S" then tilesRowS else tilesRow
+	local home = if side == "R" then tilesRowR elseif side == "S" then tilesRowS elseif side == "C" then tilesRowC else tilesRow
 	local ib = Kit.IconButton(home, { name = "Tile_" .. name, icon = opts.icon or SLOT_ICON[name] or name, fill = slotColour(fillName), text = text, quiet = HUDC.QUIET ~= false })
 	-- REL-CARRY-2: the Sell row always reads SELL (right, next to the right column) then DROP to its left, whatever order is passed
 	ib.holder.LayoutOrder = if side == "R" then RIGHT_ORDER[name] or 9 elseif side == "S" then (if name == "sell" then 1 elseif name == "drop" then 2 else 9) else math.floor(order * 10 + 0.5)
@@ -867,7 +895,7 @@ function Hud.tile(name: string, text: string, order: number, fn, opts)
 		tileEnterIdx += 1
 		Kit.stagger({ ib.holder }, nil, nil, (tileEnterIdx - 1) * FUN.TILE.STAGGER_STEP)
 	end
-	local t = { homeOrder = ib.holder.LayoutOrder, holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, wanted = true, scaleConn = { Disconnect = function() end } }
+	local t = { homeOrder = ib.holder.LayoutOrder, holder = ib.holder, button = ib.button, barBack = ib.barBack, bar = ib.bar, label = ib.label, icon = ib.icon, icons = { [opts.icon or SLOT_ICON[name] or name] = ib.icon }, wanted = true, scaleConn = { Disconnect = function() end } }
 	function t.setVisible(v: boolean)
 		t.wanted = v
 		ib.holder.Visible = v and not Hud.fightShowing()
@@ -906,24 +934,38 @@ function Hud.sizeTiles()
 	-- REL-CARRY-2: the Sell row (SELL, DROP side by side) takes cells only as wide as ITS labels and the face (+8), so the pair stays
 	-- clear of the zone strip on a small phone (640 x 300: two 104-wide cells reached into it)
 	local cellS = px + 8
+	local cellC = px + 8
 	for name, t in pairs(tiles) do
 		local bx = t.label and t.label.TextBounds.X or 0
 		if bx > 0 then
-			cell = math.max(cell, math.ceil(bx / s) + 4)
+			if SIDE[name] ~= "C" then
+				cell = math.max(cell, math.ceil(bx / s) + 4) -- (the chip's own words size only the chip: REL-HUD-3)
+			end
 			if SIDE[name] == "S" then
 				cellS = math.max(cellS, math.ceil(bx / s) + 4)
+			elseif SIDE[name] == "C" then
+				cellC = math.max(cellC, math.ceil(bx / s) + 4) -- REL-HUD-3: the chip is as wide as its own label (SPEED), not UPGRADES
 			end
 		end
 	end
 	cellS = math.min(cellS, cell)
+	for _, word in ipairs(chipWords) do
+		-- REL-HUD-3: the chip is sized for its longest word (SPEED / CARRY SPEED), so the label switch never moves or resizes it
+		cellC = math.max(cellC, math.ceil(Kit.measure(word, Skin.Tokens.type.small, 100000).X) + 4)
+	end
 	if not (tilesGrid and gridR and gridS) then
 		return
 	end
-	for _, g in ipairs({ tilesGrid, gridR, gridS }) do
-		g.CellSize = UDim2.fromOffset(if g == gridS then cellS else cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
+	for _, g in ipairs({ tilesGrid, gridR, gridS, gridC }) do
+		g.CellSize = UDim2.fromOffset(if g == gridS then cellS elseif g == gridC then cellC else cell, px + U.lipPx + Kit.iconLabelH() + 8) -- M5 P4: the label box follows the text floor
 	end
 	for name, t in pairs(tiles) do
-		t.setSize(px, if SIDE[name] == "S" then cellS else cell)
+		t.setSize(px, if SIDE[name] == "S" then cellS elseif SIDE[name] == "C" then cellC else cell)
+		for _, ic in pairs(t.icons or {}) do
+			if ic ~= t.icon and t.icon then
+				ic.Size = t.icon.Size -- the second icon of a switching slot follows the first (setSize resizes only that one)
+			end
+		end
 	end
 	Hud.linkPad()
 	place()
@@ -938,10 +980,15 @@ local padFirstTile: GuiObject? = nil
 -- Re-linked whenever the slots change size or visibility.
 function Hud.linkPad()
 	local colL, colR, colS = {}, {}, {}
+	local chip = nil -- REL-HUD-3: the Run Speed chip is on no column's walk: UPGRADES' right and the chip's left reach each other
 	for name, t in pairs(tiles) do
 		if t.holder and t.holder.Parent and t.holder.Visible and t.button and t.button.face then
 			local par = t.holder.Parent -- the column it is in now (a slot with no room sits in the left one)
-			table.insert(if par == tilesRowR then colR elseif par == tilesRowS then colS else colL, t)
+			if par == tilesRowC then
+				chip = t
+			else
+				table.insert(if par == tilesRowR then colR elseif par == tilesRowS then colS else colL, t)
+			end
 		end
 	end
 	local function sort(list)
@@ -983,6 +1030,16 @@ function Hud.linkPad()
 	end
 	if #colS > 0 and colL[1] then
 		colL[1].button.face.NextSelectionRight = colS[#colS].button.face -- the nearest cell of the row
+	end
+	if chip then
+		-- REL-HUD-3: a gamepad reaches it from UPGRADES with D-pad right (and L1 then A is the same as for any slot); left or up and down leave it
+		local up = tiles.upgrades
+		local cf = chip.button.face
+		cf.NextSelectionLeft, cf.NextSelectionRight, cf.NextSelectionUp, cf.NextSelectionDown = nil, nil, nil, nil
+		if up and up.holder.Visible and up.holder.Parent == tilesRow then
+			cf.NextSelectionLeft = up.button.face
+			up.button.face.NextSelectionRight = cf
+		end
 	end
 	local list = {}
 	for _, t in ipairs(colL) do
@@ -1067,7 +1124,7 @@ function Hud.padOnHud(obj: Instance?): boolean
 	if not obj then
 		return false
 	end
-	for _, col in ipairs({ tilesRow, tilesRowR, tilesRowS }) do
+	for _, col in ipairs({ tilesRow, tilesRowR, tilesRowS, tilesRowC }) do
 		if col and obj:IsDescendantOf(col) then
 			return true
 		end
@@ -1140,6 +1197,47 @@ function Hud.open(name: string)
 		task.spawn(fn)
 	end
 	return true
+end
+
+-- REL-HUD-3: the words the chip may show (Ui/Upgrades: Run Speed, Carry Speed); the chip's cell fits the longest
+function Hud.setChipWords(list: { string })
+	chipWords = list
+	Hud.sizeTiles()
+end
+
+-- REL-HUD-3: switch a slot's label and icon (the chip: SPEED + run shoe, CARRY SPEED + fast-carry). The icons are made once and toggled.
+function Hud.setSlotFace(name: string, text: string, iconKey: string?)
+	local t = tiles[name]
+	if not t then
+		return
+	end
+	if t.label.Text ~= text then
+		t.label.Text = text
+	end
+	if iconKey and t.icons[iconKey] == nil then
+		local id = Skin.Icons[iconKey]
+		if id and id ~= 0 then
+			local ref = t.icon
+			local ic = Kit.Icon(t.button.face, iconKey, { name = "Icon_" .. iconKey, size = ref and ref.Size.X.Offset or U.iconBtnIconPx, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+			ic.ZIndex = 4
+			Kit.tilt(ic, FUN.TILE.TILT_DEG)
+			t.icons[iconKey] = ic
+		end
+	end
+	for k, ic in pairs(t.icons) do
+		ic.Visible = (k == iconKey)
+	end
+	if iconKey and t.icons[iconKey] == nil and t.icon then
+		t.icon.Visible = true -- no art for that key yet: the first icon stays rather than an empty face
+	end
+end
+
+-- REL-HUD-3: show or hide a slot the owning screen decides about (the Run Speed chip); the fight rule still hides it while a fight shows
+function Hud.slotVisible(name: string, v: boolean)
+	local t = tiles[name]
+	if t then
+		t.setVisible(v)
+	end
 end
 
 -- A count or NEW badge on a slot's top-right corner; nil text clears it. fill (W3 integration, fix-up list): a Tokens colour
@@ -1497,6 +1595,8 @@ function Hud.build(playerGui: Instance, override)
 	tilesRow, tilesGrid = column("Tiles", Vector2.zero, Enum.StartCorner.TopLeft)
 	tilesRowR, gridR = column("TilesR", Vector2.new(1, 0), Enum.StartCorner.TopRight)
 	tilesRowS, gridS = column("TilesS", Vector2.new(1, 0), Enum.StartCorner.TopRight)
+	tilesRowC, gridC = column("TilesC", Vector2.zero, Enum.StartCorner.TopLeft) -- REL-HUD-3
+	gridC.FillDirectionMaxCells = 1
 	eventSlot = Instance.new("Frame")
 	eventSlot.Name = "EventSlot"
 	eventSlot.BackgroundTransparency = 1
@@ -1533,6 +1633,18 @@ function Hud.build(playerGui: Instance, override)
 	Hud.tile("pets", N.ui.tiles.pets, 1.6, function()
 		Hud.open("pets")
 	end)
+	-- REL-HUD-3 (the manager: players "aren't finding the walk speed upgrade"): the Run Speed chip beside UPGRADES. Ui/Upgrades owns when it
+	-- shows and its badge (Hud.slotVisible, Alerts rule `speed`); it opens the Upgrades screen at the Run Speed row (handler on "speed").
+	Hud.tile("speed", N.ui.tiles.speed or "SPEED", 1.35, function()
+		Hud.open("speed")
+	end)
+	do
+		local sp = tiles.speed
+		if sp then
+			sp.wanted = false -- hidden until Upgrades says so (the tileAdded listener below runs it)
+			sp.holder.Visible = false
+		end
+	end
 	-- M5 RU-1 (D 10): the Rewards tile takes the BAG tile's slot (order 4); BagPanel's own tile goes with UF-2
 	Hud.tile("rewards", N.ui.tiles.rewards, 4.5, function()
 		Hud.open("rewards")
@@ -1632,6 +1744,7 @@ function Hud.destroy()
 	end
 	Hud._chip = nil
 	tilesRowR, tilesRowS, gridR, gridS = nil, nil, nil, nil
+	tilesRowC, gridC = nil, nil
 	saveChip = nil
 	saveGen += 1 -- M6-G1: a connect still in flight for the torn-down build is dropped
 	if saveConn then

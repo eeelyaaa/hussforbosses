@@ -100,7 +100,7 @@ local ok, err = pcall(function()
 		for slot, side in pairs(H.SIDE) do
 			local holder = root:FindFirstChild("Tile_" .. slot, true)
 			if holder and holder.Visible and slot ~= "sell" then
-				local want = if side == "L" then L elseif side == "R" then R else S
+				local want = if side == "L" then L elseif side == "R" then R elseif side == "C" then root:FindFirstChild("TilesC") else S -- REL-HUD-3: the Run Speed chip is the "C" slot
 				check(holder.Parent == want, tag .. (": M1 slot %s is in its column %s"):format(slot, side), holder.Parent and holder.Parent.Name)
 				check(holder:GetAttribute("Overflow") == nil, tag .. (": M1 slot %s was not moved to the other side"):format(slot))
 				if side == "L" then nL += 1 elseif side == "R" then nR += 1 end

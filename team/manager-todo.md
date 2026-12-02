@@ -39,6 +39,8 @@ Note: the mantis question (old Q7) is closed: "not a mantis". Smaller defaults t
 | Every price | "use the suggested range for everything. it's kids, they don't want to spend crazy amounts of robux, but I don't want it to feel 'free' if you know what I mean." | "Prices" below |
 | Release order | "I would like to get some of these features though in before release. so I think i'll try to get through m7 at a minimum. ..." | `release-readiness.md` (not decided by the team) |
 
+- [ ] **Leaderboards (2026-12-01): check the three definitions** (`decisions.md` LB-1..3, LB-S-1): time = active play this UTC week (AFK stops it), power = the week's peak Power, cash = cash earned this week (Robux cash never counts; cash from bosses bought in a spin or pack does count, as income). Say if bought bosses' cash should be left out too.
+
 ## Still open (nothing blocks the build; each has a default)
 1-6. Zone 7's theme, the red panda's name, the red panda's job, the pet tile after a lost fight, the Stampede, Champ Roo's cap with Zone 7: as listed under "Roadmap questions 1-6" above.
 7. **The new creature idea (no mantis).** The art-director proposes one idea, not a mantis and not close to any of the 38 existing creatures (M7 part two, P2-ART2). Pick one, or ask for more. Default: the art-director's first takes a Zone 7 slot.

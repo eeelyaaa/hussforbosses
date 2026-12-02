@@ -104,7 +104,7 @@ local ok, err = pcall(function()
 	if ctx.phase == "a" then
 		own({})
 		local b0 = { mult = Bag.mult(p), value = Bag.value(p, "three", 3), income = Income.mult(p, prof()) }
-		C("a0 all off: every Boosts key at its base (power 1, damage 1, zone 1, hearts 3, income 1, walk 24, carryShare 0.75, padCap 7200)",
+		C("a0 all off: every Boosts key at its base (power 1, damage 1, zone 1, hearts 3, income 1, walk 36, carryShare 0.75, padCap 7200)",
 			(function() for _, k in ipairs(Ids.BOOST_KEYS) do if not near(Boosts.get(p, k), base(k)) then return false end end return true end)(), Boosts.summary(p) and ("walk " .. s(Boosts.get(p, "walk"))))
 
 		-- pet_power: 2x Power from every bag huss
@@ -134,7 +134,7 @@ local ok, err = pcall(function()
 		C("a3 pet_zoom: the summary attribute Boost_walk replicates the value", p:GetAttribute(Config.Boosts.ATTR_PREFIX .. "walk") == zw, p:GetAttribute(Config.Boosts.ATTR_PREFIX .. "walk"))
 		own({})
 		L.waitFor(function() return near(ctx.hum.WalkSpeed, Config.Carry.WALK) end, 2)
-		C("a3 pet_zoom off: WalkSpeed back to 24", near(ctx.hum.WalkSpeed, Config.Carry.WALK), ctx.hum.WalkSpeed)
+		C("a3 pet_zoom off: WalkSpeed back to 36 (LVL-1)", near(ctx.hum.WalkSpeed, Config.Carry.WALK), ctx.hum.WalkSpeed)
 
 		-- pet_focus: perfect zone 1.25x wider (bag)
 		local z0 = Punch.zoneFor(p, nil)
@@ -225,7 +225,7 @@ local ok, err = pcall(function()
 		local want = { power = 2, damage = 1.5, zone = 1.25, hearts = 5, income = 2, walk = Config.Carry.WALK * 1.25, carryShare = 1, padCap = base("padCap") + 14400 }
 		local bad = {}
 		for k, v in pairs(want) do if not near(Boosts.get(p, k), v) then table.insert(bad, k .. "=" .. s(Boosts.get(p, k))) end end
-		C("a7 all seven pets: power 2, damage 1.5, zone 1.25, hearts 5, income 2, walk 30, carry 30, padCap 21600", #bad == 0 and near(Boosts.carrySpeed(p), 30), table.concat(bad, " "))
+		C("a7 all seven pets: power 2, damage 1.5, zone 1.25, hearts 5, income 2, walk 45, carry 45 (LVL-1), padCap 21600", #bad == 0 and near(Boosts.carrySpeed(p), 45), table.concat(bad, " "))
 		C("a7 2x Power counted once with all on (Bag.mult = 2 x the base, not 4)", near(Bag.mult(p), 2 * b0.mult), Bag.mult(p))
 		local attrOk = true
 		for k, v in pairs(want) do if p:GetAttribute(Config.Boosts.ATTR_PREFIX .. k) ~= Boosts.get(p, k) then attrOk = false end end

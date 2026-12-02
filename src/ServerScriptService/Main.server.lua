@@ -26,7 +26,10 @@ local ORDER = { Data.Session, Systems.Zones, Systems.Bag, Systems.Fight, Systems
 -- systems (stubs until W3/M4 fill them; each has a safe start()). Roam after Zones, Events after Roam.
 -- M5-C-1 (m5-contract.md section 6): Analytics first (a stub that only prints; everything may call it), then the M3 order,
 -- then Rewards and Tutorial (stubs until M5-R-1 / M5-T-1 fill them; both read Boosts, Session and the systems above).
-local ORDER_AFTER = { "Analytics", "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events", "Rewards", "Tutorial", "PlaytimeRewards", "AutoCollect" }
+local ORDER_AFTER = { "Analytics", "Boosts", "Hazards", "Carry", "Base", "Income", "Roam", "Training", "Pets", "Events", "Rewards", "Tutorial", "PlaytimeRewards", "AutoCollect", "Leaderboards" }
+-- Leaderboards (team/verification/leaderboards.md): Leaderboards.start() connects its listeners and the State request always (an off
+-- flag answers nothing) and runs its loop, reads and writes ONLY while Config.Features.on("LEADERBOARDS") (Studio: on; Live: off until
+-- its release).
 -- Auto Collect pass (requirements/auto-collect-pass.md): AutoCollect.start() connects its pass and leave listeners always and runs
 -- its one server loop ONLY while Config.Features.on("AUTO_COLLECT") (Studio: on; Live: off until its release). No c2s remote.
 -- PTR-2: PlaytimeRewards.start() connects its remotes always (an off flag answers 'off') and runs its clock loop ONLY while

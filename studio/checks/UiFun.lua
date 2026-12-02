@@ -491,7 +491,8 @@ local ok, err = pcall(function()
 			task.wait(0.8)
 			check((Upgrades.parts().state.fx.walk or 0) == before + 1, "UF: one buy celebration per Result (a State after it does not repeat it)", Upgrades.parts().state.fx.walk)
 			local r = Upgrades.parts().rows.walk
-			check(r and r.pips and r.pips.value == 1, "UF: the new pip is filled (level 2 = 1 pip)", r and r.pips and r.pips.value)
+			-- LVL-1 (2026-12-01): Run Speed has 13 levels now, and a track above 10 levels draws a bar, not pips (Ui/Upgrades): the bar stands in for the pip
+			check(r and ((r.pips and r.pips.value == 1) or (r.pips == nil and r.bar ~= nil)), "UF: the new pip is filled (level 2 = 1 pip; a bar above 10 levels)", r and r.pips and r.pips.value)
 			-- MAX: the tag, the crown, no grey button
 			local lvm = {}
 			for _, k in ipairs({ "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }) do lvm[k] = Config.Training.TRACKS[k].max end

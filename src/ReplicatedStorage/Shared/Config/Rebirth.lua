@@ -4,7 +4,11 @@
 local Rebirth = {}
 
 -- Power needed for rebirth n (index n = the rebirth about to be taken). 10 rebirths in version 1 (TEAM CALL).
-Rebirth.REQUIRED = { 10e6, 16e6, 25e6, 40e6, 65e6, 100e6, 160e6, 250e6, 400e6, 650e6 }
+-- PACE-2 (the manager, 2026-12-01, final: "ok, let's change it to 1 million for first rebirth. then make it progressively harder
+-- with further rebirts."): was 10M, 16M, 25M, 40M, 65M, 100M, 160M, 250M, 400M, 650M. Each step is set so the paper model's
+-- played time per rebirth rises; REQUIRED[4..10] raised with the new upgrade levels (more-levels-and-walk-speed.md B.4): 46, 53,
+-- 56, 60, 67, 73, 84, 94, 114, 144 min (decisions.md PACE-2). Read live by rebirth count; never stored in the save.
+Rebirth.REQUIRED = { 1e6, 20e6, 100e6, 350e6, 900e6, 2e9, 4e9, 7.5e9, 13e9, 22e9 }
 Rebirth.MAX = 10
 
 -- Reward per rebirth: bag Power x(1 + rebirths), boss income x(1 + 0.5 x rebirths) (brief 12). The screens read the

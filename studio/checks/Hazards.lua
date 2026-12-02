@@ -220,7 +220,7 @@ elseif ctx.phase == "c" then
 	passesOff({ pass_fast_carry = "on" })
 	task.wait(0.2)
 	local zoom = Config.Carry.WALK * Config.Pets.BENEFITS.pet_zoom.walk.mult -- M3-FC-1: pet_zoom = Fast Carry, x1.25 at full run speed
-	L.check(ctx, "carry speed WALK x 1.25 (30) with Fast Carry (pet_zoom)", ctx.hum.WalkSpeed == zoom and Carry.speed(p) == zoom, ctx.hum.WalkSpeed)
+	L.check(ctx, "carry speed WALK x 1.25 (45, LVL-1) with Fast Carry (pet_zoom)", ctx.hum.WalkSpeed == zoom and Carry.speed(p) == zoom, ctx.hum.WalkSpeed)
 	passesOff()
 	task.wait(0.2)
 	-- a teleport: one step of 30 studs

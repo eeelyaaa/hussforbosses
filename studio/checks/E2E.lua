@@ -69,7 +69,7 @@ local function run()
 	task.wait(0.3)
 	Boosts.refresh(p)
 	ctx.expect = nil
-	L.check(ctx, "E1 join: a fresh live profile on Plot1, saving, walk 24", Session.state(p) == "live" and plot:GetAttribute("OwnerUserId") == p.UserId and L.power(ctx) == 0 and hum() and hum().WalkSpeed == 24, ("%s %s"):format(tostring(Session.state(p)), hum() and s(hum().WalkSpeed) or "-"))
+	L.check(ctx, "E1 join: a fresh live profile on Plot1, saving, walk Config.Carry.WALK (36, LVL-1)", Session.state(p) == "live" and plot:GetAttribute("OwnerUserId") == p.UserId and L.power(ctx) == 0 and hum() and hum().WalkSpeed == Config.Carry.WALK, ("%s %s"):format(tostring(Session.state(p)), hum() and s(hum().WalkSpeed) or "-"))
 
 	-- E2 bag huss: tap, near, perfect by the real client
 	L.tp(ctx, L.onPart(ctx, plot.BagPad))
@@ -93,7 +93,7 @@ local function run()
 	L.hook(ctx, "CheckProbe", "buy:walk:1")
 	local okBuy = L.waitFor(function() return prof().upgrades.walk == 2 end, 4)
 	workspace:SetAttribute("HFB_CheckProbe", nil)
-	L.check(ctx, "E3 Run Speed bought through Upgrades.Buy from the client: level 2, $300 spent, WalkSpeed 25.5", okBuy and buys > b0 and prof().cash == c0 - 300 and L.waitFor(function() return hum() and near(hum().WalkSpeed, 25.5) end, 2), ("level %s, cash %s, remote %d, walk %s"):format(s(prof().upgrades.walk), s(prof().cash), buys - b0, hum() and s(hum().WalkSpeed) or "-"))
+	L.check(ctx, "E3 Run Speed bought through Upgrades.Buy from the client: level 2, $300 spent, WalkSpeed WALK + ADD[2] (38.25 since LVL-1)", okBuy and buys > b0 and prof().cash == c0 - 300 and L.waitFor(function() return hum() and near(hum().WalkSpeed, Config.Carry.WALK + Config.Training.TRACKS.walk.ADD[2]) end, 2), ("level %s, cash %s, remote %d, walk %s"):format(s(prof().upgrades.walk), s(prof().cash), buys - b0, hum() and s(hum().WalkSpeed) or "-"))
 
 	-- E4 to zone 1; a fight on the ROAMING anchor started by the real client's press
 	ctx.expect = "hook"
@@ -209,7 +209,7 @@ local function run()
 	local got = q and { power = q.power, cash = q.cash, walk = q.upgrades.walk, spot1 = q.spots[1] and q.spots[1].uid, zb = table.concat(q.zonesBeaten, ",") }
 	L.check(ctx, "E10 Rejoin: power, cash, the Run Speed level, the boss on spot 1 and zonesBeaten all came back", got ~= nil and got.power == want.power and got.cash == want.cash and got.walk == want.walk and got.spot1 == want.spot1 and got.zb == want.zb,
 		got and ("power %s/%s cash %s/%s walk %s/%s spot1 %s/%s zb %s/%s"):format(s(got.power), s(want.power), s(got.cash), s(want.cash), s(got.walk), s(want.walk), tostring(got.spot1), tostring(want.spot1), got.zb, want.zb) or "no profile")
-	L.check(ctx, "E10 after the rejoin: WalkSpeed 25.5 on the Humanoid (Run Speed 2) and the pet's power 2 (the pass is still owned)", L.waitFor(function() return hum() and near(hum().WalkSpeed, 25.5) end, 3) == true and near(Boosts.get(p, "power"), 2), ("walk %s power %s"):format(hum() and s(hum().WalkSpeed) or "-", s(Boosts.get(p, "power"))))
+	L.check(ctx, "E10 after the rejoin: WalkSpeed WALK + ADD[2] (38.25 since LVL-1) on the Humanoid (Run Speed 2) and the pet's power 2 (the pass is still owned)", L.waitFor(function() return hum() and near(hum().WalkSpeed, Config.Carry.WALK + Config.Training.TRACKS.walk.ADD[2]) end, 3) == true and near(Boosts.get(p, "power"), 2), ("walk %s power %s"):format(hum() and s(hum().WalkSpeed) or "-", s(Boosts.get(p, "power"))))
 	L.check(ctx, "E10 Base.State after the rejoin shows the placed boss on spot 1 earning", (function() local pl = Base.payload(plot); return pl.spots[1] and pl.spots[1].uid == want.spot1 and (pl.spots[1].income or 0) > 0 end)())
 end
 

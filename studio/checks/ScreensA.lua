@@ -398,12 +398,14 @@ else
 			f = Hud.layer():FindFirstChild("Modal_Rebirth")
 			if f then
 				check(f:FindFirstChild("Rebirth", true) == nil and f:FindFirstChild("NotReady", true) ~= nil, tag .. ": A17: no REBIRTH button under the requirement; a one-line well says what is missing")
-				Counters.setPower(10.4e6); Rebirth.onProfile({ power = 10.4e6 }); task.wait()
+				local need1 = Config.Rebirth.REQUIRED[1] -- PACE-2: the bar reads the live table (1M since 2026-12-01)
+				local have1 = need1 * 6 / 5 -- exact for whole numbers (1.2M), so the round-down counter reads it as is
+				Counters.setPower(have1); Rebirth.onProfile({ power = have1 }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Rebirth")
 				audit(tag .. " rebirth", root, f, touch)
 				local t = allText(f)
-				check(f:FindFirstChild("Rebirth", true) ~= nil and not disabled(f, "Rebirth"), tag .. ": rebirth button enabled at 10.4M")
-				check(t:find("POWER 10.4M / 10M") and t:find("Your 2 spin tickets") and t:find("Your 2 bought bosses") and t:find("%$5,000 bought cash") and t:find("Bag Power x2") and t:find("Boss income x1.5") and t:find("%+1 boss spot %(11 spots%)"), tag .. ": the player's own numbers on the rebirth screen", t:gsub("\n", "|"))
+				check(f:FindFirstChild("Rebirth", true) ~= nil and not disabled(f, "Rebirth"), tag .. ": rebirth button enabled at 1.2 x REQUIRED[1]")
+				check(t:find("POWER " .. Counters.short(have1) .. " / " .. Counters.short(need1), 1, true) and t:find("Your 2 spin tickets") and t:find("Your 2 bought bosses") and t:find("%$5,000 bought cash") and t:find("Bag Power x2") and t:find("Boss income x1.5") and t:find("%+1 boss spot %(11 spots%)"), tag .. ": the player's own numbers on the rebirth screen", t:gsub("\n", "|"))
 				check(textOf(f, "Title") == "REBIRTH 1", tag .. ": title REBIRTH 1")
 				Rebirth.openConfirm()
 				local cf = Hud.layer():FindFirstChild("Modal_RebirthConfirm")

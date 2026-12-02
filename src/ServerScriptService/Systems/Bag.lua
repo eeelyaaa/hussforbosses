@@ -1,5 +1,5 @@
 --!strict
--- Systems/Bag: the own bag pad, Power per bag punch, buying Punch Strength (30 levels) and Punch Speed (10 levels), the
+-- Systems/Bag: the own bag pad, Power per bag punch, buying Punch Strength (35 levels; LVL-1) and Punch Speed (12 levels; LVL-1), the
 -- six bag tiers, and the Bag.State the bag sign draws (brief systems 2 and 3; m2-contract.md C "Bag", D).
 -- Systems/Punch decides when a beat applies; this module decides what it is worth and applies it through Data/Session.
 -- Auto Punch's remotes and report rules are Systems/AutoPunch; the toggles and the pass cache live here (Bag.State

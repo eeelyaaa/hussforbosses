@@ -4,7 +4,7 @@
 -- M5-F-3 (P3, the boss fights back; m5-fun-ui 3.7, m5-design 1.7): build() also listens to Controllers/FightEvents (the hub; this module
 -- never touches Controllers/Fight) and drives the telegraph: windup -> HussButton.windupStart (red rim, closing ring, LET GO! tag, the hold
 -- bar's strike line) + the hearts plate pulses once; countered -> COUNTER! (DODGE!) pop; hit -> a red edge flash 0.25 s; moved / ended ->
--- clear. Hearts are 28 px wide (cell 4; 7 and 8 hearts use cell 3), the last one beats (lub-dub every Feel's lastHeart period, 0.85 s).
+-- clear. Hearts are 28 px wide (cell 4; 7 to 9 hearts use cell 3), the last one beats (lub-dub every Feel's lastHeart period, 0.85 s).
 -- Reduced motion (Controllers/Feel option, or FightOverlay._reduced in checks): no ring motion, no plate drop, no pop, no beat; the red
 -- edge flash is a plain fade at low strength. The plate drop-in and shake run only in a running game (or with FightOverlay._motion).
 -- info = the Fight.State payload (creatureId, band, health, maxHealth, hearts ...) plus bossName, tierWord (and tier, 1..6, optional:
@@ -16,7 +16,7 @@
 -- plate that outlives the plate (a time loss hides the overlay at once) and the loss toast. It sits in the strip between the plate's bottom and the
 -- toasts (Toasts.place drops below it), clear of the Huss button, the hold bar and the Run button at every size.
 -- The plate: boss name, tier chip, band word in its difficulty colour; the health bar (14 px, the boss's tier colour on an ink
--- track); three to eight square-built hearts, as many as the fight started with (a lost heart is pipEmpty) and "150 / 250" beside them. Run is a white button top left,
+-- track); three to nine square-built hearts, as many as the fight started with (a lost heart is pipEmpty) and "150 / 250" beside them. Run is a white button top left,
 -- never under 44 px on screen. Nothing here sits over the Huss button (plate bottom y = 128 design px, ring top is below it).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -81,13 +81,14 @@ local function tierOf(info): number?
 end
 
 -- Draw n hearts in the plate's row 3 (M3-F6-2). They share the width left of the health number (HEART_ROOM design px): the
--- gap shrinks first (8 px down to 2), then the cell (3 px down to 2), so 8 hearts fit without moving the plate.
+-- gap shrinks first (8 px down to 2), then the cell (3 px down to 2), so 9 hearts fit at cell 3 without moving the plate
+-- (9 x 21 + 8 x 2 = 205; LVL-1: hearts 5 + Heart Hedgehog = 9, Config.Boosts.KEYS.hearts.max).
 local HEART_ROOM = 205
 function FightOverlay.layoutHearts(n: number)
 	if not S or not S.plateRef then
 		return
 	end
-	n = math.clamp(math.floor(n), 1, 8)
+	n = math.clamp(math.floor(n), 1, 9) -- LVL-1: 8 -> 9
 	FightOverlay.stopBeat()
 	S.beatAt = nil
 	for _, h in ipairs(S.hearts) do
@@ -384,7 +385,7 @@ function FightOverlay.build(parent: Instance)
 	fill.Parent = track
 	S.track, S.fill = track, fill
 
-	-- row 3: hearts (3 to 8, M3-F6-2: drawn from the fight's own count) and the health number
+	-- row 3: hearts (3 to 9, LVL-1; M3-F6-2: drawn from the fight's own count) and the health number
 	S.hearts = {}
 	S.plateRef = plate
 	S.heartMax = 3
@@ -609,7 +610,7 @@ function FightOverlay.setHealth(h: number, max: number)
 	FightOverlay.fit()
 end
 
--- n = hearts left. The row holds as many hearts as the fight started with (show's info.hearts, 3..8); a count above that
+-- n = hearts left. The row holds as many hearts as the fight started with (show's info.hearts, 3..9); a count above that
 -- (setHearts called before show) widens the row.
 function FightOverlay.setHearts(n: number)
 	if not S then
@@ -674,7 +675,7 @@ function FightOverlay.show(info)
 	-- the boss's Power: the server's bossPower when the payload has it, else health / HEALTH_PER_POWER (health is exactly that x Power)
 	local hpp = (Config.Fight and Config.Fight.HEALTH_PER_POWER) or 10
 	S.bossPower = if type(info.bossPower) == "number" and info.bossPower > 0 then info.bossPower elseif info.maxHealth then info.maxHealth / hpp else nil
-	local total = math.clamp(math.floor(info.hearts or 3), 3, 8) -- never fewer than the base three slots
+	local total = math.clamp(math.floor(info.hearts or 3), 3, 9) -- LVL-1: 8 -> 9; never fewer than the base three slots
 	if total ~= #S.hearts then
 		S.heartN = nil
 		FightOverlay.layoutHearts(total)

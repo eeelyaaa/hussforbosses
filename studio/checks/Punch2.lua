@@ -63,7 +63,7 @@ end
 
 local function configValues()
 	local P, F = Config.Punch, Config.Fight
-	L.check(ctx, "Config.Punch.RING = 1.05 .. 0.41 (P2)", same(P.RING, { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41 }), table.concat(P.RING, " "))
+	L.check(ctx, "Config.Punch.RING = 1.05 .. 0.41 (P2), + 0.37, 0.34 (LVL-1)", same(P.RING, { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41, 0.37, 0.34 }), table.concat(P.RING, " "))
 	L.check(ctx, "cycles 1.66 (Speed 1) and 1.02 (Speed 10)", math.abs(P.CYCLE(1) - 1.66) < 1e-9 and math.abs(P.CYCLE(10) - 1.02) < 1e-9, s(P.CYCLE(1)) .. "/" .. s(P.CYCLE(10)))
 	L.check(ctx, "bag windows 130 / 55 ms", P.BAG_WINDOWS.goodMs == 130 and P.BAG_WINDOWS.perfectMs == 55)
 	L.check(ctx, "GRADE_VALUE perfect 2, good 1, untimed 1, miss 0; BIG_MULT 2; BEAT and BURST_LEN unchanged",

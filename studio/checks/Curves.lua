@@ -245,7 +245,7 @@ local function econRun(seed: number, p: any, T: number)
 		return E.HOLD_T[lv.V] + (taps - 1) * (E.HOLD_T[lv.V] + E.BURST) + 0.4
 	end
 	local function rmax() return 1.0 + 0.2 * (lv.hearts - 1) end
-	local function walk() return (p.walk or 24) + 1.5 * (lv.walk - 1) end
+	local function walk() return (p.walk or Config.Carry.WALK) + Config.Training.boostAdd("walk", lv.walk) end -- LVL-1: Config (36 + ADD), was 24 + 1.5 x (L-1)
 	local function carry() return walk() * (0.75 + 0.05 * (lv.carry - 1)) end
 	local first, bagT, tripT, captures = true, 0, 0, 0
 	while t < T do
@@ -369,7 +369,7 @@ local function m5Economy()
 	local c0 = os.clock()
 	local m5 = summary(M5P)
 	local m4 = summary(M4P)
-	N(("ECON %d seeds x %d min, hub %d studs, walk %s: %.1f s of Luau; M5 captures (median) %d"):format(seeds, T // 60, hub, tostring(ARGS.walk or 24), os.clock() - c0, m5.captures))
+	N(("ECON %d seeds x %d min, hub %d studs, walk %s: %.1f s of Luau; M5 captures (median) %d"):format(seeds, T // 60, hub, tostring(ARGS.walk or Config.Carry.WALK), os.clock() - c0, m5.captures))
 	local function band(label, got, b)
 		local lo, hi = b[1] * 0.8, b[3] * 1.25
 		C(("M5 %s: %s inside the paper band [%s, %s]"):format(label, s(math.floor(got + 0.5)), s(math.floor(lo + 0.5)), s(math.floor(hi + 0.5))), got >= lo and got <= hi, ("x%.2f of the paper median %s"):format(got / b[2], s(b[2])))

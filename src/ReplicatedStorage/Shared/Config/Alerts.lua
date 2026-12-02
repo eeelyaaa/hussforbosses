@@ -13,6 +13,7 @@
 --   rebirthReady       Power has reached the next rebirth's requirement and rebirths are not used up (Ui/Rebirth)
 --   shopUnseen         something in the shop is waiting: see SHOP below (Ui/Alerts, from Shop.State)
 --   petUnviewed        a pet is owned that the player has not looked at in the Pets screen yet (Ui/Alerts, from Pets.State)
+--   runSpeedAffordable the next Run Speed level is affordable and not maxed (Ui/Upgrades; REL-HUD-3)
 --   rewardsReady       today's daily is unclaimed, or a playtime gift is ready (Ui/Alerts, from PlaytimeRewards.State), or (screen never opened this session) the group reward is unclaimed / an invite gift waits (Ui/Alerts, from Rewards.State)
 local Alerts = {}
 
@@ -24,6 +25,8 @@ Alerts.RULES = {
 	shop = { condition = "shopUnseen", clearOnOpen = true },
 	pets = { condition = "petUnviewed", clearOnOpen = true },
 	rewards = { condition = "rewardsReady", clearOnOpen = false },
+	-- REL-HUD-3: the Run Speed shortcut chip: the badge shows while the next Run Speed level is affordable (Ui/Upgrades sets the condition)
+	speed = { condition = "runSpeedAffordable", clearOnOpen = false },
 	settings = { condition = nil, clearOnOpen = false },
 }
 

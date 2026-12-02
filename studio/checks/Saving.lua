@@ -288,8 +288,8 @@ else
 				q.cash = math.huge
 			end) == false, "infinity refused")
 			check(Session.mutate(P, function(q)
-				q.strengthLevel = 31
-			end) == false, "level out of range refused")
+				q.strengthLevel = Config.Bag.STRENGTH_MAX + 1 -- LVL-1: 36 (was the literal 31)
+			end) == false, "level out of range refused (Strength max + 1)")
 			check(Session.mutate(P, function(q)
 				q.crate[1].creatureId = "Chomp Frog"
 			end) == false, "a name instead of an id refused")

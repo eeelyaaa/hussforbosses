@@ -6,7 +6,7 @@
 --   Rebirth.open() / close() / isOpen()     Rebirth.onResult(p)     Rebirth.numbers() -> the numbers the texts print
 -- Numbers: Power, rebirths, spin tickets, bought cash from Profile.Changed; the count of bought bosses is the bosses with a
 -- bought mark on the player's own spots (Base.State) and crate (Base.Crate), only those whose uid carries the player's own id (N6).
--- The table (Power needed per rebirth, 10M, 16M, ...) is the brief's; Config.Rebirth.REQUIRED overrides it once M2-14 fills it (TEAM CALL M2-13-4).
+-- The table (Power needed per rebirth, 1M, 20M, 100M, ... since PACE-2; the brief's was 10M, 16M, ...); Config.Rebirth.REQUIRED overrides it once M2-14 fills it (TEAM CALL M2-13-4).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -26,7 +26,7 @@ local FUN = Config.UiFun
 
 local Rebirth = { AUTO_START = true }
 local modal, confirm, tile = nil, nil, nil
-local FALLBACK_REQUIRED = { 10e6, 16e6, 25e6, 40e6, 65e6, 100e6, 160e6, 250e6, 400e6, 650e6 }
+local FALLBACK_REQUIRED = { 1e6, 20e6, 100e6, 350e6, 900e6, 2e9, 4e9, 7.5e9, 13e9, 22e9 } -- PACE-2: matches Config.Rebirth.REQUIRED
 local S = { power = 0, rebirths = 0, spinTickets = 0, boughtCash = 0, placedBought = 0, crateBought = 0 }
 local requested = false
 Rebirth.moments = 0 -- the REBIRTH cards shown (the check reads it)

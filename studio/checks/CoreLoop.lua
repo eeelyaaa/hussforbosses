@@ -256,7 +256,7 @@ local function phaseB()
 			local toGo = onLine - hrp.Position
 			local flatGo = Vector3.new(toGo.X, 0, toGo.Z)
 			if flatGo.Magnitude > 0.2 then
-				local stepLen = math.min(flatGo.Magnitude, Config.Carry.CARRY * dt) -- (18: under any carry speed, slowdown or not)
+				local stepLen = math.min(flatGo.Magnitude, Config.Carry.CARRY * dt) -- (27 since LVL-1: under any carry speed, slowdown or not)
 				ctx.char:PivotTo(CFrame.new(hrp.Position + flatGo.Unit * stepLen))
 			end
 			task.wait()

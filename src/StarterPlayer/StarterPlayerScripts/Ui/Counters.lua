@@ -25,6 +25,9 @@ local Counters = {}
 local S = nil
 local boostState = nil -- the last Boosts.State payload (kept across a HUD rebuild)
 local boostListening = false
+-- REL-HUD-2: the last Power and cash the HUD was told, kept across a HUD rebuild and across a value that arrives before the plates exist; nil until the first.
+-- The first value of each is set as is (no roll-up from 0), and Counters.build draws the last ones from its first frame.
+local lastStat = { power = nil, cash = nil } :: { power: number?, cash: number? }
 local TIMED_ICON = { power2x = "power2x", income2x = "cash2x" } -- the chip's icon per timed boost (structure; the pictures are the skin's)
 
 local CASH_PREFIX = Skin.Names.ui.cashPrefix
@@ -233,8 +236,9 @@ function Counters.build(parent: Instance, position: UDim2?)
 	S.powerPlate.LayoutOrder = 1
 	S.cashPlate, S.cashValue = plate(holder, "CashPlate", C.cashGreen, "cash", C.white)
 	S.cashPlate.LayoutOrder = 2
-	S.cashValue.Text = CASH_PREFIX .. Counters.short(0) -- TUT-FIX-2 (look review M4e): one format from the first frame, "$0" (was "0" until cash first changed)
-	S.power, S.cash = 0, 0
+	S.cashValue.Text = CASH_PREFIX .. Counters.short(lastStat.cash or 0) -- TUT-FIX-2 (look review M4e): one format from the first frame, "$0" (was "0" until cash first changed)
+	S.power, S.cash = lastStat.power or 0, lastStat.cash or 0
+	S.powerValue.Text = Counters.short(S.power) -- REL-HUD-2: a rebuild shows the last Power from its first frame
 	S.chips = {}
 	S.flyLand, S.rollGen = { power = 0, cash = 0 }, { power = 0, cash = 0 }
 	if not boostListening then
@@ -269,6 +273,10 @@ end
 local function change(kind: string, n: number)
 	local prev = S[kind]
 	S[kind] = n
+	if lastStat[kind] == nil then
+		prev = n -- REL-HUD-2: the first value is shown as is, never rolled up from 0
+	end
+	lastStat[kind] = n
 	local label = if kind == "power" then S.powerValue else S.cashValue
 	local plateObj = if kind == "power" then S.powerPlate else S.cashPlate
 	local fmt = if kind == "cash" then function(x: number): string
@@ -312,13 +320,30 @@ end
 
 function Counters.setPower(n: number)
 	if not S then
+		lastStat.power = n
 		return
 	end
 	change("power", n)
 end
 
+-- REL-HUD-2: seeds Power and cash from the server's Player attributes "Stat_power" / "Stat_cash" (Data/Session mirrors them before every Profile.Changed),
+-- for a client whose listener connected after the join snapshot was fired. Display only; a later Profile.Changed overrides it.
+function Counters.seedFrom(player: Instance?)
+	if not player then
+		return
+	end
+	local p, c = player:GetAttribute("Stat_power"), player:GetAttribute("Stat_cash")
+	if typeof(p) == "number" then
+		Counters.setPower(p)
+	end
+	if typeof(c) == "number" then
+		Counters.setCash(c)
+	end
+end
+
 function Counters.setCash(n: number)
 	if not S then
+		lastStat.cash = n
 		return
 	end
 	local prev = S.cash

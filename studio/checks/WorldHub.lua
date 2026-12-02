@@ -71,11 +71,11 @@ check(("parts: hub %d <= 2,450 (the fill is %d of them; planters included); plot
 
 -- ---- every group of the hub dressing with its count (3.1) ----
 local function count(name) local f = Fill:FindFirstChild(name) return f and partsOf(f) or -1 end
-local want = { Ring = 20, Glove = 9, Gantry = 11, Stalls = 44, Benches = 24, Lamps = 24, Lawns = 30, GymCorner = 8, Flowers = 30, Pond = 13, DirtPaths = 6, Bunting = 16,
+local want = { Ring = 20, Glove = 9, Gantry = 11, Stalls = 0, Benches = 24, Lamps = 24, Lawns = 30, GymCorner = 8, Flowers = 30, Pond = 13, DirtPaths = 6, Bunting = 16,
 	Critters = 8, Air = 2, Edges = 17, Planters = 32, Swags = 16 }
 local bad = {}
 for k, v in pairs(want) do if count(k) ~= v then table.insert(bad, ("%s %d/%d"):format(k, count(k), v)) end end
-check(("fill groups: ring 20, glove 9 (+cuff band), gantry 11, stalls 44 (4 x 11), benches 24, lamps 24 (8 x 3), lawns 30 (6 trees x 2 + 6 clusters x 3), gym 8, flowers 30 (22 kerb + 8 drifts), pond 13, dirt paths 6, lamp bunting 16, critters 8, air 2, edges 17, planters 32, swags 16 (%s)"):format(#bad == 0 and "all as specified" or table.concat(bad, ", ")), #bad == 0)
+check(("fill groups: ring 20, glove 9 (+cuff band), gantry 11, stalls 0 (LB-W-10: all four spots are leaderboards), benches 24, lamps 24 (8 x 3), lawns 30 (6 trees x 2 + 6 clusters x 3), gym 8, flowers 30 (22 kerb + 8 drifts), pond 13, dirt paths 6, lamp bunting 16, critters 8, air 2, edges 17, planters 32, swags 16 (%s)"):format(#bad == 0 and "all as specified" or table.concat(bad, ", ")), #bad == 0)
 -- M6-HP-1: a mound is a Folder (HFB_StepHill "mound") of one studded block now, not a Mound_Step mesh; nMounds counts the folders
 local function mounds() local f = Fill:FindFirstChild("Mounds") local c = 0 if f then for _, d in ipairs(f:GetChildren()) do if d:IsA("Folder") and d:GetAttribute("HFB_StepHill") == "mound" then c += 1 end end end return c end
 local nTops, nVines, nMounds = count("Toppers"), count("Vines"), mounds()
@@ -105,9 +105,9 @@ local hubP = pieces(Hub, "Planters")
 do
 	local blobs = (hubP.Blob_A or 0) + (hubP.Blob_B or 0)
 	local wantBlobs = 12 + 16 + 6 + nTops // 2 + 2 -- trees, bushes, moss, cap trees, crowns
-	local ok = hubP.Rock_B == 6 and hubP.Rock_A == 11 and hubP.Tyre == 3 and hubP.Awning_Round == 8 and hubP.Bunting_Run == 38 and hubP.Tuft == 3 and hubP.Flower_Heads == 44
+	local ok = hubP.Rock_B == 6 and hubP.Rock_A == 11 and hubP.Tyre == 3 and (hubP.Awning_Round or 0) == 0 and hubP.Bunting_Run == 38 and hubP.Tuft == 3 and hubP.Flower_Heads == 44
 		and hubP.Critter_Bird == 4 and hubP.Critter_Butterfly == 4 and hubP.Critter_Fish == 1 and hubP.Vine_Hang == nVines and hubP.Mound_Step == nil and count("Mounds") == nMounds and blobs == wantBlobs
-	check(("kit pieces placed per recipe: Rock_B %s/6, Rock_A %s/11, Tyre %s/3, Awning_Round %s/8, Bunting_Run %s/38, Tuft %s/3, Flower_Heads %s/44, birds %s/4, butterflies %s/4, fish %s/1, Vine_Hang %s/%d, Mound_Step meshes %s (none: M6-HP-1), mound parts %d / mound folders %d (one block each), Blob_A+B %d/%d"):format(
+	check(("kit pieces placed per recipe: Rock_B %s/6, Rock_A %s/11, Tyre %s/3, Awning_Round %s/0 (LB-W-10: no stalls left), Bunting_Run %s/38, Tuft %s/3, Flower_Heads %s/44, birds %s/4, butterflies %s/4, fish %s/1, Vine_Hang %s/%d, Mound_Step meshes %s (none: M6-HP-1), mound parts %d / mound folders %d (one block each), Blob_A+B %d/%d"):format(
 		tostring(hubP.Rock_B), tostring(hubP.Rock_A), tostring(hubP.Tyre), tostring(hubP.Awning_Round), tostring(hubP.Bunting_Run), tostring(hubP.Tuft), tostring(hubP.Flower_Heads),
 		tostring(hubP.Critter_Bird), tostring(hubP.Critter_Butterfly), tostring(hubP.Critter_Fish), tostring(hubP.Vine_Hang), nVines, tostring(hubP.Mound_Step), count("Mounds"), nMounds, blobs, wantBlobs), ok)
 	local pl = pieces(Plots)

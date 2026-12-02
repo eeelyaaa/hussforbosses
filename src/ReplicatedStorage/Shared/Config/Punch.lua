@@ -9,7 +9,7 @@ Punch.BEAT = { 0, 0.213, 0.401 }
 Punch.BURST_LEN = 0.61
 -- Ring close time by Punch Speed level 1..10 (M2, the manager's P2 "a little quicker"; m2-punch-numbers.md section 1;
 -- M1 was 1.20 .. 0.50). Cycle spread Speed 1 / Speed 10 = 1.66 / 1.02.
-Punch.RING = { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41 }
+Punch.RING = { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41, 0.37, 0.34 } -- 11, 12: LVL-1
 -- After a Miss the ring restarts after the same 0.61 s (brief system 1, "Miss"); after an untimed tap the next ring
 -- opens at that ring's scheduled landing + MISS_RESTART (m2-punch-numbers.md section 2).
 Punch.MISS_RESTART = 0.61
@@ -60,7 +60,7 @@ Punch.RATE = {
 Punch.HOLD_STATUS = "m3-release-huss-numbers.md" -- where the values below come from (Punch3 reads it)
 
 -- The hold target T by Punch Speed level 1..10 (= M2's RING, so CYCLE = T + BURST_LEN and Speed costs are unchanged).
-Punch.HOLD_T = { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41 }
+Punch.HOLD_T = { 1.05, 0.98, 0.91, 0.84, 0.77, 0.70, 0.63, 0.56, 0.48, 0.41, 0.37, 0.34 } -- 11, 12: LVL-1 (= RING)
 -- h < TAP_MAX_S = a tap: one huss (bag +1 x Strength x rebirth x pass; fight Power x 1, the manager's P3).
 Punch.TAP_MAX_S = 0.18
 -- The client draws the bar's fill from this far into a hold (a tap never flashes a bar). Picture only.

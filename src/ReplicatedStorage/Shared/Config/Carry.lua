@@ -3,9 +3,9 @@
 -- m2-contract.md C2). Speeds in studs a second.
 local Carry = {}
 
-Carry.WALK = 24 -- walk speed, 1.5x the Roblox default (M3-08b); set on every spawn by Systems/Carry
-Carry.CARRY = 18 -- 75% while carrying
-Carry.FAST_CARRY = 24 -- with the Fast Carry pass (full run speed)
+Carry.WALK = 36 -- walk speed; 1.5x of the old 24 (LVL-PLAN-1, LVL-1, the manager 2026-12-01); set on every spawn by Systems/Carry
+Carry.CARRY = 27 -- 75% while carrying (27 / 36 = 0.75; was 18, LVL-1)
+Carry.FAST_CARRY = 36 -- with the Fast Carry pass (full run speed; was 24, LVL-1; nothing reads it, kept consistent)
 Carry.FAST_PASS = "pass_fast_carry"
 -- REL-CARRY-13 (the manager, 2026-12-01: "character should not slow down when carrying a boss. they should maintain their
 -- walkspeed."): false = a carrier keeps their own run speed (Boosts walk: upgrades, pets, passes). true = the old rule, run speed x

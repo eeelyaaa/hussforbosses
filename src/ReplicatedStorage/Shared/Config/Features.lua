@@ -59,6 +59,9 @@ Features.FLAGS = {
 	SEASON = { Studio = true, Live = false },
 	-- the Auto Collect pass (requirements/auto-collect-pass.md, 2026-12-01; quiet release, the pass created off sale until then)
 	AUTO_COLLECT = { Studio = true, Live = true },
+	-- the three weekly leaderboards (2026-12-01, the manager: "3 different leaderboards that we can publish right away"; Systems/Leaderboards,
+	-- Controllers/Leaderboards, the hub boards). The main session flips Live at its release.
+	LEADERBOARDS = { Studio = true, Live = true }, -- Live since the evening build of 2026-12-01 (gate in leaderboards.md)
 } :: { [string]: Flag }
 
 -- flag -> the verification file (repo path from the game root) that holds its passed release gate. A flag may be Live = true
@@ -66,6 +69,7 @@ Features.FLAGS = {
 Features.GATES = {
 	PLAYTIME_REWARDS = "team/verification/playtime-rewards.md",
 	AUTO_COLLECT = "team/verification/auto-collect-pass.md",
+	LEADERBOARDS = "team/verification/leaderboards.md",
 } :: { [string]: string }
 
 Features.FOLDER = "FeatureFlags" -- ReplicatedStorage.<FOLDER>: the clients' read-only copy (one boolean attribute per flag)

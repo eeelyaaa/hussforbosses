@@ -128,7 +128,7 @@ task.wait(0.05)
 L.hook(ctx, "CheckProbe", "buy:walk:1")
 local okBuy = L.waitFor(function() return prof().upgrades.walk == 2 end, 4)
 workspace:SetAttribute("HFB_CheckProbe", nil)
-L.check(ctx, "M3 Run Speed bought from the client: level 2, $300, WalkSpeed 25.5", okBuy and prof().cash == c0 - 300 and L.waitFor(function() return hum() and near(hum().WalkSpeed, 25.5) end, 2) == true, ("cash %s"):format(s(prof().cash)))
+L.check(ctx, "M3 Run Speed bought from the client: level 2, $300, WalkSpeed WALK + ADD[2] (38.25 since LVL-1)", okBuy and prof().cash == c0 - 300 and L.waitFor(function() return hum() and near(hum().WalkSpeed, Config.Carry.WALK + Config.Training.TRACKS.walk.ADD[2]) end, 2) == true, ("cash %s"):format(s(prof().cash)))
 
 -- M4 walk over gate 1 into zone 1 (the M5 gate line: Config.Zones.gateZ(1)); the first-time card is sent once
 local gz = Config.Zones.gateZ(1)

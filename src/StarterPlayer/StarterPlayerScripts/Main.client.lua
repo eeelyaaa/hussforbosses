@@ -195,7 +195,7 @@ BurstClock.onBeat(function(ev)
 	end
 end)
 
-Net.get("Profile", "Changed").OnClientEvent:Connect(function(p)
+local function applyProfile(p)
 	if typeof(p) ~= "table" then
 		return
 	end
@@ -211,7 +211,17 @@ Net.get("Profile", "Changed").OnClientEvent:Connect(function(p)
 	if typeof(p.rebirths) == "number" then
 		rebirthsNow = p.rebirths
 	end
-end)
+end
+Net.get("Profile", "Changed").OnClientEvent:Connect(applyProfile)
+-- REL-HUD-2: the server's join snapshot (a returning player's saved Power and cash) may have been fired before the line above connected (a slow client)
+-- and is not sent again; the server mirrors the HUD numbers to Player attributes "Stat_<key>" before each send, which a late client reads here.
+do
+	local lp = Players.LocalPlayer
+	views.Counters.seedFrom(lp)
+	local v = lp:GetAttribute("Stat_strengthLevel")
+	local r = lp:GetAttribute("Stat_rebirths")
+	applyProfile({ strengthLevel = if typeof(v) == "number" then v else nil, rebirths = if typeof(r) == "number" then r else nil })
+end
 
 -- M2-01 seam (m2-contract.md section A): a module ADDED at M2 or later in Controllers/ or Ui/ that sets
 -- AUTO_START = true gets start(ctx) once, in name order, after everything above, so a new screen or controller needs

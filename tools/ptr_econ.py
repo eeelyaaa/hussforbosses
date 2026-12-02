@@ -153,9 +153,9 @@ def p_run(seed, p, hours=2.0, session=None, daily7=False, ladder=False, scale=1.
             cash += b['pad']; b['pad'] = 0
         while True:
             opts = []
-            if lv['S'] < 30:
+            if lv['S'] < 35:
                 opts.append((M.E_SCOST[lv['S']] * 0.5, 'S', M.E_SCOST[lv['S']]))
-            if lv['V'] < 10:
+            if lv['V'] < 12:
                 opts.append((M.E_VCOST[lv['V']], 'V', M.E_VCOST[lv['V']]))
             for k, costs in M.E_UP.items():
                 if lv[k] - 1 < len(costs):
@@ -180,7 +180,7 @@ def p_run(seed, p, hours=2.0, session=None, daily7=False, ladder=False, scale=1.
         return s * M.fight_ratio(r, lv['V']) if p['fight'] == "m5" else s
 
     def rmax(): return p['rmax'] + 0.2 * (lv['hearts'] - 1)
-    def walk(): return 24 + 1.5 * (lv['walk'] - 1)
+    def walk(): return 36 + 2.25 * (min(lv['walk'], 9) - 1) + 1.5 * max(0, lv['walk'] - 9)  # LVL-1: x1.5, then +1.5 from 10
     def carry(): return walk() * (0.75 + 0.05 * (lv['carry'] - 1))
 
     first = True; bagT = 0.0; tripT = 0.0; captures = 0

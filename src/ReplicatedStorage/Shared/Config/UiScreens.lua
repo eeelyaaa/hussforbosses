@@ -51,7 +51,7 @@ return {
 	-- nothing moves. side: L = the left column (under the counters), R = the right column (above the jump button), S = the Sell
 	-- slot's one-cell column left of R (only while carrying). RIGHT_ORDER: top to bottom on the right.
 	HUD_COLUMNS = {
-		SIDE = { shop = "L", upgrades = "L", pets = "L", bag = "L", rewards = "R", rebirth = "R", settings = "R", sell = "S", drop = "S" } :: { [string]: string }, -- REL-CARRY-2: DROP shares the Sell row (beside SELL, or in its place)
+		SIDE = { shop = "L", upgrades = "L", pets = "L", bag = "L", rewards = "R", rebirth = "R", settings = "R", sell = "S", drop = "S", speed = "C" } :: { [string]: string }, -- REL-CARRY-2: DROP shares the Sell row (beside SELL, or in its place)
 		RIGHT_ORDER = { rewards = 1, rebirth = 2, settings = 3 } :: { [string]: number },
 		COL_PAD = 2, -- design px between two cells of a column
 		RIGHT_PAD = 16, -- design px from the right edge (plus a notch / rounded corner)

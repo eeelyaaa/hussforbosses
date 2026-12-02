@@ -145,8 +145,18 @@ local function fire(player: any, key: string, value: any)
 	end
 end
 
+-- REL-HUD-2 (the manager, 2026-12-01: "sometimes the power shows zero until you hit the bag"): a remote fired before the client has connected
+-- its listener is dropped, and the join snapshot is fired once, so a slow client kept the Power counter at 0 until the next punch. The HUD numbers are also
+-- mirrored to Player attributes "Stat_<key>" (set before the event; attributes replicate their current value to a late client, like Boost_<key>).
+-- Display only: the client reads them to seed the HUD, the server never reads them.
+local MIRRORED = { power = true, cash = true, rebirths = true, strengthLevel = true }
 local function sendChanged(player: any, payload: { [string]: any })
 	if next(payload) and isReal(player) then
+		for k, v in pairs(payload) do
+			if MIRRORED[k] and typeof(v) == "number" then
+				player:SetAttribute("Stat_" .. k, v)
+			end
+		end
 		Net.get("Profile", "Changed"):FireClient(player, payload)
 	end
 end
@@ -254,6 +264,31 @@ local function prepare(old: any, new: any, allow: any): (boolean, string?)
 	return Schema.validate(new)
 end
 
+-- Leaderboards (scripter-leaderboards, 2026-12-01): Session.onEarned(fn(player, n)) after every applied mutate whose cash rose by more
+-- than its boughtCash rose, n = (cash rise) - (boughtCash rise). Robux cash (ops.addCash bought = true) raises both alike, so it is
+-- never "earned"; a spend gives n <= 0 (the bought-cash rule only lowers boughtCash by at most the spend). A profile swapped in whole
+-- (the real record over a temp one) is a commit without a mutate and fires nothing. Listener errors never reach the mutate.
+local earnedFns: { (Player, number) -> () } = {}
+function Session.onEarned(fn: (Player, number) -> ())
+	table.insert(earnedFns, fn)
+end
+local function earnedBy(old: any, new: any): number
+	if typeof(old.cash) ~= "number" or typeof(new.cash) ~= "number" then
+		return 0
+	end
+	local dBought = (if typeof(new.boughtCash) == "number" then new.boughtCash else 0) - (if typeof(old.boughtCash) == "number" then old.boughtCash else 0)
+	local n = (new.cash - old.cash) - dBought
+	return if n == n and n > 0 and n < math.huge then n else 0
+end
+local function fireEarned(player: any, n: number)
+	for _, fn in ipairs(earnedFns) do
+		local ok, err = pcall(fn, player, n)
+		if not ok then
+			warn("[HFB] Session.onEarned listener error: " .. tostring(err))
+		end
+	end
+end
+
 local function apply(player: any, fn: (any) -> (), allow: any, force: { string }?): boolean
 	local p = profiles[player]
 	if not p then
@@ -270,7 +305,11 @@ local function apply(player: any, fn: (any) -> (), allow: any, force: { string }
 		warn("[HFB] Session.mutate refused, nothing applied: " .. tostring(why))
 		return false
 	end
+	local earned = earnedBy(p, new)
 	commit(player, new, force)
+	if earned > 0 then
+		fireEarned(player, earned)
+	end
 	return true
 end
 

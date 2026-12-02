@@ -25,7 +25,9 @@ local TestHooks = require(script.Parent.TestHooks)
 
 export type Kind = "event" | "unreliable" | "function"
 export type Dir = "c2s" | "s2c" | "both"
-export type Spec = { kind: Kind, dir: Dir, payload: string, reserved: string?, rate: number?, owner: string?, studioOnly: boolean? }
+export type Spec = { kind: Kind, dir: Dir, payload: string, reserved: string?, rate: number?, owner: string?, studioOnly: boolean?, passive: boolean? }
+-- passive = true (Leaderboards, 2026-12-01): a c2s request that asks only for a re-send; Net.onActivity ignores it (not a sign the
+-- player is at the keyboard, so it can never keep the playtime clock, and with it the weekly time board, running).
 
 local Net = {}
 
@@ -517,6 +519,28 @@ do
 	Net.FAMILY_COUNT = 18 -- PTR-2: + PlaytimeRewards
 end
 
+-- ================================================================================================================
+-- Leaderboards (scripter-leaderboards, 2026-12-01; team/verification/leaderboards.md "Contract"): the three weekly boards. Family
+-- Leaderboards, behind Config.Features LEADERBOARDS. Sent by Systems/Leaderboards; drawn by Controllers/Leaderboards (builder-leaderboards).
+-- No c2s remote changes a score: the only c2s is a passive re-send request. Flag off: nothing is sent, the request gets no answer.
+-- ================================================================================================================
+do
+	Net.FAMILIES.Leaderboards = {
+		-- both. s2c to owner: at join (after the player's own values are read), after every refresh of the server's cached top lists
+		-- (one per refresh per player, every REFRESH_S 90 s + 0..30 s jitter), at the week rollover. c2s {} (Net rate 1/s, and at most
+		-- one answer per Config.Leaderboards.REQUEST_COOLDOWN_S 10 s per player; passive: not activity): re-sends the cached payload,
+		-- extra keys ignored. weekId = floor((unix - 345600) / 604800) (UTC weeks from Monday 00:00); endsAt = unix seconds of the next
+		-- Monday 00:00 UTC. boards has exactly the keys time, power, cash, bosses. B = { top: { { rank: number, userId: number, name: string,
+		-- value: number } } (0..10, rank order 1..n), you: { value: number, rank: number?, beyond: boolean } }. value = a whole number 0..2^53: time =
+		-- seconds, power = Power, cash = cash earned, bosses = bosses captured (fight wins carried off; the client formats power and cash with Counters.short like the HUD). name = the
+		-- display name, or "" when it could not be resolved (the client shows the skin's fallback word). you.rank only when the player is
+		-- in the fetched top 100 (the server fetches 100, sends 10; the rank may lag the live you.value by one refresh); beyond =
+		-- value > 0 and not in a full fetch of 100 (show "100+"); value 0 = no rank, beyond false. userId < 0 only for Studio stand-ins and the LbFake hook.
+		State = { kind = "event", dir = "both", rate = 1, owner = "scripter-leaderboards", passive = true, payload = "c2s {} | s2c { weekId: number, endsAt: number, boards: { time: B, power: B, cash: B, bosses: B } }, B = { top: { { rank: number, userId: number, name: string, value: number } }, you: { value: number, rank: number?, beyond: boolean } }" },
+	}
+	Net.FAMILY_COUNT = 19 -- Leaderboards: + Leaderboards
+end
+
 -- PTR-2 (requirements/playtime-rewards.md 4.1): Net.onActivity(fn(player, family, name)), SERVER only. fn runs whenever any c2s
 -- remote of the contract (every c2s / both entry; not the Studio-only TestReport) is received from that player with a table
 -- payload (the shape check). Activity is "this player is at the keyboard", for the playtime clock's idle pause; nothing else may
@@ -534,7 +558,7 @@ function Net.onActivity(fn: (Player, string, string) -> ())
 	activityHooked = true
 	for family, specs in pairs(Net.FAMILIES) do
 		for name, s in pairs(specs) do
-			if (s.dir == "c2s" or s.dir == "both") and s.kind ~= "function" and not s.studioOnly then
+			if (s.dir == "c2s" or s.dir == "both") and s.kind ~= "function" and not s.studioOnly and not s.passive then
 				local ok, r = pcall(Net.get, family, name)
 				if ok and r then
 					r.OnServerEvent:Connect(function(player: Player, payload: any)

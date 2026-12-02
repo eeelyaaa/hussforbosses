@@ -138,6 +138,10 @@ local HOOKS: { [string]: Hook } = {
 	-- PTR (requirements/playtime-rewards.md, scripter-playtime 2026-12-01). Flag_<NAME> is a FAMILY (FLAG_HOOK below), one per
 	-- Config.Features flag, so it is not listed name by name here.
 	PlaytimeSeconds = { kind = "state", type = "number", doc = "0..86400: every real player's playtime seconds TODAY become this (in memory and the profile; gifts at or under it unlock, a State follows) (Systems/PlaytimeRewards)" },
+	-- Leaderboards (scripter-leaderboards 2026-12-01; team/verification/leaderboards.md)
+	LbWeek = { kind = "config", type = "number", doc = "a week id (floor((unix - 345600) / 604800); this week + 1 = next week): Systems/Leaderboards uses it as the current UTC week (stores, endsAt, the rollover at the next tick while players are in); the test clears it" },
+	LbFake = { kind = "config", type = "number", doc = "1..10: every board's top list becomes that many fake rows (userId -1001.., names Tester1.., big power and cash values) at the next refresh; nothing is written. The display's look hook; set HFB_LbRefresh after it, clear both after" },
+	LbRefresh = { kind = "state", type = "boolean", doc = "true: Systems/Leaderboards fetches the three top lists now and sends State to every tracked player (instead of waiting up to 120 s)" },
 }
 
 -- PTR-0 (W0-FLAGS): the feature-flag family. HFB_Flag_<NAME> = "on" | "off" forces Config.Features.FLAGS[NAME] either way in

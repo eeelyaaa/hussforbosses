@@ -91,9 +91,9 @@ flag(nil)
 local ok, err = pcall(function()
 	try("A", function()
 		local fam = Net.FAMILIES.PlaytimeRewards
-		check("A0 the contract: family PlaytimeRewards = State (both, rate STATE_RATE 2), Claim (c2s, rate CLAIM_RATE 2), Result (s2c); FAMILY_COUNT 18",
+		check("A0 the contract: family PlaytimeRewards = State (both, rate STATE_RATE 2), Claim (c2s, rate CLAIM_RATE 2), Result (s2c); FAMILY_COUNT 18 or more (19 with Leaderboards)",
 			fam and fam.State.dir == "both" and Net.rateFor("PlaytimeRewards", "State") == 2 and fam.Claim.dir == "c2s" and Net.rateFor("PlaytimeRewards", "Claim") == 2
-			and fam.Result.dir == "s2c" and Net.FAMILY_COUNT == 18 and type(Net.onActivity) == "function")
+			and fam.Result.dir == "s2c" and Net.FAMILY_COUNT >= 18 and type(Net.onActivity) == "function")
 		local A = stand(-9721)
 		flag("off")
 		local pt0 = Schema.copy(prof(A).playtime)
