@@ -404,4 +404,4 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - REL-UPG-2 and REL-HUD-4 (their words in `team/decisions.md`): Carry Speed row always listed; the Speed chip always SPEED. SpeedChip 195/0, ScreensUp pass; the row seen on screen, the chip while carrying not seen. Saved to Roblox 21:59:14. Commit `2e7f340`.
 - M7 notes added to `requirements/m7-plan.md` (`832302e`). Locks released; Workspace attributes `HussForBosses` only.
 - The manager was about to publish and Shut Down All Servers. Not confirmed here. Next action: the 9pm check chat (`team/handoffs/2026-12-01-evening-check.md`), starting with the play checks the evening gate did not run.
-- 22:15: the manager: "yea game has been published and servers restarted". The evening build (commit `2e7f340`, saved 21:59) is LIVE, with `LEADERBOARDS` on. Which restart button they used was not asked.
+- 22:15: the manager: "yea game has been published and servers restarted". The evening build (commit `2e7f340`, saved 21:59) is LIVE, with `LEADERBOARDS` on. They used the restart option ("i had an option to restart so i used that"), not Shut Down All Servers.
