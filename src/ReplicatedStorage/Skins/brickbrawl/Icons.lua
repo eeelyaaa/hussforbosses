@@ -50,7 +50,7 @@ return {
 	zone4 = 80652271733611,
 	zone5 = 84739132931779,
 	zone6 = 109110102742892,
-	zone7 = 0, -- M7.5 (M75-SETUP): zone 7's badge (Dino Studs). 0 = not uploaded: the zone strip / goal chip draw the plain stand-in (owed: team/manager-todo.md, the upload list)
+	zone7 = 80733652129325, -- M7.5: zone 7 badge (Dino Studs), decal 81758175043029
 	-- shop products
 	autoPunch = 138194846781544,
 	perfectAutoPunch = 104250534482294,

@@ -622,7 +622,10 @@ local function lowWith(geo, pose, under)
 	return lo
 end
 local padPass
-function Lib.padSafe(mv, geo, floor, under)
+-- M75-PERF F1 (scripter, 2026-12-03): `step` (optional; Moves.warm's budgeted yield) is called after every sampled time of every pass, so one
+-- move's corner rule (up to 64 ms in Studio for z6_t2's guard overlays) is spread over frames too. The move is only edited after a pass's
+-- sampling ends (no yield between the reads and the edit of one pass). A caller without `step` runs it in one call, as before.
+function Lib.padSafe(mv, geo, floor, under, step)
 	if not (geo and geo.boxes and mv and mv.keys) then
 		return mv, 0
 	end
@@ -635,7 +638,7 @@ function Lib.padSafe(mv, geo, floor, under)
 		end
 	end
 	for _ = 1, 4 do
-		local _, w = padPass(mv, geo, floor or 0, poses)
+		local _, w = padPass(mv, geo, floor or 0, poses, step)
 		total = math.max(total, w)
 		if w == 0 then
 			break
@@ -643,7 +646,7 @@ function Lib.padSafe(mv, geo, floor, under)
 	end
 	return mv, total
 end
-padPass = function(mv, geo, floor, under)
+padPass = function(mv, geo, floor, under, step)
 	local times, at, keyT = {}, {}, {}
 	for _, k in ipairs(mv.keys) do
 		local tk = string.format("%.6f", k.t)
@@ -668,6 +671,9 @@ padPass = function(mv, geo, floor, under)
 		if lo < floor - 1e-4 then
 			lifts[t] = { d = floor - lo, body = Lib.sampleAt(mv, "Body", t) }
 			worst = math.max(worst, floor - lo)
+		end
+		if step then
+			step()
 		end
 	end
 	if worst == 0 then
@@ -749,7 +755,7 @@ Lib.FIGHT_OVERLAYS = { hitGood = true, hitPerfect = true, hitBig = true, stagger
 function Lib.padSafeSet(set, geo, skip, under, step)
 	local done = {}
 	if under and under.keys then -- the guard first, on its own: the overlays are then made safe on the guard as it will play
-		Lib.padSafe(under, geo, 0)
+		Lib.padSafe(under, geo, 0, nil, step)
 		done[under] = true
 		if step then
 			step()
@@ -758,7 +764,7 @@ function Lib.padSafeSet(set, geo, skip, under, step)
 	for name, mv in pairs(set) do -- (the set is not changed while a step yields, so pairs is safe across the waits)
 		if type(mv) == "table" and mv.keys and not (skip and skip[name]) and mv ~= under then
 			if done[mv] == nil or (under and Lib.FIGHT_OVERLAYS[name] and done[mv] ~= "under") then
-				Lib.padSafe(mv, geo, 0, (under and Lib.FIGHT_OVERLAYS[name] and not mv.suppressBase) and under or nil)
+				Lib.padSafe(mv, geo, 0, (under and Lib.FIGHT_OVERLAYS[name] and not mv.suppressBase) and under or nil, step)
 				done[mv] = (under and Lib.FIGHT_OVERLAYS[name]) and "under" or true
 				if step then
 					step()

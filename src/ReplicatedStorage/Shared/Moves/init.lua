@@ -287,7 +287,9 @@ local DERIVE = { windup = { "attack", deriveWindup }, strike = { "attack", deriv
 Moves.DERIVED = { "windup", "strike", "strikeLast", "unwind" }
 
 local prebuilt = {}
-function Moves.resolve(bodyType: number, creatureId: string?, name: string)
+-- M75-PERF F1: `step` (optional, Moves.warm only) is handed to the corner rule of a per-creature overlay or a derived move, so it yields on the
+-- warm's budget; a plain call (no step) never yields. A copy made by a plain call while a warm's yielded wins (the warm's is dropped).
+function Moves.resolve(bodyType: number, creatureId: string?, name: string, step: (() -> ())?)
 	-- M6-CR-S3: the first move asked of a creature (its spawn: a base loop) also builds its derived fight moves, so a fight's FIRST wind-up never pays for building
 	-- them (the corner rule on the guard: 20-40 ms; Void Mantis's first 0.6 s wind-up ended 0.085 s late in play, FightBackFx 2026-11-30)
 	bodyType = trueType(bodyType, creatureId) -- MOVES-TAILED-1
@@ -316,7 +318,10 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 			local c = per[name]
 			if not c then
 				c = Lib.copyMove(set[name])
-				Lib.padSafe(c, geo, 0, sig.guard)
+				Lib.padSafe(c, geo, 0, sig.guard, step)
+				if per[name] then
+					return per[name] -- made by a plain call while this one yielded
+				end
 				per[name] = c
 			end
 			return c
@@ -325,7 +330,7 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 	end
 	local d = DERIVE[name]
 	if d then
-		local src = Moves.resolve(bodyType, creatureId, d[1])
+		local src = Moves.resolve(bodyType, creatureId, d[1], step)
 		if not src then
 			return nil
 		end
@@ -341,8 +346,11 @@ function Moves.resolve(bodyType: number, creatureId: string?, name: string)
 			local geo = creatureId and Geo.creatures[creatureId]
 			if geo and geo.boxes then
 				-- M6-CR-S3: on top of the guard it plays on (the wind-up is held on it)
-				local under = Moves.resolve(bodyType, creatureId, "guard")
-				Lib.padSafe(mv, geo, 0, under)
+				local under = Moves.resolve(bodyType, creatureId, "guard", step)
+				Lib.padSafe(mv, geo, 0, under, step)
+				if per[name] then
+					return per[name] -- made by a plain call while this one yielded
+				end
 			end
 			per[name] = mv
 		end
@@ -358,6 +366,15 @@ end
 -- Now: the set one move a frame, the signature one move a frame, then each derived and per-creature overlay one a frame. `prebuilt` is set before the derived loop
 -- so a resolve in it builds only its own move. Safe to call again (a second call returns at once); a plain resolve meanwhile still works (it builds what it needs).
 local warming = {}
+-- M75-PERF F1 (scripter, 2026-12-03): the warm yields on a time budget instead of after every move: a step yields once WARM_BUDGET_S of work has
+-- run since the last yield; the step also reaches the corner rule's sampling inside one move (Lib.padSafe), so a chunk is at most the budget plus one
+-- sampled pose time and the set's build (`mod.build`). A creature whose moves are cheap (a shared
+-- body-type set: 0.4-2 ms all told) now warms in one frame instead of ~35, so BossVisuals' "draw only once warm" gate costs it nothing; a zone 7
+-- creature (150-400 ms all told) still spreads over many frames. Moves.warmStats[pk] = { maxMs, totalMs, yields } of the last warm (for checks).
+-- 6 ms: a chunk costs about the budget on ANY device (the work is cut by time, not by count), so it is a phone's frame share too; measured on this
+-- desktop: the longest chunk 7.9 ms (z6_t2), the eleven zone 7 creatures 4.3-5.1 ms at a 4 ms budget (TEAM CALL M75-PERF-F1-2).
+Moves.WARM_BUDGET_S = 0.006
+Moves.warmStats = {}
 function Moves.warm(bodyType: number, creatureId: string)
 	if type(creatureId) ~= "string" or type(bodyType) ~= "number" then
 		return
@@ -368,25 +385,41 @@ function Moves.warm(bodyType: number, creatureId: string)
 		return
 	end
 	warming[pk] = true
+	local stats = { maxMs = 0, totalMs = 0, yields = 0 }
+	local t0 = os.clock()
+	local function chunkEnd()
+		local ms = (os.clock() - t0) * 1000
+		stats.totalMs += ms
+		if ms > stats.maxMs then
+			stats.maxMs = ms
+		end
+	end
 	-- MOVES-TAILED-1: a failed build clears its flags and warns instead of throwing (before, `warming` stayed set and the pair never warmed again)
 	local ok, err = pcall(function()
 		local function step()
-			task.wait()
+			if os.clock() - t0 >= Moves.WARM_BUDGET_S then
+				chunkEnd()
+				stats.yields += 1
+				task.wait()
+				t0 = os.clock()
+			end
 		end
 		Moves.get(bodyType, creatureId, step)
-		task.wait()
+		step()
 		Moves.sig(creatureId, bodyType, step)
-		task.wait()
+		step()
 		prebuilt[pk] = true
 		for _, n in ipairs(Moves.DERIVED) do
-			Moves.resolve(bodyType, creatureId, n)
-			task.wait()
+			Moves.resolve(bodyType, creatureId, n, step)
+			step()
 		end
 		for _, n in ipairs(Moves.NAMES) do
-			Moves.resolve(bodyType, creatureId, n)
-			task.wait()
+			Moves.resolve(bodyType, creatureId, n, step)
+			step()
 		end
 	end)
+	chunkEnd()
+	Moves.warmStats[pk] = stats
 	warming[pk] = nil
 	if not ok then
 		prebuilt[pk] = nil

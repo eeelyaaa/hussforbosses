@@ -124,6 +124,40 @@ local function warmCreature(cid: string?, first: boolean?, bt: number?)
 	end)
 end
 
+-- M75-PERF F1 (scripter, 2026-12-03): a roamer is created only once its creature's moves are warm (the create branch below asks this). Waits only
+-- while a warm is queued or running: a warm that ended without building (a failed build, warned) never holds a roamer back; it is drawn as before.
+local warmReady: { [string]: boolean } = {}
+local function roamerWaitsForWarm(cid: any): boolean
+	if type(cid) ~= "string" or warmReady[cid] then
+		return false
+	end
+	local row = Skin.creature(cid)
+	local bt = warmBt[cid] or (row and row.bodyType)
+	if type(bt) ~= "number" or Moves.isWarm(bt, cid) then
+		warmReady[cid] = true
+		return false
+	end
+	warmCreature(cid, true) -- queued, or moved to the head of the queue (the camera is close)
+	return warmingNow == cid or table.find(warmList, cid) ~= nil
+end
+-- ... and when the player enters zone n, zone n+1's creatures are queued (behind anything already waiting), so walking on through the next gate
+-- rarely meets the wait (the audit's patch). Zones.Entered is the server's own send (no new remote); a zone that does not exist now is skipped.
+local function warmNextZone(payload: any)
+	local zone = type(payload) == "table" and payload.zone
+	if typeof(zone) ~= "number" then
+		return
+	end
+	local nextZone = zone + 1
+	if not Config.Zones.isLive(nextZone) then
+		return
+	end
+	for _, tier in ipairs(Ids.TIERS) do
+		for _, cid in ipairs(Ids.tierCreatures(nextZone, tier)) do
+			warmCreature(cid)
+		end
+	end
+end
+
 -- M6 PERF-F (TEAM CALL M6-PERFF-2): a placed or carried boss is warmed the way a roamer is (G2's queue), and its first loop waits for it, so
 -- its moves are built over frames instead of in the frame it appears (one plain first resolve was 115-290 ms in Studio for batch B/C;
 -- a plot of placed bosses at join was several of those in one frame). `fn` runs at once when the creature's moves are already built,
@@ -1371,6 +1405,10 @@ end
 
 initRoam = function()
 	Net.get("Fight", "State").OnClientEvent:Connect(onFightState)
+	local okEntered, entered = pcall(Net.get, "Zones", "Entered")
+	if okEntered and entered then
+		entered.OnClientEvent:Connect(warmNextZone) -- M75-PERF F1
+	end
 	local slowAcc, padAcc = 0, 1.9
 	CollectionService:GetInstanceAddedSignal("HFB_BossPad"):Connect(function(pad)
 		task.defer(padHide, pad)
@@ -1424,6 +1462,9 @@ initRoam = function()
 					warmCreature(rec.c) -- M6-G2: build its moves in the background before it is drawn (once per id)
 				end
 				if d < CREATE_DIST and not rec.dying and creates < MAX_CREATES_PER_FRAME and (not camPos or V.visibleFrom(camPos, pos)) then
+					if roamerWaitsForWarm(rec.c) then
+						continue -- M75-PERF F1: drawn on a later frame, once its warm has ended (its first walk then builds nothing)
+					end
 					creates += 1
 					local arrive = (rec.arrive == true and (now - leg.t) < 3) or rec.popIn == true
 					rec.arrive, rec.popIn = nil, nil

@@ -68,23 +68,56 @@ local function startsAt(n)
 end
 
 -- a real walk +Z with Humanoid:MoveTo; studs per second from sampled positions after the start-up; pulled-back count during it
+-- M75-GATE (scripter-m75gate, 2026-12-03): the a2 / a7 flake. The server reads a CLIENT-owned character, whose position reaches it once per
+-- client frame; an unfocused Studio runs the client at 15 fps (66.7 ms frames, the playbook's known trap), so the old "two end points over
+-- 1.0 s" read was off by up to one client frame of travel at each end (27 x 0.067 = 1.8 studs/s, 56 x 0.067 = 3.75 studs/s: the 25.1 and 61.5
+-- the merge run saw), and a walk that had not started yet at the window's start read near 0 (the 0.63). Now: wait until the character is
+-- really moving (up to 1.5 s; one re-issue of the MoveTo), then over a 1.2 s window the speed is the median replicated velocity (see
+-- below; a least-squares position fit was tried first and is kept as a note). Same tolerances.
 local function measure(from)
 	L.tp(ctx, from)
 	task.wait(0.4)
 	local pb0 = Carry.stats.pulledBack
 	local start = ctx.hrp.Position
-	ctx.hum:MoveTo(start + Vector3.new(0, 0, 150))
-	task.wait(0.35)
-	local p0, t0 = ctx.hrp.Position, os.clock()
-	local samples = {}
-	while os.clock() - t0 < 1.0 do
+	local goal = start + Vector3.new(0, 0, 150)
+	ctx.hum:MoveTo(goal)
+	local w0 = os.clock()
+	local reissued = false
+	while L.flat(ctx.hrp.Position, start) < 2 and os.clock() - w0 < 1.5 do
+		if not reissued and os.clock() - w0 > 0.75 then
+			reissued = true
+			ctx.hum:MoveTo(goal)
+		end
 		RunService.Heartbeat:Wait()
-		table.insert(samples, ctx.hrp.Position)
 	end
-	local p1, t1 = ctx.hrp.Position, os.clock()
+	task.wait(0.25) -- past the start-up
+	local p0, t0 = ctx.hrp.Position, os.clock()
+	local ts, ds, vs = {}, {}, {}
+	while os.clock() - t0 < 1.2 do
+		RunService.Heartbeat:Wait()
+		table.insert(ts, os.clock() - t0)
+		table.insert(ds, L.flat(ctx.hrp.Position, p0))
+		local lv = ctx.hrp.AssemblyLinearVelocity
+		table.insert(vs, Vector3.new(lv.X, 0, lv.Z).Magnitude)
+	end
 	ctx.hum:MoveTo(ctx.hrp.Position)
-	local v = L.flat(p1, p0) / (t1 - t0)
-	return v, Carry.stats.pulledBack - pb0, #samples
+	local n, st, sd, stt, std = #ts, 0, 0, 0, 0
+	for i = 1, n do
+		st += ts[i]
+		sd += ds[i]
+		stt += ts[i] * ts[i]
+		std += ts[i] * ds[i]
+	end
+	local den = n * stt - st * st
+	local fit = if n > 2 and den > 0 then (n * std - st * sd) / den else 0
+	-- Second gate run (same session type): the position fit still read 28.7 for 27 (+6%; a5 +3%, a7 -3%, a9 +2%): the server gets the
+	-- client's positions in replication bursts whose arrival time jitters, so ANY position-over-server-time read carries a few percent.
+	-- The measured speed is now the MEDIAN of the root's replicated horizontal velocity (the client's own physics, sent with each update;
+	-- still a measurement of the walk, never a config read). The position fit stays as evidence in the note.
+	table.sort(vs)
+	local v = vs[math.max(1, math.ceil(#vs / 2))] or 0
+	L.note(ctx, ("measure from %s: median velocity %s, position fit %s, %d samples"):format(s(from.Z), s(v), s(fit), n))
+	return v, Carry.stats.pulledBack - pb0, n
 end
 local function near(a, b, t) return math.abs(a - b) <= t end
 

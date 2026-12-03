@@ -28,6 +28,12 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
   - The zone plan and the two views (lane end cracking open, view from the gate): OK / change what
   Until you answer, the modeler-3d builds from these (PROVISIONAL).
 
+## M7.5 look (art-director, 2026-12-03): look at, nothing waits on them (the build keeps each default); detail `audits/m75-look.md`
+- **Zone 7 left and right.** In the game, looking in from gate 7, the skull cliff is on your LEFT and the ribcage on your RIGHT; the mockup picture `requirements/m7-look/zone7/board_view_gate.png` drew them the other way. The build follows the top-down plan and the six zones' side rule (zone 7 sits opposite zone 6, as each pair before it). Capture: `verification/m75-looks/z7_gate_view.jpg`. **Default: keep as built** (recommended; mirroring means rebuilding the room). Say "mirror zone 7" to swap.
+- **Zone 7 badge (the skull):** `assets-src/icons/zone7.png`, beside the six others in `assets-src/icons/m75/zone7_beside_zones1-6.png` (made in Higgsfield from the set and the built skull cliff, 0.5 credits; balance now 0.49). **Default: this one**, uploaded by the main session.
+- **The red panda's aura** uses the SPECIAL colours (teal with red), the same as Champ Roo's, instead of Rare blue. **Default: yes.**
+- **Higgsfield balance is 0.49 credits:** a medium-quality icon costs 1.25, so the next generated icon or picture needs a top-up (yours).
+
 ## M7 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
 ### Listen to
 - **The giant, meter and callout sounds:** open `assets-src/audio/m7/candidates/index.html` in a browser (14 slots, A is the default on each). Answer with one letter per slot. Questions on the page; three more: is the giant's landing (`giant_arrive`) too loud against everything else; does the slam on top of your own weight-4 hit read as one blow or two; is a person's yawn (yawn A) right for a toy giant (B is only air). Sound map: `requirements/m7-sound-map.md`.

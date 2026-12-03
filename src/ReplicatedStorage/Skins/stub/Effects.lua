@@ -13,7 +13,7 @@ return {
 	star = "",
 	tierFx = tierFx,
 	creatureFx = {
-		z6_t6 = { main = grey, accent = light }, sp_champ = { main = grey, accent = light },
+		z6_t6 = { main = grey, accent = light }, sp_champ = { main = grey, accent = light }, sp_scrap = { main = grey, accent = light },
 		-- M6-CR-S2: batch B's rows, same keys as brickbrawl's
 		z3_t5 = { main = grey, accent = light, puff = { light, grey }, puffN = 8 },
 		z4_t3 = { main = grey, accent = light, puff = { light, grey }, puffN = 6 },

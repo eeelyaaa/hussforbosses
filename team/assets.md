@@ -156,6 +156,7 @@ Server size (Maximum Visitor Count) set to 8 on place 139279056607944, read back
 | Image | `assets-src/icons/...` (HFB icon zone4) | 80652271733611 (decal 72550071117741) | `Icons.zone4` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
 | Image | `assets-src/icons/...` (HFB icon zone5) | 84739132931779 (decal 106963222334154) | `Icons.zone5` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
 | Image | `assets-src/icons/...` (HFB icon zone6) | 109110102742892 (decal 87518133795512) | `Icons.zone6` | main session (Creator Hub, Chrome), 2026-11-26 | group-owned; image id read back via InsertService |
+| Image | `assets-src/icons/zone7.png` (HFB icon zone7) | 80733652129325 (decal 81758175043029) | `Icons.zone7` | main session (Creator Hub, Chrome), 2026-12-03 | group-owned; image id read back via InsertService; made in Higgsfield (0.5 credits) |
 | Image | `assets-src/icons/sell.png` (HFB icon sell) | PENDING (decal 90875514344468; first upload silently missing, re-uploaded) | `Icons.sell` (0 until resolved) | main session, 2026-11-26 | image id to read at the next Studio turn |
 
 Dashboard: the 19 pass/product icons (`assets-src/icons/dashboard/*.png`, 512 px) set on each pass and developer product page (Basic Settings, Change image, Save), 2026-11-26; prices and managed pricing unchanged; thumbnails pending moderation.
