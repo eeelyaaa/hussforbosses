@@ -288,4 +288,22 @@ The Stampede ended 0.02 s (server) after the root crossed gate 1 in every run; n
 
 **On-screen checks owed (main session; UNVERIFIED):** carry a zone 7 win home at 874x402 and with a gamepad: 100 the whole way, the camera keeps up, no rubber-banding; at gate 1 the raptors fade (no PACK LOST), the Stampede sound stops, the speed drops to plain; a hazard hit mid-lane: boss drops, PACK LOST, speed drops at once; on the manager's own profile (plain 64.7) the jump to 100 should read clearly.
 
-GATE: PASS (every M7.5, release, STAMP-2/3/4, HAZ-1 and WORLD-1 row passed in its own fresh session; named exceptions, none from M7.5 game code: UiFun A8 edit-mode badge timing, and AudioM75's "no warning" row tripped by the check's own wrong body type for z7_t4b; order effects named above each passed alone)
+
+Gate before REL75-STAMP-5 (superseded below): PASS
+
+## REL75-STAMP-5 (scripter `scripter-rel75d`, opus, 2026-12-03, after the 10:35 save / commit 6c1d948)
+The manager: "make the stampede walkspeed 110. otherwise everything looks good". `Boosts.STAMPEDE.zoneWalk` 100 -> **110**; nothing else in the game changed. Comments and the contract note updated; `checks/Stampede.lua` rows now read the speed from Config (no 100 literal in a rule; b11's jump = the fast phase's step limit + 6). The check also resets the shared stand-in's Run Speed / Carry Speed to level 1 at its start (E2EG3 had left walk level 2 on it: plain 28.7 instead of 27 failed 16 rows in the first run; a check-side fix, not the game).
+
+Studio 10:49-11:04 PST, lock `scripter-rel75d`, fresh sessions on the stand-in, guards in their own call:
+| Check | Result |
+|---|---|
+| Stampede a / b (b10 8-stud jump without the pack pulled back; b11 65-stud jump in the fast phase pulled back, limit 110 x 0.25 x 2 + 4 = 59) | 24/0, 14/0 |
+| Stampede d (Big Stomp at 110, slack of the plain carry 2.25: 60 sq studs, dwell 0.055 s) | 7/0: 3/3 timed passes hit (1 server sample each), 0/2 lifted |
+| Stampede e: sweep, 3 clean walks, hazard walks (L-on) | 8/0: e0 every hazard 1..7 can hit and is avoidable; walks home 12.5 / 12.6 / 12.6 s, 110 in the room, mid zone 3 and before gate 1, 27 after, never pulled back; ice block (hazard 4) hit on walk 4: boss dropped, pack lost, WalkSpeed 36 at once |
+| Stampede e with 0.2 s replication lag (1 clean walk) | 4/0: 12.5 s, never pulled back; the client keeps 110 for ~0.2 s after gate 1, server 27 at once, fresh walk 27 |
+| StompPlay b, a; Hazards a; WalkSpeed/a (L-on, same lag session) | 17/0, 9/0, 28/0, 11/0 |
+| Edit: Features, ContractM75, PreSaveFlagWorld | 14/0, 37/0, 3/0 SAFE TO SAVE (Live look kept) |
+| Repo: check_features, check_guard, gate_scans | 0 problems; 0 without guard; PASS 7 of 7 |
+Nothing red at 110: the movement check and Big Stomp's fairness hold.
+
+GATE: PASS (every M7.5, release, STAMP-2/3/4/5, HAZ-1 and WORLD-1 row passed in its own fresh session; named exceptions, none from M7.5 game code: UiFun A8 edit-mode badge timing, and AudioM75's "no warning" row tripped by the check's own wrong body type for z7_t4b)

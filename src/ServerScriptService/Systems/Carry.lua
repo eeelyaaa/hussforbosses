@@ -232,7 +232,7 @@ Carry.holds = holds
 -- M7 CARRY_STACK: x SPEED_PER_BOSS per boss over one (1: the manager, "no change in carry speed").
 function Carry.speed(player: Player): number
 	-- REL75-STAMP-4 (the manager, 2026-12-03: "make the stampede walkspeed 100. until gate 1."): the pack's fast phase is a Stampede-only
-	-- override of the final carry speed (Config.Boosts.STAMPEDE.zoneWalk), above the walk key's clamp, for this carrier only. Nothing else
+	-- override of the final carry speed (Config.Boosts.STAMPEDE.zoneWalk), above the walk key's clamp, for this carrier only. REL75-STAMP-5: 110. Nothing else
 	-- reads the walk key's max differently; a player without the pack never gets it (stampedeZone is server state set only at a pack start).
 	if stampedes[player] == true and stampedeZone[player] == true then
 		local S = Config.Boosts.STAMPEDE :: any
@@ -934,7 +934,7 @@ local function checkMove(player: Player, c: CarryT, r: BasePart, clock: number, 
 	-- REL75-STAMP-4: a client-owned character's position reaches the server in replication bursts. Measured at 100 studs/s: one-frame
 	-- steps of 7.6 to 9.2 studs (threshold 100 x 1/60 x 2 + 4 = 7.3) on a real walk. In the Stampede's fast phase or its grace ONLY, the
 	-- step is measured from the newest sample at least STEP_SPAN_S old (the bursts average out over it); a jump of more than
-	-- speed x span x STEP_MULT + STEP_PAD (100 x 0.25 x 2 + 4 = 54 studs) is still a teleport. Every other carrier keeps the old rule exactly
+	-- speed x span x STEP_MULT + STEP_PAD (110 x 0.25 x 2 + 4 = 59 studs at STAMP-5's 110) is still a teleport. Every other carrier keeps the old rule exactly
 	-- (a sample every frame, the step over one frame), so no one else can move further in a frame than before.
 	local burst = stampedeZone[player] == true or checkGrace[player] ~= nil
 	local gap = math.max(dt, clock - last.at)

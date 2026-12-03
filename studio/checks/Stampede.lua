@@ -35,6 +35,18 @@ local s = L.s
 
 local ctx = L.begin("Stampede", ARGS)
 local p = ctx.p
+-- REL75-STAMP-5: the speed rows assume a base carrier (Run Speed and Carry Speed level 1, no walk pass). Other checks (E2EG3, E2E) buy
+-- levels on the shared stand-in profile and they persist, so put both tracks back to 1 here (the stand-in only; Training's own claim)
+do
+	local prof0 = L.Session.get(p)
+	local wl0, cl0 = prof0 and prof0.upgrades and prof0.upgrades.walk, prof0 and prof0.upgrades and prof0.upgrades.carry
+	if Config.Data.STORE_BASE == "GateStandIn" and ((wl0 or 1) ~= 1 or (cl0 or 1) ~= 1) then
+		L.Session.mutate(p, function(q) q.upgrades = q.upgrades or {}; q.upgrades.walk = 1; q.upgrades.carry = 1 end, L.Session.claim("Training"))
+		require(game:GetService("ServerScriptService").Systems.Boosts).refresh(p)
+		task.wait(0.2)
+		L.note(ctx, ("stand-in upgrades walk %s carry %s -> 1 / 1 (a base carrier for the speed rows)"):format(tostring(wl0), tostring(cl0)))
+	end
+end
 L.rootY(ctx)
 local CZ = Config.Zones
 local Z7 = #CZ.Z7.ZONE_MIX
@@ -167,14 +179,14 @@ if ctx.phase == "a" then
 	L.check(ctx, "a3 a new fight carry inside zone 7's room: Carry.stampede true, Player attribute Stampede true, StampedeLostAt nil", packOn() and p:GetAttribute("StampedeLostAt") == nil)
 	local bw, bc = Boosts.breakdown(p, "walk").stampede, Boosts.breakdown(p, "carryShare").stampede
 	L.check(ctx, ("a4 STAMP-4 fast phase: zoneWalkMax true, zoneWalk %s, endsAtGate1 true; Carry.stampedeZone true; Carry.speed = Humanoid.WalkSpeed = CarrySpeed = %s; the Boosts parts are the pack's own (walk x1.25, carryShare +0.25, no add); KEYS.walk.max still 80; plain speed 27"):format(s(FAST), s(FAST)),
-		SB.zoneWalkMax == true and FAST == 100 and SB.endsAtGate1 == true and Carry.stampedeZone(p) and Carry.speed(p) == FAST and ctx.hum.WalkSpeed == FAST and p:GetAttribute("CarrySpeed") == FAST
+		SB.zoneWalkMax == true and FAST > Config.Boosts.KEYS.walk.max and SB.endsAtGate1 == true and Carry.stampedeZone(p) and Carry.speed(p) == FAST and ctx.hum.WalkSpeed == FAST and p:GetAttribute("CarrySpeed") == FAST
 			and bw and bw.mult == 1.25 and (bw.add or 0) == 0 and bc and bc.add == 0.25 and Config.Boosts.KEYS.walk.max == 80 and Carry.plainSpeed(p) == Config.Carry.CARRY,
 		("speed %s hum %s attr %s plain %s"):format(s(Carry.speed(p)), s(ctx.hum.WalkSpeed), tostring(p:GetAttribute("CarrySpeed")), s(Carry.plainSpeed(p))))
 	local v2, pb2 = measure(ROOM)
-	L.check(ctx, ("a5 measured fast-phase carry in the room: %s studs/s (100 +-4), not pulled back"):format(s(v2)), near(v2, FAST, 4) and pb2 == 0 and Carry.stampedeZone(p), ("pulled back %d"):format(pb2))
+	L.check(ctx, ("a5 measured fast-phase carry in the room: %s studs/s (%s +-4), not pulled back"):format(s(v2), s(FAST)), near(v2, FAST, 4) and pb2 == 0 and Carry.stampedeZone(p), ("pulled back %d"):format(pb2))
 	L.passesOff(ctx, { pass_fast_carry = "on" })
 	task.wait(0.3)
-	L.check(ctx, "a5b + Rocket Duck in the fast phase: still 100 (the override is the same for every carrier)", Carry.speed(p) == FAST and ctx.hum.WalkSpeed == FAST, s(Carry.speed(p)))
+	L.check(ctx, ("a5b + Rocket Duck in the fast phase: still %s (the override is the same for every carrier)"):format(s(FAST)), Carry.speed(p) == FAST and ctx.hum.WalkSpeed == FAST, s(Carry.speed(p)))
 	L.passesOff(ctx)
 	task.wait(0.3)
 	-- 3 out through gate 7: still fast; into the hub through gate 1: the Stampede ENDS (not lost), plain carry speed
@@ -197,7 +209,7 @@ if ctx.phase == "a" then
 	end
 	task.wait(0.3)
 	ctx.hum:MoveTo(ctx.hrp.Position)
-	L.check(ctx, "a6 the walk out through gate 7 into zone 6 keeps the fast phase: still 100, no end, never pulled back",
+	L.check(ctx, ("a6 the walk out through gate 7 into zone 6 keeps the fast phase: still %s, no end, never pulled back"):format(s(FAST)),
 		crossed7 and Carry.stampedeZone(p) and Carry.speed(p) == FAST and ctx.hum.WalkSpeed == FAST and zoneEnds() == flips0 and Carry.stats.pulledBack == pb0,
 		("crossed %s speed %s ends %d pulled %d"):format(tostring(crossed7), s(Carry.speed(p)), zoneEnds() - flips0, Carry.stats.pulledBack - pb0))
 	L.tp(ctx, at(LX, G1 + 40))
@@ -219,7 +231,7 @@ if ctx.phase == "a" then
 	local ends1, lastEnd = 0, nil
 	for _, e in ipairs(Carry.stats.log) do if e.kind == "stampedeEnd" and e.userId == p.UserId then ends1 += 1; lastEnd = e end end
 	L.note(ctx, ("gate 1 walk: the Stampede ended %s s after the root crossed (server); log %s"):format(tostring(crossedAt and endAt and (endAt - crossedAt)), zEnd and ("from %s to %s at Z %s"):format(s(zEnd.from), s(zEnd.to), s(zEnd.z)) or "none"))
-	L.check(ctx, "a7 STAMP-3: through gate 1 the Stampede ENDS once, not lost (pack off, Stampede attribute nil, no StampedeLostAt), at a server Z below gateZ(1), from 100 to the plain carry 27; Humanoid / CarrySpeed 27; never pulled back (grace)",
+	L.check(ctx, "a7 STAMP-3: through gate 1 the Stampede ENDS once, not lost (pack off, Stampede attribute nil, no StampedeLostAt), at a server Z below gateZ(1), from the fast speed (Config zoneWalk) to the plain carry 27; Humanoid / CarrySpeed 27; never pulled back (grace)",
 		crossedAt ~= nil and endAt ~= nil and flips - flips0 == 1 and zEnd and zEnd.z < G1 and zEnd.from == FAST and zEnd.to == Config.Carry.CARRY and ends1 - ends0 == 1 and lastEnd and lastEnd.lost == false
 			and not Carry.stampede(p) and p:GetAttribute("Stampede") == nil and p:GetAttribute("StampedeLostAt") == nil
 			and Carry.speed(p) == Config.Carry.CARRY and ctx.hum.WalkSpeed == Config.Carry.CARRY and p:GetAttribute("CarrySpeed") == Config.Carry.CARRY and Carry.stats.pulledBack == pb0 and Carry.isCarrying(p),
@@ -362,8 +374,8 @@ elseif ctx.phase == "d" then
 	for _, line in ipairs(rows) do L.note(ctx, line) end
 	local minBand = math.huge
 	for i = 1, 3 do if results[i].ok and results[i].hit then minBand = math.min(minBand, results[i].inBand) end end
-	L.check(ctx, ("d1 at 100 (fast phase) Big Stomp still hits: %d of %d passes timed into print 2's down window were stomped (pack lost)"):format(downHits, downTries), downTries == 3 and downHits >= 1, table.concat(rows, " || "))
-	L.check(ctx, ("d2 a pass timed for the lifted foot is never hit (%d hits of 2): the stomp is avoidable at 100"):format(liftedHits), liftedHits == 0)
+	L.check(ctx, ("d1 at " .. s(FAST) .. " (fast phase) Big Stomp still hits: %d of %d passes timed into print 2's down window were stomped (pack lost)"):format(downHits, downTries), downTries == 3 and downHits >= 1, table.concat(rows, " || "))
+	L.check(ctx, ("d2 a pass timed for the lifted foot is never hit (%d hits of 2): the stomp is avoidable at " .. s(FAST)):format(liftedHits), liftedHits == 0)
 	L.check(ctx, ("d3 the hit area for a pack carrier is not empty: %s x %s studs (tol %s); min server samples inside it on a stomped pass %s"):format(s(bandAcross), s(bandAlong), s(tol), tostring(minBand)), bandAcross > 0 and bandAlong > 0)
 	clearCarry()
 elseif ctx.phase == "e" then
@@ -484,7 +496,7 @@ elseif ctx.phase == "e" then
 	-- simulated replication lag, so the client can still be at 100 there; the server's speed is 27 at once either way)
 	local vAfter, pbAfter = measure(at(LX, G1 - 40), 1)
 	L.note(ctx, ("after gate 1: server Carry.speed %s at once; the client's velocity in the last 33 studs of the walk %s; a fresh walk out of the hub measured %s (pulled back %d)"):format(s(w.cspeed), s(vPost), s(vAfter), pbAfter))
-	L.check(ctx, ("e1 (run " .. run .. ") the clean walk home: 100 mid zone 3 (%s) and just before gate 1 (%s), the Stampede gone after gate 1 (not lost), plain 27 there (server %s, measured %s); never pulled back"):format(s(vMid), s(vPre), s(w.cspeed), s(vAfter)),
+	L.check(ctx, ("e1 (run " .. run .. ") the clean walk home: " .. s(FAST) .. " mid zone 3 (%s) and just before gate 1 (%s), the Stampede gone after gate 1 (not lost), plain 27 there (server %s, measured %s); never pulled back"):format(s(vMid), s(vPre), s(w.cspeed), s(vAfter)),
 		w.ok0 and w.endZ < G1 and near(vMid, FAST, 4) and near(vPre, FAST, 4) and near(vAfter, Config.Carry.CARRY, 1.5) and w.pulled == 0 and pbAfter == 0 and not w.pack and w.lostAt == nil and w.carrying and w.cspeed == Config.Carry.CARRY)
 	end
 	-- a walk home with the real hazards on, until one hits (at most 3 tries)
@@ -531,7 +543,7 @@ elseif ctx.phase == "b" then
 	Carry.begin(p, "z1_t2", { fightZone = 7 })
 	L.check(ctx, "b3 started in the room, then a second win pushed on: still on, started once (no restart)", packOn() and Carry.count(p) == 2 and startsAt() == n0, ("starts %d -> %d"):format(n0, startsAt()))
 	Carry.take(p)
-	L.check(ctx, "b4 placing the top of 2: one still on the head, the pack stays (it ends at the stack's last take), still in its fast phase (STAMP-4: 100 in the room)", packOn() and Carry.count(p) == 1 and Carry.stampedeZone(p) and Carry.speed(p) == Config.Boosts.STAMPEDE.zoneWalk)
+	L.check(ctx, "b4 placing the top of 2: one still on the head, the pack stays (it ends at the stack's last take), still in its fast phase (STAMP-4/5: Config zoneWalk in the room)", packOn() and Carry.count(p) == 1 and Carry.stampedeZone(p) and Carry.speed(p) == Config.Boosts.STAMPEDE.zoneWalk)
 	Carry.take(p)
 	offClean("b5 placing the last boss")
 	workspace:SetAttribute("HFB_CarryLimit", nil)
@@ -584,8 +596,11 @@ elseif ctx.phase == "b" then
 	task.wait(0.2)
 	Carry.begin(p, "z1_t1", { fightZone = 7 })
 	task.wait(0.2)
-	local tB, pB, dB = jump(-60)
-	L.check(ctx, ("b11 a pack carrier in the fast phase standing still who jumps 60 studs in one frame is pulled back (teleports +%d, pulled back +%d, %s studs after)"):format(tB, pB, s(dB)),
+	-- the fast phase's step limit follows the Config speed: zoneWalk x STEP_SPAN_S x STEP_MULT + STEP_PAD (110 -> 59); jump 6 studs past it
+	local CC = Config.Carry
+	local limitB = Config.Boosts.STAMPEDE.zoneWalk * CC.STEP_SPAN_S * CC.STEP_MULT + CC.STEP_PAD
+	local tB, pB, dB = jump(-(limitB + 6))
+	L.check(ctx, ("b11 a pack carrier in the fast phase standing still who jumps %s studs in one frame (limit %s) is pulled back (teleports +%d, pulled back +%d, %s studs after)"):format(s(limitB + 6), s(limitB), tB, pB, s(dB)),
 		Carry.stampedeZone(p) and tB >= 1 and pB >= 1 and dB < 2)
 	clearCarry()
 	L.tp(ctx, ROOM)

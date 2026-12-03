@@ -54,7 +54,7 @@ Boosts.TIMED = {
 -- REL75-STAMP-3 (the manager: "it doesn't go away after going through gate 1"): endsAtGate1 = true ends the whole Stampede at gate 1, as a
 -- finished pack ends (not lost); the carrier is back to plain carry speed (walk x carryShare without the pack). false = STAMP-2 (only the
 -- fast phase ends at gate 1; the pack's parts below until the stack is placed).
-Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 }, zoneWalkMax = true, zoneWalk = 100, endsAtGate1 = true }
+Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 }, zoneWalkMax = true, zoneWalk = 110, endsAtGate1 = true } -- REL75-STAMP-5 (the manager, 2026-12-03: "make the stampede walkspeed 110."): 100 -> 110
 Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
 -- false = offline earnings ignore timed boosts. M5-R-1 builds it in Systems/Boosts (the income gate: pads settled at
 -- 2x at the leave, the timed income part shut at the join until a 1x settle) and Boosts.get(p, key, { without = "timed" }).
