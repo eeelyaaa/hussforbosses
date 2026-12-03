@@ -89,6 +89,73 @@ if ctx.phase == "a" then
 		g3 and (g3.kind .. " " .. s(g3.target)))
 	local gEnd = C.nextGoal(1e12, #Config.Rebirth.REQUIRED, 6)
 	L.check(ctx, "a4 past the last rebirth row: no goal (nil)", gEnd == nil)
+
+	-- M7.5 friction F1 (TEAM CALL M75-FR-1, requirements/m75-friction-pass.md): a ready rebirth outranks a zone more than
+	-- ZONE_PAST_REBIRTH x its requirement away. The rows the friction file names, then six zones read EXACTLY as the spec 6.1 rule.
+	local function gs(g) return g and (g.kind .. " " .. s(g.zone or g.rebirth) .. " " .. s(g.target)) or "nil" end
+	L.check(ctx, "fr0 Config.ZoneGoals.ZONE_PAST_REBIRTH = 1.5", C.ZONE_PAST_REBIRTH == 1.5, s(C.ZONE_PAST_REBIRTH))
+	local f1, f2, f3, f4 = C.nextGoal(3e6, 0, 7), C.nextGoal(2.2e6, 0, 7), C.nextGoal(22e6, 1, 7), C.nextGoal(26e6, 1, 7)
+	L.check(ctx, "fr1 seven zones, run 1, 3M: REBIRTH 1 at 2M (zone 7's 25M > 1.5 x 2M)", f1 and f1.kind == "rebirth" and f1.rebirth == 1 and f1.target == 2e6, gs(f1))
+	L.check(ctx, "fr2 seven zones, run 1, 2.2M: zone 6 at 2.5M (2.5M <= 3M)", f2 and f2.kind == "zone" and f2.zone == 6 and f2.target == 2.5e6, gs(f2))
+	L.check(ctx, "fr3 seven zones, run 2, 22M: zone 7 at 25M (25M <= 30M)", f3 and f3.kind == "zone" and f3.zone == 7 and f3.target == 25e6, gs(f3))
+	L.check(ctx, "fr4 seven zones, run 2, 26M: REBIRTH 2 at 20M", f4 and f4.kind == "rebirth" and f4.rebirth == 2 and f4.target == 20e6, gs(f4))
+	local f5, f6, f7 = C.nextGoal(2.5e6, 0, 7), C.nextGoal(19.99e6, 1, 7), C.nextGoal(2e6 - 1, 0, 7)
+	L.check(ctx, "fr5 seven zones, run 1, exactly 2.5M: REBIRTH 1; run 2 at 19.99M (not ready): zone 7; run 1 at 2M - 1 (not ready): zone 6",
+		f5 and f5.kind == "rebirth" and f6 and f6.kind == "zone" and f6.zone == 7 and f7 and f7.kind == "zone" and f7.zone == 6, gs(f5) .. " | " .. gs(f6) .. " | " .. gs(f7))
+	-- the spec 6.1 rule as it was (the reference): the next zone not reached, else the next rebirth
+	local function oldRule(power, rebirths, count)
+		for n = C.FIRST_GOAL_ZONE, count do
+			local t = C.threshold(n, count)
+			if t and power < t then return { kind = "zone", zone = n, target = t } end
+		end
+		local req = Config.Rebirth.REQUIRED[rebirths + 1]
+		return if typeof(req) == "number" then { kind = "rebirth", rebirth = rebirths + 1, target = req } else nil
+	end
+	local function same(a, b)
+		if a == nil or b == nil then return a == b end
+		return a.kind == b.kind and a.zone == b.zone and a.rebirth == b.rebirth and a.target == b.target
+	end
+	-- boundary Powers: every zone threshold and every rebirth requirement of runs 1..3, each -1 / exact / +1, 1.5x and 1.25x of each
+	-- requirement, plus 0 and a huge Power
+	local powers = { 0, 1, 1e15 }
+	local marks = {}
+	for n = C.FIRST_GOAL_ZONE, 6 do table.insert(marks, C.threshold(n, 6)) end
+	for r = 1, 3 do
+		local q = Config.Rebirth.REQUIRED[r]
+		table.insert(marks, q); table.insert(marks, q * 1.25); table.insert(marks, q * 1.5)
+	end
+	table.insert(marks, 25e6)
+	for _, m in ipairs(marks) do
+		table.insert(powers, m - 1); table.insert(powers, m); table.insert(powers, m + 1)
+	end
+	local rows, diffs = 0, {}
+	for r = 0, 2 do -- runs 1 to 3
+		for _, pw in ipairs(powers) do
+			rows += 1
+			if not same(C.nextGoal(pw, r, 6), oldRule(pw, r, 6)) then
+				table.insert(diffs, ("run %d @ %s: %s vs %s"):format(r + 1, s(pw), gs(C.nextGoal(pw, r, 6)), gs(oldRule(pw, r, 6))))
+			end
+		end
+	end
+	L.check(ctx, ("fr6 six zones (zoneCount 6), runs 1 to 3 at %d boundary Powers each (%d rows): every goal EXACTLY the spec 6.1 rule"):format(#powers, rows),
+		#diffs == 0, #diffs .. " diffs " .. table.concat(diffs, "; ", 1, math.min(#diffs, 4)))
+	-- the same through the default count (the Studio switch): flag forced off, then on
+	L.hook(ctx, "Flag_ZONE7", "off"); task.wait(0.3)
+	local offDiffs, offCount = 0, Config.Zones.count()
+	for r = 0, 2 do
+		for _, pw in ipairs(powers) do
+			if not same(C.nextGoal(pw, r), oldRule(pw, r, 6)) then offDiffs += 1 end
+		end
+	end
+	L.check(ctx, "fr7 ZONE7 forced OFF (the Live shape): count() 6 and nextGoal(power, rebirths) with the default count is the spec 6.1 rule on every row",
+		offCount == 6 and offDiffs == 0, "count " .. s(offCount) .. " diffs " .. offDiffs)
+	L.hook(ctx, "Flag_ZONE7", "on"); task.wait(0.3)
+	local onCount = Config.Zones.count()
+	local o1, o2, o3, o4 = C.nextGoal(3e6, 0), C.nextGoal(2.2e6, 0), C.nextGoal(22e6, 1), C.nextGoal(26e6, 1)
+	L.check(ctx, "fr8 ZONE7 forced ON: count() 7 and the default count gives fr1..fr4 (REBIRTH 1, zone 6, zone 7, REBIRTH 2)",
+		onCount == 7 and o1 and o1.kind == "rebirth" and o2 and o2.zone == 6 and o3 and o3.zone == 7 and o4 and o4.kind == "rebirth" and o4.rebirth == 2,
+		"count " .. s(onCount) .. " " .. gs(o1) .. " | " .. gs(o2) .. " | " .. gs(o3) .. " | " .. gs(o4))
+	workspace:SetAttribute("HFB_Flag_ZONE7", nil); task.wait(0.3)
 	L.check(ctx, "a6 ZoneGoals.zoneCount() is 6 with ZONE7 off (Studio default for ZONE7 is read from Features)", ZG.zoneCount() == (if Config.Features.on("ZONE7") then 7 else 6), ZG.zoneCount())
 
 	-- 2. READY once per zone

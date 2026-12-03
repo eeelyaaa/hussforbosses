@@ -19,6 +19,7 @@ ZoneGoals.POLL_S = 1
 -- Analytics ZoneReady minutesBucket (minutes into the session): the first row whose floor is <= n, from the last.
 ZoneGoals.MINUTES_BUCKETS = { { 0, "0-4" }, { 5, "5-14" }, { 15, "15-29" }, { 30, "30-59" }, { 60, "60+" } }
 
+-- (ZONE_PAST_REBIRTH, the M75-FR-1 number, is declared with nextGoal below.)
 -- Lazy: Config (this module's parent) and Ids are complete by the time anything calls these.
 local function cfg(): any
 	return require(script.Parent) :: any
@@ -45,23 +46,33 @@ function ZoneGoals.threshold(n: number, zoneCount: number?): number?
 	return v
 end
 
--- The chip's goal (spec 6.1): the next zone whose threshold the player's Power has not reached, else the next rebirth's requirement.
+-- M7.5 friction F1 (TEAM CALL M75-FR-1, requirements/m75-friction-pass.md): once the player CAN rebirth (Power >= the next rebirth's
+-- requirement), the chip keeps the next zone only if that zone's Power is at most this many times the requirement; past it the chip
+-- shows REBIRTH. With six zones every run reads exactly as before (the one ready-and-zone-ahead case is run 1 at 2M to 2.5M, zone 6 at
+-- 2.5M <= 1.5 x 2M); with ZONE7 on, run 1 past 2.5M shows REBIRTH: 2M (zone 7's 25M is 12.5x), run 2 at 20M to 25M keeps ZONE 7: 25M
+-- (25M <= 30M). Reversible: a huge value restores the spec 6.1 rule (the next zone always first).
+ZoneGoals.ZONE_PAST_REBIRTH = 1.5
+
+-- The chip's goal (spec 6.1 + M75-FR-1): the next zone whose threshold the player's Power has not reached (unless the player can rebirth
+-- and that zone is more than ZONE_PAST_REBIRTH x the rebirth's requirement away), else the next rebirth's requirement.
 -- Returns { kind = 'zone', zone = n, target = threshold } | { kind = 'rebirth', rebirth = rebirths + 1, target = REQUIRED[..] } |
--- nil (past the last rebirth row). Pure.
+-- nil (past the last rebirth row). Pure. The ONE rule: the client's chip (Ui/ZoneGoal.goal) calls this.
 function ZoneGoals.nextGoal(power: number, rebirths: number, zoneCount: number?): { [string]: any }?
 	local C = cfg()
 	local count = zoneCount or C.Zones.count() -- M7.5: default the switch
+	local r = rebirths or 0
+	local req = C.Rebirth.REQUIRED[r + 1]
+	local rebirthGoal = if typeof(req) == "number" then { kind = "rebirth", rebirth = r + 1, target = req } else nil
 	for n = ZoneGoals.FIRST_GOAL_ZONE, count do
 		local t = ZoneGoals.threshold(n, count)
 		if t and power < t then
+			if rebirthGoal and power >= req and t > ZoneGoals.ZONE_PAST_REBIRTH * req then
+				return rebirthGoal -- M75-FR-1: a ready rebirth outranks a zone far past it
+			end
 			return { kind = "zone", zone = n, target = t }
 		end
 	end
-	local req = C.Rebirth.REQUIRED[(rebirths or 0) + 1]
-	if typeof(req) == "number" then
-		return { kind = "rebirth", rebirth = (rebirths or 0) + 1, target = req }
-	end
-	return nil
+	return rebirthGoal
 end
 
 return ZoneGoals

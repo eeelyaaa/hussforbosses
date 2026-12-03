@@ -76,6 +76,17 @@ function DropConfirm.open(info)
 	elseif titan and origin == "fight" then
 		text ..= fill(cn.dropTitanLine, vals)
 	end
+	-- M7.5 friction F3: a fight boss dropped in a Stampede loses the pack for this carry (Systems/Carry: a re-grab never re-arms it). The
+	-- attribute is the server's (Player.Stampede); DropConfirm._stampede overrides it for the checks.
+	local stampede = DropConfirm._stampede
+	if stampede == nil then
+		local lp = game:GetService("Players").LocalPlayer
+		stampede = lp ~= nil and lp:GetAttribute("Stampede") == true
+	end
+	if stampede == true and origin == "fight" and cn.dropPackLine then
+		text ..= cn.dropPackLine
+	end
+	DropConfirm.text = text -- the checks read the card's words
 	local hold = titan and origin == "fight" -- REL-CARRY-10b: only a Titan that can be lost keeps the hold
 	DropConfirm.hold = hold
 	local _, tier = Ids.parseCreature(info.creatureId)

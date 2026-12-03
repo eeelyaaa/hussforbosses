@@ -206,6 +206,7 @@ return {
 			confirmDrop = "confirmDrop",
 			dropBoughtLine = "dropBoughtLine",
 			dropTitanLine = "dropTitanLine",
+			dropPackLine = "dropPackLine", -- M7.5 friction F3
 			holdDrop = "holdDrop",
 		},
 		notices = {

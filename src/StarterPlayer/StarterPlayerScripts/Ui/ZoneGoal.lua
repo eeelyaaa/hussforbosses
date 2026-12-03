@@ -6,7 +6,8 @@
 --                with a mouse, and in both just LEFT of the Huss button's holder (the holder reaches 34 px from the bottom, so the row cannot pass under it). The zone's icon, "ZONE 3 at 2,500" and a thin bar of the player's
 --                Power toward that number. Text never truncates: the full words, then "ZONE 3: 2.5K", then "ZONE 3" (the chip is measured to its text). The goal is the first zone from
 --                Config.ZoneGoals.FIRST_GOAL_ZONE whose Common Power (Config.Zones.POWER of Ids.creature(n, 1)) the player has not reached; past the last
---                live zone it is "REBIRTH at 2,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]); nothing once every rebirth is done. Zone goals, not
+--                live zone it is "REBIRTH at 2,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]), and also once the rebirth is ready and the next zone is more than
+--                Config.ZoneGoals.ZONE_PAST_REBIRTH x its requirement (M75-FR-1; the rule is Config.ZoneGoals.nextGoal); nothing once every rebirth is done. Zone goals, not
 --                gates: nothing is locked and the chip has no button (display only), so it is not in the gamepad chain. It hides in a fight and while the
 --                tutorial holds the HUD (Hud.fightShowing, Hud.tutorialHolds); a top banner, a notice or the zone card no longer matter (it is not in the slot).
 --   READY.       The server decides (Systems/ZoneGoals: once per zone per player, ever, waiting for a fight / carry / prompt, never in the tutorial) and
@@ -145,18 +146,17 @@ end
 ZoneGoal.thresholdOf = thresholdOf
 
 -- goal(power, rebirths) -> { kind = "zone", zone, need } | { kind = "rebirth", need, n } | nil (every rebirth done)
+-- M7.5 friction F1 (TEAM CALL M75-FR-1): the rule is Config.ZoneGoals.nextGoal, the server's own (one copy): a ready rebirth outranks a zone
+-- more than ZONE_PAST_REBIRTH x its requirement away. This only renames its fields for the chip.
 function ZoneGoal.goal(p: number, r: number)
-	for n = CFG.FIRST_GOAL_ZONE, zoneCount() do
-		local need = thresholdOf(n)
-		if need and p < need then
-			return { kind = "zone", zone = n, need = need }
-		end
+	local g = CFG.nextGoal(p, r, zoneCount())
+	if not g then
+		return nil
 	end
-	local req = Config.Rebirth.REQUIRED
-	if typeof(req) == "table" and r < #req then
-		return { kind = "rebirth", need = req[r + 1], n = r + 1 }
+	if g.kind == "zone" then
+		return { kind = "zone", zone = g.zone, need = g.target }
 	end
-	return nil
+	return { kind = "rebirth", need = g.target, n = g.rebirth }
 end
 
 -- 2500 -> "2.5K", 1000000 -> "1M", 950 -> "950" (the compact wording of the chip)

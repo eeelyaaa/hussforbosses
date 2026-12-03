@@ -39,7 +39,7 @@ local NOTICES = {
 	{ "giantGone", ARGS, "The giant has left. See you next Boss Hour." },
 	{ "titanHourStart", ARGS, "TITAN HOUR! Titans keep coming." },
 	{ "rushWeekendStart", ARGS, "RUSH WEEKEND! Rare Rushes all weekend." },
-	{ "underdog", { zone = 3, creatureId = "z3_t5", userId = -5, count = 35 }, "UNDERDOG! A player beat Cannon Turtle at 3.5x their Power" }, -- M75-MERGE: the live Names.underdog has no "the" (unchanged in git; the expectation was wrong)
+	{ "underdog", { zone = 3, creatureId = "z3_t5", userId = -5, count = 35 }, "UNDERDOG! A player beat Cannon Turtle, 3.5x stronger!" }, -- M7.5 friction F5 (rebased): was "... at 3.5x their Power"
 	{ "meterFull", ARGS, "HUSS METER FULL! 2x POWER FOR EVERYONE" },
 }
 

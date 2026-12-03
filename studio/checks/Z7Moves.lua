@@ -30,7 +30,7 @@ local Lib = require(RS.Shared.Moves._lib)
 local Brick = require(RS.Skins.brickbrawl.Models).creatures
 local IDS = { "z7_t1", "z7_t1b", "z7_t2", "z7_t2b", "z7_t3", "z7_t3b", "z7_t4", "z7_t4b", "z7_t5", "z7_t6", "sp_scrap" }
 local BT = { z7_t1 = 1, z7_t1b = 2, z7_t2 = 4, z7_t2b = 6, z7_t3 = 3, z7_t3b = 1, z7_t4 = 4, z7_t4b = 3, z7_t5 = 5, z7_t6 = 1, sp_scrap = 1 }
-local FEET = { z7_t1 = { "LegL", "LegR" }, z7_t2 = { "FistL", "FistR", "LegL", "LegR" }, z7_t3 = { "LegL", "LegR" }, z7_t3b = { "LegL", "LegR" },
+local FEET = { z7_t1 = { "LegL", "LegR" }, z7_t2 = { "LegL", "LegR" }, z7_t3 = { "LegL", "LegR" }, z7_t3b = { "LegL", "LegR" },
 	z7_t4 = { "FistL", "FistR", "LegL", "LegR" }, z7_t4b = { "LegL", "LegR" }, z7_t5 = { "LegL", "LegR" }, z7_t6 = { "LegL", "LegR" } }
 local ALL = {}
 for _, n in ipairs(Moves.NAMES) do table.insert(ALL, n) end

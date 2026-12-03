@@ -98,7 +98,8 @@ function Rebirth.carryGain(n: number): number?
 end
 
 -- M7.5 (spec 3.6, m7-numbers 2.2; TEAM CALL M75-UI-1): while ZONE7 is on, the YOU KEEP well ends with one line about the last zone, because a beaten
--- zone is kept through every rebirth: "Zone 7 beaten: your specials can reach level 20" or "Zone 7 not beaten yet". The level is
+-- zone is kept through every rebirth: "Zone 7 beaten: your specials can reach level 20", or (friction F2, only once zone 6 is beaten)
+-- "Beat Zone 7 once: specials go to level 20"; otherwise no line. The level is
 -- Config.Upgrades.specialLevelCap, the zone is Config.Zones.count(); the beaten list is the client's copy of the save (Controllers/Shop.zonesBeaten,
 -- display only, the server owns the cap). Off: nil (the screen is exactly today's). Rebirth._zonesBeaten overrides it for the checks.
 function Rebirth.zoneLine(): string?
@@ -117,11 +118,16 @@ function Rebirth.zoneLine(): string?
 		end)
 		beaten = if ok and type(Shop) == "table" and type(Shop.zonesBeaten) == "function" then Shop.zonesBeaten() else {}
 	end
+	local cap = Config.Upgrades.specialLevelCap({ zone }, zone)
 	if table.find(beaten, zone) then
-		local cap = Config.Upgrades.specialLevelCap({ zone }, zone)
 		return Hud.fill(T.zoneBeaten, { zone = zone, n = cap })
 	end
-	return Hud.fill(T.zoneNotBeaten, { zone = zone })
+	-- M7.5 friction F2 (requirements/m75-friction-pass.md): "Beat Zone {zone} once: specials go to level {n}", and only once the zone before it
+	-- (count() - 1, zone 6) is beaten; before that there is no line (a run-1 player at 2M has never reached zone 6)
+	if not table.find(beaten, zone - 1) then
+		return nil
+	end
+	return Hud.fill(T.zoneNotBeaten, { zone = zone, n = cap })
 end
 
 local function texts()

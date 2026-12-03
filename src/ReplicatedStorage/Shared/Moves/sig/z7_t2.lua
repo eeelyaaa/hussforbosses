@@ -63,6 +63,28 @@ local pair = Lib.attackPair(strike, gloatKeys, { strike = "Head", second = true 
 pair.gloat = { length = 0.35, keys = gloatKeys(0) }
 pair.cheer = pair.gloat
 
+-- M75-LAB: the walk. Bonk Dome's FistL / FistR hang 0.37 H ABOVE the pad at rest (the pivot is at 0.54 H, the box 0.17 H below it): they are the arms, not forefeet, so
+-- only LegL / LegR stand on the pad (Lib.plantFeet in charger.lua planted all four and dipped the Body 0.37 H, the corner rule then lifted it back and the hooves hung
+-- 0.125 H up: Z7Moves E2). The set's walk with the hind legs planted by Lib.lowAt (Z7.groundFeet) and the arms swinging as the set has them (kept off the pad).
+-- Z7Moves E2's FEET list for z7_t2 should read { "LegL", "LegR" } (a check file, not mine: reported).
+do
+	local set = Charger.build(geo)
+	local walk = table.clone(set.walk)
+	walk.keys = {}
+	for _, k in ipairs(set.walk.keys) do
+		local pose = {}
+		for g, p in pairs(k.pose) do pose[g] = { p = p.p and table.clone(p.p), r = p.r and table.clone(p.r), s = p.s } end
+		for _, g in ipairs({ "FistL", "FistR" }) do
+			if pose[g] then pose[g].p = nil end
+		end
+		table.insert(walk.keys, { t = k.t, ease = k.ease, pose = pose })
+	end
+	pair.walk = Z.groundFeet(walk, geo, { "LegL", "LegR" }, function(g, ph)
+		local cs = math.cos(2 * math.pi * ph)
+		return 0.025 * math.max(0, g == "LegR" and cs or -cs)
+	end, { "FistL", "FistR" })
+end
+
 -- idle: the charger's own is built by charger.lua; this one keeps its bob and adds the head-shake (a 6.0 s loop like it)
 do
 	local extra = {}

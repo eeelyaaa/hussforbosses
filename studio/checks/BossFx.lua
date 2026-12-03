@@ -77,6 +77,45 @@ check(bad == 0, "no Light/Highlight/Beam/Trail; LightEmission 0; texture from th
 
 -- 3. budgets with 6 and with 20 aura bosses in range -----------------------------------------------------------------
 for _, m in pairs(bosses) do BossFx.remove(m); m:Destroy() end
+
+-- 2b. M7.5 friction TEAM CALL M75-FR-5: Tower Neck (z7_t5) and Rumble Rex (z7_t6) draw the standing aura in their TIER's colours
+-- (Effects.tierFx[5] / [6]) because their creatureFx rows carry puff only (no main / accent). One boss at a time, alone in range.
+do
+	local CfgFx = require(RS.Shared.Config).BossFx
+	for _, row in ipairs({ { "z7_t5", 5, 10.9 }, { "z7_t6", 6, 14 } }) do
+		local id, tier, H = row[1], row[2], row[3]
+		local o = a.Effects.creatureFx[id]
+		check(o ~= nil and o.puff ~= nil and o.main == nil and o.accent == nil, ("M75-FR-5 %s: its creatureFx row has puff and NO main / accent colour row"):format(id))
+		local _, t = Ids.parseCreature(id)
+		check(t == tier and t >= CfgFx.AURA_MIN_TIER, ("M75-FR-5 %s: tier %s >= AURA_MIN_TIER %s"):format(id, tostring(t), tostring(CfgFx.AURA_MIN_TIER)))
+		local m = boss(id, at(30), H)
+		BossFx.update()
+		local stz = BossFx.stats()
+		local want = a.Effects.tierFx[tier]
+		local function near(c1, c2) return math.abs(c1.R - c2.R) < 0.003 and math.abs(c1.G - c2.G) < 0.003 and math.abs(c1.B - c2.B) < 0.003 end
+		local pads, emOk, emN, cubeOk, cubeN = 0, true, 0, true, 0
+		for _, d in ipairs(workspace.FxClient:GetChildren()) do
+			if d.Name == "AuraPad" then
+				pads += 1
+				for _, e in ipairs(d:GetChildren()) do
+					if e:IsA("ParticleEmitter") then
+						emN += 1
+						local kps = e.Color.Keypoints
+						local first, last = kps[1].Value, kps[#kps].Value
+						if not ((near(first, want.main) or near(first, want.accent)) and near(last, want.accent)) then emOk = false end
+					end
+				end
+			elseif d.Name == "AuraCube" then
+				cubeN += 1
+				if not (near(d.Color, want.main) or near(d.Color, want.accent)) then cubeOk = false end
+			end
+		end
+		check(stz.full == 1 and pads == 1, ("M75-FR-5 %s alone at 30 studs: one standing aura (full=%d pads=%d)"):format(id, stz.full, pads))
+		check(emN >= 3 and emOk and cubeN > 0 and cubeOk, ("M75-FR-5 %s: the aura's %d emitters and %d cubes are tierFx[%d]'s main / accent"):format(id, emN, cubeN, tier))
+		BossFx.remove(m); m:Destroy()
+		BossFx.update()
+	end
+end
 local limits = { [1] = { full = 2, particles = 40, emitters = 3, range = 70 }, [2] = { full = 4, particles = 80, emitters = 4, range = 90 }, [3] = { full = 8, particles = 160, emitters = 5, range = 120 } }
 local made = {}
 for i = 1, 20 do

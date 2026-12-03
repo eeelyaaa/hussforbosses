@@ -41,8 +41,8 @@ local WorldLabel = require(SPS.Ui.WorldLabel)
 -- Workspace, or while its flag is off in ServerStorage (FlagWorld.ZONE7.Z7Templates, HFB_FlagTemplates). Never moved or edited: the lab uses clones.
 local Ids = require(RS.Shared.Ids)
 local ModelsRows = require(RS.Skins.brickbrawl.Models).creatures
-local want, ids = {}, {}
-local function addId(id) if not want[id] then want[id] = true table.insert(ids, id) end end
+local wantIds, ids = {}, {}
+local function addId(id) if not wantIds[id] then wantIds[id] = true table.insert(ids, id) end end
 for _, id in ipairs(Ids.ALL_CREATURES) do addId(id) end
 for _, id in ipairs(Ids.CREATURES_Z7) do addId(id) end
 for id, row in pairs(ModelsRows) do if row.standIn == false then addId(id) end end
@@ -319,6 +319,6 @@ check("a Stand with a hold and a next prompt per boss", #standF:GetChildren() ==
 local hasStand = {}
 for _, st in ipairs(standF:GetChildren()) do hasStand[st.Name] = true end
 local noStand = {}
-for id in pairs(want) do if not hasStand["Stand_Boss_" .. id] then table.insert(noStand, id) end end
+for id in pairs(wantIds) do if not hasStand["Stand_Boss_" .. id] then table.insert(noStand, id) end end
 check("every boss id has a stand", #noStand == 0, table.concat(noStand, ", "))
 print(("BuildReviewLine: line x %.1f..%.1f, %d bosses, 2 dummies, %d failed"):format(line0, line1, #slots, fails))

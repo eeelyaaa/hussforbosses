@@ -11,8 +11,10 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --         ONE row at the tier's share: its Pair attribute names both, never two rows, never half the share), the visitors line 31%
 --       Z1b every piece clear of the HUD (counters, tile columns, Huss button, hold bar, jump and thumb keep-outs), inside the screen, no text under 14 px,
 --         nothing takes a tap (gamepad selection never lands on it); a repeat entry is the strip alone
---       G  the goal chip reads "ZONE 7 ..." at zone 6's Power and "ZONE 7 READY!" with the arrow at gate 7; every word whole (no "...")
---       R  Rebirth: YOU KEEP ends with "Zone 7 not beaten yet" / "Zone 7 beaten: your specials can reach level 20"; the card fits the screen, no text under 14 px
+--       G  the goal chip (M75-FR-1): run 1 at zone 6's Power reads REBIRTH at 2M; run 2 at 22M reads "ZONE 7 ..."; "ZONE 7 READY!" with the arrow at gate 7; every word whole (no "...")
+--       R  Rebirth (friction F2): no zone line before zone 6 is beaten; YOU KEEP ends with "Beat Zone 7 once: specials go to level 20" (zone 6 beaten) /
+--          "Zone 7 beaten: your specials can reach level 20"; the card fits the screen, no text under 14 px
+--       D  the DROP card (friction F3): Stampede + Titan fight boss adds the pack line after the Titan line and fits; crate boss / no Stampede: none
 --       B  Boss panel: zone 7 boss (second creature included) reads ZONE 7  DINO STUDS; Rascal Ringtail's two lines (one-line slot + the runner line with
 --         45 from Config), the runner line inside the panel and clear of the buttons; every button reachable by the pad chain (Selectable)
 --       W  NEXT WEEK with RED_PANDA data: unowned "???", owned "Rascal Ringtail"
@@ -36,6 +38,7 @@ local BossPanel = require(Ui.BossPanel)
 local BagPanel = require(Ui.BagPanel)
 local Rewards = require(Ui.Rewards)
 local Stampede = require(Ui.Stampede)
+local DropConfirm = require(Ui.DropConfirm) -- M7.5 friction F3 rows (D)
 local Arrow = require(Scripts.Controllers.Arrow)
 local Skin = require(ReplicatedStorage.Shared.Skin)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -143,7 +146,9 @@ local ok, err = pcall(function()
 		for id, nm in pairs(want) do check(N.creatures[id] == nm, tag .. ": N " .. id .. " = " .. nm, N.creatures[id]) end
 		check(N.ui.zoneCard.pair == "{a} or {b}", tag .. ": N zoneCard.pair", N.ui.zoneCard.pair)
 		check(N.ui.stampede and N.ui.stampede.packLost == "PACK LOST" and N.ui.stampede.start == "STAMPEDE! Run it home!", tag .. ": N the Stampede words (spec 3.8, economy 7.4)")
-		check(N.ui.rebirth.zoneBeaten == "Zone {zone} beaten: your specials can reach level {n}" and N.ui.rebirth.zoneNotBeaten == "Zone {zone} not beaten yet", tag .. ": N the Rebirth lines (spec 3.6)")
+		check(N.ui.rebirth.zoneBeaten == "Zone {zone} beaten: your specials can reach level {n}" and N.ui.rebirth.zoneNotBeaten == "Beat Zone {zone} once: specials go to level {n}", tag .. ": N the Rebirth lines (spec 3.6; zoneNotBeaten = friction F2)", N.ui.rebirth.zoneNotBeaten)
+		check(N.ui.confirm.dropPackLine == "\n\nYour raptor pack runs off. It won't come back for this carry.", tag .. ": N the DROP card's pack line (friction F3)", N.ui.confirm.dropPackLine)
+		check(N.events and N.events.underdog == "UNDERDOG! {player} beat {creature}, {x}x stronger!", tag .. ": N the underdog notice (friction F5)", N.events and N.events.underdog)
 		local sp = N.m6.special.sp_scrap
 		check(sp and sp.growsShort == "Earns like a Zone {zone} Rare" and sp.runner and string.find(sp.runner, "{s}", 1, true) and sp.grows, tag .. ": N the panda's panel lines")
 		-- the stub skin: the same keys, each value its own key (CheckSkin runs the full compare; this is the M7.5 slice)
@@ -258,8 +263,15 @@ local ok, err = pcall(function()
 		ZoneGoal.build({ manual = true })
 		ZoneGoal.tick(0)
 		task.wait()
+		-- M7.5 friction F1 (TEAM CALL M75-FR-1): run 1 at zone 6's Power has its rebirth ready and zone 7 is 12.5x it: the chip reads REBIRTH
+		local g1 = ZoneGoal.view()
+		check(g1 ~= nil and g1.goal.kind == "rebirth" and g1.goal.need == Config.Rebirth.REQUIRED[1] and g1.icon == "rebirth", tag .. ": G (M75-FR-1) run 1 at zone 6's Power: REBIRTH at 2M, not zone 7", g1 and g1.text)
+		-- run 2 (rebirths 1) at 22M: zone 7 at 25M (25M <= 1.5 x 20M)
+		ZoneGoal._power, ZoneGoal._rebirths = 22e6, 1
+		ZoneGoal.tick(0)
+		task.wait()
 		local g = ZoneGoal.view()
-		check(g ~= nil and g.goal.kind == "zone" and g.goal.zone == 7 and g.goal.need == need7 and g.icon == "zone7", tag .. ": G at zone 6's Power the goal is zone 7 at 25M", g and g.text)
+		check(g ~= nil and g.goal.kind == "zone" and g.goal.zone == 7 and g.goal.need == need7 and g.icon == "zone7", tag .. ": G run 2 at 22M the goal is zone 7 at 25M", g and g.text)
 		check(g ~= nil and g.text == ("ZONE 7 at %s"):format(Kit.commas(need7)) and g.compact == "ZONE 7: 25M", tag .. ": G the chip words", g and (g.text .. " | " .. g.compact))
 		ZoneGoal._power = need7
 		ZoneGoal.tick(0)
@@ -277,12 +289,24 @@ local ok, err = pcall(function()
 
 		-- R the Rebirth card ----------------------------------------------------------------------------------------------------------------
 		Rebirth.build()
-		for _, beaten in ipairs({ {}, { 7 } }) do
+		-- M7.5 friction F2: rebased. Nothing beaten (or zones 1 to 5): no zone line; zone 6 beaten: "Beat Zone 7 once: specials go to level 20";
+		-- zone 7 beaten: the kept line. Was "Zone 7 not beaten yet" for the empty list.
+		for _, beaten in ipairs({ {}, { 1, 2, 3, 4, 5 } }) do
+			Rebirth._zonesBeaten = beaten
+			check(Rebirth.zoneLine() == nil, tag .. ": R (F2) zones beaten {" .. table.concat(beaten, ",") .. "}: no zone line", Rebirth.zoneLine())
+			Rebirth.open()
+			task.wait(0.15)
+			local m = Hud.layer():FindFirstChild("Modal_Rebirth")
+			check(m ~= nil and not hasText(m, "Zone 7") and not hasText(m, "not beaten"), tag .. ": R (F2) no 'Zone 7' line on the card before zone 6 is beaten")
+			Rebirth.close()
+			task.wait()
+		end
+		for _, beaten in ipairs({ { 1, 2, 3, 4, 5, 6 }, { 7 } }) do
 			Rebirth._zonesBeaten = beaten
 			Rebirth.open()
 			task.wait(0.15)
 			local m = Hud.layer():FindFirstChild("Modal_Rebirth")
-			local want2 = if #beaten == 0 then "Zone 7 not beaten yet" else "Zone 7 beaten: your specials can reach level 20"
+			local want2 = if not table.find(beaten, 7) then "Beat Zone 7 once: specials go to level 20" else "Zone 7 beaten: your specials can reach level 20"
 			check(m ~= nil and hasText(m, want2), tag .. ": R YOU KEEP ends with '" .. want2 .. "'", Rebirth.zoneLine())
 			if m then
 				local pr = nil
@@ -299,6 +323,40 @@ local ok, err = pcall(function()
 			task.wait()
 		end
 		Rebirth._zonesBeaten = nil
+
+		-- D the DROP card in a Stampede (friction F3): the pack line after the Titan line, only for a fight boss while Stampede is true; the
+		-- Titan + pack card (two extra lines) fits the screen, no cut words, no text under 14 px
+		do
+			local PACK = N.ui.confirm.dropPackLine
+			DropConfirm._stampede = true
+			DropConfirm.open({ creatureId = "z7_t1", level = 3, titan = true, origin = "fight" })
+			task.wait(0.15)
+			local txt = DropConfirm.text or ""
+			local ti = string.find(txt, N.ui.confirm.dropTitanLine:sub(3, 20), 1, true)
+			local pi = string.find(txt, PACK, 1, true)
+			check(pi ~= nil and ti ~= nil and pi > ti, tag .. ": D (F3) Stampede + Titan fight boss: the pack line follows the Titan line", txt)
+			local pr = nil
+			for _, pnl in ipairs(Hud.openPanels()) do if pnl.name == "DropConfirm" then pr = pnl.panel end end
+			check(pr ~= nil and hasText(pr, "raptor pack runs off"), tag .. ": D (F3) the card shows the pack line")
+			if pr then
+				local r = rect(root, pr)
+				check(r.x0 >= -0.5 and r.x1 <= rootW + 0.5 and r.y0 >= -0.5 and r.y1 <= rootH + 0.5, tag .. ": D (F3) the Titan + pack card fits the screen", fmt(r))
+				smallText(pr, tag, "D the Titan + pack DROP card")
+				check(cut(pr) == nil, tag .. ": D (F3) no cut words on the DROP card", cut(pr))
+				local tb = pr:FindFirstChild("DropText", true)
+				local lbl = tb and (if tb:IsA("TextLabel") then tb else tb:FindFirstChildWhichIsA("TextLabel", true))
+				check(lbl ~= nil and lbl.TextFits ~= false, tag .. ": D (F3) the DROP card's text fits its box (TextFits)", lbl and tostring(lbl.TextFits))
+			end
+			DropConfirm.close(); task.wait()
+			DropConfirm.open({ creatureId = "z7_t1", level = 3, titan = false, origin = "crate" })
+			check(not string.find(DropConfirm.text or "", PACK, 1, true), tag .. ": D (F3) a crate boss in a Stampede: no pack line", DropConfirm.text)
+			DropConfirm.close(); task.wait()
+			DropConfirm._stampede = false
+			DropConfirm.open({ creatureId = "z7_t1", level = 3, titan = false, origin = "fight" })
+			check(not string.find(DropConfirm.text or "", PACK, 1, true), tag .. ": D (F3) no Stampede: no pack line (today's card)", DropConfirm.text)
+			DropConfirm.close(); task.wait()
+			DropConfirm._stampede = nil
+		end
 
 		-- B the Boss panel ------------------------------------------------------------------------------------------------------------------
 		BossPanel.build()
@@ -450,6 +508,9 @@ local ok, err = pcall(function()
 		Rebirth.build()
 		Rebirth._zonesBeaten = { 7 }
 		check(Rebirth.zoneLine() == nil, tag .. ": O3 the Rebirth card has no zone line")
+		Rebirth._zonesBeaten = { 1, 2, 3, 4, 5, 6 }
+		check(Rebirth.zoneLine() == nil, tag .. ": O3 (F2) zone 6 beaten, ZONE7 off: still no zone line (no 'Beat Zone 7')")
+		Rebirth._zonesBeaten = { 7 }
 		Rebirth.open(); task.wait(0.15)
 		check(not hasText(Hud.layer():FindFirstChild("Modal_Rebirth"), "Zone 7"), tag .. ": O3 no 'Zone 7' on the card")
 		Rebirth.close(); task.wait()
@@ -484,11 +545,14 @@ ZoneCard._clock, ZoneCard._reduced = nil, nil
 ZoneGoal._on, ZoneGoal._power, ZoneGoal._rebirths, ZoneGoal._now, ZoneGoal._tutorial, ZoneGoal._fight, ZoneGoal._reduced = nil, nil, nil, nil, nil, nil, nil
 Rewards._fire, Rewards._now = nil, nil
 Rebirth._zonesBeaten = nil
+DropConfirm._stampede = nil
+pcall(function() DropConfirm.close() end)
 pcall(function() ZoneGoal.destroy() end)
 pcall(function() Arrow.clear("zoneReady") end)
 pcall(function() ZoneCard.reset() end)
 pcall(function() Hud.destroy() end)
-for name, was in pairs(hookWas) do workspace:SetAttribute("HFB_Flag_" .. name, was) end
+-- M75-FRICTION-FIX: a fixed list (pairs() skipped the hooks that were nil before the run, so they were left "off")
+for _, name in ipairs({ "ZONE7", "BAG7", "RED_PANDA" }) do workspace:SetAttribute("HFB_Flag_" .. name, hookWas[name]) end
 if flagsCopy then
 	for name, val in pairs(savedFlags) do flagsCopy:SetAttribute(name, val) end
 end

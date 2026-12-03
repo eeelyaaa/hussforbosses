@@ -129,7 +129,7 @@ return {
 		giantGone = "The giant has left. See you next Boss Hour.",
 		titanHourStart = "TITAN HOUR! Titans keep coming.",
 		rushWeekendStart = "RUSH WEEKEND! Rare Rushes all weekend.",
-		underdog = "UNDERDOG! {player} beat {creature} at {x}x their Power",
+		underdog = "UNDERDOG! {player} beat {creature}, {x}x stronger!", -- M7.5 friction F5: was "... at {x}x their Power" (read as the player's Power)
 		meterFull = "HUSS METER FULL! 2x POWER FOR EVERYONE",
 	},
 
@@ -377,7 +377,7 @@ return {
 			done = "REBIRTH {n}! Your new run starts now.",
 			-- M7.5 (spec 3.6, m7-numbers 2.2): the last line of YOU KEEP while ZONE7 is on ({zone} the newest zone, {n} the level its win opens for specials)
 			zoneBeaten = "Zone {zone} beaten: your specials can reach level {n}",
-			zoneNotBeaten = "Zone {zone} not beaten yet",
+			zoneNotBeaten = "Beat Zone {zone} once: specials go to level {n}", -- M7.5 friction F2: shown only once zone {zone} - 1 is beaten (was "Zone {zone} not beaten yet")
 		},
 		settings = { title = "SETTINGS", music = "MUSIC", effects = "EFFECTS", less = "-", more = "+", shake = "SCREEN SHAKE", reducedMotion = "REDUCED MOTION" }, -- shake, reducedMotion: UI look pass (m3-feel.md Settings rows)
 		-- ADMIN-GIFT (scripter-gift, 2026-12-02): the creator's pet gift panel (only the creator ever sees it) and the receiver's toast.
@@ -446,6 +446,7 @@ return {
 			dropSpotText = "{boss}, level {n}, goes back on its spot.",
 			dropBoughtLine = "\n\nThis boss was bought with Robux.\nIt stays yours.",
 			dropTitanLine = "\n\nThis boss is a Titan.\nIf you don't pick it up in {seconds} seconds, it is gone for good.",
+			dropPackLine = "\n\nYour raptor pack runs off. It won't come back for this carry.", -- M7.5 friction F3: a fight boss dropped in a Stampede
 			holdDrop = "HOLD TO DROP",
 			confirmDrop = "DROP",
 		},

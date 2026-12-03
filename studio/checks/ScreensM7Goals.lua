@@ -254,7 +254,32 @@ local ok, err = pcall(function()
 		ZoneGoal._power = needLast
 		setFlag("ZONE7", true)
 		zt()
-		check(ZoneGoal.view().goal.kind == "zone" and ZoneGoal.view().goal.zone == 7 and ZoneGoal.view().goal.need == Config.Zones.Z7.POWER[Ids.creature(7, 1)], tag .. ": Z2 with ZONE7 on, zone 7 is the last goal (25,000,000)", tostring(ZoneGoal.view().text))
+		-- M7.5 friction F1 (TEAM CALL M75-FR-1): rebased. Was "at zone 6's Power, run 1, ZONE7 on: zone 7 at 25M"; the rebirth (2M) is ready and
+		-- zone 7 is 12.5x it, so run 1 reads REBIRTH. Zone 7 is the last goal in run 2 (rebirths 1, 20M to 25M).
+		local need7 = Config.Zones.Z7.POWER[Ids.creature(7, 1)]
+		check(ZoneGoal.view().goal.kind == "rebirth" and ZoneGoal.view().goal.need == Config.Rebirth.REQUIRED[1], tag .. ": Z2 (M75-FR-1) ZONE7 on, run 1 at zone 6's Power: REBIRTH at 2M, not zone 7", tostring(ZoneGoal.view().text))
+		ZoneGoal._power, ZoneGoal._rebirths = 22e6, 1
+		zt()
+		check(ZoneGoal.view().goal.kind == "zone" and ZoneGoal.view().goal.zone == 7 and ZoneGoal.view().goal.need == need7, tag .. ": Z2 with ZONE7 on, run 2 at 22M: zone 7 is the last goal (25,000,000)", tostring(ZoneGoal.view().text))
+		-- the client's chip and the server's rule agree (one rule: Config.ZoneGoals.nextGoal), ZONE7 on and off, runs 1 to 3
+		local fr = { { 3e6, 0, "rebirth", nil }, { 2.2e6, 0, "zone", 6 }, { 22e6, 1, "zone", 7 }, { 26e6, 1, "rebirth", nil } }
+		for _, row in ipairs(fr) do
+			local g = ZoneGoal.goal(row[1], row[2])
+			check(g and g.kind == row[3] and (row[4] == nil or g.zone == row[4]), tag .. (": Z2 (M75-FR-1) ZONE7 on, %s Power, %d rebirths: %s %s"):format(ZoneGoal.compact(row[1]), row[2], row[3], tostring(row[4] or "")), g and (g.kind .. " " .. tostring(g.zone or g.n)))
+		end
+		local agreeBad = 0
+		for _, on in ipairs({ true, false }) do
+			setFlag("ZONE7", on)
+			for r = 0, 2 do
+				for _, pw in ipairs({ 0, 250, 2499, 2500, 2e6 - 1, 2e6, 2.2e6, 2.5e6 - 1, 2.5e6, 2.5e6 + 1, 3e6, 20e6 - 1, 20e6, 22e6, 25e6 - 1, 25e6, 26e6, 30e6, 100e6, 150e6, 1e12 }) do
+					local a, b = ZoneGoal.goal(pw, r), ZG.nextGoal(pw, r)
+					local same = (a == nil and b == nil) or (a ~= nil and b ~= nil and a.kind == b.kind and a.need == b.target and a.zone == b.zone and (a.kind ~= "rebirth" or a.n == b.rebirth))
+					if not same then agreeBad += 1 end
+				end
+			end
+		end
+		check(agreeBad == 0, tag .. ": Z2 (M75-FR-1) the chip's goal = Config.ZoneGoals.nextGoal on 126 rows (ZONE7 on and off, runs 1 to 3)", agreeBad)
+		ZoneGoal._power, ZoneGoal._rebirths = needLast, 0
 		setFlag("ZONE7", false)
 		zt()
 		local rq = Config.Rebirth.REQUIRED

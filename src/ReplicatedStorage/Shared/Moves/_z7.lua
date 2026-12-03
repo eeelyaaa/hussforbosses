@@ -82,7 +82,54 @@ function Z.legWalk(walk, geo)
 		Lib.plantFeet(geo, pose, { "LegL", "LegR" }, { LegL = 0.025 * math.max(0, cs), LegR = 0.025 * math.max(0, -cs) })
 		table.insert(out.keys, { t = k.t, ease = k.ease, pose = pose })
 	end
-	return out
+	-- M75-LAB: planted by Lib.lowAt, the check's own measure (Lib.plantFeet's footLow left the feet 0.04 to 0.09 H up)
+	return Z.groundFeet(out, geo, { "LegL", "LegR" }, function(g, ph)
+		local cs = math.cos(2 * math.pi * ph)
+		return 0.025 * math.max(0, g == "LegL" and cs or -cs)
+	end, { "FistL", "FistR" })
+end
+
+-- M75-LAB: plant the feet of a walk the way Z7Moves E2 measures them. At every key each foot's lowest box corner is read with Lib.lowAt (the same call the check makes, so
+-- the two cannot disagree), the deeper foot is drawn up into its hip to the shallower one's height, and the Body drops by that height so the feet stand on the pad;
+-- `lift(g, ph)` (H) is the swinging foot's own lift on top. Replaces Lib.plantFeet for the walks it failed on (z7_t2, z7_t3, z7_t4b, z7_t5: their feet hung 0.04 to 0.15 H
+-- above the pad for most of the cycle). Mutates and returns `mv`.
+function Z.groundFeet(mv, geo, legs, lift, keepUp)
+	for _, k in ipairs(mv.keys) do
+		local pose = k.pose
+		local ph = k.t / mv.length
+		local body = pose.Body or Lib.rest()
+		local function lowOf(g)
+			local g3 = { boxes = { Body = { 0, 0, 10, 10, 0, 0 }, [g] = geo.boxes[g] } }
+			for kk, v in pairs(geo) do if kk ~= "boxes" then g3[kk] = v end end
+			local leg = pose[g] or {}
+			return Lib.lowAt(g3, { Body = { p = { 0, 0, 0 }, r = body.r, s = body.s }, [g] = { r = leg.r, s = leg.s } })
+		end
+		local low, top = {}, -math.huge
+		for _, g in ipairs(legs) do
+			low[g] = lowOf(g)
+			top = math.max(top, low[g])
+		end
+		for _, g in ipairs(legs) do
+			local leg = pose[g] or {}
+			local pp = leg.p or { 0, 0, 0 }
+			pose[g] = { p = { pp[1], (top - low[g]) + lift(g, ph), pp[3] }, r = leg.r, s = leg.s }
+		end
+		pose.Body = { p = { 0, -top, 0 }, r = body.r, s = body.s }
+		-- the groups in `keepUp` (the arms: they swing below the hips in a walk and the corner rule then lifts the whole Body, floating the feet) are drawn up until
+		-- their lowest corner is on the pad
+		for _, g in ipairs(keepUp or {}) do
+			if geo.boxes[g] and pose[g] then
+				local g3 = { boxes = { Body = { 0, 0, 10, 10, 0, 0 }, [g] = geo.boxes[g] } }
+				for kk, v in pairs(geo) do if kk ~= "boxes" then g3[kk] = v end end
+				local lo = Lib.lowAt(g3, pose)
+				if lo < 0 then
+					local pp = pose[g].p or { 0, 0, 0 }
+					pose[g] = { p = { pp[1], pp[2] - lo, pp[3] }, r = pose[g].r, s = pose[g].s }
+				end
+			end
+		end
+	end
+	return mv
 end
 
 return Z
