@@ -123,12 +123,12 @@ do
 	local hasFn = type(UP.specialLevelCap) == "function"
 	local function lc(list, zc) if not hasFn then return nil, nil end return UP.specialLevelCap(list, zc) end
 	local pure = {}
-	for _, c in ipairs({ { nil, 3, 2 }, { {}, 3, 2 }, { { 1 }, 3, 2 }, { { 1, 2 }, 6, 3 }, { { 3 }, 9, 4 }, { { 1, 2, 3, 4 }, 12, 5 }, { { 5 }, 15, 6 }, { { 2, 6 }, 18, nil }, { { 9, "x", 0 }, 3, 2 },
+	for _, c in ipairs({ { nil, 3, 2 }, { {}, 3, 2 }, { { 1 }, 3, 2 }, { { 1, 2 }, 6, 3 }, { { 3 }, 9, 4 }, { { 1, 2, 3, 4 }, 12, 5 }, { { 5 }, 15, 6 }, { { 2, 6 }, 18, (if Config.Zones.count() >= Ids.ZONE_MAX then Ids.ZONE_MAX else nil) }, { { 9, "x", 0 }, 3, 2 },
 		{ { 1, 2, 3, 4, 5, 6 }, 18, 7, 7 }, { { 6, 7 }, 20, nil, 7 }, { { 7 }, 20, nil }, { { 5 }, 15, 6, 99 } }) do
 		local a, z = lc(c[1], c[4])
 		if a ~= c[2] or z ~= c[3] then table.insert(pure, ("%s -> %s,%s want %s,%s"):format(L.s(c[1]), s(a), s(z), s(c[2]), s(c[3]))) end
 	end
-	L.check(ctx, "roo1 Config.Upgrades.specialLevelCap(zonesBeaten, zoneCount?): 3/6/9/12/15/18/20 by the highest zone beaten, none = 3; the zone that opens more is never above zoneCount (default 6: zone 6 -> 18, nil); zoneCount 7 -> 7; specialCapShown never below the level",
+	L.check(ctx, "roo1 Config.Upgrades.specialLevelCap(zonesBeaten, zoneCount?): 3/6/9/12/15/18/20 by the highest zone beaten, none = 3; the zone that opens more is never above zoneCount (default Config.Zones.count(), M7.5: zone 6 -> 18, nil with ZONE7 off, 18, 7 on); zoneCount 7 -> 7; specialCapShown never below the level",
 		hasFn and #pure == 0 and type(UP.specialCapShown) == "function" and select(1, UP.specialCapShown({ 1, 2 }, 15)) == 15 and select(2, UP.specialCapShown({ 1, 2 }, 15)) == 3
 			and select(3, UP.specialCapShown({ 1, 2 }, 15)) == 6 and select(1, UP.specialCapShown({ 1, 2 }, 2)) == 6 and select(1, UP.specialCapShown({ 6 }, 20)) == 20, hasFn and table.concat(pure, "; ") or "no Config.Upgrades.specialLevelCap")
 	clearCarry()

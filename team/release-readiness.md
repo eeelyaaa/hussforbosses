@@ -59,6 +59,7 @@ The manager: "any bug fixes we are okay to publish/deploy at any point. we just 
 | 3 | Every feature flag is off for Live (the flag check) | The check's output |
 | 4 | The fix itself has a check that fails before and passes after | The same file |
 | 5 | Nothing from `BaseExamples`, the photo helper or `HFB_` attributes is left in the place (`two-device-checklist.md`) | The cleanup lines |
+| 5b | No flag world is shown in the place to be saved: `run("checks/PreSaveFlagWorld.lua")` prints SAFE TO SAVE (no `Workspace.FlagWorld`, no `ServerStorage.FlagWorld._held`, no FW_ record on a part). If ZONE7 was left on in edit mode, switch it off (hook + FlagWorld.apply) or reopen the place first (M75-SEC M1, 2026-12-02; the server also reconciles at start) | The check's output |
 | 6 | The place is saved to Roblox | The orchestrator's note |
 | 7 | A local commit in the game repo (never pushed without the manager) | The commit id on the board |
 

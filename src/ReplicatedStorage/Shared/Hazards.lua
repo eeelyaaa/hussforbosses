@@ -29,6 +29,10 @@
 --   5 Lava Burst Row   six 6-wide tiles; tile k glows from k x 0.52 s for 0.8 s, then erupts 0.6 s; the next 4 s
 --                      sweep runs back (tile 5 first). At most two tiles erupt at once; glowing tiles do not hit.
 --   6 Orbit Meteor     a ball of radius 3, 3.5 above the lane, on a circle of radius 14 round home, a lap every 4 s.
+--   7 Big Stomp        (M7.5, zone 7, flag ZONE7; m7.5-contract.md 3.1) three footprints 12 across x 8 along; print k's phase
+--                      (t - (k - 1) x step_s) mod 3.6: shadow [0, 0.9) never hits, foot down [0.9, 1.4) = the hit box (the print,
+--                      foot_h 6 up from the lane), then lifted. IDS stays the six (every loop over the M6 hazards walks it); the
+--                      server accepts 7 only while zone 7 is live and the model is in Workspace (Systems/Hazards).
 local Config = require(script.Parent.Config)
 
 local Hazards = {}
@@ -43,6 +47,7 @@ Hazards.ROOT_TO_FEET = 3
 Hazards.ROOT_TO_HEAD = 2.5
 
 Hazards.IDS = { 1, 2, 3, 4, 5, 6 }
+Hazards.STOMP_ID = 7 -- M7.5 Big Stomp: not in IDS (contract 1.1); registered only while zone 7 is live
 
 export type Track = {
 	home: CFrame,
@@ -212,6 +217,52 @@ function Hazards.meteorAt(t: number): (number, number)
 	return M.circle_r * math.cos(th), M.circle_r * math.sin(th)
 end
 
+-- ------------------------------------------------------------------------------------------------ 7 Big Stomp (M7.5)
+function Hazards.stompCycle(): number
+	local S = Config.Hazards.STOMP
+	return S.prints * S.step_s
+end
+
+-- Print k's phase at t, seconds into its 3.6 s cycle (0 = its shadow starts). Pure.
+function Hazards.stompPhase(k: number, t: number): number
+	local S = Config.Hazards.STOMP
+	return (t - (k - 1) * S.step_s) % Hazards.stompCycle()
+end
+
+-- Print k's state at t: "warn" (the shadow grows, never hits), "down" (the foot is on the print: the hit box) or "up". Pure.
+function Hazards.stompState(k: number, t: number): (string, number)
+	local S = Config.Hazards.STOMP
+	local ph = Hazards.stompPhase(k, t)
+	if ph < S.warn_s then
+		return "warn", ph
+	elseif ph < S.warn_s + S.down_s then
+		return "down", ph
+	end
+	return "up", ph
+end
+
+-- The CLIENT's foot pose (look only, never a rule): the foot's underside above its print at phase ph. Lifted (up_y) through the early
+-- shadow, falls in the last fall_s and touches the print exactly at warn_s (when the server's hit box starts), stays down_s, then
+-- lifts over rise_s. Pure.
+function Hazards.stompFootLift(ph: number): number
+	local S = Config.Hazards.STOMP
+	local up = S.up_y or 36
+	local fall = math.min(S.fall_s or 0.25, S.warn_s)
+	local rise = S.rise_s or 0.6
+	if ph < S.warn_s - fall then
+		return up
+	elseif ph < S.warn_s then
+		local u = (ph - (S.warn_s - fall)) / fall
+		return up * (1 - u * u) -- faster and faster
+	elseif ph < S.warn_s + S.down_s then
+		return 0
+	elseif ph < S.warn_s + S.down_s + rise then
+		local u = (ph - S.warn_s - S.down_s) / rise
+		return up * (1 - (1 - u) * (1 - u))
+	end
+	return up
+end
+
 -- ------------------------------------------------------------------------------------------------ volumes
 -- The solid parts of hazard `id` at time t, in the track's frame. Pure.
 function Hazards.volumes(id: number, track: Track, t: number): { Volume }
@@ -246,6 +297,16 @@ function Hazards.volumes(id: number, track: Track, t: number): { Volume }
 		local M = H.METEOR
 		local a, l = Hazards.meteorAt(t)
 		return { { shape = "ball", a = a, l = l, y = M.height, r = M.radius } }
+	elseif id == Hazards.STOMP_ID then
+		-- M7.5: the prints whose foot is down now (tile = the print k)
+		local S = H.STOMP
+		local out = {}
+		for k = 1, S.prints do
+			if (Hazards.stompState(k, t)) == "down" then
+				table.insert(out, { shape = "box", a = S.ACROSS[k], l = S.ALONG[k], y = S.foot_h / 2, ha = S.print_across / 2, hl = S.print_along / 2, hy = S.foot_h / 2, tile = k })
+			end
+		end
+		return out
 	end
 	return {}
 end
@@ -324,6 +385,13 @@ function Hazards.reach(id: number): number
 		return H.LAVA.tile_along / 2
 	elseif id == 6 then
 		return H.METEOR.circle_r + H.METEOR.radius
+	elseif id == Hazards.STOMP_ID then
+		local S = H.STOMP
+		local far = 0
+		for k = 1, S.prints do
+			far = math.max(far, math.abs(S.ALONG[k]))
+		end
+		return far + S.print_along / 2 -- 14: the three prints span along -14 .. 14 of the 30-stud throat
 	end
 	return 0
 end

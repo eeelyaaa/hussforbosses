@@ -216,7 +216,14 @@ function Features.publish()
 	end
 	publishStarted = true
 	if RunService:IsStudio() then
-		workspace.AttributeChanged:Connect(function(attr: string)
+		local conn: RBXScriptConnection
+		conn = workspace.AttributeChanged:Connect(function(attr: string)
+			-- M75-MERGE: an edit-mode check that called publish() leaves this listener behind; after a DevSync swap this module
+			-- instance is gone (script.Parent nil) and env()'s require(script.Parent) errored on every later flag hook.
+			if script.Parent == nil then
+				conn:Disconnect()
+				return
+			end
 			if string.sub(attr, 1, #TestHooks.PREFIX + 5) == TestHooks.PREFIX .. "Flag_" then
 				local f = ReplicatedStorage:FindFirstChild(Features.FOLDER)
 				if f then

@@ -21,7 +21,7 @@ return {
 		tier = { g(0.6), g(0.55), g(0.5), g(0.45), g(0.4), g(0.35) },
 		rarity = { starter = g(0.65), special = g(0.72) }, -- M5-C-1 (brickbrawl's key shape); M6-CT-1 special
 		band = { easy = g(0.8), fair = g(0.8), hard = g(0.7), veryHard = g(0.6), brutal = g(0.5), impossible = g(0.5) },
-		zone1 = zone(), zone2 = zone(), zone3 = zone(), zone4 = zone(), zone5 = zone("accentCore"), zone6 = zone("accentCyan"),
+		zone1 = zone(), zone2 = zone(), zone3 = zone(), zone4 = zone(), zone5 = zone("accentCore"), zone6 = zone("accentCyan"), zone7 = zone(),
 	},
 	font = { family = "Montserrat", weight = "Heavy" },
 	fontBody = { family = "Montserrat", weight = "Bold" },

@@ -10,7 +10,7 @@ local M: any = {
 		z5_t5 = { model = "Boss_z5_t5_stub", bodyType = 2, standIn = false, heightStuds = 4, groups = { Body = 0, Head = 0, FistL = 0, FistR = 0, TailA = 0, TailB = 0 }, textureId = 0 },
 		z6_t6 = { model = "Boss_z6_t6_stub", bodyType = 2, standIn = false, heightStuds = 4, groups = { Body = 0, Head = 0, FistL = 0, FistR = 0, Sig = 0 }, textureId = 0 },
 	},
-	bags = { "Bag_t1_stub", "Bag_t2_stub", "Bag_t3_stub", "Bag_t4_stub", "Bag_t5_stub", "Bag_t6_stub" },
+	bags = { "Bag_t1_stub", "Bag_t2_stub", "Bag_t3_stub", "Bag_t4_stub", "Bag_t5_stub", "Bag_t6_stub", "Bag_t7_stub" }, -- M75-MERGE: bags[7] (BAG7)
 	hazards = { "Hazard_Log_stub", "Hazard_2_stub", "Hazard_3_stub", "Hazard_4_stub", "Hazard_5_stub", "Hazard_6_stub" },
 	gloves = { model = "Gloves_stub", groups = { GloveL = 0, GloveR = 0 }, textureId = 0 }, -- M1-17: mirrors brickbrawl (textureId = the shared atlas)
 	-- M3-F9-5 (pets, F9): one row per pet id (Ids.PETS). model = the template name under ReplicatedStorage.PetTemplates (built by studio/SetupPets.lua);
@@ -151,6 +151,34 @@ do
 		groups = { Body = 0, FistL = 0, FistR = 0, Sig = 0 },
 		neon = { Body = 0 },
 	}
+end
+-- M7.5 (M75-SETUP, W2): zone 7's ten creatures and sp_scrap as REAL rows with brickbrawl's keys, ids 0 (the shape, as every stub row; the same block in both skins).
+do
+	local C = M.creatures
+	local function real(id, bodyType, height, groupNames, neonNames)
+		local groups, neon = {}, nil
+		for _, g in ipairs(groupNames) do
+			groups[g] = 0
+		end
+		if neonNames then
+			neon = {}
+			for _, g in ipairs(neonNames) do
+				neon[g] = 0
+			end
+		end
+		C[id] = { model = "Boss_" .. id .. "_stub", bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = 0, neon = neon }
+	end
+	real("z7_t1", 1, 4, { "Body", "FistL", "FistR", "Head", "LegL", "LegR" })
+	real("z7_t1b", 2, 4, { "Body", "FistL", "FistR", "Head", "Sig" })
+	real("z7_t2", 4, 5.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR" })
+	real("z7_t2b", 6, 5.3, { "Body", "FistL", "FistR", "Head", "WingL", "WingR" })
+	real("z7_t3", 3, 6.8, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "TailA", "TailB" })
+	real("z7_t3b", 1, 6.8, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Sig" }, { "Sig" })
+	real("z7_t4", 4, 8.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR" })
+	real("z7_t4b", 3, 8.3, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "TailA", "TailB" }, { "Body", "TailB" })
+	real("z7_t5", 5, 10.9, { "Body", "FistL", "FistR", "Head", "LegL", "LegR", "Upper" }, { "Body", "Upper" })
+	real("z7_t6", 1, 14, { "Body", "FistL", "FistR", "Head", "LegL", "LegR" }, { "Body", "Head" })
+	real("sp_scrap", 1, 6.8, { "Body", "FistL", "FistR", "Head", "TailA", "TailB" })
 end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. The stub's stand-in: ids 0 (Controllers/Arrow draws the old arrow), same key as brickbrawl
 M.arrow = { meshId = 0, textureId = 0 }

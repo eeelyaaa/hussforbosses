@@ -28,6 +28,6 @@ return {
 	depthOfField = { focusDistance = 60, inFocusRadius = 90, farIntensity = 0.18, nearIntensity = 0 },
 	colorCorrection = { brightness = 0, contrast = 0, saturation = 0, tintColor = Color3.fromRGB(255, 255, 255) },
 	sunRays = { enabled = false, intensity = 0.25, spread = 1 },
-	zones = { zone, zone, zone, zone, zone, zone },
+	zones = { zone, zone, zone, zone, zone, zone, zone },
 	phone = { depthOfFieldEnabled = false, bloomIntensity = 0.15, sunRaysEnabled = false },
 }

@@ -37,8 +37,15 @@ return {
 				{ mass = hex("#7E7E7E"), trim = hex("#646464"), leaf = hex("#656565"), leaf2 = hex("#E8E8E8"), pop = hex("#A4A4A4"), cloth = hex("#A4A4A4"), lamp = hex("#DEDEDE"), x1 = hex("#CACACA"), x2 = hex("#979797"), wallC = hex("#A4A4A4"), floorC = hex("#C3C3C3"), t = { x1 = 0.2, x2 = 0.2 } },
 				{ mass = hex("#585858"), trim = hex("#282828"), leaf = hex("#737373"), leaf2 = hex("#808080"), pop = hex("#A1A1A1"), cloth = hex("#5B5B5B"), lamp = hex("#C9C9C9"), x1 = hex("#C9C9C9"), x2 = hex("#D0D0D0"), wallC = hex("#5B5B5B"), floorC = hex("#616161"), neon = { pop = true, x1 = true } },
 				{ mass = hex("#C0C0C0"), trim = hex("#535353"), leaf = hex("#767676"), leaf2 = hex("#989898"), pop = hex("#DEDEDE"), cloth = hex("#B6B6B6"), lamp = hex("#B6B6B6"), x1 = hex("#E8E8E8"), x2 = hex("#B6B6B6"), wallC = hex("#767676"), floorC = hex("#4F4F4F"), neon = { pop = true, x2 = true } },
+				{ mass = hex("#C8C8C8"), trim = hex("#484848"), leaf = hex("#707070"), leaf2 = hex("#929292"), pop = hex("#B4B4B4"), cloth = hex("#A0A0A0"), lamp = hex("#B4B4B4"), x1 = hex("#B0B0B0"), x2 = hex("#606060"), wallC = hex("#B0B0B0"), floorC = hex("#8C8C8C"), neon = { pop = true, lamp = true } }, -- 7 (M75-WORLD, same keys as brickbrawl)
 			},
 			-- `lamp` is Neon in every zone. The hub uses zones[1].
+		},
+		-- M75-WORLD: same keys as brickbrawl zone7 (stub picks other roles so the skin check sees a different value)
+		zone7 = {
+			fern = "leaf2", fern2 = "leaf", stem = "mass", pool = "mass", amber = "x1", bone = "x2", bone2 = "mass", rock = "mass", hillA = "z.floorA", hillB = "leaf2", skull = "x2", socket = "mass",
+			eye = "x1", rib = "x2", rib2 = "mass", gateTop = "mass", path = "leaf", leg = "leaf2", legTrim = "mass", foot = "mass", toe = "x2", pad = "shared.laneEdge", padStripe = "laneGrey", shadow = "shared.laneEdge",
+			wallEnd = "z.wallB", bandEnd = "z.wallA",
 		},
 		-- M6-B-Z1: same keys as brickbrawl zone1 (colour roles; stub picks other roles so the skin check sees a different value)
 		zone1 = {
@@ -111,6 +118,8 @@ return {
 			{ height = 9, bodyT = 0.2, body = hex("#9FD8F5"), cap = hex("#F1F6FB"), base = hex("#F1F6FB"), d1 = hex("#5AA9E0"), d2 = hex("#5AA9E0") },
 			{ height = 10, bodyT = 0, body = hex("#3E3842"), cap = hex("#8C7B80"), base = hex("#8C7B80"), d1 = hex("#FF8A1F"), d2 = hex("#FF8A1F") },
 			{ height = 10, bodyT = 0, body = hex("#7A63D6"), cap = hex("#B9C0D4"), base = hex("#B9C0D4"), d1 = hex("#FFE36E"), d2 = hex("#FFE36E") },
+			-- 7 Fossil Bag (M75-BAG7B, Dino Studs 7A, PROVISIONAL): bone body, tar base and cap, d1 amber Neon (cubes, crown tips), d2 bone (crown plates). 11 studs.
+			{ height = 11, bodyT = 0, body = hex("#EFE6CF"), cap = hex("#4A3A3E"), base = hex("#4A3A3E"), d1 = hex("#F2A93A"), d2 = hex("#EFE6CF") },
 		},
 		-- Stud water: flat parts, never Terrain water, no deep plane (m3-close-plan cut 3). spots: zone, where ("bay" = the zone's landmark bay, the harbour under the ship).
 		water = { color = hex("#57BDE6"), transparency = 0.25, foam = hex("#F2F4F7"), spots = { { zone = 3, where = "bay" } } },

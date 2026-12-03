@@ -63,9 +63,14 @@ local function roamSys(): any
 end
 
 -- The server's hazard and roamer clock: server time plus the ClockOffset hook (Studio only).
-function Zones.now(): number
+-- The ClockOffset hook's seconds (0 outside Studio or unset). Sent as Zones.Clock.offset (TEAM CALL M75-CLK-1).
+function Zones.clockOffset(): number
 	local off = TestHooks.get("ClockOffset")
-	return workspace:GetServerTimeNow() + (if Net.isNumber(off) then off else 0)
+	return if Net.isNumber(off) then off else 0
+end
+
+function Zones.now(): number
+	return workspace:GetServerTimeNow() + Zones.clockOffset()
 end
 
 -- The pad-shaped view Systems/Roam gives for a live roamer id: { padId, ring = { Position, Size } at the roamer's
@@ -80,8 +85,10 @@ end
 
 -- ---------------------------------------------------------------- rolls
 -- A creature of the zone by the zone's odds (brief system 5). r in [0, 1) (a check passes its own stream).
+-- M7.5 (M75-ZONES): the row through the switch (Config.Zones.oddsRow: rows 1..6 are the shipped ROLL_ODDS, row 7 only while
+-- ZONE7 is on); a zone that does not exist now has no row (as an index past the shipped table had none).
 function Zones.pickTier(zone: number, r: number): number
-	local odds = Config.Zones.ROLL_ODDS[zone]
+	local odds = Config.Zones.oddsRow(zone) :: { number }
 	local total = 0
 	for _, w in ipairs(odds) do
 		total += w
@@ -116,8 +123,10 @@ end
 
 -- The visited zone's home-zone weights (D 1.2), percent, row 100. A Rare Rush (D 6.2, Config.Events.RUSH): the
 -- higher-zone weights x HIGHER_MIX_MULT, the zone's own weight pays for it (never below 0).
+-- M7.5 (M75-ZONES; m7.5-contract.md 1.1): the row through the switch, Config.Zones.mixRow (the shipped six-column row while ZONE7
+-- is off, the seven-column Z7 row for every zone while on). The switch's rows are the shipped tables: cloned before the rush.
 function Zones.mixRow(zone: number, rush: boolean?): { number }
-	local row = table.clone(Config.Zones.ZONE_MIX[zone])
+	local row = table.clone(Config.Zones.mixRow(zone) :: { number })
 	local R = (Config :: any).Events and (Config :: any).Events.RUSH
 	if rush and R then
 		local others = 0
@@ -137,7 +146,7 @@ end
 -- The visited zone's tier weights (brief system 5), percent, row 100. A Rare Rush: TOP_TIERS x TOP_TIER_MULT, the
 -- Common pays for it.
 function Zones.oddsRow(zone: number, rush: boolean?): { number }
-	local row = table.clone(Config.Zones.ROLL_ODDS[zone])
+	local row = table.clone(Config.Zones.oddsRow(zone) :: { number })
 	local R = (Config :: any).Events and (Config :: any).Events.RUSH
 	if rush and R then
 		for _, t in ipairs(R.TOP_TIERS) do
@@ -159,23 +168,65 @@ end
 
 -- THE roll (F1, D 1.1): home zone by ZONE_MIX[zone] (r1), tier by the visited zone's ROLL_ODDS (r2), any of the 36 ids.
 -- P(z<h>_t<t> in zone z) = ZONE_MIX[z][h] x ROLL_ODDS[z][t] / 100. Pure given r1, r2.
-function Zones.rollCreature(zone: number, r1: number, r2: number, rush: boolean?): string
+-- M7.5 (M75-ZONES; m7.5-contract.md 1.1 and 2.1): then one of Ids.tierCreatures(home, tier): the second creature ("z7_t2b") at
+-- Config.Zones.Z7.SECOND_SHARE. A THIRD random number is drawn ONLY when the tier has two creatures, so the six zones' random stream
+-- is unchanged. `r3`: a number in [0, 1), or a function that draws one (Roam passes its stream's draw); nil = r2's position inside
+-- the tier's own weight (uniform on [0, 1) given that tier: pure, and still 50 / 50).
+function Zones.secondShare(): number
+	return Config.Zones.Z7.SECOND_SHARE
+end
+
+local function pickWithin(weights: { number }, r: number): (number, number)
+	local total = 0
+	for _, w in ipairs(weights) do
+		total += w
+	end
+	local x = r * total
+	local acc = 0
+	for i, w in ipairs(weights) do
+		if x < acc + w then
+			return i, if w > 0 then math.clamp((x - acc) / w, 0, 0.999999) else 0
+		end
+		acc += w
+	end
+	return #weights, 0
+end
+
+function Zones.rollCreature(zone: number, r1: number, r2: number, rush: boolean?, r3: (number | () -> number)?): string
 	local home = Zones.pickHome(zone, r1, rush)
-	local tier = pickIndex(Zones.oddsRow(zone, rush), r2)
-	return Ids.creature(home, tier)
+	local tier, within = pickWithin(Zones.oddsRow(zone, rush), r2)
+	local ids = Ids.tierCreatures(home, tier)
+	if #ids < 2 then
+		return ids[1]
+	end
+	local u = if type(r3) == "function" then (r3 :: () -> number)() elseif type(r3) == "number" then r3 else within
+	return if u < Zones.secondShare() then ids[2] else ids[1]
 end
 
 -- The expected percentage of each creature in a roll of `zone` (the odds card and the distribution check).
+-- M7.5: a tier with two creatures splits its share (SECOND_SHARE to the second).
 function Zones.expected(zone: number, rush: boolean?): { [string]: number }
 	local out = {}
 	local mix, odds = Zones.mixRow(zone, rush), Zones.oddsRow(zone, rush)
+	local share = Zones.secondShare()
 	for h = 1, #mix do
 		for t = 1, #odds do
-			out[Ids.creature(h, t)] = mix[h] * odds[t] / 100
+			local p = mix[h] * odds[t] / 100
+			local ids = Ids.tierCreatures(h, t)
+			if #ids < 2 then
+				out[ids[1]] = p
+			else
+				out[ids[1]] = p * (1 - share)
+				out[ids[2]] = p * share
+			end
 		end
 	end
 	return out
 end
+
+-- M7.5 (contract section 1): the live zone count, re-exported from the switch (Systems/ZoneGoals and checks probe Zones.count).
+Zones.count = Config.Zones.count
+Zones.isLive = Config.Zones.isLive
 
 -- ---------------------------------------------------------------- per player
 local function byPlayer<T>(map: { [Player]: { [string]: T } }, player: Player): { [string]: T }
@@ -255,7 +306,7 @@ function Zones.markBeaten(player: Player, id: string)
 end
 
 local function sendClockAll()
-	Net.get("Zones", "Clock"):FireAllClients({ serverTime = Zones.now() })
+	Net.get("Zones", "Clock"):FireAllClients({ serverTime = Zones.now(), offset = Zones.clockOffset() })
 end
 
 -- ---------------------------------------------------------------- M5-Z-2: Zones.Entered (the zone pop-up's trigger)
@@ -277,7 +328,7 @@ function Zones.crossing(prev: Vector3, cur: Vector3): number?
 		return nil
 	end
 	local hit = nil
-	for n = 1, 6 do
+	for n = 1, Config.Zones.count() do
 		local g = Config.Zones.gateZ(n)
 		if a0 < g and a1 >= g then
 			hit = n
@@ -302,7 +353,7 @@ function Zones.crossingHome(prev: Vector3, cur: Vector3): number?
 		return nil
 	end
 	local hit = nil
-	for n = 1, 6 do
+	for n = 1, Config.Zones.count() do
 		local g = Config.Zones.gateZ(n)
 		if a0 >= g and a1 < g then
 			hit = n
@@ -443,7 +494,7 @@ local function onSetZonesBeaten(v: any)
 	local list = {}
 	for n in string.gmatch(v, "%d+") do
 		local z = tonumber(n) :: number
-		if z >= 1 and z <= 6 and not table.find(list, z) then
+		if Config.Zones.isLive(z) and not table.find(list, z) then -- M7.5: zone 7 only while ZONE7 is on
 			table.insert(list, z)
 		end
 	end
@@ -470,7 +521,7 @@ end
 
 function Zones.start()
 	local function onJoin(p: Player)
-		Net.get("Zones", "Clock"):FireClient(p, { serverTime = Zones.now() })
+		Net.get("Zones", "Clock"):FireClient(p, { serverTime = Zones.now(), offset = Zones.clockOffset() })
 	end
 	Players.PlayerAdded:Connect(onJoin)
 	for _, p in ipairs(Players:GetPlayers()) do

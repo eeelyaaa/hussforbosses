@@ -1493,6 +1493,15 @@ function Feel.play(name: string, info: any?)
 	if name == "bagHit" or name == "bagHitBig" then
 		fired.bag = bagHit(info)
 	end
+	-- M7.5: Rumble Rex falls apart into a pile: the dust and bricks land with the defeat move's own pile key (REX.AT_S in)
+	if name == "bossDefeated" and info.creatureId == F.M75.REX.ID and typeof(info.at) == "Vector3" then
+		local at, mine = info.at, S
+		task.delay(F.M75.REX.AT_S, function()
+			if S == mine and S ~= nil then
+				Feel.play("rexCollapse", { at = at })
+			end
+		end)
+	end
 	local heard = row.alias or name -- M5-F-4: the row `hit` is heard as playerHit, `windupStart` as bossWindup
 	for _, fn in ipairs(listeners) do
 		task.spawn(fn, heard, info)
@@ -1568,6 +1577,11 @@ end
 
 -- ================================================================================================ the frame
 local chainPoll = 0
+-- M7.5 (the section "M7.5 W2" below): Big Stomp's feel, declared here because Feel.step drives it
+local stomp = { prev = {}, acc = 0, live = {}, pool = {}, H = nil, clock = nil }
+local stompWatch: (number) -> ()
+local stepStompFx: () -> ()
+
 function Feel.step(dt: number)
 	if not S then
 		return
@@ -1596,6 +1610,10 @@ function Feel.step(dt: number)
 	stepGloves(shake.ft)
 	stepBar(shake.ft)
 	stepHaptics(t)
+	stompWatch(dt) -- M7.5: Big Stomp's dust ring, print flash and near-miss (a snapshot read every POLL_S; nothing without a Big Stomp model)
+	if #stomp.live > 0 then
+		stepStompFx()
+	end
 end
 
 function Feel.poolSizes()
@@ -1741,6 +1759,17 @@ function Feel.destroy()
 	table.clear(pops)
 	table.clear(shards)
 	table.clear(emitters)
+	for _, e in ipairs(stomp.live) do
+		for _, p in ipairs(e.parts) do
+			p:Destroy()
+		end
+	end
+	for _, p in ipairs(stomp.pool) do
+		p:Destroy()
+	end
+	table.clear(stomp.live)
+	table.clear(stomp.pool)
+	table.clear(stomp.prev)
 	card.f, card.live = nil, false
 	for _, inst in ipairs({ S.gui, S.top, S.fxParent, S.cc }) do
 		if inst then
@@ -1893,7 +1922,7 @@ function zoneOf(pos: Vector3): number
 	end
 	local along = (pos - lane.origin):Dot(lane.axis)
 	local zone = 0
-	for n = 1, 6 do
+	for n = 1, Z.count() do -- M75-CT-9: the zones that are live (7 while ZONE7 is on), never a literal 6
 		if along >= fa.GATE_FIRST + fa.GATE_STEP * (n - 1) then
 			zone = n
 		end
@@ -2411,6 +2440,188 @@ local function wire()
 			end
 		end
 	end)
+end
+
+-- ================================================================================================ M7.5 W2 (animator-vfx, M75-MOVES)
+-- Big Stomp's feel (m7.5-contract.md 3.1; Controllers/Hazards poses the foot and the shadow, this only reads Hazards.stompSnapshot()), Rumble Rex's pile.
+--   the slam (a print's state goes "warn" -> "down"): Feel.play("stompSlam") (camera shake and haptic fading with distance from the print, a pull-down, dust and debris), the DUST
+--   RING (8 small cubes running out from the print's edge, sinking and shrinking in 0.45 s) and the PRINT FLASH (a flat white plate over the print fading in 0.18 s);
+--   the near-miss (the avatar within NEAR_STUDS outside the print's edge when it lands): Feel.play("stompNear").
+--   Nothing hides the shadow: the ring cubes are 0.9 studs and at most 1.2 up, the flash covers only the print that has just landed (its foot is down on it).
+-- Cost: one snapshot read every POLL_S (nothing when no Big Stomp model is drawn: ZONE7 off), a pooled set of parts, no connection of its own (Feel.step drives it).
+local function stompModules()
+	if stomp.H == nil then
+		local ok, H = pcall(require, script.Parent.Hazards)
+		stomp.H = if ok and type(H) == "table" and type(H.stompSnapshot) == "function" then H else false
+		local ok2, C = pcall(require, script.Parent.Clock)
+		stomp.clock = if ok2 and type(C) == "table" then C else false
+	end
+	return stomp.H or nil, stomp.clock or nil
+end
+
+local function takePart(): Part
+	local p = table.remove(stomp.pool)
+	if not p then
+		p = Instance.new("Part")
+		p.Name = "FeelStomp"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	p.Transparency = 0
+	p.Parent = S and S.fxParent
+	return p
+end
+local function freePart(p: Part)
+	p.Parent = nil
+	if #stomp.pool < F.M75.STOMP.RING.pool + 4 then
+		table.insert(stomp.pool, p)
+	else
+		p:Destroy()
+	end
+end
+
+local function addStompFx(e)
+	e.t0 = shake.ft
+	table.insert(stomp.live, e)
+	return e
+end
+
+-- the dust ring: `n` cubes from the print's edge (half sizes hx, hz) outward by RING.run studs
+local function stompRing(at: Vector3, restY: number, hx: number, hz: number): number
+	local R = F.M75.STOMP.RING
+	local q = quality()
+	if q <= 0 or opts.reducedMotion then
+		return 0
+	end
+	local n = if q <= 1 then math.ceil(R.cubes / 2) else R.cubes
+	local e = { dur = R.s, parts = {}, angles = {}, r0 = {} }
+	local col = fx("dust")
+	local off = math.random() * math.pi
+	for i = 1, n do
+		local a = off + (i / n) * 2 * math.pi
+		local c, s = math.abs(math.cos(a)), math.abs(math.sin(a))
+		local r0 = math.min(if c > 1e-3 then hx / c else math.huge, if s > 1e-3 then hz / s else math.huge) + 0.5
+		local p = takePart()
+		p.Size = Vector3.one * R.size
+		p.Color = col
+		e.parts[i], e.angles[i], e.r0[i] = p, a, r0
+	end
+	e.step = function(self, el)
+		local u = math.clamp(el / self.dur, 0, 1)
+		local k = 1 - (1 - u) * (1 - u)
+		local s = R.size * (1 - 0.6 * u)
+		local y = restY + s / 2 + 0.15 - R.sink * u * u
+		for i, p in ipairs(self.parts) do
+			local a, r = self.angles[i], self.r0[i] + R.run * k
+			p.Size = Vector3.one * s
+			p.CFrame = CFrame.new(at.X + math.cos(a) * r, y, at.Z + math.sin(a) * r) * CFrame.Angles(0, a, 0)
+		end
+	end
+	e.step(e, 0)
+	addStompFx(e)
+	return n
+end
+
+-- the print flash: a flat plate over the print, white, fading
+local function stompFlash(at: Vector3, restY: number, sx: number, sz: number)
+	local Fl = F.M75.STOMP.FLASH
+	local p = takePart()
+	p.Size = Vector3.new(sx, 0.1, sz)
+	p.Color = fx("white")
+	p.CFrame = CFrame.new(at.X, restY + Fl.lift, at.Z)
+	local e = { dur = Fl.s, parts = { p } }
+	e.step = function(self, el)
+		local u = math.clamp(el / self.dur, 0, 1)
+		p.Transparency = Fl.alpha + (1 - Fl.alpha) * u
+	end
+	e.step(e, 0)
+	addStompFx(e)
+end
+
+function stepStompFx()
+	for i = #stomp.live, 1, -1 do
+		local e = stomp.live[i]
+		local el = shake.ft - e.t0
+		if el >= e.dur then
+			for _, p in ipairs(e.parts) do
+				freePart(p)
+			end
+			table.remove(stomp.live, i)
+		else
+			e.step(e, el)
+		end
+	end
+end
+
+-- one slam of print k (pr = the snapshot's row)
+local function stompSlam(k: number, pr)
+	local root = myRoot()
+	if not (root and typeof(pr.centre) == "Vector3") then
+		return
+	end
+	local ST = Config.Hazards.STOMP
+	local M = F.M75.STOMP
+	local at = pr.centre
+	local flat = Vector3.new(root.Position.X - at.X, 0, root.Position.Z - at.Z)
+	if flat.Magnitude > M.SKIP_STUDS then
+		return
+	end
+	local hx, hz = ST.print_across / 2, ST.print_along / 2
+	local restY = pr.restY or at.Y
+	Feel.play("stompSlam", { at = Vector3.new(at.X, restY, at.Z) })
+	stompRing(at, restY, hx, hz)
+	stompFlash(at, restY, ST.print_across, ST.print_along)
+	-- the near-miss: just outside the print's edge, on the lane
+	local dx, dz = math.abs(flat.X) - hx, math.abs(flat.Z) - hz
+	if (dx > 0 or dz > 0) and math.sqrt(math.max(dx, 0) ^ 2 + math.max(dz, 0) ^ 2) <= M.NEAR_STUDS and root.Position.Y - restY < ST.foot_h then
+		Feel.play("stompNear", { at = at })
+	end
+end
+
+-- polled from Feel.step: a print that went "down" since the last poll is a slam
+function stompWatch(dt: number)
+	local M = F.M75.STOMP
+	stomp.acc += dt
+	if stomp.acc < M.POLL_S then
+		return
+	end
+	stomp.acc = 0
+	local H, Clock = stompModules()
+	if not H then
+		return
+	end
+	local snap, t = H.stompSnapshot()
+	if not snap or (Clock and typeof(t) == "number" and Clock.now() - t > M.STALE_S) then
+		table.clear(stomp.prev) -- no Big Stomp drawn (ZONE7 off, or culled by distance): nothing watched
+		return
+	end
+	local ST = Config.Hazards.STOMP
+	for k, pr in ipairs(snap) do
+		local before = stomp.prev[k]
+		if pr.state == "down" and before ~= "down" then
+			local late = before == nil and (pr.phase - ST.warn_s) > M.LATE_S -- first seen mid-stomp (a join): not a slam
+			if not late then
+				local ok, err = pcall(stompSlam, k, pr)
+				if not ok then
+					warn("[HFB] Feel stompSlam: " .. tostring(err))
+				end
+			end
+		end
+		stomp.prev[k] = pr.state
+	end
+end
+
+-- For checks: the live stomp effects { kind, parts } and a forced slam without a Hazards snapshot (edit-mode checks: no Big Stomp model is drawn there)
+function Feel._stompLive(): number
+	local n = 0
+	for _, e in ipairs(stomp.live) do
+		n += #e.parts
+	end
+	return n
+end
+function Feel._stompSlam(k: number, pr)
+	stompSlam(k, pr)
 end
 
 -- test hooks (Studio only): FeelShow plays one event on demand; FeelOptions sets the options

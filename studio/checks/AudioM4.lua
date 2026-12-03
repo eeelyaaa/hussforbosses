@@ -151,8 +151,12 @@ local feelExpect = {
 }
 -- M7: the giant's Feel rows have their own handlers, flag-gated (GIANT) and proven by checks/AudioM7.lua; not driven here
 local COVERED_M7 = { giantArrive = true, giantDown = true, giantKeep = true, giantLeave = true, giantRumble = true, giantSlam = true, giantStep = true }
+-- M7.5 (M75-MERGE): the Big Stomp's sound is Audio.stompTick (polled from Hazards.stompSnapshot, flag ZONE7) and Rumble Rex's collapse is
+-- rex_collapse in bossDefeated, both proven by checks/AudioM75.lua; the animator's Feel rows stompSlam / stompNear / rexCollapse are shake and
+-- dust only, silent in onFeel (no double sound)
+local COVERED_M75 = { stompSlam = true, stompNear = true, rexCollapse = true }
 local missing = {}
-for _, name in ipairs(feelNames) do if feelExpect[name] == nil and not COVERED_M7[name] then table.insert(missing, name) end end
+for _, name in ipairs(feelNames) do if feelExpect[name] == nil and not COVERED_M7[name] and not COVERED_M75[name] then table.insert(missing, name) end end
 check(#missing == 0, "every Config.Feel.EVENTS row has a sound decision in Audio (a name here means a new row nobody wired)", table.concat(missing, ","))
 for _, name in ipairs(feelNames) do
 	if feelExpect[name] then

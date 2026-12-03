@@ -149,6 +149,18 @@ if ctx.phase == "a" then
 	L.check(ctx, "sell outside the base refused 'range', still carrying", Base.trySell(p) == "range" and Carry.isCarrying(p))
 	clearCarry()
 	L.check(ctx, "sell with nothing carried refused 'notCarrying'", Base.trySell(p) == "notCarrying")
+	-- M75-SEC L3: a CARRIED special sells only with sure = true (the hold-to-sell confirm), as a placed one does
+	do
+		local cs = carryFight(Ids.SPECIAL)
+		standAt(spot(5))
+		local c0 = prof().cash
+		local r1 = if cs then Base.trySell(p) else "nocarry"
+		local still = Carry.isCarrying(p) and prof().cash == c0
+		local r2 = if cs then Base.trySell(p, true) else "nocarry"
+		L.check(ctx, "M75-SEC L3 a carried Champ Roo: Base.Sell without sure refused 'confirm' (still carried, cash unchanged); with sure = true sold",
+			r1 == "confirm" and still and r2 == nil and Carry.get(p) == nil, ("%s / %s"):format(tostring(r1), tostring(r2)))
+		clearCarry()
+	end
 
 	-- M6-SEC M1 (team/audits/m6-security.md): a sale pays 20 x income at rebirth and passes only (Income.multNoTimed), never the
 	-- timed 2x Cash of the daily / group / invite rewards; Base.State's `sell` (each spot) and `carrySell` show that same value

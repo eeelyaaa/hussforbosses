@@ -50,6 +50,7 @@ return {
 	zone4 = 80652271733611,
 	zone5 = 84739132931779,
 	zone6 = 109110102742892,
+	zone7 = 0, -- M7.5 (M75-SETUP): zone 7's badge (Dino Studs). 0 = not uploaded: the zone strip / goal chip draw the plain stand-in (owed: team/manager-todo.md, the upload list)
 	-- shop products
 	autoPunch = 138194846781544,
 	perfectAutoPunch = 104250534482294,
@@ -78,6 +79,12 @@ return {
 	portraitZ6T6 = 72871339135327,
 	portraitZ1T0 = 110849410048143, -- M5-B-2: the Bag Brute (z1_t0), image id from verification/m5-uploads-2.md (assets.md)
 	portraitSpChamp = 0, -- M6-CT-1: the day-7 special (sp_champ; key = Ids.portraitKey). 0 = not uploaded: the reveal fallback draws, never an empty frame
+	-- M7.5 (M75-SETUP): zone 7's ten portraits and the panda's. Like Champ Roo's and the giant's they are 0 (no uploaded picture): the Boss panel, the reveal card and the Book
+	-- then draw the REAL MODEL in a viewport (Kit.ModelView through BossVisuals.portrait, the template the world draws), never an empty frame and no placeholder art. Keys
+	-- are Ids.portraitKey's: z<zone>T<tier>, a second creature `...b`. Replace a 0 with the image id when a portrait render is uploaded (owed list in verification/m75-setup.md).
+	portraitZ7T1 = 0, portraitZ7T2 = 0, portraitZ7T3 = 0, portraitZ7T4 = 0, portraitZ7T5 = 0, portraitZ7T6 = 0,
+	portraitZ7T1b = 0, portraitZ7T2b = 0, portraitZ7T3b = 0, portraitZ7T4b = 0,
+	portraitSpScrap = 0, -- the red panda (sp_scrap; Ids.PORTRAIT_SPECIAL)
 	portraitSpGiant = 0, -- M7 (W1 merge): the Boss Hour giant (sp_giant; Ids.portraitKey). 0 = not uploaded: the reveal fallback draws, never an empty frame
 	-- pet portraits (M3-F9-6; assets-src/renders/pet_<id>_portrait.png; 0 = not uploaded, the card keeps its stud well with the name)
 	pet_power = 124252892826132,

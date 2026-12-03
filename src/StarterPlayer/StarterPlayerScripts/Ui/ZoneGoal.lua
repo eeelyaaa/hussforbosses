@@ -6,7 +6,7 @@
 --                with a mouse, and in both just LEFT of the Huss button's holder (the holder reaches 34 px from the bottom, so the row cannot pass under it). The zone's icon, "ZONE 3 at 2,500" and a thin bar of the player's
 --                Power toward that number. Text never truncates: the full words, then "ZONE 3: 2.5K", then "ZONE 3" (the chip is measured to its text). The goal is the first zone from
 --                Config.ZoneGoals.FIRST_GOAL_ZONE whose Common Power (Config.Zones.POWER of Ids.creature(n, 1)) the player has not reached; past the last
---                live zone it is "REBIRTH at 1,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]); nothing once every rebirth is done. Zone goals, not
+--                live zone it is "REBIRTH at 2,000,000" (Config.Rebirth.REQUIRED[rebirths + 1]); nothing once every rebirth is done. Zone goals, not
 --                gates: nothing is locked and the chip has no button (display only), so it is not in the gamepad chain. It hides in a fight and while the
 --                tutorial holds the HUD (Hud.fightShowing, Hud.tutorialHolds); a top banner, a notice or the zone card no longer matter (it is not in the slot).
 --   READY.       The server decides (Systems/ZoneGoals: once per zone per player, ever, waiting for a fight / carry / prompt, never in the tutorial) and
@@ -130,11 +130,7 @@ end
 -- ---------------------------------------------------------------- what the chip says
 
 local function zoneCount(): number
-	local n = #Ids.ZONES
-	if Config.Features.client("ZONE7") and Config.Zones.Z7 then
-		n = math.max(n, 7)
-	end
-	return n
+	return Config.Zones.count() -- M7.5 (contract 1.1): 6 with ZONE7 off, 7 on (a running client reads Features.client)
 end
 
 -- the Common's Power of zone n (the threshold); zone 7's lives in the inert Z7 block until ZONE7 is on

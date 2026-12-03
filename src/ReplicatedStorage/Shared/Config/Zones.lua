@@ -382,8 +382,15 @@ function Zones.bigBagShift(on: boolean?): number
 	return if Zones.zone7On(on) then Zones.Z7.BIG_BAG_SHIFT else 0
 end
 
--- Zone 7's POWER / INCOME rows are NOT merged into POWER / INCOME here yet: M75-ZONES (W1) lands the merge in the same change as the
--- Income / Base home-zone gate (a creature whose home zone is above Zones.count() earns 0) and rebases checks/Accept7 D1 / D3, so no
--- wave sees a half state (contract section 2.2).
+-- M7.5 (M75-ZONES, W1; m7.5-contract.md 2.2): zone 7's POWER / INCOME rows merged into POWER / INCOME at load, ALWAYS (additive keys;
+-- the 36, z1_t0, sp_champ and sp_giant rows byte for byte), so the 32 readers that index POWER[id] / INCOME[id] answer for zone 7's ids.
+-- Inert while ZONE7 is off: nothing can create a z7 id (no roamer, roll, spin or grant), and in the same change Systems/Income.baseOf
+-- answers nil for a creature whose home zone is above Zones.count() (a Studio-made record on a flag-off server earns 0, as before).
+for id, v in pairs(Zones.Z7.POWER) do
+	Zones.POWER[id] = v
+end
+for id, v in pairs(Zones.Z7.INCOME) do
+	Zones.INCOME[id] = v
+end
 
 return Zones

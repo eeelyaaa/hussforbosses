@@ -7,6 +7,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --    height (= the modelled boss of that tier) and scale = height / base height; both skins have the same keys per row (Skin.shapeDiff).
 -- B. Skin.creature (the resolver) for all 36 ids, and Skin.standInIds() = the 30.
 -- C. Names: every id has a display name in both skins (the stand-in keeps its own name).
+-- E. (M75-SETUP, W2) zone 7 and the panda are REAL: no stand-in is left in either skin, Skin.standInIds() is empty (the zone stand-in count dropped by ten: 10 stand-ins
+--    in W1 -> 0), and ServerStorage.BossStandIns holds no template at all (SetupBosses built none: the 36 zone rows are real, and zone 7's ten + sp_scrap too)
 -- D. If ServerStorage.BossStandIns exists: 30 templates, bounding height within 2% of the tier's height, H attribute = the tier's height, and the pivot
 --    fractions of H that Shared/Moves/_geo.lua holds still match the scaled model (Head / FistL / FistR / Sig / Upper / TailA / TailB offsets / H within 2%
 --    of the base boss's fractions, so BossMoves, which uses H, stays valid). The style guide's tier table (4 / 5 / 6.5 / 8 / 11 / 14) is printed as INFO:
@@ -131,6 +133,30 @@ do
 		result(n37 == 37, "Skin.creature resolves all 37 Ids.CREATURES", table.concat(bad37, ","))
 	end
 	result(#Ids.CREATURES == 37 and #Ids.ROLLABLE == 36 and Ids.CREATURES[37] == "z1_t0", "Ids.CREATURES has 37 ids (36 ROLLABLE + z1_t0 last)", tostring(#Ids.CREATURES))
+end
+
+-- E. M75-SETUP: no zone 7 id and not sp_scrap is on a stand-in (the W1 rows drew a modelled boss of the same body type; the real meshes replaced them)
+do
+	local Z7 = { "z7_t1", "z7_t1b", "z7_t2", "z7_t2b", "z7_t3", "z7_t3b", "z7_t4", "z7_t4b", "z7_t5", "z7_t6", "sp_scrap" }
+	for _, sid in ipairs({ "brickbrawl", "stub" }) do
+		local bad = {}
+		for _, id in ipairs(Z7) do
+			local r = rows[sid][id]
+			if type(r) ~= "table" then table.insert(bad, id .. " no row") elseif r.standIn ~= false or r.baseId ~= nil or r.scale ~= nil then table.insert(bad, id .. " is a stand-in") end
+		end
+		local n = 0
+		for _, r in pairs(rows[sid]) do if r.standIn == true then n += 1 end end
+		result(#bad == 0 and n == 0, sid .. ": none of zone 7's ten or sp_scrap is a stand-in; no stand-in row in the skin at all", table.concat(bad, "; ") .. " standIns=" .. n)
+	end
+	local stand = SkinMod.standInIds()
+	local hit = {}
+	for _, id in ipairs(Z7) do if table.find(stand, id) then table.insert(hit, id) end end
+	result(#hit == 0 and #stand == 0, "Skin.standInIds() is empty (the zone stand-in count is 0: it was 10 with W1's zone 7 stand-ins)", table.concat(hit, ",") .. " n=" .. #stand)
+	for _, id in ipairs(Z7) do
+		local c = SkinMod.creature(id)
+		if not (c and c.standIn == false and c.scale == 1 and c.baseId == id) then table.insert(hit, id .. " resolves wrong") end
+	end
+	result(#hit == 0, "Skin.creature resolves the eleven to themselves at scale 1", table.concat(hit, ", "))
 end
 
 -- D. the built templates

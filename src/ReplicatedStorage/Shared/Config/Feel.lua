@@ -214,6 +214,14 @@ Feel.EVENTS = {
 	stackHopTall = { alias = "stackHop", trauma = 0.16, punch = { pos = 0, up = -0.2, pitch = 0, roll = 0, dur = 0.16 }, dust = 8, cubes = 6, haptic = { strength = 0.6, dur = 0.09, kind = "GameplayCollision" } },
 	-- the pile is knocked off by a hazard (on top of hazardHit's shake): one thud per boss as each lands, staggered by STACK.TOPPLE_STAGGER_S
 	stackTopple = { dust = 8, cubes = 8, haptic = { strength = 0.4, dur = 0.06, kind = "GameplayCollision" } },
+	-- M7.5 W2 (animator-vfx, M75-MOVES; Controllers/Feel plays them, each only while the thing exists: no Big Stomp model in Workspace = the watcher sees nothing).
+	-- Big Stomp's slam (a print's foot lands: Shared/Hazards.stompState "warn" -> "down"): the camera shake and the haptic FADE WITH DISTANCE from the print (`falloff` studs:
+	-- full at the print, none at 90), a short pull-down, dust and debris at the print. The dust ring and the print flash are Controllers/Feel's (Config.Feel.M75.STOMP).
+	stompSlam = { trauma = 0.5, falloff = 90, punch = { pos = 0, up = -0.16, pitch = 0, roll = 0, dur = 0.18 }, dust = 10, cubes = 8, haptic = { strength = 0.7, dur = 0.1, kind = "GameplayExplosion" } },
+	-- the near-miss: the avatar is within STOMP.NEAR_STUDS of a print's edge, outside it, as the foot lands: a warm edge and a tap (the hit's own red edge is hazardHit's)
+	stompNear = { edge = { color = "warn", alpha = 0.22, dur = 0.3 }, haptic = { strength = 0.45, dur = 0.06, kind = "GameplayCollision" } },
+	-- Rumble Rex's fall-apart (the pile moment, REX.AT_S after bossDefeated): a heavy thud of dust and bricks at the boss, fading with distance
+	rexCollapse = { trauma = 0.3, falloff = 70, punch = { pos = 0, up = -0.12, pitch = 0, roll = 0, dur = 0.2 }, dust = 14, cubes = 20, haptic = { strength = 0.5, dur = 0.08, kind = "GameplayCollision" } },
 }
 
 -- M7 W1 (animator-vfx; m7-spec 1.6 / 1.7, requirements/m7-giant-look.md): the giant's numbers for Controllers/Giant and the Feel layer. Structure only (studs,
@@ -250,6 +258,48 @@ Feel.M7 = {
 		FIND_STUDS = 16, -- the own pile's models are those of workspace.HFB_ClientFx this close to the avatar
 		TOPPLE_STAGGER_S = 0.12,
 	},
+}
+
+-- M7.5 W2 (animator-vfx, M75-MOVES): the numbers for Big Stomp's feel, the Stampede pack and the red panda's moves. Structure only (studs, seconds, counts); colours come from
+-- Skin.Effects (feel.dust, feel.white, feel.warn). Cheap by design: a pooled handful of parts, nothing per frame while nothing is live.
+Feel.M75 = {
+	STOMP = {
+		POLL_S = 0.033, -- the watcher reads Controllers/Hazards.stompSnapshot() this often (nothing when no Big Stomp model is drawn)
+		STALE_S = 0.25, -- a snapshot older than this (the hazard is culled by distance) is ignored
+		LATE_S = 0.15, -- a "down" first seen more than this after the slam is not played (a join mid-stomp)
+		SKIP_STUDS = 160, -- a slam this far from the avatar plays nothing (the shake would be zero anyway: falloff 90)
+		NEAR_STUDS = 4, -- within this of a print's edge (outside it) as the foot lands = a near-miss
+		-- the dust ring: small cubes on the lane running out from the print's edge, sinking and shrinking; never taller than 1.2 studs, so the shadows (flat plates on the lane)
+		-- of the other prints stay readable (checked: M75Feel: the ring covers under 12% of any other print's shadow)
+		RING = { cubes = 8, size = 0.9, run = 5, s = 0.45, sink = 0.5, pool = 24 },
+		-- the print flash: a flat plate over the print, white, fading; 0.15 stud above the print's top (never coplanar)
+		FLASH = { s = 0.18, alpha = 0.3, lift = 0.15 },
+	},
+	STAMPEDE = {
+		COUNT = 3, -- raptors in the pack (phone budget: 3 x 3,648 triangles = 11 k for the OWN pack; the others draw a pack of COUNT_FAR)
+		COUNT_FAR = 2, -- another player's pack: fewer (the nearest MAX_PACKS only)
+		MAX_PACKS = 3, -- the own pack and the 2 nearest others
+		CULL_STUDS = 120, -- a pack whose carrier is farther than this is not drawn
+		HEIGHT = 3.0, -- a pack raptor's height in studs (a Nip Raptor is 4.2: they are the carrier's little brothers)
+		-- slots behind the carrier in its own frame (x right, z back), studs: a V with the third raptor in the middle
+		SLOTS = { { -3.2, 4.5 }, { 3.2, 5.5 }, { 0, 8.5 } },
+		FOLLOW_K = 10, -- the slot is eased towards at this rate (1/s): the pack lags a turn instead of snapping
+		MIN_SPEED = 12, -- below this the pack stands (the carrier stopped: it can only be a hit's aftermath); the run is the walk move at the carrier's speed
+		LINES = { count = 10, alpha = 0.5, s = 0.45, w = 0.0045, h = 0.2 }, -- the own screen's speed lines: thin bars sweeping outward from the centre edges
+		SCATTER = { s = 0.9, dist = 22, hop = 2.4, spin = 360 }, -- the pack flung out (distance studs, hop height studs, yaw spin), then gone
+		LABEL = { w = 12, h = 4, lift = 7, s = 2.2, rise = 3 }, -- "PACK LOST" over the boss: studs, lift above the carrier's root, seconds shown, studs risen in that time
+		YELP = 0.3, -- seconds after the scatter starts that the yelp is due (the sound is Audio's: it reads StampedeLostAt itself)
+	},
+	PANDA = {
+		SCARY_EVERY_S = 14, -- Big Scary on every placed panda in view (client-only), each on its own phase
+		SCARY_RANGE = 90, -- only pandas this close to the camera play it
+		DASH_BACK_S = 0.4, -- the dash home after the slap
+		BACK_AFTER_SLAP_S = 0.25, -- after the slap (0.4 s) the panda waits this long, then dashes home
+		BOX_RANGE = 150, -- the shadow-box: the owner's own panda, when a win happens within this of the avatar
+		BOX_GAP_S = 6, -- never two shadow-boxes inside this
+		STOP_SHORT = 3, -- studs short of the pad's centre the dash stops (the panda's paws, not its middle, hit the pad)
+	},
+	REX = { ID = "z7_t6", AT_S = 0.42 }, -- the pile lands this long after the defeat starts (the defeat move's own 0.42 s key)
 }
 
 -- Refusals the Feel layer answers with a shake of the button last pressed (the Upgrades screen shakes its own rows).

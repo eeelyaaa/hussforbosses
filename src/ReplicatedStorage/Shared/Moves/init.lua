@@ -36,6 +36,9 @@ Moves.NAMES = { "idle", "guard", "hitGood", "hitPerfect", "hitBig", "attack", "l
 -- M6-MO-1: WingL and WingR (the flyer's wings; CA s0.5, Ids.GROUPS_M6) join them. A boss without a group skips it.
 -- M6-CR-S2: Legs (the floater's tentacle skirt), FistL2 and FistR2 (Tidal Kraken's lower arms) join them (m6-creatures-b.md s0.9).
 Moves.GROUPS = { "Body", "Upper", "Head", "Sig", "FistL", "FistR", "TailA", "TailB", "LegL", "LegR", "WingL", "WingR", "Legs", "FistL2", "FistR2" }
+-- M75-MOVES: names a signature may add beyond NAMES (the red panda's, played by Controllers/PandaMoves): Big Scary (an overlay on the base loop, every 14 s), the gallop loop of its
+-- dash to a pad, the slap that collects, the shadow-box on a nearby win. Resolved like any signature move (Moves.resolve finds a signature's table by name first).
+Moves.EXTRA_NAMES = { "bigScary", "dash", "slap", "shadowBox" }
 -- The brief's lengths (style guide section 5); loops have no brief length.
 Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45, lastHeart = 1.0, gloat = 0.35, defeat = 0.8 }
 
@@ -45,6 +48,7 @@ Moves.LENGTHS = { hitGood = 0.15, hitPerfect = 0.2, hitBig = 0.3, attack = 0.45,
 local BODY_TYPE_MODULES = { [1] = "biped", [2] = "squat", [3] = "tailed", [4] = "charger", [5] = "swayer", [6] = "flyer", [7] = "floater" }
 
 local Geo = require(script._geo)
+require(script._geo7) -- M75-MOVES: merges the eleven M7.5 creatures' rows (pivots, part boxes, feet) into Geo.creatures before any set or signature is built
 local Lib = require(script._lib)
 local built = {} -- sets made from a pivot layout, one per creature (or per body type when the creature has no layout yet)
 

@@ -168,4 +168,22 @@ return {
 		underdog = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
 		zone_ready = { ids = { 0 }, volume = 0, group = "Events", space = "2D" },
 	},
+	-- M7.5 (M75-SND; requirements/m75-sound-map.md): brickbrawl's `m75` keys, every id 0 and volume 0 (silent), the same take counts and row shape.
+	m75 = {
+		bed_z7 = { ids = { 0 }, volume = 0, group = "Ambience", space = "2D" },
+		gate7_open = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		stomp_warn = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		stomp_foot = { ids = { 0, 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		stampede_start = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		stampede_loop = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		stampede_scatter = { ids = { 0 }, volume = 0, group = "Gameplay", space = "2D" },
+		voice_z7 = { ids = { 0, 0, 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		element_z7 = { ids = { 0, 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		sig_rattle = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		rex_collapse = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		panda_scary = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		panda_dash = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		panda_slap = { ids = { 0 }, volume = 0, group = "Gameplay", space = "3D" },
+		thud_bag7 = { ids = { 0, 0 }, volume = 0, group = "Gameplay", space = "2D" },
+	},
 }

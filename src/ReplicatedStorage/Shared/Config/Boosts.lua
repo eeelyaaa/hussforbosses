@@ -38,6 +38,10 @@ Boosts.TIMED = {
 	power2x = { key = "power", mult = 2 }, -- bag hussies (D 4.1 day 3; group 30 min; invitee 15 min; tutorial 10 min)
 	income2x = { key = "income", mult = 2 }, -- online boss income (D 4.1 day 5; inviter 15 min)
 }
+-- M7.5 the Stampede (M75-HZ; m7.5-contract.md 3.2; m7-numbers 2.2, TEAM CALL M75-3): provider "stampede", registered by Systems/Carry,
+-- answers these parts only while the player's carry has the pack (Carry.stampede) and ZONE7 is on. Base carrier 27 -> 45; Rocket Duck
+-- 45 -> 56.25; the highest (walk 75 x 1.25 = 93.75) is cut to walk.max 80 by KEYS above. carryShare is clamped to its max 1.
+Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 } }
 Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
 -- false = offline earnings ignore timed boosts. M5-R-1 builds it in Systems/Boosts (the income gate: pads settled at
 -- 2x at the leave, the timed income part shut at the join until a 1x settle) and Boosts.get(p, key, { without = "timed" }).

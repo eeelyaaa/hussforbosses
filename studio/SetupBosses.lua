@@ -12,7 +12,12 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --     computing, not by nesting Motor6Ds. Body anchored, the rest unanchored, massless, no collision; Body.PivotOffset = the feet.
 --   * Textured MeshParts: Color white, SmoothPlastic, Reflectance 0 (M1-17); TextureID = Models.lua creatures.<id>.textureId (the shared owned atlas),
 --     replacing the importer's own copy.
---   * M3-F1-2 (TEAM CALL M3-R1): after the six, builds ServerStorage.BossStandIns.Boss_<id> for the 30 standIn rows (scaled clones, H = the tier's).
+--   * M3-F1-2 (TEAM CALL M3-R1): after the six, builds ServerStorage.BossStandIns.Boss_<id> for the standIn rows (scaled clones, H = the tier's); none are left since M6-CR-S3 / M75-SETUP.
+--   * M75-SETUP (W2): the eleven M7.5 creatures (Zone 7's ten z7_t1..t6, z7_t1b..t4b, and the red panda sp_scrap) are real rows and are built like batches A to C:
+--     BossScratch.<id>_atlas (+ <id>_neon for z7_t3b, z7_t4b, z7_t5, z7_t6), pivots from studio/data/<id>.groups.lua. sp_scrap sits on Z1's Fixed pad like the giant and is HELD OUT of
+--     Workspace by Systems/FlagWorld.applyTemplates while RED_PANDA is off (its Config.Specials row names the flag). Zone 7 has no pad (its world is ServerStorage.FlagWorld.ZONE7):
+--     its ten templates are built into ServerStorage.FlagWorld.ZONE7.Z7Templates (a Folder tagged HFB_BossPad, so no client draws them), which FlagWorld parents into Workspace only
+--     while ZONE7 is on; with the flag off no zone 7 template exists in Workspace, ReplicatedStorage or anything a client can reach. Feet on the floor (Y 0), each template alone.
 -- Re-runnable: replaces the boss on each pad. Needs BuildSlice.lua and BuildStrip.lua first.
 --   require(game.ServerStorage.DevSync:Clone()).run("SetupBosses.lua")
 local HttpService = game:GetService("HttpService")
@@ -39,6 +44,7 @@ local function check(label, ok, extra)
 	if not ok then fails += 1 end
 end
 
+local Z7_HOME = "Z7Templates" -- M75-SETUP: ServerStorage.FlagWorld.ZONE7.<Z7_HOME>, the ten zone 7 templates (no zone 7 pad exists)
 local skinTex, skinGroups, skinRows, skinAurora, skinEye = {}, {}, {}, {}, {}
 do
 	local mod = ReplicatedStorage:FindFirstChild("Skins") and ReplicatedStorage.Skins:FindFirstChild("brickbrawl") and ReplicatedStorage.Skins.brickbrawl:FindFirstChild("Models")
@@ -88,6 +94,30 @@ end
 local scratch = ServerStorage:FindFirstChild("BossScratch")
 if not scratch then scratch = Instance.new("Folder"); scratch.Name = "BossScratch"; scratch.Parent = ServerStorage end
 
+-- M75-SETUP: zone 7's template home and each id's spot on it (a 5 x 2 grid in the room, 14 studs apart, on the floor top). Returns holder, anchor position, or nil + why.
+local Z7_IDS = { "z7_t1", "z7_t1b", "z7_t2", "z7_t2b", "z7_t3", "z7_t3b", "z7_t4", "z7_t4b", "z7_t5", "z7_t6" }
+local function z7Home(id)
+	local ZC = require(ReplicatedStorage.Shared.Config.Zones)
+	if workspace:FindFirstChild("FlagWorld") and workspace.FlagWorld:FindFirstChild("ZONE7") then
+		return nil, "Workspace.FlagWorld.ZONE7 exists (ZONE7 is shown): turn the flag hook off first; zone 7 templates are built in ServerStorage"
+	end
+	local root = ServerStorage:FindFirstChild("FlagWorld")
+	if not root then root = Instance.new("Folder"); root.Name = "FlagWorld"; root.Parent = ServerStorage end
+	local fw = root:FindFirstChild("ZONE7")
+	if not fw then fw = Instance.new("Folder"); fw.Name = "ZONE7"; fw.Parent = root end
+	local home = fw:FindFirstChild(Z7_HOME)
+	if not home then
+		home = Instance.new("Folder"); home.Name = Z7_HOME; home.Parent = fw
+		home:SetAttribute("PadId", "z7_templates"); home:SetAttribute("ZoneId", 7); home:SetAttribute("Kind", "templates")
+		CollectionService:AddTag(home, "HFB_BossPad") -- a "pad": BossVisuals.padHide never draws what is inside, BossFx.onPad gives it no aura
+	end
+	local at = table.find(Z7_IDS, id)
+	if not at then return nil, id .. " is not a zone 7 id" end
+	local col, row = (at - 1) % 5, (at - 1) // 5
+	local LANE_X = ZC.LANE.origin.X -- the lane centre (206)
+	return home, Vector3.new(LANE_X + (col - 2) * 14, ZC.M5.FALLBACK_AREA.GROUND_Y, ZC.gateZ(7) + 90 + row * 24)
+end
+
 local function setup(B)
 	local ID, MODEL_NAME, GROUPS = B.id, "Boss_" .. B.id, B.groups
 	local tag = ID .. " "
@@ -103,11 +133,19 @@ local function setup(B)
 		check(tag .. "groups.json groups are exactly " .. table.concat(GROUPS, ", "), same and n == #GROUPS)
 	end
 
-	local padsF = workspace.Zones:FindFirstChild("Z" .. B.zone) and workspace.Zones["Z" .. B.zone].Pads
-	local Fixed = padsF and padsF:FindFirstChild("Fixed")
-	local anchor = Fixed and Fixed:FindFirstChild("BossAnchor")
-	check(tag .. "Z" .. B.zone .. " Fixed.BossAnchor exists (BuildSlice/BuildStrip first)", anchor ~= nil)
-	if not anchor then return end
+	local Fixed, anchor
+	if B.zone == 7 then
+		local home, pos = z7Home(ID)
+		check(tag .. "zone 7 template home ServerStorage.FlagWorld.ZONE7." .. Z7_HOME .. " ready", home ~= nil, home == nil and tostring(pos) or nil)
+		if not home then return end
+		Fixed, anchor = home, { Position = pos }
+	else
+		local padsF = workspace.Zones:FindFirstChild("Z" .. B.zone) and workspace.Zones["Z" .. B.zone].Pads
+		Fixed = padsF and padsF:FindFirstChild("Fixed")
+		anchor = Fixed and Fixed:FindFirstChild("BossAnchor")
+		check(tag .. "Z" .. B.zone .. " Fixed.BossAnchor exists (BuildSlice/BuildStrip first)", anchor ~= nil)
+		if not anchor then return end
+	end
 
 	local function hasAll(c)
 		for _, g in ipairs(GROUPS) do
@@ -117,7 +155,10 @@ local function setup(B)
 		return true
 	end
 	local src, standIn
-	for _, d in ipairs(scratch:GetChildren()) do
+	-- M75-SETUP: the exact import name first (z7_t1 is a prefix of z7_t1b_atlas; hasAll tells them apart too, but an exact match needs no luck)
+	local exact = scratch:FindFirstChild(ID .. "_atlas")
+	if exact and (exact:IsA("Model") or exact:IsA("Folder")) and hasAll(exact) then src = exact end
+	for _, d in ipairs(src and {} or scratch:GetChildren()) do
 		if (d:IsA("Model") or d:IsA("Folder")) and hasAll(d) and d:GetAttribute("StandIn") ~= true and (d.Name:sub(1, #ID) == ID) and not d.Name:find("_olduser", 1, true) then src = d break end
 	end
 	if not src and ID == "z1_t1" then
@@ -176,7 +217,7 @@ local function setup(B)
 		p.CFrame = F:ToObjectSpace(src[g].CFrame)
 		p.PivotOffset = CFrame.identity
 		p.Anchored = false; p.CanCollide = false; p.CanTouch = false; p.Massless = true
-		if p:IsA("MeshPart") and p.TextureID ~= "" then
+		if p:IsA("MeshPart") and (p.TextureID ~= "" or skinTex[ID]) then -- M75-SETUP: also when the importer left no texture: the row's atlas is set, Color white
 			if skinTex[ID] then p.TextureID = "rbxassetid://" .. tostring(skinTex[ID]) end
 			p.Color = Color3.new(1, 1, 1)
 			p.Material = Enum.Material.SmoothPlastic
@@ -320,6 +361,9 @@ local function setup(B)
 			lowest = math.min(lowest, cf:PointToWorldSpace(Vector3.new(sx * sz.X / 2, sy * sz.Y / 2, sz2 * sz.Z / 2)).Y)
 		end end end
 	end
+	if B.zone == 7 or ID == "sp_scrap" then -- M75-SETUP: the eleven: the built height stands within 15% of the row's H (the moves are fractions of H)
+		check(tag .. "built height within 15% of H", math.abs(bsz.Y - B.H) <= 0.15 * B.H, ("%.2f vs H %s"):format(bsz.Y, tostring(B.H)))
+	end
 	say(("SetupBosses: INFO %sbounding box %.2f x %.2f x %.2f studs (H %s); lowest corner %.3f studs from the pad top; anchor y %.2f"):format(tag, bsz.X, bsz.Y, bsz.Z, tostring(B.H), lowest - anchor.Position.Y, anchor.Position.Y))
 	check(tag .. "the feet stand on the pad (lowest corner within 0.05 studs of the BossAnchor)", math.abs(lowest - anchor.Position.Y) < 0.05)
 	local tris = 0
@@ -394,8 +438,8 @@ do
 		for _, sid in ipairs(ids) do if not sid:match("^z%d+_t%d+$") then nSpecial += 1 end end
 		-- M6-CR-S1: batch A is real now, so the zone stand-ins are 36 minus the real zone rows (z<a>_t1..6): 20 with batch A, fewer as batches B and C land
 		local realZone = 0
-		for id, row in pairs(M.creatures) do if id:match("^z%d+_t[1-6]$") and row.standIn == false then realZone += 1 end end
-		check("stand-ins: " .. (36 - realZone) .. " zone templates (36 minus " .. realZone .. " real) + " .. nSpecial .. " special built in ServerStorage.BossStandIns", built == #ids and #ids - nSpecial == 36 - realZone, built .. " built, " .. #ids .. " rows")
+		for id, row in pairs(M.creatures) do if id:match("^z[1-6]_t[1-6]$") and row.standIn == false then realZone += 1 end end -- M75-SETUP: zones 1..6 only (zone 7's real rows are not stand-in material)
+		check("stand-ins: " .. (36 - realZone) .. " zone templates (36 minus " .. realZone .. " real) + " .. nSpecial .. " special built in ServerStorage.BossStandIns", built == #ids and #ids - nSpecial == 36 - realZone and #ids - nSpecial == 0, built .. " built, " .. #ids .. " rows")
 	end
 end
 say(("SetupBosses: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

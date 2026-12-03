@@ -229,6 +229,18 @@ Seam in `Systems/Giant` (no workspace attribute; W2 merge, security L1): `Giant.
 
 Check harness switch (not a hook; W2 merge): the server global `_G.HFB_CheckQuiet = true`, set by a play script before a batch, makes `studio/checks/CheckLib.lua` print FAIL lines only.
 
-## M7 part two: reserved names, NOT in the code yet
+## M7.5 W1 (scripter A, M75-ZONES, the W1 owner of `Shared/TestHooks.lua`, 2026-12-02; rows from `requirements/m7.5-contract.md` section 7)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| StompForce | `HFB_StompForce` | config | string | `hit` = every character in Big Stomp's band (hazard 7) is hit now; `clear` = the stomp never hits; unset = its timing. Hazard 7 only (`LogForce` still covers all). Flag ZONE7 | M7.5 W1 | `Systems/Hazards` (M75-HZ, scripter B) |
+
+## M7.5 W2 (scripter C, M75-PANDA, the W2 owner of `Shared/TestHooks.lua`, 2026-12-02; rows from `requirements/m7.5-contract.md` section 7)
+| Hook | Attribute | Kind | Type | What it does | Added | Honoured by |
+|---|---|---|---|---|---|---|
+| PandaEvery | `HFB_PandaEvery` | config | number | seconds (1..3600): replaces `Config.Specials.ROWS.sp_scrap.collectEveryS` (45) for the red panda's runner; read at each tick, so a timer already running moves to the new interval (checks use 2). Flag RED_PANDA | M7.5 W2 | `Systems/RedPanda` (M75-PANDA, scripter C) |
+
+Reused by M7.5 (no new row): `Flag_ZONE7` / `Flag_RED_PANDA` / `Flag_BAG7` (the `Flag_<NAME>` family), `ForceRoam` (zone 7 roamers by hook while ZONE7 is on), `SetZonesBeaten` (accepts 7 while ZONE7 is on), `GrantBoss`, `LogForce`, `SetSpecial`, `Day7Week`, `CarryLimit`.
+
+## M7.5: reserved names, NOT in the code yet
 Each owner adds its hook to `TestHooks.HOOKS` and to a table above in the same change, then deletes it here.
-`StompForce`, `PandaEvery` (P2-W2). Flags: `Flag_<NAME>` (exists) for the four new flags too.
+(none left)

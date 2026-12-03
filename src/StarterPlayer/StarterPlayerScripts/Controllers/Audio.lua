@@ -77,11 +77,21 @@ local M4: any = Sounds.m4 or {}
 local M5: any = Sounds.m5 or {} -- M5-S-2: the 32 M5 keys (Skins Sounds.m5), same row shape; looked up after M4
 local M6: any = Sounds.m6 or {} -- M6-AU-1: music by area, lane_wind, hit_weight1..4, bag_hit_chain, special_reveal; looked up after M5
 local M7: any = Sounds.m7 or {} -- M7 W2 (audio-m7w2): the giant, Boss Hour start, win, meter, UNDERDOG!, ZONE READY; looked up after M6
+local M75: any = Sounds.m75 or {} -- M75-SND: zone 7's bed and gate, Big Stomp, the Stampede, Rex, the panda, bag 7's thud; looked up after M7
 local function rowOf(key: string): any
-	return M4[key] or M5[key] or M6[key] or M7[key]
+	return M4[key] or M5[key] or M6[key] or M7[key] or M75[key]
 end
 local function cfgOf(key: string): any
-	return CFG.KEYS[key] or CFG.KEYS_M5[key] or CFG.KEYS_M6[key] or CFG.KEYS_M7[key]
+	return CFG.KEYS[key] or CFG.KEYS_M5[key] or CFG.KEYS_M6[key] or CFG.KEYS_M7[key] or CFG.KEYS_M75[key]
+end
+-- the flag a key sits behind (M7's table, then M7.5's); nil = none
+local function flagKeyOf(key: string): string?
+	return CFG.M7.FLAGS[key] or CFG.M75.FLAGS[key]
+end
+-- the rolloff a key asks for itself (it governs a fall-back too, which is another key's file)
+local function keyRolloff(key: string): { number }?
+	local k = CFG.KEYS_M7[key] or CFG.KEYS_M75[key]
+	return if k then k.rolloff else nil
 end
 -- M7: the flag a key sits behind (Config.Audio.M7.FLAGS); a check may force one with Audio._flags = { GIANT = true }
 Audio._flags = nil :: { [string]: boolean }?
@@ -305,7 +315,7 @@ local function resolve(key: string): (string?, number)
 	if isWired(key) then
 		return key, 1
 	end
-	local fb = CFG.M7.FALLBACK[key] -- M7 (PROVISIONAL): an uploaded sound at another speed until the key's own render is uploaded
+	local fb = CFG.M7.FALLBACK[key] or CFG.M75.FALLBACK[key] -- M7 / M7.5 (PROVISIONAL): an uploaded sound at another speed until the key's own render is uploaded
 	if fb then
 		if isWired(fb.key) then
 			resolvedGain = fb.gain
@@ -466,7 +476,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	Audio.requested[key] = (Audio.requested[key] or 0) + 1
 	local rk, fallSpeed = resolve(key)
 	local fallGain = resolvedGain
-	if not rk or not flagOn(CFG.M7.FLAGS[key]) then
+	if not rk or not flagOn(flagKeyOf(key)) then
 		Audio.silent[key] = (Audio.silent[key] or 0) + 1
 		return nil
 	end
@@ -483,7 +493,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	-- distance cull: a sound whose rolloff ends before the listener never starts (it would only take a voice)
 	if space3D then
 		local lp = listenerPos()
-		local ro = opts.rolloff or (if CFG.KEYS_M7[key] then CFG.KEYS_M7[key].rolloff else nil) or cfg.rolloff or cfg.rolloffOther
+		local ro = opts.rolloff or keyRolloff(key) or cfg.rolloff or cfg.rolloffOther
 		if lp and ro and (pos :: Vector3 - lp).Magnitude > ro[2] then
 			return nil
 		end
@@ -566,7 +576,7 @@ function Audio.play(key: string, opts: any?): Sound?
 	if space3D then
 		local part = emitterFor(voice)
 		part.CFrame = CFrame.new(pos :: Vector3)
-		local ro = opts.rolloff or (if CFG.KEYS_M7[key] then CFG.KEYS_M7[key].rolloff else nil) or cfg.rolloff or cfg.rolloffOther or { 8, 60 }
+		local ro = opts.rolloff or keyRolloff(key) or cfg.rolloff or cfg.rolloffOther or { 8, 60 }
 		s.RollOffMode = Enum.RollOffMode.Linear
 		s.RollOffMinDistance = ro[1]
 		s.RollOffMaxDistance = ro[2]
@@ -758,6 +768,9 @@ function Audio.setZone(zone: number)
 		ez = 1
 	end
 	local want: string? = if ez == 0 then "bed_hub" else "bed_z" .. tostring(ez)
+	if want ~= nil and not flagOn(flagKeyOf(want)) then
+		want = nil -- M7.5: bed_z7 only while ZONE7 is on (a zone 7 that is not live has no bed)
+	end
 	if windWired() then
 		if ez == 0 and not CFG.AREA.HUB_BED then
 			want = nil
@@ -784,7 +797,7 @@ function Audio.setZone(zone: number)
 	end
 	local b = beds[rk]
 	if not b then
-		local row = M4[rk]
+		local row = rowOf(rk)
 		local takes = wiredTakes(rk)
 		buildGroups()
 		local s = Instance.new("Sound")
@@ -809,7 +822,7 @@ function Audio.setZone(zone: number)
 			b.sound:Play()
 		end
 	end
-	bedFade(b, M4[rk].volume, false)
+	bedFade(b, rowOf(rk).volume, false)
 	Audio.counts[rk] = (Audio.counts[rk] or 0) + 1
 end
 
@@ -1059,7 +1072,7 @@ local function bagThud(ev: any)
 	local perfect = ev.grade == "three" or ev.grade == "perfect"
 	local big = ev.n == 3 and ev.grade == "three"
 	local key = if bag.tier >= 2 then "thud_bag" .. bag.tier else nil
-	if key and isWired(key) then
+	if key and isWired(key) and flagOn(flagKeyOf(key)) then
 		local step = (bag.level - 1) % 5
 		local s = Audio.play(key, {
 			speed = (1.04 - step * 0.02) * (if big then CFG.BIG_THUD.speed else 1),
@@ -1340,6 +1353,11 @@ handlers.feel.bossDefeated = function(info)
 	local boss = info and info.boss
 	local cid = info and info.creatureId
 	bossVoice(boss, cid, "defeat")
+	if cid ~= nil and cid == CFG.M75.REX then
+		-- M7.5: Rumble Rex falls apart into a pile of bricks and one glove waves; starts with the collapse, boss_defeat / hit_large / pop_lift keep their schedule
+		local at = bossPoint(boss) or selfPoint()
+		Audio.play("rex_collapse", { pos = at, own = at == nil })
+	end
 	local D = CFG.DEFEAT
 	if cid ~= nil and cid == CFG.WINDUP.bagBossCreature and isWired("bagboss_defeat") then
 		Audio.play("bagboss_defeat", { own = true }) -- M5: the chain snaps, the bag thuds down (its own thud replaces the hit_large)
@@ -1424,6 +1442,18 @@ local function attackCue(model: Model, kind: string, moveName: string, phase: st
 		end
 	end
 	Audio.play(kind .. "_b" .. bt, { speed = speed, db = db, pos = pos, own = own })
+	if kind == "windup" then
+		-- M7.5: Spike Stego's plates rattle down its back before the tail whip (the warning of its signature attack): 3D at the creature, in its own fight too
+		local cidR = model:GetAttribute("CreatureId")
+		if type(cidR) == "string" and CFG.M75.RATTLE[cidR] then
+			local okR, MovesR = pcall(require, Shared:WaitForChild("Moves"))
+			local sigR = if okR then MovesR.sig(cidR, bt) else nil
+			if sigR and sigR[moveName] then
+				local at = bossPoint(model)
+				Audio.play("sig_rattle", { pos = at, own = at == nil })
+			end
+		end
+	end
 	if kind == "windup" and not own then
 		-- M5: a boss winding up at another player: the body type's cue, 3D at the boss, from its start at x1 (the strike time is not known here)
 		-- (asked for only when wired: an unwired key stays out of the M4 request counts)
@@ -1484,6 +1514,11 @@ function Audio.onMove(model: any, moveName: string, phase: string)
 				Audio.play("stagger", { pos = pos })
 			end
 		end
+	elseif CFG.M75.PANDA.SCARY_MOVES[moveName] and phase == "start" then
+		-- M7.5: the red panda's Big Scary, if the animator plays it as a BossMoves move (the Feel event pandaScary is the other way in)
+		if model:GetAttribute("CreatureId") == "sp_scrap" then
+			Audio.pandaScary(model, nil)
+		end
 	elseif moveName == "enrageRoar" and phase == "start" then
 		local _, tier = bossFacts(model)
 		if tier >= 4 then
@@ -1522,6 +1557,271 @@ handlers.feel.giantKeep = function(_info)
 end
 handlers.feel.giantLeave = function(info)
 	Audio.play("giant_leave", { pos = giantAt(info) })
+end
+
+-- ================================================================================================ M7.5 (M75-SND, m75-sound-map.md)
+-- Zone 7's gate, Big Stomp, the Stampede, the red panda. Each plays through Audio.play (flag, id-0 fall-back, voices, rolloff, ducking all there). The
+-- sources are state the other W2 owners already publish; nothing here drives a second pattern timer:
+--   * gate7_open: the server's ZONE7 flag turning on while this client is in (Features.clientChanged: a join never replays it), 3D at the old end wall.
+--   * Big Stomp: Controllers/Hazards.stompSnapshot() (the posed state of each print): "up" -> "warn" = stomp_warn (from the phase, so it ends at the
+--     foot), "warn" -> "down" = stomp_foot. Read every STOMP.POLL_S while the player is in zone 7.
+--   * the Stampede: the own Player's attributes Stampede (true / nil) and StampedeLostAt (a server time).
+--   * the panda: the owner's Player attribute PandaRun = "<spot>:<server time>" (a dash out now, the slap at dashS, the dash back after it).
+local CollectionService = game:GetService("CollectionService")
+
+function Audio.gate7Point(): Vector3
+	local Z = (Config :: any).Zones
+	return Vector3.new(Z.LANE.origin.X, CFG.M75.GATE.Y, Z.M5.LANE_END_Z)
+end
+Audio.gate7Plays = 0
+function Audio.gate7Open(at: Vector3?): Sound?
+	local s = Audio.play("gate7_open", { pos = at or Audio.gate7Point() })
+	if s then
+		Audio.gate7Plays += 1
+	end
+	return s
+end
+
+-- ---------------------------------------------------------------- Big Stomp
+local stomp = { prev = {} :: { [number]: string }, warn = {} :: { [number]: Sound }, warns = 0, feet = 0 }
+Audio.stomp = stomp
+local function stopStompWarn(k: number)
+	local s = stomp.warn[k]
+	stomp.warn[k] = nil
+	if s and not isDry() then
+		pcall(function()
+			s:Stop()
+		end)
+	end
+end
+-- snap = { [k] = { state = "up" | "warn" | "down", phase = seconds into the print's cycle, centre = Vector3 } } (Controllers/Hazards.stompSnapshot's shape), nil = no stomp drawn
+function Audio.stompTick(snap: any)
+	if snap == nil then
+		for k in pairs(stomp.warn) do
+			stopStompWarn(k)
+		end
+		table.clear(stomp.prev)
+		return
+	end
+	local C = CFG.M75.STOMP
+	local warnS = (Config :: any).Hazards.STOMP.warn_s
+	for k, pr in pairs(snap) do
+		local was = stomp.prev[k]
+		local now = pr.state
+		stomp.prev[k] = now
+		if now == "warn" and was ~= "warn" and typeof(pr.centre) == "Vector3" then
+			local rk, sp = resolve("stomp_warn")
+			local from = if rk then math.max(0, (pr.phase or 0) * sp) else 0 -- the riser's end meets the foot: start inside the file by what has elapsed
+			local s = Audio.play("stomp_warn", { pos = pr.centre, from = from })
+			if s then
+				stomp.warns += 1
+				stomp.warn[k] = s
+			end
+		elseif now == "down" and was ~= "down" then
+			stomp.warn[k] = nil -- the warning has played out at the foot
+			if typeof(pr.centre) == "Vector3" and (was ~= nil or (pr.phase or 0) - warnS <= C.LATE_S) then
+				if Audio.play("stomp_foot", { pos = pr.centre }) then
+					stomp.feet += 1
+				end
+			end
+		elseif now == "up" and was == "warn" then
+			stopStompWarn(k) -- the pad was switched off before the foot landed
+		end
+	end
+end
+-- One poll: only while the player is in zone 7 with ZONE7 on; a snapshot not posed lately (the hazard is culled by distance) is ignored.
+function Audio.stompStep()
+	if lastZone ~= CFG.M75.ZONE or not flagOn("ZONE7") then
+		if next(stomp.prev) ~= nil then
+			Audio.stompTick(nil)
+		end
+		return
+	end
+	local H = ctl("Hazards")
+	if not (H and type(H.stompSnapshot) == "function") then
+		return
+	end
+	local snap, t = H.stompSnapshot()
+	local Clock = ctl("Clock")
+	if snap ~= nil and t ~= nil and Clock and type(Clock.now) == "function" and Clock.now() - t > CFG.M75.STOMP.STALE_S then
+		snap = nil
+	end
+	Audio.stompTick(snap)
+end
+
+-- ---------------------------------------------------------------- the Stampede
+local stampede = { on = false, looping = false, token = 0, sound = nil :: Sound?, tween = nil :: Tween?, lostSeen = nil :: number?, starts = 0, scatters = 0 }
+Audio.stampede = stampede
+local function stampedeLoopSound(): Sound?
+	if stampede.sound and stampede.sound.Parent then
+		return stampede.sound
+	end
+	if not isWired("stampede_loop") then
+		return nil -- no good stand-in: silent until its render is uploaded
+	end
+	buildGroups()
+	local row = rowOf("stampede_loop")
+	local takes = wiredTakes("stampede_loop")
+	local s = Instance.new("Sound")
+	s.Name = "stampede_loop"
+	s.SoundId = Skin.assetUrl(takes[1].id) :: string
+	s.Looped = true
+	s.Volume = 0
+	s.RollOffMaxDistance = 0
+	s.SoundGroup = Audio.groups[row.group] or Audio.groups.Gameplay
+	s.Parent = s.SoundGroup
+	made.sounds += 1
+	stampede.sound = s
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+	end)
+	return s
+end
+local function stampedeLoop(on: boolean)
+	if stampede.looping == on then
+		return
+	end
+	local s = if on then stampedeLoopSound() else stampede.sound
+	if on and not s then
+		return
+	end
+	stampede.looping = on
+	if not s then
+		return
+	end
+	if stampede.tween then
+		stampede.tween:Cancel()
+		stampede.tween = nil
+	end
+	local vol = rowOf("stampede_loop").volume
+	if on then
+		s.Volume = vol
+		if not isDry() then
+			s:Play()
+		end
+	elseif isDry() then
+		s.Volume = 0
+	else
+		local tw = TweenService:Create(s, TweenInfo.new(CFG.M75.STAMPEDE.LOOP_FADE_S, Enum.EasingStyle.Linear), { Volume = 0 })
+		stampede.tween = tw
+		tw.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and not stampede.looping and s.Parent then
+				s:Stop()
+			end
+		end)
+		tw:Play()
+	end
+end
+-- The own player's Stampede attribute: one start per pickup, the loop LOOP_DELAY_S after it, stopped (0.15 s fade) the moment it goes false.
+function Audio.stampedeSet(on: boolean)
+	on = on == true and flagOn("ZONE7")
+	if on == stampede.on then
+		return
+	end
+	stampede.on = on
+	stampede.token += 1
+	if on then
+		stampede.starts += 1
+		Audio.play("stampede_start", { own = true })
+		local my = stampede.token
+		task.delay(CFG.M75.STAMPEDE.LOOP_DELAY_S, function()
+			if stampede.token == my and stampede.on then
+				stampedeLoop(true)
+			end
+		end)
+	else
+		stampedeLoop(false)
+	end
+end
+-- The own player's StampedeLostAt attribute (set only when a hazard hit scattered the pack): one scatter per value.
+function Audio.stampedeLost(value: any)
+	if type(value) ~= "number" or value == stampede.lostSeen then
+		return
+	end
+	stampede.lostSeen = value
+	if Audio.play("stampede_scatter", { own = true }) then
+		stampede.scatters += 1
+	end
+end
+
+-- ---------------------------------------------------------------- the red panda
+local panda = { token = {} :: { [number]: number }, dashes = 0, slaps = 0, scary = 0, lastScary = {} :: { [any]: number } }
+Audio.panda = panda
+-- where the panda stands (the owner's placed spot) and where its pad is; nil, nil = not drawn here. A check may replace it.
+Audio.pandaPoint = function(userId: number, spotIndex: number): (Vector3?, Vector3?)
+	for _, spot in ipairs(CollectionService:GetTagged("HFB_Spot")) do
+		if spot:IsA("BasePart") and spot:GetAttribute("SpotIndex") == spotIndex then
+			local plot = spot.Parent
+			if plot and plot:GetAttribute("OwnerUserId") == userId then
+				local pad = plot:FindFirstChild("CashPad_" .. spotIndex)
+				return spot.Position, if pad and pad:IsA("BasePart") then pad.Position else spot.Position
+			end
+		end
+	end
+	return nil, nil
+end
+local function dashSeconds(): number
+	local rows = (Config :: any).Specials and (Config :: any).Specials.ROWS
+	local r = rows and rows.sp_scrap
+	return (r and tonumber(r.dashS)) or CFG.M75.PANDA.DASH_S_DEFAULT
+end
+-- A PandaRun value on `userId`'s player ("<spot>:<server time>"): the dash out now, the slap when the server collects, the dash back after it.
+-- Each is one Play, 3D at the panda, and only while RED_PANDA is on. The owner's cash_collect is the existing Base.Collected -> Feel incomeCollect.
+function Audio.pandaRun(userId: number, value: any)
+	if type(value) ~= "string" or not flagOn("RED_PANDA") then
+		return
+	end
+	local spot = tonumber(string.match(value, "^(%d+):"))
+	if not spot then
+		return
+	end
+	local at, pad = Audio.pandaPoint(userId, spot)
+	if not at then
+		return
+	end
+	local P = CFG.M75.PANDA
+	panda.token[userId] = (panda.token[userId] or 0) + 1
+	local my = panda.token[userId]
+	local function live(): boolean
+		return panda.token[userId] == my
+	end
+	if Audio.play("panda_dash", { pos = at }) then
+		panda.dashes += 1
+	end
+	local dashS = dashSeconds()
+	task.delay(dashS, function()
+		if live() and Audio.play("panda_slap", { pos = pad or at }) then
+			panda.slaps += 1
+		end
+	end)
+	task.delay(dashS + P.BACK_AFTER_SLAP_S, function()
+		if live() and Audio.play("panda_dash", { pos = at }) then
+			panda.dashes += 1
+		end
+	end)
+end
+-- Big Scary (client-only, about every 14 s): 3D at the panda, never two inside SCARY_GAP_S for one panda. `model` = the panda's model (or any key
+-- that names it); `at` = a point when the caller has one.
+function Audio.pandaScary(model: any, at: Vector3?)
+	local pos = at or bossPoint(model)
+	if not pos then
+		return nil
+	end
+	local P = CFG.M75.PANDA
+	local now = clock()
+	local key = model or "any"
+	if now - (panda.lastScary[key] or -1e9) < P.SCARY_GAP_S then
+		return nil
+	end
+	local s = Audio.play("panda_scary", { pos = pos })
+	if s then
+		panda.lastScary[key] = now
+		panda.scary += 1
+	end
+	return s
+end
+handlers.feel.pandaScary = function(info)
+	Audio.pandaScary(info and info.boss or info and info.model, info and info.at)
 end
 
 -- Net handlers (the s2c remotes this controller reads; also called by checks as handlers.net["Family.Name"](payload)).
@@ -1620,7 +1920,7 @@ end
 handlers.net["Profile.Changed"] = function(p)
 	if typeof(p) == "table" and typeof(p.strengthLevel) == "number" then
 		bag.level = p.strengthLevel
-		bag.tier = math.clamp(math.ceil(p.strengthLevel / (Config.Bag.LEVELS_PER_TIER or 5)), 1, 6)
+		bag.tier = Config.Bag.TIER(p.strengthLevel) -- M75-SND (scripter D's line): 7 for Strength 31..35 only while BAG7 is on, else 6
 	end
 end
 -- M4-GATE-2 triggers (the map's rows that the first wiring left unbuilt; all silent while their key has no id):
@@ -2129,11 +2429,11 @@ end
 -- Preload tier A only (the rest loads when first used). Builds those keys' pools now so the first play makes nothing.
 function Audio.preload()
 	local all: { Instance } = {}
-	for li, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5, CFG.TIER_A_M6, CFG.TIER_A_M7 }) do
+	for li, list in ipairs({ CFG.TIER_A, CFG.TIER_A_M5, CFG.TIER_A_M6, CFG.TIER_A_M7, CFG.TIER_A_M75 }) do
 		for _, key in ipairs(list) do
-			if key ~= "music" and key ~= "bed_hub" and (li < 4 or flagOn("GIANT")) then
+			if key ~= "music" and key ~= "bed_hub" and (li < 4 or (li == 4 and flagOn("GIANT")) or (li == 5 and flagOn("ZONE7"))) then
 				local pk: string? = key
-				if li == 4 then
+				if li >= 4 then
 					pk = (resolve(key)) -- the key itself once uploaded, else its fall-back's pool (so the first play makes nothing)
 				end
 				local pool = if pk then ensurePool(pk) else nil
@@ -2260,6 +2560,53 @@ function Audio.init()
 			petChirp()
 		end
 	end)
+	-- M7.5: Big Stomp (a poll of the posed state while in zone 7), the own Stampede attributes, every player's PandaRun, and the gate's opening.
+	task.spawn(function()
+		while started do
+			task.wait(CFG.M75.STOMP.POLL_S)
+			Audio.stompStep()
+		end
+	end)
+	local lp = Players.LocalPlayer
+	if lp then
+		Audio.stampedeSet(lp:GetAttribute("Stampede") == true)
+		stampede.lostSeen = (function()
+			local v = lp:GetAttribute("StampedeLostAt")
+			return if type(v) == "number" then v else nil
+		end)() -- a value already there at join is not a new scatter
+		table.insert(conns, lp:GetAttributeChangedSignal("Stampede"):Connect(function()
+			Audio.stampedeSet(lp:GetAttribute("Stampede") == true)
+		end))
+		table.insert(conns, lp:GetAttributeChangedSignal("StampedeLostAt"):Connect(function()
+			Audio.stampedeLost(lp:GetAttribute("StampedeLostAt"))
+		end))
+	end
+	local function watchPanda(pl: Player)
+		local attr = CFG.M75.PANDA.ATTRIBUTE
+		table.insert(conns, pl:GetAttributeChangedSignal(attr):Connect(function()
+			Audio.pandaRun(pl.UserId, pl:GetAttribute(attr))
+		end))
+	end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		watchPanda(pl)
+	end
+	table.insert(conns, Players.PlayerAdded:Connect(watchPanda))
+	table.insert(conns, Players.PlayerRemoving:Connect(function(pl)
+		panda.token[pl.UserId] = nil
+	end))
+	do
+		local feats = (Config :: any).Features
+		local firstSeen = false
+		local was = false
+		if feats and type(feats.clientChanged) == "function" then
+			table.insert(conns, feats.clientChanged("ZONE7", function(on: boolean)
+				if firstSeen and on and not was then
+					Audio.gate7Open() -- the wall cracks open: once per flag change (never for a player who joins after)
+				end
+				firstSeen, was = true, on
+			end))
+		end
+	end
 	-- Studio hook: AudioShow = '<key>' plays it once, 2D, and clears itself
 	if RunService:IsStudio() then
 		local function onShow()
@@ -2314,6 +2661,23 @@ local function resetM4()
 	table.clear(boostLive)
 	boostSeen = false
 	bag.tier, bag.level, bag.seen = 1, 1, nil
+	-- M7.5
+	Audio.stompTick(nil)
+	stampede.on, stampede.looping, stampede.starts, stampede.scatters, stampede.lostSeen = false, false, 0, 0, nil
+	stampede.token += 1
+	if stampede.tween then
+		stampede.tween:Cancel()
+		stampede.tween = nil
+	end
+	if stampede.sound then
+		stampede.sound:Destroy()
+		stampede.sound = nil
+	end
+	stomp.warns, stomp.feet = 0, 0
+	table.clear(panda.token)
+	table.clear(panda.lastScary)
+	panda.dashes, panda.slaps, panda.scary = 0, 0, 0
+	Audio.gate7Plays = 0
 	lastBossStep, lastBossStepN = {}, 0
 	for _, t in ipairs({ Audio.counts, Audio.resolved, Audio.requested, Audio.dropped, Audio.silent }) do
 		table.clear(t)
@@ -2334,6 +2698,7 @@ function Audio._setup(o: any?)
 	M5 = o.sounds5 or (if o.sounds then {} else Sounds.m5 or {})
 	M6 = o.sounds6 or (if o.sounds then {} else Sounds.m6 or {})
 	M7 = o.sounds7 or (if o.sounds then {} else Sounds.m7 or {})
+	M75 = o.sounds75 or (if o.sounds then {} else Sounds.m75 or {})
 	Audio._flags = o.flags
 	buildGroups()
 	return Audio

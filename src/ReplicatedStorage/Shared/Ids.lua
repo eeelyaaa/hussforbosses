@@ -48,6 +48,11 @@ table.insert(Ids.CREATURES, Ids.STARTER_CREATURE)
 -- are in the M6 block at the end of this file.
 Ids.SPECIAL = "sp_champ"
 Ids.SPECIALS = { Ids.SPECIAL, "sp_giant" } -- M7 (W1 merge): the Boss Hour giant joins with its skin rows (contract 2; its Models row is a STAND-IN until the import)
+-- M7.5 W2 (M75-PANDA; m7.5-contract.md section 5 "Ids"): the red panda joins Ids.SPECIALS IN THE SAME MERGE as its skin rows (Names
+-- creatures.sp_scrap in both skins from M75-UI, Models.creatures.sp_scrap from M75-SETUP, Icons.portraitSpScrap). Until then it stays out
+-- (the rotation then holds Champ Roo alone; the runner and the save do not need it here: Ids.isSpecial reads SAVE_SPECIALS). THE MERGE
+-- UNCOMMENTS THIS ONE LINE:
+table.insert(Ids.SPECIALS, "sp_scrap") -- M75-PANDA-JOIN (landed by M75-MERGE with SETUP's Models/Icons rows in both skins)
 Ids.ALL_CREATURES = table.clone(Ids.CREATURES)
 for _, sid in ipairs(Ids.SPECIALS) do
 	table.insert(Ids.ALL_CREATURES, sid)
@@ -380,7 +385,7 @@ end
 -- The Skin.Icons key of a creature's portrait. "portraitZ<z>T<t>" for the 37 (as Ui/BossPanel, Ui/Rewards and Ui/ScreenFun build
 -- it today); the special has its own key (its parse answer z1/t4 would show Headbutt Ram's). nil for a bad id. UI-1 moves the
 -- callers onto this (m6-contract.md section 6); an id 0 under the key = no picture yet = the reveal fallback (never an empty frame).
-Ids.PORTRAIT_SPECIAL = { sp_champ = "portraitSpChamp", sp_giant = "portraitSpGiant" } :: { [string]: string } -- M7: sp_giant (contract 2)
+Ids.PORTRAIT_SPECIAL = { sp_champ = "portraitSpChamp", sp_giant = "portraitSpGiant", sp_scrap = "portraitSpScrap" } :: { [string]: string } -- M7: sp_giant (contract 2); M7.5: sp_scrap (m7.5-contract 5; its Icons row is M75-SETUP's: a missing or 0 id = the real-model / fallback picture)
 function Ids.portraitKey(id: any): string?
 	if typeof(id) == "string" and Ids.PORTRAIT_SPECIAL[id] then
 		return Ids.PORTRAIT_SPECIAL[id]

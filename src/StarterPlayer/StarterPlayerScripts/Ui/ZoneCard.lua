@@ -30,6 +30,7 @@ local Skin = require(Shared:WaitForChild("Skin"))
 local Net = require(Shared:WaitForChild("Net"))
 local Config = require(Shared:WaitForChild("Config"))
 local TestHooks = require(Shared:WaitForChild("TestHooks"))
+local Ids = require(Shared:WaitForChild("Ids"))
 local C, U, TY, N = Skin.Tokens.colors, Skin.Tokens.ui, Skin.Tokens.type, Skin.Names
 local MOVE = Config.UiFun.TOAST
 
@@ -357,7 +358,18 @@ local LAYOUTS = {
 	{ id = "pct3below", words = false, cols = 3, visitors = "below" },
 }
 
-local function buildOdds(parent, odds, homeShare, lay)
+-- M7.5: a tier with two creatures (zone 7 tiers 1..4) is still ONE row at the tier's share (never half each: it would read as a rarer boss); the row
+-- records both names in its "Pair" attribute ("{a} or {b}", Names.ui.zoneCard.pair) for the checks and the accessibility read. nil for a one-creature tier.
+local function pairText(zone: number?, tier: number): string?
+	local list = if zone then Ids.tierCreatures(zone, tier) else nil
+	if not list or #list < 2 or not N.ui.zoneCard.pair then
+		return nil
+	end
+	return fill(N.ui.zoneCard.pair, { a = N.creatures[list[1]] or "", b = N.creatures[list[2]] or "" })
+end
+ZoneCard.pairText = pairText
+
+local function buildOdds(parent, odds, homeShare, lay, zone)
 	local T = N.ui.zoneCard
 	local panel = Kit.Panel(parent, { name = "ZoneOdds", size = UDim2.fromOffset(100, 60) })
 	panel.ZIndex = L.Z_ODDS
@@ -410,6 +422,7 @@ local function buildOdds(parent, odds, homeShare, lay)
 		if texts[i] then
 			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
 			local chip, cl = Kit.Chip(panel, { name = "Odds" .. i, tier = i, text = texts[i], size = TY.small, textColor = C.white, height = chipH })
+			chip:SetAttribute("Pair", pairText(zone, i))
 			chip.AutomaticSize = Enum.AutomaticSize.None
 			chip.Size = UDim2.fromOffset(chipW, chipH)
 			chip.Position = UDim2.fromOffset(gx + col * (chipW + L.CHIP_GAP), gy + row * (chipH + L.CHIP_GAP))
@@ -544,7 +557,7 @@ end
 
 -- e = the Zones.Entered payload { zone, first, power, odds?, homeShare?, rush?, titan? }
 function ZoneCard.show(e)
-	if typeof(e) ~= "table" or type(e.zone) ~= "number" or e.zone < 1 or e.zone > 6 or e.zone % 1 ~= 0 then
+	if typeof(e) ~= "table" or type(e.zone) ~= "number" or not Config.Zones.isLive(e.zone) then
 		stats.ignored += 1
 		return false
 	end
@@ -646,7 +659,7 @@ function ZoneCard.show(e)
 			ko.tutorial = tp
 		end
 		for _, lay in ipairs(LAYOUTS) do
-			local panel, pw, ph, chips = buildOdds(root, odds, homeShare, lay)
+			local panel, pw, ph, chips = buildOdds(root, odds, homeShare, lay, e.zone)
 			local r, spot = findSpot(root, ko, pw, ph)
 			if r then
 				panel.Position = UDim2.fromOffset(r.x0, r.y0)
@@ -787,7 +800,7 @@ local function fromHook(v)
 	end
 	local parts = string.split(v, ":")
 	local zone = tonumber(parts[1])
-	if not zone or zone < 1 or zone > 6 then
+	if not zone or not Config.Zones.isLive(zone) then
 		return
 	end
 	local e = { zone = zone, first = true, power = Config.Zones.POWER[string.format("z%d_t1", zone)] or 0 }
@@ -801,11 +814,11 @@ local function fromHook(v)
 		end
 	end
 	if e.first then
-		local odds = Config.Zones.ROLL_ODDS and Config.Zones.ROLL_ODDS[zone]
+		local odds = Config.Zones.oddsRow(zone) -- M7.5 (contract 1.1): the switch's rows (zone 7's included while ZONE7 is on)
 		if odds then
 			e.odds = table.clone(odds)
 		end
-		local mix = Config.Zones.ZONE_MIX and Config.Zones.ZONE_MIX[zone]
+		local mix = Config.Zones.mixRow(zone)
 		e.homeShare = mix and mix[zone] or nil
 	end
 	lastAt[zone] = nil -- a hook always shows

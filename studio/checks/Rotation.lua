@@ -70,9 +70,20 @@ task.wait(0.1)
 
 -- R1
 local active = Rewards.day7Active()
-L.check(ctx, "R1a DAY7_ROTATION on in Studio; the active list is { sp_champ } (sp_scrap has no skin rows: not in Ids.SPECIALS)", Rewards.rotationOn() and j(active) == j({ "sp_champ" }), j(active))
-local st = Rewards.state(p)
-L.check(ctx, "R1b State: nextSpecial nil (the NEXT WEEK card says COMING SOON), nextOwned false (W2 merge: the card draws on nextOwned ~= nil)", st and st.nextSpecial == nil and st.nextOwned == false, st and j({ st.nextSpecial, st.nextOwned }))
+-- M7.5 (M75-PANDA rebase): R1 reads the build as it is. Before the M75-PANDA-JOIN merge sp_scrap is not in Ids.SPECIALS (no skin rows):
+-- the list is Champ Roo alone. After it, with RED_PANDA on (Studio), the panda is the second entry and next week (weeks 0 -> 1) is the panda.
+local scrapLive = table.find(Ids.SPECIALS, "sp_scrap") ~= nil and Config.Features.on("RED_PANDA")
+if scrapLive then
+	L.check(ctx, "R1a DAY7_ROTATION on in Studio; sp_scrap joined Ids.SPECIALS and RED_PANDA is on: the active list is { sp_champ, sp_scrap }", Rewards.rotationOn() and j(active) == j({ "sp_champ", "sp_scrap" }), j(active))
+	local st = Rewards.state(p)
+	L.check(ctx, "R1b State: nextSpecial sp_scrap (the NEXT WEEK card shows the panda), nextOwned false", st and st.nextSpecial == "sp_scrap" and st.nextOwned == false, st and j({ st.nextSpecial, st.nextOwned }))
+else
+	L.check(ctx, "R1a DAY7_ROTATION on in Studio; the active list is { sp_champ } (sp_scrap has no skin rows: not in Ids.SPECIALS)", Rewards.rotationOn() and j(active) == j({ "sp_champ" }), j(active))
+	local st = Rewards.state(p)
+	L.check(ctx, "R1b State: nextSpecial nil (the NEXT WEEK card says COMING SOON), nextOwned false (W2 merge: the card draws on nextOwned ~= nil)", st and st.nextSpecial == nil and st.nextOwned == false, st and j({ st.nextSpecial, st.nextOwned }))
+end
+-- R2..R6 are Champ Roo's rules: they run with the rotation held to Roo alone (RED_PANDA off) so a two-entry list does not move the week
+if scrapLive then L.hook(ctx, "Flag_RED_PANDA", "off"); task.wait(0.1) end
 
 -- R2 new
 atDay7(0)
@@ -141,6 +152,8 @@ local r6b = T.claimDaily(p, { quoteKey = q6b.quoteKey })
 L.check(ctx, "R6b a quote edited in memory ('back' -> 'new') is refused 'stale'", r6b.ok == false and r6b.reason == "stale")
 
 -- R7 two entries
+workspace:SetAttribute("HFB_Flag_RED_PANDA", nil) -- M7.5: R1's hold on Roo alone ends here (no-op before the join merge)
+task.wait(0.1)
 local hadScrap = table.find(Ids.SPECIALS, "sp_scrap") ~= nil
 if not hadScrap then table.insert(Ids.SPECIALS, "sp_scrap") end
 local okR7, errR7 = pcall(function()
@@ -166,7 +179,7 @@ local okR7, errR7 = pcall(function()
 	workspace:SetAttribute("HFB_Day7Week", nil)
 end)
 if not hadScrap then table.remove(Ids.SPECIALS, table.find(Ids.SPECIALS, "sp_scrap")) end
-L.check(ctx, "R7 ran to the end; Ids.SPECIALS restored", okR7 and table.find(Ids.SPECIALS, "sp_scrap") == nil, errR7)
+L.check(ctx, "R7 ran to the end; Ids.SPECIALS restored", okR7 and (table.find(Ids.SPECIALS, "sp_scrap") ~= nil) == hadScrap, errR7)
 
 -- R8 flag off = M6
 L.hook(ctx, "Flag_DAY7_ROTATION", "off")

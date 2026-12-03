@@ -137,6 +137,7 @@ Analytics.FIRST_TIME = {
 	"StarterPackShown", "FirstPerfectLanded", "FirstStrengthBought", "FirstFightLost", "EnteredZone2", "EnteredZone3", "EnteredZone4",
 	"EnteredZone5", "EnteredZone6", "FirstRebirth", "FirstSpin", "FirstPurchase",
 	"FirstPlaytimeClaimed", -- PTR-2: the first playtime gift claimed by a tap
+	"EnteredZone7", -- M7.5 (M75-PANDA's small item; scripter A's find): zone 7's first entry (Systems/Zones sends EnteredZone..zone). Only reachable while ZONE7 is on
 }
 Analytics.ISSUE_KINDS = { "saveFailed", "stopsSaving", "tempProfile", "remoteRate", "remoteShape", "adminRefused" } -- adminRefused: ADMIN-GIFT, a non-creator called Profile.Gift
 Analytics.WAIT_BUCKETS = { { 0, "0-4" }, { 5, "5-9" }, { 10, "10-14" }, { 15, "15-24" }, { 25, "25+" } } -- ClientReady wait: seconds from the join to the client being ready

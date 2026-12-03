@@ -22,9 +22,8 @@ Hazards.LAVA = { tiles = 6, tile_along = 6, glow_s = 0.8, erupt_s = 0.6, sweep_s
 --   `height` above the lane. The circle is centred in the middle of the throat.
 Hazards.METEOR = { circle_r = 14, lap_s = 4, radius = 3, height = 3.5 }
 
--- 7 Big Stomp (M7.5, flag ZONE7; requirements/m7.5-contract.md section 3; spec 3.4, m7-numbers 2.2). INERT STUB written by M75-CT so
---   the builder (pads) and scripter B (the hit) read one row from the start; M75-HZ owns this file from W1 and wires it (Shared/Hazards
---   id 7). Three footprints 12 across x 8 along in the 36 x 30 throat, one per along slice. Print k's centre in the TRACK frame (a =
+-- 7 Big Stomp (M7.5, flag ZONE7; requirements/m7.5-contract.md section 3; spec 3.4, m7-numbers 2.2). Written by M75-CT, wired by M75-HZ
+--   (Shared/Hazards id 7, Systems/Hazards, Controllers/Hazards). Three footprints 12 across x 8 along in the 36 x 30 throat, one per along slice. Print k's centre in the TRACK frame (a =
 --   across, +X; l = along, + toward the bases): ACROSS[k], ALONG[k]. Timing: print k's phase = (t - (k - 1) x step_s) mod (prints x
 --   step_s) = 3.6 s; [0, warn_s) the shadow grows (never hits), [warn_s, warn_s + down_s) the foot is down (the hit box: the print,
 --   foot_h tall from the lane), then lifted. Order: k = 1 at the gate side (Z 1441) first, then the middle, then the room side.
@@ -32,6 +31,13 @@ Hazards.STOMP = {
 	prints = 3, print_across = 12, print_along = 8, warn_s = 0.9, down_s = 0.5, step_s = 1.2, foot_h = 6,
 	ACROSS = { 12, 0, -12 }, -- world X 218, 206, 194
 	ALONG = { 10, 0, -10 }, -- world Z 1441, 1451, 1461 (home = the throat's middle, Z 1451; + along is toward the hub)
+	-- M75-HZ (TEAM CALL M75-HZ-1): the CLIENT's foot motion only (Controllers/Hazards; never a rule, the server reads the windows above).
+	-- up_y: the lifted foot's underside above the lane (over the 32-stud walls); fall_s: the drop, ending exactly at warn_s (the foot
+	-- touches the print the moment the hit box starts); rise_s: the lift after down_s.
+	up_y = 36, fall_s = 0.25, rise_s = 0.6,
+	-- M75-SEC L2 (TEAM CALL M75-HZ-5): the server's hit slack for hazard 7 is at most this (studs), so a pack carrier at 80 studs/s
+	-- is still stomped (toleranceFor(80) = 6.67 would leave no hit area). Hazards 1..6 keep toleranceFor unchanged.
+	tol_max = 3,
 }
 
 -- Studs of slack in the player's favour in the server's hit test (contract E).

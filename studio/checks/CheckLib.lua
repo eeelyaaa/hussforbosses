@@ -43,6 +43,12 @@ function L.begin(name, args)
 	args = args or {}
 	local ctx = { name = name, phase = tostring(args.phase or "-"), pass = 0, fail = 0, fails = {}, errs = {}, hooks = {}, reports = {}, remotes = {}, conns = {} }
 	ctx.tag = name .. "/" .. ctx.phase
+	-- M75-MERGE (TEAM CALL M75-Z-3): the flag hooks the RUNNER set in edit mode before Play (the Live flag set, HFB_Flag_ZONE7 = "off")
+	-- are its on purpose, not the check's leftovers: remember them so L.finish does not count them
+	ctx.runnerFlags = {}
+	for k in pairs(workspace:GetAttributes()) do
+		if k:sub(1, 9) == "HFB_Flag_" then ctx.runnerFlags[k] = true end
+	end
 	-- M5 G1 (M5-F-1 patch 1): the M2-M4 checks run the legacy fight (no attacks); M5 checks pass fightAttack = true
 	if args.fightAttack ~= true then ctx.hooks.FightAttack = true; workspace:SetAttribute("HFB_FightAttack", false) end
 	-- W5-FIX-A: every check runs the band's wind-ups (no newcomer ramp: HFB_NewcomerFights 3, nothing written to the stand-in's flags)
@@ -363,7 +369,8 @@ function L.finish(ctx)
 	-- the stand-in profile (SaveOff + AgentGuard, set in edit mode by the runner) is not a leftover
 	local left = {}
 	for k in pairs(workspace:GetAttributes()) do
-		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" and k ~= "HFB_AgentGuard" and not (k == "HFB_SaveOff" and workspace:GetAttribute("HFB_AgentGuard") == true) then table.insert(left, k) end
+		if k:sub(1, 4) == "HFB_" and k ~= "HFB_ForceSkin" and k ~= "HFB_AgentGuard" and not (k == "HFB_SaveOff" and workspace:GetAttribute("HFB_AgentGuard") == true)
+			and not (ctx.runnerFlags and ctx.runnerFlags[k] and not ctx.hooks[k:sub(5)]) then table.insert(left, k) end
 	end
 	L.check(ctx, "every HFB_ attribute the check set is cleared", #left == 0, #left > 0 and table.concat(left, ",") or nil)
 	if ctx.unsubLedger then ctx.unsubLedger() end

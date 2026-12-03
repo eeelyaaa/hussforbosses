@@ -613,6 +613,13 @@ if phase == "f" then
 	end)())
 	-- f11: Base.precious: the special always needs the strong confirm
 	L.check(ctx, "d7 f11 Base.precious: the special is precious", Base.precious(prof(), sp()) == true)
+	-- M75-MERGE: the giant and the panda are precious too (Ids.isSpecial), a plain low boss among others is not (a fake row, pure call)
+	do
+		local q = { bosses = { { creatureId = "z1_t1", level = 1 }, { creatureId = "z1_t2", level = 1 }, { creatureId = "z1_t3", level = 1 } } }
+		local okG = Base.precious(q, { creatureId = "sp_giant", level = 1 }) == true
+		local okS = Base.precious(q, { creatureId = "sp_scrap", level = 1 }) == true
+		L.check(ctx, "d7 f11b Base.precious: the giant and the red panda need the strong confirm too (Ids.isSpecial)", okG and okS, ("giant %s panda %s"):format(tostring(okG), tostring(okS)))
+	end
 
 	-- f12: the REAL-PLAY probe (studio/checks/Day7Probe.client.lua as StarterPlayerScripts.HFB_Day7Probe): the client reads its
 	-- plot's BestZone (6) and its own income rule for the special (Controllers/Base.baseIncome) = $400K, and for B = 3 = $680

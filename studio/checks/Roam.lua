@@ -68,19 +68,20 @@ local function phaseA()
 	local rng = Random.new(ARGS.seed or 20261128)
 	local visitors = {}
 	for z = 1, 6 do
-		local count, home = {}, { 0, 0, 0, 0, 0, 0 }
+		local count, home = {}, {}
 		for _ = 1, N do
 			local c = Roam.rollWith(rng, z)
 			count[c] = (count[c] or 0) + 1
 			local h = Ids.homeZone(c)
-			home[h] += 1
+			home[h] = (home[h] or 0) + 1 -- M7.5: a seventh home zone while ZONE7 is on
 		end
 		for c, pct in pairs(Zones.expected(z)) do
 			local d = math.abs((count[c] or 0) / N * 100 - pct)
 			if d > worstC then worstC, worstCAt = d, ("zone %d %s %.2f%% vs %.3f%%"):format(z, c, (count[c] or 0) / N * 100, pct) end
 		end
 		local mix = Zones.mixRow(z)
-		for h = 1, 6 do
+		for h = 1, #mix do -- M7.5: the row's own length (6; 7 while ZONE7 is on)
+			home[h] = home[h] or 0
 			local d = math.abs(home[h] / N * 100 - mix[h])
 			if d > worstH then worstH, worstHAt = d, ("zone %d home %d %.2f%% vs %.3f%%"):format(z, h, home[h] / N * 100, mix[h]) end
 		end

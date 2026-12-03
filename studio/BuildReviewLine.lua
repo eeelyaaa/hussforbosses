@@ -1,14 +1,16 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- M2-32 BOSS REVIEW LINE (the manager's ask). STUDIO ONLY: never runs or exists in a live server (the guard script removes it there).
--- Builds Workspace.ReviewLine: a plain floor away from the play area (z -400, 100 up), CLONES of every Boss_<id> model in zone order,
--- an R15 and an R6 dummy at the end, name plates and "now playing" plates (studs, Ui/WorldLabel), a go pad in the hub's front-left corner (hold a prompt) and a
--- return pad at the line (hold a prompt). Runtime: LocalScript HFB_ReviewLine + ModuleScript HFB_ReviewLineDriver (StarterPlayerScripts, from
--- studio/review/) loop every boss through its moves and the dummies through the avatar clips, 1 s break between moves; Script
--- HFB_ReviewLineGuard (ServerScriptService) does the pads in Studio and deletes all of this in a live server.
+-- M2-32 BOSS REVIEW LINE, extended at M75-LAB into the BOSS LAB (the manager: "make a lab area with all the bosses lined up ... a teleport pad in the middle
+-- somewhere so I can step on it"). STUDIO ONLY: never runs or exists in a live server (the guard script removes it there).
+-- Builds Workspace.ReviewLine (ONE Persistent Model; RemoveReviewLine.lua deletes it, and the three scripts below): a plain floor away from the play area (z -400,
+-- 100 up), CLONES of every Boss_<id> in the game (zones 1-6 by tier with the b-variants, zone 7's ten, then the specials: Champ Roo, the giant, Rascal Ringtail),
+-- in groups under big ZONE signs, an R15 and an R6 dummy at the end, name plates and "now playing" plates (studs, Ui/WorldLabel), a BOSS LAB pad on the hub floor
+-- (step on it) and a hub pad in the lab (step on it), plus two jump pads in the lab to zone 7 and to the specials. Runtime: LocalScript HFB_ReviewLine +
+-- ModuleScript HFB_ReviewLineDriver (StarterPlayerScripts, from studio/review/) loop every boss through its moves and the dummies through the avatar clips, 1 s break
+-- between moves; Script HFB_ReviewLineGuard (ServerScriptService) does the pads (Touched, server side, Studio) and deletes all of this in a live server.
 -- Re-runnable: rebuilds from the current Boss_* models (run again after the bosses are re-imported / SetupBosses is re-run).
 -- Needs the DevSync sync first (Controllers, WorldLabel, Skins) and SetupBosses.lua done.
 --   require(game.ServerStorage.DevSync:Clone()).run("BuildReviewLine.lua")
--- To take it out before publishing: run RemoveReviewLine.lua.
+-- To take it out before publishing: run RemoveReviewLine.lua. Check: checks/ReviewLine.lua.
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -34,33 +36,47 @@ local StudLook = (function() local m = Instance.new("ModuleScript") m.Name = "St
 	return require(m) end)()
 local WorldLabel = require(SPS.Ui.WorldLabel)
 
--- sources: EVERY modelled creature (M6-REV-1, the manager's "put all the modeled bosses in one place"): the non-stand-in rows of the skin's Models, read at run
--- time (so batch B and C join by being modelled, no list here), zone then tier, the day-7 special last; each is the gameplay boss on its pad (Boss_<id>, not a
--- clone and not inside the line).
+-- sources: EVERY boss in the game (M75-LAB): the ids the rules know (Ids.ALL_CREATURES: the 36 + the bag boss + the specials; Ids.CREATURES_Z7: zone 7's ten) plus any
+-- non-stand-in Models row, zone then tier (a b-variant right after its tier), zone 7, then the specials last. The template is the gameplay Boss_<id>: on a pad in the
+-- Workspace, or while its flag is off in ServerStorage (FlagWorld.ZONE7.Z7Templates, HFB_FlagTemplates). Never moved or edited: the lab uses clones.
+local Ids = require(RS.Shared.Ids)
 local ModelsRows = require(RS.Skins.brickbrawl.Models).creatures
-local ids = {}
-for id, row in pairs(ModelsRows) do
-	if row.standIn == false then table.insert(ids, id) end
-end
+local want, ids = {}, {}
+local function addId(id) if not want[id] then want[id] = true table.insert(ids, id) end end
+for _, id in ipairs(Ids.ALL_CREATURES) do addId(id) end
+for _, id in ipairs(Ids.CREATURES_Z7) do addId(id) end
+for id, row in pairs(ModelsRows) do if row.standIn == false then addId(id) end end
 local function orderKey(id)
-	local z, t = id:match("^z(%d+)_t(%d+)$")
-	if z then return tonumber(z) * 10 + tonumber(t) end
-	return 1000 -- the specials, last
+	local z, t, b = id:match("^z(%d+)_t(%d+)(b?)$")
+	if z then return tonumber(z) * 100 + tonumber(t) * 2 + (b == "b" and 1 or 0) end
+	local si = table.find(Ids.SPECIALS, id)
+	return 10000 + (si or 99) -- the specials, last, in the rotation's order
+end
+local function groupOf(id)
+	local z = id:match("^z(%d+)_t")
+	if z then return "z" .. z, "ZONE " .. z end
+	return "sp", "SPECIALS"
 end
 table.sort(ids, function(a, b)
 	local ka, kb = orderKey(a), orderKey(b)
 	if ka ~= kb then return ka < kb end
 	return a < b
 end)
+local labRoot = workspace:FindFirstChild("ReviewLine")
+local searchRoots = { workspace, game.ServerStorage:FindFirstChild("FlagWorld"), game.ServerStorage:FindFirstChild("HFB_FlagTemplates"), game.ServerStorage:FindFirstChild("BossStandIns") }
+local function findSource(id)
+	for _, r in ipairs(searchRoots) do
+		for _, d in ipairs(r:GetDescendants()) do
+			if d:IsA("Model") and d.Name == "Boss_" .. id and not (labRoot and d:IsDescendantOf(labRoot)) then return d end
+		end
+	end
+end
 local sources, missing = {}, {}
 for _, id in ipairs(ids) do
-	local found
-	for _, d in ipairs(workspace:GetDescendants()) do
-		if d:IsA("Model") and d.Name == "Boss_" .. id and not d:IsDescendantOf(workspace:FindFirstChild("ReviewLine") or workspace.Terrain) then found = d break end
-	end
+	local found = findSource(id)
 	if found then table.insert(sources, found) else table.insert(missing, id) end
 end
-check("every non-stand-in Models row has its Boss_<id> on a pad (run SetupBosses first)", #missing == 0 and #sources == #ids, #sources .. " of " .. #ids .. (#missing > 0 and ("; missing " .. table.concat(missing, ", ")) or ""))
+check("every boss id (Ids.ALL_CREATURES, Ids.CREATURES_Z7, every non-stand-in Models row) has its Boss_<id> template (run SetupBosses first)", #missing == 0 and #sources == #ids, #sources .. " of " .. #ids .. (#missing > 0 and ("; missing " .. table.concat(missing, ", ")) or ""))
 
 -- M2-34 streaming: the root is ONE Persistent Model (a Folder cannot carry a streaming mode), so the whole showcase (bosses, dummies, plates,
 -- floor) reaches the client at join and is never streamed out. It is Studio-only and far from spawn, which is exactly what Default would drop. TEAM CALL M2-34-1.
@@ -100,6 +116,8 @@ end
 -- bosses: clones, no tags, facing +Z (rotated 180 degrees) so the viewer in front sees zone 1 on the left
 local FACE = CFrame.Angles(0, math.pi, 0)
 local slots, total = {}, 0
+local GROUP_GAP = 24 -- extra room before each group (zone 1..7, specials) for its sign
+local lastGroup
 for _, src in ipairs(sources) do
 	local m = src:Clone()
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Default -- the clone inherited Persistent from its source; inside the Persistent root it follows the root
@@ -109,15 +127,23 @@ for _, src in ipairs(sources) do
 	local _, sz = m:GetBoundingBox()
 	local H = m:GetAttribute("H") or sz.Y
 	local w = math.max(sz.X, sz.Z) + 0.7 * H + 6
-	table.insert(slots, { m = m, w = w, H = H, top = sz.Y, name = m.Name, title = Names.creatures[m:GetAttribute("CreatureId")] or m.Name })
-	total += w
+	local gk, gtitle = groupOf(src.Name:sub(6))
+	local gap = (gk ~= lastGroup) and GROUP_GAP or 0
+	lastGroup = gk
+	table.insert(slots, { m = m, w = w, H = H, top = sz.Y, name = m.Name, id = src.Name:sub(6), group = gk, groupTitle = gtitle, gap = gap, title = Names.creatures[m:GetAttribute("CreatureId")] or m.Name })
+	total += w + gap
 end
 local DUM_W = 14
 total += DUM_W * 2 + 10
 local x = XC - total / 2
 local line0 = x
+local groupStart, groupOrder = {}, {}
 for _, s in ipairs(slots) do
+	x += s.gap
+	if not groupStart[s.group] then groupStart[s.group] = { x = x, title = s.groupTitle, top = 0 } table.insert(groupOrder, s.group) end
+	groupStart[s.group].top = math.max(groupStart[s.group].top, s.top)
 	local cx = x + s.w / 2
+	s.cx = cx
 	s.m:PivotTo(CFrame.new(cx, FLOOR_TOP, Z0) * FACE)
 	s.m.Parent = bossesF
 	makePlate(s.name, s.title, cx, Z0, math.min(s.w - 1, 16), s.top + 0.25 * s.H + 3)
@@ -132,6 +158,15 @@ for _, s in ipairs(slots) do
 	x += s.w
 end
 x += 10
+-- zone signs: one big sign above the first boss of every group (ZONE 1 .. ZONE 7, SPECIALS), in studs, high enough to read from far down the line
+local signF = Instance.new("Folder") signF.Name = "Signs" signF.Parent = root
+for _, gk in ipairs(groupOrder) do
+	local g = groupStart[gk]
+	local a = anchorPart("Sign_" .. gk, CFrame.new(g.x + 8, FLOOR_TOP + 34, Z0), Vector3.new(1, 1, 1), signF)
+	local gui = WorldLabel.new({ adornee = a, name = "Zone", studsW = 22, studsH = 6, offset = Vector3.new(0, 0, 0) })
+	textLabel(gui, "Title", g.title, gk == "z7" and C.flashYellow or (gk == "sp" and C.flashYellow or C.plateBlue), (gk == "z7" or gk == "sp") and C.ink or C.white)
+	gui:SetAttribute("StudsW", 22) gui:SetAttribute("StudsH", 6)
+end
 -- dummies
 for _, kind in ipairs({ "R15", "R6" }) do
 	local rig = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType[kind])
@@ -156,28 +191,67 @@ local fx0, fx1, fz0, fz1 = line0 - 20, line1 + 20, Z0 - 25, Z0 + 70
 local floor = Instance.new("Part") floor.Name = "Floor" floor.Anchored = true
 floor.Size = Vector3.new(fx1 - fx0, 2, fz1 - fz0) floor.Position = Vector3.new((fx0 + fx1) / 2, FLOOR_TOP - 1, (fz0 + fz1) / 2)
 floor.Color = C.laneGrey StudLook.apply(floor) floor.Parent = root
--- A pad is a 6 x 6 x 0.4 plate with a stud-sized sign and a HOLD ProximityPrompt (no Touched: walking over a pad does nothing; the guard script teleports on Triggered).
-local function pad(name, cx, y, z, title, objectText, actionText)
-	local p = Instance.new("Part") p.Name = name p.Anchored = true p.CanCollide = false p.Size = Vector3.new(6, 0.4, 6) p.Position = Vector3.new(cx, y + 0.2, z)
-	p.Color = C.arrowYellow StudLook.apply(p) p.Parent = root
-	local g = WorldLabel.new({ adornee = p, name = "Sign", studsW = 9, studsH = 2.2, offset = Vector3.new(0, 4, 0) })
+-- A pad (M75-LAB): a 8 x 0.4 x 8 stud plate on a slightly larger dark base, a stud-sized sign, and the attribute LabTarget (the name of the part to land on): the guard
+-- script moves anyone who STEPS on it (Touched, server side; no prompt). The plate sinks 0.05 into the floor so no face is coplanar with it. Landing spots are 12+ studs off.
+local function pad(name, cx, y, z, title, target)
+	local base = Instance.new("Part") base.Name = name .. "Base" base.Anchored = true base.CanCollide = false base.CanTouch = false
+	base.Size = Vector3.new(10, 0.3, 10) base.Position = Vector3.new(cx, y + 0.12, z) base.Color = C.ink StudLook.apply(base) base.Parent = root
+	local p = Instance.new("Part") p.Name = name p.Anchored = true p.CanCollide = false p.CanTouch = true p.Size = Vector3.new(8, 0.4, 8) p.Position = Vector3.new(cx, y + 0.15, z)
+	p.Color = C.arrowYellow StudLook.apply(p) p:SetAttribute("LabTarget", target) p.Parent = root
+	local g = WorldLabel.new({ adornee = p, name = "Sign", studsW = 12, studsH = 3, offset = Vector3.new(0, 5, 0) })
 	textLabel(g, "Title", title, C.plateBlue, C.white)
-	local pr = Instance.new("ProximityPrompt") pr.Name = "Prompt" pr.ObjectText = objectText pr.ActionText = actionText
-	pr.HoldDuration = 1.2 pr.MaxActivationDistance = 8 pr.RequiresLineOfSight = false pr.KeyboardKeyCode = Enum.KeyCode.E pr.Parent = p
+	g:SetAttribute("StudsW", 12) g:SetAttribute("StudsH", 3)
 	return p
 end
-local mid = (line0 + line1) / 2
-local ls = anchorPart("LineSpawn", CFrame.new(mid - 15, FLOOR_TOP + 0.4, Z0 + 45), Vector3.new(1, 1, 1), root)
-pad("ReturnPad", mid + 15, FLOOR_TOP, Z0 + 45, "Back to the game", "Back to the game", "Return")
+-- the lab's arrival: in front of zone 1 (the line's start); the return pad and the two jump pads sit 14+ studs apart, the landing spots are on the line side of them
+local AZ = Z0 + 45
+local function spot(name, cx) return anchorPart(name, CFrame.new(cx, FLOOR_TOP + 0.4, AZ - 16), Vector3.new(1, 1, 1), root) end
+local ls = spot("LineSpawn", line0 + 14)
+pad("ReturnPad", line0 + 42, FLOOR_TOP, AZ, "BACK TO THE HUB", "HomeSpawn")
+if groupStart.z7 then
+	spot("Spawn_z7", groupStart.z7.x + 14)
+	pad("JumpZ7", line0 + 68, FLOOR_TOP, AZ, "TO ZONE 7", "Spawn_z7")
+end
+if groupStart.sp then
+	spot("Spawn_sp", groupStart.sp.x + 14)
+	pad("JumpSp", line0 + 94, FLOOR_TOP, AZ, "TO THE SPECIALS", "Spawn_sp")
+end
+
+-- The hub pad: "in the middle somewhere ... on the floor, clearly marked". Searched around the hub's spawn, nearest first (16..60 studs out, every 15 degrees): the spot
+-- is flat floor (five rays at the same height), with nothing but floor in a 12 x 4 x 12 box above it, and the pad plate clear of the spawn (the return lands on the spawn, 14+ studs off).
 local sp = workspace:FindFirstChild("SpawnLocation")
-local hx, hy, hz = sp and sp.Position.X or 206, sp and sp.Position.Y or 0, sp and sp.Position.Z or 112
+local hx, hy, hz = sp and sp.Position.X or 206, sp and (sp.Position.Y - sp.Size.Y / 2) or 0, sp and sp.Position.Z or 112
 anchorPart("HomeSpawn", CFrame.new(hx, hy + 1, hz), Vector3.new(1, 1, 1), root)
--- The pad to GO to the line: off every walking route, in the hub's front-left corner behind plot 1's back fence (X 18..24, Z 225..231: the floor strip between the
--- fence line Z 222 and the front-wall blockers from Z 232, clear of the front bushes at X 8..17 and the flowers at X 28; the dead end is reached only by walking past the
--- fence corner, no route crosses it). It only acts on a held prompt (1.2 s), never on touch. TEAM CALL M3-close-1.
--- M5 G2: Z 228 -> 227 (X 18..24, Z 224..230): the front wall's pilasters now reach Z 231, the 6 x 6 pad touched FL_Pilaster_26
-local GOX, GOZ = 21, 227
-pad("GoPad", GOX, 0, GOZ, "Boss review line", "Boss review line", "Visit")
+local rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Exclude rp.FilterDescendantsInstances = { root }
+local function floorAt(px, pz)
+	local r = workspace:Raycast(Vector3.new(px, hy + 40, pz), Vector3.new(0, -80, 0), rp)
+	return r and r.Position.Y, r and r.Instance
+end
+local GOX, GOY, GOZ
+for r = 16, 60, 4 do
+	for ang = 0, 345, 15 do
+		local px, pz = hx + r * math.cos(math.rad(ang)), hz + r * math.sin(math.rad(ang))
+		local y0 = floorAt(px, pz)
+		if y0 and math.abs(y0 - hy) < 1 then
+			local flat = true
+			for _, o in ipairs({ { 5, 5 }, { -5, 5 }, { 5, -5 }, { -5, -5 } }) do
+				local y1 = floorAt(px + o[1], pz + o[2])
+				if not y1 or math.abs(y1 - y0) > 0.05 then flat = false end
+			end
+			if flat then
+				local clear = true
+				for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(px, y0 + 2.4, pz), Vector3.new(12, 4, 12), (function() local q = OverlapParams.new() q.FilterType = Enum.RaycastFilterType.Exclude q.FilterDescendantsInstances = { root } return q end)())) do
+					if part ~= workspace.Terrain and part.CanCollide and part.Position.Y > y0 + 0.2 then clear = false break end
+					if part.Name:match("^Path") or part.Name == "Track" or part.Name == "Driveway" then clear = false break end
+				end
+				if clear then GOX, GOY, GOZ = px, y0, pz break end
+			end
+		end
+	end
+	if GOX then break end
+end
+check("a flat, clear spot for the hub pad was found around the spawn", GOX ~= nil)
+if GOX then pad("GoPad", GOX, GOY, GOZ, "BOSS LAB", "LineSpawn") end
 
 -- scripts
 local function mkScript(cls, name, file, parent)
@@ -199,16 +273,23 @@ local gs = mkScript("Script", "HFB_ReviewLineGuard", "Guard.lua", SSS)
 root.Parent = workspace
 
 -- checks
-print(("BuildReviewLine: the line is at Z %d, floor top Y %d; LineSpawn at (%.1f, %.1f, %.1f); the go pad at (%d, 0, %d) in the hub; command bar: game.Players.LocalPlayer.Character:PivotTo(workspace.ReviewLine.LineSpawn.CFrame + Vector3.new(0, 4, 0))"):format(Z0, FLOOR_TOP, ls.Position.X, ls.Position.Y, ls.Position.Z, GOX, GOZ))
+print(("BuildReviewLine: the lab is at Z %d, floor top Y %d, x %.0f..%.0f; LineSpawn at (%.1f, %.1f, %.1f); the BOSS LAB pad at (%.1f, %.2f, %.1f) in the hub; command bar: game.Players.LocalPlayer.Character:PivotTo(workspace.ReviewLine.LineSpawn.CFrame + Vector3.new(0, 4, 0))"):format(Z0, FLOOR_TOP, line0, line1, ls.Position.X, ls.Position.Y, ls.Position.Z, GOX or 0, GOY or 0, GOZ or 0))
 check("review line root is a Persistent Model (M2-34)", root:IsA("Model") and root.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)
 check("floor clear of the play area", fz1 < 0 and floor.Position.Y > 50)
-local ov = workspace:GetPartBoundsInBox(CFrame.new(GOX, 1.5, GOZ), Vector3.new(6, 2, 6))
-local others = 0 for _, p in ipairs(ov) do if not p:IsDescendantOf(root) and p ~= workspace.Terrain then others += 1 end end
-check("go pad overlaps nothing in the hub (box 6 x 2 x 6 above the pad)", others == 0, others .. " parts overlap")
-local route = 0 -- no walking route: the track X 188..224, the footpaths, the plot driveways and the spawn are all far from X 18..24 Z 225..231
-for _, p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(GOX, 3, GOZ), Vector3.new(14, 6, 14))) do if p.Name:match("^Path") or p.Name == "Track" or p.Name == "Driveway" then route += 1 end end
-check("go pad is on no footpath, track or driveway", route == 0, route .. " found")
-check("go pad has a hold prompt (>= 1 s), no Touched hook in the guard", root.GoPad:FindFirstChildOfClass("ProximityPrompt") ~= nil and root.GoPad.Prompt.HoldDuration >= 1 and root.ReturnPad:FindFirstChildOfClass("ProximityPrompt") ~= nil)
+-- nothing of the map (any zone, lane, plot, FlagWorld piece) overlaps the lab's volume: the floor's footprint, from 10 below to 80 above, plus 10 studs round
+local lop = OverlapParams.new() lop.FilterType = Enum.RaycastFilterType.Exclude lop.FilterDescendantsInstances = { root }
+local fp = workspace:GetPartBoundsInBox(CFrame.new((fx0 + fx1) / 2, FLOOR_TOP + 35, (fz0 + fz1) / 2), Vector3.new(fx1 - fx0 + 20, 90, fz1 - fz0 + 20), lop)
+local inLab = 0 for _, p in ipairs(fp) do if p ~= workspace.Terrain then inLab += 1 end end
+check("no part of the map inside the lab's volume (floor footprint + 10, Y -10..+80)", inLab == 0, inLab .. " parts")
+if GOX then
+	local ov = workspace:GetPartBoundsInBox(CFrame.new(GOX, GOY + 2.4, GOZ), Vector3.new(10, 4, 10), lop)
+	local others = 0 for _, p in ipairs(ov) do if p ~= workspace.Terrain and p.CanCollide and p.Position.Y > GOY + 0.2 then others += 1 end end
+	check("hub pad: nothing solid stands on it (box 10 x 4 x 10 above the floor)", others == 0, others .. " parts overlap")
+	check("hub pad is 14+ studs from the spawn (the return lands there)", (Vector3.new(GOX, 0, GOZ) - Vector3.new(hx, 0, hz)).Magnitude >= 14)
+	check("hub pad has no ProximityPrompt (stepping on it does it) and carries its LabTarget", root.GoPad:FindFirstChildOfClass("ProximityPrompt") == nil and root.GoPad:GetAttribute("LabTarget") == "LineSpawn")
+end
+check("every pad target exists", (function() for _, d in ipairs(root:GetChildren()) do local t = d:GetAttribute("LabTarget") if t and not root:FindFirstChild(t, true) then return false end end return true end)())
+check("a zone sign per group (zones in the line + SPECIALS)", #signF:GetChildren() == #groupOrder and #groupOrder >= 2, #groupOrder .. " groups")
 -- M6-SEC L1 (team/audits/m6-security.md): on a live server the guard purges the line FIRST, whatever the place marker says. The
 -- installed Source runs in a sandbox: no HussForBosses marker, RunService:IsStudio() false. It must destroy ReviewLine, both client
 -- scripts and itself, and not error. (`Workspace.HussForBosses` is never read by the installed copy: mkScript drops the guard line.)
@@ -235,4 +316,9 @@ for _, s in ipairs(slots) do
 	check(s.name .. " feet on floor", math.abs((cf.Y - sz.Y / 2) - FLOOR_TOP) < 0.1, ("%.3f"):format(cf.Y - sz.Y / 2 - FLOOR_TOP))
 end
 check("a Stand with a hold and a next prompt per boss", #standF:GetChildren() == #slots and standF:FindFirstChildOfClass("Part"):FindFirstChild("HoldPrompt") ~= nil)
+local hasStand = {}
+for _, st in ipairs(standF:GetChildren()) do hasStand[st.Name] = true end
+local noStand = {}
+for id in pairs(want) do if not hasStand["Stand_Boss_" .. id] then table.insert(noStand, id) end end
+check("every boss id has a stand", #noStand == 0, table.concat(noStand, ", "))
 print(("BuildReviewLine: line x %.1f..%.1f, %d bosses, 2 dummies, %d failed"):format(line0, line1, #slots, fails))

@@ -1,6 +1,6 @@
 --!nonstrict
 -- Ui/Toasts: short messages top centre (M2-13; wording is B16, TEAM CALL M2-13-3).
---   Toasts.show(text, kind?, life?)   kind "info" (white), "warn" (alarm orange), "good" (cash green); life = seconds on screen
+--   Toasts.show(text, kind?, life?)   kind "info" (plate blue, M75-NOTICE-STUDS; it was a flat white well), "warn" (alarm orange), "good" (cash green); life = seconds on screen
 --                              (default 2.6; M6 N8: the next-goal toast after the tutorial is a two-line instruction and stays longer)
 --   Toasts.notice(kind, n?)    a Profile.Notice kind from Ids.NOTICES, text from Skin.Names.ui.notices
 --   Toasts.reason(reason)      a refusal reason (Result.reason), text from Skin.Names.ui.reasons
@@ -196,15 +196,16 @@ function Toasts.show(text: string, kind: string?, life: number?)
 	while #children >= MAX do
 		table.remove(children, 1):Destroy()
 	end
-	local fill = (kind == "warn" and C.alarmOrange) or (kind == "good" and C.cashGreen) or C.white
-	local dark = kind == "info" or kind == nil
+	-- M75-NOTICE-STUDS: every toast is a stud plate with white outlined words; the plain "info" toast (zone READY, saving notes, the next-goal
+	-- line) was a flat white well and is now plate blue, the kit's colour for a neutral message
+	local fill = (kind == "warn" and C.alarmOrange) or (kind == "good" and C.cashGreen) or C.plateBlue
 	order += 1
-	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.new(1, 0, 0, 0), quiet = dark, outline = U.wellOutlinePx }) -- studded (UI look pass: quiet only under ink text; full on green and orange), kit board 03
+	local plate = Kit.Plate(holder, { name = "Toast", fill = fill, size = UDim2.new(1, 0, 0, 0), outline = U.wellOutlinePx }) -- studded on every colour, kit board 03
 	plate.AutomaticSize = Enum.AutomaticSize.Y
 	plate.LayoutOrder = order
 	plate.ZIndex = 61
 	-- UI look pass: the padding lives on the label, so the stud tile covers the whole (automatic-height) plate
-	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, color = dark and C.ink or C.white, plain = dark, body = true, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 0, 0) })
+	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, color = C.white, body = true, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 0, 0) })
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
 	pad.Parent = label

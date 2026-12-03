@@ -6,7 +6,7 @@
 return {
 	game = "Huss for Bosses",
 
-	zones = { "Brick Meadow", "Sand Blocks", "Pirate Plates", "Ice Blocks", "Lava Bricks", "Space Baseplate" },
+	zones = { "Brick Meadow", "Sand Blocks", "Pirate Plates", "Ice Blocks", "Lava Bricks", "Space Baseplate", "Dino Studs" }, -- M7.5: zone 7 (M7-Z7-OK; shown only while ZONE7 is on)
 
 	upgrades = { strength = "Punch Strength", speed = "Punch Speed", walk = "Run Speed", carry = "Carry Speed", focus = "Steady Hands", hearts = "Extra Hearts", mult = "Strength Multiplier", cash = "Cash Boost", vault = "Pad Vault" }, -- M3-F6-2: the Upgrades panel's track names (m3-feedback-design.md section 9)
 	tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" },
@@ -21,14 +21,18 @@ return {
 		z1_t0 = "Bag Brute", -- M5 (D 3, Q-M5-7 default): the punching-bag boss, rarity Starter, never rolled
 		sp_champ = "Champ Roo", -- M6-CT-1 (m6-design.md s1, TEAM CALL M6-GD1-1): the day-7 special, rarity Special, never rolled
 		sp_giant = "Grumble Hill", -- M7 (W1 merge): the Boss Hour giant, rarity Special. PROVISIONAL working name until the manager picks (m7-giant-look.md)
+		-- M7.5 (M75-ZONES): zone 7, Dino Studs, the approved sheets (requirements/m7-zone7-creatures.md, M7-Z7-OK). Shown only while ZONE7 is on.
+		z7_t1 = "Nip Raptor", z7_t2 = "Bonk Dome", z7_t3 = "Club Tail", z7_t4 = "Triple Horn", z7_t5 = "Tower Neck", z7_t6 = "Rumble Rex",
+		z7_t1b = "Munch Fern", z7_t2b = "Swoop Ptero", z7_t3b = "Sail Back", z7_t4b = "Spike Stego",
+		sp_scrap = "Rascal Ringtail", -- M7.5 (M75-UI; M7-Z7-OK): the red panda, the day-7 special of week two (RED_PANDA). Shown only while the flag is on
 	},
 
-	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor" },
+	hazards = { "Rolling Log", "Tumble Cactus", "Swinging Anchor", "Sliding Ice Block", "Lava Burst Row", "Orbit Meteor", "Big Stomp" }, -- M7.5: hazard 7 (contract section 3)
 
 	-- LOAD-1 (gui-loading, 2026-12-01): the join loading screen (ReplicatedFirst/Loading.client.lua). line = while loading, slow = after Config.Loading.SLOW_S, done = the last beat.
 	loading = { line = "Loading your bosses...", slow = "Still loading. Hang tight!", done = "Ready!" },
 
-	bags = { "Starter Bag", "Sand Bag", "Plank Bag", "Ice Bag", "Lava Bag", "Star Bag" },
+	bags = { "Starter Bag", "Sand Bag", "Plank Bag", "Ice Bag", "Lava Bag", "Star Bag", "Fossil Bag" }, -- M7.5: bag 7 (7A, PROVISIONAL, TEAM CALL M75-1); the Bag panel counts only the live ones (Config.Bag.tierMax)
 
 	rarity = { starter = "Starter", special = "Special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1: the day-7 special's chip word (drawn SPECIAL)
 
@@ -36,7 +40,16 @@ return {
 	-- special.<id>.joey: the small boxer in its pouch. day7: daysLeft under the Rewards track (from day 1), crate = the claim's toast,
 	-- grows = the Boss panel's extra line ({zone} = B, the owner's best placed zone). Filled by D7-1 / UI-1's screens.
 	m6 = {
-		special = { sp_champ = { joey = "Lil Jab" } },
+		special = {
+			sp_champ = { joey = "Lil Jab" },
+			-- M7.5 (M75-UI; m7.5-economy.md 7.5): the red panda. growsShort = the Boss panel's one-line slot ({zone} = B); grows = the long form (kept
+			-- with Champ Roo's, unread by the panel today); runner = the one short line under its picture ({s} = Config.Specials.ROWS.sp_scrap.collectEveryS)
+			sp_scrap = {
+				growsShort = "Earns like a Zone {zone} Rare",
+				grows = "Earns like a Rare of Zone {zone}, your best zone. Every {s} seconds it runs to your fullest cash pad and collects it for you.",
+				runner = "Every {s} s it runs to your fullest cash pad and collects it.",
+			},
+		},
 		day7 = {
 			daysLeft = "{name} in {n} days",
 			tomorrow = "{name} tomorrow!",
@@ -362,6 +375,9 @@ return {
 			carryInline = "carry {n} bosses at once, ",
 			cancel = "CANCEL",
 			done = "REBIRTH {n}! Your new run starts now.",
+			-- M7.5 (spec 3.6, m7-numbers 2.2): the last line of YOU KEEP while ZONE7 is on ({zone} the newest zone, {n} the level its win opens for specials)
+			zoneBeaten = "Zone {zone} beaten: your specials can reach level {n}",
+			zoneNotBeaten = "Zone {zone} not beaten yet",
 		},
 		settings = { title = "SETTINGS", music = "MUSIC", effects = "EFFECTS", less = "-", more = "+", shake = "SCREEN SHAKE", reducedMotion = "REDUCED MOTION" }, -- shake, reducedMotion: UI look pass (m3-feel.md Settings rows)
 		-- ADMIN-GIFT (scripter-gift, 2026-12-02): the creator's pet gift panel (only the creator ever sees it) and the receiver's toast.
@@ -503,7 +519,9 @@ return {
 		rewards = { boostChip = "{x}x {time}", title = "REWARDS", daily = "DAILY REWARDS", day = "DAY {n}", claim = "CLAIM", claimed = "CLAIMED", nextIn = "Next reward in {time}", afterTutorial = "Finish the tutorial to claim Day 1", cash = "+{cash}", boostPower = "2x Power {n} min", boostCash = "2x Cash {n} min", epicBoss = "Epic boss", groupTitle = "Join the group: +cash and 2x Power for 30 min", join = "JOIN", tryAgain = "TRY AGAIN", groupUpdating = "Roblox is still updating. Try again in a minute.", groupPending = "Your request is waiting for approval.", groupDone = "Group reward claimed", inviteTitle = "Invite friends: +cash and 2x Cash for each friend who joins and places a boss", invite = "INVITE", inviteUnavailable = "Invites aren't available on this account", inviteSent = "Invites go out as notifications", inviteCount = "Friends who joined: {n} (today {m}/{cap})", inviteHow = "Your friend gets {friend} when they finish the tutorial. You get {cash} + 2x Cash {n} min when they place their first boss.", inviteWaiting = "Rewards on the way: {p}", invitePrompt = "Come punch bosses with me!", friendJoined = "Your friend {name} joined! +{cash}", welcome = "A friend invited you: +{cash} and 2x Power for 15 min", reasonClaimed = "Already claimed today.", reasonOnce = "You already got the group reward.", reasonError = "Something went wrong. Try again.", reasonWait = "Wait a moment.", reasonState = "Not right now.", reasonStale = "Rewards were refreshed.", reasonSave = "Couldn't save. Try again.", nextWeek = "NEXT WEEK", nextUnknown = "???", comingSoon = "COMING SOON", giveStar = "+1 STAR", giveBack = "BACK!", boostTile = "2x {n}m", claimDay = "CLAIM DAY {n}", groupHead = "JOIN THE GROUP", inviteHead = "INVITE FRIENDS", thanks = "THANKS!", newBoss = "NEW!", timeHM = "{h}h {m}m", timeM = "{m}m" },
 		playtime = { tabDaily = "DAILY", tabPlaytime = "PLAYTIME", played = "Played today: {time}", nextIn = "Next gift in {time}", at = "{m} MIN", claim = "CLAIM", claimed = "CLAIMED", chipReady = "GIFT!", allDone = "All gifts claimed! New gifts in {time}", held = "Finish the tutorial to open gifts", paused = "Paused: move to keep the clock going", readyIn = "Ready in {time}", cash = "+{cash}", boostPower = "2x Power {n}m", boostCash = "2x Cash {n}m", plusBoostCash = "+2x Cash {n}m", carryOver = "Gifts from yesterday: +{cash}", carryOverBoost = "Gifts from yesterday: {boost}", bigGift = "BIG GIFT!", reasonNotYet = "Not ready yet.", reasonClaimed = "Already claimed.", reasonState = "Not right now.", reasonSave = "Couldn't save. Try again.", reasonError = "Something went wrong. Try again.", timeMS = "{m}:{s}", timeHM = "{h}h {m}m", timeM = "{m}m" }, -- PTR-3 (requirements/playtime-rewards.md section 6.6): the PLAYTIME tab, the countdown chip and the claim lines
 		tutorial = { distance = "{n} studs", walkToBag = "Walk to your punching bag", firstHuss = "Tap HUSS!", holdRelease = "Hold... let go on the YELLOW!", holdNice = "Nice! Keep practising", powerGoal = "Get {n} Power", powerChip = "Power {have} / {need}", goToBoss = "Go beat the {boss}!", counter = "It's attacking! Tap or let go NOW!", counterRetry = "Too slow! Tap while it's red!", counterLost = "Tap while it's red to win!", firstHussPad = "Press RT to HUSS!", counterPad = "It's attacking! Press RT or let go NOW!", counterRetryPad = "Too slow! Press RT while it's red!", counterLostPad = "Press RT while it's red to win!", winLost = "Get more Power, then try again", carryHome = "Carry it home!", carryHazard = "Watch the {hazard}! Go when it passes", carryDropped = "Pick it up again!", place = "Put it on a spot", collect = "Walk over your cash", bossUpgrade = "Upgrade your boss: it earns more", upgradesScreen = "Spend cash on upgrades here", upgradesStrength = "Strength = more Power every huss", petsTile = "Pets give you bonuses", rebirthTile = "Rebirth at {power} Power for 2x Power", done = "Tutorial done!", claim = "CLAIM", skip = "Skip", skipConfirm = "Skip the tutorial? You won't get its reward.", skipYes = "SKIP", skipNo = "KEEP GOING" },
-		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN" },
+		zoneCard = { newZone = "NEW ZONE!", zone = "ZONE {n}", from = "Bosses from {power} Power", you = "You: {power}", watchOut = "Watch out: {hazard}", visitors = "Visitors from other zones: {n}%", rush = "RARE RUSH", titan = "TITAN", pair = "{a} or {b}" }, -- M7.5: pair = a tier of zone 7 with two creatures (one odds row at the tier's share)
+		-- M7.5 (M75-UI): the Stampede's two plates (Ui/Stampede). start: once per session (economy 7.4); packLost: spec 3.8, exactly these words (the world label over the boss reads it too)
+		stampede = { start = "STAMPEDE! Run it home!", packLost = "PACK LOST" },
 		carry = { stackFirst = "2 ON YOUR HEAD!", stackCount = "x{n}" }, -- M7 CARRY_STACK (W2 merge): the one-time pop on the first stacked win; the top label's count
 		toasts = { fightLost = "Too strong! Get more Power at your bag.", nextGoal = "Next: get {power} Power, then beat a {boss}!", clockHurry = "Hurry! Beat it before time runs out!", timeUp = "Time's up! Get more Power and try again." }, -- M5 W5: nextGoal after the tutorial (friction F1); the fight clock's lines (m5-fight-rules-2)
 		fightClock = { timeUp = "TIME!", secs = "{s}s" },

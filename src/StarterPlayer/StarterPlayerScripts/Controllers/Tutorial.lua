@@ -388,7 +388,7 @@ local function fillLine(key: string?): string?
 	end
 	local need = Config.Zones and Config.Zones.POWER and Config.Zones.POWER[Config.Tutorial.POWER_GOAL_CREATURE]
 	local goal = (current and current.goal) or need or 10
-	local rebirthNeed = Config.Rebirth and Config.Rebirth.REQUIRED and Config.Rebirth.REQUIRED[1] or 1e6
+	local rebirthNeed = Config.Rebirth and Config.Rebirth.REQUIRED and Config.Rebirth.REQUIRED[1] or 2e6
 	return Hud.fill(text, {
 		n = Counters.short(goal),
 		boss = boss,

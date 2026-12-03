@@ -63,7 +63,7 @@ local function zoneOf(pos)
 	end
 	local along = (pos - lane.origin):Dot(lane.axis)
 	local zone = 0
-	for n = 1, 6 do
+	for n = 1, Z.count() do -- M7.5 (M75-ZONES): the live zones (client copy of ZONE7)
 		if along >= fa.GATE_FIRST + fa.GATE_STEP * (n - 1) then
 			zone = n
 		end
@@ -124,7 +124,8 @@ local function rowFor(z)
 	if z < 1 then
 		return S.base
 	end
-	local r = S.skin.zones[z]
+	-- M7.5: a zone with no skin row yet (zone 7 before the builder's Lighting row lands) keeps the last row there is (never nil)
+	local r = S.skin.zones[z] or S.skin.zones[#S.skin.zones]
 	return { color = r.atmosphereColor, density = r.atmosphereDensity, tint = r.tint, ambient = r.outdoorAmbient }
 end
 
@@ -279,7 +280,7 @@ function ZoneLighting.start(ctx)
 			local force = TestHooks.get("ZoneLightForce")
 			local z
 			if typeof(force) == "number" then
-				z = math.clamp(math.floor(force), 0, 6)
+				z = math.clamp(math.floor(force), 0, Config.Zones.count())
 			else
 				local p = getPos()
 				z = p and zoneOf(p)

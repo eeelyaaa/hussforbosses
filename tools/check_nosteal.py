@@ -49,6 +49,9 @@ ALLOWED = [
     ("tools/blender/concepts_m7/compose_z7.py", "Shield Horn", "a zone 7 creature name idea (concept art), not the mechanic"),
     ("tools/blender/concepts_m7/concept_z7_t4.json", "a frill like a shield", "a zone 7 creature's shape (concept art), not the mechanic"),
     ("tools/blender/concepts_m7/make_z7_creatures.py", "a frill like a shield", "a zone 7 creature's shape (concept art), not the mechanic"),
+    # M75-MERGE (2026-12-02): Triple Horn's move table describes its frill held like a shield (the creature's pose), not the mechanic
+    ("src/ReplicatedStorage/Shared/Moves/sig/z7_t4.lua", "shield", "Triple Horn's frill-shield pose (a move, not the mechanic)"),
+    ("src/ReplicatedStorage/Shared/Moves/sig/z7_t4.lua", "SHIELD", "Triple Horn's frill-shield pose (a move, not the mechanic)"),
     ("tools/check_nosteal.py", "", "this scan"),
     ("studio/RemoveRetiredPlotParts.lua", "", "removes the retired plot parts from the place"),
     ("tools/gate_scans.py", "", "the gate's driver runs this scan by name (M3-50)"),

@@ -82,7 +82,7 @@ if ctx.phase == "a" then
 	L.check(ctx, "a2 zone 7's threshold only at 7 zones (25,000,000, Zones.Z7.POWER.z7_t1); at 6 zones none",
 		C.threshold(7, 6) == nil and C.threshold(7, 7) == 25e6 and Config.Zones.Z7.READY_POWER == C.threshold(7, 7), s(C.threshold(7, 7)))
 	local g1, g2, g3, g4 = C.nextGoal(100, 0, 6), C.nextGoal(3000, 0, 6), C.nextGoal(3e6, 0, 6), C.nextGoal(3e6, 1, 7)
-	L.check(ctx, "a3 next goal: 100 -> zone 2 at 250; 3,000 -> zone 4 at 25,000; past zone 6 -> rebirth 1 at REQUIRED[1] (1M); with 7 zones and 1 rebirth -> zone 7 at 25M",
+	L.check(ctx, "a3 next goal: 100 -> zone 2 at 250; 3,000 -> zone 4 at 25,000; past zone 6 -> rebirth 1 at REQUIRED[1] (2M); with 7 zones and 1 rebirth -> zone 7 at 25M",
 		g1 and g1.kind == "zone" and g1.zone == 2 and g1.target == 250 and g2 and g2.zone == 4 and g2.target == 25000
 			and g3 and g3.kind == "rebirth" and g3.rebirth == 1 and g3.target == Config.Rebirth.REQUIRED[1]
 			and g4 and g4.kind == "zone" and g4.zone == 7 and g4.target == 25e6,

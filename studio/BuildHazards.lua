@@ -44,10 +44,15 @@ if not (Zones and Zones:FindFirstChild("Z6") and Plots) then
 	error("BuildHazards: run BuildSlice.lua and BuildStrip.lua first (Workspace.Zones.Z6 or Workspace.Plots missing)", 0)
 end
 
+-- M75-WORLD (2026-12-02): `workspace:SetAttribute("HFB_Hazard7Only", true)` before the run builds ONLY Hazard_7 (into ServerStorage.FlagWorld.ZONE7) and leaves hazards 1..6 and the plots' spots alone.
+-- Without it the whole script runs as before and builds Hazard_7 too. Clear the attribute after.
+local ONLY7 = workspace:GetAttribute("HFB_Hazard7Only") == true
 -- remove the last run's pieces
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:GetAttribute("BuiltBy") == "BuildHazards" then
-		d:Destroy()
+if not ONLY7 then
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:GetAttribute("BuiltBy") == "BuildHazards" then
+			d:Destroy()
+		end
 	end
 end
 
@@ -95,6 +100,82 @@ local function stripe(parent, prefix, x0, z0, x1, z1)
 		slab(parent, prefix .. "Stripe_" .. k, x, z0, x + 2, z1, LANE_TOP + 0.2, LANE_TOP + 0.4, OR)
 	end
 	return k + 1
+end
+
+-- ============ 7 Big Stomp (M75-WORLD; m7.5-contract.md 3.1): Model Hazard_7 in ServerStorage.FlagWorld.ZONE7 (never Workspace; Systems/FlagWorld parents it in while ZONE7 is on). Tag HFB_Hazard, HazardId 7,
+-- TrackHome = (lane centre X, lane top, gateZ(7) + THROAT_LEN / 2), LaneWidth 36. Children: Print_1..3 (the footprint pads: ink, 12 x 0.4 x 8 on the lane, three orange stripes on each), Shadow_1..3 (flat plates 12 x 0.05 x 8
+-- the client scales 0 -> full over warn_s), Foot_1..3 (Models: Body, Heel, Toe_1..3, Ankle; built in the UP pose, bottom at pad top + up_y; the client poses them), Leg (a static column above Y 44). Nothing collides.
+-- Pad centres come from Config.Hazards.STOMP: X = home.X + ACROSS[k], Z = home.Z - ALONG[k] (along = toward the hub = -Z).
+local function buildHazard7()
+	local Cfg = require(RS.Shared.Config)
+	local ZCfg = require(RS.Shared.Config.Zones)
+	local S = Cfg.Hazards.STOMP
+	assert(S and S.prints == 3, "BuildHazards: Config.Hazards.STOMP missing")
+	local FZ = Dressing.fill.zones[7]
+	assert(FZ and Dressing.zone7, "BuildHazards: Dressing.fill.zones[7] / zone7 missing; run the DevSync sync first")
+	local root = game:GetService("ServerStorage"):FindFirstChild("FlagWorld")
+	if not root then root = Instance.new("Folder"); root.Name = "FlagWorld"; root.Parent = game:GetService("ServerStorage") end
+	local Fw = root:FindFirstChild("ZONE7")
+	if not Fw then Fw = Instance.new("Folder"); Fw.Name = "ZONE7"; Fw.Parent = root end
+	local old = Fw:FindFirstChild("Hazard_7")
+	if old then old:Destroy() end
+	local g7 = ZCfg.gateZ(7)
+	local home = CFrame.new(CX, LANE_TOP, g7 + ZCfg.M5.REGION.THROAT_LEN / 2)
+	local m = Instance.new("Model")
+	m.Name = "Hazard_7"
+	m:SetAttribute("BuiltBy", "BuildHazards7")
+	m:SetAttribute("HazardId", 7)
+	m:SetAttribute("TrackHome", home)
+	m:SetAttribute("LaneWidth", 36)
+	local padTop = LANE_TOP + 0.4
+	local upY = S.up_y or 36
+	local n = 0
+	for k = 1, S.prints do
+		local cx, cz = home.Position.X + S.ACROSS[k], home.Position.Z - S.ALONG[k]
+		local pad = part(m, "Print_" .. k, CFrame.new(cx, LANE_TOP + 0.2, cz), Vector3.new(S.print_across, 0.4, S.print_along), INK)
+		pad:SetAttribute("Print", k); pad:SetAttribute("Across", S.ACROSS[k]); pad:SetAttribute("Along", S.ALONG[k])
+		for i = 0, 2 do -- three orange stripes along the print's length (a 12-wide pad: 2 wide at -5, -1, +3 across)
+			part(pad, ("Stripe_%d_%d"):format(k, i + 1), CFrame.new(cx - 4 + 4 * i, padTop + 0.1, cz), Vector3.new(2, 0.2, S.print_along), OR)
+		end
+		local sh = part(m, "Shadow_" .. k, CFrame.new(cx, padTop + 0.2 + 0.3 + 0.025, cz), Vector3.new(S.print_across, 0.05, S.print_along), INK)
+		StudLook.apply(sh, { smooth = true })
+		sh.Transparency = 0.4
+		sh:SetAttribute("Print", k); sh:SetAttribute("HFB_Smooth", true)
+		-- the foot, up pose: bottom at padTop + upY, centred on the print. Local (across, up, along) boxes of 10 x 8 x 8
+		local fm = Instance.new("Model")
+		fm.Name = "Foot_" .. k
+		fm:SetAttribute("Print", k); fm:SetAttribute("UpY", padTop + upY); fm:SetAttribute("DownY", padTop)
+		local by = padTop + upY
+		local function fpart(name, ox, oy, oz, sx, sy, sz, col) return part(fm, name, CFrame.new(cx + ox, by + oy + sy / 2, cz + oz), Vector3.new(sx, sy, sz), col) end
+		fpart("Body", 0, 0, 0, 10, 4, 4, FZ.trim)
+		fpart("Heel", 0, 0, 3, 8, 2, 2, FZ.trim)
+		for ti, tx in ipairs({ -3, 0, 3 }) do fpart("Toe_" .. ti, tx, 0, -3, 2, 2, 2, FZ.mass) end
+		fpart("Ankle", 0, 4, 0, 6, 4, 4, FZ.leaf)
+		fm.WorldPivot = CFrame.new(cx, by + 4, cz)
+		fm.Parent = m
+		n += 1
+	end
+	local lx, lz = home.Position.X, home.Position.Z
+	local leg = part(m, "Leg", CFrame.new(lx, 48 + 32, lz), Vector3.new(8, 64, 8), FZ.leaf)
+	part(leg, "LegBand", CFrame.new(lx, 48, lz), Vector3.new(10, 4, 10), FZ.x2) -- 2 below the column's foot and 2 up it: no shared face
+	m.WorldPivot = home
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	m.Parent = Fw
+	CollectionService:AddTag(m, "HFB_Hazard")
+	local np = 0
+	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then np += 1 end end
+	local okPads = true
+	for k = 1, S.prints do
+		local p = m:FindFirstChild("Print_" .. k)
+		local want = Vector3.new(home.Position.X + S.ACROSS[k], LANE_TOP + 0.2, home.Position.Z - S.ALONG[k])
+		if not (p and (p.Position - want).Magnitude <= 0.05 and math.abs(p.Size.X - S.print_across) <= 0.05 and math.abs(p.Size.Z - S.print_along) <= 0.05) then okPads = false end
+	end
+	check(("Hazard_7 built into ServerStorage.FlagWorld.ZONE7: %d parts, 3 prints within 0.05 of STOMP, TrackHome (%g, %g, %g), up pose bottom Y %g"):format(np, lx, LANE_TOP, lz, padTop + upY), okPads and n == 3 and m.Parent == Fw and workspace:FindFirstChild("FlagWorld") == nil, np)
+end
+buildHazard7()
+if ONLY7 then
+	print(("BuildHazards: Hazard_7 only: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))
+	return true
 end
 
 local LOGC = require(RS.Shared.Config).Hazards.LOG

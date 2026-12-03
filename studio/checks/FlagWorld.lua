@@ -71,7 +71,12 @@ task.wait(0.4)
 
 -- W4
 flag("HUSS_METER", "off")
-L.check(ctx, "W4a HUSS_METER off: the tube back in ServerStorage; Workspace.FlagWorld gone (nothing shown)", ws("HUSS_METER") == nil and nonCfg(ss("HUSS_METER")) == 1 and workspace:FindFirstChild("FlagWorld") == nil)
+-- M75-MERGE rebase: since M7.5 ZONE7's world is shown in Studio by default (and ZONE7_TEASE Live), so Workspace.FlagWorld itself stays for
+-- them; the row asks that nothing of HUSS_METER is left and that the root holds only flags still shown
+local fwRoot = workspace:FindFirstChild("FlagWorld")
+local othersOnly = true
+if fwRoot then for _, c in ipairs(fwRoot:GetChildren()) do if c.Name == "HUSS_METER" or not FW.shown(c.Name) then othersOnly = false end end end
+L.check(ctx, "W4a HUSS_METER off: the tube back in ServerStorage; Workspace.FlagWorld holds only flags still shown (none of HUSS_METER)", ws("HUSS_METER") == nil and nonCfg(ss("HUSS_METER")) == 1 and othersOnly)
 flag("HUSS_METER", "on")
 tube = ws("HUSS_METER") and ws("HUSS_METER"):FindFirstChild("MeterTube")
 L.check(ctx, "W4b on again: the SAME tube instance back in Workspace with its tag", tube ~= nil and CS:HasTag(tube, "HFB_MeterTube"))

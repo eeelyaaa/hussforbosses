@@ -124,8 +124,21 @@ local function tick(s) T += (s or 5) end
 local H = Audio.handlers
 local ON = { GIANT = true, BOSS_HOURS = true, HUSS_METER = true, UNDERDOG = true, ZONE_GOALS = true, CALENDAR = true }
 local OFF = { GIANT = false, BOSS_HOURS = false, HUSS_METER = false, UNDERDOG = false, ZONE_GOALS = false, CALENDAR = false }
+-- M75-MERGE (2026-12-02): the m7 ids are uploaded now (team/verification/m75-audio-uploads.md), so "the render state" (every m7 id 0, the
+-- fall-backs) is a FIXTURE: a copy of the skin's m7 rows with every id 0. A key whose id fails to load is in exactly this state, so the
+-- fall-back proof stays. The live skin is checked by its own row below (every uploaded key resolves to itself).
+local function zeroTable(src)
+	local t = {}
+	for k, row in pairs(src) do
+		local idl = {}
+		for i = 1, #row.ids do idl[i] = 0 end
+		t[k] = { ids = idl, volume = row.volume, group = row.group, space = row.space }
+	end
+	return t
+end
+local RENDER = zeroTable(a.Sounds.m7)
 local function setup(flags, sounds7)
-	Audio._setup({ dry = true, clock = clock, flags = flags, sounds7 = sounds7 })
+	Audio._setup({ dry = true, clock = clock, flags = flags, sounds7 = sounds7 or RENDER })
 	tick(30)
 end
 local cam = workspace.CurrentCamera
@@ -142,7 +155,23 @@ local function once(label, fn, want, wantResolved)
 	check(show(d) == show(want) and (wantResolved == nil or show(r) == show(wantResolved)), label, show(d) .. " resolved " .. show(r))
 end
 
--- 3. the render state: m7 ids 0, fall-backs play -----------------------------------------------------------------------------------
+-- 3a. the live skin (M75-MERGE): every m7 key with an uploaded id resolves to itself, no fall-back
+setup(ON, a.Sounds.m7)
+do
+	local notSelf, wired = {}, 0
+	for k, row in pairs(a.Sounds.m7) do
+		local hasId = false
+		for _, id in ipairs(row.ids) do if type(id) == "number" and id > 0 then hasId = true end end
+		if hasId then
+			wired += 1
+			local rk = Audio.resolveKey(k)
+			if rk ~= k then table.insert(notSelf, k .. "->" .. tostring(rk)) end
+		end
+	end
+	check(wired > 0 and #notSelf == 0, "live skin: every m7 key with an uploaded id plays its own file (" .. wired .. " keys)", table.concat(notSelf, ","))
+end
+
+-- 3. the render state (fixture: m7 ids 0), fall-backs play ----------------------------------------------------------------------
 setup(ON)
 local silentBefore = sum(Audio.silent)
 for _, k in ipairs({ "giant_climb", "giant_yawn" }) do

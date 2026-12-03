@@ -33,9 +33,42 @@ Bag.STRENGTH_COST = {
 Bag.SPEED_COST = { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6, 26e6, 100e6 } -- 11, 12: LVL-1
 
 -- The bag model changes every five Strength levels: six tiers (LVL-1: 31..35 stay tier 6, the clamp) (Ids.BAGS; the look is the skin's, by tier id).
+-- M75-BAG7S (contract section 6): a seventh bag for Strength 31..35 while the BAG7 flag is on (7A Fossil Bag, PROVISIONAL).
+-- TIER_MAX is the most tiers that exist; Bag.tierMax() is how many are live here now (7 on, 6 off).
 Bag.LEVELS_PER_TIER = 5
-function Bag.TIER(strengthLevel: number): number
-	return math.clamp(math.ceil(strengthLevel / Bag.LEVELS_PER_TIER), 1, 6)
+Bag.TIER_MAX = 7
+Bag.LIVE_TIER_MAX = 6 -- what the game has with BAG7 off (today)
+Bag.BAG7_FLAG = "BAG7"
+
+local RunService = game:GetService("RunService")
+
+-- Features is a sibling module (Config requires both; Features requires Config only lazily), required at call time.
+local function features(): any
+	return require(script.Parent.Features) :: any
+end
+
+-- Is the seventh bag live here? Server / edit mode: Features.on (the Studio hook included); a running client: Features.client
+-- (the server's published copy, for drawing only). `on` forces the answer (pure checks).
+function Bag.bag7On(on: boolean?): boolean
+	if on ~= nil then
+		return on == true
+	end
+	local F = features()
+	if RunService:IsServer() or not RunService:IsRunning() then
+		return F.on(Bag.BAG7_FLAG) == true
+	end
+	return F.client(Bag.BAG7_FLAG) == true
+end
+
+-- How many bag tiers exist now: 7 while BAG7 is on, else 6.
+function Bag.tierMax(on: boolean?): number
+	return if Bag.bag7On(on) then Bag.TIER_MAX else Bag.LIVE_TIER_MAX
+end
+
+-- The bag tier for a Strength level, clamped to `tierMax` (default Bag.tierMax()). Levels 31..35 are tier 7 on, 6 off.
+function Bag.TIER(strengthLevel: number, tierMax: number?): number
+	local cap = if typeof(tierMax) == "number" then math.clamp(math.floor(tierMax), 1, Bag.TIER_MAX) else Bag.tierMax()
+	return math.clamp(math.ceil(strengthLevel / Bag.LEVELS_PER_TIER), 1, cap)
 end
 
 -- The cost of the next level, or nil at the cap.

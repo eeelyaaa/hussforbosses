@@ -152,7 +152,7 @@ local function build(body: Frame)
 	-- M6 UI-1: the picture is never an empty frame: Kit.Portrait draws the uploaded portrait (Ids.portraitKey: the special has its own key), or a
 	-- rarity silhouette while there is none
 	local px = 2 * th + 96 - U.tierChipH - 24
-	local pic2 = Kit.Portrait(pic, Ids.portraitKey(info.creatureId), { name = "Portrait", size = px, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0), fill = tierColor })
+	local pic2 = Kit.Portrait(pic, Ids.portraitKey(info.creatureId), { name = "Portrait", size = px, position = UDim2.new(0.5, 0, 0, 8), anchor = Vector2.new(0.5, 0), fill = tierColor, creatureId = info.creatureId }) -- M7.5: creatureId so a second creature (z7_t2b) and the panda draw their real model
 	pic2.ZIndex = 4
 	for _, d in ipairs(pic2:GetDescendants()) do
 		if d:IsA("GuiObject") then
@@ -162,6 +162,23 @@ local function build(body: Frame)
 	for _, d in ipairs(chip:GetDescendants()) do
 		if d:IsA("GuiObject") then
 			d.ZIndex = 5
+		end
+	end
+	-- M7.5: the red panda's runner, one short line under the picture (the left column is shorter than the right one; 2 or 3 lines at 200 wide)
+	local runnerH = 0
+	BossPanel._runnerLine = nil
+	do
+		local own = N.m6 and N.m6.special and N.m6.special[info.creatureId]
+		local row = Config.Specials and Config.Specials.ROWS and Config.Specials.ROWS[info.creatureId]
+		if own and own.runner and row and row.collectEveryS then
+			local rt = Hud.fill(own.runner, { s = row.collectEveryS })
+			runnerH = math.ceil(Kit.measure(rt, TY.small, leftW, true).Y) + 4
+			local rl = Kit.Text(body, { name = "RunnerLine", text = rt, size = TY.small, align = Enum.TextXAlignment.Left, position = UDim2.fromOffset(0, 2 * th + 96 + 6), sizeU = UDim2.fromOffset(leftW, runnerH) })
+			rl.TextWrapped = true
+			rl.TextYAlignment = Enum.TextYAlignment.Top
+			rl.ZIndex = 4
+			BossPanel._runnerLine = rl
+			runnerH += 6
 		end
 	end
 	local rx = leftW + 12
@@ -177,8 +194,11 @@ local function build(body: Frame)
 		-- M6-G1 (the grows reader, D7-1 / UI-1): the special has no zone of its own; its line says what it earns like (the own plot's BestZone)
 		local bz = ownBestZone()
 		local d7 = N.m6 and N.m6.day7
-		if d7 and d7.growsShort then
-			zoneText = string.upper(Hud.fill(d7.growsShort, { zone = bz }))
+		-- M7.5: a special may carry its own one-line slot (Rascal Ringtail earns like a Rare, Champ Roo like an Epic): N.m6.special[id].growsShort
+		local own = N.m6 and N.m6.special and N.m6.special[info.creatureId]
+		local line = (own and own.growsShort) or (d7 and d7.growsShort)
+		if line then
+			zoneText = string.upper(Hud.fill(line, { zone = bz }))
 		end
 	end
 	local zoneLine = Kit.Text(right, { name = "Zone", text = zoneText, size = TY.small, align = Enum.TextXAlignment.Left, sizeU = UDim2.new(1, 0, 0, 22) })
@@ -357,7 +377,7 @@ local function build(body: Frame)
 			end)
 		end)
 	end
-	return math.max(2 * th + 96, 134 + 2 * th + rowGap + capH + U.lipPx) + 4, up.face
+	return math.max(2 * th + 96 + runnerH, 134 + 2 * th + rowGap + capH + U.lipPx) + 4, up.face
 end
 
 local function open()

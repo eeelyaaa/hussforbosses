@@ -149,7 +149,7 @@ function Rewards.highestZone(profile: any): number
 			end
 		end
 	end
-	return math.clamp(math.floor(z), 1, 6)
+	return math.clamp(math.floor(z), 1, Config.Zones.count()) -- M7.5 (M75-ZONES): the live zones (6; 7 while ZONE7 is on)
 end
 
 -- ---------------------------------------------------------------- M7: the day-7 rotation (flag DAY7_ROTATION; pure but for the flags)
@@ -235,7 +235,7 @@ function Rewards.day7Of(profile: any, highestZone: number?): Day7
 		out.give, out.stars = "star", stars + 1
 	else
 		local row = D.FULL_STARS_ROW
-		local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, #Ids.ZONES)
+		local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, Config.Zones.count()) -- M7.5: zone 7's Epic is the FIRST, z7_t4
 		out.give, out.stars, out.creatureId, out.level = "full", starsMax, Ids.creature(zone, row.tier), row.level or 1
 	end
 	if #active > 1 then
@@ -262,7 +262,7 @@ end
 -- { kind = 'special', index, creatureId = Ids.SPECIAL, cash } (Config.Rewards.DAY7.ROW once DAY7.LIVE).
 function Rewards.cards(_profile: any, incomePerS: number, highestZone: number?): { any }
 	local out = {}
-	local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, 6)
+	local zone = math.clamp(math.floor(tonumber(highestZone) or 1), 1, Config.Zones.count()) -- M7.5: Ids.creature(7, t) = the FIRST creature
 	for i, row in ipairs(Config.Rewards.DAILY) do
 		local c: any = { kind = row.kind, index = i }
 		if row.kind == "boost" then

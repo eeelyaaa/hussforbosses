@@ -10,7 +10,8 @@ Leaves tools/m5_design_numbers.py untouched: imports its constants and fight mod
              never before the first boss is placed (the model's stand-in for tutorialDone); cash x CASH_SCALE.
   offline    pads fill for min(away, 2 h) of income between days (Config.Base.PAD_CAP_S; timed boosts ignored).
 Also added: the 2x Cash timed boost (income x2 online while it runs; e_run has none because day 5 never came in 2 h),
-and the event 'Rebirth1' = bag Power reaches Config.Rebirth.REQUIRED[1] = 10M (the model never rebirths).
+and the event 'Rebirth1' = bag Power reaches Config.Rebirth.REQUIRED[1] (the model never rebirths). Was 10M when written (PTR-ECON);
+PACE-2 made it 1M (2026-12-01; not carried here then), M75-REBIRTH-2M made it 2M (2026-12-02): REBIRTH_1 follows the live value.
 Self-check: with every switch off and 2 hours, p_run gives the same medians as m5_design_numbers.e_run (printed).
 Nothing here ran in Studio; it is paper.
 """
@@ -19,7 +20,7 @@ import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m5_design_numbers as M  # noqa: E402
 
-REBIRTH_1 = 10e6
+REBIRTH_1 = 2e6  # = Config.Rebirth.REQUIRED[1] (M75-REBIRTH-2M, 2026-12-02)
 TIMED_CAP_S = 7200
 PAD_CAP_S = 7200
 DAILY = [(5, 100, None), (10, 250, None), (0, 0, ('P', 900)), (20, 750, None), (0, 0, ('C', 900)), (30, 2000, None),

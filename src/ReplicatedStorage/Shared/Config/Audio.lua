@@ -85,6 +85,9 @@ Audio.DUCK = {
 	giant_win = { 0.5, 1.8 },
 	meter_full = { 0.5, 1.4 },
 	underdog = { 0.5, 1.4 },
+	-- M7.5 (m75-sound-map.md "Ducking"): the moment worth filming plays alone
+	rex_collapse = { 0.5, 2.0 },
+	gate7_open = { 0.5, 2.0 },
 }
 Audio.DUCK_ATTACK_S = 0.12
 Audio.DUCK_RELEASE_S = 0.6
@@ -372,6 +375,76 @@ Audio.M7 = {
 		giant_keep = "GIANT", giant_yawn = "GIANT", giant_leave = "GIANT", giant_win = "GIANT", giant_here = "BOSS_HOURS", meter_full = "HUSS_METER",
 		underdog = "UNDERDOG", zone_ready = "ZONE_GOALS", titanHourStart = "CALENDAR", rushWeekendStart = "CALENDAR",
 	} :: { [string]: string },
+}
+
+-- ---------------------------------------------------------------------------------------------- M7.5 (M75-SND, requirements/m75-sound-map.md)
+-- Zone 7 (Dino Studs), Big Stomp, the Stampede, Rumble Rex's fall-apart, Spike Stego's rattle, the red panda and bag 7: 15 new keys, 8 reuses
+-- (zone_first, zone_repeat, zone_ready, music_lane, lane_wind, hit_weight1..4, the body-type wind-ups and impacts, hazard_hit, cash_collect are
+-- unchanged and need no row here). Ids, volume, group and 2D/3D are Skins/<id>/Sounds.lua `m75`; every id is 0 until its render is uploaded
+-- (assets-src/audio/m75/upload-list.md), and meanwhile FALLBACK plays an ALREADY-UPLOADED group-owned sound at another speed, or the generated rule
+-- of its family (bed_z7 -> bed_hub, voice_z7 -> voice_z1, thud_bag7 -> the M1 thud set, windup_b / impact_b by body type), or silence. An id of 0 or a
+-- missing row is the fall-back, never an error and never a request for a sound that cannot load (BUG-PERM-1). PROVISIONAL: the manager's listening page decides.
+-- len = the measured file's length; prio / max / rolloff from the map's table (rolloff = { min, max } studs, set per play: it also governs a fall-back).
+Audio.KEYS_M75 = {
+	bed_z7 = { len = 30, max = 1, vary = "none", prio = 20 },
+	gate7_open = { len = 2.0, max = 1, vary = "none", prio = 85, rolloff = { 25, 160 } },
+	stomp_warn = { len = 0.90, max = 1, vary = "none", prio = 70, rolloff = { 12, 100 } },
+	stomp_foot = { len = 0.31, max = 2, vary = "subtle", prio = 85, rolloff = { 15, 100 } },
+	stampede_start = { len = 1.15, max = 1, vary = "none", prio = 70 },
+	stampede_loop = { len = 2.40, max = 1, vary = "none", prio = 40 },
+	stampede_scatter = { len = 0.68, max = 1, vary = "none", prio = 80 },
+	voice_z7 = { len = 0.40, max = 3, vary = "wide", prio = 70, rolloff = { 10, 80 } },
+	element_z7 = { len = 0.15, max = 2, vary = "subtle", prio = 70, rolloff = { 10, 80 } },
+	sig_rattle = { len = 0.65, max = 1, vary = "none", prio = 55, rolloff = { 10, 80 } },
+	rex_collapse = { len = 1.82, max = 1, vary = "none", prio = 88, rolloff = { 20, 120 } },
+	panda_scary = { len = 1.26, max = 1, vary = "none", prio = 50, rolloff = { 10, 60 } },
+	panda_dash = { len = 0.31, max = 2, vary = "none", prio = 50, rolloff = { 10, 60 } },
+	panda_slap = { len = 0.26, max = 1, vary = "none", prio = 70, rolloff = { 10, 60 } },
+	thud_bag7 = { len = 0.31, max = 2, vary = "subtle", prio = 80, rolloffOther = { 8, 60 } }, -- as thud_bag2..6
+}
+-- Preloaded with tier A, but only while ZONE7 is on: the stomp's warning is a riser that must end at the foot, so it cannot load on its first play.
+Audio.TIER_A_M75 = { "stomp_warn", "stomp_foot", "stampede_start", "stampede_scatter", "gate7_open" }
+Audio.M75 = {
+	-- key -> { key = an uploaded key, speed, gain }: what plays while the key's own id is 0 (nil = the family's generated rule, or silence).
+	-- No row: bed_z7 (-> bed_hub), voice_z7 (-> voice_z1), thud_bag7 (-> the M1 thud set), element_z7 and stampede_loop (silent).
+	FALLBACK = {
+		gate7_open = { key = "chest_shake", speed = 0.5, gain = 1.0 },
+		stomp_warn = { key = "windup_heavy", speed = 1.1, gain = 1.0 }, -- a 1 s rise at x1.1 = 0.91 s
+		stomp_foot = { key = "brick_thump", speed = 0.5, gain = 1.0 },
+		stampede_start = { key = "boost_start", speed = 1.1, gain = 1.0 },
+		stampede_scatter = { key = "pop_deflate", speed = 1.0, gain = 1.0 },
+		sig_rattle = { key = "chain_rattle", speed = 1.3, gain = 1.0 },
+		rex_collapse = { key = "bagboss_defeat", speed = 1.0, gain = 1.0 },
+		panda_scary = { key = "pet_chirp", speed = 1.4, gain = 1.0 },
+		panda_dash = { key = "windup_swing", speed = 1.3, gain = 1.0 },
+		panda_slap = { key = "hit_small", speed = 1.2, gain = 1.0 },
+	} :: { [string]: any },
+	-- the flag each key sits behind (Config.Features); a key off here plays nothing and its preload is skipped
+	FLAGS = {
+		bed_z7 = "ZONE7", gate7_open = "ZONE7", stomp_warn = "ZONE7", stomp_foot = "ZONE7", stampede_start = "ZONE7", stampede_loop = "ZONE7",
+		stampede_scatter = "ZONE7", voice_z7 = "ZONE7", element_z7 = "ZONE7", sig_rattle = "ZONE7", rex_collapse = "ZONE7",
+		panda_scary = "RED_PANDA", panda_dash = "RED_PANDA", panda_slap = "RED_PANDA", thud_bag7 = "BAG7",
+	} :: { [string]: string },
+	ZONE = 7, -- the zone whose bed is bed_z7 and whose player hears the stomp
+	-- Big Stomp: read from Controllers/Hazards.stompSnapshot() (the posed state of each print), never a second pattern timer. A state change is
+	-- seen within POLL_S; a snapshot older than STALE_S (the hazard is culled by distance) is ignored; a "down" first seen later than LATE_S
+	-- after the slam is not played (a join mid-stomp).
+	STOMP = { POLL_S = 0.04, STALE_S = 0.25, LATE_S = 0.12 },
+	-- the Stampede (Player attributes Stampede / StampedeLostAt): the loop starts LOOP_DELAY_S after stampede_start, and fades out in LOOP_FADE_S
+	STAMPEDE = { LOOP_DELAY_S = 0.9, LOOP_FADE_S = 0.15 },
+	-- the creatures
+	REX = "z7_t6", -- Rumble Rex: rex_collapse on its defeat
+	RATTLE = { z7_t4b = true } :: { [string]: boolean }, -- Spike Stego: sig_rattle on the wind-up of its signature attack
+	-- the red panda (Player attribute PandaRun = "<spot>:<time>" on its owner). dashS = Config.Specials.ROWS.sp_scrap.dashS (the server collects then).
+	-- The slap is at the server's collect; the dash back follows it. The owner's cash_collect is the existing Base.Collected -> Feel incomeCollect.
+	PANDA = {
+		ATTRIBUTE = "PandaRun",
+		DASH_S_DEFAULT = 0.6,
+		BACK_AFTER_SLAP_S = 0.25,
+		SCARY_MOVES = { bigScary = true, scary = true } :: { [string]: boolean }, -- BossMoves / Feel names the animator may use for Big Scary
+		SCARY_GAP_S = 5, -- never two Big Scary sounds of one panda inside this
+	},
+	GATE = { Y = 14 }, -- gate7_open is 3D at (lane centre X, Y, the old end wall Z = Zones.M5.LANE_END_Z)
 }
 
 return Audio

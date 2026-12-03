@@ -20,6 +20,7 @@ outstanding questions/mockups before building m8."
   options per rarity on a real pad, with the size steps, to the session. This extends `m7-base-rarity.md` (flag `BASE_RARITY`, whose
   treatment pick is still open in `manager-todo.md`); decide there whether the two become one feature.
 - **Agenda item 3 (look-ahead, the manager 2026-12-02):** cosmetics for sale with M9: custom pads and punching bags beside the gloves (`m9-plan.md`, top), so M8's bag upgrades and rarity pads are designed to sit with them.
+- **Look-ahead (the manager, 2026-12-02 night):** a waving glove shopkeeper in the middle of the hub sells the gloves; gloves are M9, so the note is at the top of `m9-plan.md`. If the M8b bigger base moves the hub's middle, leave him a spot.
 - **Agenda item 2:** every outstanding question and mockup at that time: the open rows of `manager-todo.md` (bag 7 look, base rarity
   treatment, Q-M7-GD-1, Q-M7-CT-1, sound picks, carry-stack points) and the M8 / M8b questions in this plan.
 

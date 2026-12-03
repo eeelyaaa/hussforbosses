@@ -158,6 +158,10 @@ local HOOKS: { [string]: Hook } = {
 	OfferReset = { kind = "state", type = "boolean", doc = "true: clears the test player's offers and this session's tile counters (Systems/Offers, scripter C)" },
 	Day7Week = { kind = "config", type = "number", doc = "0..999999: daily.weeks as the day-7 rotation reads it (this week's special, next week's; Systems/Rewards.day7Weeks, flag DAY7_ROTATION); a change re-sends Rewards.State and drops the quote (scripter D)" },
 	CarryLimit = { kind = "config", type = "number", doc = "1..3: replaces the carry-stack limit for every player (Systems/Carry, flag CARRY_STACK, scripter E)" },
+	-- M7.5 W1 (requirements/m7.5-contract.md section 7; scripter A, M75-ZONES, the W1 owner of this file, lands the owners' rows)
+	StompForce = { kind = "config", type = "string", doc = "'hit' = every character in hazard 7's band (the stomp) is hit now; 'clear' = the stomp never hits; unset = its timing. Hazard 7 only (LogForce still covers all) (Systems/Hazards, M75-HZ scripter B; flag ZONE7)" },
+	-- M7.5 W2 (requirements/m7.5-contract.md section 7; scripter C, M75-PANDA, the W2 owner of this file)
+	PandaEvery = { kind = "config", type = "number", doc = "seconds (1..3600): replaces Config.Specials.ROWS.sp_scrap.collectEveryS (45) for the red panda's runner; read at each tick, so a timer already running moves to the new interval (checks use 2) (Systems/RedPanda, M75-PANDA scripter C; flag RED_PANDA)" },
 }
 
 -- PTR-0 (W0-FLAGS): the feature-flag family. HFB_Flag_<NAME> = "on" | "off" forces Config.Features.FLAGS[NAME] either way in

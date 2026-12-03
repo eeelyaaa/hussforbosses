@@ -501,7 +501,7 @@ try("G", function()
 	for id, row in pairs(Brick) do
 		if row.standIn == false then real += 1 end
 	end
-	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1, batch B 10, batch C 10 = 38): the review line builds one slot per row", real == 38, real)
+	C("G1 the skin has " .. real .. " real creature rows (the six, the Bag Brute, batch A 10, the special 1, batch B 10, batch C 10 = 38; + the giant (M7) + zone 7's ten + the panda (M75-SETUP) = 50): the review line builds one slot per row", real == 50, real) -- M75-MERGE rebase
 	local stand = 0
 	for id, row in pairs(Brick) do
 		if id:match("^z%d+_t[1-6]$") and row.standIn ~= false then stand += 1 end

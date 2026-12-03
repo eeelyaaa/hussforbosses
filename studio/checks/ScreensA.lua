@@ -374,10 +374,19 @@ else
 				for _, o in ipairs(f:GetDescendants()) do if o.Name == "Row" then rows += 1 end end
 				check(rows == 2, tag .. ": Perfect Auto Punch row appears for Auto Punch owners (hero + 2 rows)", tostring(rows))
 				audit(tag .. " bag+perfect", root, f, touch)
+				-- M75-MERGE: the top bag follows Config.Bag.tierMax() (7 with BAG7 on in Studio, 6 off); the flag-off wording is proved below
+				local topT = Config.Bag.tierMax()
+				BagPanel.onState({ tier = topT, strengthLevel = topT * Config.Bag.LEVELS_PER_TIER, speedLevel = 10, autoOn = true, perfectOn = true, autoOwned = true, perfectOwned = true }); task.wait()
+				f = Hud.layer():FindFirstChild("Modal_Bag")
+				check(allText(f):find(N.ui.bag.topTier, 1, true) ~= nil, tag .. ": the top bag says so (tier " .. topT .. ")")
+				audit(tag .. " bag capped", root, f, touch)
+				local hadB7 = workspace:GetAttribute("HFB_Flag_BAG7")
+				workspace:SetAttribute("HFB_Flag_BAG7", "off")
 				BagPanel.onState({ tier = 6, strengthLevel = 30, speedLevel = 10, autoOn = true, perfectOn = true, autoOwned = true, perfectOwned = true }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Bag")
-				check(allText(f):find(N.ui.bag.topTier, 1, true) ~= nil, tag .. ": the top bag says so")
-				audit(tag .. " bag capped", root, f, touch)
+				local offT = allText(f)
+				check(Config.Bag.tierMax() == 6 and offT:find(N.ui.bag.topTier, 1, true) ~= nil and (N.bags[7] == nil or offT:find(N.bags[7], 1, true) == nil), tag .. ": BAG7 off: tier 6 is the top bag, as today (no seventh bag named)", (offT:gsub("\n", "|")))
+				workspace:SetAttribute("HFB_Flag_BAG7", hadB7)
 				BagPanel.close()
 			end
 			-- offline
@@ -398,8 +407,8 @@ else
 			f = Hud.layer():FindFirstChild("Modal_Rebirth")
 			if f then
 				check(f:FindFirstChild("Rebirth", true) == nil and f:FindFirstChild("NotReady", true) ~= nil, tag .. ": A17: no REBIRTH button under the requirement; a one-line well says what is missing")
-				local need1 = Config.Rebirth.REQUIRED[1] -- PACE-2: the bar reads the live table (1M since 2026-12-01)
-				local have1 = need1 * 6 / 5 -- exact for whole numbers (1.2M), so the round-down counter reads it as is
+				local need1 = Config.Rebirth.REQUIRED[1] -- PACE-2: the bar reads the live table (2M since M75-REBIRTH-2M, 2026-12-02)
+				local have1 = need1 * 6 / 5 -- exact for whole numbers (2.4M), so the round-down counter reads it as is
 				Counters.setPower(have1); Rebirth.onProfile({ power = have1 }); task.wait()
 				f = Hud.layer():FindFirstChild("Modal_Rebirth")
 				audit(tag .. " rebirth", root, f, touch)

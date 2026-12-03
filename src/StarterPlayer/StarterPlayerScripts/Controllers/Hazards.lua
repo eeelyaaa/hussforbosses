@@ -24,9 +24,16 @@ local SharedHazards = require(Shared.Hazards)
 local Clock = require(script.Parent.Clock)
 local BossVisuals = require(script.Parent.BossVisuals)
 
+-- M7.5 (M75-HZ) 7 Big Stomp (m7.5-contract.md 3.1): the model Hazard_7 (only in Workspace while ZONE7 is on: the server parks it in
+--   ServerStorage otherwise, so this client never sees it) has Print_k (static pads), Shadow_k, Foot_k (k = 1..3) and Leg (static). Each
+--   frame, from Shared/Hazards.stompState(k, Clock.now()) (the server clock every client shares, so two clients agree): the shadow grows
+--   from nothing to the print's size over warn_s (it teaches the stomp before the foot falls), the foot falls in the last fall_s of
+--   the warning and touches the print exactly when the server's hit box starts, stays down_s, then lifts over rise_s. Slam shake, dust,
+--   near-miss and sounds are Feel / Audio (W2): they read Hazards.stompSnapshot() or the same phase function.
 local Hazards = {}
 local logs = {} -- model -> { track, shadow, groundY }   (hazard 1)
 local others = {} -- model -> { id, track, body, chain, shadow, tiles, marker, markerOn, bodyOn }   (hazards 2..6)
+local stomps = {} -- model -> { track, prints = { [k] = { foot, footSize, footOffset, shadow, shadowSize, state, phase, footY } } }   (hazard 7)
 local last = { off = 0, t = 0 }
 local started = false
 local DRAW_RANGE = 420 -- studs from the camera; farther hazards are not posed (nobody can see them)
@@ -243,6 +250,158 @@ local function renderOther(d, t: number)
 	warnMarker(d, t)
 end
 
+-- ------------------------------------------------------------------------------------------------ hazard 7: Big Stomp (M7.5)
+local function boxOf(inst: Instance): (CFrame?, Vector3?)
+	if inst:IsA("BasePart") then
+		return inst.CFrame, inst.Size
+	elseif inst:IsA("Model") then
+		return inst:GetBoundingBox()
+	end
+	return nil, nil
+end
+
+local function pivotOf(inst: Instance): CFrame
+	return if inst:IsA("Model") then inst:GetPivot() else (inst :: BasePart).CFrame
+end
+
+local function setShown(inst: Instance, shown: boolean)
+	local m = if shown then 0 else 1
+	if inst:IsA("BasePart") then
+		inst.LocalTransparencyModifier = m
+	end
+	for _, p in ipairs(inst:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.LocalTransparencyModifier = m
+		end
+	end
+end
+
+-- Looks for the parts of print k that are not found yet (they may stream in after the model). Returns true when foot and shadow are in.
+local function stompParts(d, k: number): boolean
+	local pr = d.prints[k]
+	local m = d.model
+	local S = Config.Hazards.STOMP
+	if not pr.foot then
+		local foot = m:FindFirstChild("Foot_" .. k)
+		local cf, size
+		if foot then
+			cf, size = boxOf(foot)
+		end
+		if foot and cf and size then
+			pr.foot = foot
+			pr.footHalfY = size.Y / 2
+			pr.footRot = cf.Rotation
+			pr.footOffset = cf:ToObjectSpace(pivotOf(foot)) -- the pivot seen from the box centre (kept through every pose)
+		end
+	end
+	if not pr.shadow then
+		local sh = m:FindFirstChild("Shadow_" .. k)
+		if sh then
+			pr.shadow = sh
+			if sh:IsA("BasePart") then
+				pr.shadowCF = sh.CFrame
+				pr.shadowY = sh.Size.Y
+			end
+		end
+	end
+	if pr.restY == nil then
+		-- the foot rests on its print pad's top when the pad is there, else on the lane (TrackHome's height)
+		local pad = m:FindFirstChild("Print_" .. k)
+		local cf, size
+		if pad then
+			cf, size = boxOf(pad)
+		end
+		if cf and size then
+			pr.restY = cf.Position.Y + size.Y / 2
+		elseif pr.foot then
+			pr.restY = d.track.home.Position.Y
+		end
+	end
+	local c = d.track.home.Position + d.track.across * S.ACROSS[k] + d.track.along * S.ALONG[k]
+	pr.centre = Vector3.new(c.X, d.track.home.Position.Y, c.Z)
+	return pr.foot ~= nil and pr.shadow ~= nil
+end
+
+local function setupStomp(model: Model)
+	local function build()
+		if stomps[model] or typeof(model:GetAttribute("TrackHome")) ~= "CFrame" then
+			return
+		end
+		local track = SharedHazards.trackOf(model)
+		if not track then
+			return
+		end
+		local d = { model = model, track = track, prints = {} }
+		for k = 1, Config.Hazards.STOMP.prints do
+			d.prints[k] = { state = "up", phase = 0 }
+		end
+		stomps[model] = d
+	end
+	build()
+	if not stomps[model] then
+		model:GetAttributeChangedSignal("TrackHome"):Connect(build)
+	end
+end
+
+local stompFootLift = SharedHazards.stompFootLift -- the foot's underside above its print at a phase (Shared: pure, checked in edit mode)
+
+local function renderStomp(d, t: number)
+	local S = Config.Hazards.STOMP
+	d.t = t
+	if not d.complete then
+		local all = true
+		for k = 1, S.prints do
+			if not stompParts(d, k) then
+				all = false
+			end
+		end
+		d.complete = all
+	end
+	for k = 1, S.prints do
+		local pr = d.prints[k]
+		local state, ph = SharedHazards.stompState(k, t)
+		pr.state, pr.phase = state, ph
+		if pr.foot and pr.restY then
+			local lift = stompFootLift(ph)
+			local bottom = pr.restY + lift
+			local box = CFrame.new(pr.centre.X, bottom + pr.footHalfY, pr.centre.Z) * pr.footRot
+			local target = box * pr.footOffset
+			if pr.foot:IsA("Model") then
+				pr.foot:PivotTo(target)
+			else
+				pr.foot.CFrame = target
+			end
+			pr.footY = bottom
+		end
+		if pr.shadow then
+			local shown = state ~= "up"
+			local scale = if state == "warn" then math.max(0.05, ph / S.warn_s) else 1
+			pr.shadowScale = if shown then scale else 0
+			if pr.shadow:IsA("BasePart") and pr.shadowCF then
+				pr.shadow.Size = Vector3.new(S.print_across * scale, pr.shadowY, S.print_along * scale)
+				pr.shadow.CFrame = pr.shadowCF
+			end
+			if pr.shadowShown ~= shown then
+				pr.shadowShown = shown
+				setShown(pr.shadow, shown)
+			end
+		end
+	end
+end
+
+-- For checks and W2 (Feel, Audio): every print of the first live stomp model { [k] = { state, phase, footY, shadowScale, restY,
+-- centre } } and the clock time it was posed at, or nil.
+function Hazards.stompSnapshot()
+	for _, d in pairs(stomps) do
+		local out = {}
+		for k, pr in ipairs(d.prints) do
+			out[k] = { state = pr.state, phase = pr.phase, footY = pr.footY, shadowScale = pr.shadowScale, restY = pr.restY, centre = pr.centre }
+		end
+		return out, d.t
+	end
+	return nil, nil
+end
+
 local function setup(model: Instance)
 	if not model:IsA("Model") then
 		return
@@ -258,6 +417,10 @@ local function setup(model: Instance)
 	elseif id >= 2 and id <= 6 then
 		if not others[model] then
 			setupOther(model, id)
+		end
+	elseif id == SharedHazards.STOMP_ID then
+		if not stomps[model] then
+			setupStomp(model)
 		end
 	end
 end
@@ -277,6 +440,16 @@ local function render()
 		end
 		if not camPos or (camPos - d.track.home.Position).Magnitude < DRAW_RANGE then
 			renderOther(d, t)
+		end
+	end
+	-- M7.5 hazard 7 (a model that left Workspace, ZONE7 off, is forgotten; it comes back through the tag's Added signal)
+	for model, d in pairs(stomps) do
+		if not model:IsDescendantOf(workspace) then
+			stomps[model] = nil
+			continue
+		end
+		if not camPos or (camPos - d.track.home.Position).Magnitude < DRAW_RANGE then
+			renderStomp(d, t)
 		end
 	end
 end

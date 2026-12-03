@@ -68,10 +68,21 @@ local function feed(t, m)
 	if kind == "pass" then t.pass += 1 elseif kind == "fail" then t.fail += 1; table.insert(t.fails, (m:gsub("|", "/")):sub(1, 110)) end
 end
 
+-- M75-MERGE (TEAM CALL M75-Z-3): the flag hooks the RUNNER set in edit mode before Play (the Live flag set, HFB_Flag_ZONE7 = "off" for the
+-- six-zone runs) are on purpose: kept for every call of the list, never cleared and never a "hook left armed" FAIL (before, the first call
+-- cleared them, so the rest of the list ran with Studio's flags)
+local RUNNER_FLAGS = {}
+for k, v in pairs(workspace:GetAttributes()) do
+	if k:sub(1, 9) == "HFB_Flag_" then RUNNER_FLAGS[k] = v end
+end
 local function leftovers()
 	local left = {}
-	for k in pairs(workspace:GetAttributes()) do
-		if k:sub(1, 4) == "HFB_" and not KEEP[k] then table.insert(left, k) end
+	for k, v in pairs(workspace:GetAttributes()) do
+		if k:sub(1, 4) == "HFB_" and not KEEP[k] and not (RUNNER_FLAGS[k] ~= nil and RUNNER_FLAGS[k] == v) then table.insert(left, k) end
+	end
+	-- a runner flag a check changed or cleared goes back to the runner's value for the next call
+	for k, v in pairs(RUNNER_FLAGS) do
+		if workspace:GetAttribute(k) ~= v then workspace:SetAttribute(k, v) end
 	end
 	return left
 end

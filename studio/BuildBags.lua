@@ -20,7 +20,10 @@ local HttpService = game:GetService("HttpService")
 local brick = RS:FindFirstChild("Skins") and RS.Skins:FindFirstChild("brickbrawl")
 if not (brick and brick:FindFirstChild("Dressing") and brick:FindFirstChild("Tokens") and brick:FindFirstChild("Models")) then error("BuildBags: Skins.brickbrawl missing; run the DevSync sync first", 0) end
 local Dr, Tokens, Models = require(brick.Dressing), require(brick.Tokens), require(brick.Models)
-if not (Dr.bags and #Dr.bags == 6 and Models.bags and #Models.bags == 6) then error("BuildBags: the synced skin has no six bag rows (Dressing.bags, Models.bags); run the DevSync sync first", 0) end
+if not (Dr.bags and #Dr.bags >= 6 and Models.bags and #Models.bags >= 6) then error("BuildBags: the synced skin has no six bag rows (Dressing.bags, Models.bags); run the DevSync sync first", 0) end
+-- M75-BAG7B: tier 7 (Fossil Bag, PROVISIONAL) is built when the skin has its Dressing row. Its model name is Models.bags[7]; until that row lands (M75-SETUP's Models.lua) the name below is used.
+local HAS7 = Dr.bags[7] ~= nil
+local function modelName(t) return Models.bags[t] or (t == 7 and "Bag_Fossil") or ("Bag_t" .. t) end
 local C = Tokens.colors
 local function loadLib(name)
 	local m = Instance.new("ModuleScript"); m.Name = name
@@ -59,7 +62,7 @@ local function buildTier(t)
 	local R = Dr.bags[t]
 	local H = R.height
 	local m = Instance.new("Model")
-	m.Name = Models.bags[t]
+	m.Name = modelName(t)
 	m:SetAttribute("Tier", t)
 	m:SetAttribute("BuiltBy", "BuildBags")
 	local u = (H - 4) / 2 -- the lower and the upper body slab
@@ -96,6 +99,23 @@ local function buildTier(t)
 			k += 1
 			box(m, "Ring" .. k, o[1], 1, o[2], 1, 1, 1, R.d2, { neon = true })
 		end
+	elseif t == 7 then -- M75-BAG7B: Fossil Bag. Four amber Neon cubes set in the bone (d1), a crown on the cap that no other tier has: four upright 1 x 2 x 1 corner plates (d2) with amber Neon tips
+		-- and four 1 x 1 x 1 edge plates, none in the chain's column (m7-bag7-look.md; render_bags.py t == 7). Render (x, y) = this (z, x).
+		box(m, "Amber1", -2, y0 + 2.5, -1, 1, 1, 1, R.d1, { neon = true })
+		box(m, "Amber2", -2, y0 + 8.5, 1, 1, 1, 1, R.d1, { neon = true })
+		box(m, "Amber3", 1, y0 + 3.5, 2, 1, 1, 1, R.d1, { neon = true })
+		box(m, "Amber4", 0, y0 + 8, -2, 1, 1, 1, R.d1, { neon = true })
+		local k = 0
+		for _, o in ipairs({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }) do
+			k += 1
+			box(m, "CrownPost" .. k, o[1], top + 1, o[2], 1, 2, 1, R.d2)
+			box(m, "CrownTip" .. k, o[1], top + 2.5, o[2], 1, 1, 1, R.d1, { neon = true })
+		end
+		k = 0
+		for _, o in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+			k += 1
+			box(m, "CrownEdge" .. k, o[1], top + 0.5, o[2], 1, 1, 1, R.d2)
+		end
 	end
 	do -- the chain (F6, zfight fix 2026-11-28): 1 x 1 ink links from INSIDE the beam (top at local 7.5; the beam's underside is local 7, so the chain's top face is hidden in the
 		-- beam and no face of it shares a plane with the post or the beam) down to INSIDE the cap (bottom 0.5 below the cap's top, hidden in the 3 x 3 cap). n = ceil(L / 1.5) equal links
@@ -113,16 +133,22 @@ local function buildTier(t)
 	return m
 end
 for t = 1, 6 do buildTier(t) end
+if HAS7 then buildTier(7) end
 folder.Parent = SSS
 
 local function partsOf(root) local c = 0 for _, d in ipairs(root:GetDescendants()) do if d:IsA("BasePart") then c += 1 end end return c end
 local counts, maxN = {}, 0
-for t = 1, 6 do local n = partsOf(folder:GetChildren()[t]); counts[t] = n; maxN = math.max(maxN, n) end
-check(("six models %s, parts per tier %s (each <= 16)"):format(table.concat(Models.bags, ","), table.concat(counts, "/")), #folder:GetChildren() == 6 and maxN <= 16)
-for t = 1, 6 do
-	local m = folder:FindFirstChild(Models.bags[t]); local r = Dr.bags[t]
+for t = 1, 6 do local n = partsOf(folder:FindFirstChild(modelName(t))); counts[t] = n; maxN = math.max(maxN, n) end
+check(("six models %s, parts per tier %s (each <= 16)"):format(table.concat(Models.bags, ",", 1, 6), table.concat(counts, "/")), #folder:GetChildren() == (HAS7 and 7 or 6) and maxN <= 16)
+if HAS7 then
+	counts[7] = partsOf(folder:FindFirstChild(modelName(7)))
+	-- TEAM CALL M75-BAG7B-1: the one tier above 16. 23 parts (+7 a bag), measured in decisions.md; tiers 1..6 keep the 16 check.
+	check(("tier 7 model %s: %d parts (<= 23, TEAM CALL M75-BAG7B-1; tiers 1..6 stay <= 16)"):format(modelName(7), counts[7]), counts[7] <= 23)
+end
+for t = 1, (HAS7 and 7 or 6) do
+	local m = folder:FindFirstChild(modelName(t)); local r = Dr.bags[t]
 	local lo, hi = 1e9, -1e9
-	for _, d in ipairs(m:GetChildren()) do if d:IsA("BasePart") and not d.Name:match("^Ring") and not d.Name:match("^Crystal") and not d.Name:match("^Chain") then lo = math.min(lo, d.Position.Y - d.Size.Y / 2); hi = math.max(hi, d.Position.Y + d.Size.Y / 2) end end
+	for _, d in ipairs(m:GetChildren()) do if d:IsA("BasePart") and not d.Name:match("^Ring") and not d.Name:match("^Crystal") and not d.Name:match("^Chain") and not d.Name:match("^Crown") then lo = math.min(lo, d.Position.Y - d.Size.Y / 2); hi = math.max(hi, d.Position.Y + d.Size.Y / 2) end end
 	check(("tier %d body %.1f tall (style guide %d), centred on the bag's centre"):format(t, hi - lo, r.height), math.abs(hi - lo - r.height) < 0.01 and math.abs((hi + lo) / 2) < 0.01)
 end
 
@@ -137,7 +163,7 @@ for _, plot in ipairs(Plots:GetChildren()) do
 		local body = bag:FindFirstChild("Body")
 		if body and body:IsA("BasePart") then body.Transparency = 1; nProxy += 1 end
 		local tier = math.clamp(plot:GetAttribute("BagTier") or 1, 1, 6)
-		local look = folder:FindFirstChild(Models.bags[tier]):Clone()
+		local look = folder:FindFirstChild(modelName(tier)):Clone()
 		look.Name = "Look"
 		look:SetAttribute("Tier", tier)
 		look:SetAttribute("BuiltBy", "BuildBags")
@@ -163,7 +189,7 @@ do
 	local function swapNow(plot, tier)
 		local bag = plot.Bag
 		local cur = bag:FindFirstChild("Look"); if cur then cur:Destroy() end
-		local look = folder:FindFirstChild(Models.bags[tier]):Clone(); look.Name = "Look"; look:SetAttribute("Tier", tier); look:SetAttribute("BuiltBy", "BuildBags")
+		local look = folder:FindFirstChild(modelName(tier)):Clone(); look.Name = "Look"; look:SetAttribute("Tier", tier); look:SetAttribute("BuiltBy", "BuildBags")
 		look:PivotTo(frameOf(plot)); look.Parent = bag
 		return look
 	end
@@ -207,15 +233,15 @@ end
 -- ---------------------------------------------------------------- stud audit and z-fighting (the six models are set out in a row in the air to be scanned too)
 do
 	local tmp = Instance.new("Folder"); tmp.Name = "TmpBagCheck"; tmp.Parent = workspace
-	for t = 1, 6 do
-		local c = folder:FindFirstChild(Models.bags[t]):Clone()
+	for t = 1, (HAS7 and 7 or 6) do
+		local c = folder:FindFirstChild(modelName(t)):Clone()
 		c:PivotTo(CFrame.new(100 + 20 * t, 800, 100))
 		c.Parent = tmp
 	end
 	local a = StudLook.audit(tmp, { smoothNames = {} })
 	local n = 0
 	for _, d in ipairs(a.bad) do if not (d.Material == Enum.Material.Neon) then n += 1; print("BuildBags: stud audit bad " .. d:GetFullName()) end end
-	check(("stud look audit over the six models (%d studded, %d bad, %d fractional X/Z)"):format(a.studded, n, #a.fractional), n == 0 and #a.fractional == 0)
+	check(("stud look audit over the bag models (%d studded, %d bad, %d fractional X/Z)"):format(a.studded, n, #a.fractional), n == 0 and #a.fractional == 0)
 	local zf, nboxes, nskip = WK.zfight(0.1)
 	for i, pr in ipairs(zf) do if i <= 20 then print(("BuildBags: ZFIGHT %s <-> %s (%s)"):format(pr[1]:GetFullName(), pr[2]:GetFullName(), pr[3])) end end
 	check(("ZFIGHT (%d visible boxes scanned incl. the six models and every plot, %d rotated skipped): %d pairs"):format(nboxes, nskip, #zf), #zf == 0)
@@ -227,6 +253,7 @@ do
 	local worst = 0
 	for t = 1, 6 do worst = math.max(worst, counts[t]) end
 	print(("BuildBags: bag Look parts in the place: %d"):format(total))
-	check(("bag parts in the place now: %d (8 x tier 1); the worst case with every plot on tier 6 is %d"):format(total, 8 * counts[6]), total > 0 and 8 * worst <= 120) -- M5 G2: the M5 budget (m5-plan "Budget": plots <= 1,350) replaces the old 100; plots 1,256 + the tier-6 worst case 40 more = 1,296
+	check(("bag parts in the place now: %d (8 x tier 1); the worst case with every plot on tier 6 is %d"):format(total, 8 * counts[6]), total > 0 and 8 * worst <= 120)
+	if HAS7 then check(("tier 7 worst case (BAG7 on, every plot at Strength 31): %d parts (8 x %d), +%d over tier 6's worst; bag looks are counted apart from WorldHub's 960 plot parts"):format(8 * counts[7], counts[7], 8 * (counts[7] - counts[6])), 8 * counts[7] <= 184) end -- M5 G2: the M5 budget (m5-plan "Budget": plots <= 1,350) replaces the old 100; plots 1,256 + the tier-6 worst case 40 more = 1,296
 end
 print(("BuildBags: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))

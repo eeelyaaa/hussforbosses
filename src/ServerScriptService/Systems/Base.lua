@@ -593,7 +593,7 @@ function Base.trySwap(player: Player, spotIndex: any): string?
 	return result(player, "swap", nil, spotIndex, value)
 end
 
-function Base.trySell(player: Player): string?
+function Base.trySell(player: Player, sure: any): string?
 	local p = Session.get(player)
 	if not p then
 		return result(player, "sell", "state")
@@ -604,6 +604,10 @@ function Base.trySell(player: Player): string?
 	local c = Carry.get(player)
 	if not c or c.state ~= "carrying" then
 		return result(player, "sell", "notCarrying")
+	end
+	-- M75-SEC L3: a carried special (Champ Roo, the giant, the panda) sells only with the confirm, as a placed one does
+	if Ids.isSpecial(c.creatureId) and sure ~= true then
+		return result(player, "sell", "confirm")
 	end
 	if not ownPlot(player) or not Carry.insideOwnPlot(player) then
 		return result(player, "sell", "range")
@@ -687,7 +691,7 @@ function Base.precious(p: any, b: any): boolean
 	if (b.bought ~= nil and b.bought ~= false) or b.variant == "titan" then
 		return true
 	end
-	if Ids.SPECIAL ~= nil and b.creatureId == Ids.SPECIAL then
+	if Ids.isSpecial(b.creatureId) then -- M75-MERGE: every special (Champ Roo, the giant, the panda), not Champ Roo alone
 		return true
 	end
 	if (tonumber(b.level) or 1) >= (Config.Base.SELL_PRECIOUS_LEVEL or math.huge) then
@@ -874,7 +878,7 @@ function Base.start()
 		if payload.spotIndex ~= nil then
 			Base.trySellPlaced(player, payload.spotIndex, payload.sure) -- M6 N12: a placed boss, from its panel
 		else
-			Base.trySell(player)
+			Base.trySell(player, payload.sure) -- M75-SEC L3
 		end
 	end)
 	Net.onServerEvent("Base", "TakeCrate", function(player, payload)

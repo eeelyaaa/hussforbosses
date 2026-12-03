@@ -434,12 +434,16 @@ Already answered and not repeated here: the Zone 7 theme, the eleven creatures, 
 - **The Stampede.** Default: built. Reply "no Stampede" to drop it (it is the first thing cut if time runs short).
 - **Bag 7's look.** Default: 7A Fossil Bag (follows the approved Dino Studs). `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. Reply 7B or 7C to change it.
 - **Sound picks for the new sounds:** a listening page will be at `assets-src/audio/m75/candidates/index.html`; the team uses its first pick until you choose.
+### First rebirth at 2M (M75-REBIRTH-2M, your 2026-12-02 change; unflagged, it ships with your NEXT publish, Zone 7 or not)
+- [ ] **After that publish: Shut Down All Servers** (Creator Dashboard > the experience > Servers, or "migrate to latest update"). A server
+  still on the old code lets a player rebirth at 1M until it restarts. Players between 1M and 2M Power who have not rebirthed lose the
+  ready badge until 2M; nobody who already rebirthed is touched; no save change. Evidence `verification/m75-rebirth-2m.md`.
 ### Notes
 - Base rarity on pads is M8 (planning session first), not in this update. The Lucky Spin does not gain zone 7 (policy; default stands).
 - Pacing proposal: ready for the Saturday 12 Dec event, with the second full regression run after the gate. The date is yours.
 
 ### M7.5: BLOCKED: manager, computer use for the creature import (orchestrator, 2026-12-02)
-- [ ] Reply in the build chat so the access card for **Roblox Studio** comes up again, and allow it. The main session then imports the eleven Zone 7 creatures itself (15 FBX + one texture, group-owned). Nothing else is needed from you for it. Until then the creatures run on stand-in boxes and every look on screen is UNVERIFIED.
+- [x] DONE 2026-12-02 (access granted, creatures imported: `verification/m75-model-import.md`). Was: Reply in the build chat so the access card for **Roblox Studio** comes up again, and allow it. The main session then imports the eleven Zone 7 creatures itself (15 FBX + one texture, group-owned). Nothing else is needed from you for it. Until then the creatures run on stand-in boxes and every look on screen is UNVERIFIED.
 
 ### Map question before Zone 7 (orchestrator, 2026-12-02; the map rule, 2026-11-30)
 - Zone 7 is a new area. Make a map mockup (top-down plan + views) for it before its world build in part two? ANSWERED 2026-12-02: the manager approved the Zone 7 FigCraft mockups ("cool. I love it"); the build follows them. Was: Default: no; the builder

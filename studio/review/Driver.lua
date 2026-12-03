@@ -9,8 +9,10 @@ D.BREAK = 1.0
 -- M6-REV-1: the order a creature plays in, resolved per creature (a move it has no table for is skipped: Champ Roo has only idle, jab (inside the idle) and cheer
 -- of its own, the rest fall to the biped set). "windup" is the fight-back pair: the derived wind-up (0.6 s) then the strike. "walk" plays in place.
 D.BOSS_MOVES = { "idle", "walk", "guard", "hitGood", "hitPerfect", "hitBig", "staggered", "windup", "attack", "lastHeart", "gloat", "cheer",
-	"enrageRoar", "pad1", "pad2", "pad3", "pad4", "notice", "defeat", "carryRock" }
-D.LOOP_HOLD = { guard = 3.0, carryRock = 3.0, walk = 4.0 } -- other loops play their full length (the special's idle is 12 s: it holds Lil Jab's jab)
+	"enrageRoar", "pad1", "pad2", "pad3", "pad4", "notice", "defeat", "carryRock",
+	-- M75-LAB: Rascal Ringtail's own (Moves.EXTRA_NAMES: skipped by every creature that has no table for them)
+	"bigScary", "dash", "slap", "shadowBox" }
+D.LOOP_HOLD = { guard = 3.0, carryRock = 3.0, walk = 4.0, dash = 3.0 } -- other loops play their full length (the special's idle is 12 s: it holds Lil Jab's jab)
 D.WINDUP_S = 0.6
 D.HOLD_BREAK = 0.4 -- the break between two plays of a held move
 D.CLIPS = { "jab3", "bigThird", "flinch", "carryHold", "knockdown", "stun" }

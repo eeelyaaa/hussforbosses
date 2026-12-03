@@ -4,8 +4,8 @@
 --   1. BRIEF arrival (titanHere, rushStart; EVT-UI-1): a compact stud plate (one headline line + one short line, 300 x 50 design px, was 400 x 92)
 --      drops in (0.15 s, one 4 px shake), holds Config.Events.NOTIFY_S (3 s), then shrinks and flies into the chip. Icon (Icons.titan / rareRush /
 --      event; id 0 = no icon), headline from Names.events[key], the creature name (Titan) or the rush line. A tap on the plate opens the card.
---   2. NOTICE (every other key: titanSoon, titanBeaten, titanMore, titanLeaving, titanGone, rushEnd, titanBeatenGlobal): a white stud plate with the
---      text, the same 4 s. The end of an event (titanGone, rushEnd) is such a notice.
+--   2. NOTICE (every other key: titanSoon, titanBeaten, titanMore, titanLeaving, titanGone, rushEnd, titanBeatenGlobal, giantSoon/Leaving/Gone,
+--      titanHourStart, rushWeekendStart, underdog, meterFull): a stud plate (M75-NOTICE-STUDS; it was a flat white well) with the text, the same 4 s. The end of an event (titanGone, rushEnd) is such a notice.
 --   3. the timer CHIP (while Events.State says an event runs; EVT-UI-1): a small stud button, the event's icon and a live M:SS, right of centre
 --      (CHIP_BIAS), clear of the counters, the slot stacks and the Huss button. The last Config.Events.CHIP_WARN_S seconds it turns to the warning
 --      colour and pops each second. Tap (or the gamepad button) shows the brief plate again for NOTIFY_S (Controllers/EventGuide still aims
@@ -440,12 +440,26 @@ local function buildBig(key: string, kind: string, args)
 	return group, plate, nil, zone, BIG_H, dx
 end
 
+-- M75-NOTICE-STUDS (the manager, 2026-12-02: "the notifications with white background, they don't have a stud background like all our other UIs.
+-- they should"): a notice is a STUD plate like the brief plate and the toasts, not a flat white well. The colour is the event's (Titan orange, Rush
+-- blue; the giant's red is not used on a notice, the style guide has no red toast) and plateBlue for a notice that belongs to no event (UNDERDOG!,
+-- the Huss meter, the calendar starts). The words stand on the studs as everywhere else (REL-UI-1: white, the heavy face, the ink outline). Size,
+-- position, timing and wording are as they were.
+local function noticeFill(key: string): Color3
+	local kind = KIND_OF_KEY[key]
+	if kind == "titan" or kind == "rush" then
+		return eventColour(kind)
+	end
+	return C.plateBlue
+end
+
 local function buildNotice(key: string, kind: string, args)
 	local w, dx = fit(NOTICE_MAX_W, true)
 	local text = announceText(key, args)
 	local group = groupFor("Notice", w, 62)
-	local plate = Kit.Plate(group, { name = "NoticePlate", fill = C.white, size = UDim2.fromOffset(w, 62), position = UDim2.fromOffset(6, 6), quiet = true, outline = U.wellOutlinePx })
-	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, color = C.ink, plain = true, body = true, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
+	local plate = Kit.Plate(group, { name = "NoticePlate", fill = noticeFill(key), size = UDim2.fromOffset(w, 62), position = UDim2.fromOffset(6, 6) })
+	local label = Kit.Text(plate, { name = "Text", text = text, size = TY.small, position = UDim2.fromOffset(10, 0), sizeU = UDim2.new(1, -20, 1, 0) })
+	label.ZIndex = 3
 	label.TextWrapped = true
 	-- size the plate to its text: one line 40, two 62
 	local bh = label.TextBounds.Y

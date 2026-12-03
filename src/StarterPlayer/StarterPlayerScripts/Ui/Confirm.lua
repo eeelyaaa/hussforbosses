@@ -123,7 +123,7 @@ local function open(kind: string, info)
 			elseif placedSale then
 				send("Base", "Sell", { spotIndex = info.spotIndex, sure = true })
 			else
-				send("Base", "Sell", {})
+				send("Base", "Sell", { sure = true }) -- M75-SEC L3: the confirm is the hold; the server refuses a carried special without it
 			end
 			Confirm.close()
 		end

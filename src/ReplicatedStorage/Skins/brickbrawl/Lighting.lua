@@ -16,7 +16,7 @@
 --   enabled                      false = the controller does nothing (stub skin)
 --   setName                      the name of the set in use (printed by SetupLighting; the stub says "stub")
 --   tweenS                       seconds to ease between two zone shifts
---   zones[z]                     one row per zone 1..6 (the lane's zone; bases use zones[1]); only these four values change
+--   zones[z]                     one row per zone 1..7 (7 added by M75-WORLD; the controller reads rows up to Config.Zones.count()) (the lane's zone; bases use zones[1]); only these four values change
 --       atmosphereColor, atmosphereDensity   -> Lighting.Atmosphere.Color / .Density
 --       tint                                 -> Lighting.ColorCorrection.TintColor
 --       outdoorAmbient                       -> Lighting.OutdoorAmbient
@@ -82,6 +82,7 @@ local CLASSIC = {
 		{ atmosphereColor = hex("#E3F1FF"), atmosphereDensity = 0.28, tint = hex("#EEF6FF"), outdoorAmbient = hex("#B4C4E0") }, -- 4 Ice Blocks
 		{ atmosphereColor = hex("#FFB894"), atmosphereDensity = 0.30, tint = hex("#FFE0CC"), outdoorAmbient = hex("#C09A90") }, -- 5 Lava Bricks
 		{ atmosphereColor = hex("#B7A8FF"), atmosphereDensity = 0.26, tint = hex("#EDE6FF"), outdoorAmbient = hex("#A9A3E0") }, -- 6 Space Baseplate (daytime: ClockTime 20 not used, see verification)
+		{ atmosphereColor = hex("#F3E6B8"), atmosphereDensity = 0.27, tint = hex("#FFF4DA"), outdoorAmbient = hex("#B9AE96") }, -- 7 Dino Studs (M75-WORLD: a warm dry valley, daytime; PROVISIONAL with the theme)
 	},
 
 	-- Phone fallback (style guide): fewer effects, the same colour. Atmosphere, ColorCorrection and the zone tweens stay.
@@ -126,6 +127,7 @@ local SETS = {
 			{ atmosphereDensity = 0.24 },
 			{ atmosphereDensity = 0.26 },
 			{ atmosphereDensity = 0.22 },
+			{ atmosphereDensity = 0.23 }, -- 7 Dino Studs
 		},
 	}),
 }

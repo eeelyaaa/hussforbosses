@@ -55,20 +55,9 @@ function ZoneGoals.enabled(): boolean
 	return Config.Features.on("ZONE_GOALS")
 end
 
--- The live zone count: Zones.count() once P2-W1 adds it; until then the six zones, plus zone 7 only while ZONE7 is on.
+-- The live zone count (M7.5, M75-ZONES; m7.5-contract.md 1.1): the switch, Config.Zones.count() (re-exported as Systems/Zones.count).
 function ZoneGoals.zoneCount(): number
-	local z = Zones :: any
-	if type(z.count) == "function" then
-		local ok, n = pcall(z.count)
-		if ok and typeof(n) == "number" then
-			return n
-		end
-	end
-	local all = (Ids :: any).ZONES_ALL
-	if Config.Features.on("ZONE7") and type(all) == "table" then
-		return #all
-	end
-	return #Ids.ZONES
+	return Zones.count()
 end
 
 local function flagName(n: number): string

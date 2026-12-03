@@ -20,22 +20,32 @@ if not RunService:IsStudio() then purge() return end
 local root = workspace:WaitForChild("ReviewLine", 10)
 if not root then return end
 local last = {}
--- A held ProximityPrompt does it: touching a pad never teleports anyone (the manager walks the hub while play-testing).
-local function hook(pad, target)
-	local prompt = pad:WaitForChild("Prompt", 5)
-	if not prompt then return end
-	prompt.Triggered:Connect(function(plr)
-		if last[plr] and os.clock() - last[plr] < 2 then return end
+local Players = game:GetService("Players")
+-- M75-LAB (the manager: "put a teleport pad in the middle ... so I can step on it"): a pad is any Part under the line that carries the attribute LabTarget (the
+-- name of a part in the line to land on). STEPPING on it moves the character (server side, Studio only; the lab is never in a live server). 3 s debounce per
+-- player; the landing spots are 12+ studs from every pad so arriving never fires one. Pads are Touched-only: nothing to press, so it works on touch and gamepad.
+local DEBOUNCE = 3
+local function hook(pad)
+	local targetName = pad:GetAttribute("LabTarget")
+	local target = targetName and root:FindFirstChild(targetName, true)
+	if not target then return end
+	pad.Touched:Connect(function(hit)
+		local char = hit:FindFirstAncestorOfClass("Model")
+		local plr = char and Players:GetPlayerFromCharacter(char)
+		if not plr then return end
+		local hum, hrp = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+		if not (hum and hum.Health > 0 and hrp) then return end
+		if last[plr] and os.clock() - last[plr] < DEBOUNCE then return end
 		last[plr] = os.clock()
-		local char = plr.Character
-		if char and char:FindFirstChild("HumanoidRootPart") then char:PivotTo(target.CFrame + Vector3.new(0, 4, 0)) end
+		char:PivotTo(target.CFrame + Vector3.new(0, 4, 0))
 	end)
 end
-hook(root.GoPad, root.LineSpawn)
-hook(root.ReturnPad, root.HomeSpawn)
+for _, d in ipairs(root:GetDescendants()) do
+	if d:IsA("BasePart") and d:GetAttribute("LabTarget") then hook(d) end
+end
+Players.PlayerRemoving:Connect(function(plr) last[plr] = nil end)
 -- M6-ORC-REV2 (the manager, 2026-11-30: "tell me how to look at all the models in a line when I press play set the attributes for me"):
 -- while Workspace.HFB_StartAtReviewLine is true, every spawn in Studio starts at the line instead of the hub. The return pad still goes home.
-local Players = game:GetService("Players")
 local TestHooks = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TestHooks"))
 local function atSpawn(plr, char)
 	if TestHooks.get("StartAtReviewLine") ~= true then return end

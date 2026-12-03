@@ -24,16 +24,28 @@ end
 -- selling the top boss; zonesBeaten never goes down (Config.Rebirth.KEPT). Its INCOME still follows B. The one rule for the
 -- server's charge (Systems/Upgrades), the server's shown cost (Base.State nextCost) and the client's fallback (Ui/BossPanel).
 -- Pure; bad entries in zonesBeaten are ignored.
-function Upgrades.specialPriceZone(bestZone: number?, zonesBeaten: { any }?): number
+-- M7.5 (M75-ZONES; m7.5-contract.md 1.1, TEAM CALL M75-CT-10): the range is 1..zoneCount, default the switch Config.Zones.count()
+-- (6; 7 while ZONE7 is on), required lazily (Config requires this module). A saved zone above it (zone 7 while off) is ignored.
+local function liveZones(zoneCount: number?): number
+	local n = tonumber(zoneCount)
+	if n == nil or n ~= n then
+		n = (require(script.Parent.Zones) :: any).count()
+	end
+	return math.max(1, math.floor(n :: number))
+end
+Upgrades.liveZones = liveZones
+
+function Upgrades.specialPriceZone(bestZone: number?, zonesBeaten: { any }?, zoneCount: number?): number
+	local live = liveZones(zoneCount)
 	local z = math.floor(tonumber(bestZone) or 1)
 	if type(zonesBeaten) == "table" then
 		for _, v in ipairs(zonesBeaten) do
-			if typeof(v) == "number" and v == v and v >= 1 and v <= 6 and v > z then
+			if typeof(v) == "number" and v == v and v >= 1 and v <= live and v > z then
 				z = math.floor(v)
 			end
 		end
 	end
-	return math.clamp(z, 1, 6)
+	return math.clamp(z, 1, live)
 end
 
 -- TEAM CALL M6-ORC-ROO (Q-M6-SEC1 answered (c)): the day-7 special's level is capped by the highest zone the player has EVER
@@ -47,21 +59,16 @@ end
 -- the date, the fallback is { 3, 6, 10, 13, 16, 20, 20 } (m7-numbers 1.7). Nobody's level is ever lowered (see specialCapShown).
 Upgrades.SPECIAL_LEVEL_CAP = { 3, 6, 9, 12, 15, 18, 20 }
 Upgrades.SPECIAL_LEVEL_CAP_NONE = 3
-Upgrades.LIVE_ZONES_DEFAULT = 6 -- the live zone count when the caller passes none (the server passes Zones.count() from P2-W1)
 
 -- The special's level cap for a saved zonesBeaten list, and the zone whose first win opens more levels (nil when nothing
 -- beyond can raise it). The one rule for the server's refusal (Systems/Upgrades), the state it sends (Base.State levelCap /
 -- capped / capZone) and the panel. Pure; bad entries are ignored like specialPriceZone.
--- zoneCount (default LIVE_ZONES_DEFAULT = 6): the zones that exist now. A zone above it is never named as the one that opens more
+-- zoneCount (default Config.Zones.count(), M7.5 TEAM CALL M75-CT-10; was LIVE_ZONES_DEFAULT 6): the zones that exist now. A zone above it is never named as the one that opens more
 -- (with ZONE7 off nobody is pointed at zone 7). A saved win of a zone above it (cannot exist while ZONE7 is off) still counts
 -- for the cap: a beaten zone stays beaten.
 function Upgrades.specialLevelCap(zonesBeaten: { any }?, zoneCount: number?): (number, number?)
 	local caps = Upgrades.SPECIAL_LEVEL_CAP
-	local live = math.floor(tonumber(zoneCount) or Upgrades.LIVE_ZONES_DEFAULT)
-	if live ~= live then
-		live = Upgrades.LIVE_ZONES_DEFAULT
-	end
-	live = math.clamp(live, 1, #caps)
+	local live = math.clamp(liveZones(zoneCount), 1, #caps)
 	local high = 0
 	if type(zonesBeaten) == "table" then
 		for _, v in ipairs(zonesBeaten) do

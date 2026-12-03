@@ -23,13 +23,20 @@ end
 
 return {
 	game = "stub",
-	zones = byIndex("zone", 6),
+	zones = byIndex("zone", #Ids.ZONES_ALL), -- M7.5: zone 7's name row (shown only while ZONE7 is on)
 	upgrades = byKey({ "strength", "speed", "walk", "carry", "focus", "hearts", "mult", "cash", "vault" }),
 	tiers = byIndex("tier", 6),
-	creatures = byKey(Ids.ALL_CREATURES), -- M6-CT-1: the 37 and the day-7 special
-	hazards = byIndex("hazard", 6),
+	creatures = (function() -- M6-CT-1: the 37 and the day-7 special; M7.5: + zone 7's ten (Ids.CREATURES_Z7)
+		local t = byKey(Ids.ALL_CREATURES)
+		t.sp_scrap = "sp_scrap" -- M7.5 (M75-UI): the red panda (Ids.SPECIALS gains it with M75-PANDA)
+		for _, id in ipairs(Ids.CREATURES_Z7) do
+			t[id] = id
+		end
+		return t
+	end)(),
+	hazards = byIndex("hazard", Ids.ZONE_MAX), -- M7.5: hazard 7 (Big Stomp; one hazard per zone)
 	loading = { line = "loading.line", slow = "loading.slow", done = "loading.done" }, -- LOAD-1 mirror (integration gate 2026-12-02: CheckSkin B)
-	bags = byIndex("bag", 6),
+	bags = byIndex("bag", 7), -- M7.5: bag 7 (Fossil Bag in brickbrawl)
 	bands = byKey(Ids.BANDS),
 	grades = { good = "good", perfect = "perfect" },
 	hudWords = byKey({ "huss", "run", "place", "grab", "power", "cash", "fight", "hp" }),
@@ -38,7 +45,7 @@ return {
 	rarity = { starter = "starter", special = "special" }, -- M5-C-1: the 37th creature's rarity word (tiers 1..6 stay Names.tiers); M6-CT-1 special
 	-- M6-CT-1: brickbrawl's m6 keys, each value its own key
 	m6 = {
-		special = { sp_champ = { joey = "joey" } },
+		special = { sp_champ = { joey = "joey" }, sp_scrap = { growsShort = "growsShort", grows = "grows", runner = "runner" } }, -- M7.5: the red panda's panel lines
 		day7 = { daysLeft = "daysLeft", tomorrow = "tomorrow", crate = "crate", grows = "grows", growsShort = "growsShort" },
 	},
 
@@ -158,6 +165,7 @@ return {
 			carryInline = "carryInline",
 			cancel = "cancel",
 			done = "done",
+			zoneBeaten = "zoneBeaten", zoneNotBeaten = "zoneNotBeaten", -- M7.5 (M75-UI)
 		},
 		settings = { title = "title", music = "music", effects = "effects", less = "-", more = "+", shake = "shake", reducedMotion = "reducedMotion" },
 		-- ADMIN-GIFT: every word its own key ({from} and {pet} kept so the toast still fills)
@@ -269,7 +277,8 @@ return {
 		rewards = { boostChip = "boostChip", title = "title", daily = "daily", day = "day", claim = "claim", claimed = "claimed", nextIn = "nextIn", afterTutorial = "afterTutorial", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", epicBoss = "epicBoss", groupTitle = "groupTitle", join = "join", tryAgain = "tryAgain", groupUpdating = "groupUpdating", groupPending = "groupPending", groupDone = "groupDone", inviteTitle = "inviteTitle", invite = "invite", inviteUnavailable = "inviteUnavailable", inviteSent = "inviteSent", inviteCount = "inviteCount", inviteHow = "inviteHow", inviteWaiting = "inviteWaiting", invitePrompt = "invitePrompt", friendJoined = "friendJoined", welcome = "welcome", reasonClaimed = "reasonClaimed", reasonOnce = "reasonOnce", reasonError = "reasonError", reasonWait = "reasonWait", reasonState = "reasonState", reasonStale = "reasonStale", reasonSave = "reasonSave", nextWeek = "nextWeek", nextUnknown = "nextUnknown", comingSoon = "comingSoon", giveStar = "giveStar", giveBack = "giveBack", boostTile = "boostTile", claimDay = "claimDay", groupHead = "groupHead", inviteHead = "inviteHead", thanks = "thanks", newBoss = "newBoss", timeHM = "timeHM", timeM = "timeM" },
 		playtime = { tabDaily = "tabDaily", tabPlaytime = "tabPlaytime", played = "played", nextIn = "nextIn", at = "at", claim = "claim", claimed = "claimed", chipReady = "chipReady", allDone = "allDone", held = "held", paused = "paused", readyIn = "readyIn", cash = "cash", boostPower = "boostPower", boostCash = "boostCash", plusBoostCash = "plusBoostCash", carryOver = "carryOver", carryOverBoost = "carryOverBoost", bigGift = "bigGift", reasonNotYet = "reasonNotYet", reasonClaimed = "reasonClaimed", reasonState = "reasonState", reasonSave = "reasonSave", reasonError = "reasonError", timeMS = "timeMS", timeHM = "timeHM", timeM = "timeM" },
 		tutorial = { distance = "distance", walkToBag = "walkToBag", firstHuss = "firstHuss", holdRelease = "holdRelease", holdNice = "holdNice", powerGoal = "powerGoal", powerChip = "powerChip", goToBoss = "goToBoss", counter = "counter", counterRetry = "counterRetry", counterLost = "counterLost", firstHussPad = "firstHussPad", counterPad = "counterPad", counterRetryPad = "counterRetryPad", counterLostPad = "counterLostPad", winLost = "winLost", carryHome = "carryHome", carryHazard = "carryHazard", carryDropped = "carryDropped", place = "place", collect = "collect", bossUpgrade = "bossUpgrade", upgradesScreen = "upgradesScreen", upgradesStrength = "upgradesStrength", petsTile = "petsTile", rebirthTile = "rebirthTile", done = "done", claim = "claim", skip = "skip", skipConfirm = "skipConfirm", skipYes = "skipYes", skipNo = "skipNo" },
-		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan" },
+		zoneCard = { newZone = "newZone", zone = "zone", from = "from", you = "you", watchOut = "watchOut", visitors = "visitors", rush = "rush", titan = "titan", pair = "pair" },
+		stampede = { start = "start", packLost = "packLost" }, -- M7.5 (M75-UI): the Stampede plates
 		carry = { stackFirst = "stackFirst", stackCount = "stackCount" }, -- M7 CARRY_STACK (W2 merge): the one-time pop on the first stacked win; the top label's count
 		toasts = { fightLost = "fightLost", nextGoal = "nextGoal", clockHurry = "clockHurry", timeUp = "timeUp" },
 		fightClock = { timeUp = "timeUp", secs = "secs" },

@@ -104,8 +104,8 @@ if ctx.phase == "a" then
 	for k in pairs(seen) do if not keys[k] then table.insert(extra, k) end end
 	L.check(ctx, "[M2] RESET + KEPT name every schema key (and lock) exactly once", #missing == 0 and #extra == 0 and #dup == 0,
 		("missing %s extra %s dup %s"):format(table.concat(missing, ","), table.concat(extra, ","), table.concat(dup, ",")))
-	L.check(ctx, "the table (PACE-2): 10 rebirths, 1M, 20M .. 22B, rising; multipliers x(1+n) bag, x(1+0.5n) income",
-		#Config.Rebirth.REQUIRED == 10 and Config.Rebirth.REQUIRED[1] == 1e6 and Config.Rebirth.REQUIRED[2] == 20e6 and Config.Rebirth.REQUIRED[4] == 350e6 and Config.Rebirth.REQUIRED[10] == 22e9 and Config.Rebirth.POWER_MULT(3) == 4 and Config.Rebirth.INCOME_MULT(3) == 2.5)
+	L.check(ctx, "the table (M75-REBIRTH-2M): 10 rebirths, 2M, 20M .. 22B, rising; multipliers x(1+n) bag, x(1+0.5n) income",
+		#Config.Rebirth.REQUIRED == 10 and Config.Rebirth.REQUIRED[1] == 2e6 and Config.Rebirth.REQUIRED[2] == 20e6 and Config.Rebirth.REQUIRED[4] == 350e6 and Config.Rebirth.REQUIRED[10] == 22e9 and Config.Rebirth.POWER_MULT(3) == 4 and Config.Rebirth.INCOME_MULT(3) == 2.5)
 
 	-- build the run
 	Session.addCash(p, 5000, true) -- bought (as the Starter Pack would)
@@ -137,7 +137,7 @@ if ctx.phase == "a" then
 	setPower(Config.Rebirth.REQUIRED[1] - 1)
 	before = snapshot()
 	local r4 = req({ confirmed = true })
-	L.check(ctx, "Power REQUIRED[1] - 1 (999,999 < 1M): refused 'power', nothing changed", not r4.ok and r4.reason == "power" and same(before, snapshot()), r4.reason)
+	L.check(ctx, "Power REQUIRED[1] - 1 (1,999,999 < 2M): refused 'power', nothing changed", not r4.ok and r4.reason == "power" and same(before, snapshot()), r4.reason)
 	setPower(12e6)
 	Carry.begin(p, "z1_t1", { level = 1 })
 	task.wait(0.05)
@@ -151,14 +151,16 @@ if ctx.phase == "a" then
 	L.check(ctx, "10 rebirths: refused 'max'", not r7.ok and r7.reason == "max", r7.reason)
 	L.hook(ctx, "SetRebirths", 0)
 	task.wait(0.1)
-	setPower(12e6)
+	-- M75-REBIRTH-2M: accepted at exactly REQUIRED[1] (2,000,000), the boundary the server's refusal uses (power < need). The remote's
+	-- handler (Systems/Rebirth.start: Net.onServerEvent -> Rebirth.request) is this same call, so a client asking below it gets 'power'.
+	setPower(Config.Rebirth.REQUIRED[1])
 
 	-- the rebirth
 	before = snapshot()
 	local t0 = Zones.now()
 	local r = req({ confirmed = true })
 	local q = prof()
-	L.check(ctx, "accepted: Rebirth.Result ok, rebirths 1, 2 placed, 0 crated", r.ok and r.rebirths == 1 and r.placed == 2 and r.crated == 0, j(r))
+	L.check(ctx, "accepted at exactly REQUIRED[1] (2M): Rebirth.Result ok, rebirths 1, 2 placed, 0 crated", r.ok and r.rebirths == 1 and r.placed == 2 and r.crated == 0, j(r))
 	L.check(ctx, "reset: Power 0, Strength 1, Speed 1", q.power == 0 and q.strengthLevel == 1 and q.speedLevel == 1, ("%s %d %d"):format(s(q.power), q.strengthLevel, q.speedLevel))
 	L.check(ctx, "cash = min(cash, boughtCash): $50,000 with $5,000 bought -> $5,000; boughtCash 5,000 kept", q.cash == 5000 and q.boughtCash == 5000, ("%s / %s"):format(s(q.cash), s(q.boughtCash)))
 	local keptOk, keptBad = true, {}

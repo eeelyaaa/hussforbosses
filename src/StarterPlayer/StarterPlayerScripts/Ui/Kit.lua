@@ -1415,6 +1415,11 @@ function Kit.creatureOfPortrait(key: string?): string?
 	if z then
 		return ("z%s_t%s"):format(z, t)
 	end
+	-- M7.5 (M75-UI, additive): a second creature's key ("portraitZ7T1b", Ids.portraitKey) reads back as "z7_t1b", so its card shows its real model
+	local zb, tb = string.match(key, "^portraitZ(%d+)T(%d+)b$")
+	if zb then
+		return ("z%s_t%sb"):format(zb, tb)
+	end
 	return nil
 end
 

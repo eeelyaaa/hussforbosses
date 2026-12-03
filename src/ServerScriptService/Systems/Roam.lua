@@ -249,14 +249,21 @@ local function rushCfg(): (number?, number?)
 end
 
 -- ---------------------------------------------------------------- the roll
+-- M7.5 (M75-ZONES): the third draw (which of a tier's two creatures) comes from the same stream, and only when the tier has two
+-- (Zones.rollCreature calls it then), so the six zones' stream is unchanged.
+local function drawRoll(): number
+	return rollRng:NextNumber()
+end
 function Roam.roll(zone: number, rushOn: boolean?): string
 	local isRush = if rushOn ~= nil then rushOn else (rush[zone] ~= nil and now() < rush[zone])
-	return Zones.rollCreature(zone, rollRng:NextNumber(), rollRng:NextNumber(), isRush)
+	return Zones.rollCreature(zone, rollRng:NextNumber(), rollRng:NextNumber(), isRush, drawRoll)
 end
 
 -- A roll with a caller's Random (the 10,000-roll check, reproducible with a seed).
 function Roam.rollWith(rng: Random, zone: number, rushOn: boolean?): string
-	return Zones.rollCreature(zone, rng:NextNumber(), rng:NextNumber(), rushOn)
+	return Zones.rollCreature(zone, rng:NextNumber(), rng:NextNumber(), rushOn, function(): number
+		return rng:NextNumber()
+	end)
 end
 
 -- Events (Rare Rush start and end). M5: at a start the zone gets its extra rollers (Config.Events.RUSH.ROLLING in all,
@@ -317,11 +324,19 @@ local function boxRect(zone: number, box: BasePart): any
 	return { cf = rcf, halfX = halfX, halfZ = halfZ, zone = zone, source = "box" }
 end
 
+-- M7.5 (M75-ZONES; m7.5-contract.md section 1): the zones that exist now are 1..Config.Zones.count() (6; 7 while ZONE7 is on), and
+-- GetTagged also returns the FlagWorld pieces held in ServerStorage (zone 7's box and keep-outs while ZONE7 is off): a box or block
+-- counts only while it is a descendant of Workspace and its Zone is live.
+local function inWorld(b: Instance): boolean
+	return b:IsDescendantOf(workspace)
+end
+
 local function readWorld()
 	local boxes: { [number]: BasePart } = {}
+	local count = Config.Zones.count()
 	for _, b in ipairs(CollectionService:GetTagged(Config.Zones.ROAM_AREA_TAG)) do -- stream-ok: server
 		local z = b:GetAttribute("Zone")
-		if b:IsA("BasePart") and Net.isInt(z, 1, 6) then
+		if b:IsA("BasePart") and inWorld(b) and Config.Zones.isLive(z) then
 			if boxes[z] then
 				warn(("[HFB] Roam: zone %d has more than one %s; using the first"):format(z, Config.Zones.ROAM_AREA_TAG))
 			else
@@ -329,16 +344,17 @@ local function readWorld()
 			end
 		end
 	end
-	for zone = 1, 6 do
+	for zone = 1, count do
 		rects[zone] = if boxes[zone] then boxRect(zone, boxes[zone]) else fallbackRect(zone)
 		blocksByZone[zone] = {}
 	end
 	for _, b in ipairs(CollectionService:GetTagged(Config.Zones.ROAM_BLOCK_TAG)) do -- stream-ok: server
-		if b:IsA("BasePart") then
+		if b:IsA("BasePart") and inWorld(b) then
 			local shape = { cf = b.CFrame, halfX = b.Size.X / 2, halfZ = b.Size.Z / 2 }
 			local z = b:GetAttribute("Zone")
-			for zone = 1, 6 do
-				if (Net.isInt(z, 1, 6) and z == zone) or (not Net.isInt(z, 1, 6) and RoamMath.inRect(rects[zone], b.Position, math.max(shape.halfX, shape.halfZ))) then
+			local zoned = Net.isInt(z, 1, Ids.ZONE_MAX) -- a block that names a zone belongs to that zone only (live or not)
+			for zone = 1, count do
+				if (zoned and z == zone) or (not zoned and RoamMath.inRect(rects[zone], b.Position, math.max(shape.halfX, shape.halfZ))) then
 					table.insert(blocksByZone[zone], shape)
 				end
 			end
@@ -833,7 +849,7 @@ end
 local function spawnAll(t: number)
 	local n = R().ROLLING
 	local st = if m5() then staggerS(R().STAGGER_S) else lifeS() / n
-	for zone = 1, 6 do
+	for zone = 1, Config.Zones.count() do -- M7.5: zone 7 (anchor z7_t1, two rolling) only while ZONE7 is on, read here at start
 		for _, a in ipairs(anchorsOf(zone)) do
 			local r = make(zone, "anchor", a.k)
 			r.fixed = a.creatureId
@@ -1340,7 +1356,7 @@ end
 function Roam.spawnSpare(zone: number, creatureId: string): string?
 	local S = Config.Tutorial and (Config.Tutorial :: any).SPARE
 	local max = if S and type(S.MAX) == "number" then S.MAX else 0
-	if not started or max <= 0 or not Net.isInt(zone, 1, 6) then
+	if not started or max <= 0 or not Config.Zones.isLive(zone) then
 		return nil
 	end
 	local row = nil
@@ -1438,7 +1454,7 @@ end
 -- ---------------------------------------------------------------- Titan (Events, M4-F10-1)
 local titanRolls = 0 -- M4-F10-1: Titans spawned on this server (each Titan's roll id)
 function Roam.spawnTitan(zone: number, creatureId: string, life: number): string?
-	if not Net.isInt(zone, 1, 6) or not Ids.parseCreature(creatureId) or not Net.isNumber(life, 1, 3600) then
+	if not Config.Zones.isLive(zone) or not Ids.parseCreature(creatureId) or not Net.isNumber(life, 1, 3600) then
 		return nil
 	end
 	local id = Ids.roamer(zone, "titan")
@@ -1580,7 +1596,7 @@ function Roam.start()
 	table.clear(pending)
 	table.clear(newRoll)
 	local src, nBlocks = {}, 0
-	for zone = 1, 6 do
+	for zone = 1, Config.Zones.count() do
 		table.insert(src, ("%d:%s"):format(zone, rects[zone].source))
 		nBlocks += #blocksByZone[zone]
 	end
@@ -1673,8 +1689,11 @@ function Roam.simulate(seconds: number, opts: any?): any
 		natSlack = math.huge, -- min over samples of (live - minLive) in a zone with no capture respawn pending and no rush
 		overFull = -math.huge, -- max over samples of (live - minLive) outside a rush (0 = never more than the full count)
 		leashOutside = 0, leashSamples = 0, rushMax = 0, rushRolls = 0, rushExtrasLeft = -1, liveHist = {} :: { [string]: number },
-		rollsPerZone = { 0, 0, 0, 0, 0, 0 }, wins = 0,
+		rollsPerZone = {} :: { number }, wins = 0,
 	}
+	for z = 1, Config.Zones.count() do -- M7.5: one slot per live zone (6; 7 while ZONE7 is on)
+		rep.rollsPerZone[z] = 0
+	end
 	local clock0 = os.clock()
 	local ok, err = pcall(function()
 		local t0 = Zones.now()
@@ -1764,8 +1783,10 @@ function Roam.simulate(seconds: number, opts: any?): any
 				rep.maxSendBytes = math.max(rep.maxSendBytes, b)
 			end
 			-- samples, legs, lives
-			local livePer = { 0, 0, 0, 0, 0, 0 }
-			local capPending = { false, false, false, false, false, false }
+			local livePer, capPending = {}, {}
+			for z = 1, Config.Zones.count() do
+				livePer[z], capPending[z] = 0, false
+			end
 			for id, r in pairs(roamers) do
 				local rect = Roam.rect(r.zone)
 				if r.rollId ~= lastRoll[id] then
@@ -1825,7 +1846,7 @@ function Roam.simulate(seconds: number, opts: any?): any
 				end
 				prevLeg[id] = r.leg
 			end
-			for z = 1, 6 do
+			for z = 1, Config.Zones.count() do
 				rep.minLivePerZone = math.min(rep.minLivePerZone, livePer[z])
 				rep.maxLivePerZone = math.max(rep.maxLivePerZone, livePer[z])
 				local key = ("z%d:%d"):format(z, livePer[z])

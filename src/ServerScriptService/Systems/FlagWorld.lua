@@ -117,6 +117,23 @@ local function resolve(path: any): Instance?
 	return at
 end
 
+-- M75-SEC M1: what show() did, written ON the parts (attributes are saved with the place), so a server that starts from a place
+-- saved with a flag's world shown can undo it without this server's in-memory record (FlagWorld.reconcile).
+FlagWorld.ATTR_HELD = "FW_HeldFrom" -- string: the dotted path from Workspace of the parent a Hide directive took the part from ("" = Workspace)
+FlagWorld.ATTR_SHIFT = "FW_ShiftFrom" -- CFrame: the built CFrame a Shift directive moved the part from
+FlagWorld.ATTR_TAG = "FW_TagAdded" -- string: the tag a Tag directive added
+
+-- The dotted path from Workspace (resolve()'s format); "" for Workspace itself.
+local function pathOf(inst: Instance): string
+	local segs = {}
+	local at: Instance? = inst
+	while at and at ~= workspace do
+		table.insert(segs, 1, at.Name)
+		at = at.Parent
+	end
+	return table.concat(segs, ".")
+end
+
 local function partsOf(cfg: Configuration, flag: string): { BasePart }?
 	local root = resolve(cfg:GetAttribute("Root") or FlagWorld.DEFAULT_ROOT[cfg.Name])
 	if not root then
@@ -188,6 +205,7 @@ local function show(flag: string, src: Instance, rec: any)
 						end
 						if r.addedTag then
 							CollectionService:AddTag(p, tag)
+							p:SetAttribute(FlagWorld.ATTR_TAG, tag) -- M75-SEC M1: saved with the place, so reconcile can undo it
 						end
 						table.insert(rec.tagged, r)
 					end
@@ -196,6 +214,7 @@ local function show(flag: string, src: Instance, rec: any)
 					local held = folderIn(folderIn(folderIn(ServerStorage, FlagWorld.STORE), FlagWorld.HELD), flag)
 					for _, p in ipairs(parts) do
 						table.insert(rec.held, { inst = p, parent = p.Parent :: Instance })
+						p:SetAttribute(FlagWorld.ATTR_HELD, pathOf(p.Parent :: Instance)) -- M75-SEC M1: where it goes back, saved with the place
 						p.Parent = held
 					end
 				else
@@ -204,6 +223,7 @@ local function show(flag: string, src: Instance, rec: any)
 						for _, p in ipairs(parts) do
 							if p.Anchored then
 								table.insert(rec.shifted, { part = p, cf = p.CFrame })
+								p:SetAttribute(FlagWorld.ATTR_SHIFT, p.CFrame) -- M75-SEC M1: the built CFrame, saved with the place
 								p.CFrame = p.CFrame + shift
 							else
 								warnOnce(flag .. "/" .. cfg.Name .. "/unanchored/" .. p.Name, ("%s.%s: %s is not anchored; not shifted"):format(flag, cfg.Name, p:GetFullName()))
@@ -232,6 +252,7 @@ local function hide(flag: string, src: Instance, rec: any)
 		local r: TagRec = rec.tagged[i]
 		if r.addedTag then
 			CollectionService:RemoveTag(r.part, r.tag)
+			r.part:SetAttribute(FlagWorld.ATTR_TAG, nil)
 		end
 		for _, a in ipairs(r.attrs) do
 			r.part:SetAttribute(a.name, a.old)
@@ -243,12 +264,14 @@ local function hide(flag: string, src: Instance, rec: any)
 		if sh.part.Parent ~= nil then
 			sh.part.CFrame = sh.cf
 		end
+		sh.part:SetAttribute(FlagWorld.ATTR_SHIFT, nil)
 	end
 	table.clear(rec.shifted)
 	for i = #rec.held, 1, -1 do
 		local h: HoldRec = rec.held[i]
 		if h.parent and h.parent.Parent ~= nil then
 			h.inst.Parent = h.parent
+			h.inst:SetAttribute(FlagWorld.ATTR_HELD, nil)
 		end
 	end
 	table.clear(rec.held)
@@ -382,12 +405,76 @@ function FlagWorld.heldTemplates(): { [string]: { string } }
 	return out
 end
 
+-- M75-SEC M1: a place SAVED with a flag's world shown must not ship it. Before the first apply, put every shown piece back in
+-- ServerStorage, every held part back under the parent it was taken from (FW_HeldFrom), every shifted part on its built CFrame
+-- (FW_ShiftFrom) and every added tag off (FW_TagAdded); then FlagWorld.refresh() shows only what the flags say. Warns only when it
+-- found something (a clean place is silent). Returns the counts (checks).
+function FlagWorld.reconcile(): { [string]: number }
+	local n = { pieces = 0, unheld = 0, stuck = 0, shifted = 0, tags = 0 }
+	local wsRoot = workspace:FindFirstChild(FlagWorld.STORE)
+	if wsRoot then
+		for _, f in ipairs(wsRoot:GetChildren()) do
+			local back = folderIn(folderIn(ServerStorage, FlagWorld.STORE), f.Name)
+			for _, c in ipairs(f:GetChildren()) do
+				c.Parent = back
+				n.pieces += 1
+			end
+		end
+		wsRoot:Destroy()
+	end
+	local s0 = store()
+	local heldRoot = s0 and s0:FindFirstChild(FlagWorld.HELD)
+	if heldRoot then
+		for _, ff in ipairs(heldRoot:GetChildren()) do
+			for _, c in ipairs(ff:GetChildren()) do
+				local from = c:GetAttribute(FlagWorld.ATTR_HELD)
+				local parent = if typeof(from) == "string" then (if from == "" then workspace else resolve(from)) else nil
+				if parent then
+					c.Parent = parent
+					c:SetAttribute(FlagWorld.ATTR_HELD, nil)
+					n.unheld += 1
+				else
+					n.stuck += 1
+				end
+			end
+			if #ff:GetChildren() == 0 then
+				ff:Destroy()
+			end
+		end
+		if #heldRoot:GetChildren() == 0 then
+			heldRoot:Destroy()
+		end
+	end
+	for _, d in ipairs(workspace:GetDescendants()) do -- stream-ok: server, once at start
+		if d:IsA("BasePart") then
+			local cf = d:GetAttribute(FlagWorld.ATTR_SHIFT)
+			if typeof(cf) == "CFrame" then
+				d.CFrame = cf
+				d:SetAttribute(FlagWorld.ATTR_SHIFT, nil)
+				n.shifted += 1
+			end
+			local tg = d:GetAttribute(FlagWorld.ATTR_TAG)
+			if typeof(tg) == "string" then
+				CollectionService:RemoveTag(d, tg)
+				d:SetAttribute(FlagWorld.ATTR_TAG, nil)
+				n.tags += 1
+			end
+		end
+	end
+	if n.pieces + n.unheld + n.stuck + n.shifted + n.tags > 0 then
+		warn(("[HFB] FlagWorld: the place was saved with a flag's world shown; put back: %d pieces, %d held parts (%d without a record stay held), %d shifted parts, %d tags"):format(
+			n.pieces, n.unheld, n.stuck, n.shifted, n.tags))
+	end
+	return n
+end
+
 local started = false
 function FlagWorld.start()
 	if started then
 		return
 	end
 	started = true
+	FlagWorld.reconcile() -- M75-SEC M1: before anything is applied
 	for flag in pairs(specialsByFlag()) do
 		FlagWorld.applyTemplates(flag)
 	end

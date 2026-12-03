@@ -51,6 +51,20 @@ return {
 			erupt = { Color3.fromHex("#FFC21A"), Color3.fromHex("#FF8A1F") }, eruptN = 4, -- the crater erupts: 4 ember cubes up
 		},
 		z6_t3 = { puff = { Color3.fromHex("#FFE36E"), Color3.fromHex("#F3F5FA") }, puffN = 4 }, -- the pounce's star cubes
+		-- M75-MOVES (zone 7, the creatures' sheet hexes): `puff` = the cubes BossFx bursts at the striking part on a signature's impact (in turn). Nip Raptor: mustard and belly bone
+		-- (the snap); Munch Fern: trap berry and fern green (leaf bits at the CHOMP); Bonk Dome: star yellow and white (the STARS it sees after its own headbutt); Swoop Ptero: sky
+		-- blue and membrane (the dive's feathers); Club Tail: charcoal and dry moss (the club's thump); Sail Back: sail amber and orange (sparks); Triple Horn: rose and bone (the ram);
+		-- Spike Stego: forest green and amber (the whip); Tower Neck: teal and dry moss (the hammer's dust); Rumble Rex: burnt orange and glove red (the headbutt's bricks).
+		z7_t1 = { puff = { Color3.fromHex("#E0AE3E"), Color3.fromHex("#EFE6CF") }, puffN = 4 },
+		z7_t1b = { puff = { Color3.fromHex("#C23B5A"), Color3.fromHex("#3E8E4A") }, puffN = 6 },
+		z7_t2 = { puff = { Color3.fromHex("#F1D417"), Color3.fromHex("#F2F5F8") }, puffN = 5 },
+		z7_t2b = { puff = { Color3.fromHex("#5E9AD6"), Color3.fromHex("#CFE6F5") }, puffN = 4 },
+		z7_t3 = { puff = { Color3.fromHex("#5A4A4E"), Color3.fromHex("#CDBF7E") }, puffN = 6 },
+		z7_t3b = { puff = { Color3.fromHex("#F2A93A"), Color3.fromHex("#E8833A") }, puffN = 6 },
+		z7_t4 = { puff = { Color3.fromHex("#C46F8F"), Color3.fromHex("#EFE6CF") }, puffN = 6 },
+		z7_t4b = { puff = { Color3.fromHex("#3F7F4E"), Color3.fromHex("#F7B548") }, puffN = 6 },
+		z7_t5 = { puff = { Color3.fromHex("#2E8C8A"), Color3.fromHex("#CDBF7E") }, puffN = 8 },
+		z7_t6 = { puff = { Color3.fromHex("#D2692E"), Color3.fromHex("#E02A2A") }, puffN = 8 },
 		-- M7 (W3, m7-giant-look.md): the giant's lit eyes #FFF0A6. `eye` = the colour of its UNTEXTURED Body_Neon (studio/SetupBosses), which Controllers/Giant takes
 		-- dark (Effects.feel.ink) and lights again. No main / accent: no tier aura (BossFx falls back to the tier's colours and the giant has none drawn).
 		sp_giant = { eye = Color3.fromHex("#FFF0A6") },

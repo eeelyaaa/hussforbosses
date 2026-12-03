@@ -3,7 +3,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/ReleaseSmallFixes.lua")
 -- Fake payloads only: no remote, no prompt, nothing saved. Leaves nothing behind.
 --   S1 the Rebirth card at 874x402, 640x300, 1024x768, 1180x820, 1920x1080, each with no inset and with a notch (Kit.testInsets, screen px:
---      left/right 62, bottom 21 on the phones), the REBIRTH button forced both ways (Power 12M ready / 400K not ready (PACE-2: 1M is the first rebirth now)): the card, every element of
+--      left/right 62, bottom 21 on the phones), the REBIRTH button forced both ways (Power 12M ready / 400K not ready (2M is the first rebirth since M75-REBIRTH-2M)): the card, every element of
 --      it outside the columns' scroller (the headline, the power bar, the bottom line or the REBIRTH button) and the scroller's own window sit
 --      inside the safe rectangle; the card does not scroll as a whole when the columns do; the button is clear of the jump button; when the
 --      columns scroll, scrolled to the end their last element shows whole in the window and the pinned parts have not moved

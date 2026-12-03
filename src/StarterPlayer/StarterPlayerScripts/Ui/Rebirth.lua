@@ -6,7 +6,7 @@
 --   Rebirth.open() / close() / isOpen()     Rebirth.onResult(p)     Rebirth.numbers() -> the numbers the texts print
 -- Numbers: Power, rebirths, spin tickets, bought cash from Profile.Changed; the count of bought bosses is the bosses with a
 -- bought mark on the player's own spots (Base.State) and crate (Base.Crate), only those whose uid carries the player's own id (N6).
--- The table (Power needed per rebirth, 1M, 20M, 100M, ... since PACE-2; the brief's was 10M, 16M, ...); Config.Rebirth.REQUIRED overrides it once M2-14 fills it (TEAM CALL M2-13-4).
+-- The table (Power needed per rebirth, 2M, 20M, 100M, ... since M75-REBIRTH-2M (1M at PACE-2); the brief's was 10M, 16M, ...); Config.Rebirth.REQUIRED overrides it once M2-14 fills it (TEAM CALL M2-13-4).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -26,7 +26,7 @@ local FUN = Config.UiFun
 
 local Rebirth = { AUTO_START = true }
 local modal, confirm, tile = nil, nil, nil
-local FALLBACK_REQUIRED = { 1e6, 20e6, 100e6, 350e6, 900e6, 2e9, 4e9, 7.5e9, 13e9, 22e9 } -- PACE-2: matches Config.Rebirth.REQUIRED
+local FALLBACK_REQUIRED = { 2e6, 20e6, 100e6, 350e6, 900e6, 2e9, 4e9, 7.5e9, 13e9, 22e9 } -- M75-REBIRTH-2M: matches Config.Rebirth.REQUIRED
 local S = { power = 0, rebirths = 0, spinTickets = 0, boughtCash = 0, placedBought = 0, crateBought = 0 }
 local requested = false
 Rebirth.moments = 0 -- the REBIRTH cards shown (the check reads it)
@@ -97,12 +97,40 @@ function Rebirth.carryGain(n: number): number?
 	return nil
 end
 
+-- M7.5 (spec 3.6, m7-numbers 2.2; TEAM CALL M75-UI-1): while ZONE7 is on, the YOU KEEP well ends with one line about the last zone, because a beaten
+-- zone is kept through every rebirth: "Zone 7 beaten: your specials can reach level 20" or "Zone 7 not beaten yet". The level is
+-- Config.Upgrades.specialLevelCap, the zone is Config.Zones.count(); the beaten list is the client's copy of the save (Controllers/Shop.zonesBeaten,
+-- display only, the server owns the cap). Off: nil (the screen is exactly today's). Rebirth._zonesBeaten overrides it for the checks.
+function Rebirth.zoneLine(): string?
+	if not Config.Zones.zone7On() then
+		return nil
+	end
+	local T = N.ui.rebirth
+	if not (T.zoneBeaten and T.zoneNotBeaten) then
+		return nil
+	end
+	local zone = Config.Zones.count()
+	local beaten = Rebirth._zonesBeaten
+	if beaten == nil then
+		local ok, Shop = pcall(function()
+			return require(script.Parent.Parent.Controllers.Shop)
+		end)
+		beaten = if ok and type(Shop) == "table" and type(Shop.zonesBeaten) == "function" then Shop.zonesBeaten() else {}
+	end
+	if table.find(beaten, zone) then
+		local cap = Config.Upgrades.specialLevelCap({ zone }, zone)
+		return Hud.fill(T.zoneBeaten, { zone = zone, n = cap })
+	end
+	return Hud.fill(T.zoneNotBeaten, { zone = zone })
+end
+
 local function texts()
 	local x = Rebirth.numbers()
 	local T = N.ui.rebirth
 	local spotsCol = x.spotsLine and Hud.fill(T.spotsLine, { n = x.spotsLine }) or ""
 	local spotsIn = x.spotsLine and Hud.fill(T.spotsInline, { n = x.spotsLine }) or ""
 	local carryN = Rebirth.carryGain(x.n)
+	local zoneLine = Rebirth.zoneLine()
 	local v = { spin = x.spin, bought = x.bought, cash = x.cash, power = x.bagMult, income = x.incomeMult }
 	local colV = table.clone(v)
 	colV.spots = spotsCol
@@ -112,7 +140,7 @@ local function texts()
 	conV.carry = if carryN then Hud.fill(T.carryInline, { n = carryN }) else ""
 	return {
 		resets = T.resetsBody,
-		keep = Hud.fill(T.keepBody, v),
+		keep = Hud.fill(T.keepBody, v) .. (if zoneLine then "\n" .. zoneLine else ""),
 		get = Hud.fill(T.getBody, colV),
 		confirm = Hud.fill(T.confirmText, conV),
 		x = x,

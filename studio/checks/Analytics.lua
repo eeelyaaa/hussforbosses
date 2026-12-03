@@ -395,6 +395,12 @@ local function phaseC()
 		for _, e in ipairs(names("custom", "FirstTime")) do table.insert(whats, e.args[3].CustomField01) end
 		C("c8 FirstTime: FirstSpin, EnteredZone2, FirstFightLost once each for an enrolled player (repeats and non-FirstTime names send nothing)", table.concat(whats, ",") == "FirstSpin,EnteredZone2,FirstFightLost" and #names("onboarding") == 0, table.concat(whats, ","))
 		C("c9 FirstTime marks are saved flags (Funnel.has)", Funnel.has(p, "FirstSpin") and Funnel.has(p, "EnteredZone2") and Funnel.has(p, "FirstFightLost"))
+		-- c9b M7.5 (M75-PANDA): zone 7's first entry is a FirstTime name too (Systems/Zones sends "EnteredZone" .. zone; before, zone 7 was dropped)
+		table.clear(sent)
+		Analytics.firstTime(p, "EnteredZone7"); Analytics.firstTime(p, "EnteredZone7")
+		local w7 = {}
+		for _, e in ipairs(names("custom", "FirstTime")) do table.insert(w7, e.args[3].CustomField01) end
+		C("c9b EnteredZone7 is in FIRST_TIME: one FirstTime event (repeat sends nothing), saved flag set", table.find(A.FIRST_TIME, "EnteredZone7") ~= nil and table.concat(w7, ",") == "EnteredZone7" and Funnel.has(p, "EnteredZone7"), table.concat(w7, ","))
 		Session.mutate(p, function(q) q.flags.EnteredZone3 = nil q.flags[Funnel.ENROLL_FLAG] = nil end)
 		table.clear(sent)
 		Funnel.mark(p, "EnteredZone3")

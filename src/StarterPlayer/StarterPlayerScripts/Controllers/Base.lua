@@ -702,12 +702,12 @@ end
 local function bestZoneOf(plotId): number
 	local m = plotModel(plotId)
 	local z = m and m:GetAttribute("BestZone")
-	return if typeof(z) == "number" then math.clamp(math.floor(z), 1, 6) else 1
+	return if typeof(z) == "number" then math.clamp(math.floor(z), 1, Config.Zones.count()) else 1 -- M7.5: the live zones (client copy)
 end
 local function baseIncomeAt(creatureId: string, bz: number): number?
 	if Ids.isSpecial(creatureId) then
 		local D = Config.Rewards.DAY7
-		local b = Config.Zones.INCOME[Ids.creature(math.clamp(math.floor(bz), 1, 6), D.INCOME_TIER)]
+		local b = Config.Zones.INCOME[Ids.creature(math.clamp(math.floor(bz), 1, Config.Zones.count()), D.INCOME_TIER)]
 		return if typeof(b) == "number" then b * D.INCOME_MULT else nil
 	end
 	return Config.Zones.INCOME[creatureId]
@@ -810,7 +810,7 @@ local function openBossPanel(plotId, i: number)
 	local d, BossPanel = spotData(plotId, i), uiModule("BossPanel")
 	if d and BossPanel then
 		-- M6 N12: is this sale precious (the strong, hold-to-sell confirm)? The same test as Systems/Base.precious, from Base.State
-		local precious = (d.bought ~= nil and d.bought ~= false) or d.variant == "titan" or (Ids.SPECIAL ~= nil and d.creatureId == Ids.SPECIAL)
+		local precious = (d.bought ~= nil and d.bought ~= false) or d.variant == "titan" or Ids.isSpecial(d.creatureId) -- M75-MERGE: every special, as Systems/Base.precious
 			or (d.level or 1) >= (Config.Base.SELL_PRECIOUS_LEVEL or math.huge)
 		if not precious then
 			local others, top = 0, true
@@ -979,7 +979,7 @@ local function applyBagTier(plotM: Instance)
 	if typeof(tier) ~= "number" then
 		tier = bag:GetAttribute("BagTier")
 	end
-	tier = if typeof(tier) == "number" then math.clamp(tier, 1, 6) else 1
+	tier = if typeof(tier) == "number" then math.clamp(tier, 1, Config.Bag.tierMax()) else 1 -- M75-BAG7S
 	local base = bagBase[body]
 	if not base then
 		base = { size = body.Size, cf = body.CFrame }

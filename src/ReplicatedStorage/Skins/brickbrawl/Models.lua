@@ -66,7 +66,7 @@ local M: any = {
 	},
 	-- M3-18/19 (W1-A): the model names the world builds. bags[tier] = a model in ServerStorage.BagModels (studio/BuildBags.lua), cloned as `Look` under
 	-- each plot's Bag by the tier swap (plot attribute BagTier); hazards[id] = the tagged model (HFB_Hazard, HazardId) under Workspace.Zones.Z<id>.
-	bags = { "Bag_Starter", "Bag_Sand", "Bag_Plank", "Bag_Ice", "Bag_Lava", "Bag_Star" },
+	bags = { "Bag_Starter", "Bag_Sand", "Bag_Plank", "Bag_Ice", "Bag_Lava", "Bag_Star", "Bag_Fossil" }, -- M75-MERGE: bags[7] = the Fossil Bag template (M75-BAG7B, ServerStorage.BagModels), drawn only while BAG7 is on
 	hazards = { "Hazard_Log", "Hazard_2", "Hazard_3", "Hazard_4", "Hazard_5", "Hazard_6" },
 	gloves = {
 		model = "Gloves",
@@ -260,6 +260,38 @@ do
 		groups = { Body = 75560447697384, FistL = 135119128654217, FistR = 117492775478339, Sig = 115298731416138 },
 		neon = { Body = 140095054117459 },
 	}
+end
+-- M7.5 (M75-SETUP, W2; verification/m75-model-import.md, the group's imports 2026-12-02 ~20:00; m75-creature-models.md): zone 7's ten creatures and the day-7 special
+-- sp_scrap (Rascal Ringtail, the red panda) as REAL rows (standIn = false), replacing the W1 stand-in rows (M75-ZONES) and giving the panda its first. ONE texture for the
+-- eleven (m75-atlas.png, 108460924455373). groups = the mesh id per moving group (78 meshes, all group-owned, read back with GetProductInfo); `neon` = the mesh id of each
+-- `<Group>_Neon` piece (welded to its group by studio/SetupBosses.lua, Material Neon, the atlas: the cells are amber). Inert data while ZONE7 / RED_PANDA are off: nothing
+-- can create these ids then (their templates are held out of the world, SetupBosses). heightStuds = the tier's height H (the moves are fractions of it; the built models
+-- stand within +-12% of it, Rex's spikes 8.6% over). sp_scrap: H 6.8 is the Rare row the moves were measured on (built 5.98; the spot height is Config.Specials.ROWS.sp_scrap.height 6).
+-- bodyType from the groups.json: 1 biped (Legs LegL / LegR use Shared/Moves/legged), 2 squat, 3 tailed, 4 charger, 5 swayer, 6 flyer. The same block in both skins (the shape check).
+do
+	local C = M.creatures
+	local ATLAS = 108460924455373
+	local function real(id, bodyType, height, groups, neon)
+		C[id] = {
+			model = "Boss_" .. id, bodyType = bodyType, standIn = false, heightStuds = height, groups = groups, textureId = ATLAS, neon = neon,
+		}
+	end
+	real("z7_t1", 1, 4, { Body = 82610208642512, FistL = 83526061299983, FistR = 84926620832265, Head = 109242714275948, LegL = 133936255881444, LegR = 70751729878856 })
+	real("z7_t1b", 2, 4, { Body = 88486827855624, FistL = 135685954008016, FistR = 94778850980940, Head = 89040708245479, Sig = 120446646234576 })
+	real("z7_t2", 4, 5.3, { Body = 72514205778184, FistL = 114272254898159, FistR = 139901254987028, Head = 94518009778853, LegL = 126021663652537, LegR = 108693866455825 })
+	real("z7_t2b", 6, 5.3, { Body = 135815307283019, FistL = 78047124284213, FistR = 140701953778810, Head = 99476341032814, WingL = 130445897852021, WingR = 139965012715747 })
+	real("z7_t3", 3, 6.8, { Body = 102118951079644, FistL = 115355412026104, FistR = 133579084088513, Head = 81101572092140, LegL = 93225637018405, LegR = 103105854802989, TailA = 140022086840101, TailB = 134719695084138 })
+	real("z7_t3b", 1, 6.8, { Body = 119866322906360, FistL = 83006498663748, FistR = 97505392571439, Head = 108540250588846, LegL = 104225757830836, LegR = 105757759245731, Sig = 119105469049837 },
+		{ Sig = 88152687771390 })
+	real("z7_t4", 4, 8.3, { Body = 140429079404034, FistL = 137229846801936, FistR = 129681914467838, Head = 127527087324714, LegL = 74631345278553, LegR = 133442404646601 })
+	real("z7_t4b", 3, 8.3, { Body = 78042545694285, FistL = 98853666014260, FistR = 111089831214456, Head = 86575952116421, LegL = 123591567201016, LegR = 110303642828023, TailA = 101964943355255, TailB = 78492966130747 },
+		{ Body = 75600081687275, TailB = 138867899286246 })
+	real("z7_t5", 5, 10.9, { Body = 77396035921198, FistL = 73837769530383, FistR = 116781360292177, Head = 109897239668359, LegL = 85029579296219, LegR = 80132256123661, Upper = 92753888143809 },
+		{ Body = 87372894350028, Upper = 104455834894457 })
+	real("z7_t6", 1, 14, { Body = 102742182628052, FistL = 135676252781521, FistR = 107144293184775, Head = 140393216078436, LegL = 118044502101753, LegR = 119789666184835 },
+		{ Body = 109337401041759, Head = 83018787705145 })
+	-- the day-7 special Rascal Ringtail (RED_PANDA): a biped by the moves (no leg groups; the round body stands on its own feet), a ringed tail TailA / TailB
+	real("sp_scrap", 1, 6.8, { Body = 81584169026738, FistL = 115454640925138, FistR = 122007255951617, Head = 81119037222773, TailA = 105107590874982, TailB = 112813500220533 })
 end
 -- M5 G1 (M5-Z-3 patch 1): the voxel guide arrow. W1-FIX: wired from the main session's import (verification/m5-model-import.md:
 -- arrow_voxel; M6: re-imported under the group, the ids below)

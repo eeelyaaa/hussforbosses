@@ -114,7 +114,12 @@ end
 pcall(function() Features.publish() end)
 local flagsCopy = ReplicatedStorage:FindFirstChild(Features.FOLDER)
 local savedFlags = {}
+-- M7.5 (M75-UI): Config.Zones.count() reads Features.on (the hook) in edit mode, so ZONE7 is mirrored on the Studio hook too (put back at the end)
+local zone7HookWas = workspace:GetAttribute("HFB_Flag_ZONE7")
 local function setFlag(name, on)
+	if name == "ZONE7" then
+		workspace:SetAttribute("HFB_Flag_ZONE7", if on then "on" else "off")
+	end
 	if flagsCopy then
 		if savedFlags[name] == nil then
 			savedFlags[name] = flagsCopy:GetAttribute(name) or false
@@ -688,6 +693,7 @@ pcall(function() EventBanner.destroy() end)
 pcall(function() Arrow.clear("zoneReady") end)
 pcall(function() Ring.stop() end)
 pcall(function() Hud.destroy() end)
+workspace:SetAttribute("HFB_Flag_ZONE7", zone7HookWas)
 if flagsCopy then
 	for name, v in pairs(savedFlags) do flagsCopy:SetAttribute(name, v) end
 end

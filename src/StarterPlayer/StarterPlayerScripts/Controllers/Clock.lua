@@ -1,8 +1,8 @@
 --!nonstrict
 -- Controllers/Clock: the server's hazard and pad clock on the client (m1-contract.md section C, Zones.Clock).
--- now() = Workspace:GetServerTimeNow() + offset, where offset = Zones.Clock.serverTime - GetServerTimeNow() at receipt.
--- TEAM CALL M1-14a: an offset under 0.25 s is latency (the server's ClockOffset hook is 0 live), so it counts as 0; a bigger
--- one is the hook (tests) and is taken as sent.
+-- now() = Workspace:GetServerTimeNow() + offset, where offset = Zones.Clock.offset (the server's ClockOffset hook, 0 live).
+-- TEAM CALL M75-CLK-1 (replaces M1-14a): the offset is sent, never derived from arrival time (a late join-time message was
+-- read as a -0.35 s offset and every hazard drew late for up to 30 s).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
 
@@ -24,11 +24,11 @@ function Clock.init()
 	end
 	started = true
 	Net.get("Zones", "Clock").OnClientEvent:Connect(function(p)
-		if typeof(p) ~= "table" or typeof(p.serverTime) ~= "number" then
+		if typeof(p) ~= "table" then
 			return
 		end
-		local o = p.serverTime - workspace:GetServerTimeNow()
-		offset = if math.abs(o) < 0.25 then 0 else o
+		local o = p.offset
+		offset = if typeof(o) == "number" and o == o and math.abs(o) < 1e7 then o else 0
 	end)
 end
 

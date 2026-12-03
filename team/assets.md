@@ -636,3 +636,28 @@ Source: verification/m6-model-import.md "Batch C" (imported 2026-11-30 03:14, Fi
 | Mesh Body_Neon | `assets-src/models/m7/sp_giant_neon.fbx` | 140095054117459 (wired W3; untextured, Color from Effects.creatureFx.sp_giant.eye) | `Models.creatures.sp_giant.neon.Body` | as above |
 
 - 2026-12-02 M7 giant `sp_giant` (Grumble Hill, PROVISIONAL look), imported by the main session, all Group:432262304: Body 75560447697384, FistL 135119128654217, FistR 117492775478339, Sig 115298731416138, Body_Neon 140095054117459, texture 78242115033255. Source `assets-src/models/m7/`.
+
+- 2026-12-02 M7.5 Zone 7 creatures (ten + `sp_scrap`), imported by the main session, all `Group:432262304`: 78 meshes + texture 108460924455373. Ids: `team/verification/m75-model-import.md`. Source `assets-src/models/m7/`. In `ServerStorage.BossScratch`; wiring in M75-SETUP.
+
+  Mesh ids per model (copied from `m75-model-import.md` by M75-MERGE so `tools/check_assets.py` finds them; wired by M75-SETUP in `Models.creatures`):
+
+  | Model | Mesh ids |
+  |---|---|
+  | z7_t1_atlas | Body 82610208642512, FistL 83526061299983, FistR 84926620832265, Head 109242714275948, LegL 133936255881444, LegR 70751729878856 |
+  | z7_t1b_atlas | Body 88486827855624, FistL 135685954008016, FistR 94778850980940, Head 89040708245479, Sig 120446646234576 |
+  | z7_t2_atlas | Body 72514205778184, FistL 114272254898159, FistR 139901254987028, Head 94518009778853, LegL 126021663652537, LegR 108693866455825 |
+  | z7_t2b_atlas | Body 135815307283019, FistL 78047124284213, FistR 140701953778810, Head 99476341032814, WingL 130445897852021, WingR 139965012715747 |
+  | z7_t3_atlas | Body 102118951079644, FistL 115355412026104, FistR 133579084088513, Head 81101572092140, LegL 93225637018405, LegR 103105854802989, TailA 140022086840101, TailB 134719695084138 |
+  | z7_t3b_atlas | Body 119866322906360, FistL 83006498663748, FistR 97505392571439, Head 108540250588846, LegL 104225757830836, LegR 105757759245731, Sig 119105469049837 |
+  | z7_t3b_neon | Sig_Neon 88152687771390 |
+  | z7_t4_atlas | Body 140429079404034, FistL 137229846801936, FistR 129681914467838, Head 127527087324714, LegL 74631345278553, LegR 133442404646601 |
+  | z7_t4b_atlas | Body 78042545694285, FistL 98853666014260, FistR 111089831214456, Head 86575952116421, LegL 123591567201016, LegR 110303642828023, TailA 101964943355255, TailB 78492966130747 |
+  | z7_t4b_neon | Body_Neon 75600081687275, TailB_Neon 138867899286246 |
+  | z7_t5_atlas | Body 77396035921198, FistL 73837769530383, FistR 116781360292177, Head 109897239668359, LegL 85029579296219, LegR 80132256123661, Upper 92753888143809 |
+  | z7_t5_neon | Body_Neon 87372894350028, Upper_Neon 104455834894457 |
+  | z7_t6_atlas | Body 102742182628052, FistL 135676252781521, FistR 107144293184775, Head 140393216078436, LegL 118044502101753, LegR 119789666184835 |
+  | z7_t6_neon | Body_Neon 109337401041759, Head_Neon 83018787705145 |
+  | sp_scrap_atlas | Body 81584169026738, FistL 115454640925138, FistR 122007255951617, Head 81119037222773, TailA 105107590874982, TailB 112813500220533 |
+- 2026-12-02 (main session): 37 audio files uploaded to group 432262304 from the manager's Chrome (M7's 17 pending renders + M7.5's 20; earshot renders, `tools/audio/m7_build.py` / `m75_build.py`; licence box ticked under the manager's standing yes for audio). Key, take and id per file: `team/verification/m75-audio-uploads.md`. Pasted into `Skins/brickbrawl/Sounds.lua` (`m7`, `m75` rows). Owner read-back and load check: AudioM7 / AudioM75.
+
+- 2026-12-02 night: the 37 M7 / M7.5 sound uploads (main session, Creator Dashboard, all `Group:432262304`, AssetType 3, PreloadAsync Success 37/37 read back by M75-MERGE). Full table: `team/verification/m75-audio-uploads.md`. Ids (key take: id): giant_arrive 1: 93374724585668; giant_step 1: 105257822119617; giant_step 2: 93956307396497; giant_step 3: 94223489184074; giant_step 4: 95633522782166; giant_slam 1: 132958843287326; giant_down 1: 87384175540151; giant_climb 1: 98433326058729; bed_z7 1: 122150646327458; gate7_open 1: 86880223004469; stomp_warn 1: 73945346250986; stomp_foot 1: 137228503258599; stomp_foot 2: 116137003697370; stampede_start 1: 139583911436427; stampede_scatter 1: 102482344408023; rex_collapse 1: 134687035482228; panda_slap 1: 108900844679840; giant_rumble 1: 116686036642954; giant_here 1: 108766059417631; giant_win 1: 84811287723393; meter_full 1: 138293386268105; underdog 1: 78422806158378; zone_ready 1: 90609803122432; stampede_loop 1: 118729939963614; panda_dash 1: 108117925356414; panda_scary 1: 102466653117389; voice_z7 1: 117698910932960; voice_z7 2: 97537485624131; voice_z7 3: 76100821721904; element_z7 1: 79163442550383; element_z7 2: 100616797425690; thud_bag7 1: 118078196295882; thud_bag7 2: 129831276171615; sig_rattle 1: 125725940849744; giant_keep 1: 73417315368376; giant_yawn 1: 98324661928469; giant_leave 1: 85524868926432

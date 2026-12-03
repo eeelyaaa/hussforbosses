@@ -34,7 +34,7 @@ function ZoneGoals.threshold(n: number, zoneCount: number?): number?
 		return nil
 	end
 	local C = cfg()
-	if n > (zoneCount or #ids().ZONES) then
+	if n > (zoneCount or C.Zones.count()) then -- M7.5: default the switch (6; 7 while ZONE7 is on)
 		return nil
 	end
 	local id = ids().creature(n, 1)
@@ -50,7 +50,7 @@ end
 -- nil (past the last rebirth row). Pure.
 function ZoneGoals.nextGoal(power: number, rebirths: number, zoneCount: number?): { [string]: any }?
 	local C = cfg()
-	local count = zoneCount or #ids().ZONES
+	local count = zoneCount or C.Zones.count() -- M7.5: default the switch
 	for n = ZoneGoals.FIRST_GOAL_ZONE, count do
 		local t = ZoneGoals.threshold(n, count)
 		if t and power < t then

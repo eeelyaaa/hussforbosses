@@ -42,6 +42,8 @@ return {
 			{ mass = hex("#6F7FA3"), trim = hex("#56658A"), leaf = hex("#2F7F6E"), leaf2 = hex("#F1F6FB"), pop = hex("#B58CFF"), cloth = hex("#B58CFF"), lamp = hex("#FFB63D"), x1 = hex("#9FD8F5"), x2 = hex("#5AA9E0"), wallC = hex("#B58CFF"), floorC = hex("#A9CBE6"), t = { x1 = 0.2, x2 = 0.2 } },
 			{ mass = hex("#5E5560"), trim = hex("#2B262F"), leaf = hex("#7F6E72"), leaf2 = hex("#8C7B80"), pop = hex("#FF8A1F"), cloth = hex("#A2402E"), lamp = hex("#FFC83D"), x1 = hex("#FFC83D"), x2 = hex("#D9CFC2"), wallC = hex("#A2402E"), floorC = hex("#6B5C61"), neon = { pop = true, x1 = true } },
 			{ mass = hex("#B9C0D4"), trim = hex("#3F509A"), leaf = hex("#7A63D6"), leaf2 = hex("#9B88E8"), pop = hex("#FFE36E"), cloth = hex("#4FE3E0"), lamp = hex("#4FE3E0"), x1 = hex("#F3F5FA"), x2 = hex("#4FE3E0"), wallC = hex("#7A63D6"), floorC = hex("#3A4AA6"), neon = { pop = true, x2 = true } },
+			-- 7 Dino Studs (M75-WORLD, theme A, PROVISIONAL): bone `mass` / `x1`, tar `trim`, fern `leaf` / `leaf2`, Neon amber `pop` / `lamp`, earth `x2`, bone-band `wallC`, fern-ground patches `floorC`.
+			{ mass = hex("#EFE6CF"), trim = hex("#4A3A3E"), leaf = hex("#3E7D3A"), leaf2 = hex("#5FA14A"), pop = hex("#F2A93A"), cloth = hex("#C9B87A"), lamp = hex("#F2A93A"), x1 = hex("#D8CEB4"), x2 = hex("#7A5E48"), wallC = hex("#D8CEB4"), floorC = hex("#93AE5A"), neon = { pop = true, lamp = true } },
 		},
 		-- `lamp` is Neon in every zone. The hub uses zones[1].
 	},
@@ -103,6 +105,12 @@ return {
 		dome = "x1", door = "x2", post = "mass", dish = "x1", dishBall = "x2", star = "pop", moonlet = "mass", crateA = "mass", crateB = "trim", barrel = "x1",
 		lampPost = "trim", fence = "mass", rail = "trim", gateArm = "mass", gateTop = "mass", path = "leaf2", spark = "pop",
 	},
+	-- M75-WORLD (2026-12-02): zone 7 Dino Studs dressing roles (role names of fill.zones[7], "z.<name>" zone tokens or Tokens colours; the build never holds a colour). PROVISIONAL with the theme.
+	zone7 = {
+		fern = "leaf", fern2 = "leaf2", stem = "x2", pool = "trim", amber = "pop", bone = "mass", bone2 = "x1", rock = "x2", hillA = "z.floorB", hillB = "leaf", skull = "mass", socket = "trim",
+		eye = "pop", rib = "mass", rib2 = "x1", gateTop = "x1", path = "floorC", leg = "leaf", legTrim = "x2", foot = "trim", toe = "mass", pad = "shared.ink", padStripe = "alarmOrange", shadow = "shared.ink",
+		wallEnd = "z.wallA", bandEnd = "z.wallTrim",
+	},
 	-- M3-17/18/19 (W1-A, builder-closeA): the world rows of the hazards, the six bags, the water and the sky. Colours are skin: hex here only; the build
 	-- scripts (studio/BuildHazards, BuildBags, BuildExtras) read them. Alarm orange and ink stripes come from Tokens (alarmOrange, ink); the bag band is Tokens.bagRed.
 	hazards = {
@@ -123,6 +131,8 @@ return {
 		{ height = 9, bodyT = 0.2, body = hex("#9FD8F5"), cap = hex("#F1F6FB"), base = hex("#F1F6FB"), d1 = hex("#5AA9E0"), d2 = hex("#5AA9E0") },
 		{ height = 10, bodyT = 0, body = hex("#3E3842"), cap = hex("#8C7B80"), base = hex("#8C7B80"), d1 = hex("#FF8A1F"), d2 = hex("#FF8A1F") },
 		{ height = 10, bodyT = 0, body = hex("#7A63D6"), cap = hex("#B9C0D4"), base = hex("#B9C0D4"), d1 = hex("#FFE36E"), d2 = hex("#FFE36E") },
+		-- 7 Fossil Bag (M75-BAG7B, Dino Studs 7A, PROVISIONAL): bone body, tar base and cap, d1 amber Neon (cubes, crown tips), d2 bone (crown plates). 11 studs.
+		{ height = 11, bodyT = 0, body = hex("#EFE6CF"), cap = hex("#4A3A3E"), base = hex("#4A3A3E"), d1 = hex("#F2A93A"), d2 = hex("#EFE6CF") },
 	},
 	-- Stud water: flat parts, never Terrain water, no deep plane (m3-close-plan cut 3). spots: zone, where ("bay" = the zone's landmark bay, the harbour under the ship).
 	water = { color = hex("#57BDE6"), transparency = 0.25, foam = hex("#F2F4F7"), spots = { { zone = 3, where = "bay" } } },

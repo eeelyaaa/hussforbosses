@@ -13,10 +13,16 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --      byte for byte by the load's reconcile (Schema.track), leave + rejoin round trip; an old v5 record holding them migrates
 --   D  today's six-zone game reading them shows and pays nothing: Income 0 for a zone 7 id (nil row, no error), bestZone / highestZone
 --      clamp to 6, no zone 7 in Ids.ZONES or any roll list
+--      M7.5 REBASE (M75-ZONES, contract 2.2): zone 7's rows ARE merged into POWER / INCOME now, and Systems/Income gates a creature whose
+--      home zone is above Config.Zones.count(). So D1 / D2 read the six-zone game with the flag FORCED OFF (HFB_Flag_ZONE7 = "off", put
+--      back as found; ZONE7 is on in Studio by default): Income 0 with the flag off, clamps to count(false) = 6; D3 = the merged z7 rows
+--      equal Z7's (and the 36 rows are untouched: ContractM75 C3).
 -- PLAY MODE (installed by checks/W2DInstall.lua into TmpChecks):  require(TmpChecks.StandIn)(); require(TmpChecks.Accept7)({ phase = "play" })
 --   P  the stand-in player's record is rewritten to hold zone 7 (a z7_t6 on spot 1, z7_t2b in the crate, the book, zones 1 and 7) and
 --      the player joins again: profile live, every entry kept, Base.State sends the spot with income 0 and no model can exist for it
 --      (no Skin row, no template), the plot's income ignores it, nothing errors or warns for 4 s; then the stand-in is wiped
+--      M7.5 REBASE: the play phase forces ZONE7 OFF itself (HFB_Flag_ZONE7 = "off" for its run, put back as found: the Live game); P5's skin
+--      half is now "the skin row is a STAND-IN (inert data, no asset of its own: M75-ZONES)" instead of "no Skin row"
 -- Summary line: "Accept7 summary: <n> PASS, <m> FAIL" (edit) / CheckLib's CHECK line (play).
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -44,7 +50,9 @@ if RunService:IsRunning() then
 	local ctx = L.begin("Accept7", ARGS)
 	local p = ctx.p
 	local onStandIn = Config.Data.STORE_BASE == "GateStandIn" or Session.state(p) == "temp"
-	if L.check(ctx, "runs on the stand-in (or temp) profile, never the manager's", onStandIn, "store=" .. tostring(Config.Data.STORE_BASE)) then
+	local flagBefore = workspace:GetAttribute("HFB_Flag_ZONE7")
+	workspace:SetAttribute("HFB_Flag_ZONE7", "off") -- M7.5: the Live game (ZONE7 off), forced for this run
+	if L.check(ctx, "runs on the stand-in (or temp) profile, never the manager's; ZONE7 forced off (count 6)", onStandIn and Config.Zones.count() == 6, "store=" .. tostring(Config.Data.STORE_BASE)) then
 		L.check(ctx, "P0 ZONE7 is not on for Live (the game ships six zones) and Ids.ZONES is the six", Config.Features.FLAGS.ZONE7.Live == false and #Ids.ZONES == 6)
 		local base = Schema.copy(Session.get(p))
 		base.lock, base.spots, base.carry = nil, nil, nil
@@ -72,14 +80,21 @@ if RunService:IsRunning() then
 		local pay = plot and Base.payload(plot)
 		local s1 = pay and pay.spots and pay.spots[1]
 		L.check(ctx, "P4 Base.State: spot 1 names z7_t6 with income 0 (no INCOME row: it pays nothing, nothing indexes nil)", s1 ~= nil and s1.creatureId == "z7_t6" and s1.income == 0, s1 and j(s1))
-		L.check(ctx, "P5 nothing can draw it: no Skin model row and no boss template for a zone 7 id (the client's BossVisuals.make answers nil)",
-			Skin.creature("z7_t6") == nil and Skin.creature("z7_t2b") == nil and workspace:FindFirstChild("Boss_z7_t6", true) == nil)
+		local s6, s2b = Skin.creature("z7_t6"), Skin.creature("z7_t2b")
+		-- M75-MERGE rebase: M75-SETUP made the rows REAL and built the templates into ServerStorage.FlagWorld.ZONE7.Z7Templates, which
+		-- FlagWorld shows only while ZONE7 is on. With ZONE7 off no client can draw one: no Boss_z7 template in Workspace or ReplicatedStorage.
+		local _ = s6 and s2b
+		L.check(ctx, "P5 (M75-MERGE rebase) nothing of its own can be drawn with ZONE7 off: no Boss_z7 template in Workspace or ReplicatedStorage (the real templates wait in ServerStorage)",
+			workspace:FindFirstChild("Boss_z7_t6", true) == nil and workspace:FindFirstChild("Boss_z7_t2b", true) == nil
+				and game:GetService("ReplicatedStorage"):FindFirstChild("Boss_z7_t6", true) == nil
+				and game:GetService("ServerStorage"):FindFirstChild("Boss_z7_t6", true) ~= nil)
 		L.check(ctx, "P6 the owner's B and the day-7 Epic zone stay within the six (bestZone, highestZone)", Income.bestZone(q) <= 6 and require(SSS.Systems.Rewards).highestZone(q) == 6)
 		task.wait(2.5)
 		L.check(ctx, "P7 the plot's income ignores it (pads 0 after 4 s)", (Session.get(p).bosses[1].padCash or 0) == 0 or Income.perSecond("z7_t6", 3) == 0, Session.get(p).bosses[1].padCash)
 		L.hook(ctx, "Wipe", true)
 		task.wait(0.5)
 	end
+	workspace:SetAttribute("HFB_Flag_ZONE7", flagBefore)
 	L.finish(ctx)
 	return
 end
@@ -145,8 +160,9 @@ try("A", function()
 	check("A10 parseRoamer accepts zone 7 forms (z7_anchor, z7_roam3, z7_titan); z8_anchor, z7_giant, z2_giant nil; z1_giant still 1, giant",
 		r1[1] == 7 and r1[2] == "anchor" and r2[1] == 7 and r2[3] == 3 and r3[2] == "titan" and Ids.parseRoamer("z8_anchor") == nil
 		and Ids.parseRoamer("z7_giant") == nil and Ids.parseRoamer("z2_giant") == nil and select(2, Ids.parseRoamer("z1_giant")) == "giant")
-	check("A11 sp_scrap is in SAVE_SPECIALS (accepted by the save) but not in Ids.SPECIALS (no skin rows yet: it exists nowhere in the game)",
-		table.find(Ids.SAVE_SPECIALS, "sp_scrap") ~= nil and table.find(Ids.SPECIALS, "sp_scrap") == nil and Ids.isSpecial("sp_scrap") and Ids.rarityOf("sp_scrap") == "special")
+	-- M75-MERGE rebase: the M75-PANDA-JOIN line landed with SETUP's skin rows, so sp_scrap is in Ids.SPECIALS now (its flag RED_PANDA gates it)
+	check("A11 sp_scrap is in SAVE_SPECIALS (accepted by the save) and in Ids.SPECIALS (M75-PANDA-JOIN, skin rows in both skins)",
+		table.find(Ids.SAVE_SPECIALS, "sp_scrap") ~= nil and table.find(Ids.SPECIALS, "sp_scrap") ~= nil and Ids.isSpecial("sp_scrap") and Ids.rarityOf("sp_scrap") == "special")
 end)
 
 -- ---------------------------------------------------------------- B: the save's validators
@@ -246,14 +262,27 @@ Data.LOAD_TRIES, Data.LOAD_GAP_S = 4, 5
 try("D", function()
 	local Income = require(SSS.Systems.Income) :: any
 	local Rewards = require(SSS.Systems.Rewards) :: any
-	local ok1, ps = pcall(Income.perSecond, "z7_t6", 5)
-	local ok2, pb = pcall(Income.perSecond, "z7_t2b", 1)
-	check("D1 Income for a zone 7 id is 0 (no INCOME row; nothing indexes nil, nothing errors)", ok1 and ok2 and ps == 0 and pb == 0 and Income.baseOf("z7_t1") == nil, tostring(ps) .. " " .. tostring(pb))
-	local q = Schema.fresh()
-	z7rec(q)
-	check("D2 bestZone and the day-7 Epic's zone clamp to the six (a zone 7 boss on the plot, zone 7 beaten)", Income.bestZone(q) == 6 and Rewards.highestZone(q) == 6, Income.bestZone(q))
 	local Zc = Config.Zones
-	check("D3 the live tables have no zone 7 row: Config.Zones.INCOME / POWER have no z7 key outside Zones.Z7", Zc.INCOME.z7_t1 == nil and Zc.POWER.z7_t1 == nil and Zc.Z7 ~= nil)
+	-- M7.5 rebase (contract 2.2): D1 / D2 read the six-zone game with ZONE7 forced off, put back as found
+	local flagBefore = workspace:GetAttribute("HFB_Flag_ZONE7")
+	workspace:SetAttribute("HFB_Flag_ZONE7", "off")
+	local okOff, errOff = pcall(function()
+		local ok1, ps = pcall(Income.perSecond, "z7_t6", 5)
+		local ok2, pb = pcall(Income.perSecond, "z7_t2b", 1)
+		check("D1 (M7.5 rebase) ZONE7 off: Income for a zone 7 id is 0 (the home-zone gate; the merged row is not read), baseOf nil, nothing errors",
+			Zc.count() == 6 and ok1 and ok2 and ps == 0 and pb == 0 and Income.baseOf("z7_t1") == nil, tostring(ps) .. " " .. tostring(pb))
+		local q = Schema.fresh()
+		z7rec(q)
+		check("D2 (M7.5 rebase) ZONE7 off: bestZone and the day-7 Epic's zone clamp to count(false) = 6 (a zone 7 boss on the plot, zone 7 beaten)",
+			Income.bestZone(q) == Zc.count(false) and Rewards.highestZone(q) == Zc.count(false), Income.bestZone(q))
+	end)
+	workspace:SetAttribute("HFB_Flag_ZONE7", flagBefore)
+	if not okOff then error(errOff, 0) end
+	local same = true
+	for _, id in ipairs(Ids.CREATURES_Z7) do
+		if Zc.POWER[id] ~= Zc.Z7.POWER[id] or Zc.INCOME[id] ~= Zc.Z7.INCOME[id] or Zc.POWER[id] == nil then same = false end
+	end
+	check("D3 (M7.5 rebase) POWER / INCOME z7 rows equal Z7's (the merge, contract 2.2); the hook is back as found", same and workspace:GetAttribute("HFB_Flag_ZONE7") == flagBefore)
 	check("D4 ZONE7 is off for Live; nothing can create a zone 7 id (no zone 7 in Ids.ZONES, ROLLABLE or the spin's table)", Config.Features.FLAGS.ZONE7.Live == false and #Ids.ZONES == 6 and not table.find(Ids.ROLLABLE, "z7_t1"))
 end)
 

@@ -14,7 +14,10 @@ Specials.STARS_MAX = 4 -- ... at most four (x2 at four stars); = Config.Data.LIM
 Specials.ROWS = {
 	sp_champ = { incomeMult = 1.0, height = 9, flag = nil },
 	sp_giant = { incomeMult = 1.0, height = 9, flag = "GIANT" }, -- height: W0-GD sets with the art-director
-	sp_scrap = { incomeMult = 1.0, height = 6, flag = "RED_PANDA", collectEveryS = 45 }, -- the red panda, part two (spec 2.3)
-} :: { [string]: { incomeMult: number, height: number, flag: string?, collectEveryS: number? } }
+	-- the red panda Rascal Ringtail (spec 2.3; m7.5-contract.md section 5; Systems/RedPanda): earns like a Rare (Ids.SPECIAL_TIERS 3) of B
+	-- x incomeMult x stars; collectEveryS = the runner's interval (hook PandaEvery), dashS = seconds between the PandaRun signal (the
+	-- clients start the dash) and the collect through Income.collect (M75-PANDA, W2)
+	sp_scrap = { incomeMult = 1.0, height = 6, flag = "RED_PANDA", collectEveryS = 45, dashS = 0.6 },
+} :: { [string]: { incomeMult: number, height: number, flag: string?, collectEveryS: number?, dashS: number? } }
 
 return Specials

@@ -56,9 +56,12 @@ local function phaseA()
 	end
 	L.check(ctx, "S2 + PACE-3 Strength costs from L6 = 2,700 x 1.8^(L-5) rounded to two figures", formulaOk)
 	L.check(ctx, "S2 + LVL-1 Speed: 12 levels, costs 100 400 1,600 6,500 26,000 100,000 400,000 1.6M 6.5M 26M 100M (total 134.63M)", B.SPEED_MAX == 12 and same(B.SPEED_COST, { 0, 100, 400, 1600, 6500, 26000, 100000, 400000, 1.6e6, 6.5e6, 26e6, 100e6 }) and sum2 == 134634600, s(sum2))
+	-- M75-BAG7S rebase: BAG7 is on in Studio, so this phase (today's six bags) runs with the flag forced OFF; the seventh bag is Bag7.lua's.
+	-- L.hook records the hook so the check's end clears it; the explicit clear at the end of phase a is belt and braces.
+	setv("Flag_BAG7", "off")
 	local tiers = {}
 	for lv = 1, 35 do tiers[lv] = B.TIER(lv) end
-	L.check(ctx, "S2 six bag tiers: 1-5 -> 1, 6-10 -> 2, 11-15 -> 3, 16-20 -> 4, 21-25 -> 5, 26-35 -> 6 (LVL-1: the clamp)", tiers[35] == 6 and tiers[1] == 1 and tiers[5] == 1 and tiers[6] == 2 and tiers[10] == 2 and tiers[11] == 3 and tiers[16] == 4 and tiers[21] == 5 and tiers[25] == 5 and tiers[26] == 6 and tiers[30] == 6)
+	L.check(ctx, "S2 six bag tiers (BAG7 off): 1-5 -> 1, 6-10 -> 2, 11-15 -> 3, 16-20 -> 4, 21-25 -> 5, 26-35 -> 6 (LVL-1: the clamp)", B.tierMax() == 6 and tiers[35] == 6 and tiers[1] == 1 and tiers[5] == 1 and tiers[6] == 2 and tiers[10] == 2 and tiers[11] == 3 and tiers[16] == 4 and tiers[21] == 5 and tiers[25] == 5 and tiers[26] == 6 and tiers[30] == 6)
 
 	setv("Wipe", true)
 	task.wait(0.2)
@@ -139,6 +142,7 @@ local function phaseA()
 	setv("SetCash", 150)
 	Bag.buyStrength(p, { level = 30, cost = 0, amount = 1e9 })
 	L.check(ctx, "S2 a forged { level = 30, cost = 0 } payload buys one level at the server's price", L.prof(ctx).strengthLevel == 2 and L.prof(ctx).cash == 0)
+	workspace:SetAttribute("HFB_Flag_BAG7", nil)
 end
 
 -- ------------------------------------------------------------------ phase b: Auto Punch toggles and the multipliers

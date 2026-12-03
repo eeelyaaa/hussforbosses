@@ -252,7 +252,9 @@ Net.FAMILIES = {
 	Zones = {
 		-- (Pads and PadBeaten retired with the pads at the M3 W3 integration: Zones.Roam / RoamBeaten replace them.)
 		-- s2c to every player, on join and every Config.Zones.CLOCK_EVERY_S. Hazards and patrol re-anchor only here.
-		Clock = ev("s2c", "{ serverTime: number }"),
+		-- offset = the server's ClockOffset hook (0 live); the client uses it as sent and never derives an offset from arrival
+		-- time (TEAM CALL M75-CLK-1: a late join-time message read as a -0.35 s offset). serverTime stays for logs and old checks.
+		Clock = ev("s2c", "{ serverTime: number, offset: number }"),
 
 		-- M3-FC-1 (m3-feedback-contract.md section 1; F1 + F5, D 2.3/2.5). Sent by Systems/Roam (M3-F1-1+F5-1), drawn by
 		-- Controllers/Roam (M3-F5-3). RoamBeaten carries the anchor's backAt.

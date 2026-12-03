@@ -96,7 +96,7 @@ local function build(body: Frame)
 	local sl = if typeof(state.strengthLevel) == "number" then state.strengthLevel else 1 -- a malformed Bag.State never breaks the panel (UI look pass)
 	local per = Config.Bag.LEVELS_PER_TIER or 5
 	local tier = if typeof(state.tier) == "number" then state.tier else Config.Bag.TIER(sl)
-	local maxTier = #N.bags
+	local maxTier = math.min(#N.bags, Config.Bag.tierMax()) -- M7.5: seven names exist in the skin, the panel counts the bags that are live (BAG7 off = six, as today)
 	local bagName = string.upper(N.bags[tier] or "")
 	local title = Hud.fill(N.ui.bag.tierTitle, { name = bagName, n = tier, max = maxTier })
 	local lines = Hud.fill(N.ui.bag.tierBody, { v = mult(Config.Bag.STRENGTH_VALUE(sl)), k = per })

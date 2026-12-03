@@ -219,7 +219,7 @@ function Bag.statePayload(player: Player): any
 	local spd = if p then p.speedLevel else Config.Bag.DEFAULT_SPEED
 	local t = Bag.toggles(player)
 	return {
-		tier = Config.Bag.TIER(str),
+		tier = Config.Bag.TIER(str), -- M75-BAG7S: 7 for 31..35 while BAG7 is on, else 6
 		strengthLevel = str,
 		speedLevel = spd,
 		nextStrengthCost = Config.Bag.nextStrengthCost(str),
@@ -347,6 +347,16 @@ end
 function Bag.start()
 	Net.onServerEvent("Bag", "BuyStrength", Bag.buyStrength)
 	Net.onServerEvent("Bag", "BuySpeed", Bag.buySpeed)
+
+	-- M75-BAG7S: the seventh bag follows BAG7 (a Studio hook can flip it at runtime): resend every player's state and tier.
+	local features = (Config :: any).Features
+	features.onChanged(function(name: string)
+		if name == (Config.Bag :: any).BAG7_FLAG then
+			for _, pl in ipairs(Players:GetPlayers()) do
+				Bag.sendState(pl)
+			end
+		end
+	end)
 
 	Session.onJoin(function(player)
 		toggles[player] = { auto = false, perfect = false }

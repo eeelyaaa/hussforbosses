@@ -57,6 +57,16 @@
 --     check touches them. The base rule holds while ANY crate or spot boss is in the stack.
 --   * Analytics `CarryStack` (custom; value = bosses placed from it; limit, held, end = home | lost | left) when a stack that ever held
 --     2 or more ends.
+--
+-- M7.5 THE STAMPEDE (M75-HZ, 2026-12-02; m7.5-contract.md 3.2, TEAM CALL M75-CT-5; m7-numbers 2.2). In-session server state, never saved.
+--   * Starts in Carry.begin only for a NEW carry (the stack was empty: 0 -> 1) of origin "fight", the carrier's root inside zone 7's room
+--     (gateZ(7) + ROOM_START .. gateZ(7) + ROOM_END along Z, |X - lane centre| <= ROOM_WIDTH / 2, all from Config.Zones), ZONE7 on.
+--     Never on a push onto a stack, a re-grab (tryGrab / walk-in), a crate or spot carry, or with ZONE7 off.
+--   * Ends, never to come back in that carry: Carry.drop why "hazard" -> LOST (StampedeLostAt = server time); the DROP button, the
+--     stack's last take (placed / sold), Carry.lose (death, respawn, leave, grace, a fight start, a wipe) -> ended.
+--   * Boost provider "stampede" (Config.Boosts.STAMPEDE: carryShare +0.25, walk x1.25; walk.max 80 clamps the top case), nil unless on.
+--   * Replicated as Player attributes only (no remote): Stampede (true / nil), StampedeLostAt (number / nil, cleared at the next new carry).
+--     With ZONE7 off neither is ever written.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -105,6 +115,8 @@ local samples: { [Player]: { { pos: Vector3, at: number } } } = {}
 local lastInside: { [Player]: Vector3 } = {}
 -- M7 security H1: while a fight holds a carrier, the spot the server put them on (re-taken when the hold changes: fight -> knockdown)
 local held: { [Player]: { key: any, pos: Vector3 } } = {}
+-- M7.5 the Stampede: true while this player's carry has the pack (see the header)
+local stampedes: { [Player]: boolean } = {}
 
 Carry.stats = {
 	log = {} :: { any },
@@ -214,6 +226,59 @@ function Carry.speed(player: Player): number
 		return base * per ^ (n - 1)
 	end
 	return base
+end
+
+-- ------------------------------------------------------------------------------------------------ M7.5 the Stampede
+-- Does this player's carry have the pack now?
+function Carry.stampede(player: Player): boolean
+	return stampedes[player] == true
+end
+
+-- Is the player's root inside zone 7's room? (Config.Zones only; zone 7 = the seven-zone table's last row, no literal.)
+function Carry.inStampedeRoom(player: Player): boolean
+	local r = Bag.root(player)
+	if not r then
+		return false
+	end
+	local Z = Config.Zones
+	local R = Z.REGION
+	local gate = Z.gateZ(#Z.Z7.ZONE_MIX)
+	local pos = r.Position
+	return pos.Z >= gate + R.ROOM_START and pos.Z <= gate + R.ROOM_END and math.abs(pos.X - Z.LANE.origin.X) <= R.ROOM_WIDTH / 2
+end
+
+-- Called by begin for a NEW carry (the stack was empty), before set(): clears the last pack's StampedeLostAt and starts the pack when
+-- the rule allows. The flag is read first, so with ZONE7 off nothing below it runs (no position read, no attribute write).
+local function stampedeOnNewCarry(player: Player, origin: string, fightZone: number?)
+	if player:GetAttribute("StampedeLostAt") ~= nil then
+		player:SetAttribute("StampedeLostAt", nil)
+	end
+	-- M75-SEC L1: the fight's zone comes from the server's fight (its roamer id), never the client-owned position alone
+	if stampedes[player] or origin ~= "fight" or not Config.Features.on(Config.Zones.ZONE7_FLAG) or fightZone ~= #Config.Zones.Z7.ZONE_MIX
+		or not Carry.inStampedeRoom(player) then
+		return
+	end
+	stampedes[player] = true
+	player:SetAttribute("Stampede", true)
+	logEvent({ kind = "stampedeStart", userId = player.UserId })
+	Boosts.refresh(player) -- Boost_walk / Boost_carryShare republished; set() then applies the carry speed with the pack
+end
+
+-- Ends the pack (no-op when it is not on). lost = a hazard hit scattered it. Call BEFORE set() so set's applySpeed reads the speed
+-- without the pack.
+local function stampedeEnd(player: Player, lost: boolean)
+	if not stampedes[player] then
+		return
+	end
+	stampedes[player] = nil
+	if player.Parent == Players then
+		if lost then
+			player:SetAttribute("StampedeLostAt", Zones.now())
+		end
+		player:SetAttribute("Stampede", nil)
+		Boosts.refresh(player)
+	end
+	logEvent({ kind = "stampedeEnd", lost = lost, userId = player.UserId })
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -571,6 +636,9 @@ function Carry.begin(player: Player, creatureId: string, opts: { [string]: any }
 			q.flags[flagKey] = true
 		end)
 	end
+	if #nl == 1 then
+		stampedeOnNewCarry(player, origin, o.fightZone) -- M7.5: only a new carry (0 -> 1); a push onto a stack never starts or restarts it
+	end
 	set(player, "carrying", c)
 	return c
 end
@@ -607,6 +675,7 @@ function Carry.drop(player: Player, at: Vector3, why: string?): boolean
 	if not c or c.state ~= "carrying" or not list then
 		return false
 	end
+	stampedeEnd(player, why == nil or why == "hazard") -- M7.5: a hazard hit scatters the pack (lost); the DROP button just ends it
 	local pile: { CarryT } = {}
 	local back: { CarryT } = {}
 	local graceEnds = Zones.now() + Config.Carry.GRAB_S
@@ -656,6 +725,7 @@ function Carry.lose(player: Player, why: string)
 	end
 	local list = stacks[player] or { c }
 	local ep = episodes[player]
+	stampedeEnd(player, false) -- M7.5: death, respawn, leave, grace, a fight start, a check: the pack ends with the carry
 	for _, e in ipairs(list) do
 		logEvent({ kind = "lost", why = why, userId = player.UserId, origin = e.origin, uid = e.uid })
 		if ep and e.origin == "fight" then
@@ -692,6 +762,9 @@ function Carry.take(player: Player, how: string?): CarryT?
 	local ep = episodes[player]
 	if ep and how ~= "sold" then
 		ep.placed += 1
+	end
+	if #list == 0 then
+		stampedeEnd(player, false) -- M7.5: the stack's last take (placed or sold) ends the pack; a take that leaves bosses on keeps it
 	end
 	set(player, "placed", c)
 	return c
@@ -895,7 +968,7 @@ function Carry.start()
 		-- M7 CARRY_STACK: a win while carrying goes on TOP (Carry.begin pushes under the limit). A loss or a run leaves the stack as it is
 		-- (TEAM CALL M7-GD-5).
 		if state == "win" and player.Parent == Players and not (f :: any).giant then
-			Carry.begin(player, f.creatureId, { variant = (f :: any).variant }) -- M4-F10-1: a Titan win carries 'titan'
+			Carry.begin(player, f.creatureId, { variant = (f :: any).variant, fightZone = (Ids.parseRoamer(f.padId)) }) -- M4-F10-1: a Titan win carries 'titan'; M75-SEC L1: the fight's zone
 		end
 	end)
 	-- REL-CARRY-1: a fight that starts while the player's boss lies dropped clears it (before, Fight refused the start
@@ -960,6 +1033,25 @@ function Carry.start()
 		lastInside[player] = nil
 		applied[player] = nil
 		held[player] = nil
+		stampedes[player] = nil
+	end)
+
+	-- M7.5 the Stampede's boost: nil unless this carry has the pack AND ZONE7 is on (so a flag-off server never gets a part from it)
+	Boosts.register("stampede", function(player: Player, _p: any)
+		if stampedes[player] ~= true or not Config.Features.on(Config.Zones.ZONE7_FLAG) then
+			return nil
+		end
+		local S = Config.Boosts.STAMPEDE
+		return { carryShare = table.clone(S.carryShare), walk = table.clone(S.walk) }
+	end)
+	-- a ZONE7 flip to off (Studio hook only) ends every pack at once
+	Config.Features.onChanged(function(name: string, on: boolean)
+		if name == Config.Zones.ZONE7_FLAG and not on then
+			for player in pairs(stampedes) do
+				stampedeEnd(player, false)
+				Carry.refreshSpeed(player)
+			end
+		end
 	end)
 
 	-- M3-FC-1: a walk or carry boost changed (an upgrade, a pet, a rebirth): apply it now.
@@ -967,6 +1059,7 @@ function Carry.start()
 	-- A wipe clears the carry (the session's carry key becomes nil from outside this module).
 	Session.onChanged(function(player, key, value)
 		if key == "carry" and value == nil and carries[player] then
+			stampedeEnd(player, false) -- M7.5
 			carries[player] = nil
 			stacks[player] = nil
 			episodes[player] = nil

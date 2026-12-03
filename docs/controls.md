@@ -82,3 +82,19 @@ up to 3. While there is room, a boss in range still shows FIGHT (gamepad right t
 top. Place, Swap and Sell (E / X / the prompt; D-pad down for the Sell card) act on the TOP boss, one by one. DROP (G, Y, the Drop
 button) and a hazard hit drop the whole stack in one pile with one timer; GRAB (E / X / the prompt, or walking into it) takes the whole
 pile back. With the flag off everything above is the single carry.
+
+## Zone 7, the red panda and bag 7 (M7.5, behind ZONE7 / RED_PANDA / BAG7; re-read by M75-UI, 2026-12-02)
+No new action and no new binding on any device. Everything new is either information on screen (nothing takes a tap) or an existing control:
+
+| New thing | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Zone 7 strip, odds panel, Big Stomp tag, "NEW ZONE!" (information only; they never take focus and never block the stick) | Look | Look (the strip and panel are Active = false, so the selection never lands on them) | Look |
+| The goal chip "ZONE 7: 25M" and "ZONE 7 READY!" (information) | Look | Look | Look |
+| Rebirth screen, last line of YOU KEEP ("Zone 7 beaten: your specials can reach level 20" / "Zone 7 not beaten yet") | N or click Rebirth, read | D-pad right, A opens; the column scrolls with the stick on a short screen; B closes | Tap Rebirth |
+| Boss panel of a zone 7 boss and of Rascal Ringtail (its two lines: "Earns like a Zone n Rare", "Every 45 s it runs to your fullest cash pad and collects it"; information) | Interact (E) at the placed boss, or click it | Interact (X); the selection starts on UPGRADE, D-pad down to PICK UP / SELL, A chooses, B closes | The prompt button; tap UPGRADE / PICK UP / SELL |
+| NEXT WEEK card in Rewards showing Rascal Ringtail (information) | Click the Rewards slot | L1, D-pad to Rewards, A; B closes | Tap the Rewards slot |
+| Bag panel naming bag 7 "Fossil Bag" (Strength 31 to 35) | Click the BAG prompt or press E at the bag | X at the bag; A on UPGRADES; B closes | The prompt button |
+| STAMPEDE! / PACK LOST plates (information, top third, 2.2 s and 1.6 s; never take focus) | Look | Look | Look |
+| Carrying home through Big Stomp and the Stampede's speed | Same as every carry: W A S D, G drops | Left stick, Y drops | Thumbstick, Drop button |
+
+The gamepad column has no gap: every control above is one that already exists in the table at the top (Interact, the menu keys, L1 and the D-pad, B to close).

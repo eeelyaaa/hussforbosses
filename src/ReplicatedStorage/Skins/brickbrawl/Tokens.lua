@@ -60,6 +60,8 @@ local colors = {
 	zone4 = { ground = hex("#F1F6FB"), ground2 = hex("#9FD8F5"), structure = hex("#6F7FA3"), foliage = hex("#2F7F6E"), dark = hex("#5AA9E0"), accent = hex("#B58CFF"), floorA = hex("#F2F8FD"), floorB = hex("#C5DDF1"), wallA = hex("#6F7FA3"), wallB = hex("#8C9BC0"), wallTrim = hex("#56658A"), capA = hex("#F2F8FD"), capB = hex("#C5DDF1") },
 	zone5 = { ground = hex("#8C7B80"), ground2 = hex("#5E5560"), structure = hex("#A2402E"), foliage = hex("#D9CFC2"), dark = hex("#3E3842"), accent = hex("#FF8A1F"), accentCore = hex("#FFC83D"), floorA = hex("#9A8586"), floorB = hex("#7F6E72"), wallA = hex("#3E3842"), wallB = hex("#5A5160"), wallTrim = hex("#2B262F"), capA = hex("#9A8586"), capB = hex("#7F6E72") }, -- accent is Neon lava
 	zone6 = { ground = hex("#5566C4"), ground2 = hex("#7A63D6"), structure = hex("#B9C0D4"), foliage = hex("#F3F5FA"), dark = hex("#2C3A78"), accent = hex("#FFE36E"), accentCyan = hex("#4FE3E0"), floorA = hex("#5D6ED4"), floorB = hex("#4757BA"), wallA = hex("#2C3A78"), wallB = hex("#3F509A"), wallTrim = hex("#212C5C"), capA = hex("#B9C0D4"), capB = hex("#9FA8C0") }, -- accent is a Neon star
+	-- M7.5 (M75-WORLD, 2026-12-02): zone 7 Dino Studs, theme A (requirements/m7-zone7-themes.md; PROVISIONAL: the theme is the manager's pick). Dry moss and fern grounds, bone structure, tar walls and pools, amber (Neon accent only).
+	zone7 = { ground = hex("#CDBF7E"), ground2 = hex("#93AE5A"), structure = hex("#EFE6CF"), foliage = hex("#3E7D3A"), dark = hex("#4A3A3E"), accent = hex("#F2A93A"), floorA = hex("#CDBF7E"), floorB = hex("#93AE5A"), wallA = hex("#4A3A3E"), wallB = hex("#5E4D52"), wallTrim = hex("#332A2E"), capA = hex("#EFE6CF"), capB = hex("#D8CEB4") }, -- accent is Neon amber
 }
 
 return {

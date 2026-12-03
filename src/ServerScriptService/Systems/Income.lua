@@ -72,7 +72,7 @@ function Income.bestZone(p: any): number
 			end
 		end
 	end
-	return math.clamp(math.floor(z), 1, 6)
+	return math.clamp(math.floor(z), 1, Config.Zones.count()) -- M7.5: the live zones (6; 7 while ZONE7 is on)
 end
 
 -- M6-SEC H1 (TEAM CALL M6-SEC-1): the zone a special's UPGRADE is priced at for this owner: Config.Upgrades.specialPriceZone of
@@ -107,7 +107,7 @@ function Income.baseOf(creatureId: string, bestZone: number?, stars: number?): n
 		local champ = creatureId == Ids.SPECIAL
 		local tier = if champ then D.INCOME_TIER else ((Ids :: any).SPECIAL_TIERS and (Ids :: any).SPECIAL_TIERS[creatureId] or D.INCOME_TIER)
 		local mult = if champ or type(row) ~= "table" then D.INCOME_MULT else row.incomeMult
-		local z = math.clamp(math.floor(tonumber(bestZone) or 1), 1, 6)
+		local z = math.clamp(math.floor(tonumber(bestZone) or 1), 1, Config.Zones.count())
 		local b = Config.Zones.INCOME[Ids.creature(z, tier)]
 		if typeof(b) ~= "number" then
 			return nil
@@ -116,6 +116,13 @@ function Income.baseOf(creatureId: string, bestZone: number?, stars: number?): n
 	end
 	local base = Config.Zones.INCOME[creatureId]
 	if typeof(base) ~= "number" then
+		return nil
+	end
+	-- M7.5 (M75-ZONES; m7.5-contract.md 2.2): zone 7's rows are merged into INCOME at load, always. The gate: a creature whose home
+	-- zone does not exist now (above Config.Zones.count(): zone 7 while ZONE7 is off) has no income (nil, so it earns 0, as before
+	-- the merge). Only a Studio-made record can hold one on a flag-off server.
+	local home = Ids.homeZone(creatureId)
+	if typeof(home) == "number" and home > Config.Zones.count() then
 		return nil
 	end
 	return base

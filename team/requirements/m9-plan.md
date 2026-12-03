@@ -6,6 +6,13 @@ Planned by the producer on 2026-11-30 from `roadmap/roadmap.md` (sections 3 and 
 `/build huss-for-bosses until M9` once M8 is done (M8b may ship before or after M9's first drop; M9's first drop does not wait for it). The designer sized it at 10 to 12 days and 9 roles.
 
 
+## Added by the manager, 2026-12-02 (night): a glove shopkeeper in the middle (NOTE ONLY, not specced, not built)
+"also make note for whatever milestone will sell gloves (i think 8) for them to make a shopkeeper in the middle that waves at you that will sell gloves"
+- Gloves are sold in **M9** (this plan), not M8, so the note lives here; the M8 planning agenda points to it.
+- **What to plan:** a shopkeeper character standing in the middle of the hub who waves at the player (an idle wave, and a wave when the player comes near) and opens the glove shop when approached or tapped. He is the way into the glove sales (and the Locker's cosmetics if that fits).
+- **Map rule:** a new landmark in the hub is a layout change: his exact spot goes on a hub map mockup the manager approves before he is built or modelled.
+- **Still to decide at M9's spec:** his look and name (art-director proposes; the manager picks), the wave and its trigger distance, how he works on a gamepad and on touch, whether the HUD also keeps a glove shop entry.
+
 ## Added by the manager, 2026-12-02: more cosmetics for sale (NOTE ONLY, not specced, not built)
 "I think we will want to sell more cosmetic things, since no users are buying this with robux. maybe let's start selling custom
 pads/punching bags as well with m9. note that down somewhere"

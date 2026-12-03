@@ -294,12 +294,23 @@ local function titanZone(): number
 	for _, p in ipairs(Players:GetPlayers()) do
 		local prof = Session.get(p) :: any
 		for _, h in ipairs(prof and prof.zonesBeaten or {}) do
-			if Net.isInt(h, 1, 6) and h > z then
+			if Config.Zones.isLive(h) and h > z then -- M7.5: zone 7 only while ZONE7 is on
 				z = h
 			end
 		end
 	end
 	return z
+end
+
+-- M7.5 (M75-ZONES; m7.5-contract.md 1.1): a tier with two creatures (zone 7's tier 4: z7_t4 / z7_t4b) picks one of them at
+-- Config.Zones.Z7.SECOND_SHARE (50 / 50) with one more draw, made ONLY when the tier has two (the six zones' draws are unchanged).
+local function secondOf(zone: number, tier: number, u: number | () -> number): string
+	local ids = Ids.tierCreatures(zone, tier)
+	if #ids < 2 then
+		return ids[1]
+	end
+	local x = if type(u) == "function" then (u :: () -> number)() else u :: number
+	return if x < Config.Zones.Z7.SECOND_SHARE then ids[2] else ids[1]
 end
 
 local function titanCreature(zone: number): string
@@ -310,23 +321,28 @@ local function titanCreature(zone: number): string
 	end
 	local x = rng:NextNumber() * total
 	local acc = 0
+	local draw = function(): number
+		return rng:NextNumber()
+	end
 	for tier = 4, 6 do
 		acc += odds[tier] or 0
 		if x < acc then
-			return Ids.creature(zone, tier)
+			return secondOf(zone, tier, draw)
 		end
 	end
 	return Ids.creature(zone, 6)
 end
-Events.titanCreatureWith = function(zone: number, r: number): string -- for the distribution check (r in [0, 1))
+-- For the distribution check (r in [0, 1)). r2 (M7.5): the second-creature draw; nil = r's position inside the tier's own weight.
+Events.titanCreatureWith = function(zone: number, r: number, r2: number?): string
 	local odds = Config.Events.TITAN.TIER_ODDS
 	local total = (odds[4] or 0) + (odds[5] or 0) + (odds[6] or 0)
 	local x, acc = r * total, 0
 	for tier = 4, 6 do
-		acc += odds[tier] or 0
-		if x < acc then
-			return Ids.creature(zone, tier)
+		local w = odds[tier] or 0
+		if x < acc + w then
+			return secondOf(zone, tier, if r2 ~= nil then r2 else (if w > 0 then (x - acc) / w else 0))
 		end
+		acc += w
 	end
 	return Ids.creature(zone, 6)
 end
@@ -337,7 +353,7 @@ local function rushZone(): number?
 	for _, p in ipairs(Players:GetPlayers()) do
 		local prof = Session.get(p) :: any
 		for _, h in ipairs(prof and prof.zonesBeaten or {}) do
-			if Net.isInt(h, 1, 6) and not set[h] then
+			if Config.Zones.isLive(h) and not set[h] then -- M7.5: zone 7 only while ZONE7 is on
 				set[h] = true
 				table.insert(list, h)
 			end
@@ -643,7 +659,7 @@ local function onStart(v: any)
 			warn("[HFB] hook EventStart titan ignored: a Titan is already coming or up")
 			return
 		end
-		local z = if zone and Net.isInt(zone, 1, 6) then zone else titanZone()
+		local z = if zone and Config.Zones.isLive(zone) then zone else titanZone()
 		local cid = o.creature
 		if cid ~= nil and not Ids.parseCreature(cid) then
 			warn("[HFB] hook EventStart titan: bad creature " .. tostring(cid))
@@ -658,7 +674,7 @@ local function onStart(v: any)
 		if rush then
 			endRush("hook")
 		end
-		local z = if zone and Net.isInt(zone, 1, 6) then zone else (rushZone() or 1)
+		local z = if zone and Config.Zones.isLive(zone) then zone else (rushZone() or 1)
 		nextRushAt = t + rushGap(tm) -- start to start, as a scheduled one
 		startRush(t, z, tm)
 	else
