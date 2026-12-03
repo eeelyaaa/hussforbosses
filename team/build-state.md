@@ -549,3 +549,12 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 - Next: the manager tests in Studio and publishes; M7 event setup with the manager (tonight or tomorrow morning); M8 planning session (boards in `requirements/m8-look/`); M7 part two.
 
 - 2026-12-02 evening: the manager tested M7 part one in Studio and is shipping it now, quiet (ten flags Live = true). Part two is renamed **M7.5** (own milestone, with an event). Running: scripter-m7r2 (opus): multi-giant crate fix, defaults restored, pre-publish regression -> `verification/release-2026-12-02-m7-part-one.md`. Then commit; the manager saves and publishes. M8: notes and approvals only, no build until the manager says "build M8".
+
+## 2026-12-02 19:22: M7 part one READY TO PUBLISH (saved, not published)
+- Commit `c1a5014` (local, not pushed). **Saved to Roblox 19:22** (Output: "Saved new changes in Huss for Bosses to Roblox"). Publishing is the manager's.
+- Regression verdict READY (`verification/release-2026-12-02-m7-part-one.md`, `m7-round2.md`). 13 flags Live; ZONE7, RED_PANDA, BAG7, BASE_RARITY and M8+ off.
+- Place clean before the save: only `HussForBosses`, StarterGui and SoundService empty, sync 0 updated, CheckPlace PASS. The manager's Studio profile untouched.
+- On-screen list (release file section 7) not looked at by the main session: the manager tested M7 in Studio; round-2 items (meter 3/2/1, no ring word, second giant in the crate, no Zen ticks) are UNVERIFIED on screen.
+- After the publish: Shut Down All Servers; pending gifts land on first join (3201111213, 6152984008); published-only checks (ClientReady, remoteRate by placeVersion, no tailed:131, no failed sounds).
+- Next action: M7.5 (Zone 7, own event) only when the manager says; M8 starts with the planning session, no build before "build M8".
+- Open for the manager: large cash pack size, desktop right-column order, giants per day (6 Boss Hours, no cap), 17 M7 sounds on stand-ins.
