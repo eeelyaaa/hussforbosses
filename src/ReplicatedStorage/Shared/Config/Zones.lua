@@ -31,7 +31,7 @@ Zones.POWER = {
 	z1_t0 = 10, -- M5 (D 3): the punching-bag boss, rarity Starter (health 100); never rolled
 	sp_champ = 100, -- M6-CT-1: the day-7 special (= z1_t4; never fought, display only; see INCOME below)
 	-- M7 (scripter A, W1): the giant. Display only and the row every creature-keyed reader needs (Carry's POWER test for a crate
-	-- take-out, Base, the panels): its FIGHT Power is per fighter, read at fight start (Systems/Giant.powerFor: max(40, 1.5 x Power)).
+	-- take-out, Base, the panels): its FIGHT Power is per fighter, read at fight start (Systems/Giant.powerFor: max(40, Config.Giant.POWER_MULT x Power)).
 	sp_giant = 40,
 }
 

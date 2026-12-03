@@ -35,14 +35,14 @@ Features.FLAGS = {
 	-- playtime gifts (requirements/playtime-rewards.md; quiet release before M7)
 	PLAYTIME_REWARDS = { Studio = true, Live = true }, -- released 2026-12-01 (the manager: "i want to publish playtime rewards today"); gate: team/verification/playtime-rewards.md
 	-- M7 part one / part two and Update 1 (requirements/m7-plan.md W0-FLAGS list, in its order)
-	GIANT = { Studio = true, Live = false },
-	BOSS_HOURS = { Studio = true, Live = false },
-	CALENDAR = { Studio = true, Live = false },
-	ZONE_GOALS = { Studio = true, Live = false },
-	UNDERDOG = { Studio = true, Live = false },
-	HUSS_METER = { Studio = true, Live = false },
-	PET_PROMPTS = { Studio = true, Live = false },
-	DAY7_ROTATION = { Studio = true, Live = false },
+	GIANT = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	BOSS_HOURS = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	CALENDAR = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	ZONE_GOALS = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	UNDERDOG = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	HUSS_METER = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	PET_PROMPTS = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
+	DAY7_ROTATION = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
 	ZONE7 = { Studio = true, Live = false },
 	RED_PANDA = { Studio = true, Live = false },
 	BOSS_BOOK = { Studio = true, Live = false },
@@ -58,8 +58,8 @@ Features.FLAGS = {
 	BOXING_RING = { Studio = true, Live = false },
 	SEASON = { Studio = true, Live = false },
 	-- M7 goals added by the manager on 2026-12-01 and the part-one teaser (R0-2 contract, requirements/m7-contract.md section 5)
-	ZONE7_TEASE = { Studio = true, Live = false }, -- the cracked end wall, loose bricks, Big Bag sway, the "???" strip slot (part one)
-	CARRY_STACK = { Studio = true, Live = false }, -- carry 2 / 3 by rebirth (off: the limit is 1 for everyone)
+	ZONE7_TEASE = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md) -- the cracked end wall, loose bricks, Big Bag sway, the "???" strip slot (part one)
+	CARRY_STACK = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md) -- carry 2 / 3 by rebirth (off: the limit is 1 for everyone)
 	BAG7 = { Studio = true, Live = false }, -- the seventh bag for Strength 31..35 (off: Bag tier clamps at 6, today's look)
 	BASE_RARITY = { Studio = true, Live = false }, -- rarity shown on bosses standing on base pads
 	-- the Auto Collect pass (requirements/auto-collect-pass.md, 2026-12-01; quiet release, the pass created off sale until then)
@@ -75,6 +75,18 @@ Features.GATES = {
 	PLAYTIME_REWARDS = "team/verification/playtime-rewards.md",
 	AUTO_COLLECT = "team/verification/auto-collect-pass.md",
 	LEADERBOARDS = "team/verification/leaderboards.md",
+	-- M7R2-G (the manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish. no reason to hide them anymore."):
+	-- the ten built M7 part-one flags. ZONE7, RED_PANDA, BAG7, BASE_RARITY and every M8+ flag stay off (not built or not approved).
+	GIANT = "team/verification/m7-part-one-gate.md",
+	BOSS_HOURS = "team/verification/m7-part-one-gate.md",
+	CALENDAR = "team/verification/m7-part-one-gate.md",
+	ZONE_GOALS = "team/verification/m7-part-one-gate.md",
+	UNDERDOG = "team/verification/m7-part-one-gate.md",
+	HUSS_METER = "team/verification/m7-part-one-gate.md",
+	PET_PROMPTS = "team/verification/m7-part-one-gate.md",
+	DAY7_ROTATION = "team/verification/m7-part-one-gate.md",
+	ZONE7_TEASE = "team/verification/m7-part-one-gate.md",
+	CARRY_STACK = "team/verification/m7-part-one-gate.md",
 } :: { [string]: string }
 
 Features.FOLDER = "FeatureFlags" -- ReplicatedStorage.<FOLDER>: the clients' read-only copy (one boolean attribute per flag)

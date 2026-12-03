@@ -5,6 +5,18 @@
 Planned by the producer on 2026-11-30 from `roadmap/roadmap.md` (sections 3 and 4); **updated the same day with the manager's second round of answers**. **None of M9 is specced to build level yet.** Run it with
 `/build huss-for-bosses until M9` once M8 is done (M8b may ship before or after M9's first drop; M9's first drop does not wait for it). The designer sized it at 10 to 12 days and 9 roles.
 
+
+## Added by the manager, 2026-12-02: more cosmetics for sale (NOTE ONLY, not specced, not built)
+"I think we will want to sell more cosmetic things, since no users are buying this with robux. maybe let's start selling custom
+pads/punching bags as well with m9. note that down somewhere"
+- **Why:** passes are not selling for Robux (0 pass sales as of the Tue 1 Dec check); cosmetics are the next thing to try.
+- **What to plan with M9's gloves:** custom base PADS and custom PUNCHING BAGS as cosmetic items, sold for Robux, shown in the same Locker.
+  Looks only: no Power, cash or fight advantage unless the manager says otherwise.
+- **Before any build:** mockups of a first set (pad skins on a real base, bag skins on the real bag), a price per item, and the manager's
+  yes per paid item (each is a new pass or product the pack never approved). Bag skins must sit with M8's bag upgrades (the upgrade is
+  worn on top of the bag) and with the bag tiers; pad skins must sit with M8's rarity pads (the glowing tier rim).
+- Bring it to the M8 planning session agenda as a look-ahead item.
+
 ## The manager's words, per feature (verbatim, 2026-11-30)
 | # | Feature | The manager said |
 |---|---|---|

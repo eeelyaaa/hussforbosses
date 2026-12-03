@@ -24,3 +24,22 @@ UNVERIFIED = needs the main session's eyes (computer use) or a step that has not
 ## Verdict for part one: NOT DONE YET, nothing FAILS
 Items 1-12 pass by script (6 and 10 also need eyes). Item 13 (the orchestrator's looks) and item 14's save + commit are what is left; both are
 the main session's. No item FAILS. The build itself is READY to save (regression verdict).
+
+## 2026-12-02 (evening): the ten part-one flags go Live with the manager's next publish (M7R2-G)
+The manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish. no reason to hide them anymore. but keep our
+testing settings with the giant enabled right away etc."
+
+The manager's playtest of M7 in Studio today stands in for item 13's looks; their changes from it (round 2, `verification/m7-round2.md`,
+`verification/release-2026-12-02-m7-part-one.md`) changed items 3 (the giant is 2x now, the manager's number), 4 (every win delivers a giant,
+M7R2-I), 8 (Boss Hours every 4 h with no end, M7R2-C; "the event ends" no longer applies) and the meter's counts (3 / 2 / 1). Flags turned on for
+Live: GIANT, BOSS_HOURS, CALENDAR, ZONE_GOALS, UNDERDOG, HUSS_METER, PET_PROMPTS, DAY7_ROTATION, ZONE7_TEASE, CARRY_STACK. Still off: ZONE7,
+RED_PANDA, BAG7, BASE_RARITY and every M8+ flag.
+
+GATE: PASS
+Still UNVERIFIED (named, not hidden):
+- the manager's on-screen look is in progress (their Studio playtest; no phone or console look of the round-2 changes yet);
+- performance with the giant standing: today's three-window reading (focused window, 60 fps held, p95 under 20 ms, +13k to +21k triangles in view)
+  is in `release-2026-12-02-m7-part-one.md`; a real phone and console are still unmeasured;
+- 17 M7 sounds are on stand-ins;
+- the play-mode checks of today's round-2 changes ran in `release-2026-12-02-m7-part-one.md` (READY to save; GiantA a-d, FlagsOffM7 23/0 with the Live flag set); what they cannot show is its on-screen list;
+- behaviour only a published game shows (two real servers agreeing on a Boss Hour, real phones, console review).

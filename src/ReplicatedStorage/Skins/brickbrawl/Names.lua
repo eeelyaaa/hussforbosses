@@ -164,11 +164,11 @@ return {
 			unknownPlayer = "A player",
 			-- M7 W1: the giant's brief plate and card (Ui/EventBanner kind "giant"); {power} = Config.Giant.POWER_MULT
 			giantTag = "GIANT",
-			giantLine = "BEAT IT FOR A STAR EVERY HOUR!",
+			giantLine = "BEAT IT TO TAKE ONE HOME!", -- M7R2-C/I: every 4 hours, and every win delivers a giant (was "BEAT IT FOR A STAR EVERY HOUR!")
 			cardGiant = "THE GIANT",
-			giantWhat = "A giant roams zone {zone} for 10 minutes every hour. It fights {power}x as strong as you.",
+			giantWhat = "A giant roams zone {zone} for 10 minutes every 4 hours. It fights {power}x as strong as you.", -- M7R2-C (was "every hour")
 			giantWhere = "WHERE: Zone {zone}",
-			giantReward = "REWARD: win once an hour to keep it. More wins add stars, then more income.",
+			giantReward = "REWARD: every win sends a giant to your crate. Wins 2 to 5 add a star to all your giants.", -- M7R2-I (every win delivers a giant; was "win once a Boss Hour to keep it. More wins add stars, then more income.")
 		},
 		-- M7 (W1 merge; m7-spec 1.6): the giant's Fight.Start refusals (Ui/Toasts). {time} = to the next Boss Hour start. A 'closed' while the
 		-- giant is up is the player's own post-loss cooldown and says reasons.cooldown instead
@@ -212,7 +212,7 @@ return {
 			tabEvents = "EVENTS", -- the Rewards screen's third tab (the hours list; the manager 2026-12-02: "Put it in Rewards")
 		},
 		-- M7 W2 (gui-designer A, 2026-12-02): zone goals (Ui/ZoneGoal, Controllers/Ring; spec m7-spec.md 6.1, 6.2). {n} the zone, {power} the number
-		-- (Kit.commas). ringGiant: the giant's ring label (spec 1.6 item 4).
+		-- (Kit.commas). (ringGiant removed M7R2-B, the manager 2026-12-02.)
 		zoneGoal = {
 			next = "ZONE {n} at {power}",
 			nextCompact = "ZONE {n}: {power}", -- {power} compact: 2.5K, 1M (M7 HUD: the bottom-right chip never truncates)
@@ -221,7 +221,6 @@ return {
 			rebirthCompact = "REBIRTH: {power}",
 			rebirthShort = "REBIRTH",
 			ready = "ZONE {n} READY!",
-			ringGiant = "1.5x YOU",
 		},
 		-- M7 W2 (gui-designer A): the Huss Meter bar (Ui/MeterBar; spec 5). {n} / {max} the count, {time} M:SS.
 		meter = {

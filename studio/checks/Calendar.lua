@@ -40,6 +40,7 @@ local ST = Session._test
 local B = Config.Events.BOSS_HOURS
 local START, STOP = B.START_UNIX, B.END_UNIX
 local H = 3600
+local BH = B.EVERY_S -- M7R2-C (the manager, 2026-12-02): a Boss Hour every 4 hours from 2026-12-03 04:00 UTC (20:00 Pacific), no end
 local function utc(y, mo, d, h, mi, s)
 	-- unix seconds of a UTC date (days from civil; no os.time local-zone trap)
 	local yy = if mo <= 2 then y - 1 else y
@@ -54,35 +55,33 @@ end
 
 local guard = workspace:GetAttribute("HFB_AgentGuard")
 check("0a the AgentGuard is armed (the manager's profile cannot load)", type(guard) == "number" and guard > os.time(), guard)
-check("0b Studio env; the date helper agrees with the config (START = 2026-12-05 14:00 UTC, END = 2026-12-14 12:00 UTC)",
-	Config.Env == "Studio" and utc(2026, 12, 5, 14) == START and utc(2026, 12, 14, 12) == STOP and os.date("!*t", START).wday == 7, ("%d %d"):format(utc(2026, 12, 5, 14), utc(2026, 12, 14, 12)))
+check("0b Studio env; the date helper agrees with the config (M7R2-C: START = 2026-12-03 04:00 UTC = 20:00 Pacific on 2 Dec, every 4 h, END open = math.huge)",
+	Config.Env == "Studio" and utc(2026, 12, 3, 4) == START and STOP == math.huge and BH == 4 * 3600 and B.LIVE_S == 600, ("%d %s %d"):format(utc(2026, 12, 3, 4), tostring(STOP), BH))
 
 try("A", function()
 	local l, h, e, nx = Cal.bossHour(START - 1)
 	check("A1 one second before the event: not live, next = START", l == false and h == nil and e == nil and nx == START, j({ l, h, e, nx }))
 	l, h, e, nx = Cal.bossHour(START)
-	check("A2 on the first hour: live, hour 0, ends +600 s, next = +3600 s", l == true and h == 0 and e == START + 600 and nx == START + H, j({ l, h, e, nx }))
+	check("A2 on the first hour: live, hour 0, ends +600 s, next = +4 h", l == true and h == 0 and e == START + 600 and nx == START + BH, j({ l, h, e, nx }))
 	l, h, e, nx = Cal.bossHour(START + 599)
 	local l2, h2, e2, nx2 = Cal.bossHour(START + 600)
-	check("A3 the 10-minute edge: +599 s live, +600 s not (next = the next hour)", l == true and h == 0 and e == START + 600 and l2 == false and h2 == nil and e2 == nil and nx2 == START + H, j({ l, l2, nx2 }))
-	l, h, e, nx = Cal.bossHour(START + 5 * H + 1234)
-	check("A4 any hour: hour index = floor((now - START) / 3600), the same answer on every server (no state)", l == false and nx == START + 6 * H and select(2, Cal.bossHour(START + 6 * H + 3)) == 6, j({ l, nx }))
-	local last = START + 213 * H
-	l, h, e, nx = Cal.bossHour(last + 10)
-	check("A5 the 214th (last) hour starts 2026-12-14 11:00 UTC: live, hour 213, no next", last == utc(2026, 12, 14, 11) and l == true and h == 213 and e == last + 600 and nx == nil, j({ l, h, e, nx }))
-	l, h, e, nx = Cal.bossHour(last + 600)
-	local la, ha, ea, nxa = Cal.bossHour(STOP)
-	local lb, _, _, nxb = Cal.bossHour(STOP + 30 * 86400)
-	check("A6 gate 8: after the last hour, at the end and long after: never live, no next (a server that starts after the end never shows the giant)",
-		l == false and nx == nil and la == false and ha == nil and ea == nil and nxa == nil and lb == false and nxb == nil, j({ l, nx, la, nxa, lb, nxb }))
+	check("A3 the 10-minute edge: +599 s live, +600 s not (next = the next hour)", l == true and h == 0 and e == START + 600 and l2 == false and h2 == nil and e2 == nil and nx2 == START + BH, j({ l, l2, nx2 }))
+	l, h, e, nx = Cal.bossHour(START + 5 * BH + 1234)
+	check("A4 any hour: hour index = floor((now - START) / EVERY_S), the same answer on every server (no state)", l == false and nx == START + 6 * BH and select(2, Cal.bossHour(START + 6 * BH + 3)) == 6, j({ l, nx }))
+	-- M7R2-C: the end is open (TEAM CALL M7R2-1). The grid lands on 00:00 Pacific (08:00 UTC) and runs for ever.
+	l, h, e, nx = Cal.bossHour(utc(2026, 12, 3, 8, 5))
+	check("A5 the grid: 2026-12-03 08:05 UTC (00:05 Pacific): live, hour 1, ends 08:10, next 12:00 UTC", l == true and h == 1 and e == utc(2026, 12, 3, 8, 10) and nx == utc(2026, 12, 3, 12), j({ l, h, e, nx }))
+	l, h, e, nx = Cal.bossHour(utc(2030, 6, 1, 3, 30))
+	local la, ha = Cal.bossHour(utc(2030, 6, 1, 4, 1))
+	check("A6 no end: in 2030 the giant still comes every 4 hours (03:30 -> next 04:00; 04:01 live)", l == false and nx == utc(2030, 6, 1, 4) and la == true and ha ~= nil, j({ l, nx, la, ha }))
 	local n = #Cal.windows("giant", START - 1, 50)
 	local all = 0
 	local t = START - 1
 	repeat
 		local _, _, _, nn = Cal.bossHour(t)
 		if nn then all += 1; t = nn end
-	until nn == nil or all > 300
-	check("A7 214 Boss Hours in all (walking nextAt from before the start); windows() caps its list", all == 214 and n == 50, ("%d %d"):format(all, n))
+	until nn == nil or all >= 300
+	check("A7 walking nextAt from before the start never runs out (300 hours, 50 days); windows() caps its list at 50", all == 300 and n == 50, ("%d %d"):format(all, n))
 end)
 
 try("B", function()
@@ -125,42 +124,49 @@ try("C", function()
 	check("C5 the event's first Saturday (2026-12-05 12:00 UTC) is a Rush Weekend too", l == true)
 end)
 
+-- Boss Hours start at 00/04/08/12/16/20 UTC and the Titan Hours at 01/11/19 UTC, so they never overlap any more (M7R2-C). The priority rows
+-- override the Titan windows at runtime to 01:00, 12:00, 19:00 (restored right after) so a Boss Hour and a Titan Hour can run together.
+local TW = Config.Events.GLOBAL.TITAN_HOUR
+local TW_SAVED = TW.WINDOWS_UTC
+local function overlap(on: boolean) TW.WINDOWS_UTC = if on then { H, 12 * H, 19 * H } else TW_SAVED end
 try("D", function()
 	local all = nil
-	local c = Cal.chip(utc(2026, 12, 6, 11, 5), all)
-	check("D1 2026-12-06 11:05: a Boss Hour AND a Titan Hour live: the chip shows the giant (live, ends 11:10)",
-		c and c.kind == "giant" and c.live == true and c.endsAt == utc(2026, 12, 6, 11, 10), j(c))
-	c = Cal.chip(utc(2026, 12, 6, 11, 20), all)
-	check("D2 11:20 the same day: the Titan Hour alone runs: titanHour, live, ends 12:00", c and c.kind == "titanHour" and c.live == true and c.endsAt == utc(2026, 12, 6, 12), j(c))
-	c = Cal.chip(utc(2026, 12, 7, 12, 30), all)
-	check("D3 Monday 12:30 (nothing running): the soonest next = the giant at 13:00", c and c.kind == "giant" and c.live == false and c.startsAt == utc(2026, 12, 7, 13), j(c))
-	c = Cal.chip(utc(2026, 12, 5, 10), all)
-	check("D4 before the event (Saturday 10:00, Rush Weekend live): the rush is the running one (priority after the giant and Titan, both idle)",
-		c and c.kind == "rushWeekend" and c.live == true, j(c))
-	c = Cal.chip(utc(2026, 12, 4, 10), all)
-	check("D5 Friday 4 Dec 10:00 (nothing running): Titan Hour at 11:00 is sooner than the giant (5 Dec 14:00)", c and c.kind == "titanHour" and c.startsAt == utc(2026, 12, 4, 11), j(c))
-	c = Cal.chip(utc(2026, 12, 8, 18, 30), all)
-	check("D6 a tie for next (8 Dec 18:30: the giant and a Titan Hour both start at 19:00): the giant", c and c.kind == "giant" and c.startsAt == utc(2026, 12, 8, 19), j(c))
-	c = Cal.chip(utc(2026, 12, 8, 19, 30), all)
-	check("D7 19:30 (giant over, Titan Hour on): titanHour", c and c.kind == "titanHour" and c.live == true, j(c))
-	c = Cal.chip(STOP, all)
-	local c2 = Cal.chip(STOP + 10 * 86400 + 5 * H, all)
-	check("D8 gate 8: at the end (14 Dec 12:00) and after it the chip switches to Titan Hours (next 19:00), never the giant",
-		c and c.kind == "titanHour" and c.startsAt == utc(2026, 12, 14, 19) and c2 and c2.kind == "titanHour", j({ c, c2 }))
-	c = Cal.chip(utc(2026, 12, 6, 11, 5), { giant = false, titanHour = true, rushWeekend = true })
+	overlap(true)
+	local c = Cal.chip(utc(2026, 12, 6, 12, 5), all)
+	check("D1 (Titan at 12:00 by override) 6 Dec 12:05: a Boss Hour AND a Titan Hour live: the chip shows the giant (live, ends 12:10)",
+		c and c.kind == "giant" and c.live == true and c.endsAt == utc(2026, 12, 6, 12, 10), j(c))
+	c = Cal.chip(utc(2026, 12, 6, 12, 20), all)
+	check("D2 12:20 the same day: the Titan Hour alone runs: titanHour, live, ends 13:00", c and c.kind == "titanHour" and c.live == true and c.endsAt == utc(2026, 12, 6, 13), j(c))
+	c = Cal.chip(utc(2026, 12, 7, 13, 30), all)
+	check("D3 Monday 13:30 (nothing running): the soonest next = the giant at 16:00 (Titan at 19:00)", c and c.kind == "giant" and c.live == false and c.startsAt == utc(2026, 12, 7, 16), j(c))
+	c = Cal.chip(utc(2026, 12, 8, 11, 30), all)
+	check("D6 a tie for next (Tue 8 Dec 11:30, no Rush Weekend: the giant and a Titan Hour both start at 12:00): the giant", c and c.kind == "giant" and c.startsAt == utc(2026, 12, 8, 12), j(c))
+	c = Cal.chip(utc(2026, 12, 6, 12, 30), all)
+	check("D7 12:30 (giant over, Titan Hour on): titanHour", c and c.kind == "titanHour" and c.live == true, j(c))
+	c = Cal.chip(utc(2026, 12, 6, 12, 5), { giant = false, titanHour = true, rushWeekend = true })
 	check("D9 the giant's flags off (kinds.giant = false) during a Boss Hour: the chip shows the Titan Hour", c and c.kind == "titanHour", j(c))
+	overlap(false)
+	c = Cal.chip(utc(2026, 12, 5, 2, 30), all)
+	check("D4 Saturday 5 Dec 02:30 (Rush Weekend live, the giant next at 04:00, no Titan Hour): the rush is the running one",
+		c and c.kind == "rushWeekend" and c.live == true, j(c))
+	c = Cal.chip(utc(2026, 12, 2, 10), all)
+	check("D5 before the first Boss Hour (Wednesday 2 Dec 10:00 UTC): Titan Hour at 11:00 is sooner than the giant (3 Dec 04:00)", c and c.kind == "titanHour" and c.startsAt == utc(2026, 12, 2, 11), j(c))
+	c = Cal.chip(utc(2027, 6, 1, 3, 30), all)
+	check("D8 no end (M7R2-C): 2027-06-01 03:30 UTC the chip still says the giant, next 04:00", c and c.kind == "giant" and c.startsAt == utc(2027, 6, 1, 4), j(c))
 	c = Cal.chip(SAT + 3 * H, all)
 	local cT = Cal.chip(SAT + H + 600, all)
-	check("D10 after the event, Saturday 03:00: Rush Weekend runs alone -> rushWeekend live; at 01:10 a Titan Hour also runs -> titanHour (priority)",
+	check("D10 Saturday 19 Dec 03:00: Rush Weekend runs alone -> rushWeekend live; at 01:10 a Titan Hour also runs -> titanHour (priority)",
 		c and c.kind == "rushWeekend" and c.live == true and cT and cT.kind == "titanHour", j({ c, cT }))
 	c = Cal.chip(SAT + 3 * H, { giant = false, titanHour = false, rushWeekend = false })
 	check("D11 every kind off: no chip (nil)", c == nil, j(c))
 	c = Cal.chip(SAT + 3 * 86400, { rushWeekend = true })
 	check("D12 nothing running and only Rush Weekend on: no chip (the chip never says 'RUSH WEEKEND in')", c == nil, j(c))
 end)
+overlap(false)
 
 try("E", function()
-	local now = utc(2026, 12, 6, 11, 5)
+	overlap(true)
+	local now = utc(2026, 12, 6, 12, 5)
 	local u = Cal.upcoming(now, 7)
 	local sorted, live1 = true, false
 	for i = 2, #u do
@@ -168,13 +174,14 @@ try("E", function()
 		if a.startsAt > b.startsAt then sorted = false end
 	end
 	for _, w in ipairs(u) do if w.live and w.kind == "giant" then live1 = true end end
-	check("E1 upcoming(11:05 on Sunday 6 Dec, 7): 7 rows by start, live ones included (the Rush Weekend from Saturday first, then the live Boss Hour)",
+	check("E1 (Titan at 12:00 by override) upcoming(12:05 on Sunday 6 Dec, 7): 7 rows by start, live ones included (the Rush Weekend from Saturday first, then the live Boss Hour)",
 		#u == 7 and sorted and live1 and u[1].kind == "rushWeekend" and u[1].live == true, j(u))
 	local firstTwo = {}
-	for _, w in ipairs(u) do if w.startsAt == utc(2026, 12, 6, 11) then table.insert(firstTwo, w.kind) end end
-	check("E2 the two windows starting at 11:00 come giant first", firstTwo[1] == "giant" and firstTwo[2] == "titanHour", j(firstTwo))
-	local g = Cal.windows("giant", STOP - 2 * H + 900, 5)
-	check("E3 windows('giant') at 10:15 on 14 Dec: only the hours that exist (11:00 on 14 Dec is the last)", #g == 1 and g[1].startsAt == utc(2026, 12, 14, 11), j(g))
+	for _, w in ipairs(u) do if w.startsAt == utc(2026, 12, 6, 12) then table.insert(firstTwo, w.kind) end end
+	overlap(false)
+	check("E2 the two windows starting at 12:00 come giant first", firstTwo[1] == "giant" and firstTwo[2] == "titanHour", j(firstTwo))
+	local g = Cal.windows("giant", utc(2027, 6, 1, 3, 30), 5)
+	check("E3 no end (M7R2-C): windows('giant', 2027-06-01 03:30, 5) = 04:00, 08:00, 12:00, 16:00, 20:00", #g == 5 and g[1].startsAt == utc(2027, 6, 1, 4) and g[5].startsAt == utc(2027, 6, 1, 20) and g[5].endsAt == utc(2027, 6, 1, 20, 10), j(g))
 	local t = Cal.windows("titanHour", utc(2026, 12, 20, 12), 3)
 	check("E4 windows('titanHour', 20 Dec 12:00, 3): 19:00, then 01:00 and 11:00 next day", #t == 3 and t[1].startsAt == utc(2026, 12, 20, 19) and t[2].startsAt == utc(2026, 12, 21, 1) and t[3].startsAt == utc(2026, 12, 21, 11), j(t))
 	local u2 = Cal.upcoming(now, 5, { giant = false, titanHour = true })
@@ -232,6 +239,7 @@ try("F", function()
 end)
 
 -- cleanup (always)
+TW.WINDOWS_UTC = TW_SAVED
 workspace:SetAttribute("HFB_Flag_CALENDAR", nil)
 workspace:SetAttribute("HFB_CalendarOffset", nil)
 if A then

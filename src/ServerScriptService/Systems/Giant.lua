@@ -7,8 +7,8 @@
 -- banner, no Events.State keys, no attribute, every giant Fight.Start refused 'bad' (Systems/Fight), nothing written.
 --
 -- THE CLOCK (spec 1.1). Calendar time = the server's os.time() + the Studio hook CalendarOffset (Giant.calNow). A Boss Hour is every
--- EVERY_S from START_UNIX, live for its first LIVE_S, hour index h = floor((t - START_UNIX) / EVERY_S), none at or after END_UNIX (214
--- hours). Every server computes the same hour from its own clock with no messaging (Shared/Calendar.bossHour, scripter B; a local copy
+-- EVERY_S from START_UNIX, live for its first LIVE_S, hour index h = floor((t - START_UNIX) / EVERY_S), none at or after END_UNIX (open since
+-- M7R2-C: END_UNIX = math.huge, every 4 hours). Every server computes the same hour from its own clock with no messaging (Shared/Calendar.bossHour, scripter B; a local copy
 -- of the same formula answers only if that module is missing, and says so once). A server that starts mid-hour shows the giant only
 -- with more than LATE_START_MIN_S left, with the right time left. Times sent to clients are on the REAL clock (calendar time minus the
 -- offset), so a client counts down against workspace:GetServerTimeNow() and two clients agree to the server's tick.
@@ -21,9 +21,11 @@
 -- Giant.powerFor(player) = max(POWER_FLOOR, POWER_MULT x Power), Giant.currentHour(), Giant.resolveWin(player, fight).
 --
 -- THE WIN (spec 1.3; Giant.resolveWin): ONE Session.mutate under claim Events writes events.giant = { window = the fight's hour, wins = n }
--- and the grant: no specials entry yet = the giant to the crate + specials.sp_giant { got = now, stars = 0 } ('first'); owned but not on
--- the plot or in the crate (sold) = back to the crate with its stars ('back', in place of the star or boost); wins STAR_WINS[1]..[2]
--- below STARS_MAX = one more star, the giant's pads settled at the old rate first ('star'); otherwise 'boost': the timed power2x
+-- and the grant. M7R2-I (the manager, 2026-12-02: "I would think it's okay for someone to have multiple giants in their lobby"): EVERY win
+-- puts one more giant in the crate (a new uid), in the same write, whatever the player already owns; a player may own and place several.
+-- On top of that giant: no specials entry yet = specials.sp_giant { got = now, stars = 0 } ('first'); wins STAR_WINS[1]..[2] below
+-- STARS_MAX = one more star (stars stay per player, so they show on every giant the player owns: TEAM CALL M7R2-3), every placed giant's
+-- pad settled at the old rate first ('star'); otherwise 'boost': the timed power2x
 -- (Boosts.addTimed, its own write right after, with no yield: the Boosts claim owns `boosts`). A mutate that fails (refused, errored, a
 -- second win in the same hour on the stored record) grants NOTHING and does not use the hour. Then: History giantWins +1, the
 -- attributes, the crate notice, analytics. The reveal { win, first, stars, boost, back } rides the win's Fight.State (Fight.decorate).
@@ -280,14 +282,13 @@ end
 -- Checks only: the next win's mutate errors (a failed save write: nothing granted, the hour not used). Never set on Live.
 Giant._failNextWrite = false
 
--- The reward rule (pure; checks call it): what win n gives to a profile view q. ('first' | 'back' | 'star' | 'boost').
+-- The reward rule (pure; checks call it): what win n gives ON TOP of the crate giant to a profile view q. ('first' | 'star' | 'boost').
+-- M7R2-I: every win also delivers a giant to the crate (resolveWin), so 'back' (a sold giant returned) no longer exists: the giant comes
+-- with every win. holds() stays for the checks.
 function Giant.rewardFor(q: any, n: number): string
 	local sp = type(q.specials) == "table" and q.specials[G.CREATURE] or nil
 	if type(sp) ~= "table" then
 		return "first"
-	end
-	if G.SOLD_RETURNS and not holds(q, G.CREATURE) then
-		return "back"
 	end
 	local stars = if typeof(sp.stars) == "number" then sp.stars else 0
 	if n >= G.STAR_WINS[1] and n <= G.STAR_WINS[2] and stars < Config.Specials.STARS_MAX then
@@ -309,17 +310,12 @@ function Giant.resolveWin(player: Player, f: any): any?
 	end
 	local now = os.time()
 	-- a crate entry needs a uid: taken BEFORE the claimed mutate (nextUid is the Session's), only when the grant may need one
-	local evView = type(view.events) == "table" and view.events.giant or nil
-	local nView = (if type(evView) == "table" and typeof(evView.wins) == "number" then evView.wins else 0) + 1
-	local kindView = Giant.rewardFor(view, nView)
-	local uid: string? = nil
-	if kindView == "first" or kindView == "back" then
-		uid = Session.newUid(player)
-		if not uid then
-			Giant.stats.refusedWins += 1
-			logEvent({ kind = "winRefused", why = "uid", userId = player.UserId })
-			return nil
-		end
+	-- M7R2-I: every win needs a crate uid (one more giant each win)
+	local uid: string? = Session.newUid(player)
+	if not uid then
+		Giant.stats.refusedWins += 1
+		logEvent({ kind = "winRefused", why = "uid", userId = player.UserId })
+		return nil
 	end
 	local mult = Income.mult(player, view)
 	local capS = Income.capSeconds(player)
@@ -338,15 +334,11 @@ function Giant.resolveWin(player: Player, f: any): any?
 		end
 		n = (if type(ev) == "table" and typeof(ev.wins) == "number" then ev.wins else 0) + 1
 		kind = Giant.rewardFor(x, n)
-		if (kind == "first" or kind == "back") and not uid then
-			kind = "boost" -- cannot happen (the view and the copy agree in one run); never a crate entry without a uid
-		end
 		x.events.giant = { window = hour, wins = n }
+		-- M7R2-I: one giant to the crate on EVERY win (same write as the hour mark: both or neither). The crate has no cap.
+		table.insert(x.crate, { uid = uid, creatureId = G.CREATURE, level = 1 })
 		if kind == "first" then
 			x.specials[G.CREATURE] = { got = now, stars = 0 }
-			table.insert(x.crate, { uid = uid, creatureId = G.CREATURE, level = 1 })
-		elseif kind == "back" then
-			table.insert(x.crate, { uid = uid, creatureId = G.CREATURE, level = 1 })
 		elseif kind == "star" then
 			-- settle the giant's pads at the OLD rate first (the star raises its income from now on, never for time already past)
 			for _, b in ipairs(x.bosses) do
@@ -380,18 +372,21 @@ function Giant.resolveWin(player: Player, f: any): any?
 	logEvent({ kind = "win", reward = kind, n = n, stars = stars, hour = hour, userId = player.UserId })
 	pcall(History.add, player, "giantWins", 1)
 	setAttrs(player)
-	if (kind == "first" or kind == "back") and player.Parent == Players then
+	if player.Parent == Players then -- M7R2-I: every win delivers a giant
 		Net.fire("Profile", "Notice", player, { kind = "crateDelivered" })
 	end
 	-- spec 8: GiantWin, value = the win number (capped at 9); rebirthBucket; dayOfEvent = the Boss Hour's day of the event (1..9 from
 	-- START_UNIX), "forced" for a GiantForce hour outside the event (TEAM CALL M7-MERGE-2)
-	local evDays = math.ceil((B.END_UNIX - B.START_UNIX) / 86400)
+	-- M7R2-C: the end is open (END_UNIX = math.huge), so days are capped at 60 ("60+" after) to keep the field's values few; a forced
+	-- hour before START_UNIX has a unix-hour index (tens of thousands of days) and stays "forced".
+	local open = B.END_UNIX == math.huge
+	local evDays = if open then 3650 else math.ceil((B.END_UNIX - B.START_UNIX) / 86400)
 	local day = math.floor(hour * B.EVERY_S / 86400) + 1
 	Analytics.custom(player, "GiantWin", math.min(n, 9), {
 		rebirthBucket = Analytics.bucket(if typeof(view.rebirths) == "number" then view.rebirths else 0),
-		dayOfEvent = if day >= 1 and day <= evDays then tostring(day) else "forced",
+		dayOfEvent = if day >= 1 and day <= evDays then (if open and day > 60 then "60+" else tostring(day)) else "forced",
 	})
-	local reveal = { win = n, first = kind == "first", stars = stars, boost = kind == "boost" and boostGiven, back = kind == "back" }
+	local reveal = { win = n, first = kind == "first", stars = stars, boost = kind == "boost" and boostGiven, back = false } -- M7R2-I: 'back' is gone (every win delivers a giant); the key stays for the clients
 	f.giantReveal = reveal
 	return reveal
 end

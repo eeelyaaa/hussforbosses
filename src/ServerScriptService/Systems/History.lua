@@ -25,7 +25,7 @@ History.stats = { wins = 0, refused = 0, flushes = 0 }
 
 local pending: { [any]: { [string]: number } } = {}
 
-local GIANT = "sp_giant" -- m7-spec 6.4: the giant's wins are never underdog wins (it is always 1.5x)
+local GIANT = "sp_giant" -- m7-spec 6.4: the giant's wins are never underdog wins (it is always POWER_MULT x)
 
 local function round2(x: number): number
 	if x ~= x or x < 0 then

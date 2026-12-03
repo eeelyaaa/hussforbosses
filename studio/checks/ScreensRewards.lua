@@ -362,7 +362,7 @@ local ok, err = pcall(function()
 						end
 						check(nRows == #EC.rows() and nRows >= 4, tag .. ": R11 every row is drawn (" .. nRows .. ")", nRows)
 						check(hasText(ev, N.ui.calendar.hint), tag .. ": R11 the hint line (times are local)")
-						check(hasText(body(), "Wins 2 / 5") and hasText(body(), "Boss Hours end Sun 13 Dec"), tag .. ": R11 Wins n / 5 and the end date, in local time")
+						check(hasText(body(), "Wins 2 / 5") and not hasText(body(), "Boss Hours end"), tag .. ": R11 Wins n / 5; no end-date row (M7R2-C: Boss Hours have no end)")
 						local bodyR, evR = body().AbsolutePosition, body().AbsoluteSize
 						for _, d in ipairs(ev:GetDescendants()) do
 							if d:IsA("Frame") and string.match(d.Name, "^Row%d+$") then

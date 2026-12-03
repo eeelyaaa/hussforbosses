@@ -4,8 +4,8 @@
 -- or reads a flag. The server passes Calendar.serverNow() (os.time() + the Studio hook HFB_CalendarOffset) and decides which kinds
 -- are on (flags GIANT + BOSS_HOURS for the giant, CALENDAR for Titan Hours and Rush Weekend); clients never compute their own
 -- windows, they format the times Events.State sends.
---   Boss Hours (event only): hour index h = floor((now - START_UNIX) / EVERY_S); live while (now - START_UNIX) % EVERY_S < LIVE_S
---     and START_UNIX <= now < END_UNIX. No hour starts at or after END_UNIX (214 hours, the last 2026-12-14 11:00 UTC).
+--   Boss Hours: hour index h = floor((now - START_UNIX) / EVERY_S); live while (now - START_UNIX) % EVERY_S < LIVE_S
+--     and START_UNIX <= now < END_UNIX. No hour starts at or after END_UNIX (math.huge since M7R2-C: open, every 4 hours).
 --   Titan Hours: daily at each WINDOWS_UTC offset (seconds after UTC midnight) for LEN_S. A window that crosses midnight works.
 --   Rush Weekend: from START_WDAY (os.date("!*t").wday: Sunday 1 .. Saturday 7) at START_S for LEN_S, every week.
 -- Functions (contract section 4):

@@ -344,7 +344,8 @@ function EventChip.rows(t: number?)
 			local ok2, _, _, _, n2 = pcall(Cal.bossHour, ts)
 			ts = if ok2 then n2 else nil
 		end
-		if count > 0 then
+		-- M7R2-C: Boss Hours have no end now (END_UNIX = math.huge): the "Boss Hours end {date}" row only exists for a dated end
+		if count > 0 and E.BOSS_HOURS.END_UNIX < math.huge then
 			add({ kind = "ends", icon = CFG.ICON.list, title = fill(w.rowEnds, { date = fmtDate(E.BOSS_HOURS.END_UNIX - 86400, 0) }), sub = "", live = false })
 		end
 	end

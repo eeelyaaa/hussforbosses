@@ -85,7 +85,7 @@ function Underdog.qualifies(f: any, state: string): boolean
 		return false
 	end
 	if f.giant == true or f.creatureId == Ids.GIANT then
-		return false -- the giant (always 1.5x); History.infoFrom excludes it too
+		return false -- the giant (always POWER_MULT x); History.infoFrom excludes it too
 	end
 	return History.infoFrom(f).underdog == true
 end

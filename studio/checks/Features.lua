@@ -8,7 +8,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   F2 the names: PLAYTIME_REWARDS and the 22 M7 names of the m7-plan W0-FLAGS list; every one Studio = true
 --   F3 Live-on flags: each has a GATES entry (the release rule); PLAYTIME_REWARDS's GATES entry is verification/playtime-rewards.md;
 --      INFO line lists the flags on for Live now
---   F4 a deliberately wrong table (GIANT Live = true with no gate) makes the audit FAIL; with a gate entry it passes
+--   F4 a deliberately wrong table (ZONE7 Live = true with no gate; was GIANT until M7R2-G) makes the audit FAIL; with a gate entry it passes
 --   F5 Features.on in Studio = the Studio value; HFB_Flag_<NAME> "off" / "on" forces it; any other value = unset; unknown name errors
 --   F6 TestHooks: the Flag_ family is accepted by pattern, a bad name errors, clearAll clears every HFB_Flag_*
 --   F7 publish: ReplicatedStorage.FeatureFlags carries the server value per flag; a hook change re-publishes it; Features.client
@@ -61,14 +61,14 @@ local ok, err = pcall(function()
 	check("F3 each Live-on flag has a GATES entry; PLAYTIME_REWARDS's names team/verification/playtime-rewards.md", gatesOk and F.GATES.PLAYTIME_REWARDS == "team/verification/playtime-rewards.md", j(liveOn))
 	-- F4: a deliberately wrong table
 	local wrong = table.clone(F.FLAGS)
-	wrong.GIANT = { Studio = true, Live = true }
+	wrong.ZONE7 = { Studio = true, Live = true } -- M7R2-G: GIANT has a gate now; ZONE7 (off for Live, no gate) is the wrong one
 	local p1 = F.audit(wrong, F.GATES)
 	local gates2 = table.clone(F.GATES)
-	gates2.GIANT = "team/verification/m7-giant.md"
+	gates2.ZONE7 = "team/verification/m7-part-one-gate.md"
 	local p2 = F.audit(wrong, gates2)
 	local p3 = F.audit({ X = { Studio = true } }, {})
-	print("INFO Features deliberately wrong table (GIANT Live = true, no gate): " .. table.concat(p1, "; "))
-	check("F4 a deliberately wrong table fails the audit (GIANT Live-on with no gate; a flag missing Live); with GIANT's gate entry it passes", #p1 == 1 and string.find(p1[1], "GIANT", 1, true) ~= nil and #p2 == 0 and #p3 >= 1, j({ p1, p2, p3 }))
+	print("INFO Features deliberately wrong table (ZONE7 Live = true, no gate): " .. table.concat(p1, "; "))
+	check("F4 a deliberately wrong table fails the audit (ZONE7 Live-on with no gate; a flag missing Live); with ZONE7's gate entry it passes", #p1 == 1 and string.find(p1[1], "ZONE7", 1, true) ~= nil and #p2 == 0 and #p3 >= 1, j({ p1, p2, p3 }))
 	-- F5: the hook
 	local attr = "HFB_Flag_PLAYTIME_REWARDS"
 	workspace:SetAttribute(attr, nil)

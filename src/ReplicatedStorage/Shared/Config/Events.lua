@@ -69,12 +69,17 @@ Events.GLOBAL = {
 -- ================================================================================================================
 
 -- Boss Hours (flags BOSS_HOURS + GIANT). Hour index h = floor((now - START_UNIX) / EVERY_S); live while
--- (now - START_UNIX) % EVERY_S < LIVE_S and START_UNIX <= now < END_UNIX. now = the server's os.time() (+ the CalendarOffset hook).
--- 214 Boss Hours: the last starts 2026-12-14 11:00 UTC. The card says "ends Sunday 13 December".
+-- (now - START_UNIX) % EVERY_S < LIVE_S and START_UNIX <= now < END_UNIX (END_UNIX is math.huge since M7R2-C: no end). now = the server's os.time() (+ the CalendarOffset hook).
+-- M7R2-C (the manager, 2026-12-02: "boss hours should be once every 4 hours. starting at midnight tonight/tomorrow (so midnight on the
+-- 3rd). and go once every four hours from there. i guess if its ready it can start at 8pm tonight the 2nd. just that's the interval i want
+-- it to be."; and "M7 can just be a part of tonights update"): every 4 hours on the grid 00:00, 04:00, 08:00 ... Pacific (UTC-8), the
+-- first at 20:00 Pacific on 2 Dec. No longer a dated event: there is NO end (TEAM CALL M7R2-1: END_UNIX = math.huge, so every
+-- "at or after END_UNIX" test is simply never true and no end date is shown anywhere). Was START 1796479200 (2026-12-05 14:00 UTC),
+-- END 1797249600 (2026-12-14 12:00 UTC), EVERY 3600 (214 hours, "ends Sunday 13 December").
 Events.BOSS_HOURS = {
-	START_UNIX = 1796479200, -- 2026-12-05 14:00:00 UTC
-	END_UNIX = 1797249600, -- 2026-12-14 12:00:00 UTC (the event is over; no hour starts at or after it)
-	EVERY_S = 3600,
+	START_UNIX = 1796270400, -- 2026-12-03 04:00:00 UTC = 2026-12-02 20:00 Pacific (PST); the grid hits 00:00 Pacific = 08:00 UTC
+	END_UNIX = math.huge, -- open: no last Boss Hour (TEAM CALL M7R2-1)
+	EVERY_S = 4 * 3600,
 	LIVE_S = 600,
 	LATE_START_MIN_S = 30, -- a server that starts mid-hour shows the giant only with more than this left
 	SOON_S = 60, -- giantSoon banner ("THE GIANT WAKES IN 1:00")

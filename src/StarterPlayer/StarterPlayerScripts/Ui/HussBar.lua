@@ -88,7 +88,8 @@ local function paintZone()
 	-- M7 W2 (m7-spec 7.3, flag PET_PROMPTS): a Zen Panda owner sees where the Perfect zone would end without the pet: a tick on each edge of
 	-- the zone it would have had, and the extra width in a lighter shade. Display only (the zone itself is the server's, already widened).
 	local mult = BonusChips.benefit("pet_focus", "zone", "mult")
-	local zen = mult ~= nil and mult > 1 and BonusChips.active("pet_focus")
+	-- REMOVED by the manager, 2026-12-02 ("no we want to remove those"): the ticks and the lighter extra never show. The pieces stay hidden.
+	local zen = false and mult ~= nil and mult > 1 and BonusChips.active("pet_focus")
 	for _, f in ipairs({ S.zenHi, S.zenLo, S.tickHi, S.tickLo }) do
 		f.Visible = zen
 	end

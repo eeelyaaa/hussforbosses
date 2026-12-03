@@ -142,10 +142,17 @@ local function walkOnce(v)
 	check(cr.x0 >= ins.left - 0.5 and cr.x1 <= W - ins.right + 0.5 and cr.y0 >= topBar - 0.5 and cr.y1 <= H - ins.bottom + 0.5, tag .. ": the chip is inside the safe area", fmt(cr))
 	local face = chip:FindFirstChild("Face", true)
 	local fr = face and rect(root, face) or cr
-	-- SPEED-ROW (the manager, 2026-12-02: "move the speed icon to be in line with the shop icon instead of the upgrades icon")
+	-- HUD-SWAP (the manager, 2026-12-02): the chip is level with UPGRADES, to its right; on a phone (two columns) it is the cell below PETS
+	local upT = root:FindFirstChild("Tile_upgrades", true)
+	local petsT = root:FindFirstChild("Tile_pets", true)
 	local shopT = root:FindFirstChild("Tile_shop", true)
-	local sr = shopT and rect(root, shopT)
-	check(sr ~= nil and math.abs(sr.y0 - cr.y0) < 1 and cr.x0 >= sr.x1, tag .. ": SPEED-ROW the chip is level with SHOP, to its right", sr and (fmt(sr) .. " " .. fmt(cr)) or "no shop tile")
+	local ur = upT and rect(root, upT)
+	local phone = not v.mouse and H / s < 500
+	check(ur ~= nil and math.abs(ur.y0 - cr.y0) < 1 and cr.x0 >= ur.x1 - 0.5, tag .. ": HUD-SWAP the chip is level with UPGRADES, to its right", ur and (fmt(ur) .. " " .. fmt(cr)) or "no upgrades tile")
+	if phone and petsT then
+		local pr = rect(root, petsT)
+		check(cr.y0 >= pr.y1 - 0.5 and math.abs((cr.x0 + cr.x1) / 2 - (pr.x0 + pr.x1) / 2) < 6 * s, tag .. ": HUD-SWAP phone: the chip is directly below PETS", fmt(pr) .. " " .. fmt(cr))
+	end
 	check(fr.x1 - fr.x0 >= 43.5 and fr.y1 - fr.y0 >= 43.5, tag .. ": touch target >= 44 px", ("%.1f x %.1f"):format(fr.x1 - fr.x0, fr.y1 - fr.y0))
 	-- label fits and is the same size as the UPGRADES label
 	local lab, upLab = nil, nil
@@ -179,9 +186,10 @@ local function walkOnce(v)
 	local hr = rect(root, hp.hit)
 	others.hussBand = { x0 = hr.x0 - Skin.Tokens.ui.bandThickPx * s, y0 = hr.y0 - Skin.Tokens.ui.bandThickPx * s, x1 = hr.x1 + Skin.Tokens.ui.bandThickPx * s, y1 = hr.y1 + Skin.Tokens.ui.bandThickPx * s }
 	local ko = Kit.keepOut(Vector2.new(W / s, H / s))
+	local thumbR = nil
 	if not v.mouse then
 		others.jump = { x0 = ko.jump.x0 * s, y0 = ko.jump.y0 * s, x1 = ko.jump.x1 * s, y1 = ko.jump.y1 * s }
-		others.thumb = { x0 = ko.thumb.x0 * s, y0 = ko.thumb.y0 * s, x1 = ko.thumb.x1 * s, y1 = ko.thumb.y1 * s }
+		thumbR = { x0 = ko.thumb.x0 * s, y0 = ko.thumb.y0 * s, x1 = ko.thumb.x1 * s, y1 = ko.thumb.y1 * s } -- HUD-SWAP: the chip is a cell of the left grid, so it keeps the grid's rule (the block may dip into the thumb zone, LEFT_THUMB_KEEP) rather than the keep-out
 	end
 	local ev = Hud.eventSlot()
 	if ev then
@@ -196,6 +204,15 @@ local function walkOnce(v)
 			clean = false
 			hit ..= name .. " " .. fmt(r) .. "; "
 		end
+	end
+	if thumbR and ur then
+		local lowest = 0
+		for name, t in pairs(after) do
+			if t.vis and t.parent == "Tiles" then
+				lowest = math.max(lowest, t.r.y1)
+			end
+		end
+		check(cr.y1 <= lowest + 0.5, tag .. ": the chip goes no lower than the left block's tiles (the grid's thumb rule)", ("%.0f vs %.0f"):format(cr.y1, lowest))
 	end
 	check(clean, tag .. ": the chip overlaps nothing (tiles, counters, Huss button, jump, thumb zone, event slot)", fmt(cr) .. " hits " .. hit)
 	-- no existing tile moved or wrapped against the chip-hidden layout
@@ -231,7 +248,7 @@ local function walkOnce(v)
 			nearestRight, nearestName = r.x0 - cr.x1, name
 		end
 	end
-	local thumbGap = if v.mouse then "n/a (no thumb zone)" else ("%.0f px above thumb zone (zone top y %.0f, chip bottom y %.0f; zone ends x %.0f)"):format(others.thumb.y0 - cr.y1, others.thumb.y0, cr.y1, others.thumb.x1)
+	local thumbGap = if v.mouse then "n/a (no thumb zone)" else ("%.0f px above thumb zone (zone top y %.0f, chip bottom y %.0f; zone ends x %.0f)"):format(thumbR.y0 - cr.y1, thumbR.y0, cr.y1, thumbR.x1)
 	info(("%s: chip %.0f x %.0f px at %s; left block ends x %.0f; next thing to its right on the same rows: %s at %.0f px; %s; left columns %d, right columns %d (rewards/rebirth/settings), Sell row cols %d"):format(tag, cr.x1 - cr.x0, cr.y1 - cr.y0, fmt(cr), leftEdge, nearestName, nearestRight, thumbGap, cols("Tiles"), cols("TilesR"), cols("TilesS")))
 	-- badge rule
 	check(Alerts.active("speed") == true and chip:FindFirstChild("Badge", true) ~= nil, tag .. ": affordable: the '!' badge shows")
@@ -333,11 +350,17 @@ local function walkOnce(v)
 	end
 	-- gamepad chain
 	Hud.linkPad()
-	local upFace = shopT and shopT:FindFirstChild("Face", true) -- SPEED-ROW: the chip's neighbour is SHOP now
-	check(upFace and upFace.NextSelectionRight == face and face.NextSelectionLeft == upFace, tag .. ": gamepad: D-pad right from SHOP reaches the chip, left returns")
+	if phone then
+		-- wrapped: the chip is the last cell of the left grid's walk (SHOP, UPGRADES, PETS, SPEED): D-pad down from PETS reaches it, up returns
+		local pf = petsT and petsT:FindFirstChild("Face", true)
+		check(pf ~= nil and pf.NextSelectionDown == face and face.NextSelectionUp == pf, tag .. ": gamepad: D-pad down from PETS reaches the chip, up returns")
+	else
+		local upFace = upT and upT:FindFirstChild("Face", true)
+		check(upFace and upFace.NextSelectionRight == face and face.NextSelectionLeft == upFace, tag .. ": gamepad: D-pad right from UPGRADES reaches the chip, left returns")
+	end
 	local seen, queue = {}, {}
 	local first = nil
-	for _, t in ipairs({ "shop" }) do
+	for _, t in ipairs({ if phone then "shop" else "upgrades" }) do
 		first = root:FindFirstChild("Tile_" .. t, true)
 		first = first and first:FindFirstChild("Face", true)
 	end

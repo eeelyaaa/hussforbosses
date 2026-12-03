@@ -7,7 +7,7 @@ local Underdog = {}
 
 Underdog.PLAYER_GAP_S = 300 -- one server-wide banner per player per 5 minutes (the winner's own always plays)
 Underdog.SERVER_GAP_S = 20 -- one Underdog banner per server per 20 s; extra ones are DROPPED, not queued
-Underdog.NOT_FOR = { "giant", "tutorial" } -- the giant (always 1.5x) and the tutorial's fights never count
+Underdog.NOT_FOR = { "giant", "tutorial" } -- the giant (always POWER_MULT x, 2 since M7R2-H) and the tutorial's fights never count
 Underdog.RATIO_SENT_X = 10 -- Fight.State underdog and Events.Announce count = floor(ratio x 10) (the client shows one decimal)
 Underdog.COUNT_MAX = 999 -- the sent number is clamped here (99.9x); the ratio itself is capped by Fight at 1e6
 

@@ -132,13 +132,37 @@ local function walkOnce(v)
 	else
 		check(L.y0 <= cr.y1 + 12 * s + 40 * s, tag .. ": touch layout unchanged: the left column starts under the counters", ("%.0f vs %.0f"):format(L.y0, cr.y1))
 	end
-	-- the SPEED chip is level with SHOP (SPEED-ROW, the manager 2026-12-02; was UPGRADES); badges and the holders sit on their tiles
-	local up, chip = root:FindFirstChild("Tile_shop", true), root:FindFirstChild("Tile_speed", true)
-	if up and chip and chip.Visible then
-		local ur, kr = rect(root, up), rect(root, chip)
-		check(math.abs(ur.y0 - kr.y0) < 1 and kr.x0 >= ur.x1, tag .. ": the SPEED chip is level with SHOP, to its right", fmt(ur) .. " " .. fmt(kr))
+	-- HUD-SWAP (the manager, 2026-12-02): the SPEED chip is level with UPGRADES, to its right. Desktop and tablet (one column): UPGRADES, SHOP, PETS
+	-- top to bottom. Phones (two columns): SHOP, UPGRADES | PETS, SPEED (SPEED below PETS). Badges and the holders sit on their tiles.
+	local up, chip = root:FindFirstChild("Tile_upgrades", true), root:FindFirstChild("Tile_speed", true)
+	local shopT, petsT = root:FindFirstChild("Tile_shop", true), root:FindFirstChild("Tile_pets", true)
+	if up and chip and shopT and petsT and chip.Visible then
+		local ur, kr, sr, pr2 = rect(root, up), rect(root, chip), rect(root, shopT), rect(root, petsT)
+		check(math.abs(ur.y0 - kr.y0) < 1 and kr.x0 >= ur.x1 - 0.5, tag .. ": the SPEED chip is level with UPGRADES, to its right", fmt(ur) .. " " .. fmt(kr))
+		if not v.mouse and H / s < 500 then
+			check(sr.y1 <= ur.y0 + 0.5 and math.abs(sr.x0 - ur.x0) < 1 and math.abs(pr2.y0 - sr.y0) < 1 and pr2.x0 >= sr.x1 - 0.5 and kr.y0 >= pr2.y1 - 0.5 and math.abs((kr.x0 + kr.x1) / 2 - (pr2.x0 + pr2.x1) / 2) < 6 * s, tag .. ": phone: SHOP, PETS on row 1, UPGRADES, SPEED (below PETS) on row 2", fmt(sr) .. " " .. fmt(pr2) .. " " .. fmt(ur) .. " " .. fmt(kr))
+		else
+			check(ur.y1 <= sr.y0 + 0.5 and sr.y1 <= pr2.y0 + 0.5 and math.abs(ur.x0 - sr.x0) < 1 and math.abs(sr.x0 - pr2.x0) < 1, tag .. ": UPGRADES, SHOP, PETS top to bottom in one column", fmt(ur) .. " " .. fmt(sr) .. " " .. fmt(pr2))
+		end
 	else
-		check(false, tag .. ": SHOP and the SPEED chip exist")
+		check(false, tag .. ": UPGRADES, SHOP, PETS and the SPEED chip exist")
+	end
+	-- the right column: SETTINGS above REWARDS (above REBIRTH where three fit; REBIRTH left of SETTINGS where the column wraps)
+	do
+		local st, rw2, rb = root:FindFirstChild("Tile_settings", true), root:FindFirstChild("Tile_rewards", true), root:FindFirstChild("Tile_rebirth", true)
+		if st and rw2 and rb then
+			local sr, rr, br = rect(root, st), rect(root, rw2), rect(root, rb)
+			check(sr.y1 <= rr.y0 + 0.5 and math.abs(sr.x0 - rr.x0) < 1, tag .. ": SETTINGS is directly above REWARDS", fmt(sr) .. " " .. fmt(rr))
+			if br.x0 < rr.x0 - 1 then
+				-- wrapped (640 x 300: two cells of room): REBIRTH is the next cell toward the centre, left of SETTINGS (left of REWARDS is under the Huss tap area)
+				check(math.abs(br.y0 - sr.y0) < 1 and br.x1 <= sr.x0 + 0.5, tag .. ": wrapped: REBIRTH is left of SETTINGS", fmt(br) .. " " .. fmt(sr))
+				info(tag .. ": right column wrapped, REBIRTH left of SETTINGS")
+			else
+				check(rr.y1 <= br.y0 + 0.5 and math.abs(rr.x0 - br.x0) < 1, tag .. ": REBIRTH is below REWARDS", fmt(rr) .. " " .. fmt(br))
+			end
+		else
+			check(false, tag .. ": SETTINGS, REWARDS and REBIRTH exist")
+		end
 	end
 	for _, nm in ipairs({ "shop", "rewards", "speed" }) do
 		local tile = root:FindFirstChild("Tile_" .. nm, true)

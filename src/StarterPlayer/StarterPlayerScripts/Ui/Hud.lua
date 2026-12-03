@@ -97,13 +97,14 @@ local saveChip, saveConn, notSaving, saveGen = nil, nil, false, 0 -- M6 UI-1 (sa
 -- M6 UI-1 (contract s3, ContractM6 C10): one source. These are Config.UiScreens.HUD_COLUMNS, no longer Hud's own locals.
 local HUDC = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.HUD_COLUMNS
 local SIDE = HUDC.SIDE -- slot name -> "L" | "R" | "S"
-local RIGHT_ORDER = HUDC.RIGHT_ORDER -- top to bottom on the right: the daily reward, rebirth, settings
+local RIGHT_ORDER = HUDC.RIGHT_ORDER -- top to bottom on the right: settings, the daily reward, rebirth (HUD-SWAP; where it wraps, REBIRTH sits left of SETTINGS: left of REWARDS would be under the Huss tap area at 640 x 300)
 local COL_PAD = HUDC.COL_PAD -- design px between two cells of a column
 local RIGHT_PAD = HUDC.RIGHT_PAD -- design px from the right edge (plus a notch / rounded corner)
 local LEFT_THUMB_KEEP = HUDC.LEFT_THUMB_KEEP -- the left column stops this share of the thumb zone above the bottom edge (the resting thumb stays free)
 local SELL_GAP = HUDC.SELL_GAP -- design px between the Sell column and the right column
 local SC_CHIP = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).UiScreens.SAVE_CHIP
-local CHIP_BESIDE = "shop" -- SPEED-ROW (the manager, 2026-12-02: "move the speed icon to be in line with the shop icon instead of the upgrades icon"): the Run Speed chip's row
+local CHIP_BESIDE = "upgrades" -- HUD-SWAP (the manager, 2026-12-02): on a one-column left block (desktop, tablet) the Run Speed chip is beside UPGRADES, the top row; where the block wraps to two columns (phones) the chip is the next cell of the grid (below PETS, beside UPGRADES)
+local leftWrapped = false -- HUD-SWAP: set by placeNow, read by linkPad: the left block is two columns and SPEED is its last cell
 local JUMP_CLEAR = HUDC.JUMP_CLEAR -- design px the right column keeps above the jump button's keep-out rectangle
 local tiles = {}
 local modalStack = {}
@@ -264,18 +265,30 @@ function placeNow()
 		end
 		local leftLimit = rootH - (U.thumbZonePx / s) * LEFT_THUMB_KEEP
 		local capL = math.max(1, math.floor((leftLimit - leftTop + COL_PAD) / step))
+		-- HUD-SWAP (the manager, 2026-12-02): left block order. One column (desktop, tablet): UPGRADES, SHOP, PETS with SPEED beside UPGRADES.
+		-- Wrapped to two columns (phones): SHOP, UPGRADES | PETS, SPEED (SPEED is the next grid cell, see the chip below). Counts the slots WANTED
+		-- (not the shown ones), so a fight hiding the slots does not move anything.
+		local nL = 0
+		for name, t in pairs(tiles) do
+			if (SIDE[name] or "L") == "L" and t.wanted and t.holder.Parent == tilesRow then
+				nL += 1
+			end
+		end
+		if not Kit.isMouse() and rootH < 500 and nL > 2 then
+			capL = math.min(capL, 2) -- a phone (design height under 500) always shows the block as two columns: SHOP, UPGRADES | PETS, SPEED
+		end
 		tilesGrid.FillDirectionMaxCells = capL
+		leftWrapped = nL > capL
+		for name, ord in pairs(if leftWrapped then { shop = 10, upgrades = 13, pets = 16 } else { upgrades = 9, shop = 10, pets = 16 }) do
+			local lt = tiles[name]
+			if lt and lt.holder.LayoutOrder ~= ord then
+				lt.holder.LayoutOrder = ord
+			end
+		end
 		-- REL-HUD-5 (the manager, 2026-12-01: on desktop keep the buttons on the left and right edges but centred, so the players list and
 		-- Roblox's chat never cover them): with a mouse the left block is centred on the screen's height, like the right column. It never
 		-- rises above its phone place (under the counters and the save chip) nor sinks below its limit. Phones and tablets keep leftTop.
-		-- Counts the slots WANTED (not the shown ones), so a fight hiding the slots does not move the block.
 		if Kit.isMouse() then
-			local nL = 0
-			for name, t in pairs(tiles) do
-				if (SIDE[name] or "L") == "L" and t.wanted and t.holder.Parent == tilesRow then
-					nL += 1
-				end
-			end
 			local colHL = math.max(1, math.min(nL, capL)) * step - COL_PAD
 			leftTop = math.clamp(rootH / 2 - colHL / 2, leftTop, math.max(leftTop, leftLimit - colHL))
 		end
@@ -291,14 +304,21 @@ function placeNow()
 			table.sort(list, function(a, b)
 				return a.holder.LayoutOrder < b.holder.LayoutOrder
 			end)
-			local row = 0
-			for i, t in ipairs(list) do
-				if t == tiles[CHIP_BESIDE] then
-					row = (i - 1) % capL
-				end
-			end
 			local ncolsL = math.max(1, math.ceil(#list / capL))
-			tilesRowC.Position = UDim2.fromOffset(cx + ncolsL * natCell + (ncolsL - 1) * COL_PAD + 4, leftTop + row * step)
+			if leftWrapped then
+				-- the next free grid cell: after the last shown tile, filling down then to the next column; centred on that cell
+				local col, row = math.floor(#list / capL), #list % capL
+				local chipW = gridC.CellSize.X.Offset
+				tilesRowC.Position = UDim2.fromOffset(cx + col * (natCell + COL_PAD) + math.max(0, (natCell - chipW) / 2), leftTop + row * step)
+			else
+				local row = 0
+				for i, t in ipairs(list) do
+					if t == tiles[CHIP_BESIDE] then
+						row = (i - 1) % capL
+					end
+				end
+				tilesRowC.Position = UDim2.fromOffset(cx + ncolsL * natCell + (ncolsL - 1) * COL_PAD + 4, leftTop + row * step)
+			end
 		end
 	end
 	if eventSlot then
@@ -1025,6 +1045,10 @@ function Hud.linkPad()
 	end
 	sort(colL)
 	sort(colR)
+	if chip and leftWrapped then
+		table.insert(colL, chip) -- HUD-SWAP: wrapped (phones) SPEED is the last cell of the left grid: SHOP, UPGRADES, PETS, SPEED
+		chip = nil
+	end
 	local function face(list, j: number): GuiObject?
 		local o = list[math.clamp(j, 1, math.max(1, #list))]
 		return o and o.button.face or nil
@@ -1056,7 +1080,7 @@ function Hud.linkPad()
 		colL[1].button.face.NextSelectionRight = colS[#colS].button.face -- the nearest cell of the row
 	end
 	if chip then
-		-- REL-HUD-3: a gamepad reaches it from the tile it sits beside (SHOP since SPEED-ROW) with D-pad right (and L1 then A is the same as for any slot); left or up and down leave it
+		-- REL-HUD-3: a gamepad reaches it from the tile it sits beside (UPGRADES since HUD-SWAP, one-column block) with D-pad right (and L1 then A is the same as for any slot); left or up and down leave it
 		local up = tiles[CHIP_BESIDE]
 		local cf = chip.button.face
 		cf.NextSelectionLeft, cf.NextSelectionRight, cf.NextSelectionUp, cf.NextSelectionDown = nil, nil, nil, nil

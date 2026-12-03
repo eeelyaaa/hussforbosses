@@ -10,7 +10,7 @@ Calendar.PRIORITY = { "giant", "titanHour", "rushWeekend" } -- when two apply, t
 Calendar.PULSE_EVERY_S = 4 -- "something is running": one pulse every 4 s
 Calendar.HOURS_FORMAT_FROM_S = 3600 -- under an hour mm:ss, from an hour h:mm
 Calendar.LIST_MAX_ROWS = 7
-Calendar.LIST_BOSS_HOURS = 3 -- the next three Boss Hours (with "Wins n / 5" and the end date)
+Calendar.LIST_BOSS_HOURS = 3 -- the next three Boss Hours (with "Wins n / 5"; no end date since M7R2-C: Boss Hours are open)
 Calendar.LIST_TITAN_DAYS = 2 -- today's and tomorrow's Titan Hours
 Calendar.SEEN_FLAG = "CalendarSeen" -- profile.flags key (true-only); the chip shows "!" until the list is first opened
 Calendar.SEEN_REPORT = "calendar" -- the key of Profile.Seen { key = 'calendar' } (contract M7-CT-4; no new remote): Ui/EventChip sends it, Systems/Calendar accepts only it

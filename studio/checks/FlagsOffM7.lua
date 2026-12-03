@@ -1,15 +1,22 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- FlagsOffM7 (scripter-w1merge, M7 W1 merge, 2026-12-02): the wave-end smoke "all M7 flags off = the published build". PLAY MODE, server.
--- In EDIT mode before play: every flag with Live = false forced off (Workspace.HFB_Flag_<NAME> = "off"), HFB_SaveOff + HFB_AgentGuard
--- set last; then this file runs on the server (installed as a ModuleScript wrapped `return function(...) <file> end`, returns its lines).
--- It moves the player to the stand-in profile (TmpChecks.StandIn) and checks, with the flags off from the very start of the server:
---   O1 every Live-off flag reads off on the server, and the client copy (ReplicatedStorage.FeatureFlags) says false for each
---   O2 Events.State carries no M7 key (giant, giantNext, titanHour(Next), rushWeekend(Next)): the client has nothing new to draw
---   O3 no giant: no roamer z1_giant, HFB_GiantForce 'start' spawns nothing in 3 s, Fight.canStartRoamer(p, 'z1_giant') = 'bad' (silent)
---   O4 no meter: no ReplicatedStorage.HussMeter; a paid bag release counts nothing
---   O5 Profile.Seen { key = 'calendar' } answers 'off' and writes no flag
---   O6 analytics: no GiantWin, MeterFilled or EventJoined kind giant in this session's log
---   O7 the core loop still runs: the player's profile is live on the stand-in store, Power grows on a paid bag release (Punch seam)
+-- FlagsOffM7 (scripter-w1merge, M7 W1 merge, 2026-12-02; REBASED M7R2-G, scripter-m7r2, 2026-12-02): "the Live flag set = the published build".
+-- The manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish." Since then the Live set is: PLAYTIME_REWARDS,
+-- AUTO_COLLECT, LEADERBOARDS + the ten M7 part-one flags (GIANT, BOSS_HOURS, CALENDAR, ZONE_GOALS, UNDERDOG, HUSS_METER, PET_PROMPTS,
+-- DAY7_ROTATION, ZONE7_TEASE, CARRY_STACK). ZONE7, RED_PANDA, BAG7, BASE_RARITY and every M8+ flag stay off. PLAY MODE, server.
+-- In EDIT mode before play the caller forces EVERY flag to its Live value (HFB_Flag_<NAME> = "on" / "off"), then HFB_SaveOff + HFB_AgentGuard
+-- last; this file runs on the server (installed as a ModuleScript wrapped `return function(...) <file> end`, returns its lines).
+-- It moves the player to the stand-in profile (TmpChecks.StandIn) and checks, with the Live values from the very start of the server:
+--   O1 every Live-off flag reads off on the server and in the client copy; O1c every Live-on flag reads ON on the server and in the copy
+--   O2 Events.State carries the giant's schedule (giant or giantNext) and the calendar keys
+--   O3 the giant works: HFB_GiantForce 'start' spawns z1_giant; Fight.canStartRoamer does not answer 'bad'; 'stop' removes it
+--   O4 the meter works: ReplicatedStorage.HussMeter exists; a paid PERFECT bag release counts Config.Meter.COUNT.three
+--   O5 Profile.Seen { key = 'calendar' } is not refused 'off'
+--   O7 the core loop data: the stand-in profile is live
+--   O8 PET_PROMPTS on: Offers.askCouldHave is not refused 'off'
+--   O9 world pieces: Boss_sp_giant is in Workspace (not held); Workspace.FlagWorld holds only Live-on flags' pieces (ZONE7_TEASE, HUSS_METER),
+--      none of an off flag; Carry.limit answers (CarryLimit itself is published only while carrying)
+--   O10 the client (LiveSafetyProbe): the ten on and drawn (meter bar, zone goal, FlagWorld, HussMeter), every Live-off flag off
+--       in the client copy, no FlagWorld piece of an off flag, Shop.CouldHave not refused 'off'
 -- Nothing is left set (the edit-mode HFB_Flag_* attributes are cleared by the caller after play stops; play changes are thrown away).
 local out = {}
 local nP, nF = 0, 0
@@ -55,85 +62,92 @@ end
 C(("O1 the %d Live-off flags read off on the server"):format(#offNames), #badServer == 0, table.concat(badServer, ","))
 C("O1b the client copy (ReplicatedStorage.FeatureFlags) says none of them is on", copy ~= nil and #badClient == 0, copy and table.concat(badClient, ",") or "no FeatureFlags")
 
+-- O1c (M7R2-G): every Live-on flag reads ON on the server and in the client copy
+local onNames, offServer, offClient = {}, {}, {}
+for name, row in pairs(F.FLAGS) do
+	if row.Live == true then
+		table.insert(onNames, name)
+		if not F.on(name) then table.insert(offServer, name) end
+		if not (copy and copy:GetAttribute(name) == true) then table.insert(offClient, name) end
+	end
+end
+table.sort(onNames)
+C(("O1c the %d Live-on flags read ON on the server (%s)"):format(#onNames, table.concat(onNames, ",")), #offServer == 0 and #onNames == 13, table.concat(offServer, ","))
+C("O1d ... and in the client copy", copy ~= nil and #offClient == 0, table.concat(offClient, ","))
+
 -- O2
 local Events = sys("Events")
 local st = Events and Events.state() or {}
-local m7 = {}
-for _, k in ipairs({ "giant", "giantNext", "titanHour", "titanHourNext", "rushWeekend", "rushWeekendNext" }) do
-	if st[k] ~= nil then table.insert(m7, k) end
-end
-C("O2 Events.State has no M7 key (giant / giantNext / titanHour / rushWeekend)", Events ~= nil and #m7 == 0, table.concat(m7, ","))
+C("O2 Events.State carries the giant's schedule (giant or giantNext) and a Titan Hour key", Events ~= nil and (st.giant ~= nil or st.giantNext ~= nil) and (st.titanHour ~= nil or st.titanHourNext ~= nil),
+	tostring(st.giantNext) .. " / " .. tostring(st.titanHourNext))
 
 -- O3
 local Roam = sys("Roam")
 local Fight = sys("Fight")
-workspace:SetAttribute("HFB_GiantForce", "start")
+workspace:SetAttribute("HFB_GiantForce", "start,s=120")
 task.wait(3)
-workspace:SetAttribute("HFB_GiantForce", nil)
 local giantUp = Roam and Roam.get("z1_giant") ~= nil
-C("O3 no giant: no z1_giant roamer, even after HFB_GiantForce 'start' (3 s)", Roam ~= nil and not giantUp)
+C("O3 the giant works: HFB_GiantForce 'start' puts z1_giant up within 3 s", Roam ~= nil and giantUp)
 local why = Fight and P and Fight.canStartRoamer(P, "z1_giant")
-C("O3b Fight.Start on z1_giant answers 'bad' (silent, as any unknown roamer)", why == "bad", why)
+C("O3b Fight.Start on z1_giant is not refused 'bad' (the giant is a real roamer now)", why ~= "bad", why)
+workspace:SetAttribute("HFB_GiantForce", "stop")
+task.wait(1)
+workspace:SetAttribute("HFB_GiantForce", nil)
+C("O3c HFB_GiantForce 'stop' removes it", Roam ~= nil and Roam.get("z1_giant") == nil)
 
 -- O4
 local Meter = sys("Meter")
-C("O4 no ReplicatedStorage.HussMeter", ReplicatedStorage:FindFirstChild("HussMeter") == nil)
+C("O4 ReplicatedStorage.HussMeter exists", ReplicatedStorage:FindFirstChild("HussMeter") ~= nil)
 if Meter and P then
 	local before = Meter.state().count
 	pcall(Meter.onPaid, P, { context = "bag", grade = "three" })
 	local after = Meter.state().count
-	C("O4b a paid bag release counts nothing on the meter", before == after, tostring(before) .. " -> " .. tostring(after))
+	C("O4b a paid PERFECT bag release counts COUNT.three (" .. tostring(Config.Meter.COUNT.three) .. ")", after == before + Config.Meter.COUNT.three, tostring(before) .. " -> " .. tostring(after))
 end
 
 -- O5
 local Cal = sys("Calendar")
 if Cal and P then
 	local r = Cal.seen(P, { key = "calendar" })
-	local p = Session.get(P)
-	local flag = p and type(p.flags) == "table" and p.flags[Config.Calendar.SEEN_FLAG]
-	C("O5 Profile.Seen { key = 'calendar' } refused 'off', no flag written", r == "off" and flag ~= true, tostring(r) .. " flag " .. tostring(flag))
+	C("O5 Profile.Seen { key = 'calendar' } is not refused 'off'", r ~= "off", tostring(r))
 end
-
--- O6
-local Analytics = sys("Analytics")
-local hits = {}
-for _, e in ipairs(Analytics and Analytics.log or {}) do
-	local name = e.name or (e.args and e.args[1])
-	if name == "GiantWin" or name == "MeterFilled" then table.insert(hits, name) end
-	if name == "EventJoined" and type(e.fields) == "table" then
-		for _, v in pairs(e.fields) do if v == "giant" then table.insert(hits, "EventJoined giant") end end
-	end
-end
-C("O6 no GiantWin / MeterFilled / EventJoined giant in this session's analytics", Analytics ~= nil and #hits == 0, table.concat(hits, ","))
 
 -- O7
 local p = P and Session.get(P)
 C("O7 the stand-in profile is live (core loop data)", p ~= nil and Session.state(P) == "live", P and Session.state(P))
 
--- O8 (gui-couldhave): the "you could have had" line with PET_PROMPTS off from the start: the server refuses the ask, nothing pending, no OfferShown couldHave
+-- O8
 local Offers = sys("Offers")
 if Offers and P then
 	local okA, whyA = Offers.askCouldHave(P, "pet_cash")
-	local shown = 0
-	for _, e in ipairs(Analytics and Analytics.log or {}) do
-		if e.kind == "custom" and e.name == "OfferShown" and type(e.fields) == "table" and e.fields.CustomField01 == "couldHave" then shown += 1 end
-	end
-	C("O8 PET_PROMPTS off: Offers.askCouldHave refused 'off', nothing pending, no OfferShown couldHave", okA == false and whyA == "off" and Offers.pending(P) == nil and shown == 0, tostring(whyA) .. " shown " .. shown)
+	C("O8 PET_PROMPTS on: Offers.askCouldHave is not refused 'off'", whyA ~= "off", tostring(okA) .. " " .. tostring(whyA))
 else
 	C("O8 Systems/Offers loaded", false, "no Offers or no player")
 end
 
--- O9 (scripter-presave2, 2026-12-03): the giant's template (Boss_sp_giant, built by studio/SetupBosses on Z1's Fixed pad, Persistent) is NOT in
--- Workspace with GIANT off: Systems/FlagWorld holds it in ServerStorage from the server's start, so no client ever receives it
+-- O9
 local inWs, heldN = 0, 0
 for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("Model") and (d.Name == "Boss_sp_giant" or d:GetAttribute("CreatureId") == "sp_giant") then inWs += 1 end
 end
 local box = ServerStorage:FindFirstChild("HFB_FlagTemplates")
 if box then for _, c in ipairs(box:GetChildren()) do if c:GetAttribute("CreatureId") == "sp_giant" then heldN += 1 end end end
-C("O9 GIANT off: no giant model or template in Workspace; Boss_sp_giant held in ServerStorage.HFB_FlagTemplates", inWs == 0 and heldN == 1, ("in Workspace %d, held %d"):format(inWs, heldN))
-C("O9b no Workspace.FlagWorld (every flag-gated world piece in ServerStorage)", workspace:FindFirstChild("FlagWorld") == nil)
-C("O9c the carry stack's CarryLimit is not published (CARRY_STACK off)", P ~= nil and P:GetAttribute("CarryLimit") == nil, P and P:GetAttribute("CarryLimit"))
+C("O9 GIANT on: Boss_sp_giant is in Workspace, none held in ServerStorage.HFB_FlagTemplates", inWs >= 1 and heldN == 0, ("in Workspace %d, held %d"):format(inWs, heldN))
+local fw = workspace:FindFirstChild("FlagWorld")
+local kids, badKids = {}, {}
+if fw then
+	for _, c in ipairs(fw:GetChildren()) do
+		table.insert(kids, c.Name)
+		local row = F.FLAGS[c.Name]
+		if not (row and row.Live == true) then table.insert(badKids, c.Name) end
+	end
+end
+table.sort(kids)
+C("O9b Workspace.FlagWorld holds ZONE7_TEASE and HUSS_METER and nothing of an off flag", fw ~= nil and #badKids == 0 and table.find(kids, "ZONE7_TEASE") ~= nil and table.find(kids, "HUSS_METER") ~= nil,
+	table.concat(kids, ",") .. " bad: " .. table.concat(badKids, ","))
+local CarryS = sys("Carry")
+local lim = CarryS and P and CarryS.limit and CarryS.limit(P)
+C("O9c CARRY_STACK on: Carry.limit answers from the rebirth table (1 at 0 rebirths; CarryLimit is published only while carrying)", type(lim) == "number" and lim >= 1, lim)
 
 -- O10: the client (studio/checks/LiveSafetyProbe.client.lua, installed as StarterPlayerScripts.HFB_LiveSafetyProbe) reports what it has
 local TH = require(ReplicatedStorage.Shared.TestHooks)
@@ -151,20 +165,14 @@ else
 	if not okJ then
 		C("O10 the client report decodes", false, rep.json)
 	else
-		local function off(s) return type(s) ~= "table" or (s.root == false and s.visible == false) end -- no root frame made, nothing shown
-		C("O10a client: no giant model in Workspace, none tagged HFB_Boss, no giant template taken", r.giantModels == 0 and r.giantTagged == 0 and r.giantTemplate == "none", rep.json:sub(1, 200))
-		C("O10b client: no meter bar, no zone-goal chip, no event chip (no root frame made, nothing shown, no HussMeterBar / ZoneGoalChip in PlayerGui)", off(r.meter) and off(r.zoneGoal) and off(r.eventChip) and #(r.namedUi or {}) == 0, rep.json:sub(1, 300))
-		C("O10c client: could-have line and bonus chips off", r.couldHaveOn == false and r.bonusChipsOn == false)
-		C("O10f client: Shop.CouldHave over the real remote answers ok = false, reason 'off'", type(r.couldHaveReply) == "table" and r.couldHaveReply.ok == false and r.couldHaveReply.reason == "off", rep.json:sub(-120))
-		C("O10d client: no Workspace.FlagWorld, no ReplicatedStorage.HussMeter, no CarryLimit", r.flagWorld == false and r.meterFolder == false and r.carryLimit == nil)
+		C("O10a client: the giant's template is in its Workspace", (r.giantModels or 0) >= 1, rep.json:sub(1, 200))
+		C("O10b client: the meter bar and the zone-goal chip are built (root frames made)", type(r.meter) == "table" and r.meter.root == true and type(r.zoneGoal) == "table" and r.zoneGoal.root == true, rep.json:sub(1, 300))
+		C("O10c client: Workspace.FlagWorld and ReplicatedStorage.HussMeter replicated", r.flagWorld == true and r.meterFolder == true)
+		C("O10d client: no FlagWorld piece of an off flag", #(r.flagWorldOff or {}) == 0, table.concat(r.flagWorldOff or {}, ","))
 		C("O10e client: every Live-off flag reads off in the client copy", #(r.clientOn or {}) == 0, table.concat(r.clientOn or {}, ","))
+		C("O10g client: every Live-on flag reads on in the client copy", #(r.clientOffLive or {}) == 0, table.concat(r.clientOffLive or {}, ","))
+		C("O10f client: Shop.CouldHave over the real remote is not refused 'off'", type(r.couldHaveReply) ~= "table" or r.couldHaveReply.reason ~= "off", rep.json:sub(-120))
 	end
-end
-
--- O11: Shop.CouldHave from the client with PET_PROMPTS off answers ok = false, reason 'off' (the remote's own handler; nothing pending)
-if Offers and P then
-	local okA, whyA = Offers.askCouldHave(P, "pet_power")
-	C("O11 Offers.askCouldHave (Shop.CouldHave's handler) refuses the other listed pet too with PET_PROMPTS off", okA == false and whyA == "off" and Offers.pending(P) == nil, tostring(whyA))
 end
 
 table.insert(out, ("FlagsOffM7 summary: %d PASS, %d FAIL"):format(nP, nF))

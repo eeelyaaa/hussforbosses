@@ -16,7 +16,9 @@ Meter.TARGET = { 3000, 5600, 8000, 10200, 12200, 14000, 15600, 17000 }
 
 -- What one paid bag release adds (Ids.RELEASE_GRADES: 'three' = PERFECT). Auto Punch and Perfect Auto Punch count AUTO each.
 -- Fight punches never count.
-Meter.COUNT = { three = 2, two = 1, one = 1 }
+-- M7R2-A (the manager, 2026-12-02: "when we get in green and hit twice, it should add two to huss meter. when perfect it should add 3.
+-- when hit once it adds once."): the count is the hits. Was { three = 2, two = 1, one = 1 }.
+Meter.COUNT = { three = 3, two = 2, one = 1 }
 Meter.AUTO = 1
 
 Meter.REWARD = { key = "power2x", seconds = 180 } -- m7-numbers 1.4 (TEAM CALL M7-GD-2; spec 300). Boosts.addTimed for every player present at the fill (under TIMED_CAP_S)

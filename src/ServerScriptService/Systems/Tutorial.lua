@@ -1017,6 +1017,15 @@ local function resetInMemory(player: Player)
 			begin(player, 1, "start")
 		end
 	end
+	-- the fresh profile replaced the one the state hooks wrote to at load: apply the ones still set again (Studio only; the manager,
+	-- 2026-12-02: a fresh tutorial with Power at the maximum)
+	for _, key in ipairs({ "power", "cash" }) do
+		local last = (Session :: any)._lastStateHook
+		local v = last and last[key]
+		if type(v) == "number" and Session.get(player) then
+			Session.set(player, key, v)
+		end
+	end
 	print(("[HFB] Tutorial: TutorialReset -> session %s, step %d"):format(tostring(Session.state(player)), Tutorial.step(player)))
 end
 

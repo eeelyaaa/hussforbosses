@@ -3,7 +3,8 @@
 --  1. SHIM (M3-04, m3-contract.md section A). The timing ring is gone; the release huss lives in Controllers/Hold. Ui/BagPanel (and the studio
 --     checks) still read Ring.onBagPad / current / onEvent until M3-31 moves BagPanel; M3-07 deletes this part after that.
 --  2. M7 W2 (spec requirements/roadmap/m7-spec.md 1.6 item 4): the WORD on the giant's ground ring.
---       1.5x YOU     the giant's ring (flag GIANT): the whole explanation of the scaled fight. The giant's Power is the server's (Giant.powerFor);
+--       (none)       M7R2-B (the manager, 2026-12-02): the giant's "1.5x YOU" word is removed; wantedFor returns nil for every roamer.
+--                    Was: the giant's ring (flag GIANT): the whole explanation of the scaled fight. The giant's Power is the server's (Giant.powerFor);
 --                    the label states the fixed rule, never a number the client computed.
 --     There is no warning label on any other boss and the fight button never changes its word (the manager, 2026-12-02: every boss can be
 --     fought; the tag's difficulty word is the only signal).
@@ -56,24 +57,18 @@ local function flagOn(name: string, override): boolean
 	return ok and on == true
 end
 
-local function words()
-	local Skin = require(Shared().Skin)
-	return Skin.Names.ui.zoneGoal
-end
-
 -- Which word a roamer's state wants: "giant" | nil. The giant's word is the fixed rule.
 function Ring.wantedFor(st): string?
 	if typeof(st) ~= "table" or st.gone or st.dying or st.beaten or st.taken then
 		return nil
 	end
-	if st.kind == "giant" and flagOn("GIANT", Ring._giantOn) then
-		return "giant"
-	end
+	-- M7R2-B (the manager, 2026-12-02: "also get rid of the 1.5x you under the giant boss."): the giant's ring carries no word now, so no
+	-- roamer wants one and no label is ever made. The giant's fight scaling is unchanged (server, Giant.powerFor).
 	return nil
 end
 
 local function wordFor(_which: string): string
-	return words().ringGiant
+	return "" -- M7R2-B: no ring word exists any more (Names ringGiant removed)
 end
 
 local function colourFor(_which: string): Color3

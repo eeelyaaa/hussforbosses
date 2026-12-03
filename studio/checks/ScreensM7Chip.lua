@@ -12,8 +12,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --      again within a few seconds (4 s notice, NOTIFY_S plate)
 --   M2-M4 the model: priority, formats (M:SS, Xh Ym, Xd Yh), the won mark, BOSS_HOURS off drops the giant (EventChip.view)
 --   M5 the "!" (EventChip.unseen) until the list is opened once; the modal list opens and closes
---   M6 the list: at most 7 rows in the player's local time (UTC-8 and UTC+0 cases worked out by hand), Wins n / 5, "Boss Hours end Sun 13 Dec",
---      after the event the giant's rows drop out, nothing raises on garbage; every row drawn, inside the screen, studs and text floors
+--   M6 the list: at most 7 rows in the player's local time (UTC-8 and UTC+0 cases worked out by hand), Wins n / 5; M7R2-C (the manager 2026-12-02):
+--      Boss Hours every 4 h with NO end, so there is no "Boss Hours end" row and a year on the giant's rows are still there, nothing raises on garbage; every row drawn, inside the screen, studs and text floors
 --   M7 the Rewards EVENTS tab is covered in ScreensRewards.
 -- Leaves nothing behind (HUD destroyed, hooks restored).
 local StarterGui = game:GetService("StarterGui")
@@ -257,27 +257,30 @@ local ok, err = pcall(function()
 			for _, r in ipairs(rows) do table.insert(out, r.title .. " / " .. r.sub) end
 			return table.concat(out, " | ")
 		end
-		T = BH.START_UNIX - 1800 -- Sat 5 Dec 2026 13:30 UTC, half an hour before the first Boss Hour (Rush Weekend is on)
+		-- M7R2-C: Thu 3 Dec 2026 03:30 UTC (Wed 2 Dec 7:30 PM Pacific), half an hour before the first Boss Hour (20:00 Pacific)
+		T = BH.START_UNIX - 1800
 		EventChip._wins = 2
-		EventChip._offsetS = -8 * 3600 -- the player's clock: UTC-8
+		EventChip._offsetS = -8 * 3600 -- the player's clock: UTC-8 (the manager's)
 		local rows = EventChip.rows()
-		check(#rows == 7 and #rows <= CFG.LIST_MAX_ROWS, tag .. ": M6 seven rows at most (and seven here)", #rows)
-		check(rows[1] and rows[1].title == "Giant  Sat 6 AM" and rows[1].sub == "Wins 2 / 5", tag .. ": M6 the first Boss Hour in UTC-8: Sat 6 AM, Wins 2 / 5", rows[1] and (rows[1].title .. " / " .. rows[1].sub))
-		check(rows[2] and rows[2].title == "Giant  Sat 7 AM" and rows[3] and rows[3].title == "Giant  Sat 8 AM", tag .. ": M6 the next two follow hourly", titles(rows))
-		check(rows[4] and rows[4].title == "Boss Hours end Sun 13 Dec", tag .. ": M6 the end row says Sun 13 Dec", rows[4] and rows[4].title)
-		check(rows[5] and rows[5].title == "Titan Hours  today" and rows[5].sub == "11 AM, 5 PM", tag .. ": M6 Titan Hours today (local)", rows[5] and rows[5].sub)
-		check(rows[6] and rows[6].title == "Titan Hours  tomorrow" and rows[6].sub == "3 AM, 11 AM, 5 PM", tag .. ": M6 Titan Hours tomorrow (local)", rows[6] and rows[6].sub)
-		check(rows[7] and rows[7].live and rows[7].sub == "Fri 4 PM to Sun 10 PM", tag .. ": M6 Rush Weekend span in local time, live", rows[7] and rows[7].sub)
+		check(#rows == 6 and #rows <= CFG.LIST_MAX_ROWS, tag .. ": M6 six rows (3 Boss Hours, no end row, 2 Titan days, the rush)", titles(rows))
+		check(rows[1] and rows[1].title == "Giant  Wed 8 PM" and rows[1].sub == "Wins 2 / 5", tag .. ": M6 the first Boss Hour in UTC-8: Wed 8 PM, Wins 2 / 5", rows[1] and (rows[1].title .. " / " .. rows[1].sub))
+		check(rows[2] and rows[2].title == "Giant  Thu 12 AM" and rows[3] and rows[3].title == "Giant  Thu 4 AM", tag .. ": M6 the next two follow every 4 hours (midnight, 4 AM)", titles(rows))
+		local endRow = false
+		for _, rr in ipairs(rows) do if rr.kind == "ends" then endRow = true end end
+		check(not endRow, tag .. ": M6 no 'Boss Hours end' row (M7R2-C: no end)", titles(rows))
+		check(rows[4] and rows[4].title == "Titan Hours  today" and rows[4].sub == N.ui.calendar.rowTitanNone, tag .. ": M6 Titan Hours today (local): none left", rows[4] and rows[4].sub)
+		check(rows[5] and rows[5].title == "Titan Hours  tomorrow" and rows[5].sub == "3 AM, 11 AM, 5 PM", tag .. ": M6 Titan Hours tomorrow (local)", rows[5] and rows[5].sub)
+		check(rows[6] and not rows[6].live and rows[6].sub == "Fri 4 PM to Sun 10 PM", tag .. ": M6 Rush Weekend span in local time, next", rows[6] and rows[6].sub)
 		EventChip._offsetS = 0
 		rows = EventChip.rows()
-		check(rows[1] and rows[1].title == "Giant  Sat 2 PM", tag .. ": M6 UTC+0: Sat 2 PM", rows[1] and rows[1].title)
-		check(rows[5] and rows[5].sub == "7 PM" and rows[6] and rows[6].sub == "1 AM, 11 AM, 7 PM", tag .. ": M6 UTC+0 Titan Hours", titles(rows))
+		check(rows[1] and rows[1].title == "Giant  Thu 4 AM", tag .. ": M6 UTC+0: Thu 4 AM", rows[1] and rows[1].title)
+		check(rows[4] and rows[4].sub == "11 AM, 7 PM" and rows[5] and rows[5].sub == "1 AM, 11 AM, 7 PM", tag .. ": M6 UTC+0 Titan Hours", titles(rows))
 		EventChip._offsetS = 5.5 * 3600 -- a half-hour zone
 		rows = EventChip.rows()
-		check(rows[1] and rows[1].title == "Giant  Sat 7:30 PM", tag .. ": M6 UTC+5:30 shows 7:30 PM", rows[1] and rows[1].title)
+		check(rows[1] and rows[1].title == "Giant  Thu 9:30 AM", tag .. ": M6 UTC+5:30 shows 9:30 AM", rows[1] and rows[1].title)
 		EventChip._offsetS = 0
 		-- a live Boss Hour and the won mark
-		T = BH.START_UNIX + 3600 * 2 + 120
+		T = BH.START_UNIX + BH.EVERY_S * 2 + 120
 		EventChip._wonHour = 2
 		rows = EventChip.rows()
 		check(rows[1] and rows[1].live and rows[1].won and rows[1].sub == "Wins 2 / 5. You beat this one!", tag .. ": M6 the live hour is NOW and marked beaten", rows[1] and (rows[1].title .. " / " .. rows[1].sub))
@@ -299,12 +302,12 @@ local ok, err = pcall(function()
 			end
 		end
 		EventChip.closeList()
-		-- after the event the giant's rows drop out
-		T = BH.END_UNIX + 100
+		-- M7R2-C: no end. A year on the giant's three rows are still listed and there is no end row
+		T = BH.START_UNIX + 2190 * BH.EVERY_S + 1800
 		rows = EventChip.rows()
-		local giantRows = 0
-		for _, r in ipairs(rows) do if r.kind == "giant" or r.kind == "ends" then giantRows += 1 end end
-		check(giantRows == 0 and #rows >= 2, tag .. ": M6 after the event the giant's rows drop out, the Titan Hours stay", titles(rows))
+		local giantRows, endRows = 0, 0
+		for _, r in ipairs(rows) do if r.kind == "giant" then giantRows += 1 elseif r.kind == "ends" then endRows += 1 end end
+		check(giantRows == 3 and endRows == 0, tag .. ": M6 a year on: three Boss Hour rows, no end row (no end)", titles(rows))
 		EventChip._bossHoursOn = false
 		T = BH.START_UNIX - 1800
 		rows = EventChip.rows()

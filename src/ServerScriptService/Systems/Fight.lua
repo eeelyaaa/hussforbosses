@@ -26,7 +26,7 @@
 --   * The giant ('z1_giant', kind 'giant', Systems/Giant): refused FIRST in the order tutorial, closed, wonThisHour (Giant.canFight;
 --     a giant that is not up is 'closed'), then every usual refusal. Its Power is Giant.powerFor(player) = max(POWER_FLOOR, POWER_MULT x
 --     the player's Power), read ONCE at start; the band is always Config.Giant.BAND ('hard') whatever the ratio; REL-FIGHT-1's damage cut
---     is read at the fixed ratio POWER_MULT (1.5), never the real one (m7-numbers 1.1). f.giant = true, f.giantHour = the Boss Hour the
+--     is read at the fixed ratio POWER_MULT (2 since M7R2-H), never the real one (m7-numbers 1.1). f.giant = true, f.giantHour = the Boss Hour the
 --     fight started in: a win counts for that hour even after it closed (the Titan's rule). On a win Fight calls Giant.resolveWin (the
 --     grant and the saved hour in ONE mutate) before the win's Fight.State, so its decorate adds `giant` to that same send. Nothing is
 --     granted on a loss, a run, a leave or a timeout. With GIANT or BOSS_HOURS off a giant id is refused 'bad' (silent, nothing written).
@@ -256,7 +256,7 @@ local function refuse(player: Player, padId: string, reason: string)
 	local playerPower = if p then p.power else 0
 	local bossPower = if pad then pad.power else 0
 	local ratio, band = Fight.rate(bossPower, playerPower)
-	-- M7: the giant's refusal shows the player's own scaled Power and the fixed band (the "1.5x YOU" ring reads it)
+	-- M7: the giant's refusal shows the player's own scaled Power and the fixed band (the ring word was removed in M7R2-B)
 	local _, rkind = Ids.parseRoamer(padId)
 	local G = if rkind == "giant" then Giant() else nil
 	if G then

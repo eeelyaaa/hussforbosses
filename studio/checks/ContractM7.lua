@@ -6,10 +6,10 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- (it sets no hook). Evidence: team/verification/m7-giant.md.
 --   A. Ids (contract 2): parseRoamer z1_giant only; SPECIAL_TIERS and parseCreature / rarityOf / isSpecial for every SAVE_SPECIALS id;
 --      Ids.SPECIALS { sp_champ, sp_giant } and ALL_CREATURES 39 (sp_giant joined with its skin rows, W1 merge); EVENTS / EVENT_ANNOUNCES; portrait key
---   B. Config (contract 3, m7-numbers 1.1-1.3): Giant, Events.BOSS_HOURS (214 hours, the dates), TITAN_HOUR, RUSH_WEEKEND, Specials,
+--   B. Config (contract 3, m7-numbers 1.1-1.3): Giant, Events.BOSS_HOURS (M7R2-C: every 4 h from 3 Dec 04:00 UTC, no end), TITAN_HOUR, RUSH_WEEKEND, Specials,
 --      the Zones rows of sp_giant, the flags GIANT / BOSS_HOURS / CALENDAR exist and are off on Live
 --   C. the Boss Hour clock (gate item 2, the server-side computation): hour index, live 600 s of each 3,600, the first and last hour,
---      214 hours, nothing before / after; Shared/Calendar.bossHour (scripter B) agrees with Systems/Giant's copy at 3,000 sample times;
+--      every 4 h, nothing before START, no end (M7R2-C); Shared/Calendar.bossHour (scripter B) agrees with Systems/Giant's copy at 3,000 sample times;
 --      two clients joining at different times get the same seconds left (the State's endsAt is one number on the real clock)
 --   D. the reward rule (gate item 4, pure): first / star x4 / boost / back with stars / boost at 4 stars; Income stars x(1 + 0.25 n),
 --      x2 at four; Champ Roo's M6 income unchanged (stars 0); Rebirth keeps the giant and the specials / events keys
@@ -71,17 +71,17 @@ end)
 -- B. Config
 try("B", function()
 	local G, E, S = Config.Giant, Config.Events, Config.Specials
-	C("B1 Config.Giant: sp_giant / z1_giant / zone 1, spawn 110..190, x1.5 floor 40 band hard, tutorial first, stars on wins 2..5, later power2x 600 s, sold returns",
-		G.CREATURE == "sp_giant" and G.ROAMER == "z1_giant" and G.ZONE == 1 and G.SPAWN.ALONG_MIN == 110 and G.SPAWN.ALONG_MAX == 190 and G.POWER_MULT == 1.5
+	C("B1 Config.Giant: sp_giant / z1_giant / zone 1, spawn 110..190, x2 (M7R2-H, the manager 2026-12-02: 2x) floor 40 band hard, tutorial first, stars on wins 2..5, later power2x 600 s, sold returns",
+		G.CREATURE == "sp_giant" and G.ROAMER == "z1_giant" and G.ZONE == 1 and G.SPAWN.ALONG_MIN == 110 and G.SPAWN.ALONG_MAX == 190 and G.POWER_MULT == 2
 			and G.POWER_FLOOR == 40 and G.BAND == "hard" and G.NEEDS_TUTORIAL_DONE == true and G.STAR_WINS[1] == 2 and G.STAR_WINS[2] == 5
 			and G.LATER_BOOST.key == "power2x" and G.LATER_BOOST.seconds == 600 and G.SOLD_RETURNS == true)
 	C("B2 m7-numbers 1.1: LOOP_POINTS 6, WALK_SPEED 3, ROOM_HEIGHT 28 (>= 21), SPOT_HEIGHT 9, ARRIVE_S = LEAVE_S = 2.5; LEVELS (Q-M7-GD-1 default a) true",
 		G.LOOP_POINTS == 6 and G.WALK_SPEED == 3 and G.ROOM_HEIGHT == 28 and G.SPOT_HEIGHT == 9 and G.ARRIVE_S == 2.5 and G.LEAVE_S == 2.5 and G.LEVELS == true)
 	local B = E.BOSS_HOURS
-	local d1, d2 = os.date("!*t", B.START_UNIX), os.date("!*t", B.END_UNIX)
-	C("B3 BOSS_HOURS: start Sat 2026-12-05 14:00 UTC, end Mon 2026-12-14 12:00 UTC, every 3,600, live 600, late 30, soon 60, leaving 60; 214 hours",
-		d1.year == 2026 and d1.month == 12 and d1.day == 5 and d1.hour == 14 and d1.min == 0 and d1.wday == 7 and d2.month == 12 and d2.day == 14 and d2.hour == 12
-			and B.EVERY_S == 3600 and B.LIVE_S == 600 and B.LATE_START_MIN_S == 30 and B.SOON_S == 60 and B.LEAVING_S == 60 and (B.END_UNIX - B.START_UNIX) / B.EVERY_S == 214)
+	local d1 = os.date("!*t", B.START_UNIX)
+	C("B3 BOSS_HOURS (M7R2-C, the manager 2026-12-02): start Thu 2026-12-03 04:00 UTC (20:00 Pacific on 2 Dec), every 14,400 (4 h), NO end (math.huge), live 600, late 30, soon 60, leaving 60",
+		d1.year == 2026 and d1.month == 12 and d1.day == 3 and d1.hour == 4 and d1.min == 0 and d1.wday == 5 and B.END_UNIX == math.huge
+			and B.EVERY_S == 4 * 3600 and B.LIVE_S == 600 and B.LATE_START_MIN_S == 30 and B.SOON_S == 60 and B.LEAVING_S == 60)
 	local TH = E.GLOBAL.TITAN_HOUR
 	C("B4 TITAN_HOUR windows 01:00, 11:00, 19:00 UTC, 3,600 s, chance 1/5, gap 300 s; RUSH_WEEKEND Sat 00:00 + 54 h, every 600 +/- 120",
 		table.concat(TH.WINDOWS_UTC, ",") == "3600,39600,68400" and TH.LEN_S == 3600 and near(TH.ROLL_CHANCE, 0.2) and TH.MIN_GAP_S == 300
@@ -92,9 +92,10 @@ try("B", function()
 	C("B6 Zones rows for sp_giant (display / creature-keyed readers): POWER 40 (the floor), INCOME 8 (the zone-1 Epic floor)",
 		Config.Zones.POWER.sp_giant == 40 and Config.Zones.INCOME.sp_giant == 8 and Config.Zones.INCOME.sp_champ == 8)
 	local F = Config.Features
-	C("B7 flags GIANT, BOSS_HOURS, CALENDAR exist: Studio on, Live OFF",
+	C("B7 flags GIANT, BOSS_HOURS, CALENDAR exist: Studio on, Live ON since M7R2-G (the manager 2026-12-02: \"just enalbe all the flags\"), each with a GATES entry",
 		F.configured("GIANT", "Studio") and F.configured("BOSS_HOURS", "Studio") and F.configured("CALENDAR", "Studio")
-			and not F.configured("GIANT", "Live") and not F.configured("BOSS_HOURS", "Live") and not F.configured("CALENDAR", "Live"))
+			and F.configured("GIANT", "Live") and F.configured("BOSS_HOURS", "Live") and F.configured("CALENDAR", "Live")
+			and F.GATES.GIANT ~= nil and F.GATES.BOSS_HOURS ~= nil and F.GATES.CALENDAR ~= nil)
 end)
 
 -- C. the clock
@@ -106,30 +107,31 @@ try("C", function()
 	local l1, h1, e1, n1 = bh(S0)
 	local l2, h2, e2, n2 = bh(S0 + 599)
 	local l3, h3, _, n3 = bh(S0 + 600)
-	local l4, h4, e4, n4 = bh(S0 + 213 * 3600 + 10)
-	local l5, _, _, n5 = bh(B.END_UNIX)
+	local EV = B.EVERY_S -- M7R2-C: 4 h, no end
+	local l4, h4, e4, n4 = bh(S0 + 213 * EV + 10)
+	local l5, h5, _, n5 = bh(S0 + 5000 * EV + 10)
 	local l6, _, _, n6 = bh(S0 - 1)
-	C("C1 hour 0 live at the start (ends +600, next +3600); live at +599; closed at +600 (next +3600); hour 213 live (ends END - 3000, no next); none at END; before START: next = START",
-		l1 and h1 == 0 and e1 == S0 + 600 and n1 == S0 + 3600 and l2 and h2 == 0 and e2 == S0 + 600 and not l3 and h3 == nil and n3 == S0 + 3600
-			and l4 and h4 == 213 and e4 == S0 + 213 * 3600 + 600 and n4 == nil and not l5 and n5 == nil and not l6 and n6 == S0,
+	C("C1 hour 0 live at the start (ends +600, next +4 h); live at +599; closed at +600 (next +4 h); hour 213 live WITH a next; hour 5000 (about 2.3 years on) live with a next (no end); before START: next = START",
+		l1 and h1 == 0 and e1 == S0 + 600 and n1 == S0 + EV and l2 and h2 == 0 and e2 == S0 + 600 and not l3 and h3 == nil and n3 == S0 + EV
+			and l4 and h4 == 213 and e4 == S0 + 213 * EV + 600 and n4 == S0 + 214 * EV and l5 and h5 == 5000 and n5 == S0 + 5001 * EV and not l6 and n6 == S0,
 		("%s %s %s %s"):format(tostring(h1), tostring(h2), tostring(h4), tostring(n4)))
 	local count = 0
 	for h = 0, 300 do
-		local live = bh(S0 + h * 3600 + 1)
+		local live = bh(S0 + h * EV + 1)
 		if live then count += 1 end
 	end
-	C("C2 214 Boss Hours in all (hours 0..213), each 600 s", count == 214, count)
+	C("C2 every one of hours 0..300 is live at its start (no end; M7R2-C)", count == 301, count)
 	local cal = Giant.calendar()
 	if cal then
 		local rng = Random.new(7)
 		local diff = 0
 		for _ = 1, 3000 do
-			local t = math.floor(rng:NextNumber(S0 - 7200, B.END_UNIX + 7200))
+			local t = math.floor(rng:NextNumber(S0 - 7200, S0 + 400 * EV))
 			local a = { Giant.bossHourLocal(t) }
 			local b = { cal.bossHour(t) }
 			if a[1] ~= b[1] or a[2] ~= b[2] or a[3] ~= b[3] or a[4] ~= b[4] then diff += 1 end
 		end
-		C("C3 Shared/Calendar.bossHour (scripter B) = Systems/Giant's copy at 3,000 times around the event", diff == 0, diff)
+		C("C3 Shared/Calendar.bossHour (scripter B) = Systems/Giant's copy at 3,000 times from before START to hour 400", diff == 0, diff)
 	else
 		C("C3 Shared/Calendar exists (scripter B, W1): Systems/Giant falls back to its own copy until it does", false, "Shared/Calendar missing")
 	end
@@ -154,8 +156,8 @@ try("D", function()
 	local r6 = Giant.rewardFor(prof({ sp_giant = { got = true, stars = 4 } }, true), 6)
 	local rb = Giant.rewardFor(prof({ sp_giant = { got = true, stars = 2 } }, false), 4)
 	local r4full = Giant.rewardFor(prof({ sp_giant = { got = true, stars = 4 } }, true), 4)
-	C("D1 the rule: win 1 first; win 2 star; win 5 star (3 -> 4); win 6 boost; owned but sold: back (with its stars); four stars already: boost",
-		r1 == "first" and r2 == "star" and r5 == "star" and r6 == "boost" and rb == "back" and r4full == "boost", ("%s %s %s %s %s %s"):format(r1, r2, r5, r6, rb, r4full))
+	C("D1 the rule on top of the crate giant every win gets (M7R2-I): win 1 first; win 2 star; win 5 star (3 -> 4); win 6 boost; owned but sold: star (no 'back' kind); four stars already: boost",
+		r1 == "first" and r2 == "star" and r5 == "star" and r6 == "boost" and rb == "star" and r4full == "boost", ("%s %s %s %s %s %s"):format(r1, r2, r5, r6, rb, r4full))
 	local Income = require(SSS.Systems.Income) :: any
 	local b0 = Income.baseOf("sp_giant", 3, 0)
 	local ok = true

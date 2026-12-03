@@ -7,7 +7,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   A config: the target row (METER-10X: 3000 .. 17000), REWARD power2x 180 s, REST 600, COUNT, AUTO; no meter remote; the Punch seam fires only in the
 --     bag branch, once per release
 --   B flag off: nothing counts, no board; on: a fill starts with the target for the players present
---   C counts: PERFECT 2, two 1, one 1, Auto 1 (any grade), fight context and junk 0
+--   C counts: PERFECT 3, two 2, one 1 (M7R2-A), Auto 1 (any grade), fight context and junk 0
 --   D target: set at the fill's start; a join never raises it; a leave lowers it (and can fill it at once)
 --   E full: everyone present gets +180 s of power2x (added to a running one, under the 2-hour cap), meterFills +1 (History), MeterSeen;
 --     the announce (once Ids has meterFull)
@@ -45,6 +45,7 @@ local History = require(SSS.Systems.History) :: any
 local ST = Session._test
 local T = Meter._test
 local M = Config.Meter
+local K3 = M.COUNT.three -- M7R2-A (the manager, 2026-12-02): a PERFECT counts 3; the rows below read it, not a literal
 local TG = M.TARGET -- METER-10X (the manager, 2026-12-02): the rows below read the live target row, not literals
 
 local guard = workspace:GetAttribute("HFB_AgentGuard")
@@ -91,9 +92,9 @@ local ok, err = pcall(function()
 	end
 
 	try("A", function()
-		check("A1 Config.Meter: TARGET = METER-10X (the manager 2026-12-02, 10x the doubled row: 3000 .. 17000), REWARD power2x 180 s, REST_S 600, COUNT three 2 / two 1 / one 1, AUTO 1, PUBLISH_S 1, NEAR_FRAC 0.9",
+		check("A1 Config.Meter: TARGET = METER-10X (the manager 2026-12-02, 10x the doubled row: 3000 .. 17000), REWARD power2x 180 s, REST_S 600, COUNT three 3 / two 2 / one 1 (M7R2-A, the manager 2026-12-02), AUTO 1, PUBLISH_S 1, NEAR_FRAC 0.9",
 			table.concat(M.TARGET, ",") == "3000,5600,8000,10200,12200,14000,15600,17000" and M.REWARD.key == "power2x" and M.REWARD.seconds == 180 and M.REST_S == 600
-				and M.COUNT.three == 2 and M.COUNT.two == 1 and M.COUNT.one == 1 and M.AUTO == 1 and M.PUBLISH_S == 1 and M.NEAR_FRAC == 0.9 and Config.Boosts.TIMED.power2x ~= nil,
+				and M.COUNT.three == 3 and M.COUNT.two == 2 and M.COUNT.one == 1 and M.AUTO == 1 and M.PUBLISH_S == 1 and M.NEAR_FRAC == 0.9 and Config.Boosts.TIMED.power2x ~= nil,
 			j({ M.TARGET, M.REWARD }))
 		local remote = {}
 		for fam, specs in pairs(Net.FAMILIES) do
@@ -142,8 +143,8 @@ local ok, err = pcall(function()
 		Meter.onPaid(P[1], { context = "bag", grade = "perfect" })
 		Meter.onPaid(P[1], nil)
 		Meter.onPaid(P[1], "bag")
-		check("C1 PERFECT 2, two 1, one 1, Auto PERFECT 1, Auto two 1; a fight release, an unknown grade and junk count 0",
-			a == 2 and b == 1 and c == 1 and d == 1 and e == 1 and st().count == c1, j({ a, b, c, d, e, st().count - c1 }))
+		check("C1 PERFECT 3, two 2, one 1, Auto PERFECT 1, Auto two 1; a fight release, an unknown grade and junk count 0",
+			a == 3 and b == 2 and c == 1 and d == 1 and e == 1 and st().count == c1, j({ a, b, c, d, e, st().count - c1 }))
 	end)
 
 	try("D", function()
@@ -154,17 +155,17 @@ local ok, err = pcall(function()
 		presentList = { P[1], P[2], P[3], P[4], { UserId = -9749 } }
 		Meter.step()
 		check("D2 a fifth joins mid-fill: the target does not go up (" .. TG[4] .. ")", st().target == TG[4], st().target)
-		local nD = math.floor((TG[2] + TG[3]) / 4) -- 2 x nD lies between TARGET[2] and TARGET[3]
+		local nD = math.floor((TG[2] + TG[3]) / (2 * K3)) -- K3 x nD lies between TARGET[2] and TARGET[3]
 		for _ = 1, nD do paid("three") end
-		check("D3 " .. 2 * nD .. " counted of " .. TG[4], st().count == 2 * nD and st().restUntil == 0, j(st()))
+		check("D3 " .. K3 * nD .. " counted of " .. TG[4], st().count == K3 * nD and st().restUntil == 0, j(st()))
 		presentList = { P[1], P[2], P[3] }
 		Meter.step()
-		check("D4 down to 3 present: the target drops to " .. TG[3] .. " (still " .. 2 * nD .. " < " .. TG[3] .. ", filling)", st().target == TG[3] and st().restUntil == 0, j(st()))
+		check("D4 down to 3 present: the target drops to " .. TG[3] .. " (still " .. K3 * nD .. " < " .. TG[3] .. ", filling)", st().target == TG[3] and st().restUntil == 0, j(st()))
 		presentList = { P[1], P[2] }
 		local g0 = #Meter.stats.granted
 		local f0 = Meter.stats.fills
 		Meter.step()
-		check("D5 down to 2 (target " .. TG[2] .. " < " .. 2 * nD .. " counted): it fills at once", st().target == TG[2] and st().restUntil > 0 and Meter.stats.fills == f0 + 1, j(st()))
+		check("D5 down to 2 (target " .. TG[2] .. " < " .. K3 * nD .. " counted): it fills at once", st().target == TG[2] and st().restUntil > 0 and Meter.stats.fills == f0 + 1, j(st()))
 		waitGrants(2, g0)
 	end)
 
@@ -178,7 +179,7 @@ local ok, err = pcall(function()
 		check("E0 2 present: target " .. TG[2], st().target == TG[2], st().target)
 		local fills0, ann0, g0 = Meter.stats.fills, Meter.stats.announces, #Meter.stats.granted
 		local mf0 = (History.pending(P[1]) or {}).meterFills or 0
-		for _ = 1, math.floor((TG[2] - 2) / 2) do paid("three") end
+		for _ = 1, math.floor((TG[2] - 2) / K3) do paid("three") end
 		while st().count < TG[2] - 1 do paid("one") end
 		check("E1 not full at " .. TG[2] - 1, st().restUntil == 0 and st().count == TG[2] - 1, st().count)
 		presentList = { P[1], P[2], P[3] } -- P[3] joins just before it fills: present at the fill
@@ -218,9 +219,9 @@ local ok, err = pcall(function()
 		setup()
 		presentList = { P[1] }
 		Meter.enable()
-		for _ = 1, TG[1] / 2 do paid("three") end
+		for _ = 1, math.ceil(TG[1] / K3) do paid("three") end
 		local g0 = #Meter.stats.granted
-		check("F1 1 present, " .. TG[1] / 2 .. " PERFECTs = " .. TG[1] .. ": full, resting", st().restUntil == clk + 600, j(st()))
+		check("F1 1 present, " .. math.ceil(TG[1] / K3) .. " PERFECTs = " .. TG[1] .. ": full, resting", st().restUntil == clk + 600, j(st()))
 		waitGrants(1, g0)
 		local r0 = Meter.stats.ignored.rest
 		paid("three")
@@ -249,7 +250,7 @@ local ok, err = pcall(function()
 		check("G1 three releases inside one PUBLISH_S: no publish yet (the board still says 0)", Meter.stats.publishes == p0 and boardObj:GetAttribute("Count") == 0)
 		clk += 1
 		Meter.step()
-		check("G2 a second later the loop publishes once (Count 3)", Meter.stats.publishes == p0 + 1 and boardObj:GetAttribute("Count") == 3, boardObj:GetAttribute("Count"))
+		check("G2 a second later the loop publishes once (Count = 3 x COUNT.two, M7R2-A)", Meter.stats.publishes == p0 + 1 and boardObj:GetAttribute("Count") == 3 * M.COUNT.two, boardObj:GetAttribute("Count"))
 		-- the real board
 		T.reset()
 		T.noLoop = true

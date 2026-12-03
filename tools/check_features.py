@@ -70,6 +70,16 @@ for name in sorted(flags):
                     status = "ON for Live, gate passed"
     print(f"  {name:18s} Studio={str(studio).lower():5s} Live={str(live).lower():5s} {status}")
 
+# M7R2-G (the manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish."): exactly these are on for Live.
+# Anything else on for Live, or one of these off, is a problem (change this set at the next release, with its gate).
+EXPECT_LIVE = {"PLAYTIME_REWARDS", "AUTO_COLLECT", "LEADERBOARDS", "GIANT", "BOSS_HOURS", "CALENDAR", "ZONE_GOALS", "UNDERDOG", "HUSS_METER",
+               "PET_PROMPTS", "DAY7_ROTATION", "ZONE7_TEASE", "CARRY_STACK"}
+live_now = {n for n, (s_, l_) in flags.items() if l_}
+for n in sorted(live_now - EXPECT_LIVE):
+    problems.append(f"{n}: on for Live but not in the expected release set")
+for n in sorted(EXPECT_LIVE - live_now):
+    problems.append(f"{n}: expected on for Live (M7R2-G) but is off")
+
 print(f"check_features: {len(flags)} flags, {sum(1 for s, l in flags.values() if l)} on for Live, {len(problems)} problem(s)")
 for p in problems:
     print("  PROBLEM:", p)

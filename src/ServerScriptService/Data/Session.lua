@@ -1175,6 +1175,9 @@ local function hookNumber(name: string, key: string, lo: number, hi: number, int
 			return
 		end
 		local value = if int then math.floor(v) else v
+		local S = Session :: any
+		S._lastStateHook = S._lastStateHook or {}
+		S._lastStateHook[key] = value -- Tutorial's TutorialReset applies these again to its fresh profile (Studio only)
 		forPlayers(function(p)
 			Session.set(p, key, value)
 		end)

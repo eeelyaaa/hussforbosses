@@ -560,7 +560,7 @@ do
 	Net.FAMILIES.Profile.Seen = c2s("{ key: 'calendar' }", 1, "M7 scripter B (Systems/Calendar)")
 	local E = Net.FAMILIES.Events
 	E.State.payload ..= " | M7: + giant: { hour: number, endsAt: number, roamerId: string }? (a giant is up), giantNext: number? (server time"
-		.. " of the next Boss Hour start, nil after the event) [GIANT and BOSS_HOURS]; + titanHour: { endsAt: number }?, titanHourNext: number?,"
+		.. " of the next Boss Hour start; Boss Hours have no end since M7R2-C) [GIANT and BOSS_HOURS]; + titanHour: { endsAt: number }?, titanHourNext: number?,"
 		.. " rushWeekend: { endsAt: number }?, rushWeekendNext: number? [CALENDAR]. Times on the server clock (GetServerTimeNow)"
 	E.Announce.payload ..= " | M7 keys: giantSoon (zone, seconds), giantHere (zone), giantLeaving (zone, seconds), giantGone (zone),"
 		.. " titanHourStart, rushWeekendStart (CALENDAR), meterFull (HUSS_METER, scripter B), underdog (userId, creatureId, count; W2)"

@@ -23,7 +23,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   R the NEXT WEEK card: silhouette + "???" while next week's special is unowned, COMING SOON with one entry, picture + name once owned; none with the
 --   flag off or without the server's fields; clear of the SPECIAL chip and inside the body; stud audit, 14 px, touch targets
 --   B the carry lines: "Carry 2 bosses at once" at rebirth 1, "3" at rebirth 2, none at 3 and with CARRY_STACK off (then no "{carry}" is left in the text)
---   T the ring words: only the giant's "1.5x YOU" (no ordinary boss has one, however strong); none when GIANT is off, or beaten / leaving
+--   T the ring words: NONE (M7R2-B, the manager 2026-12-02: "get rid of the 1.5x you under the giant boss"): no boss, the giant included, gets one
 --   G every flag off: nothing of any of it is built or drawn
 -- Leaves nothing behind (HUD destroyed, hooks and flags restored). Prints INFO lines with the measured rectangles.
 local StarterGui = game:GetService("StarterGui")
@@ -175,12 +175,12 @@ local ok, err = pcall(function()
 			return s
 		end
 		check(Ring.wantedFor(st({ power = "5,000,000" }), 0) == nil and Ring.wantedFor(st({ power = "300" }), 100) == nil, tag .. ": T no ordinary boss gets a ring word, however strong (the manager 2026-12-02)")
-		check(Ring.wantedFor(st({ kind = "giant", power = "10" }), 100) == "giant", tag .. ": T the giant's ring says 1.5x YOU (whatever its number)")
+		check(Ring.wantedFor(st({ kind = "giant", power = "10" }), 100) == nil, tag .. ": T M7R2-B: the giant's ring has no word (GIANT on)")
 		check(Ring.wantedFor(st({ beaten = true }), 100) == nil and Ring.wantedFor(st({ dying = true }), 100) == nil and Ring.wantedFor(st({ taken = true }), 100) == nil, tag .. ": T a beaten, leaving or taken boss gets no word")
 		Ring._giantOn = false
-		check(Ring.wantedFor(st({ kind = "giant" }), 100) == nil, tag .. ": T GIANT off: no 1.5x YOU")
+		check(Ring.wantedFor(st({ kind = "giant" }), 100) == nil, tag .. ": T GIANT off: no word either")
 		Ring._giantOn = nil
-		check(W.ringGiant == "1.5x YOU", tag .. ": T the giant's word is the spec's", W.ringGiant)
+		check(W.ringGiant == nil, tag .. ": T M7R2-B: Names has no ringGiant word any more", W.ringGiant)
 		local snap = Ring.snapshot()
 		check(next(snap.labels) == nil, tag .. ": T no label is left behind")
 	end

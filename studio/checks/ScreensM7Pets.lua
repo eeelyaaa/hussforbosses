@@ -10,7 +10,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   P3 Vault Hamster line "Vault Hamster: +$12,400" for owners only, big the first time then small
 --   P4 fightLost tile under the loss toast: free route first, leaves after LOSS_LIFE_S, a new fight clears it, hearts of an owner draw no tile
 --   P5 Heart Hedgehog: the two extra hearts carry the gold outline and the "+2" chip (owners only, big then small), gone from the chip after its moment
---   P6 Zen Panda: a tick on each edge of the zone without the pet and the extra width in a lighter shade (owners only)
+--   P6 Zen Panda: M7R2-D (the manager 2026-12-02) the ticks and the lighter extra are removed: not visible for owners or anyone
 --   P7 BEATEN: "BEATEN." / "Next in 51:40" over the Huss button while the giant is in range and this hour is won; not for another hour, out of range
 --      or flags off
 --   P8 look: stud audit, no text under 14 px on screen, touch targets 44 px, no string cut, every rect inside the screen
@@ -322,20 +322,15 @@ local ok, err = pcall(function()
 		BonusChips._owned = { pet_focus = true }
 		HussButton.setZone(zone)
 		bar = HussBar.parts()
-		check(bar.tickHi.Visible and bar.tickLo.Visible and bar.zenHi.Visible and bar.zenLo.Visible, tag .. ": P6 an owner sees the ticks and the lighter extra width")
-		local c, w3, barEnd = zone.centre / zone.barEnd, zone.w3 / zone.barEnd, zone.barEnd
-		local base = w3 / 1.25
-		local hiPos = bar.tickHi.Position.Y.Scale
-		check(math.abs(hiPos - (1 - math.clamp(c + base, 0, 1))) < 0.002, tag .. ": P6 the upper tick marks where the zone would end without the pet", hiPos)
-		check(bar.zenHi.Size.Y.Scale > 0 and math.abs(bar.zenHi.Size.Y.Scale - (math.clamp(c + w3, 0, 1) - math.clamp(c + base, 0, 1))) < 0.002, tag .. ": P6 the extra width is the pet's 25%", bar.zenHi.Size.Y.Scale)
-		check(bar.zenHi.BackgroundTransparency > 0 and bar.zenHi.BackgroundColor3 == C.white, tag .. ": P6 the extra is a lighter shade of the zone")
+		-- M7R2-D (the manager, 2026-12-02: "no we want to remove those"): the Zen ticks and the lighter extra are removed for owners too
+		check(not bar.tickHi.Visible and not bar.tickLo.Visible and not bar.zenHi.Visible and not bar.zenLo.Visible, tag .. ": P6 M7R2-D: an owner sees NO ticks and NO lighter extra (removed by the manager)")
 		BonusChips._owned = {}
 		HussButton.setZone(zone)
 		check(not bar.tickHi.Visible and not bar.zenHi.Visible, tag .. ": P6 not an owner: the bar is today's")
 		BonusChips._owned = { pet_focus = true }
 		HussButton.setZone(zone)
 		local ba = rect(root, bar.root)
-		check(ba.x0 >= 0 and ba.x1 <= rootW and ba.y0 >= 0 and ba.y1 <= rootH, tag .. ": P6 the bar with ticks is inside the screen", fmt(ba))
+		check(ba.x0 >= 0 and ba.x1 <= rootW and ba.y0 >= 0 and ba.y1 <= rootH, tag .. ": P6 the bar is inside the screen", fmt(ba))
 		auditTree(tag .. " hold bar", bar.root, false, true)
 		BonusChips._owned = {}
 		HussButton.setZone(zone)

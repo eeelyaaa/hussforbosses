@@ -18,7 +18,9 @@ Giant.LOOP_ACROSS = 0.55 -- the loop's half-width as a share of the room's half-
 Giant.NOTICES = false -- spec 1.2: "it notices nobody and steps around nobody"
 
 -- The fight (spec 1.2). Power is read ONCE at fight start: max(POWER_FLOOR, POWER_MULT x the player's Power).
-Giant.POWER_MULT = 1.5
+-- M7R2-H (the manager, 2026-12-02: "also giant should be a little harder I think." then "2x"): the manager's number. Was 1.5.
+-- The fight's damage is read at this same ratio (Fight.overPowerMult(POWER_MULT)): health x1.33 and damage per punch x0.49 against 1.5.
+Giant.POWER_MULT = 2
 Giant.POWER_FLOOR = 40
 Giant.BAND = "hard" -- always this band (Ids.BANDS), whatever the ratio (spec 1.2 correction)
 Giant.NEEDS_TUTORIAL_DONE = true -- refused 'tutorial' before tutorialDone

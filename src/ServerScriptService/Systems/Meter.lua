@@ -2,7 +2,7 @@
 -- Systems/Meter (M7 W1, scripter B, 2026-12-02): the Server Huss Meter (m7-spec 5; contract requirements/m7-contract.md section 4;
 -- numbers requirements/m7-numbers.md 1.4, TEAM CALL M7-GD-2). Runs only while the flag HUSS_METER is on (Studio hook
 -- HFB_Flag_HUSS_METER switches it live; off = no ReplicatedStorage.HussMeter, nothing counted, nothing granted).
---   Counts: ONLY the server's own paid bag releases, through Punch.onPaid (context 'bag'): PERFECT ('three') counts COUNT.three (2),
+--   Counts: ONLY the server's own paid bag releases, through Punch.onPaid (context 'bag'): PERFECT ('three') counts COUNT.three (3),
 --     'two' and 'one' 1, an Auto Punch release AUTO (1) whatever its grade. Fight punches never fire onPaid. The client sends
 --     nothing for the meter (no remote, no client count).
 --   Target: set when a fill starts from the players present (Config.Meter.TARGET[n], n clamped to 1..#TARGET). While it fills, a

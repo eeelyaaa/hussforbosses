@@ -1,5 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
--- LiveSafetyProbe (scripter-presave2, 2026-12-03): the CLIENT half of FlagsOffM7's O9-O10 ("all M7 flags off = what a Live player gets").
+-- LiveSafetyProbe (scripter-presave2, 2026-12-03; M7R2-G 2026-12-02): the CLIENT half of FlagsOffM7's O10 ("the Live flag set = what a Live player gets").
 -- Installed by hand as StarterPlayerScripts.HFB_LiveSafetyProbe (guard line stripped: a client may run before the attribute replicates)
 -- together with FlagsOffM7; removed after. 12 s after the character loads it reads what this client has and reports ONE line through
 -- Profile.TestReport { name = "liveSafety", json } (Studio only); FlagsOffM7 O10 reads TestHooks.reports.liveSafety. Reads only.
@@ -65,6 +65,21 @@ for name, row in pairs(Config.Features.FLAGS) do
 	if row.Live == false and Config.Features.client(name) then table.insert(onNames, name) end
 end
 r.clientOn = onNames
+-- M7R2-G: every Live-on flag true in the client copy, and no FlagWorld piece of a flag that is off for Live
+local offLive = {}
+for name, row in pairs(Config.Features.FLAGS) do
+	if row.Live == true and not Config.Features.client(name) then table.insert(offLive, name) end
+end
+r.clientOffLive = offLive
+local fwOff = {}
+local fw = workspace:FindFirstChild("FlagWorld")
+if fw then
+	for _, c in ipairs(fw:GetChildren()) do
+		local row = Config.Features.FLAGS[c.Name]
+		if not (row and row.Live == true) then table.insert(fwOff, c.Name) end
+	end
+end
+r.flagWorldOff = fwOff
 -- Shop.CouldHave from this client, over the real remote: the server answers ok = false, reason 'off'
 local Net0 = require(ReplicatedStorage.Shared.Net)
 local reply = nil
