@@ -43,8 +43,8 @@ Features.FLAGS = {
 	HUSS_METER = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
 	PET_PROMPTS = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
 	DAY7_ROTATION = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md)
-	ZONE7 = { Studio = true, Live = false },
-	RED_PANDA = { Studio = true, Live = false },
+	ZONE7 = { Studio = true, Live = true }, -- REL75 2026-12-03: Live with the Friday release (the manager: "get rid of things behind a flag since everything we can get ready for a release with event, instead of publishing earlier."; gate: team/verification/m75-gate.md + m75-release.md)
+	RED_PANDA = { Studio = true, Live = true }, -- REL75 2026-12-03: Live with the Friday release (the manager: "get rid of things behind a flag since everything we can get ready for a release with event, instead of publishing earlier."; gate: team/verification/m75-gate.md + m75-release.md)
 	BOSS_BOOK = { Studio = true, Live = false },
 	STARS = { Studio = true, Live = false },
 	PERKS = { Studio = true, Live = false },
@@ -60,7 +60,7 @@ Features.FLAGS = {
 	-- M7 goals added by the manager on 2026-12-01 and the part-one teaser (R0-2 contract, requirements/m7-contract.md section 5)
 	ZONE7_TEASE = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md) -- the cracked end wall, loose bricks, Big Bag sway, the "???" strip slot (part one)
 	CARRY_STACK = { Studio = true, Live = true }, -- M7R2-G: Live with the manager's next publish (gate: m7-part-one-gate.md) -- carry 2 / 3 by rebirth (off: the limit is 1 for everyone)
-	BAG7 = { Studio = true, Live = false }, -- the seventh bag for Strength 31..35 (off: Bag tier clamps at 6, today's look)
+	BAG7 = { Studio = true, Live = true }, -- the seventh bag for Strength 31..35 (off: Bag tier clamps at 6, today's look). REL75 2026-12-03: Live with the Friday release (the manager: "get rid of things behind a flag since everything we can get ready for a release with event, instead of publishing earlier."; gate: team/verification/m75-gate.md + m75-release.md)
 	BASE_RARITY = { Studio = true, Live = false }, -- rarity shown on bosses standing on base pads
 	-- the Auto Collect pass (requirements/auto-collect-pass.md, 2026-12-01; quiet release, the pass created off sale until then)
 	AUTO_COLLECT = { Studio = true, Live = true },
@@ -76,7 +76,7 @@ Features.GATES = {
 	AUTO_COLLECT = "team/verification/auto-collect-pass.md",
 	LEADERBOARDS = "team/verification/leaderboards.md",
 	-- M7R2-G (the manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish. no reason to hide them anymore."):
-	-- the ten built M7 part-one flags. ZONE7, RED_PANDA, BAG7, BASE_RARITY and every M8+ flag stay off (not built or not approved).
+	-- the ten built M7 part-one flags. BASE_RARITY and every M8+ flag stay off (not built). (ZONE7, RED_PANDA, BAG7: Live since REL75, below.)
 	GIANT = "team/verification/m7-part-one-gate.md",
 	BOSS_HOURS = "team/verification/m7-part-one-gate.md",
 	CALENDAR = "team/verification/m7-part-one-gate.md",
@@ -87,8 +87,9 @@ Features.GATES = {
 	DAY7_ROTATION = "team/verification/m7-part-one-gate.md",
 	ZONE7_TEASE = "team/verification/m7-part-one-gate.md",
 	CARRY_STACK = "team/verification/m7-part-one-gate.md",
-	-- M7.5 (M75-CT, requirements/m7.5-plan.md and m7.5-contract.md section 8): the gate file each flag will need. They stay Live = false;
-	-- the row only says where the "GATE: PASS" line must be before the manager's word flips one (M75-REG writes that file).
+	-- M7.5 (M75-CT, requirements/m7.5-plan.md and m7.5-contract.md section 8): the gate file of the three M7.5 flags. Live = true since
+	-- REL75 (2026-12-03, the manager after the M7.5 playtest: "get rid of things behind a flag since everything we can get ready for a
+	-- release with event, instead of publishing earlier."); the file carries the "GATE: PASS" line, the release run is m75-release.md.
 	ZONE7 = "team/verification/m75-gate.md",
 	RED_PANDA = "team/verification/m75-gate.md",
 	BAG7 = "team/verification/m75-gate.md",

@@ -67,6 +67,11 @@
 --   * Boost provider "stampede" (Config.Boosts.STAMPEDE: carryShare +0.25, walk x1.25; walk.max 80 clamps the top case), nil unless on.
 --   * Replicated as Player attributes only (no remote): Stampede (true / nil), StampedeLostAt (number / nil, cleared at the next new carry).
 --     With ZONE7 off neither is ever written.
+--   * REL75 (TEAM CALL REL75-STAMP-1, the manager's playtest 2026-12-03): with Config.Boosts.STAMPEDE.zoneWalkMax, a pack starts in its
+--     ZONE phase: walk = Boosts.KEYS.walk.max (80) until the server sees the carrier's root cross gate 7 toward the hub (Z < gateZ(7)),
+--     checked every Heartbeat in step(). That crossing spends it (once per carry; walking back into zone 7 does NOT bring it back) and
+--     the pack's normal parts apply (45 base). The movement check keeps the old (higher) speed for WINDOW_S + ZONE_GRACE_S after the
+--     drop, so the last second at 80 is never read as over-speed. No new attribute, no remote: CarrySpeed carries the speed as before.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -117,6 +122,11 @@ local lastInside: { [Player]: Vector3 } = {}
 local held: { [Player]: { key: any, pos: Vector3 } } = {}
 -- M7.5 the Stampede: true while this player's carry has the pack (see the header)
 local stampedes: { [Player]: boolean } = {}
+-- REL75: true while the pack is in its zone phase (max walk), cleared for good at the first gate 7 crossing toward the hub
+local stampedeZone: { [Player]: boolean } = {}
+-- REL75: after the zone phase ends, the movement check keeps the higher speed until `untilAt` (os.clock)
+local checkGrace: { [Player]: { speed: number, untilAt: number } } = {}
+local ZONE_GRACE_S = 0.5 -- on top of Config.Carry.WINDOW_S (replication lag after the speed drop)
 
 Carry.stats = {
 	log = {} :: { any },
@@ -259,6 +269,7 @@ local function stampedeOnNewCarry(player: Player, origin: string, fightZone: num
 		return
 	end
 	stampedes[player] = true
+	stampedeZone[player] = if (Config.Boosts.STAMPEDE :: any).zoneWalkMax == true then true else nil -- REL75: starts in the room = zone phase
 	player:SetAttribute("Stampede", true)
 	logEvent({ kind = "stampedeStart", userId = player.UserId })
 	Boosts.refresh(player) -- Boost_walk / Boost_carryShare republished; set() then applies the carry speed with the pack
@@ -271,6 +282,7 @@ local function stampedeEnd(player: Player, lost: boolean)
 		return
 	end
 	stampedes[player] = nil
+	stampedeZone[player] = nil -- REL75
 	if player.Parent == Players then
 		if lost then
 			player:SetAttribute("StampedeLostAt", Zones.now())
@@ -279,6 +291,30 @@ local function stampedeEnd(player: Player, lost: boolean)
 		Boosts.refresh(player)
 	end
 	logEvent({ kind = "stampedeEnd", lost = lost, userId = player.UserId })
+end
+
+-- REL75: is this carry's pack still in its zone phase (max walk)? Server state only.
+function Carry.stampedeZone(player: Player): boolean
+	return stampedes[player] == true and stampedeZone[player] == true
+end
+
+-- REL75: the zone phase ends (once per carry) when the server sees the root behind gate 7 (toward the hub). Called from step().
+local function stampedeZoneCheck(player: Player, r: BasePart, clock: number)
+	if not stampedeZone[player] then
+		return
+	end
+	local Z = Config.Zones
+	if r.Position.Z >= Z.gateZ(#Z.Z7.ZONE_MIX) then
+		return
+	end
+	local before = Carry.speed(player)
+	stampedeZone[player] = nil
+	Boosts.refresh(player)
+	local after = Carry.speed(player)
+	if before > after then
+		checkGrace[player] = { speed = before, untilAt = clock + Config.Carry.WINDOW_S + ZONE_GRACE_S }
+	end
+	logEvent({ kind = "stampedeZoneEnd", userId = player.UserId, from = before, to = after, z = r.Position.Z })
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -849,6 +885,14 @@ local function checkMove(player: Player, c: CarryT, r: BasePart, clock: number, 
 		return true
 	end
 	local speed = Carry.speed(player)
+	local g = checkGrace[player] -- REL75: the zone phase just ended; the last window was walked at the higher speed
+	if g then
+		if clock < g.untilAt then
+			speed = math.max(speed, g.speed)
+		else
+			checkGrace[player] = nil
+		end
+	end
 	local C = Config.Carry
 	local last = list[#list]
 	local stepLen = flatDist(pos, last.pos)
@@ -949,8 +993,11 @@ local function step(dt: number)
 				held[player] = nil
 				samples[player] = { { pos = h.pos, at = clock - dt } }
 			end
-			applySpeed(player)
 			local r = Bag.root(player)
+			if r and stampedes[player] then
+				stampedeZoneCheck(player, r, clock) -- REL75: before applySpeed, so the new speed applies this step
+			end
+			applySpeed(player)
 			if r and checkMove(player, c, r, clock, dt) then
 				-- M7 CARRY_STACK: any crate or spot boss in the stack keeps the carrier inside the own plot
 				if (holds(player, "crate") or holds(player, "spot")) and carries[player] == c then
@@ -1034,6 +1081,8 @@ function Carry.start()
 		applied[player] = nil
 		held[player] = nil
 		stampedes[player] = nil
+		stampedeZone[player] = nil -- REL75
+		checkGrace[player] = nil
 	end)
 
 	-- M7.5 the Stampede's boost: nil unless this carry has the pack AND ZONE7 is on (so a flag-off server never gets a part from it)
@@ -1041,8 +1090,14 @@ function Carry.start()
 		if stampedes[player] ~= true or not Config.Features.on(Config.Zones.ZONE7_FLAG) then
 			return nil
 		end
-		local S = Config.Boosts.STAMPEDE
-		return { carryShare = table.clone(S.carryShare), walk = table.clone(S.walk) }
+		local S = Config.Boosts.STAMPEDE :: any
+		local walk = table.clone(S.walk)
+		if stampedeZone[player] == true and S.zoneWalkMax == true then
+			-- REL75: the zone phase. Adding walk.max makes (base + adds) x mults >= max for any base, so the key's clamp gives exactly
+			-- KEYS.walk.max (80); carryShare base 0.75 + 0.25 = 1, so the carry is 80 for every carrier.
+			walk.add = (walk.add or 0) + Config.Boosts.KEYS.walk.max
+		end
+		return { carryShare = table.clone(S.carryShare), walk = walk }
 	end)
 	-- a ZONE7 flip to off (Studio hook only) ends every pack at once
 	Config.Features.onChanged(function(name: string, on: boolean)

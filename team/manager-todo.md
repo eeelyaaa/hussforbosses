@@ -3,15 +3,59 @@
 The one place things wait for you. The build keeps going around every item. Short lines, exact steps.
 Groups: do first, set up, look at or listen to, questions, confirm, done. Updated at the M2 close (2026-11-26).
 
+## Yours for the Friday release (producer, 2026-12-03; plan `requirements/release-m75.md`)
+In this order. The team does the rest and tells you when each is ready.
+1. DONE 2026-12-03: you chose Friday 2026-12-04, publish at 9:00 AM Pacific, the Event alongside the Rush Weekend.
+2. DONE 2026-12-03: you picked card option A. The Event **ZONE 7 IS OPEN** is created and Public: https://www.roblox.com/events/4379532023616897807, Fri 4 Dec 9:00 AM to Fri 11 Dec 9:00 AM Pacific. Subtitle shortened to "Dino Studs: 10 new bosses" (Roblox allows 25 characters). **It starts at 9:00 AM whether or not the game is published: publish at 9:00, or tell the team to move the start.**
+3. DONE 2026-12-03 07:10: **saved and ready.** The place is saved to Roblox, the release checks passed, the commit is made. Please do not save the place yourself again before publishing.
+4. **Check the device settings, once, before you publish:** Creator Hub > Audience > Advanced settings > Device type reads Desktop, Mobile, Tablet and Console ON, VR OFF.
+5. **Publish** (Studio: File > Publish to Roblox; yours always).
+6. **Restart the servers:** Creator Hub > the experience > Servers, "Shut Down All Servers" (or "Migrate to latest update"). Needed so the first rebirth at 2,000,000 and the new switches apply; an old server lets a player rebirth at 1M.
+7. **Tell the team "published"**: it then reads back the live version and runs the two-device checks it can. (The Event is already created.)
+8. **Two-device check** (`two-device-checklist.md`, with the real phone and a controller if you have one): the team gives you the short list when you say published.
+
+### Still open (not answered by the 2026-12-03 message)
+- CLOSED 2026-12-03: the Starter Pack Ram. You said you sold it; nothing is done. M7 part one (Boss Hours) is confirmed published.
+- The three smaller ones the build-state list calls open since M7 (large cash pack size, desktop right-column order, giants per day) have no written question in this file; your "all questions there good" is read as the defaults standing: cash pack as the brief, right column as built, six Boss Hours a day with no cap.
+- Before any publish: `RemoveReviewLine.lua` (lab) and `RemovePhotoMode.lua`, clear `HFB_*` attributes. The team did the lab removal and the test-power helper removal on 2026-12-03; it re-checks before saving.
+
+### What "the red panda's job" meant (your item 4, "idk what this is")
+- The **runner** (what is built): the red panda Rascal Ringtail lives on your base, and every 45 seconds, while you are online, it runs to your fullest cash pad, slaps it and brings the cash home. It saves you a walk round your pads.
+- The **trainer** (the other option, not built): it would sit on your punching bag and add one extra huss to every tenth Perfect in a row. Your "idk" keeps the runner.
+
+## Answered 2026-12-03 (the manager's words, `decisions.md` "the manager's answers after the M7.5 playtest")
+Every question below is closed; the old lines further down stay for the record and are marked.
+| Question (where) | The manager said | Result |
+|---|---|---|
+| Handoff 1, zone 7 left/right | "keep" | kept as built |
+| Handoff 2 / Q-M75-GD-1, zone 7 income; and item 13 "its ok if zone 7 ups rebirths a little" | "keep" | income 200K to 12M stays |
+| Handoff 3, Rush Weekend card | "approved" | created 2026-12-03 |
+| Handoff 4 / Q-M7-GD-4, the panda's job | "idk what this is" | the default: runner (explained above) |
+| Handoff 5, the Stampede | "stampede is cool. maybe it should allow for faster move speed even till maximum, at least until the user passes back through the first gate and then it goes to what it was before." | kept; max speed in zone 7 until back through gate 7 (TEAM CALL REL75-STAMP-1: the manager may correct the reading) |
+| Handoff 6, bag 7 look | "default"; "bag 7a" | 7A Fossil Bag |
+| Handoff 7, panda aura | "yes" | teal and red |
+| Handoff 8, zone 7 badge | "keep"; "badge looks good" | the skull badge |
+| Handoff 9, Zone 7 Event card | "you prepare the details, and show me in figcraft"; "yes prepare the roblox event card" | team prepares; you approve in FigCraft (step 2 above) |
+| Handoff 10, sound picks | "default"; "audio and sound good" | A on every slot (M7 and M7.5 pages) |
+| Handoff 11, Higgsfield top-up | "you can use the unlimited models for now so we don't use credits" | no top-up; unlimited models only |
+| Handoff 12, Lucky Spin | "default" | stands |
+| M7 looks: the giant | "i like grumble hill" | A, Grumble Hill; Thunder Hippo and Castle Clobber for other zones later (an idea, not scheduled) |
+| M7 looks: the teaser | "the teaser, default" | this framing |
+| M7 looks: zone 7 theme | "dino studs default"; "i like the dino theme of zone 7" | A Dino Studs |
+| M7 looks: bosses in a base show rarity | "yes default for boss in base" | A + B together; it is M8 (not in this release) |
+| M7 looks: new creature, creature lines, panda name, Rex's gloves, zone plan and views | "all questions there good"; "zone 7 looks good" | all defaults stand |
+| M7 sound, M7.5 sound | "audio and sound good" | A on every slot |
+| New idea (not a question) | "gate zones by rebirths ... a special side zone that requires 5 rebirths or something" | roadmap ideas list, not scheduled |
+
 ## M7 looks (art-director, 2026-12-02): Look at, nothing waits on them (the build uses each default, PROVISIONAL)
 ### Look at
-- **The giant:** `requirements/m7-giant-look.md`, board `requirements/m7-look/giant/board_giant_looks.png`. Pick A Grumble Hill, B Thunder Hippo or C Castle Clobber, and the name. **Default: A, Grumble Hill.**
-- **The teaser** (hub wall and zone 1 gate, giant blacked out, two lit eyes, "???"): draft `requirements/m7-look/giant/teaser_hub_gate.png`; the real one is re-shot in Studio with the picked model. **Default: this framing.**
-- **Zone 7 theme:** `requirements/m7-zone7-themes.md`, board `requirements/m7-look/zone7/board_zone7_themes.png`. Note: C Neon Grid breaks the style guide's "no dark zone" rule. **Default: A, Dino Studs.**
-- **Bag 7 (Strength 31-35):** `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. **Default: 7A Fossil Bag** (follows the Zone 7 theme).
-- **Bosses in a base show rarity:** `requirements/m7-base-rarity.md`, board `requirements/m7-look/rarity/board_base_rarity.png`, on the real base `requirements/m7-look/rarity/rarity_A_on_capture.png`. A tier plate, B tier spot rim, C tier plinth. **Default: A + B together.**
-- **New creature (P2-ART2, not a mantis):** `requirements/m7-zone7-themes.md` (last section), board `requirements/m7-look/creature/board_new_creature.png`. **Default: Munch Fern takes a Zone 7 slot.**
-- **Zone 7 creatures and zone mockups (P2-ART, your "figcraft mocks of all the new creatures and the new zone"), drawn for theme A Dino Studs:** open `requirements/m7-look/zone7/m7-zone7.figcraft` in FigCraft (pages Overview, Creatures, Zone 7), or the PNGs `requirements/m7-look/creatures/board_overview.png`, `board_<id>.png` and `requirements/m7-look/zone7/board_plan.png`, `board_view_gate.png`, `board_view_laneend.png`. Notes: `requirements/m7-zone7-creatures.md`. Reply line by line (OK, or swap + what you want):
+- **ANSWERED 2026-12-03 ("i like grumble hill"; others for future zones) The giant:** `requirements/m7-giant-look.md`, board `requirements/m7-look/giant/board_giant_looks.png`. Pick A Grumble Hill, B Thunder Hippo or C Castle Clobber, and the name. **Default: A, Grumble Hill.**
+- **ANSWERED 2026-12-03 ("the teaser, default") The teaser** (hub wall and zone 1 gate, giant blacked out, two lit eyes, "???"): draft `requirements/m7-look/giant/teaser_hub_gate.png`; the real one is re-shot in Studio with the picked model. **Default: this framing.**
+- **ANSWERED 2026-12-03 ("dino studs default") Zone 7 theme:** `requirements/m7-zone7-themes.md`, board `requirements/m7-look/zone7/board_zone7_themes.png`. Note: C Neon Grid breaks the style guide's "no dark zone" rule. **Default: A, Dino Studs.**
+- **ANSWERED 2026-12-03 ("bag 7a") Bag 7 (Strength 31-35):** `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. **Default: 7A Fossil Bag** (follows the Zone 7 theme).
+- **ANSWERED 2026-12-03 ("yes default for boss in base"; M8) Bosses in a base show rarity:** `requirements/m7-base-rarity.md`, board `requirements/m7-look/rarity/board_base_rarity.png`, on the real base `requirements/m7-look/rarity/rarity_A_on_capture.png`. A tier plate, B tier spot rim, C tier plinth. **Default: A + B together.**
+- **ANSWERED 2026-12-03 ("all questions there good") New creature (P2-ART2, not a mantis):** `requirements/m7-zone7-themes.md` (last section), board `requirements/m7-look/creature/board_new_creature.png`. **Default: Munch Fern takes a Zone 7 slot.**
+- **ANSWERED 2026-12-03 ("all questions there good"; also approved 2026-12-02) Zone 7 creatures and zone mockups (P2-ART, your "figcraft mocks of all the new creatures and the new zone"), drawn for theme A Dino Studs:** open `requirements/m7-look/zone7/m7-zone7.figcraft` in FigCraft (pages Overview, Creatures, Zone 7), or the PNGs `requirements/m7-look/creatures/board_overview.png`, `board_<id>.png` and `requirements/m7-look/zone7/board_plan.png`, `board_view_gate.png`, `board_view_laneend.png`. Notes: `requirements/m7-zone7-creatures.md`. Reply line by line (OK, or swap + what you want):
   - Theme: **A Dino Studs** (default) / B Candy Tiles / C Neon Grid. The sheets re-dress for B or C; body types, tiers and moves stay.
   - Red panda's name: **Rascal Ringtail** (default) / Scrappy Red / Maple Mitts. Its mitts are taped cream, not red (Champ Roo and Brawl Badger already wear red).
   - `z7_t1` Nip Raptor (Common, anchor): OK / swap
@@ -29,18 +73,18 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
   Until you answer, the modeler-3d builds from these (PROVISIONAL).
 
 ## M7.5 look (art-director, 2026-12-03): look at, nothing waits on them (the build keeps each default); detail `audits/m75-look.md`
-- **Zone 7 left and right.** In the game, looking in from gate 7, the skull cliff is on your LEFT and the ribcage on your RIGHT; the mockup picture `requirements/m7-look/zone7/board_view_gate.png` drew them the other way. The build follows the top-down plan and the six zones' side rule (zone 7 sits opposite zone 6, as each pair before it). Capture: `verification/m75-looks/z7_gate_view.jpg`. **Default: keep as built** (recommended; mirroring means rebuilding the room). Say "mirror zone 7" to swap.
-- **Zone 7 badge (the skull):** `assets-src/icons/zone7.png`, beside the six others in `assets-src/icons/m75/zone7_beside_zones1-6.png` (made in Higgsfield from the set and the built skull cliff, 0.5 credits; balance now 0.49). **Default: this one**, uploaded by the main session.
-- **The red panda's aura** uses the SPECIAL colours (teal with red), the same as Champ Roo's, instead of Rare blue. **Default: yes.**
-- **Higgsfield balance is 0.49 credits:** a medium-quality icon costs 1.25, so the next generated icon or picture needs a top-up (yours).
+- **ANSWERED 2026-12-03 ("keep") Zone 7 left and right.** In the game, looking in from gate 7, the skull cliff is on your LEFT and the ribcage on your RIGHT; the mockup picture `requirements/m7-look/zone7/board_view_gate.png` drew them the other way. The build follows the top-down plan and the six zones' side rule (zone 7 sits opposite zone 6, as each pair before it). Capture: `verification/m75-looks/z7_gate_view.jpg`. **Default: keep as built** (recommended; mirroring means rebuilding the room). Say "mirror zone 7" to swap.
+- **ANSWERED 2026-12-03 ("keep") Zone 7 badge (the skull):** `assets-src/icons/zone7.png`, beside the six others in `assets-src/icons/m75/zone7_beside_zones1-6.png` (made in Higgsfield from the set and the built skull cliff, 0.5 credits; balance now 0.49). **Default: this one**, uploaded by the main session.
+- **ANSWERED 2026-12-03 ("yes") The red panda's aura** uses the SPECIAL colours (teal with red), the same as Champ Roo's, instead of Rare blue. **Default: yes.**
+- **ANSWERED 2026-12-03 ("you can use the unlimited models for now so we don't use credits") Higgsfield balance is 0.49 credits:** a medium-quality icon costs 1.25, so the next generated icon or picture needs a top-up (yours).
 
 ## M7 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
 ### Listen to
-- **The giant, meter and callout sounds:** open `assets-src/audio/m7/candidates/index.html` in a browser (14 slots, A is the default on each). Answer with one letter per slot. Questions on the page; three more: is the giant's landing (`giant_arrive`) too loud against everything else; does the slam on top of your own weight-4 hit read as one blow or two; is a person's yawn (yawn A) right for a toy giant (B is only air). Sound map: `requirements/m7-sound-map.md`.
+- **ANSWERED 2026-12-03 ("audio and sound good": A everywhere) The giant, meter and callout sounds:** open `assets-src/audio/m7/candidates/index.html` in a browser (14 slots, A is the default on each). Answer with one letter per slot. Questions on the page; three more: is the giant's landing (`giant_arrive`) too loud against everything else; does the slam on top of your own weight-4 hit read as one blow or two; is a person's yawn (yawn A) right for a toy giant (B is only air). Sound map: `requirements/m7-sound-map.md`.
 - **Until you pick:** the build plays already-uploaded sounds at other speeds for these moments (listed in the sound map), so the giant's arrival, footsteps, topple, the Boss Hour start, the meter, UNDERDOG!, ZONE READY and the win all make a sound now. The climb and the yawn are silent until the renders are uploaded (`assets-src/audio/m7/upload-list.md`: 17 files, group-owned, the main session uploads).
 
 ## M7.5 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
-- **Zone 7, the stomp, the stampede, Rumble Rex, the red panda and bag 7:** open `assets-src/audio/m75/candidates/index.html` (15 slots, A is the default on each). Answer with one letter per slot. Spec `requirements/m75-sound-map.md`.
+- **ANSWERED 2026-12-03 ("default"; "audio and sound good": A everywhere) Zone 7, the stomp, the stampede, Rumble Rex, the red panda and bag 7:** open `assets-src/audio/m75/candidates/index.html` (15 slots, A is the default on each). Answer with one letter per slot. Spec `requirements/m75-sound-map.md`.
 
 ## M7 numbers and the carry stack (game-designer, 2026-12-02): questions, nothing waits on them
 Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and `requirements/m7-carry-stack.md`. The build uses each default.
@@ -58,14 +102,14 @@ Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and 
   **Default: the Rebirth screen says "Carry 2 bosses at once" / "Carry 3"**, the FIGHT button stays lit while there is room, and the first
   stacked win shows "2 ON YOUR HEAD!" once. Also decided by the team (say if you disagree): one grab picks the whole dropped pile back up;
   losing a fight does not drop the stack; leaving the game while carrying loses the won bosses, as it does with one today.
-- **Q-M7-GD-4, the red panda (part two) and the Auto Collect pass.** The red panda's job was planned as "runs to your fullest cash pad every
+- **ANSWERED 2026-12-03 ("idk what this is": the default, runner, stands; explained at the top) Q-M7-GD-4, the red panda (part two) and the Auto Collect pass.** The red panda's job was planned as "runs to your fullest cash pad every
   45 s", chosen because nothing in the shop sold collecting. The Auto Collect pass (R$ 99) now does: every pad, every 10 s. **Default: keep
   the runner** (a small free taste of what the pass does; for a pass owner it just earns). Reply "trainer" for the other role (it sits on
   your bag and adds one extra huss to every tenth Perfect in a row).
 
 ## M7.5 economy (game-designer, 2026-12-02): one question, nothing waits on it
 Paper only; detail in `requirements/m7.5-economy.md` (section 3.3). The build uses the default.
-- **Q-M75-GD-1, Zone 7 speeds up late rebirths a little.** In the first 2.5 hours Zone 7 changes nothing (cash milestones and rebirths
+- **ANSWERED 2026-12-03 ("keep"; "its ok if zone 7 ups rebirths a little") Q-M75-GD-1, Zone 7 speeds up late rebirths a little.** In the first 2.5 hours Zone 7 changes nothing (cash milestones and rebirths
   1 to 4 within 3%). Later, a plot of zone 7 bosses earns 3 to 4 times a zone 6 plot, so rebirths 5, 6 and 7 come 3.5%, 6% and 8% sooner,
   and the two longest upgrade tracks are finished one or two rebirths earlier. That gives back about a third of your slowdown on late
   rebirths. **Default: keep Zone 7's income as set** (a new zone is meant to feel faster). Reply "halve zone 7" to set its income to
@@ -431,15 +475,15 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
 ## M7.5 (producer, 2026-12-02): Zone 7 and its Event card. Nothing blocks the build; the plan is `requirements/m7.5-plan.md`
 Already answered and not repeated here: the Zone 7 theme, the eleven creatures, Rascal Ringtail, the zone plan (the "M7 looks" block above; M7-Z7-OK, 2026-12-02).
 ### Your steps, in order, once the gate passes (`verification/m75-gate.md`, `handoff-m75.md`)
-- [ ] **The Event card (yours, or say yes and the team prepares it).** Needs the game public. Draft text (change any word): name "ZONE 7 IS OPEN", subtitle "The wall at the end of the lane is down. Something big lives back there.", picture: the real Studio capture of the gate view beside `requirements/m7-look/zone7/board_view_gate.png` (the team re-shoots it with the built zone). The card's date is yours. The teaser (cracked wall) is already live with M7 part one.
-- [ ] **Say "turn on Zone 7"** (the team flips `ZONE7`, `RED_PANDA` and `BAG7` to `Live = true`, each with its gate row; the flag check refuses otherwise). Or name which of the three you want first.
+- [ ] **ANSWERED 2026-12-03 ("you prepare the details, and show me in figcraft"): the team prepares it, you approve in FigCraft; see "Yours for the Friday release". The Event card (yours, or say yes and the team prepares it).** Needs the game public. Draft text (change any word): name "ZONE 7 IS OPEN", subtitle "The wall at the end of the lane is down. Something big lives back there.", picture: the real Studio capture of the gate view beside `requirements/m7-look/zone7/board_view_gate.png` (the team re-shoots it with the built zone). The card's date is yours. The teaser (cracked wall) is already live with M7 part one.
+- [x] **DONE by the 2026-12-03 message ("get rid of things behind a flag", read as: the three flags go Live in the release; REL75-FLAGS-1). Say "turn on Zone 7"** (the team flips `ZONE7`, `RED_PANDA` and `BAG7` to `Live = true`, each with its gate row; the flag check refuses otherwise). Or name which of the three you want first.
 - [ ] **Publish** (yours, always), then "migrate to latest update" so an old server does not show a temporary profile to a player holding a zone 7 creature, then **Shut Down All Servers** (the same step as after M7 part one).
 - [ ] **Two-device checklist** (`two-device-checklist.md`, rows added at the handoff): real phones, a real controller or console, the published-only items.
 ### Questions still open (each runs on its default; reply only to change it)
-- **Q-M7-GD-4, the red panda's job.** Default: the runner (fetches your fullest pad every 45 s while you are online). Reply "trainer" for the other role. (Details above, "M7 numbers and the carry stack".)
-- **The Stampede.** Default: built. Reply "no Stampede" to drop it (it is the first thing cut if time runs short).
-- **Bag 7's look.** Default: 7A Fossil Bag (follows the approved Dino Studs). `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. Reply 7B or 7C to change it.
-- **Sound picks for the new sounds:** a listening page will be at `assets-src/audio/m75/candidates/index.html`; the team uses its first pick until you choose.
+- **ANSWERED 2026-12-03 (runner stands) Q-M7-GD-4, the red panda's job.** Default: the runner (fetches your fullest pad every 45 s while you are online). Reply "trainer" for the other role. (Details above, "M7 numbers and the carry stack".)
+- **ANSWERED 2026-12-03 ("stampede is cool" + max speed, REL75-STAMP-1) The Stampede.** Default: built. Reply "no Stampede" to drop it (it is the first thing cut if time runs short).
+- **ANSWERED 2026-12-03 ("bag 7a") Bag 7's look.** Default: 7A Fossil Bag (follows the approved Dino Studs). `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. Reply 7B or 7C to change it.
+- **ANSWERED 2026-12-03 ("default") Sound picks for the new sounds:** a listening page will be at `assets-src/audio/m75/candidates/index.html`; the team uses its first pick until you choose.
 ### First rebirth at 2M (M75-REBIRTH-2M, your 2026-12-02 change; unflagged, it ships with your NEXT publish, Zone 7 or not)
 - [ ] **After that publish: Shut Down All Servers** (Creator Dashboard > the experience > Servers, or "migrate to latest update"). A server
   still on the old code lets a player rebirth at 1M until it restarts. Players between 1M and 2M Power who have not rebirthed lose the
@@ -469,7 +513,7 @@ Already answered and not repeated here: the Zone 7 theme, the eleven creatures, 
 
 ### M8 opens with a planning session (your ask, 2026-12-02)
 - Before any M8 building: a session with you on rarity on base pads (rarer = larger and cooler; mockups of shine / outline / size options) and every open question and mockup. Agenda: top of `requirements/m8-plan.md`.
-- **Rush Weekend Event cover (2026-12-03):** ready for your look: `assets-src/page/export/event-rush-weekend-a-1920x1080.png` (option A on a real Zone 5 Rare Rush capture). Slightly soft (enlarged from 1008 x 567); a Higgsfield 2k pass would sharpen it (needs a top-up, balance 0.49). Not opened in the FigCraft app: the app-access request timed out overnight. **Say "approved" and the Event is created (Sat 2026-12-05 00:00 UTC to Mon 2026-12-07 06:00 UTC); it is only true if you publish before then.**
+- **ANSWERED 2026-12-03 ("APPROVED", Event created) Rush Weekend Event cover (2026-12-03):** ready for your look: `assets-src/page/export/event-rush-weekend-a-1920x1080.png` (option A on a real Zone 5 Rare Rush capture). Slightly soft (enlarged from 1008 x 567); a Higgsfield 2k pass would sharpen it (needs a top-up, balance 0.49). Not opened in the FigCraft app: the app-access request timed out overnight. **Say "approved" and the Event is created (Sat 2026-12-05 00:00 UTC to Mon 2026-12-07 06:00 UTC); it is only true if you publish before then.**
 - **The open place (2026-12-03 02:25):** the boss lab and Zone 7 are ON in edit mode for your review, on top of the last save (02:18, flags off, no lab). Before any save you publish from: run `studio/RemoveReviewLine.lua` and switch ZONE7 off (or just reopen the place without saving), then `studio/checks/PreSaveFlagWorld.lua` must print SAFE TO SAVE.
 
 ## 2026-12-03 Rush Weekend Event is live on the page

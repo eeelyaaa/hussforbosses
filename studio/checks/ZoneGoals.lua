@@ -147,7 +147,7 @@ if ctx.phase == "a" then
 			if not same(C.nextGoal(pw, r), oldRule(pw, r, 6)) then offDiffs += 1 end
 		end
 	end
-	L.check(ctx, "fr7 ZONE7 forced OFF (the Live shape): count() 6 and nextGoal(power, rebirths) with the default count is the spec 6.1 rule on every row",
+	L.check(ctx, "fr7 ZONE7 forced OFF (the six-zone shape): count() 6 and nextGoal(power, rebirths) with the default count is the spec 6.1 rule on every row",
 		offCount == 6 and offDiffs == 0, "count " .. s(offCount) .. " diffs " .. offDiffs)
 	L.hook(ctx, "Flag_ZONE7", "on"); task.wait(0.3)
 	local onCount = Config.Zones.count()

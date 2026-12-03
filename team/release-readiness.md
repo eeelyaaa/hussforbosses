@@ -56,7 +56,7 @@ The manager: "any bug fixes we are okay to publish/deploy at any point. we just 
 |---|---|---|
 | 1 | The regression gate's play list and edit list (the M6 and later checks the milestone gates name) run and show 0 FAIL, or each FAIL is named as already known | `verification/` file for the build |
 | 2 | The save checks: records of the current version and the one before load; no old code is published over a newer save version (v6 rule) | `SaveV6.lua` and the later save checks |
-| 3 | Every feature flag is off for Live (the flag check) | The check's output |
+| 3 | The flag check: every flag on for Live is in the release set and has its gate file with `GATE: PASS`; every other flag is off for Live (`python tools/check_features.py`, Studio `checks/Features.lua`). Since REL75 (2026-12-03) 16 flags are on for Live, ZONE7 / RED_PANDA / BAG7 among them; the flags-off checks force a flag off by hook (the six-zone game) | The check's output |
 | 4 | The fix itself has a check that fails before and passes after | The same file |
 | 5 | Nothing from `BaseExamples`, the photo helper or `HFB_` attributes is left in the place (`two-device-checklist.md`) | The cleanup lines |
 | 5b | No flag world is shown in the place to be saved: `run("checks/PreSaveFlagWorld.lua")` prints SAFE TO SAVE (no `Workspace.FlagWorld`, no `ServerStorage.FlagWorld._held`, no FW_ record on a part). If ZONE7 was left on in edit mode, switch it off (hook + FlagWorld.apply) or reopen the place first (M75-SEC M1, 2026-12-02; the server also reconciles at start) | The check's output |

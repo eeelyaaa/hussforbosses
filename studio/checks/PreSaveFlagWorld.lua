@@ -6,7 +6,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   S3 no part in Workspace carries a FlagWorld record (FW_HeldFrom / FW_ShiftFrom / FW_TagAdded: a Shift or Tag still applied).
 -- With Workspace.PreSaveFlagWorldProof = true it first runs the PROOF (the place must pass S1..S3 before it starts):
 --   P1 ZONE7 shown by a fresh FlagWorld (hook on): pieces in Workspace.FlagWorld.ZONE7, zone 6's end wall held, the Big Bag shifted
---   P2 a fresh Live-like start with ZONE7 OFF: a second fresh FlagWorld runs reconcile() + apply("ZONE7") as start() does: nothing of
+--   P2 a fresh start with ZONE7 forced OFF (REL75: ZONE7 is Live; this proves the reconcile, not the Live value): a second fresh FlagWorld runs reconcile() + apply("ZONE7") as start() does: nothing of
 --      zone 7 is left in Workspace (no FlagWorld folder, no Z7Templates, no Hazard_7), the held parts are back under their exact parents,
 --      every Workspace part is on its exact old CFrame (the world hash before = after), ServerStorage.FlagWorld._held gone
 --   The proof clears its hook and leaves the place as it found it.
@@ -84,7 +84,7 @@ if proof then
 			end
 			check("P1 ZONE7 shown (as a place saved mid-check would be): pieces in Workspace.FlagWorld.ZONE7 (Z7Templates among them), zone 6's end wall held with its record, the Big Bag shifted with its record",
 				wsZ ~= nil and wsZ:FindFirstChild("Z7Templates") ~= nil and nHeld > 0 and nShift > 0, ("pieces %d held %d shifted %d"):format(wsZ and #wsZ:GetChildren() or 0, nHeld, nShift))
-			-- P2: a fresh Live-like server: the flag is off, no in-memory record
+			-- P2: a fresh server with the flag forced off, no in-memory record
 			workspace:SetAttribute("HFB_Flag_ZONE7", "off")
 			local B = freshFW()
 			local n = B.reconcile()
@@ -95,7 +95,7 @@ if proof then
 					table.insert(leaked, d:GetFullName())
 				end
 			end
-			check("P2a Live-like start with ZONE7 off: reconcile put the pieces back (no Workspace.FlagWorld, nothing of zone 7 in Workspace)",
+			check("P2a fresh start with ZONE7 forced off: reconcile put the pieces back (no Workspace.FlagWorld, nothing of zone 7 in Workspace)",
 				workspace:FindFirstChild("FlagWorld") == nil and #leaked == 0 and n.pieces > 0, ("counts pieces %d unheld %d stuck %d shifted %d tags %d; leaked %s"):format(n.pieces, n.unheld, n.stuck, n.shifted, n.tags, table.concat(leaked, ","):sub(1, 300)))
 			local moved, missing = 0, 0
 			for part, r in pairs(before) do

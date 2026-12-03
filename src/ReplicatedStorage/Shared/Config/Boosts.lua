@@ -41,7 +41,12 @@ Boosts.TIMED = {
 -- M7.5 the Stampede (M75-HZ; m7.5-contract.md 3.2; m7-numbers 2.2, TEAM CALL M75-3): provider "stampede", registered by Systems/Carry,
 -- answers these parts only while the player's carry has the pack (Carry.stampede) and ZONE7 is on. Base carrier 27 -> 45; Rocket Duck
 -- 45 -> 56.25; the highest (walk 75 x 1.25 = 93.75) is cut to walk.max 80 by KEYS above. carryShare is clamped to its max 1.
-Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 } }
+-- REL75 (TEAM CALL REL75-STAMP-1; the manager, 2026-12-03: "maybe it should allow for faster move speed even till maximum, at least until
+-- the user passes back through the first gate and then it goes to what it was before"): zoneWalkMax = true -> while the pack is on AND the
+-- carrier has not yet crossed gate 7 toward the hub (server root Z >= Zones.gateZ(7)), walk is pushed to KEYS.walk.max (80; carryShare 1.0,
+-- so the carry is 80 for everyone). The first crossing (Z < gateZ(7)) spends it for that carry: the rest of the Stampede is the parts
+-- above (45 for a base carrier). false = today's Stampede everywhere. Decided by Systems/Carry from the server's root position only.
+Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 }, zoneWalkMax = true }
 Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
 -- false = offline earnings ignore timed boosts. M5-R-1 builds it in Systems/Boosts (the income gate: pads settled at
 -- 2x at the leave, the timed income part shut at the join until a 1x settle) and Boosts.get(p, key, { without = "timed" }).

@@ -6,7 +6,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- hook HFB_Flag_ZONE7 ("off" / "on", put back exactly as found):
 --   A  the tables: Z7 POWER / INCOME (E1), ROLL_ODDS[7] and the 7 x 7 ZONE_MIX (each row 100), the merge into POWER / INCOME (2.2), the
 --      gate's end (gateZ(7), laneEndZ), Ids' second-creature parser, the upgrade costs of zone 7 (E2)
---   B  the readers, flag OFF (the Live game): count 6, Systems/Zones rows are the shipped six-column rows, the 36-id expected table, the gate
+--   B  the readers, flag forced OFF (the six-zone game; REL75: ZONE7 is Live, off only by hook): count 6, Systems/Zones rows are the shipped six-column rows, the 36-id expected table, the gate
 --      crossings stop at 6, Income gates a zone 7 creature to 0 (no error), bestZone / highestZone / specialPriceZone / specialLevelCap /
 --      ZoneGoals stay within the six, SetZonesBeaten's parse refuses 7
 --   C  the readers, flag ON: count 7, the seven-column rows, expected() splits a two-creature tier, crossing gate 7, Income 200K for z7_t1,
@@ -101,7 +101,7 @@ try("A", function()
 	check("A10 READY_POWER = POWER.z7_t1 = 25M (ZoneGoals reads POWER)", Z7.READY_POWER == 25e6 and Z.POWER.z7_t1 == 25e6)
 end)
 
--- ---------------------------------------------------------------- B. flag OFF: the Live game
+-- ---------------------------------------------------------------- B. flag forced OFF: the six-zone game
 local z7rec = { zonesBeaten = { 1, 7 }, bosses = { { uid = "x1", creatureId = "z7_t6", level = 3, spot = 1 }, { uid = "x2", creatureId = "z6_t2", level = 1, spot = 2 } } }
 try("B", function()
 	withFlag("off", function()

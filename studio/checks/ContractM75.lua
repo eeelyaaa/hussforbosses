@@ -13,7 +13,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   C  nothing of the six-zone game changed, byte for byte: ROLL_ODDS, ZONE_MIX, POWER, INCOME (the 36, z1_t0, sp_champ, sp_giant);
 --      POWER / INCOME carry no z7 key, or (after M75-ZONES's merge, S1) exactly the Z7 rows; Ids.ZONES / ROLLABLE / rollable(6)
 --   D  the Lucky Spin untouched: SpinTable.ODDS 40/28/17/10/4/1, pick() at fixed points, Systems/Spin still validates zone 1..6
---   E  flags (contract 8): ZONE7, RED_PANDA, BAG7 exist, Studio on, Live OFF, GATES -> team/verification/m75-gate.md; audit clean
+--   E  flags (contract 8): ZONE7, RED_PANDA, BAG7 exist, Studio on, Live ON since REL75 (2026-12-03, the manager), GATES -> team/verification/m75-gate.md; audit clean
 --   F  FlagWorld's directive kinds (contract 4): Shift with Parts "*" (nested parts move and come back to the exact CFrame), Hide "*"
 --   G  Big Stomp's row (contract 3): Config.Hazards.STOMP geometry: in the throat, prints never share an along slice, 24 of 36 clear
 --   H  hooks the contract names (contract 7): StompForce (W1, M75-HZ via scripter A), PandaEvery (W2, M75-PANDA)
@@ -84,7 +84,8 @@ try("A", function()
 	withHook("Flag_ZONE7", "on", function() hookOn = Z.count() end)
 	C("A6 the server's answer follows the flag: HFB_Flag_ZONE7 off -> count() 6, on -> 7; unset = the configured Studio value", hookOff == 6 and hookOn == 7
 		and Z.count() == (if F.on("ZONE7") then 7 else 6), ("off %s on %s now %s"):format(tostring(hookOff), tostring(hookOn), tostring(Z.count())))
-	C("A7 Live's answer is off: Features.configured('ZONE7', 'Live') false, so a Live server counts 6", F.configured("ZONE7", "Live") == false)
+	-- REL75 (2026-12-03): ZONE7 is Live now; the six-zone game stays reachable only by forcing the flag off (A6's hook row)
+	C("A7 Live's answer is ON since REL75: Features.configured('ZONE7', 'Live') true, so a Live server counts 7 (forced off by hook it counts 6: A6)", F.configured("ZONE7", "Live") == true)
 end)
 
 -- ---------------------------------------------------------------- B. zone 7's tables
@@ -191,9 +192,9 @@ try("E", function()
 	local okF = true
 	for _, n in ipairs({ "ZONE7", "RED_PANDA", "BAG7" }) do
 		local f = F.FLAGS[n]
-		if not f or f.Studio ~= true or f.Live ~= false or F.GATES[n] ~= "team/verification/m75-gate.md" then okF = false end
+		if not f or f.Studio ~= true or f.Live ~= true or F.GATES[n] ~= "team/verification/m75-gate.md" then okF = false end
 	end
-	C("E1 ZONE7, RED_PANDA, BAG7: Studio on, Live OFF, GATES -> team/verification/m75-gate.md", okF)
+	C("E1 ZONE7, RED_PANDA, BAG7: Studio on, Live ON (REL75), GATES -> team/verification/m75-gate.md", okF)
 	local probs = F.audit(F.FLAGS, F.GATES)
 	C("E2 Features.audit: 0 problems", #probs == 0, table.concat(probs, "; "))
 end)

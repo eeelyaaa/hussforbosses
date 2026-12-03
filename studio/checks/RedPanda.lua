@@ -16,7 +16,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   { phase = "c" }  12 an Auto Collect owner (EVERY_S 1): cash = the sum of every collect row (no pad paid twice), never more than the
 --                    pads held + their fill; 13 RED_PANDA off (hook): the loop stops, no PandaRun, nothing collected, the rotation is Champ
 --                    Roo alone; on again: the rotation's panda week, the star rule (no second copy), the panda's income (a Rare of B x stars)
---   { phase = "off" } run with EVERY flag at its Live value from server start (the FlagsOffM7 session): RED_PANDA off, no loop, no
+--   { phase = "off" } run with EVERY flag at its Live value AND HFB_Flag_RED_PANDA = "off" from server start (REL75; the flags-off session): RED_PANDA off, no loop, no
 --                    PandaRun, a placed panda does nothing, the rotation is Champ Roo alone, no Boss_sp_scrap in Workspace
 -- Runtime overrides (Config.AutoCollect.EVERY_S, Analytics.padCollect spy, Ids.SPECIALS) are restored; every hook is cleared by L.finish.
 local ARGS = ...
@@ -110,9 +110,10 @@ end
 local EVERY = 2
 L.hook(ctx, "PandaEvery", EVERY)
 fresh()
--- M75-MERGE: phase "off" runs under the Live flag set (RED_PANDA off), so its setup row asks for the loop OFF (O1 says the rest)
+-- M75-MERGE: phase "off" runs with RED_PANDA OFF from server start (REL75: RED_PANDA is Live now, so the caller forces it off by hook on top of
+-- the Live flag set), so its setup row asks for the loop OFF (O1 says the rest)
 if ctx.phase == "off" then
-	L.check(ctx, "setup (Live flag set): RED_PANDA off, the loop not running, plot owned, profile live, Offline.ready", not RP.enabled() and not RP.running() and plot ~= nil and plot:GetAttribute("OwnerUserId") == p.UserId and Session.isSaving(p) and Offline.ready(p))
+	L.check(ctx, "setup (RED_PANDA forced off from server start): RED_PANDA off, the loop not running, plot owned, profile live, Offline.ready", not RP.enabled() and not RP.running() and plot ~= nil and plot:GetAttribute("OwnerUserId") == p.UserId and Session.isSaving(p) and Offline.ready(p))
 else
 	L.check(ctx, "setup: RED_PANDA on in Studio, the loop runs, plot owned, profile live, Offline.ready", RP.enabled() and RP.running() and plot ~= nil and plot:GetAttribute("OwnerUserId") == p.UserId and Session.isSaving(p) and Offline.ready(p))
 end
@@ -386,9 +387,9 @@ if ctx.phase == "c" then
 end
 
 if ctx.phase == "off" then
-	-- the Live flag set from server start (the caller forced every HFB_Flag_<NAME> to its Live value in edit mode)
+	-- RED_PANDA forced off from server start (REL75: the caller sets the Live flag set and HFB_Flag_RED_PANDA = "off" in edit mode)
 	local folder = RS:FindFirstChild(Config.Features.FOLDER)
-	L.check(ctx, "O1 RED_PANDA reads off (Live) on the server and in the clients' copy; the runner's loop never started", Config.Features.on("RED_PANDA") == false and folder ~= nil and folder:GetAttribute("RED_PANDA") == false and not RP.running())
+	L.check(ctx, "O1 RED_PANDA reads off (forced by hook) on the server and in the clients' copy; the runner's loop never started", Config.Features.on("RED_PANDA") == false and folder ~= nil and folder:GetAttribute("RED_PANDA") == false and not RP.running())
 	setBosses({ { 1, "z1_t1", 3000 }, { 2, ID, 0 } })
 	local t0, c0 = os.clock(), cash()
 	task.wait(3)

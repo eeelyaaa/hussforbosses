@@ -2,8 +2,12 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- FlagsOffM7 (scripter-w1merge, M7 W1 merge, 2026-12-02; REBASED M7R2-G, scripter-m7r2, 2026-12-02): "the Live flag set = the published build".
 -- The manager, 2026-12-02: "just enalbe all the flags. i will ship them with my next publish." Since then the Live set is: PLAYTIME_REWARDS,
 -- AUTO_COLLECT, LEADERBOARDS + the ten M7 part-one flags (GIANT, BOSS_HOURS, CALENDAR, ZONE_GOALS, UNDERDOG, HUSS_METER, PET_PROMPTS,
--- DAY7_ROTATION, ZONE7_TEASE, CARRY_STACK). ZONE7, RED_PANDA, BAG7, BASE_RARITY and every M8+ flag stay off. PLAY MODE, server.
--- In EDIT mode before play the caller forces EVERY flag to its Live value (HFB_Flag_<NAME> = "on" / "off"), then HFB_SaveOff + HFB_AgentGuard
+-- DAY7_ROTATION, ZONE7_TEASE, CARRY_STACK). REL75 (2026-12-03, the manager: "get rid of things behind a flag since everything we can get ready
+-- for a release with event, instead of publishing earlier."): + ZONE7, RED_PANDA, BAG7 = 16 on for Live. BASE_RARITY and every M8+ flag stay
+-- off. PLAY MODE, server. The run's EXPECTED value of a flag is its edit-mode hook when set, else its Live value; so the same file proves
+--   * the Live build (every hook at its Live value: 16 on, zone 7 shown, the tease overlay gone), and
+--   * the six-zone game by hook (the Live set + HFB_Flag_ZONE7 / RED_PANDA / BAG7 = "off": the M7 part-one world, the tease overlay shown).
+-- In EDIT mode before play the caller forces EVERY flag (HFB_Flag_<NAME> = "on" / "off"), then HFB_SaveOff + HFB_AgentGuard
 -- last; this file runs on the server (installed as a ModuleScript wrapped `return function(...) <file> end`, returns its lines).
 -- It moves the player to the stand-in profile (TmpChecks.StandIn) and checks, with the Live values from the very start of the server:
 --   O1 every Live-off flag reads off on the server and in the client copy; O1c every Live-on flag reads ON on the server and in the copy
@@ -48,31 +52,40 @@ end
 local Session = require(ServerScriptService:FindFirstChild("Data", true).Session)
 local P = Players:GetPlayers()[1]
 
--- O1
+-- O1 (REL75: expected = the run's hook, else the Live value)
+local function expectOn(name, row)
+	local h = workspace:GetAttribute("HFB_Flag_" .. name)
+	if h == "on" then return true elseif h == "off" then return false end
+	return row.Live == true
+end
+local liveCount = 0
+for _, row in pairs(F.FLAGS) do if row.Live == true then liveCount += 1 end end
+C(("O0 %d flags are on for Live (the REL75 release set is 16)"):format(liveCount), liveCount == 16, liveCount)
 local offNames, badServer, badClient = {}, {}, {}
 local copy = ReplicatedStorage:FindFirstChild("FeatureFlags")
 for name, row in pairs(F.FLAGS) do
-	if row.Live == false then
+	if not expectOn(name, row) then
 		table.insert(offNames, name)
 		if F.on(name) then table.insert(badServer, name) end
 		local v = copy and (copy:GetAttribute(name) ~= nil and copy:GetAttribute(name) or (copy:FindFirstChild(name) and copy[name].Value))
 		if v == true then table.insert(badClient, name) end
 	end
 end
-C(("O1 the %d Live-off flags read off on the server"):format(#offNames), #badServer == 0, table.concat(badServer, ","))
+table.sort(offNames)
+C(("O1 the %d flags off in this run read off on the server (%s)"):format(#offNames, table.concat(offNames, ",")), #badServer == 0, table.concat(badServer, ","))
 C("O1b the client copy (ReplicatedStorage.FeatureFlags) says none of them is on", copy ~= nil and #badClient == 0, copy and table.concat(badClient, ",") or "no FeatureFlags")
 
 -- O1c (M7R2-G): every Live-on flag reads ON on the server and in the client copy
 local onNames, offServer, offClient = {}, {}, {}
 for name, row in pairs(F.FLAGS) do
-	if row.Live == true then
+	if expectOn(name, row) then
 		table.insert(onNames, name)
 		if not F.on(name) then table.insert(offServer, name) end
 		if not (copy and copy:GetAttribute(name) == true) then table.insert(offClient, name) end
 	end
 end
 table.sort(onNames)
-C(("O1c the %d Live-on flags read ON on the server (%s)"):format(#onNames, table.concat(onNames, ",")), #offServer == 0 and #onNames == 13, table.concat(offServer, ","))
+C(("O1c the %d flags on in this run read ON on the server (%s)"):format(#onNames, table.concat(onNames, ",")), #offServer == 0 and #onNames >= 13, table.concat(offServer, ","))
 C("O1d ... and in the client copy", copy ~= nil and #offClient == 0, table.concat(offClient, ","))
 
 -- O2
@@ -139,12 +152,15 @@ if fw then
 	for _, c in ipairs(fw:GetChildren()) do
 		table.insert(kids, c.Name)
 		local row = F.FLAGS[c.Name]
-		if not (row and row.Live == true) then table.insert(badKids, c.Name) end
+		if not (row and F.on(c.Name)) then table.insert(badKids, c.Name) end
 	end
 end
 table.sort(kids)
-C("O9b Workspace.FlagWorld holds ZONE7_TEASE and HUSS_METER and nothing of an off flag", fw ~= nil and #badKids == 0 and table.find(kids, "ZONE7_TEASE") ~= nil and table.find(kids, "HUSS_METER") ~= nil,
-	table.concat(kids, ",") .. " bad: " .. table.concat(badKids, ","))
+-- REL75: ZONE7 on shows its world and takes the ZONE7_TEASE overlay away (contract 4); ZONE7 off (hook) shows the overlay as M7 part one
+local z7 = F.on("ZONE7")
+local worldOk = if z7 then table.find(kids, "ZONE7") ~= nil and table.find(kids, "ZONE7_TEASE") == nil else table.find(kids, "ZONE7_TEASE") ~= nil and table.find(kids, "ZONE7") == nil
+C(("O9b Workspace.FlagWorld holds HUSS_METER and %s, and nothing of an off flag"):format(if z7 then "ZONE7 (the tease overlay removed)" else "ZONE7_TEASE (no ZONE7)"),
+	fw ~= nil and #badKids == 0 and worldOk and table.find(kids, "HUSS_METER") ~= nil, table.concat(kids, ",") .. " bad: " .. table.concat(badKids, ","))
 local CarryS = sys("Carry")
 local lim = CarryS and P and CarryS.limit and CarryS.limit(P)
 C("O9c CARRY_STACK on: Carry.limit answers from the rebirth table (1 at 0 rebirths; CarryLimit is published only while carrying)", type(lim) == "number" and lim >= 1, lim)
@@ -169,8 +185,8 @@ else
 		C("O10b client: the meter bar and the zone-goal chip are built (root frames made)", type(r.meter) == "table" and r.meter.root == true and type(r.zoneGoal) == "table" and r.zoneGoal.root == true, rep.json:sub(1, 300))
 		C("O10c client: Workspace.FlagWorld and ReplicatedStorage.HussMeter replicated", r.flagWorld == true and r.meterFolder == true)
 		C("O10d client: no FlagWorld piece of an off flag", #(r.flagWorldOff or {}) == 0, table.concat(r.flagWorldOff or {}, ","))
-		C("O10e client: every Live-off flag reads off in the client copy", #(r.clientOn or {}) == 0, table.concat(r.clientOn or {}, ","))
-		C("O10g client: every Live-on flag reads on in the client copy", #(r.clientOffLive or {}) == 0, table.concat(r.clientOffLive or {}, ","))
+		C("O10e client: every flag off in this run reads off in the client copy", #(r.clientOn or {}) == 0, table.concat(r.clientOn or {}, ","))
+		C("O10g client: every flag on in this run reads on in the client copy", #(r.clientOffLive or {}) == 0, table.concat(r.clientOffLive or {}, ","))
 		C("O10f client: Shop.CouldHave over the real remote is not refused 'off'", type(r.couldHaveReply) ~= "table" or r.couldHaveReply.reason ~= "off", rep.json:sub(-120))
 	end
 end

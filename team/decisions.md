@@ -3083,3 +3083,102 @@ The pack's speed raised the movement tolerance so far that a carrier at the 80 s
 - TEAM CALL M75-Z7FIX-3: cracks are 1 stud deep ink slabs on the -Z and +Z faces (21 of them, 0.04-rule layout of the Tease: abutting, never overlapping, back face on the tower face), no Neon halo (optional in the brief; the zone 7 Neon count stays 14 of 40).
 - TEAM CALL M75-Z7FIX-4: `Z6GateEnds` gets its break line by passing stair boxes as `solids` to `WK.wallRun` (left Y 22 / 26 / 29 from the edge outward, right Y 24 / 28 / 29), plus five half-out bricks on the treads. The invisible blockers stay as they were. All rubble is ONE new piece, `ServerStorage.FlagWorld.ZONE7.GateRubble` (built by `BuildLaneEnd.lua`, 8 piles + the half-out bricks), so with the flag off nothing of it exists in Workspace and zone 6's floor is untouched. Zone 6's side is seated from a ray down at each pile's anchor (the floor as built), the room's side on the pockets' top (Y 0).
 - Vault patterns: none new; applied the z-fighting rule (abutting stacks only, whole-stud boxes) and the "world pieces carry the stud look" rule (stepped, studded, no wedges).
+
+## 2026-12-03 the manager's answers after the M7.5 playtest (producer; the manager's words are the spec)
+The manager, 2026-12-03, verbatim:
+> ok. i'm done testing. revert any changes in studio. we should get things ready for a publish and create an event for this update. I say we target Friday morning or evening with this event.
+>
+> you can remove the lab, power settings, whatever else we added. get rid of things behind a flag since everything we can get ready for a release with event, instead of publishing earlier. if we decide to even publish the event tonight, we can decide that
+>
+> questions:
+>
+> 1. keep
+> 2. keep
+> 3. approved
+> 4. idk what this is
+> 5. stampede is cool. maybe it should allow for faster move speed even till maximum, at least until the user passes back through the first gate and then it goes to what it was before.
+> 6. default
+> 7. yes
+> 8. keep
+> 9. you prepare the details, and show me in figcraft
+> 10. default
+> 11. ok. you can use the unlimited models for now so we don't use credits
+> 12. default
+> 13. sounds good - giant - i like grumble hill. we can add the others in future updates for other zones. the teaser, default. dino studs default. bag 7a. yes default for boss in base. all questions there good.zone 7 looks good and badge looks good. audio and sound good. its ok if zone 7 ups rebirths a little. I think it would be nice if we gate zones by rebirtshs. but I think that can be a future update. like a special side zone that requires 5 rebirths or something. just an idea for future. i like the dino theme of zone 7. looks good. and yes prepare the roblox event card.
+
+### The numbered answers (they answer `handoff-m75.md` section 4 in its order)
+| # | Question | Answer | What it changes |
+|---|---|---|---|
+| 1 | Zone 7 left/right | "keep" | Nothing: the room stays as built. |
+| 2 | Q-M75-GD-1, zone 7 income | "keep" | Nothing: income stays 200K to 12M. |
+| 3 | Rush Weekend Event card | "approved" | Nothing new: already approved and created 2026-12-03 (EVT-RUSH-1, id 2459887242389357329). |
+| 4 | Q-M7-GD-4, the panda's job | "idk what this is" | The default stands: the runner (TEAM CALL REL75-Q4). Plain two-line explanation put in `manager-todo.md`. |
+| 5 | The Stampede | "stampede is cool", plus a speed change | Kept. New task REL75-STAMP (scripter): see TEAM CALL REL75-STAMP-1 below. |
+| 6 | Bag 7 look | "default" | 7A Fossil Bag confirmed; M75-BAG-1 stays but is no longer PROVISIONAL. |
+| 7 | Panda aura | "yes" | Teal and red like Champ Roo: confirmed (M75-LK-1 stands). |
+| 8 | Zone 7 badge | "keep" | Skull badge (image 80733652129325) confirmed. |
+| 9 | Zone 7 Event card | "you prepare the details, and show me in figcraft" | Task REL75-EVT: art-director prepares card and details in FigCraft; the manager sees them before any Event is created. |
+| 10 | Sound picks | "default" | Option A on all 15 slots confirmed. |
+| 11 | Higgsfield top-up | "you can use the unlimited models for now so we don't use credits" | No top-up. Higgsfield "unlimited" models only, no credits spent (confirm each model's cost reads 0 before use). |
+| 12 | Lucky Spin does not gain zone 7 | "default" | Stands. |
+| 13 | The smaller open ones (M7-era) | see below | See below. |
+
+### What the manager asked beyond the questions
+- "revert any changes in studio", "remove the lab, power settings, whatever else we added": done by the main session today (test-power helper and boss lab removed, ZONE7 off in edit mode, PreSaveFlagWorld SAFE TO SAVE). The Studio-only `HFB_*` test hooks in code were not asked about and stay (they read nil outside Studio and the checks use them); main session may overrule.
+- "get rid of things behind a flag ... instead of publishing earlier": TEAM CALL REL75-FLAGS-1 (orchestrator's reading, for the manager to correct): the three finished M7.5 flags `ZONE7`, `RED_PANDA`, `BAG7` go `Live = true` in this release (one value each, gate row each). Every flag of a feature not yet built (`BOSS_BOOK`, `STARS`, `PERKS`, `BAG_UPGRADES`, `FUSION`, `BIG_BASE`, `QUESTS`, `GLOVES`, `LIKES`, `BOSS_RUSH`, `BOXING_RING`, `SEASON`, `BASE_RARITY`) stays off: nothing exists to turn on.
+- "create an event for this update ... Friday morning or evening ... if we decide to even publish the event tonight, we can decide that": plan in `requirements/release-m75.md`; the start time (Friday morning or evening) and "publish tonight or Friday" are the manager's, asked in `manager-todo.md`. Producer's note: the Rush Weekend card already starts Fri 4 Dec 4:00 PM Pacific (= Sat 00:00 UTC), so a Friday evening Zone 7 start sits on top of it.
+- "prepare the roblox event card": same as 9.
+
+### Item 13, matched to the questions open in `manager-todo.md`
+| Phrase | Matched to | Result |
+|---|---|---|
+| "sounds good - giant - i like grumble hill" | "The giant" look (A Grumble Hill / B Thunder Hippo / C Castle Clobber, and the name) | A, **Grumble Hill**, settled (was PROVISIONAL default A). |
+| "we can add the others in future updates for other zones" | the same question (B and C) | Idea, not scheduled: Thunder Hippo and Castle Clobber become giants for other zones in future updates (roadmap ideas list). |
+| "the teaser, default" | "The teaser" (hub wall and zone 1 gate, blacked-out giant) | This framing, settled. |
+| "dino studs default" | Zone 7 theme (A Dino Studs / B Candy Tiles / C Neon Grid) | A, settled. (Also "i like the dino theme of zone 7. looks good.") |
+| "bag 7a" | Bag 7 look (item 6 as well) | 7A Fossil Bag, settled. |
+| "yes default for boss in base" | "Bosses in a base show rarity" (A tier plate + B tier spot rim together) | Default A + B settled as the look. It is M8 work (flag `BASE_RARITY` stays off); not in this release. Reading: "boss in base" = this question; no other open question mentions a base. |
+| "all questions there good" | The open M7 and M7.5 look/numbers blocks in `manager-todo.md` (sheet creature lines, Munch Fern slot, panda name, Rex's red gloves, zone plan and views) | Read as: every default stands. Wide phrase; see report for which are not matched with certainty. |
+| "zone 7 looks good and badge looks good" | M7.5 look block: zone 7 left/right and the skull badge (also items 1 and 8), and the zone 7 creature sheets | Settled; consistent with 1 and 8. |
+| "audio and sound good" | M7 sound (14 slots) and M7.5 sound (15 slots) listening pages | Read as A on every slot of both pages (item 10 says the same for M7.5). The three extra M7 questions (giant landing too loud, slam one blow or two, yawn A or B) are not individually answered: A stands. |
+| "its ok if zone 7 ups rebirths a little" | Q-M75-GD-1 (item 2) | Keep, consistent with item 2. |
+| "i like the dino theme of zone 7. looks good." | Zone 7 theme | Repeat of the above. |
+| "gate zones by rebirths ... a special side zone that requires 5 rebirths or something" | none (an idea) | Roadmap ideas list, the manager's idea, dated, NOT scheduled. |
+| "yes prepare the roblox event card" | item 9 | REL75-EVT. |
+
+### TEAM CALLs for the release (orchestrator's decisions, logged by the producer)
+- **REL75-STAMP-1** (the manager, item 5: "maybe it should allow for faster move speed even till maximum, at least until the user passes back through the first gate and then it goes to what it was before"): during a Stampede the carrier runs at the game's maximum speed (80 studs a second, the speed clamp) while still in zone 7, until they pass back through gate 7; after that the Stampede's current speed (45 for a base carrier) until it ends. Reversible by config. Other readings, the manager's to correct: "until the first gate of the lane / the hub", or "back to normal carry speed 27 after the gate". Producer's flags for the scripter: (a) the Big Stomp throat sits right at gate 7, so a carrier now crosses the throat at 80: M75-HZ-5's hit tolerance cap and M75-3 (carry checks proven at 80) must be re-run; (b) the Stampede speed rows (a2, a5, a7, a9 of the Stampede check) are rebaselined; (c) `m7.5-economy.md` assumed the Stampede at Rocket Duck speed: one line on what max speed does to the paper walk time (about 80 s home at 36). Owner scripter (opus).
+- **REL75-FLAGS-1**: see above (a reading).
+- **REL75-Q4**: item 4 stays the runner; two plain lines for the manager in `manager-todo.md`.
+- **REL75-HF-1**: Higgsfield unlimited models only, no credits.
+- **REL75-STUDIO-1**: Studio reverted today (test-power helper and boss lab removed, ZONE7 off in edit mode, PreSaveFlagWorld SAFE TO SAVE). Scripter (opus) turns `ZONE7`, `RED_PANDA`, `BAG7` Live = true and runs the release regression into `verification/m75-release.md`.
+- **REL75-EVT-1**: an art-director prepares the Zone 7 event card and the Event's details; the manager sees them in FigCraft before any Event is created. Draft text exists in `manager-todo.md` (M7.5 block: name "ZONE 7 IS OPEN").
+- Patterns applied: none new (`vault/playbooks/producer.md`: the brief is the manager's words; ideas stay in their own list).
+
+## 2026-12-03 Zone 7 Event card (EVT-Z7, art-director `artdir-z7event`; full wording in `requirements/event-zone7.md` section 5)
+- TEAM CALL EVT-Z7-1: all three options keep the Rush card's blue stud bar and change only the words (one family; amber would read as the Legendary chip).
+- TEAM CALL EVT-Z7-2: "10 NEW BOSSES", not "10 DINO BOSSES" (Munch Fern is a plant).
+- TEAM CALL EVT-Z7-3: the placeholder background is the cropped look capture with a "PLACEHOLDER PICTURE" tag; it must not ship.
+- TEAM CALL EVT-Z7-4: recommended start Fri 2026-12-04 9:00 AM PST (17:00 UTC), 7 days. The start is the manager's pick (morning or evening).
+- TEAM CALL EVT-Z7-5: the shot uses five creatures (Rex, Tower Neck, Triple Horn, Sail Back, the Nip Raptor anchor), no Rare Rush.
+- TEAM CALL EVT-Z7-6: category New location.
+- TEAM CALL EVT-Z7-7: Higgsfield "unlimited" is refused from Claude Code ("unlimited generations are not available" here; available in Claude chat, Cowork, ChatGPT). Balance 0.49. The sharpening pass is the manager's to run on the website, or skipped.
+
+## 2026-12-03 Zone 7 Event created (main session, Creator Hub in the manager's Chrome)
+The manager: "i like option A. yea let's target Friday morning. event alongside the rush weekend. I like 9am pacific. that's when i'll publish"
+- Event **ZONE 7 IS OPEN**, id `4379532023616897807`, https://www.roblox.com/events/4379532023616897807. Cover option A (`assets-src/page/export/event-zone7-a-1920x1080.png`), category New location, Fri 2026-12-04 9:00 AM to Fri 2026-12-11 9:00 AM Pacific, start place Huss for Bosses, Public, not submitted for featuring. Description as in `requirements/event-zone7.md`.
+- VERIFIED on the public page (name, subtitle, dates, description, cover image, host).
+- TEAM CALL EVT-Z7-8: the subtitle is `Dino Studs: 10 new bosses`. The form's limit is 25 characters (41 and 26 were refused), so "past Big Stomp" and the full stop were dropped. Can be edited on the Event at any time.
+- The manager publishes Fri 2026-12-04 at 9:00 AM Pacific. If the publish is late, the Event is already showing "live" for a zone players cannot enter: move the Event start or publish first.
+
+## 2026-12-03 the manager on the Ram and M7 part one
+"i think what happened was i sold the ram. so it's fine. don't do anything there. and yea i published boss hours update."
+- The Starter Pack Ram: closed, no trace, no restore. (Noted for later, not acted on: a bought boss sells with the same hold-confirm as any other and leaves no log.)
+- M7 part one (the giant, Boss Hours, the calendar) is live. Friday's release adds Zone 7, the red panda, bag 7 and Stampede on top of it.
+
+## 2026-12-03 REL75: flags Live, Stampede zone phase (scripter opus `scripter-rel75`; evidence `verification/m75-release.md`, GATE: PASS)
+- TEAM CALL REL75-STAMP-1 (as built): a Stampede starts in its zone phase: walk 80 for every carrier until the server first sees the root behind gate 7 (Z < gateZ(7)); then the M7.5 Stampede (45 base, 56.25 Rocket Duck, 80 at the clamp). Once per carry: walking back into zone 7 does not bring 80 back. Off switch `Config.Boosts.STAMPEDE.zoneWalkMax = false`. Big Stomp's `tol_max` 3 unchanged: hits 3 of 3 timed passes at 80, misses 2 of 2; the margin is one server sample per pass, so a laggy client can slip through (in the player's favour). Not retuned.
+- TEAM CALL REL75-LIVE-1: "Live config" in Studio = every `HFB_Flag_*` at its Live value from server start, not a forced `Config.Env` (Env names the DataStores). `checks/LiveM75.lua` is the release's Live proof; the flags-off checks take the expected value from the run's hook, else the Live value.
+- TEAM CALL REL75-UIFUN-A6: UiFun A6 allows the three reviewed per-frame sites by count; a new site still fails. UiFun A8 (edit-mode badge timing, pre-existing) is the gate's one named exception.
+- By hand in the place: template `Boss_z7_t1b` pivot moved down 0.2 (it had drifted; Z7Setup 104/0 after). Saved with the place.
+- Main session: read the source diff (Features, Boosts, Carry), check_features 29 flags / 16 Live / 0 problems, synced, PreSaveFlagWorld 3/0 SAFE TO SAVE, Workspace attributes `HussForBosses` only, **Saved to Roblox 2026-12-03 07:10 local** (Output: "Saved new changes in Huss for Bosses to Roblox"). UNVERIFIED on screen (nobody looked): the carry at 80 through the throat and the drop at gate 7, the camera at 80 on gamepad, the t1b roamer on the floor, plus the looks already owed (legs moving, 640x300).

@@ -56,19 +56,19 @@ Test hooks (set as Workspace attributes in the Explorer or the command bar; clea
 - `HFB_StompForce` = `hit` or `clear` (every stomp hits, or never). `HFB_PandaEvery` = `5` (panda runs every 5 s).
 
 ### 15-minute playtest script (desktop first, then repeat bits on the phone emulator)
-1. **Walk in (2 min).** Hub, then the lane to its end. Does gate 7 read as a way forward? "NEW ZONE!" and the odds panel
+ANSWERED 2026-12-03 (keep). 1. **Walk in (2 min).** Hub, then the lane to its end. Does gate 7 read as a way forward? "NEW ZONE!" and the odds panel
    show once. Look at the room: skull cliff, ribcage, tar walls, ferns. Do ten creatures look different at a glance?
-2. **Fight (3 min).** Set Power 100M, force `z7_t1` and fight it. Then a bigger one (`z7_t4`). Watch the personal moves.
+ANSWERED 2026-12-03 (keep). 2. **Fight (3 min).** Set Power 100M, force `z7_t1` and fight it. Then a bigger one (`z7_t4`). Watch the personal moves.
    Is the "VERY HARD" word clear when you are weaker? Try Munch Fern (chomp), Club Tail (spin), Sail Back (flashes before attack).
-3. **Big Stomp (2 min).** Walk through the throat at the start of zone 7. Does the shadow teach itself before the foot lands?
+ANSWERED 2026-12-03 (approved (Event created 2026-12-03)). 3. **Big Stomp (2 min).** Walk through the throat at the start of zone 7. Does the shadow teach itself before the foot lands?
    Is there always a way through? Try `HFB_StompForce = hit` once to see a hit drop the boss.
-4. **Stampede carry (3 min).** Win a zone 7 fight and carry the boss home. Raptors should run with you and you go faster.
+ANSWERED 2026-12-03 ("idk what this is": the default stands, runner (explained in manager-todo)). 4. **Stampede carry (3 min).** Win a zone 7 fight and carry the boss home. Raptors should run with you and you go faster.
    Take one hit on purpose: raptors scatter, "PACK LOST" shows, the DROP card mentions the pack. Then a clean run home.
-5. **Rumble Rex (1 min).** Beat it. Does it fall apart into a neat pile with one glove waving?
-6. **The panda (2 min).** `HFB_GrantBoss` = `sp_scrap,to=1` (or wait for week 2 of the rotation), set `HFB_PandaEvery` = 5. It should rear up
+ANSWERED 2026-12-03 ("stampede is cool" and: maximum speed in zone 7 until back through gate 7 (TEAM CALL REL75-STAMP-1, a reading)). 5. **Rumble Rex (1 min).** Beat it. Does it fall apart into a neat pile with one glove waving?
+ANSWERED 2026-12-03 (default (7A Fossil Bag; also "bag 7a")). 6. **The panda (2 min).** `HFB_GrantBoss` = `sp_scrap,to=1` (or wait for week 2 of the rotation), set `HFB_PandaEvery` = 5. It should rear up
    (Big Scary), then dash to your fullest pad, slap it, bring the cash. Check cash moved. Leave the lab; check it stops when offline.
-7. **Bag 7 (1 min).** Set Power high enough for Strength 31 and punch: bag 7 should read taller than 6 with amber cubes and a crown.
-8. **The lab (1 min).** Hub pad, look at the 50 bosses, pads to zone 7 and back. Anything floating or clipping?
+ANSWERED 2026-12-03 (yes). 7. **Bag 7 (1 min).** Set Power high enough for Strength 31 and punch: bag 7 should read taller than 6 with amber cubes and a crown.
+ANSWERED 2026-12-03 (keep). 8. **The lab (1 min).** Hub pad, look at the 50 bosses, pads to zone 7 and back. Anything floating or clipping?
 
 ## 3. What only you can judge
 
@@ -82,7 +82,7 @@ Test hooks (set as Workspace attributes in the Explorer or the command bar; clea
   Do Neon parts (Sail Back, Spike Stego, Tower Neck, Rex) glow amber, not white? Is the panda's teal aura (same as Champ Roo) right?
 - **Phone feel.** The first sight of each zone 7 creature may hitch on a real phone (section 6).
 
-## 4. Questions waiting (each runs on its default; reply only to change)
+## 4. Questions waiting: ALL ANSWERED 2026-12-03 (the manager's words are in `decisions.md`, "the manager's answers after the M7.5 playtest"; the release plan is `requirements/release-m75.md`)
 
 1. **Zone 7 left/right.** In the game the skull cliff is on your LEFT and the ribcage on your RIGHT looking in from gate 7; the
    mockup picture drew them the other way. The build follows the top-down plan and the side rule of zones 1 to 6. Capture:
@@ -96,11 +96,11 @@ Test hooks (set as Workspace attributes in the Explorer or the command bar; clea
 6. **Bag 7's look.** **Default: 7A Fossil Bag.** Say 7B or 7C to change. Board: `requirements/m7-look/bags/board_bag7.png`.
 7. **The panda's aura.** Uses Champ Roo's teal and red instead of Rare blue. **Default: yes.**
 8. **Zone 7 badge (skull).** Uploaded (image 80733652129325). **Default: keep.**
-9. **Zone 7 Event card** (name "ZONE 7 IS OPEN", your date). Yours, or say yes and the team prepares it. Needs the game public.
-10. **Sound picks** for the 15 new slots (above). Default: A everywhere.
-11. **Higgsfield top-up.** Balance 0.49. A medium icon costs 1.25, so any new picture needs a top-up from you.
-12. **The Lucky Spin** does not gain zone 7 (policy). **Default: stands.**
-13. Smaller, open since M7 and not M7.5's: large cash pack size, desktop right-column order, giants per day. See `manager-todo.md`.
+ANSWERED 2026-12-03 ("you prepare the details, and show me in figcraft" (task REL75-EVT)). 9. **Zone 7 Event card** (name "ZONE 7 IS OPEN", your date). Yours, or say yes and the team prepares it. Needs the game public.
+ANSWERED 2026-12-03 (default (A everywhere; also "audio and sound good")). 10. **Sound picks** for the 15 new slots (above). Default: A everywhere.
+ANSWERED 2026-12-03 ("you can use the unlimited models for now so we don't use credits": no top-up). 11. **Higgsfield top-up.** Balance 0.49. A medium icon costs 1.25, so any new picture needs a top-up from you.
+ANSWERED 2026-12-03 (default). 12. **The Lucky Spin** does not gain zone 7 (policy). **Default: stands.**
+ANSWERED 2026-12-03 ("sounds good" / "all questions there good": defaults stand; giant Grumble Hill, teaser, Dino Studs, rarity A+B in base (M8) settled; matched in decisions.md). 13. Smaller, open since M7 and not M7.5's: large cash pack size, desktop right-column order, giants per day. See `manager-todo.md`.
 
 ## 5. Team calls made for M7.5 (newest groups last; say "change N" for any)
 

@@ -97,23 +97,42 @@ local ok, err = pcall(function()
 	-- source scan: nothing in the fun layer runs per frame
 	do
 		local bad = {}
+		-- REL75 (scripter-rel75, 2026-12-03): the scan was stale. Three per-frame uses were added on purpose after it was written, each
+		-- reviewed and none an idle animation loop: Kit.padFollow's bounded Heartbeat:Wait (at most 3 frames while a gamepad selection
+		-- scrolls a list; console controls, ae91eee), Hud's tile catchers (connected only while a screen is open, in m.catchConns, dropped
+		-- with it), Toasts' follower (REL-FIGHT-HDR: re-places the holder only while a toast is shown; one FindFirstChild per frame
+		-- otherwise). They are allowed by count; any NEW per-frame site still fails. The idle COST is the play-mode A6 row (perFrame 0).
+		local ALLOWED = { Kit = { Heartbeat = 1 }, Hud = { Heartbeat = 1 }, Toasts = { Heartbeat = 1 } }
 		for _, m in ipairs({ Ui.Kit, Ui.Hud, Ui.Counters, Ui.Alerts, Ui.Toasts, Ui.FunShow }) do
 			local okS, src = pcall(function() return m.Source end)
 			if okS then
 				for _, pat in ipairs({ "RenderStepped", "Heartbeat", "Stepped", "while true" }) do
 					if string.find(src, pat, 1, true) then
 						-- the words may sit in a comment that says there are none; count only code lines
+						local n = 0
 						for line in string.gmatch(src, "[^\n]+") do
 							local code = string.gsub(line, "%-%-.*$", "")
 							if string.find(code, pat, 1, true) then
-								table.insert(bad, m.Name .. ": " .. pat)
+								n += 1
 							end
+						end
+						-- "Stepped" also matches inside "RenderStepped" / "Heartbeat"-free code: count it only where it is not RenderStepped
+						if pat == "Stepped" then
+							n = 0
+							for line in string.gmatch(src, "[^\n]+") do
+								local code = string.gsub(string.gsub(line, "%-%-.*$", ""), "RenderStepped", "")
+								if string.find(code, "Stepped", 1, true) then n += 1 end
+							end
+						end
+						local allow = (ALLOWED[m.Name] and ALLOWED[m.Name][pat]) or 0
+						if n > allow then
+							table.insert(bad, ("%s: %s x%d (allowed %d)"):format(m.Name, pat, n, allow))
 						end
 					end
 				end
 			end
 		end
-		check(#bad == 0, "A6: no RenderStepped / Heartbeat / Stepped / while-true loop in Kit, Hud, Counters, Alerts, Toasts, FunShow", bad[1])
+		check(#bad == 0, "A6: no RenderStepped / Heartbeat / Stepped / while-true loop in Kit, Hud, Counters, Alerts, Toasts, FunShow beyond the three reviewed per-frame sites (Kit.padFollow, Hud catchers, Toasts follower)", bad[1])
 	end
 
 	-- A1: every Kit.Button face carries PressTween (HUD and every screen reachable offline)

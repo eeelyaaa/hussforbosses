@@ -352,3 +352,7 @@ The numbers in this file are the designer's paper from the morning; where they d
 - **Creature idea:** the mantis was dropped; the art-director proposes a different new creature (M7 part two).
 - **Prices:** the suggested ranges, figures in `../../manager-todo.md`.
 - **Release order:** the manager wants M7 in "at a minimum" before release and also to publish today: not decided by the team; `../../release-readiness.md`.
+
+## 10. Ideas from the manager (not scheduled; for `/ideate` and a later plan)
+- **2026-12-03, zones gated by rebirths.** The manager: "I think it would be nice if we gate zones by rebirtshs. but I think that can be a future update. like a special side zone that requires 5 rebirths or something. just an idea for future." Today zones are not locked (decision of 2026-11-30); this would be a new, optional side zone behind a rebirth count, not a change to zones 1 to 7. Not scheduled; needs the game-designer and a map mockup before any build.
+- **2026-12-03, the other giants for other zones.** The manager picked Grumble Hill as the giant and said "we can add the others in future updates for other zones": Thunder Hippo and Castle Clobber (`requirements/m7-giant-look.md`) as future giants. Not scheduled.

@@ -179,6 +179,22 @@ Zone 7, its ten creatures, the red panda (Rascal Ringtail, `sp_scrap`), Big Stom
 ### BLOCKED: manager (M7.5)
 - The Event card, flipping `ZONE7` / `RED_PANDA` / `BAG7` for Live, publish, migrate, Shut Down All Servers; three open defaults (runner, Stampede, bag 7 look). Steps: `manager-todo.md`, block "M7.5".
 
+## Release M7.5 (Fri 2026-12-04): Zone 7 and its Event (the manager, 2026-12-03; plan `requirements/release-m75.md`)
+The manager's message and every answer are in `decisions.md` ("the manager's answers after the M7.5 playtest"). Publishing is the manager's. Models: the main session decides; suggestions given.
+- [x] REL75-STUDIO: Studio reverted (test-power helper, boss lab removed, ZONE7 off in edit mode, PreSaveFlagWorld SAFE TO SAVE). Owner main session. DONE 2026-12-03.
+- [ ] REL75-STEP0: find out whether M7 part one (`c1a5014`) is live (live place version against the saves); note in `build-state.md`. Owner main session.
+- [ ] REL75-FLAGS: `ZONE7`, `RED_PANDA`, `BAG7` `Live = true` with gate rows; flag check; release regression (flags forced on and off, six-zone sets, save checks); evidence `verification/m75-release.md`. Owner scripter (opus). IN PROGRESS. Reading to correct: REL75-FLAGS-1.
+- [ ] REL75-STAMP: Stampede at maximum speed (80) in zone 7 until back through gate 7, then the Stampede's own speed; rebaseline the Stampede speed rows; re-run Big Stomp tolerance and carry checks at 80. Owner scripter (opus), after REL75-FLAGS starts; before the save. TEAM CALL REL75-STAMP-1 (a reading).
+- [ ] REL75-EVT: Zone 7 event card and the Event's details ("ZONE 7 IS OPEN") in FigCraft; Higgsfield unlimited models only; the manager sees it before any Event is created. Owner art-director (sonnet for assembly; opus if the card needs judgment). IN PROGRESS.
+- [ ] REL75-LOOKS: the on-screen looks still owed with the flags live (list in `release-m75.md` step 5); `UNVERIFIED` until looked at. Owner main session (`computer`+`studio`).
+- [ ] REL75-LIVEPATH: a play session that starts the server with the flags `Live` shows zone 7, and no lab. Owner scripter or main session.
+- [ ] REL75-SAVE: cleanup (no lab, photo helper or `HFB_*`), PreSaveFlagWorld SAFE TO SAVE, Save to Roblox, local commit. Owner main session. After all above.
+- [ ] BLOCKED: manager (REL75-PUBLISH): choose publish tonight or Friday morning and the Event start (Friday morning or evening); approve the event card in FigCraft; device type check; publish; migrate and Shut Down All Servers. Exact steps: `manager-todo.md`, "Yours for the Friday release".
+- [x] REL75-EVENT: Zone 7 Event created 2026-12-03, id 4379532023616897807, Fri 2026-12-04 9:00 AM Pacific, 7 days, Public, cover A (decisions "Zone 7 Event created"). VERIFIED on the public page.
+- [ ] REL75-TWODEVICE: two-device sitting and the published-only checks (`release-m75.md` section 5). Owner manager + main session. UNVERIFIED until run.
+- [ ] REL75-OPEN: the manager's Starter Pack Ram missing from the live save after a rebirth session; trace the loss paths and restore. Owner scripter or data-engineer (opus) once the manager says which option. BLOCKED: manager.
+- Quality passes: Function (REL75-FLAGS, STAMP), Friction done, Feel scripted only, Look done and approved by the manager; pass 5 (his playtest) done for the room, badge and zone, not for sound and motion.
+
 ## Update 1 and Update 2 (the manager, 2026-11-30)
 Update 1 = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (slot: spec `requirements/roadmap/boxing-ring-spec.md` by the game-designer; not designed by the producer; size unknown). Update 2 = M10 plus the running list in `roadmap/roadmap.md` 1a. Update 1 goes live in parts behind flags; events vs quiet releases per the roadmap's proposal column. The manager publishes; the main session saves and prepares the build. Bug fixes: any time (`release-readiness.md` section 5).
 

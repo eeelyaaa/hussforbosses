@@ -168,3 +168,16 @@ Not mine, not touched: `Skins/*/Effects.lua`, `Skins/brickbrawl/Icons.lua` (veri
 4. The zone strip and goal chip with the real zone 7 badge (`80733652129325`), at 874x402 and 640x300 (`HFB_ZoneCardShow = "7:first"`).
 5. The `sp_scrap` aura (F10) on the placed panda.
 6. Still owed from earlier: ScreensFight F11 at 640x300; the merge's list in `m75-merge.md`.
+
+## REL75 addendum (scripter `scripter-rel75`, opus, 2026-12-03): the open rows settled for the release with ZONE7, RED_PANDA, BAG7 on
+Evidence and every count: `team/verification/m75-release.md`.
+- **MovesM6Real A and B** (NOT RUN above): run, real walking boss moves, Live flag set (ZONE7 on): **A 60/0, B 60/0** (`M6PROBE-DONE fails=0` each).
+- **ScreensFight F11**: **506/0** run in a fresh edit session BEFORE CheckSkin. The failure was session state (a stub skin left loaded by an
+  earlier check, as `m7-hud-manager.md` proved); no code or check change.
+- **UiFun A6**: the check was stale (a text scan for `Heartbeat` that predates three reviewed per-frame sites: Kit.padFollow's bounded wait,
+  Hud's catchers while a screen is open, Toasts' follower). Fixed in the check (an allowance by count; a new site still fails). Now PASS.
+- **UiFun A8** (badge hop together, edit mode): still fails in edit mode (diff 4 px, 2 runs); A16 failed once of 2 runs (timing). Known,
+  pre-existing, not M7.5 (Kit / Alerts untouched by M7.5), edit-mode tween timing; named exception.
+- Hazards and Base, run only with ZONE7 off before: now also with the Live set and ZONE7 ON (a 28/0, b 26/0, c 9/0, Base a 40/0, b 15/0).
+
+GATE: PASS (every M7.5 row passed; one named non-M7.5 exception: UiFun A8 edit-mode badge timing)

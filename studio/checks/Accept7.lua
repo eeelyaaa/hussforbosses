@@ -21,7 +21,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   P  the stand-in player's record is rewritten to hold zone 7 (a z7_t6 on spot 1, z7_t2b in the crate, the book, zones 1 and 7) and
 --      the player joins again: profile live, every entry kept, Base.State sends the spot with income 0 and no model can exist for it
 --      (no Skin row, no template), the plot's income ignores it, nothing errors or warns for 4 s; then the stand-in is wiped
---      M7.5 REBASE: the play phase forces ZONE7 OFF itself (HFB_Flag_ZONE7 = "off" for its run, put back as found: the Live game); P5's skin
+--      M7.5 REBASE: the play phase forces ZONE7 OFF itself (HFB_Flag_ZONE7 = "off" for its run, put back as found: the six-zone game; REL75: ZONE7 is Live, so this is the hook-forced shape); P5's skin
 --      half is now "the skin row is a STAND-IN (inert data, no asset of its own: M75-ZONES)" instead of "no Skin row"
 -- Summary line: "Accept7 summary: <n> PASS, <m> FAIL" (edit) / CheckLib's CHECK line (play).
 local RunService = game:GetService("RunService")
@@ -51,9 +51,10 @@ if RunService:IsRunning() then
 	local p = ctx.p
 	local onStandIn = Config.Data.STORE_BASE == "GateStandIn" or Session.state(p) == "temp"
 	local flagBefore = workspace:GetAttribute("HFB_Flag_ZONE7")
-	workspace:SetAttribute("HFB_Flag_ZONE7", "off") -- M7.5: the Live game (ZONE7 off), forced for this run
+	workspace:SetAttribute("HFB_Flag_ZONE7", "off") -- M7.5: the six-zone game (ZONE7 forced off), for this run
 	if L.check(ctx, "runs on the stand-in (or temp) profile, never the manager's; ZONE7 forced off (count 6)", onStandIn and Config.Zones.count() == 6, "store=" .. tostring(Config.Data.STORE_BASE)) then
-		L.check(ctx, "P0 ZONE7 is not on for Live (the game ships six zones) and Ids.ZONES is the six", Config.Features.FLAGS.ZONE7.Live == false and #Ids.ZONES == 6)
+		-- REL75 (2026-12-03): ZONE7 is Live now; this run proves the six-zone shape by the hook (forced off above)
+		L.check(ctx, "P0 ZONE7 forced off by hook for this run (the six-zone game): the server reads it off, Config.Zones.count() 6, Ids.ZONES is the six", Config.Features.on("ZONE7") == false and Config.Zones.count() == 6 and #Ids.ZONES == 6)
 		local base = Schema.copy(Session.get(p))
 		base.lock, base.spots, base.carry = nil, nil, nil
 		base.bosses = { { uid = "a7-1", creatureId = "z7_t6", level = 3, spot = 1, padCash = 0, padStamp = os.time() } }
@@ -283,7 +284,7 @@ try("D", function()
 		if Zc.POWER[id] ~= Zc.Z7.POWER[id] or Zc.INCOME[id] ~= Zc.Z7.INCOME[id] or Zc.POWER[id] == nil then same = false end
 	end
 	check("D3 (M7.5 rebase) POWER / INCOME z7 rows equal Z7's (the merge, contract 2.2); the hook is back as found", same and workspace:GetAttribute("HFB_Flag_ZONE7") == flagBefore)
-	check("D4 ZONE7 is off for Live; nothing can create a zone 7 id (no zone 7 in Ids.ZONES, ROLLABLE or the spin's table)", Config.Features.FLAGS.ZONE7.Live == false and #Ids.ZONES == 6 and not table.find(Ids.ROLLABLE, "z7_t1"))
+	check("D4 the static lists stay the six (REL75: zone 7 comes only through Config.Zones.count() while ZONE7 is on, never through Ids.ZONES, ROLLABLE or the spin's table)", #Ids.ZONES == 6 and not table.find(Ids.ROLLABLE, "z7_t1"))
 end)
 
 -- ---------------------------------------------------------------- cleanup

@@ -58,17 +58,22 @@ r.namedUi = named
 r.flagWorld = workspace:FindFirstChild("FlagWorld") ~= nil
 r.meterFolder = ReplicatedStorage:FindFirstChild("HussMeter") ~= nil
 r.carryLimit = lp:GetAttribute("CarryLimit")
--- the client copy of the flags: every Live-off flag false
+-- the client copy of the flags: every flag off in this run false. REL75: expected = the run's HFB_Flag_ hook, else the Live value
 local Config = require(ReplicatedStorage.Shared.Config)
+local function expectOn(name, row)
+	local h = workspace:GetAttribute("HFB_Flag_" .. name)
+	if h == "on" then return true elseif h == "off" then return false end
+	return row.Live == true
+end
 local onNames = {}
 for name, row in pairs(Config.Features.FLAGS) do
-	if row.Live == false and Config.Features.client(name) then table.insert(onNames, name) end
+	if not expectOn(name, row) and Config.Features.client(name) then table.insert(onNames, name) end
 end
 r.clientOn = onNames
--- M7R2-G: every Live-on flag true in the client copy, and no FlagWorld piece of a flag that is off for Live
+-- M7R2-G: every flag on in this run true in the client copy, and no FlagWorld piece of a flag that is off (REL75)
 local offLive = {}
 for name, row in pairs(Config.Features.FLAGS) do
-	if row.Live == true and not Config.Features.client(name) then table.insert(offLive, name) end
+	if expectOn(name, row) and not Config.Features.client(name) then table.insert(offLive, name) end
 end
 r.clientOffLive = offLive
 local fwOff = {}
@@ -76,7 +81,7 @@ local fw = workspace:FindFirstChild("FlagWorld")
 if fw then
 	for _, c in ipairs(fw:GetChildren()) do
 		local row = Config.Features.FLAGS[c.Name]
-		if not (row and row.Live == true) then table.insert(fwOff, c.Name) end
+		if not (row and Config.Features.client(c.Name)) then table.insert(fwOff, c.Name) end
 	end
 end
 r.flagWorldOff = fwOff

@@ -135,7 +135,7 @@ try("R", function()
 	end)
 end)
 
--- ---------------------------------------------------------------- O. ZONE7 off: the Live game
+-- ---------------------------------------------------------------- O. ZONE7 forced off: the six-zone game (REL75: Live is on)
 -- The shipped roll (before M7.5), re-implemented from the shipped tables: home by ZONE_MIX[zone] (r1), tier by ROLL_ODDS[zone] (r2).
 local function pickIndex(w: { number }, r: number): number
 	local total = 0

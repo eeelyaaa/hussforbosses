@@ -60,6 +60,11 @@ else
 			end
 			return require(TMP[st.m])(st.a)
 		end)
+		if type(res) == "string" then -- REL75: a check that returns its lines as one string (FlagsOffM7)
+			local t = {}
+			for l in res:gmatch("[^\n]+") do table.insert(t, l) end
+			res = t
+		end
 		if type(res) == "table" then
 			for _, l in ipairs(res) do
 				local s = tostring(l)
