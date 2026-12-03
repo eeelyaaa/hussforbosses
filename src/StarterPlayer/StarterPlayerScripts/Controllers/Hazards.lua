@@ -25,7 +25,7 @@ local Clock = require(script.Parent.Clock)
 local BossVisuals = require(script.Parent.BossVisuals)
 
 -- M7.5 (M75-HZ) 7 Big Stomp (m7.5-contract.md 3.1): the model Hazard_7 (only in Workspace while ZONE7 is on: the server parks it in
---   ServerStorage otherwise, so this client never sees it) has Print_k (static pads), Shadow_k, Foot_k (k = 1..3) and Leg (static). Each
+--   ServerStorage otherwise, so this client never sees it) has Print_k (static pads), Shadow_k, Foot_k (k = 1..3; each carries its own leg: Shin, Knee, Thigh, which ride the foot's PivotTo; no static Leg since 2026-12-03). Each
 --   frame, from Shared/Hazards.stompState(k, Clock.now()) (the server clock every client shares, so two clients agree): the shadow grows
 --   from nothing to the print's size over warn_s (it teaches the stomp before the foot falls), the foot falls in the last fall_s of
 --   the warning and touches the print exactly when the server's hit box starts, stays down_s, then lifts over rise_s. Slam shake, dust,

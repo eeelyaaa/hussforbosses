@@ -104,7 +104,8 @@ end
 
 -- ============ 7 Big Stomp (M75-WORLD; m7.5-contract.md 3.1): Model Hazard_7 in ServerStorage.FlagWorld.ZONE7 (never Workspace; Systems/FlagWorld parents it in while ZONE7 is on). Tag HFB_Hazard, HazardId 7,
 -- TrackHome = (lane centre X, lane top, gateZ(7) + THROAT_LEN / 2), LaneWidth 36. Children: Print_1..3 (the footprint pads: ink, 12 x 0.4 x 8 on the lane, three orange stripes on each), Shadow_1..3 (flat plates 12 x 0.05 x 8
--- the client scales 0 -> full over warn_s), Foot_1..3 (Models: Body, Heel, Toe_1..3, Ankle; built in the UP pose, bottom at pad top + up_y; the client poses them), Leg (a static column above Y 44). Nothing collides.
+-- the client scales 0 -> full over warn_s), Foot_1..3 (Models: Body, Heel, Toe_1..3, Ankle, and its own leg Shin, Knee, Thigh, ThighCap; built in the UP pose, bottom at pad top + up_y; the client poses them, the leg rides with the foot). Nothing collides.
+-- 2026-12-03 (the manager: "CHECK THIS WEIRD green statue"): there is NO static Leg any more (it hung in the air over the throat, attached to nothing); each foot carries its own blocky, stepped leg.
 -- Pad centres come from Config.Hazards.STOMP: X = home.X + ACROSS[k], Z = home.Z - ALONG[k] (along = toward the hub = -Z).
 local function buildHazard7()
 	local Cfg = require(RS.Shared.Config)
@@ -151,13 +152,16 @@ local function buildHazard7()
 		fpart("Heel", 0, 0, 3, 8, 2, 2, FZ.trim)
 		for ti, tx in ipairs({ -3, 0, 3 }) do fpart("Toe_" .. ti, tx, 0, -3, 2, 2, 2, FZ.mass) end
 		fpart("Ankle", 0, 4, 0, 6, 4, 4, FZ.leaf)
+		-- the leg, on the ankle (local up from the foot's bottom): Shin 8..22, Knee band 22..24, Thigh 24..36, its top stepped in once (ThighCap 36..38). Each stacked pair meets on a hidden contact face; no two visible faces share a plane over an area
+		fpart("Shin", 0, 8, 0, 4, 14, 4, FZ.leaf)
+		fpart("Knee", 0, 22, 0, 6, 2, 6, FZ.x2)
+		fpart("Thigh", 0, 24, 0, 6, 12, 6, FZ.leaf)
+		fpart("ThighCap", 0, 36, 0, 4, 2, 4, FZ.trim)
 		fm.WorldPivot = CFrame.new(cx, by + 4, cz)
 		fm.Parent = m
 		n += 1
 	end
 	local lx, lz = home.Position.X, home.Position.Z
-	local leg = part(m, "Leg", CFrame.new(lx, 48 + 32, lz), Vector3.new(8, 64, 8), FZ.leaf)
-	part(leg, "LegBand", CFrame.new(lx, 48, lz), Vector3.new(10, 4, 10), FZ.x2) -- 2 below the column's foot and 2 up it: no shared face
 	m.WorldPivot = home
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	m.Parent = Fw

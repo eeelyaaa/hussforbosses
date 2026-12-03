@@ -61,8 +61,8 @@ check("ServerStorage.FlagWorld.ZONE7 exists", Fw ~= nil)
 if not Fw then return true end
 local names = {}
 for _, c in ipairs(Fw:GetChildren()) do names[c.Name] = c end
-check("ZONE7 holds Region, EndWall7, Z6GateEnds, Hazard_7 and the three directives (EndWallHide, EndGuardHide, BigBagShift)",
-	names.Region and names.EndWall7 and names.Z6GateEnds and names.Hazard_7 and names.EndWallHide and names.EndGuardHide and names.BigBagShift, #Fw:GetChildren() .. " children")
+check("ZONE7 holds Region, EndWall7, Z6GateEnds, GateRubble, Hazard_7 and the three directives (EndWallHide, EndGuardHide, BigBagShift)",
+	names.Region and names.EndWall7 and names.Z6GateEnds and names.GateRubble and names.Hazard_7 and names.EndWallHide and names.EndGuardHide and names.BigBagShift, #Fw:GetChildren() .. " children")
 
 -- ================================================================== OFF: the M6 world
 local function snapshot()
@@ -112,7 +112,7 @@ local ok, err = pcall(function()
 		FW.apply("ZONE7")
 		local W = workspace:FindFirstChild("FlagWorld") and workspace.FlagWorld:FindFirstChild("ZONE7")
 		on.W = W
-		check("ON: Workspace.FlagWorld.ZONE7 holds Region, EndWall7, Z6GateEnds, Hazard_7 (the directives stay in ServerStorage)", W ~= nil and W:FindFirstChild("Region") and W:FindFirstChild("EndWall7") and W:FindFirstChild("Z6GateEnds") and W:FindFirstChild("Hazard_7")
+		check("ON: Workspace.FlagWorld.ZONE7 holds Region, EndWall7, Z6GateEnds, GateRubble, Hazard_7 (the directives stay in ServerStorage)", W ~= nil and W:FindFirstChild("Region") and W:FindFirstChild("EndWall7") and W:FindFirstChild("Z6GateEnds") and W:FindFirstChild("GateRubble") and W:FindFirstChild("Hazard_7")
 			and W:FindFirstChild("EndWallHide") == nil and Fw:FindFirstChild("EndWallHide") ~= nil)
 		if not W then return end
 		local R, EW, GE, HZ = W.Region, W.EndWall7, W.Z6GateEnds, W.Hazard_7
@@ -134,10 +134,92 @@ local ok, err = pcall(function()
 
 		-- ---- the plan, area by area
 		local Gt = R.Gate
-		local tL, tR = Gt:FindFirstChild("TowerLeft_9"), Gt:FindFirstChild("TowerRight_9")
-		check(("PLAN 2 gate 7 at Z %d (Zones.gateZ(7)): towers X 180..188 / 224..232, 40 tall, Z %d..%d; opening X %g..%g = 36 wide; 5 teeth, lintel 9, 2 crowns"):format(g, g - 5, g + 3, xhi(Gt.TowerLeft_0), xlo(Gt.TowerRight_0)),
-			tL and tR and near(top(tL), 40) and near(top(tR), 40) and near(xhi(Gt.TowerLeft_0), LANE0) and near(xlo(Gt.TowerRight_0), LANE1) and near(zlo(Gt.TowerLeft_0), g - 5) and near(zhi(Gt.TowerLeft_0), g + 3)
-				and Gt:FindFirstChild("Tooth_5") ~= nil and Gt:FindFirstChild("Lintel_8") ~= nil and Gt:FindFirstChild("Crown1_1") ~= nil and Gt:FindFirstChild("Crown2_1") ~= nil and Gt:GetAttribute("OpeningCenterX") == CX)
+		-- 2026-12-03 (the manager: "the gate is not broken at all. we need that broken"): the gate is BROKEN. World extents of a (maybe turned) part from its corners
+		local function ext(p)
+			local lo, hi = Vector3.new(1e9, 1e9, 1e9), Vector3.new(-1e9, -1e9, -1e9)
+			for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+				local c = p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, sz * p.Size.Z / 2))
+				lo = Vector3.new(math.min(lo.X, c.X), math.min(lo.Y, c.Y), math.min(lo.Z, c.Z)); hi = Vector3.new(math.max(hi.X, c.X), math.max(hi.Y, c.Y), math.max(hi.Z, c.Z))
+			end end end
+			return lo, hi
+		end
+		local function topOf(side, skip) -- highest point of a tower's body parts (not the crown, the merlons count as the body)
+			local m = -1e9
+			for _, d in ipairs(Gt:GetChildren()) do
+				if d:IsA("BasePart") and d.Name:find("^Tower" .. side) and not d.Name:find("Foot") then local _, hi = ext(d); m = math.max(m, hi.Y) end
+			end
+			return m
+		end
+		local tl4, tr4 = Gt:FindFirstChild("TowerLeft_4"), Gt:FindFirstChild("TowerRight_4")
+		local leftTop, rightTop = topOf("Left"), topOf("Right")
+		local crown1, crown2 = 0, 0
+		for _, d in ipairs(Gt:GetChildren()) do if d.Name:find("^Crown1_") then crown1 += 1 elseif d.Name:find("^Crown2_") then crown2 += 1 end end
+		-- the opening: no part of the gate (cracks, lintel pieces, rubble-like chunks, tilted parts by their corners) is inside X 188..224 below Y 12, and the tilted lintel's low corner is not under 12
+		local intrude, lintelLow = {}, 1e9
+		for _, d in ipairs(Gt:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local lo, hi = ext(d)
+				if lo.X < LANE1 - 0.001 and hi.X > LANE0 + 0.001 and lo.Y < 12 - 0.001 then table.insert(intrude, d.Name) end
+				if d.Name:find("^Lintel_") then lintelLow = math.min(lintelLow, lo.Y) end
+			end
+		end
+		-- the lintel: Lintel_0, 1, 7, 8 stand, 2..6 are gone, so nothing spans X 196..216 at Y 12..16; the teeth over the gap are gone, Tooth_1 and Tooth_5 stay, Tooth_5 broken short
+		local lint, gapHit = {}, 0
+		for _, d in ipairs(Gt:GetChildren()) do
+			if d.Name:find("^Lintel_") then lint[d.Name] = true end
+			if d:IsA("BasePart") and (d.Name:find("^Lintel_") or d.Name:find("^Tooth_")) then
+				local lo, hi = ext(d)
+				if lo.X < 215 and hi.X > 197 then gapHit += 1 end -- (the turned Lintel_1 overhangs its slot by 0.37 on each side: it ends at X 196.4)
+			end
+		end
+		local teeth = 0
+		for _, d in ipairs(Gt:GetChildren()) do if d.Name:find("^Tooth_") then teeth += 1 end end
+		local t1, t5 = Gt:FindFirstChild("Tooth_1"), Gt:FindFirstChild("Tooth_5")
+		check(("PLAN 2 gate 7 BROKEN at Z %d (Zones.gateZ(7)): towers' footprints X 180..188 / 224..232, Z %d..%d (opening X %g..%g = 36 wide); both towers stand whole to Y 20 (TowerLeft_4 / TowerRight_4), the left is broken off at Y %.1f (no crown), the right is full height (Y %.1f) with its crown slipped (%d parts); the opening is clear from Y 0 to 12 (%d gate parts inside it, tilted lintel's low corner Y %.2f); lintel pieces %s, none over X 197..215 (%d), %d teeth (Tooth_5 top %.1f)"):format(
+				g, g - 5, g + 3, xhi(Gt.TowerLeft_0), xlo(Gt.TowerRight_0), leftTop, rightTop, crown2, #intrude, lintelLow, (function() local t = {} for k in pairs(lint) do table.insert(t, k) end table.sort(t) return table.concat(t, ",") end)(), gapHit, teeth, t5 and top(t5) or -1),
+			tl4 and tr4 and near(top(tl4), 20) and near(top(tr4), 20) and near(xhi(Gt.TowerLeft_0), LANE0) and near(xlo(Gt.TowerRight_0), LANE1) and near(xlo(Gt.TowerLeft_0), 180) and near(xhi(Gt.TowerRight_0), 232) and near(zlo(Gt.TowerLeft_0), g - 5) and near(zhi(Gt.TowerLeft_0), g + 3)
+				and near(zlo(Gt.TowerRight_0), g - 5) and near(zhi(Gt.TowerRight_0), g + 3) and leftTop >= 28 and leftTop <= 30.01 and crown1 == 0 and rightTop >= 40 and crown2 >= 3 and #intrude == 0 and lintelLow >= 12 - 1e-3
+				and lint.Lintel_0 and lint.Lintel_1 and lint.Lintel_7 and lint.Lintel_8 and not (lint.Lintel_2 or lint.Lintel_3 or lint.Lintel_4 or lint.Lintel_5 or lint.Lintel_6) and gapHit == 0 and teeth == 2 and t1 and t5 and near(top(t5), 17) and Gt:GetAttribute("OpeningCenterX") == CX and Gt:GetAttribute("ZoneId") == 7)
+		-- cracks: ink slabs on the faces toward zone 6 (-Z) and the room (+Z), each with its back face on the tower face (so the visible face is 1 stud proud), none collides or queries
+		do
+			local nN, nF, bad = 0, 0, {}
+			for _, d in ipairs(Gt.Cracks:GetChildren()) do
+				if d.Name:find("^Crack_n_") then nN += 1; if not near(zhi(d), g - 5) then table.insert(bad, d.Name) end
+				elseif d.Name:find("^Crack_f_") then nF += 1; if not near(zlo(d), g + 3) then table.insert(bad, d.Name) end end
+				if d.CanCollide or d.CanQuery or d.CanTouch or not d.Anchored or not near(d.Size.Z, 1) then table.insert(bad, d.Name .. " flags") end
+			end
+			check(("GATE cracks: %d on the zone 6 faces (-Z), %d on the room faces (+Z), each 1 deep with its back face on the tower face (z %d / %d), nothing collides, queries or touches"):format(nN, nF, g - 5, g + 3), nN >= 6 and nF >= 6 and #bad == 0, table.concat(bad, ",", 1, math.min(#bad, 3)))
+		end
+		-- the rubble (ServerStorage.FlagWorld.ZONE7.GateRubble): bricks exist, none inside the lane strip (X 188..224, by corners), nothing collides, ground bricks sit on the floor, none sits inside another piece of the world
+		do
+			local GRb = W:FindFirstChild("GateRubble")
+			local nb, hard, onLane, floating, inside = 0, 0, 0, {}, {}
+			if GRb then
+				local op = OverlapParams.new()
+				for _, d in ipairs(GRb:GetDescendants()) do
+					if d:IsA("BasePart") then
+						nb += 1
+						if d.CanCollide or d.CanQuery or d.CanTouch or not d.Anchored then hard += 1 end
+						local lo, hi = ext(d)
+						if hi.X > LANE0 + 0.001 and lo.X < LANE1 - 0.001 then onLane += 1 end
+						local straight = d.CFrame.Rotation == CFrame.new().Rotation
+						if straight and not d:IsDescendantOf(GRb.HalfOut) then
+							if lo.Y < 1.3 then -- a ground brick: the floor under its centre is its bottom face's height
+								local r = workspace:Raycast(d.Position + Vector3.new(0, 0.1 - d.Size.Y / 2 + 0.2, 0), Vector3.new(0, -3, 0))
+								if not (r and math.abs(r.Position.Y - lo.Y) < 0.06) then table.insert(floating, ("%s (bottom %.2f, floor %s)"):format(d.Name, lo.Y, r and ("%.2f"):format(r.Position.Y) or "none")) end
+							end
+						end
+						if straight then
+							for _, h in ipairs(workspace:GetPartBoundsInBox(d.CFrame, d.Size - Vector3.new(0.2, 0.2, 0.2), op)) do
+								if not h:IsDescendantOf(GRb) and not CollectionService:HasTag(h, "HFB_Blocker") then table.insert(inside, d.Name .. " in " .. h:GetFullName():gsub("^Workspace%.", "")); break end
+							end
+						end
+					end
+				end
+			end
+			check(("GATE rubble: %d bricks (> 0), %d not anchored-and-inert, %d touching the lane strip X %g..%g (none allowed), %d ground bricks not seated on the floor, %d sitting inside another piece of the world"):format(nb, hard, onLane, LANE0, LANE1, #floating, #inside),
+				nb >= 30 and hard == 0 and onLane == 0 and #floating == 0 and #inside == 0, table.concat(floating, "; ", 1, math.min(#floating, 3)) .. " || " .. table.concat(inside, "; ", 1, math.min(#inside, 3)))
+		end
 		local noSign = Gt:FindFirstChild("Sign") == nil and Gt:FindFirstChild("SignGui", true) == nil
 		local arrows = 0
 		for _, d in ipairs(R:GetDescendants()) do if d:IsA("BasePart") and (d.Name:find("^Arrow") or d.Name:find("^Chevron")) then arrows += 1 end end
@@ -162,18 +244,33 @@ local ok, err = pcall(function()
 		local fine = HZ:GetAttribute("HazardId") == 7 and CollectionService:HasTag(HZ, "HFB_Hazard") and typeof(home) == "CFrame" and near(home.Position.X, CX) and near(home.Position.Z, g + REG.THROAT_LEN / 2) and near(home.Position.Y, 0.2) and HZ:GetAttribute("LaneWidth") == 36
 		local kids = 0
 		for k = 1, S.prints do if HZ:FindFirstChild("Shadow_" .. k) then kids += 1 end if HZ:FindFirstChild("Foot_" .. k) then kids += 1 end end
-		check(("CONTRACT 3.1 Hazard_7: tag HFB_Hazard, HazardId 7, TrackHome (%s), LaneWidth 36, Shadow_1..3 and Foot_1..3 (%d of 6), Leg, Atomic"):format(home and ("%g, %g, %g"):format(home.Position.X, home.Position.Y, home.Position.Z) or "nil", kids),
-			fine and kids == 6 and HZ:FindFirstChild("Leg") ~= nil and HZ.ModelStreamingMode == Enum.ModelStreamingMode.Atomic)
-		local hard, footMin, legMin = 0, 1e9, 1e9
+		check(("CONTRACT 3.1 Hazard_7: tag HFB_Hazard, HazardId 7, TrackHome (%s), LaneWidth 36, Shadow_1..3 and Foot_1..3 (%d of 6), Atomic"):format(home and ("%g, %g, %g"):format(home.Position.X, home.Position.Y, home.Position.Z) or "nil", kids),
+			fine and kids == 6 and HZ.ModelStreamingMode == Enum.ModelStreamingMode.Atomic)
+		local hard, footMin = 0, 1e9
 		for _, d in ipairs(HZ:GetDescendants()) do
 			if d:IsA("BasePart") then
 				if d.CanCollide or d.CanQuery or d.CanTouch or not d.Anchored then hard += 1 end
 				if d:FindFirstAncestorWhichIsA("Model") and d.Parent and d.Parent.Name:find("^Foot_") then footMin = math.min(footMin, d.Position.Y - d.Size.Y / 2) end
 			end
 		end
-		local leg = HZ:FindFirstChild("Leg")
-		if leg then legMin = leg.Position.Y - leg.Size.Y / 2 end
-		check(("CONTRACT 3.1 nothing of Hazard_7 collides, is queried or touched (%d); the feet's up pose is above the wall tops (bottom Y %g > 32), the leg column starts above Y 40 (Y %g)"):format(hard, footMin, legMin), hard == 0 and footMin > 32 and legMin >= 40)
+		-- 2026-12-03 (the manager: "CHECK THIS WEIRD green statue"): no static Leg; each foot carries its own leg, a blocky stepped one, inside its Foot_k Model so it moves with the foot
+		local legsOk, legWhy, oldLeg, legTop = true, {}, {}, 0
+		for k = 1, S.prints do
+			local foot = HZ:FindFirstChild("Foot_" .. k)
+			for _, nm in ipairs({ "Shin", "Knee", "Thigh", "ThighCap" }) do
+				if not (foot and foot:FindFirstChild(nm) and foot[nm]:IsA("BasePart")) then legsOk = false; table.insert(legWhy, ("Foot_%d.%s"):format(k, nm)) end
+			end
+			local an, cap, body = foot and foot:FindFirstChild("Ankle"), foot and foot:FindFirstChild("ThighCap"), foot and foot:FindFirstChild("Body")
+			if an and cap and body then legTop = (cap.Position.Y + cap.Size.Y / 2) - (body.Position.Y - body.Size.Y / 2) end
+			if foot and foot:FindFirstChild("Shin") and foot:FindFirstChild("Thigh") then
+				local sh, th = foot.Shin, foot.Thigh
+				if not (near(sh.Size.X, 4) and near(sh.Size.Y, 14) and near(sh.Size.Z, 4) and near(th.Size.X, 6) and near(th.Size.Y, 12) and near(th.Size.Z, 6) and near(foot.Knee.Size.Y, 2) and near(cap.Size.X, 4) and near(cap.Size.Y, 2) and near(cap.Size.Z, 4)) then legsOk = false; table.insert(legWhy, "Foot_" .. k .. " sizes") end
+				if not (near(foot.Shin.Position.Y - 7, an.Position.Y + 2, 0.01) and near(foot.Thigh.Position.Y - 6, foot.Knee.Position.Y + 1, 0.01)) then legsOk = false; table.insert(legWhy, "Foot_" .. k .. " stack") end
+			end
+		end
+		for _, d in ipairs(HZ:GetDescendants()) do if d.Name == "Leg" or d.Name == "LegBand" then table.insert(oldLeg, d:GetFullName()) end end
+		check(("CONTRACT 3.1 each Foot_k carries its own leg (Shin 4 x 14 x 4, Knee band, Thigh 6 x 12 x 6, ThighCap 4 x 2 x 4 stepped in) %s, no part named Leg or LegBand in Hazard_7 (%d); nothing of Hazard_7 collides, is queried or touched (%d); the feet's up pose is above the wall tops (bottom Y %g > 32); each leg is %g tall above its foot's bottom"):format(legsOk and "present and stacked" or ("BROKEN: " .. table.concat(legWhy, ",")), #oldLeg, hard, footMin, legTop),
+			legsOk and #oldLeg == 0 and hard == 0 and footMin > 32 and near(legTop, 38, 0.01))
 		-- the room: 170 long, 92 wide, walls 32, lane stripe 36
 		local rLA, rR = WL:FindFirstChild("Room_LA"), WL:FindFirstChild("Room_R")
 		local endBody = EW.Wall.Body_1
@@ -198,6 +295,19 @@ local ok, err = pcall(function()
 			okGE = near(zlo(end6[1]), ZC.M5.LANE_END_Z - 2) and near(zhi(end6[1]), ZC.M5.LANE_END_Z) and near(zlo(end6[2]), ZC.M5.LANE_END_Z - 2) and near(xlo(end6[1]), XL - 2) and near(xhi(end6[1]), CX - 26) and near(xlo(end6[2]), CX + 26) and near(xhi(end6[2]), XR + 2)
 		end
 		check(("PLAN 1 and 2 zone 6's end wall cracked open at gate 7: 2 wall runs stay (Z %d..%d, X %g..%g and %g..%g), the opening X %g..%g between the towers is clear"):format(ZC.M5.LANE_END_Z - 2, ZC.M5.LANE_END_Z, end6[1] and xlo(end6[1]) or -1, end6[1] and xhi(end6[1]) or -1, end6[2] and xlo(end6[2]) or -1, end6[2] and xhi(end6[2]) or -1, LANE0, LANE1), okGE)
+		-- 2026-12-03: the two wall edges facing the opening are a stepped break line (left from Y 22 / 26 / 29, right from Y 24 / 28 / 29, going away from the gap), not a straight cut
+		do
+			local function topIn(x0, x1)
+				local m = -1e9
+				for _, d in ipairs(GE:GetDescendants()) do
+					if d:IsA("BasePart") and d.Transparency < 1 and not d:IsDescendantOf(GE.Guard) and xlo(d) < x1 - 0.01 and xhi(d) > x0 + 0.01 then m = math.max(m, top(d)) end
+				end
+				return m
+			end
+			local l1, l2, l3, r1, r2, r3 = topIn(176, 180), topIn(172, 176), topIn(168, 172), topIn(232, 236), topIn(236, 240), topIn(240, 242)
+			check(("PLAN 2 the wall edges are ragged: left edge steps top out at Y %g / %g / %g (<= 22 / 26 / 29), right at %g / %g / %g (<= 24 / 28 / 29); 5 half-out bricks on the treads; the runs' bodies are unchanged (opening and blockers as before)"):format(l1, l2, l3, r1, r2, r3),
+				l1 <= 22.01 and l2 <= 26.01 and l3 <= 29.01 and r1 <= 24.01 and r2 <= 28.01 and r3 <= 29.01 and l1 > l2 - 12 and #(W.GateRubble.HalfOut:GetChildren()) == 5)
+		end
 		-- the bay (left), hero A, hero B
 		local bayBack, sideA, sideB = WL:FindFirstChild("BayBack_L"), WL:FindFirstChild("BaySideA_L"), WL:FindFirstChild("BaySideB_L")
 		local LM, HB = R.Landmark, R.HeroB
@@ -293,7 +403,7 @@ local ok, err = pcall(function()
 				end
 			end
 			local MX0 = (XL - 16 - 2 - 16) - 40
-			sweep(R, g - 5, g + REG.ROOM_END, MX0 - 8, 2 * CX - MX0 + 8, "Region")
+			sweep(R, g - 6, g + REG.ROOM_END, MX0 - 8, 2 * CX - MX0 + 8, "Region") -- g - 6: the gate's cracks stand 1 stud in front of the towers' zone 6 faces
 			sweep(EW, Z7.LANE_END_Z - 6, Z7.LANE_END_Z, XL - 2, XR + 2, "EndWall7")
 			sweep(GE, ZC.M5.LANE_END_Z - 5, ZC.M5.LANE_END_Z, XL - 2, XR + 2, "Z6GateEnds")
 			sweep(HZ, g, g + REG.THROAT_LEN, LANE0, LANE1, "Hazard_7")

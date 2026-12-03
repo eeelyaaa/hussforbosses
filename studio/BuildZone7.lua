@@ -5,7 +5,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- only while ZONE7 is on. With the flag off the world is exactly the M6 world.
 --   require(game.ServerStorage.DevSync:Clone()).run("BuildZone7.lua")     re-runnable: replaces its own `Region` Model and nothing else in the folder
 -- What it makes (Model `Region`, Nonatomic as the six zones'): Dirt, Floor, Lane (gate stretch, throat, room), Walls (Throat_L/R, Return_L/R, Room_LA/LB (bay left: zone 7 is ODD), Room_R, BayBack/BaySide), Gate (the standard
--- arch), Shoulder (planters), Props (ferns, tar pools with amber cubes, bone piles, rocks), Toppers, Hangers, Niches, Bands, FloorFill, Landmark (hero A: a ribcage arch over the bay, 58 tall), HeroB (a stepped skull
+-- arch, BROKEN open 2026-12-03: snapped lintel, ragged towers, cracks), Shoulder (planters), Props (ferns, tar pools with amber cubes, bone piles, rocks), Toppers, Hangers, Niches, Bands, FloorFill, Landmark (hero A: a ribcage arch over the bay, 58 tall), HeroB (a stepped skull
 -- cliff behind the right wall, 72 tall, amber eyes facing the gate), Mountains (stepped fern hills), Guards (invisible blockers), RoamArea (HFB_RoamArea, Zone 7), RoamBlocks (the pools' keep-outs).
 -- NOT here: the new end wall (Z 1634..1636), zone 6's end wall replacement and the FlagWorld directives (BuildLaneEnd.lua), Hazard_7 (BuildHazards.lua).
 -- TEAM CALLS (decisions.md): the throat has NO TrackL/TrackR hazard frame (Hazard_7's three prints are the hazard marking); hero A does not collide (the bay is blocked at its mouth); fern leaves from the kit
@@ -534,35 +534,93 @@ do
 	CollectionService:AddTag(box, ZC.ROAM_AREA_TAG)
 end
 
--- ---------------------------------------------------------------- the gate into zone 7 (the standard arch: towers 8 x 8 x 40 banded in the entered zone's colours, lintel, five teeth, a bone crown on each tower)
+-- ---------------------------------------------------------------- the gate into zone 7 (the standard arch (towers 8 x 8 x 40 banded in the entered zone's colours, lintel, five teeth, a bone crown on each tower), BROKEN open from inside: see below)
+-- 2026-12-03 (builder-z7fix, on the manager's word: "the gate is not broken at all. we need that broken"): the arch is the one the wall burst through from inside. Left tower broken off
+-- at Y 24..30 (stepped, no crown), right tower full height with two bitten corners and a slipped (tilted) crown, the lintel snapped (Lintel_2..6 gone, Lintel_1 tilted, Lintel_7 half),
+-- two teeth left (Tooth_5 broken short), ink cracks up the faces that look toward zone 6 (-Z) and the room (+Z). The opening stays X 188..224 and clear from Y 0 to 12 (nothing hangs lower than 12).
+-- The rubble is BuildLaneEnd.lua's (ServerStorage.FlagWorld.ZONE7.GateRubble); the wall edges' break line is Z6GateEnds'.
 do
 	local Gt = Instance.new("Model")
 	Gt.Name = "Gate"
 	Gt:SetAttribute("ZoneId", ZN)
 	Gt:SetAttribute("OpeningCenterX", CX)
+	Gt:SetAttribute("Broken", true)
 	Gt.Parent = R
+	local Z0, Z1, ZM = g - 5, g + 3, g - 1 -- the towers' depth 1431..1439 and its middle: a tower is four 4 x 4 quarters (n = zone 6 side, f = room side; a = low X, b = high X)
+	local function tierCol(i) return (i % 2 == 0) and pal.floorA or pal.floorB end
 	for ti, t in ipairs({ { 180, 188 }, { 224, 232 } }) do
 		local side = (ti == 1) and "Left" or "Right"
+		local xm = (t[1] + t[2]) / 2
+		local Q = { an = { t[1], xm, Z0, ZM }, bn = { xm, t[2], Z0, ZM }, af = { t[1], xm, ZM, Z1 }, bf = { xm, t[2], ZM, Z1 } }
+		local function quarter(q, y0, y1, col, tag) -- a block of one quarter, Y y0..y1
+			local r = Q[q]
+			mk(Gt, ("Tower%s_%s_%s"):format(side, tag, q), r[1], r[3], r[2], r[4], y0, y1 - y0, col)
+		end
 		-- zone 6's closed room floor runs to g - 2 under the towers' first 3 studs: the base tier starts ON it (Y 0..4) and a foot (Y -1..0) fills only what lies past that floor, so no two bottom faces or sides coincide
-		mk(Gt, ("Tower%s_0"):format(side), t[1], g - 5, t[2], g + 3, 0, 4, pal.floorA)
-		mk(Gt, ("Tower%s_Foot"):format(side), t[1], g - 2, t[2], g + 3, -1, 1, pal.floorA)
-		for i = 1, 9 do
-			mk(Gt, ("Tower%s_%d"):format(side, i), t[1], g - 5, t[2], g + 3, 4 * i, 4, (i % 2 == 0) and pal.floorA or pal.floorB)
+		mk(Gt, ("Tower%s_0"):format(side), t[1], Z0, t[2], Z1, 0, 4, pal.floorA)
+		mk(Gt, ("Tower%s_Foot"):format(side), t[1], g - 2, t[2], Z1, -1, 1, pal.floorA)
+		local full = (ti == 1) and 5 or 7 -- whole tiers that stand: left to Y 24, right to Y 32
+		for i = 1, full do
+			mk(Gt, ("Tower%s_%d"):format(side, i), t[1], Z0, t[2], Z1, 4 * i, 4, tierCol(i))
 		end
-		for cxi, cx in ipairs({ t[1], t[2] - 2 }) do
-			for czi, cz in ipairs({ g - 5, g + 1 }) do
-				mk(Gt, ("Tower%s_Merlon%d%d"):format(side, cxi, czi), cx, cz, cx + 2, cz + 2, TOWER_H, 2, pal.capB)
-			end
+		if ti == 1 then
+			-- the broken-off left tower: a stepped, jagged top of 2 and 4 stud blocks between Y 24 and 30, no crown, no merlons
+			quarter("an", 24, 28, tierCol(6), "6")
+			quarter("bn", 24, 26, tierCol(6), "6")
+			quarter("af", 24, 28, tierCol(6), "6")
+			quarter("af", 28, 30, tierCol(7), "7")
+			mk(Gt, "TowerLeft_Chunk", 184, Z1 - 2, 186, Z1, 24, 2, pal.floorB) -- a stub on the broken top (x 184..186, the room-side 2 studs)
+		else
+			-- the right tower stays full height with two bitten corners: tier 8 loses the (low X, zone 6 side) quarter, tier 9 loses it and the (high X, room side) one; two merlons left
+			for _, q in ipairs({ "bn", "af", "bf" }) do quarter(q, 32, 36, tierCol(8), "8") end
+			for _, q in ipairs({ "bn", "af" }) do quarter(q, 36, 40, tierCol(9), "9") end
+			mk(Gt, "TowerRight_Merlon_bn", 230, Z0, 232, Z0 + 2, TOWER_H, 2, pal.capB)
+			mk(Gt, "TowerRight_Merlon_af", 224, g + 1, 226, g + 3, TOWER_H, 2, pal.capB)
 		end
 	end
-	for i = 0, 8 do
-		mk(Gt, "Lintel_" .. i, LANE0 + 4 * i, g - 2, LANE0 + 4 * i + 4, g, 12, 4, (i % 2 == 0) and pal.floorB or pal.floorA)
+	-- the lintel snapped: the two outer pieces each side stay. Nothing may hang below Y 12 (the opening's clear height): Lintel_1 is turned 12 degrees with its low corner ON Y 12 (centre 12 + 2cos + 2sin),
+	-- Lintel_7 lost its top half (Y 12..14), Lintel_0 and Lintel_8 are as built
+	mk(Gt, "Lintel_0", LANE0, g - 2, LANE0 + 4, g, 12, 4, tierCol(1))
+	do
+		local th = math.rad(12)
+		local p = mk(Gt, "Lintel_1", LANE0 + 4, g - 2, LANE0 + 8, g, 12, 4, tierCol(2))
+		p.CFrame = CFrame.new(LANE0 + 6, 12 + 2 * math.cos(th) + 2 * math.sin(th) + 0.02, g - 1) * CFrame.Angles(0, 0, -th) -- the gap-side end dips (clockwise seen from zone 6), its low corner 0.02 above Y 12
 	end
-	for i, v in ipairs({ { 188, 192 }, { 196, 200 }, { 204, 208 }, { 212, 216 }, { 220, 224 } }) do
-		F.box(Gt, "Tooth_" .. i, v[1], v[2], 16, (i == 3) and 20 or 18, g - 2, g, (i == 3) and "pop" or "wallC", ZN)
+	mk(Gt, "Lintel_7", LANE0 + 28, g - 2, LANE0 + 32, g, 12, 2, tierCol(2))
+	mk(Gt, "Lintel_8", LANE0 + 32, g - 2, LANE0 + 36, g, 12, 4, tierCol(1))
+	F.box(Gt, "Tooth_1", 188, 192, 16, 18, g - 2, g, "wallC", ZN)
+	F.box(Gt, "Tooth_5", 220, 224, 16, 17, g - 2, g, "wallC", ZN) -- broken short
+	-- the right tower's crown slid: the whole crown turned 14 degrees about the tower top's middle (rigid, so it stays one crown). The left tower has none
+	do
+		local t = { 224, 232 }
+		F.place(Gt, "Crown2", R7.CROWN, ZN, function(r) return t[1] + r.a0, t[1] + r.a1, TOWER_H + r.y0, TOWER_H + r.y1, g - 5 + r.d0, g - 5 + r.d1 end, {})
+		local pivot = CFrame.new((t[1] + t[2]) / 2, TOWER_H, g - 1)
+		local rot = pivot * CFrame.Angles(0, 0, math.rad(-14)) * pivot:Inverse()
+		for _, d in ipairs(Gt:GetChildren()) do
+			if d:IsA("BasePart") and d.Name:find("^Crown2_") then d.CFrame = rot * d.CFrame end
+		end
 	end
-	for ti, t in ipairs({ { 180, 188 }, { 224, 232 } }) do
-		F.place(Gt, "Crown" .. ti, R7.CROWN, ZN, function(r) return t[1] + r.a0, t[1] + r.a1, TOWER_H + r.y0, TOWER_H + r.y1, g - 5 + r.d0, g - 5 + r.d1 end, {})
+	-- the cracks: ink slabs 2 wide, 4 tall, each shifted a stud from the one below so they join (areas abut, never overlap: the rule of BuildZone7Tease's Cracks); 1 stud deep, the back face ON the tower face
+	-- (the opposite facing: a hidden contact face), the front face 1 stud proud. n = the face that looks at zone 6 (z 1430..1431), f = the face that looks at the room (z 1439..1440).
+	-- The room-side cracks stay where the throat walls (X 185..187 / 225..227, cells 1 proud, from Z 1439) leave the tower's face free.
+	do
+		local Cr = Instance.new("Folder")
+		Cr.Name = "Cracks"
+		Cr.Parent = Gt
+		local ink = C.ink
+		local CRACKS = {
+			{ "n", 183, 185, 4, 8 }, { "n", 184, 186, 8, 12 }, { "n", 183, 185, 12, 16 }, { "n", 182, 184, 16, 20 }, { "n", 181, 183, 20, 24 }, { "n", 185, 188, 13, 15 }, -- left tower, zone 6 side
+			{ "n", 227, 229, 6, 10 }, { "n", 228, 230, 10, 14 }, { "n", 227, 229, 14, 18 }, { "n", 226, 228, 18, 22 }, { "n", 227, 229, 22, 26 }, { "n", 228, 230, 26, 30 }, -- right tower, zone 6 side
+			{ "n", 229, 232, 15, 17 }, { "n", 224, 226, 19, 21 },
+			{ "f", 181, 183, 10, 14 }, { "f", 182, 184, 14, 18 }, { "f", 181, 183, 18, 22 }, { "f", 180, 182, 22, 26 }, -- left tower, room side
+			{ "f", 229, 231, 16, 20 }, { "f", 228, 230, 20, 24 }, { "f", 229, 231, 24, 28 }, { "f", 230, 232, 28, 32 }, { "f", 229, 231, 32, 36 }, -- right tower, room side
+		}
+		for i, c in ipairs(CRACKS) do
+			local z0, z1 = Z0 - 1, Z0
+			if c[1] == "f" then z0, z1 = Z1, Z1 + 1 end
+			local p = mk(Cr, ("Crack_%s_%02d"):format(c[1], i), c[2], z0, c[3], z1, c[4], c[5] - c[4], ink, { nocollide = true })
+			p.CanQuery = false; p.CanTouch = false; p.CastShadow = false
+		end
 	end
 end
 

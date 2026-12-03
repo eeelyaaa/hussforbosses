@@ -11,7 +11,7 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   R  reach / strip: reach(7) = 14 (inside the 30-stud throat), inStripId covers the prints, IDS stays the six, STOMP_ID = 7
 --   C  the client half: Controllers/Hazards poses id 7 from Shared/Hazards.stompState and Clock (source scan); stompFootLift lands at warn_s
 --   M  the real Hazard_7 model (builder, M75-WORLD), wherever it is: HazardId 7, TrackHome = (206, y, 1451), LaneWidth 36, Print_k pads at
---      the contract's centres within 0.05, Shadow_k, Foot_k, Leg, nothing collides, parked under ServerStorage.FlagWorld.ZONE7 (FAIL until built)
+--      the contract's centres within 0.05, Shadow_k, Foot_k (each with Shin, Knee, Thigh; no static Leg since 2026-12-03), nothing collides, parked under ServerStorage.FlagWorld.ZONE7 (FAIL until built)
 local RS = game:GetService("ReplicatedStorage")
 local CS = game:GetService("CollectionService")
 local SH = require(RS.Shared.Hazards)
@@ -224,7 +224,16 @@ do
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") and d.CanCollide then table.insert(collide, d.Name) end
 		end
-		check("M5 Leg present; nothing of Hazard_7 collides", model:FindFirstChild("Leg", true) ~= nil and #collide == 0, #collide > 0 and table.concat(collide, ",") or nil)
+		local legsOk, legWhy = true, {}
+		for k = 1, 3 do
+			local foot = model:FindFirstChild("Foot_" .. k)
+			for _, nm in ipairs({ "Shin", "Knee", "Thigh" }) do
+				if not (foot and foot:FindFirstChild(nm) and foot[nm]:IsA("BasePart")) then legsOk = false; table.insert(legWhy, ("Foot_%d.%s missing"):format(k, nm)) end
+			end
+		end
+		local oldLeg = {}
+		for _, d in ipairs(model:GetDescendants()) do if d.Name == "Leg" or d.Name == "LegBand" then table.insert(oldLeg, d:GetFullName()) end end
+		check("M5 each Foot_k carries its own leg (Shin, Knee, Thigh), no part named Leg in Hazard_7 (changed 2026-12-03); nothing of Hazard_7 collides", legsOk and #oldLeg == 0 and #collide == 0, (#collide > 0 and table.concat(collide, ",")) or (#oldLeg > 0 and table.concat(oldLeg, ",")) or table.concat(legWhy, ","))
 	end
 end
 
