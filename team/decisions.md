@@ -3270,3 +3270,9 @@ The manager: "i like option A. yea let's target Friday morning. event alongside 
 
 ## 2026-12-03 the manager, a rule for future zones
 "cool. make note that all future zones should have their own stampede models, and go faster each zone." Written into `requirements/roadmap/roadmap.md` section 10 as a rule for every zone after 7 (zone 7's 110 is the base). Nothing built now.
+
+## 2026-12-03 the manager on hazards during a Stampede (the 11:02 save)
+"it looks like only the gate 7 stompers actually make the stampede go apart and the boss to drop. is that intended?" then "well i stood in the way of the log and never dropped the boss. while i had the stampede effect."
+- Cause (read in `Systems/Hazards.lua` line 184): the slack comes from the player's speed stat, not their movement; at the manager's plain carry 64.7 the log cannot reach them even standing still. HAZ-1 kept that for pack carriers.
+- TEAM CALL REL75-HAZ-2: while the pack is on, the slack is that of the base carry (no upgrades, no pass) for every carrier, Big Stomp's cap on top. Carriers without the pack unchanged; that older rule (an upgraded player standing in a hazard is not hit) is reported to the manager as a later question. Sent to the Stampede scripter (opus, `scripter-rel75e`). The 11:02 save is superseded once this passes.
+- CANCELLED: REL75-HAZ-2. The manager (2026-12-03): "no no don't fix it. leave it as it is." Hazards stay as in the 11:02 save (HAZ-1: a pack carrier's slack is that of their own speed without the pack, so a well-upgraded carrier is hit by few hazards). The scripter was told to stop and restore its files. The 11:02 save remains the one to publish.
