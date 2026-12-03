@@ -1,0 +1,805 @@
+{
+"_doc": "Club Tail (z7_t3, Rare, tailed striker): low, an armoured back of square bone plates, a brick club on the tail; charcoal with bone plates and a rust band on the club. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t3.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t3",
+"cube": 0.26,
+"height_cubes": 25,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"c1": "#5A4A4E",
+"c2": "#4E4044",
+"c3": "#66565A",
+"pl": "#EFE6CF",
+"pl2": "#E3D8BC",
+"club": "#3A2E32",
+"band": "#B5563C"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Head": {
+"pivot": [
+0,
+-7,
+8
+]
+},
+"FistL": {
+"pivot": [
+7,
+-5,
+8
+]
+},
+"FistR": {
+"pivot": [
+-7,
+-5,
+8
+]
+},
+"LegL": {
+"pivot": [
+6,
+8,
+6
+]
+},
+"LegR": {
+"pivot": [
+-6,
+8,
+6
+]
+},
+"TailA": {
+"pivot": [
+0,
+11,
+10
+]
+},
+"TailB": {
+"pivot": [
+0,
+17,
+15
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+0,
+-6,
+4,
+8,
+11,
+12
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-5,
+12,
+7,
+10,
+13
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-5,
+13,
+2,
+-3,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+3,
+-5,
+13,
+5,
+-3,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+-5,
+8,
+9,
+-3,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+-5,
+11,
+10,
+-4,
+12
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-2,
+13,
+2,
+0,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+3,
+-2,
+13,
+5,
+0,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+-2,
+8,
+9,
+0,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+-2,
+11,
+10,
+-1,
+12
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+1,
+13,
+2,
+3,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+3,
+1,
+13,
+5,
+3,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+1,
+8,
+9,
+3,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+1,
+11,
+10,
+2,
+12
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+4,
+13,
+2,
+6,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+3,
+4,
+13,
+5,
+6,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+4,
+8,
+9,
+6,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+4,
+11,
+10,
+5,
+12
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+7,
+13,
+2,
+9,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+3,
+7,
+13,
+5,
+9,
+14
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+7,
+8,
+9,
+9,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+8,
+7,
+11,
+10,
+8,
+12
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "LegL",
+"box": [
+5,
+6,
+0,
+8,
+10,
+5
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "FistL",
+"box": [
+5,
+-5,
+3,
+8,
+-2,
+7
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-11,
+0,
+11,
+-4,
+6
+],
+"c": [
+"c1",
+"c2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-12,
+0,
+7,
+-11,
+2
+],
+"c": [
+"pl"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+8,
+-12,
+0,
+9,
+-11,
+2
+],
+"c": [
+"pl"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+10,
+-12,
+0,
+11,
+-11,
+2
+],
+"c": [
+"pl"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "Head",
+"box": [
+0,
+-13,
+4,
+4,
+-6,
+10
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+10,
+5,
+-8,
+11
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-13,
+6,
+4,
+-12,
+9
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-13,
+6,
+2,
+-12,
+8
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-13,
+4,
+3,
+-12,
+6
+],
+"c": [
+"mouth"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-13,
+4,
+2,
+-12,
+5
+],
+"c": [
+"pink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-13,
+5,
+2,
+-12,
+6
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-14,
+9,
+4,
+-13,
+10
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+8,
+2,
+-13,
+9
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "TailA",
+"seg": [
+0,
+11,
+9,
+0,
+17,
+15,
+2.6
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+]
+},
+{
+"g": "TailA",
+"box": [
+1,
+12,
+12,
+3,
+14,
+13
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"seg": [
+0,
+17,
+15,
+0,
+19,
+20,
+2.0
+],
+"c": [
+"c1",
+"c1",
+"c1",
+"c2",
+"c2",
+"c3"
+]
+},
+{
+"g": "TailB",
+"box": [
+0,
+17,
+19,
+4,
+24,
+25
+],
+"c": [
+"club"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+4,
+18,
+20,
+5,
+23,
+24
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+0,
+18,
+25,
+3,
+23,
+26
+],
+"c": [
+"pl"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+0,
+17,
+19,
+4,
+18,
+25
+],
+"c": [
+"band"
+],
+"mirror": true,
+"paint": true
+}
+]
+}

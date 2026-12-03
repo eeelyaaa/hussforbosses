@@ -1,0 +1,631 @@
+{
+"_doc": "Nip Raptor (z7_t1, Common, zone 7 anchor, biped with legs): small, leaning forward, long stiff tail, big head; mustard with fern-green bands. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t1.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t1",
+"cube": 0.2,
+"height_cubes": 21,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"m1": "#E0AE3E",
+"m2": "#D19E32",
+"m3": "#EBBE55",
+"st": "#3E7D3A",
+"st2": "#35703A",
+"bel": "#EFE6CF",
+"claw": "#F4EAD2"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"LegL": {
+"pivot": [
+3,
+1,
+8
+]
+},
+"LegR": {
+"pivot": [
+-3,
+1,
+8
+]
+},
+"Head": {
+"pivot": [
+0,
+-5,
+14
+]
+},
+"FistL": {
+"pivot": [
+4,
+-6,
+11
+]
+},
+"FistR": {
+"pivot": [
+-4,
+-6,
+11
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+0,
+-5,
+7,
+4,
+6,
+13
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-7,
+8,
+3,
+-5,
+13
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-7,
+12,
+3,
+-4,
+15
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"seg": [
+0,
+5,
+10.5,
+0,
+13,
+12,
+2.4
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+13,
+12,
+0,
+21,
+13,
+1.5
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+21,
+13,
+0,
+25,
+13.5,
+0.9
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+]
+},
+{
+"g": "Body",
+"box": [
+0,
+-7,
+7,
+3,
+4,
+9
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+-2,
+11,
+5,
+-1,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+2,
+11,
+5,
+3,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+6,
+11,
+5,
+7,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+10,
+11,
+5,
+11,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+14,
+11,
+5,
+15,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+18,
+11,
+5,
+19,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+-5,
+22,
+11,
+5,
+23,
+16
+],
+"c": [
+"st",
+"st2"
+],
+"paint": true
+},
+{
+"g": "LegL",
+"box": [
+2,
+-1,
+4,
+5,
+4,
+9
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+2,
+1,
+1,
+5,
+4,
+5
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-3,
+0,
+5,
+3,
+1
+],
+"c": [
+"m2"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-4,
+0,
+2,
+-3,
+1
+],
+"c": [
+"claw"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+3,
+-4,
+0,
+4,
+-3,
+1
+],
+"c": [
+"claw"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+13,
+4,
+-5,
+20
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-12,
+20,
+3,
+-6,
+21
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-12,
+20,
+1,
+-6,
+21
+],
+"c": [
+"st"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+16,
+4,
+-13,
+19
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+16,
+2,
+-13,
+18
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-15,
+19,
+4,
+-14,
+20
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-15,
+18,
+2,
+-14,
+19
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+13,
+3,
+-13,
+15
+],
+"c": [
+"mouth"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+13,
+2,
+-13,
+14
+],
+"c": [
+"pink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+14,
+2,
+-13,
+15
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "FistL",
+"seg": [
+3,
+-6,
+11,
+4,
+-8,
+10,
+1.0
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+3,
+-12,
+7,
+7,
+-8,
+11
+],
+"c": [
+"m1",
+"m1",
+"m1",
+"m2",
+"m2",
+"m3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+3,
+-9,
+7,
+7,
+-8,
+11
+],
+"c": [
+"st"
+],
+"mirror": true,
+"mirror_group": "FistR",
+"paint": true
+}
+]
+}

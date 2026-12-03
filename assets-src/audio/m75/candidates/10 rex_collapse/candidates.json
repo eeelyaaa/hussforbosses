@@ -1,0 +1,28 @@
+{
+ "event": "Rumble Rex defeated: it falls apart into a pile of bricks and one glove waves (3D at the creature, heard to 120 studs, 2.0 s)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'it falls apart into a neat pile' (A ends with a small squeak for the waving glove)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: break/rock, break/crate at 0.25 s, two knocks, toy/squeak (the waving glove) at 1.25 s [DEFAULT]",
+   "length": "1.82 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.254 s; LUFS -14.8; lead 0 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: break/crate then dice/roll at 0.20 s (bricks tumbling)",
+   "length": "0.84 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.200 s; LUFS -15.1; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: impact/car, break/rock at 0.20 s, chips/stack at 0.50 s (bricks clacking into a pile)",
+   "length": "1.05 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.593 s; LUFS -15.8; lead 30 ms; tail faded"
+  }
+ ]
+}

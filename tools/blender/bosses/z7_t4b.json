@@ -1,0 +1,722 @@
+{
+"_doc": "Spike Stego (z7_t4b, Epic, tailed striker): a double row of upright bone plates with amber tips that rattle like dominoes, four tail spikes; forest green. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t4b.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t4b",
+"cube": 0.26,
+"height_cubes": 29,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"g1": "#3F7F4E",
+"g2": "#357045",
+"g3": "#4A8E58",
+"bel": "#CDE3B8",
+"pl": "#EFE6CF",
+"pl2": "#E3D8BC",
+"tip": "#F7B548",
+"sp": "#F4EAD2"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Head": {
+"pivot": [
+0,
+-9,
+10
+]
+},
+"FistL": {
+"pivot": [
+6,
+-4,
+9
+]
+},
+"FistR": {
+"pivot": [
+-6,
+-4,
+9
+]
+},
+"LegL": {
+"pivot": [
+6,
+10,
+7
+]
+},
+"LegR": {
+"pivot": [
+-6,
+10,
+7
+]
+},
+"TailA": {
+"pivot": [
+0,
+14,
+13
+]
+},
+"TailB": {
+"pivot": [
+0,
+21,
+15
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+0,
+-6,
+6,
+7,
+14,
+16
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-3,
+16,
+6,
+11,
+19
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+0,
+19,
+5,
+8,
+20
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-6,
+6,
+6,
+14,
+8
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+-5,
+16,
+2,
+-3,
+22
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+-5,
+21,
+2,
+-3,
+22
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+-2,
+16,
+2,
+0,
+24
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+-2,
+23,
+2,
+0,
+24
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+1,
+16,
+2,
+3,
+27
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+1,
+26,
+2,
+3,
+27
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+4,
+16,
+2,
+6,
+28
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+4,
+27,
+2,
+6,
+28
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+7,
+16,
+2,
+9,
+26
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+7,
+25,
+2,
+9,
+26
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+1,
+10,
+16,
+2,
+12,
+23
+],
+"c": [
+"pl",
+"pl2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+10,
+22,
+2,
+12,
+23
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "LegL",
+"box": [
+4,
+8,
+0,
+7,
+13,
+7
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-5,
+3,
+7,
+-2,
+8
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-9,
+0,
+9,
+-2,
+5
+],
+"c": [
+"g1",
+"g2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-10,
+0,
+5,
+-9,
+2
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-10,
+0,
+7,
+-9,
+2
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+8,
+-10,
+0,
+9,
+-9,
+2
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+6,
+3,
+-6,
+12
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+8,
+3,
+-13,
+11
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+8,
+1,
+-13,
+9
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-15,
+11,
+3,
+-14,
+12
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+10,
+1,
+-14,
+11
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+6,
+2,
+-13,
+8
+],
+"c": [
+"mouth"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+6,
+1,
+-13,
+7
+],
+"c": [
+"pink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-14,
+7,
+2,
+-13,
+8
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "TailA",
+"seg": [
+0,
+14,
+12,
+0,
+21,
+15,
+2.4
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+]
+},
+{
+"g": "TailB",
+"seg": [
+0,
+21,
+15,
+0,
+27,
+18,
+1.7
+],
+"c": [
+"g1",
+"g1",
+"g1",
+"g2",
+"g2",
+"g3"
+]
+},
+{
+"g": "TailB",
+"box": [
+1,
+23,
+18,
+2,
+24,
+21
+],
+"c": [
+"sp"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+2,
+23,
+20,
+3,
+24,
+23
+],
+"c": [
+"sp"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+2,
+23,
+22,
+3,
+24,
+23
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "TailB",
+"box": [
+1,
+26,
+18,
+2,
+27,
+21
+],
+"c": [
+"sp"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+2,
+26,
+20,
+3,
+27,
+23
+],
+"c": [
+"sp"
+],
+"mirror": true
+},
+{
+"g": "TailB",
+"box": [
+2,
+26,
+22,
+3,
+27,
+23
+],
+"c": [
+"tip"
+],
+"mirror": true,
+"paint": true
+}
+],
+"neon": [
+"tip"
+]
+}

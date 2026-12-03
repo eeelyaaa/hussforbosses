@@ -458,8 +458,9 @@ for _, tier in ipairs(Ids.SECOND_TIERS[7]) do
 	table.insert(Ids.CREATURES_Z7, Ids.creature(7, tier, 2))
 end
 -- The ids a roll can give with zoneCount live zones: ROLLABLE (the 36) for 6 or fewer; + the ten of zone 7 at 7.
+-- M7.5 (M75-CT): callers pass Config.Zones.count() (the switch, m7.5-contract.md section 1); Ids stays a leaf and never reads the flag.
 function Ids.rollable(zoneCount: number?): { string }
-	if typeof(zoneCount) == "number" and zoneCount >= 7 then
+	if typeof(zoneCount) == "number" and zoneCount >= Ids.ZONE_MAX then
 		local out = table.clone(Ids.ROLLABLE)
 		for _, id in ipairs(Ids.CREATURES_Z7) do
 			table.insert(out, id)

@@ -1,0 +1,468 @@
+{
+"_doc": "Swoop Ptero (z7_t2b, Uncommon, flyer): wide angular wings, a long crest behind the head, a long beak; sky blue with an amber crest. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t2b.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t2b",
+"cube": 0.22,
+"height_cubes": 24,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"s1": "#5E9AD6",
+"s2": "#5088C8",
+"s3": "#6CA8E0",
+"bel": "#EFE6CF",
+"mem": "#CFE6F5",
+"mem2": "#B8D8EE",
+"crest": "#F2A93A",
+"crest2": "#E0952A",
+"beak": "#F4EAD2",
+"claw": "#4A3A3E"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Head": {
+"pivot": [
+0,
+-1,
+14
+]
+},
+"WingL": {
+"pivot": [
+3,
+1,
+14
+]
+},
+"WingR": {
+"pivot": [
+-3,
+1,
+14
+]
+},
+"FistL": {
+"pivot": [
+9,
+-1,
+19
+]
+},
+"FistR": {
+"pivot": [
+-9,
+-1,
+19
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+1,
+-1,
+2,
+3,
+2,
+6
+],
+"c": [
+"s1",
+"s1",
+"s1",
+"s2",
+"s2",
+"s3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+1,
+-3,
+0,
+4,
+2,
+2
+],
+"c": [
+"claw"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-3,
+5,
+4,
+4,
+15
+],
+"c": [
+"s1",
+"s1",
+"s1",
+"s2",
+"s2",
+"s3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-3,
+6,
+3,
+-2,
+14
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-7,
+14,
+3,
+1,
+20
+],
+"c": [
+"s1",
+"s1",
+"s1",
+"s2",
+"s2",
+"s3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+0,
+18,
+1,
+6,
+20
+],
+"c": [
+"crest"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+4,
+20,
+1,
+9,
+22
+],
+"c": [
+"crest"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+7,
+22,
+1,
+11,
+24
+],
+"c": [
+"crest2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+16,
+2,
+-7,
+17
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-13,
+14,
+1,
+-7,
+15
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-12,
+15,
+1,
+-7,
+16
+],
+"c": [
+"pink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-7,
+17,
+3,
+-6,
+20
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-7,
+17,
+1,
+-6,
+18
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-8,
+20,
+3,
+-7,
+21
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-8,
+19,
+1,
+-7,
+20
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "WingL",
+"box": [
+3,
+0,
+11,
+8,
+2,
+20
+],
+"c": [
+"mem",
+"mem2"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "WingL",
+"box": [
+8,
+0,
+12,
+12,
+2,
+21
+],
+"c": [
+"mem",
+"mem2"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "WingL",
+"box": [
+12,
+0,
+14,
+16,
+2,
+22
+],
+"c": [
+"mem",
+"mem2"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "WingL",
+"box": [
+16,
+0,
+16,
+20,
+2,
+23
+],
+"c": [
+"mem",
+"mem2"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "WingL",
+"box": [
+20,
+0,
+19,
+23,
+2,
+23
+],
+"c": [
+"mem",
+"mem2"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "WingL",
+"box": [
+3,
+-1,
+20,
+21,
+1,
+22
+],
+"c": [
+"s1",
+"s1",
+"s1",
+"s2",
+"s2",
+"s3"
+],
+"mirror": true,
+"mirror_group": "WingR"
+},
+{
+"g": "FistL",
+"box": [
+7,
+-5,
+17,
+11,
+-1,
+23
+],
+"c": [
+"s1",
+"s2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+7,
+-6,
+18,
+8,
+-5,
+20
+],
+"c": [
+"claw"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+9,
+-6,
+18,
+10,
+-5,
+20
+],
+"c": [
+"claw"
+],
+"mirror": true,
+"mirror_group": "FistR"
+}
+]
+}

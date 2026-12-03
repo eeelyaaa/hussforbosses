@@ -268,9 +268,11 @@ Zones.Z7 = {
 		z7_t1 = 25e6, z7_t2 = 40e6, z7_t3 = 65e6, z7_t4 = 100e6, z7_t5 = 150e6, z7_t6 = 225e6,
 		z7_t1b = 25e6, z7_t2b = 40e6, z7_t3b = 65e6, z7_t4b = 100e6,
 	},
+	-- M7.5 (M75-CT, TEAM CALL M75-2; m7-numbers.md 2.1 wins over the spec): PACE-3's trend continued (x0.5 at zone 7, the x6.7 step of
+	-- zones 5 to 6), tier shape 1, 2, 4, 8, 20, 60. The four `b` rows earn as their tier. Was the spec's 400K, 800K, 1.6M, 3.2M, 8M, 24M.
 	INCOME = {
-		z7_t1 = 400000, z7_t2 = 800000, z7_t3 = 1.6e6, z7_t4 = 3.2e6, z7_t5 = 8e6, z7_t6 = 24e6,
-		z7_t1b = 400000, z7_t2b = 800000, z7_t3b = 1.6e6, z7_t4b = 3.2e6,
+		z7_t1 = 200000, z7_t2 = 400000, z7_t3 = 800000, z7_t4 = 1.6e6, z7_t5 = 4e6, z7_t6 = 12e6,
+		z7_t1b = 200000, z7_t2b = 400000, z7_t3b = 800000, z7_t4b = 1.6e6,
 	},
 	ROLL_ODDS = { 26, 24, 22, 17, 8.5, 2.5 }, -- ROLL_ODDS[7]
 	-- ZONE_MIX with zone 7: rows = zone visited 1..7, columns = home zone 1..7 (each row 100; zone 1 never shows a zone 7 visitor)
@@ -300,5 +302,88 @@ function Zones.gateZ(n: number): number
 	local F = Zones.ROAM.FALLBACK_AREA
 	return F.GATE_FIRST + F.GATE_STEP * (n - 1)
 end
+
+-- ================================================================================================================
+-- M7.5 THE ZONE SWITCH (M75-CT, tech-lead, 2026-12-02; requirements/m7.5-contract.md section 1). The ONE place that says how many zones
+-- exist now. Every reader of the zone count (loops, clamps, isInt checks, the roll's rows, the lane's end) reads these, never a literal 6
+-- or 7. With the flag ZONE7 off every function answers exactly what the shipped tables say (count 6, the six-column ZONE_MIX rows, the
+-- M5 lane end), so the Live game is unchanged byte for byte.
+--   SERVER (and Studio edit mode): Config.Features.on("ZONE7") (the server's answer, Studio hook HFB_Flag_ZONE7 included).
+--   CLIENT: Config.Features.client("ZONE7") (the server's published copy; for drawing only, never a rule).
+-- `on` (optional, every function): a check passes true / false to read either world without a hook.
+-- The rows returned are the shipped tables themselves: READ ONLY (callers that change a row, e.g. the Rare Rush, clone it first).
+-- ================================================================================================================
+Zones.ZONE7_FLAG = "ZONE7"
+
+local RunService = game:GetService("RunService")
+
+-- Features is a sibling module (Config requires both; Features requires Config only lazily), required at call time.
+local function features(): any
+	return require(script.Parent.Features) :: any
+end
+
+-- Is zone 7 live here? Server / edit mode: Features.on; a running client: Features.client.
+function Zones.zone7On(on: boolean?): boolean
+	if on ~= nil then
+		return on == true
+	end
+	local F = features()
+	if RunService:IsServer() or not RunService:IsRunning() then
+		return F.on(Zones.ZONE7_FLAG) == true
+	end
+	return F.client(Zones.ZONE7_FLAG) == true
+end
+
+-- How many zones exist now: #ZONE_MIX (6) off, #Z7.ZONE_MIX (7) on.
+function Zones.count(on: boolean?): number
+	return if Zones.zone7On(on) then #Zones.Z7.ZONE_MIX else #Zones.ZONE_MIX
+end
+
+-- Is `zone` an integer 1..count()? (the replacement for Net.isInt(z, 1, 6) on zone numbers)
+function Zones.isLive(zone: any, on: boolean?): boolean
+	return typeof(zone) == "number" and zone == zone and zone % 1 == 0 and zone >= 1 and zone <= Zones.count(on)
+end
+
+-- { 1 .. count() } (a fresh list).
+function Zones.liveZones(on: boolean?): { number }
+	local out = {}
+	for z = 1, Zones.count(on) do
+		table.insert(out, z)
+	end
+	return out
+end
+
+-- The visited zone's home-zone weights, percent, row 100: the seven-column Z7 row while on, else the shipped six-column row. nil for a
+-- zone that does not exist now.
+function Zones.mixRow(zone: number, on: boolean?): { number }?
+	if not Zones.isLive(zone, on) then
+		return nil
+	end
+	return if Zones.zone7On(on) then Zones.Z7.ZONE_MIX[zone] else Zones.ZONE_MIX[zone]
+end
+
+-- The visited zone's tier weights, percent, row 100: rows 1..6 are the shipped ROLL_ODDS (zone 7 changes none of them), row 7 is
+-- Z7.ROLL_ODDS while on. nil for a zone that does not exist now.
+function Zones.oddsRow(zone: number, on: boolean?): { number }?
+	if not Zones.isLive(zone, on) then
+		return nil
+	end
+	return Zones.ROLL_ODDS[zone] or (if zone == #Zones.Z7.ZONE_MIX then Zones.Z7.ROLL_ODDS else nil)
+end
+
+-- The lane's end wall (inner face + 2): Z7.LANE_END_Z (1636) while on, else M5.LANE_END_Z (1436).
+function Zones.laneEndZ(on: boolean?): number
+	return if Zones.zone7On(on) then Zones.Z7.LANE_END_Z else Zones.M5.LANE_END_Z
+end
+
+-- How far the Big Bag and its hills stand from where they were built: Z7.BIG_BAG_SHIFT (200) while on, else 0 (FlagWorld's Shift
+-- directive moves them; readers that need the bag's place add this).
+function Zones.bigBagShift(on: boolean?): number
+	return if Zones.zone7On(on) then Zones.Z7.BIG_BAG_SHIFT else 0
+end
+
+-- Zone 7's POWER / INCOME rows are NOT merged into POWER / INCOME here yet: M75-ZONES (W1) lands the merge in the same change as the
+-- Income / Base home-zone gate (a creature whose home zone is above Zones.count() earns 0) and rebases checks/Accept7 D1 / D3, so no
+-- wave sees a half state (contract section 2.2).
 
 return Zones

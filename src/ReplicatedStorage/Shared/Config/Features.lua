@@ -87,6 +87,11 @@ Features.GATES = {
 	DAY7_ROTATION = "team/verification/m7-part-one-gate.md",
 	ZONE7_TEASE = "team/verification/m7-part-one-gate.md",
 	CARRY_STACK = "team/verification/m7-part-one-gate.md",
+	-- M7.5 (M75-CT, requirements/m7.5-plan.md and m7.5-contract.md section 8): the gate file each flag will need. They stay Live = false;
+	-- the row only says where the "GATE: PASS" line must be before the manager's word flips one (M75-REG writes that file).
+	ZONE7 = "team/verification/m75-gate.md",
+	RED_PANDA = "team/verification/m75-gate.md",
+	BAG7 = "team/verification/m75-gate.md",
 } :: { [string]: string }
 
 Features.FOLDER = "FeatureFlags" -- ReplicatedStorage.<FOLDER>: the clients' read-only copy (one boolean attribute per flag)

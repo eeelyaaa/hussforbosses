@@ -22,6 +22,18 @@ Hazards.LAVA = { tiles = 6, tile_along = 6, glow_s = 0.8, erupt_s = 0.6, sweep_s
 --   `height` above the lane. The circle is centred in the middle of the throat.
 Hazards.METEOR = { circle_r = 14, lap_s = 4, radius = 3, height = 3.5 }
 
+-- 7 Big Stomp (M7.5, flag ZONE7; requirements/m7.5-contract.md section 3; spec 3.4, m7-numbers 2.2). INERT STUB written by M75-CT so
+--   the builder (pads) and scripter B (the hit) read one row from the start; M75-HZ owns this file from W1 and wires it (Shared/Hazards
+--   id 7). Three footprints 12 across x 8 along in the 36 x 30 throat, one per along slice. Print k's centre in the TRACK frame (a =
+--   across, +X; l = along, + toward the bases): ACROSS[k], ALONG[k]. Timing: print k's phase = (t - (k - 1) x step_s) mod (prints x
+--   step_s) = 3.6 s; [0, warn_s) the shadow grows (never hits), [warn_s, warn_s + down_s) the foot is down (the hit box: the print,
+--   foot_h tall from the lane), then lifted. Order: k = 1 at the gate side (Z 1441) first, then the middle, then the room side.
+Hazards.STOMP = {
+	prints = 3, print_across = 12, print_along = 8, warn_s = 0.9, down_s = 0.5, step_s = 1.2, foot_h = 6,
+	ACROSS = { 12, 0, -12 }, -- world X 218, 206, 194
+	ALONG = { 10, 0, -10 }, -- world Z 1441, 1451, 1461 (home = the throat's middle, Z 1451; + along is toward the hub)
+}
+
 -- Studs of slack in the player's favour in the server's hit test (contract E).
 Hazards.HAZARD_TOLERANCE = 1.5 -- 1.0 before M3-08b: scaled with carry speed 12 -> 18
 -- M3-F6-1 (D 3.1): the tolerance grows with each player's own carry speed (Carry Speed / Run Speed tracks, pet_zoom), so

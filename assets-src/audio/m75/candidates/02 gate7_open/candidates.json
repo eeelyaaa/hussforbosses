@@ -1,0 +1,28 @@
+{
+ "event": "Gate 7: the end wall cracks and opens (3D at the wall, heard to 160 studs)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'a big wall cracks open'?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: rumble/quake then break/rock at 0.45 s, cut to 2.4 s [DEFAULT]",
+   "length": "2.00 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.461 s; LUFS -20.6; lead 1 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: sub_drop/long then break/rock at 0.30 s, cut to 2.4 s",
+   "length": "2.06 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.301 s; LUFS -15.1; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot break/rock alone",
+   "length": "0.85 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.010 s; LUFS -18.1; lead 0 ms; tail faded"
+  }
+ ]
+}

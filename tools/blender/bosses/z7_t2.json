@@ -1,0 +1,525 @@
+{
+"_doc": "Bonk Dome (z7_t2, Uncommon, charger): a thick round bone dome of a skull like a helmet, short arms with big fists; violet with a bone dome. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t2.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t2",
+"cube": 0.22,
+"height_cubes": 26,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"v1": "#8A6CB8",
+"v2": "#7C5FA9",
+"v3": "#9878C4",
+"bel": "#D9C8EE",
+"dome": "#EFE6CF",
+"dome2": "#E3D8BC",
+"frk": "#4A3A3E",
+"knob": "#CDBF7E",
+"beak": "#4A3A3E"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"LegL": {
+"pivot": [
+3,
+1,
+8
+]
+},
+"LegR": {
+"pivot": [
+-3,
+1,
+8
+]
+},
+"Head": {
+"pivot": [
+0,
+-4,
+16
+]
+},
+"FistL": {
+"pivot": [
+6,
+-3,
+13
+]
+},
+"FistR": {
+"pivot": [
+-6,
+-3,
+13
+]
+}
+},
+"fills": [
+{
+"g": "LegL",
+"box": [
+2,
+-1,
+2,
+6,
+4,
+9
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-3,
+0,
+6,
+4,
+2
+],
+"c": [
+"v2"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-4,
+0,
+2,
+-3,
+1
+],
+"c": [
+"dome"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+4,
+-4,
+0,
+5,
+-3,
+1
+],
+"c": [
+"dome"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+8,
+6,
+7,
+17
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+9,
+4,
+-3,
+16
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"seg": [
+0,
+7,
+11,
+0,
+13,
+9,
+2.2
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+13,
+9,
+0,
+18,
+7,
+1.3
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+]
+},
+{
+"g": "Head",
+"box": [
+0,
+-6,
+14,
+3,
+-3,
+18
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-13,
+12,
+5,
+-5,
+19
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"ball": [
+0,
+-9,
+21,
+5.6
+],
+"c": [
+"dome",
+"dome",
+"dome",
+"dome2"
+]
+},
+{
+"g": "Head",
+"box": [
+1,
+-12,
+22,
+2,
+-10,
+23
+],
+"c": [
+"frk"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+3,
+-8,
+25,
+4,
+-6,
+26
+],
+"c": [
+"frk"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+4,
+-5,
+21,
+5,
+-3,
+22
+],
+"c": [
+"frk"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-6,
+25,
+1,
+-4,
+26
+],
+"c": [
+"frk"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-11,
+19,
+3,
+-9,
+20
+],
+"c": [
+"frk"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+5,
+-12,
+16,
+6,
+-11,
+17
+],
+"c": [
+"knob"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+5,
+-8,
+16,
+6,
+-7,
+17
+],
+"c": [
+"knob"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+5,
+-5,
+17,
+6,
+-4,
+18
+],
+"c": [
+"knob"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-13,
+14,
+4,
+-12,
+17
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-13,
+14,
+2,
+-12,
+16
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+14,
+3,
+-13,
+15
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+12,
+2,
+-13,
+13
+],
+"c": [
+"beak"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-14,
+13,
+2,
+-13,
+14
+],
+"c": [
+"pink"
+],
+"mirror": true
+},
+{
+"g": "FistL",
+"box": [
+6,
+-3,
+12,
+7,
+-1,
+14
+],
+"c": [
+"v1",
+"v1",
+"v1",
+"v2",
+"v2",
+"v3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-8,
+9,
+10,
+-3,
+13
+],
+"c": [
+"v1",
+"v2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-9,
+9,
+10,
+-8,
+13
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+}
+]
+}

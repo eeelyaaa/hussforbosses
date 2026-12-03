@@ -1,0 +1,28 @@
+{
+ "event": "Zone 7 creature voice: call, grunt, defeat, gloat by speed and volume (3D at the creature; 3 takes; same scheme as voice_z1..6)",
+ "feel": "group Gameplay",
+ "question": "Which one is a toy dinosaur's voice (A is a honk, B a low growl, C a screech)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot duck/quack, cut to 0.5 s [DEFAULT]",
+   "length": "0.39 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.044 s; LUFS -70.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot bear/growl, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "3 take(s); peak -1.8 dBFS at 0.371 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot monkey/screech, cut to 0.5 s",
+   "length": "0.50 s",
+   "notes": "3 take(s); peak -1.0 dBFS at 0.328 s; LUFS -14.1; lead 0 ms; tail faded"
+  }
+ ]
+}

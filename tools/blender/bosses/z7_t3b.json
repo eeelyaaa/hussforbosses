@@ -1,0 +1,632 @@
+{
+"_doc": "Sail Back (z7_t3b, Rare, biped with legs): a tall fan sail down the spine that flashes before each attack; slate blue with an amber-and-orange sail. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t3b.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t3b",
+"cube": 0.26,
+"height_cubes": 29,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"b1": "#4C6DB0",
+"b2": "#4262A3",
+"b3": "#5878BC",
+"bel": "#EFE6CF",
+"s1": "#F2A93A",
+"s2": "#E8833A",
+"sp": "#4A3A3E",
+"sg": "#FFC45A"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"LegL": {
+"pivot": [
+3,
+1,
+8
+]
+},
+"LegR": {
+"pivot": [
+-3,
+1,
+8
+]
+},
+"Head": {
+"pivot": [
+0,
+-3,
+16
+]
+},
+"Sig": {
+"pivot": [
+0,
+2,
+17
+]
+},
+"FistL": {
+"pivot": [
+5,
+-2,
+14
+]
+},
+"FistR": {
+"pivot": [
+-5,
+-2,
+14
+]
+}
+},
+"fills": [
+{
+"g": "LegL",
+"box": [
+2,
+-1,
+3,
+6,
+4,
+9
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+2,
+0,
+1,
+5,
+3,
+3
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-3,
+0,
+6,
+3,
+1
+],
+"c": [
+"b2"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+1,
+-4,
+0,
+2,
+-3,
+1
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+4,
+-4,
+0,
+5,
+-3,
+1
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+8,
+5,
+6,
+17
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+9,
+4,
+-3,
+16
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"seg": [
+0,
+6,
+10,
+0,
+13,
+6,
+2.2
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+13,
+6,
+0,
+19,
+3,
+1.3
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+]
+},
+{
+"g": "Head",
+"box": [
+0,
+-11,
+14,
+4,
+-3,
+20
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-11,
+16,
+4,
+-10,
+19
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-11,
+16,
+2,
+-10,
+18
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-12,
+19,
+4,
+-11,
+20
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-12,
+18,
+2,
+-11,
+19
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-11,
+14,
+3,
+-10,
+16
+],
+"c": [
+"mouth"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-11,
+14,
+2,
+-10,
+15
+],
+"c": [
+"pink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-11,
+15,
+2,
+-10,
+16
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-3,
+17,
+1,
+-1,
+22
+],
+"c": [
+"s1"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-3,
+21,
+1,
+-1,
+22
+],
+"c": [
+"sg"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-1,
+17,
+1,
+1,
+26
+],
+"c": [
+"s2"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-1,
+25,
+1,
+1,
+26
+],
+"c": [
+"sg"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+1,
+17,
+1,
+3,
+29
+],
+"c": [
+"s1"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+1,
+28,
+1,
+3,
+29
+],
+"c": [
+"sg"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+3,
+17,
+1,
+5,
+28
+],
+"c": [
+"s2"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+3,
+27,
+1,
+5,
+28
+],
+"c": [
+"sg"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+5,
+17,
+1,
+7,
+24
+],
+"c": [
+"s1"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+5,
+23,
+1,
+7,
+24
+],
+"c": [
+"sg"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-1,
+17,
+1,
+0,
+28
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+2,
+17,
+1,
+3,
+28
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+5,
+17,
+1,
+6,
+28
+],
+"c": [
+"sp"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "FistL",
+"seg": [
+5,
+-2,
+14,
+6,
+-5,
+12,
+1.1
+],
+"c": [
+"b1",
+"b1",
+"b1",
+"b2",
+"b2",
+"b3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+5,
+-10,
+9,
+10,
+-5,
+14
+],
+"c": [
+"b1",
+"b3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+5,
+-10,
+13,
+10,
+-9,
+14
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+}
+],
+"neon": [
+"sg"
+]
+}

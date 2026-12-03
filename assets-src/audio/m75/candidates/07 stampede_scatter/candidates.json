@@ -1,0 +1,28 @@
+{
+ "event": "Stampede ends: the first hazard hit scatters the pack, PACK LOST (2D own, 0.9 s; the hit itself is hazard_hit)",
+ "feel": "group Gameplay",
+ "question": "Which one is 'the pack scatters' (it should be a little sad but never a boo)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "composite: two dog/small yelps then toy/squeak at 0.22 s [DEFAULT]",
+   "length": "0.68 s",
+   "notes": "1 take(s); peak -3.7 dBFS at 0.190 s; LUFS -14.0; lead 3 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: toy/squeak then whoosh/pass",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -2.9 dBFS at 0.746 s; LUFS -14.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: three soft pops, a cartoon scatter",
+   "length": "0.51 s",
+   "notes": "1 take(s); peak -3.3 dBFS at 0.008 s; LUFS -14.0; lead 0 ms; tail faded"
+  }
+ ]
+}

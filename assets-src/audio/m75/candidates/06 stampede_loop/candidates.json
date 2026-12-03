@@ -1,0 +1,28 @@
+{
+ "event": "Stampede, while it runs: the pack's feet under you (2D own; a short periodic loop, 8 ms fades at the seam; stops at once at the first hit)",
+ "feel": "group Gameplay",
+ "question": "Which one is a pack running beside you, low enough to sit under the music for 45 s (the loop point is the thing to listen for)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot horse/trot as rendered, looped by Sound.Looped (seam is 8 ms fades) [DEFAULT]",
+   "length": "2.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.358 s; LUFS -24.1; lead 3 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot step/pebbles as rendered, looped",
+   "length": "0.52 s",
+   "notes": "1 take(s); peak -10.3 dBFS at 0.104 s; LUFS -24.0; lead 2 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "composite: sixteen step/gravel 190 ms apart (a steady run), 3.0 s, looped",
+   "length": "3.18 s",
+   "notes": "1 take(s); peak -11.8 dBFS at 2.290 s; LUFS -24.0; lead 0 ms; tail faded"
+  }
+ ]
+}

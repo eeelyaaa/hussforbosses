@@ -61,14 +61,14 @@ local ok, err = pcall(function()
 	check("F3 each Live-on flag has a GATES entry; PLAYTIME_REWARDS's names team/verification/playtime-rewards.md", gatesOk and F.GATES.PLAYTIME_REWARDS == "team/verification/playtime-rewards.md", j(liveOn))
 	-- F4: a deliberately wrong table
 	local wrong = table.clone(F.FLAGS)
-	wrong.ZONE7 = { Studio = true, Live = true } -- M7R2-G: GIANT has a gate now; ZONE7 (off for Live, no gate) is the wrong one
+	wrong.BASE_RARITY = { Studio = true, Live = true } -- M75-CT: ZONE7 got its GATES row (m75-gate.md); BASE_RARITY (off for Live, no gate) is the wrong one
 	local p1 = F.audit(wrong, F.GATES)
 	local gates2 = table.clone(F.GATES)
-	gates2.ZONE7 = "team/verification/m7-part-one-gate.md"
+	gates2.BASE_RARITY = "team/verification/m7-part-one-gate.md"
 	local p2 = F.audit(wrong, gates2)
 	local p3 = F.audit({ X = { Studio = true } }, {})
-	print("INFO Features deliberately wrong table (ZONE7 Live = true, no gate): " .. table.concat(p1, "; "))
-	check("F4 a deliberately wrong table fails the audit (ZONE7 Live-on with no gate; a flag missing Live); with ZONE7's gate entry it passes", #p1 == 1 and string.find(p1[1], "ZONE7", 1, true) ~= nil and #p2 == 0 and #p3 >= 1, j({ p1, p2, p3 }))
+	print("INFO Features deliberately wrong table (BASE_RARITY Live = true, no gate): " .. table.concat(p1, "; "))
+	check("F4 a deliberately wrong table fails the audit (BASE_RARITY Live-on with no gate; a flag missing Live); with its gate entry it passes", #p1 == 1 and string.find(p1[1], "BASE_RARITY", 1, true) ~= nil and #p2 == 0 and #p3 >= 1, j({ p1, p2, p3 }))
 	-- F5: the hook
 	local attr = "HFB_Flag_PLAYTIME_REWARDS"
 	workspace:SetAttribute(attr, nil)

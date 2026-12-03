@@ -1,5 +1,6 @@
 # M7: the first update, "The Giant + Boss Hours", an ongoing event in two parts
 Part one ships Saturday 2026-12-05 14:00 UTC. Part two ("The wall cracks") targets Wednesday 2026-12-09, latest Saturday 2026-12-12.
+**Part two is now M7.5 (2026-12-02): see `requirements/m7.5-plan.md`; the part-two waves and gate below are kept for history.**
 
 **Update 1 (regrouped 2026-11-30).** M7 is the first build milestone of **Update 1** (M7, M8, M8b, M9 and the Huss Boxing Ring; `roadmap/roadmap.md`, section 1a). The dates above are M7's own pacing. Update 1 goes live **in parts** (the manager, 2026-11-30): each M7 feature is switched on when it passes its gate; the Giant + Boss Hours and Zone 7 are events, the other pieces quiet (`roadmap/roadmap.md`, 1b). **M7 is built behind feature flags** (W0-FLAGS below), so nothing of it is wired for players on Live until its release.
 

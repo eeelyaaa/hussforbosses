@@ -1,0 +1,441 @@
+{
+"_doc": "Munch Fern (z7_t1b, Common, squat, P2-ART2 at Common size): a prehistoric snapping plant. Clam trap head on a stalk, cream spike-teeth, leaf fists, root-ball feet. Not an animal. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t1b.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t1b",
+"cube": 0.2,
+"height_cubes": 22,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"fern": "#3E8E4A",
+"fern2": "#4FA052",
+"fern3": "#357B40",
+"trap": "#C23B5A",
+"trap2": "#AE3350",
+"inside": "#F6C6D2",
+"spike": "#F2EAD0",
+"stalk": "#6C9A3A",
+"stalk2": "#5E8A32",
+"root": "#5A4636",
+"root2": "#4A3A2E",
+"moss": "#B7C96A"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Head": {
+"pivot": [
+0,
+2,
+9
+]
+},
+"Sig": {
+"pivot": [
+0,
+2,
+13
+]
+},
+"FistL": {
+"pivot": [
+2,
+0,
+7
+]
+},
+"FistR": {
+"pivot": [
+-2,
+0,
+7
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"cyl": [
+"z",
+0,
+0,
+3.8,
+0,
+3
+],
+"c": [
+"root",
+"root2"
+]
+},
+{
+"g": "Body",
+"cyl": [
+"z",
+0,
+0,
+4.5,
+3,
+4
+],
+"c": [
+"moss"
+]
+},
+{
+"g": "Body",
+"box": [
+2,
+-5,
+0,
+4,
+-3,
+1
+],
+"c": [
+"root2"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"cyl": [
+"z",
+0,
+0,
+1.8,
+4,
+9
+],
+"c": [
+"stalk",
+"stalk2"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+2,
+7,
+-3,
+6,
+14,
+0.8
+],
+"c": [
+"fern2",
+"fern3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+2,
+7,
+3,
+6,
+13,
+0.8
+],
+"c": [
+"fern2",
+"fern3"
+]
+},
+{
+"g": "Head",
+"box": [
+0,
+-6,
+8,
+5,
+3,
+11
+],
+"c": [
+"trap",
+"trap2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-6,
+10,
+5,
+0,
+11
+],
+"c": [
+"inside"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+1,
+11,
+4,
+3,
+14
+],
+"c": [
+"fern",
+"fern3"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-7,
+13,
+5,
+2,
+17
+],
+"c": [
+"trap",
+"trap2"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-7,
+13,
+5,
+0,
+14
+],
+"c": [
+"inside"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+0,
+-7,
+17,
+4,
+1,
+18
+],
+"c": [
+"fern",
+"fern2"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-7,
+10,
+1,
+-6,
+12
+],
+"c": [
+"spike"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+2,
+-7,
+10,
+3,
+-6,
+12
+],
+"c": [
+"spike"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+4,
+-7,
+10,
+5,
+-6,
+12
+],
+"c": [
+"spike"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+1,
+-8,
+12,
+2,
+-7,
+14
+],
+"c": [
+"spike"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+3,
+-8,
+12,
+4,
+-7,
+14
+],
+"c": [
+"spike"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+1,
+-6,
+18,
+4,
+-3,
+21
+],
+"c": [
+"white"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+1,
+-6,
+18,
+2,
+-5,
+20
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Sig",
+"box": [
+1,
+-7,
+21,
+5,
+-5,
+22
+],
+"c": [
+"fern3"
+],
+"mirror": true
+},
+{
+"g": "Sig",
+"box": [
+1,
+-7,
+20,
+2,
+-6,
+21
+],
+"c": [
+"fern3"
+],
+"mirror": true
+},
+{
+"g": "FistL",
+"seg": [
+1.5,
+0,
+6.5,
+5,
+-1,
+7,
+1.0
+],
+"c": [
+"fern",
+"fern2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-4,
+4,
+8,
+0,
+9
+],
+"c": [
+"fern",
+"fern2",
+"fern3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-4,
+6,
+8,
+-3,
+7
+],
+"c": [
+"stalk"
+],
+"mirror": true,
+"mirror_group": "FistR",
+"paint": true
+}
+]
+}

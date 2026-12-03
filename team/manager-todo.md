@@ -33,6 +33,9 @@ Groups: do first, set up, look at or listen to, questions, confirm, done. Update
 - **The giant, meter and callout sounds:** open `assets-src/audio/m7/candidates/index.html` in a browser (14 slots, A is the default on each). Answer with one letter per slot. Questions on the page; three more: is the giant's landing (`giant_arrive`) too loud against everything else; does the slam on top of your own weight-4 hit read as one blow or two; is a person's yawn (yawn A) right for a toy giant (B is only air). Sound map: `requirements/m7-sound-map.md`.
 - **Until you pick:** the build plays already-uploaded sounds at other speeds for these moments (listed in the sound map), so the giant's arrival, footsteps, topple, the Boss Hour start, the meter, UNDERDOG!, ZONE READY and the win all make a sound now. The climb and the yawn are silent until the renders are uploaded (`assets-src/audio/m7/upload-list.md`: 17 files, group-owned, the main session uploads).
 
+## M7.5 sound (audio-specialist, 2026-12-02): Listen to, nothing waits on it (the build uses each default, PROVISIONAL)
+- **Zone 7, the stomp, the stampede, Rumble Rex, the red panda and bag 7:** open `assets-src/audio/m75/candidates/index.html` (15 slots, A is the default on each). Answer with one letter per slot. Spec `requirements/m75-sound-map.md`.
+
 ## M7 numbers and the carry stack (game-designer, 2026-12-02): questions, nothing waits on them
 Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and `requirements/m7-carry-stack.md`. The build uses each default.
 - **Q-M7-GD-1, the giant fights your slower economy. Please answer before Saturday 14:00 UTC.** As you accepted it, the giant earns like an
@@ -53,6 +56,17 @@ Paper only; detail in `requirements/m7-numbers.md` (section 4 has the runs) and 
   45 s", chosen because nothing in the shop sold collecting. The Auto Collect pass (R$ 99) now does: every pad, every 10 s. **Default: keep
   the runner** (a small free taste of what the pass does; for a pass owner it just earns). Reply "trainer" for the other role (it sits on
   your bag and adds one extra huss to every tenth Perfect in a row).
+
+## M7.5 economy (game-designer, 2026-12-02): one question, nothing waits on it
+Paper only; detail in `requirements/m7.5-economy.md` (section 3.3). The build uses the default.
+- **Q-M75-GD-1, Zone 7 speeds up late rebirths a little.** In the first 2.5 hours Zone 7 changes nothing (cash milestones and rebirths
+  1 to 4 within 3%). Later, a plot of zone 7 bosses earns 3 to 4 times a zone 6 plot, so rebirths 5, 6 and 7 come 3.5%, 6% and 8% sooner,
+  and the two longest upgrade tracks are finished one or two rebirths earlier. That gives back about a third of your slowdown on late
+  rebirths. **Default: keep Zone 7's income as set** (a new zone is meant to feel faster). Reply "halve zone 7" to set its income to
+  100K .. 6M a second: then rebirths 5 to 7 come 1.5 to 4% sooner. One Config row either way.
+- Also checked, nothing to decide: the red panda does not replace the Auto Collect pass (it collects one pad every 45 s; an active
+  player still walks most of their pads), and the Stampede gives free players Rocket Duck's speed only on zone 7 carries until the
+  first hit (Q-M7-GD-4 and "no Stampede" keep their defaults).
 
 ## M7 contract (tech-lead, 2026-12-02): one question, nothing waits on it
 - **Q-M7-CT-1, Champ Roo's level cap.** The M7 spec proposes caps by highest zone beaten of 3, 6, 9, 12, 15, 18, then 20 for zone 7
@@ -407,6 +421,25 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
   Experiences > Add): 100565015513028 (thud take 1), 108300744517076 / 95367516286614 / 121316088414700 (cash piles S/M/B),
   107484821578647 (cash pile texture), 107079293119205 (Jab3 R15). Not done by the team: a dashboard change the pack did not
   approve. Medium confidence; same-group assets normally need no grant (`verification/perm-and-rate.md`).
+
+## M7.5 (producer, 2026-12-02): Zone 7 and its Event card. Nothing blocks the build; the plan is `requirements/m7.5-plan.md`
+Already answered and not repeated here: the Zone 7 theme, the eleven creatures, Rascal Ringtail, the zone plan (the "M7 looks" block above; M7-Z7-OK, 2026-12-02).
+### Your steps, in order, once the gate passes (`verification/m75-gate.md`, `handoff-m75.md`)
+- [ ] **The Event card (yours, or say yes and the team prepares it).** Needs the game public. Draft text (change any word): name "ZONE 7 IS OPEN", subtitle "The wall at the end of the lane is down. Something big lives back there.", picture: the real Studio capture of the gate view beside `requirements/m7-look/zone7/board_view_gate.png` (the team re-shoots it with the built zone). The card's date is yours. The teaser (cracked wall) is already live with M7 part one.
+- [ ] **Say "turn on Zone 7"** (the team flips `ZONE7`, `RED_PANDA` and `BAG7` to `Live = true`, each with its gate row; the flag check refuses otherwise). Or name which of the three you want first.
+- [ ] **Publish** (yours, always), then "migrate to latest update" so an old server does not show a temporary profile to a player holding a zone 7 creature, then **Shut Down All Servers** (the same step as after M7 part one).
+- [ ] **Two-device checklist** (`two-device-checklist.md`, rows added at the handoff): real phones, a real controller or console, the published-only items.
+### Questions still open (each runs on its default; reply only to change it)
+- **Q-M7-GD-4, the red panda's job.** Default: the runner (fetches your fullest pad every 45 s while you are online). Reply "trainer" for the other role. (Details above, "M7 numbers and the carry stack".)
+- **The Stampede.** Default: built. Reply "no Stampede" to drop it (it is the first thing cut if time runs short).
+- **Bag 7's look.** Default: 7A Fossil Bag (follows the approved Dino Studs). `requirements/m7-bag7-look.md`, board `requirements/m7-look/bags/board_bag7.png`. Reply 7B or 7C to change it.
+- **Sound picks for the new sounds:** a listening page will be at `assets-src/audio/m75/candidates/index.html`; the team uses its first pick until you choose.
+### Notes
+- Base rarity on pads is M8 (planning session first), not in this update. The Lucky Spin does not gain zone 7 (policy; default stands).
+- Pacing proposal: ready for the Saturday 12 Dec event, with the second full regression run after the gate. The date is yours.
+
+### M7.5: BLOCKED: manager, computer use for the creature import (orchestrator, 2026-12-02)
+- [ ] Reply in the build chat so the access card for **Roblox Studio** comes up again, and allow it. The main session then imports the eleven Zone 7 creatures itself (15 FBX + one texture, group-owned). Nothing else is needed from you for it. Until then the creatures run on stand-in boxes and every look on screen is UNVERIFIED.
 
 ### Map question before Zone 7 (orchestrator, 2026-12-02; the map rule, 2026-11-30)
 - Zone 7 is a new area. Make a map mockup (top-down plan + views) for it before its world build in part two? ANSWERED 2026-12-02: the manager approved the Zone 7 FigCraft mockups ("cool. I love it"); the build follows them. Was: Default: no; the builder

@@ -1,0 +1,28 @@
+{
+ "event": "Zone 7 element layer on a signature impact (0.15 s, 3D at the creature; 2 takes)",
+ "feel": "group Gameplay",
+ "question": "Which one is a stone or bone click under a creature's hit?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot break/rock, cut to 0.15 s [DEFAULT]",
+   "length": "0.15 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.020 s; LUFS -70.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot knock/hollow, cut to 0.15 s (a bone clack)",
+   "length": "0.15 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.009 s; LUFS -70.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot tick/wood",
+   "length": "0.15 s",
+   "notes": "2 take(s); peak -1.0 dBFS at 0.002 s; LUFS -70.0; lead 0 ms; tail faded"
+  }
+ ]
+}

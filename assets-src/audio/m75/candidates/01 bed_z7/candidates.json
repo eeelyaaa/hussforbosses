@@ -1,0 +1,28 @@
+{
+ "event": "Zone 7 ambience bed: a lost valley (2D loop, crossfaded 1.5 s like bed_z1..z6)",
+ "feel": "group Ambience",
+ "question": "Which one is 'a lost valley behind the wall'? A is bugs and frogs, B is birds, C is the same wind as zone 1.",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot jungle/night (insects and frogs), seamless loop [DEFAULT]",
+   "length": "30.00 s",
+   "notes": "1 take(s); peak -6.5 dBFS at 16.758 s; LUFS -22.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot forest/morning (birds), seamless loop",
+   "length": "30.00 s",
+   "notes": "1 take(s); peak -11.9 dBFS at 24.886 s; LUFS -22.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot wind/trees (the zone 1 character, for contrast), seamless loop",
+   "length": "30.00 s",
+   "notes": "1 take(s); peak -2.3 dBFS at 12.348 s; LUFS -22.0; lead 0 ms; tail CUT"
+  }
+ ]
+}

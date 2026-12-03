@@ -11,6 +11,8 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   W4 HUSS_METER off: the tube back in ServerStorage, Workspace.FlagWorld gone when nothing is shown; on again: back
 --   W5 a Hide directive (a probe part) leaves Workspace while shown and returns to its parent after; an unknown flag folder stays put
 --   W6 every directive in the place resolves (no FlagWorld notes)
+--   W7 (M7.5, M75-CT) a Shift directive with Parts "*" moves a probe model's parts (nested too) by Shift while ZONE7 is shown and puts
+--      them back on the exact CFrame after; a Hide "*" directive holds every part of a probe model and returns them
 local ARGS = ...
 if type(ARGS) ~= "table" then ARGS = {} end
 local L = {}
@@ -93,6 +95,39 @@ L.check(ctx, "W5b an unknown flag folder (NOT_A_FLAG) stays in ServerStorage", u
 hold:Destroy(); probe:Destroy(); unknown:Destroy()
 workspace:SetAttribute("HFB_Flag_ZONE7", nil)
 task.wait(0.3)
+
+-- W7 (M7.5, M75-CT): a Shift directive with Parts "*" on a probe model under ZONE7 (the Big Bag's kind) and a Hide "*" (the M6 end
+-- wall's kind): shown = moved by Shift / held; not shown = the exact built CFrame / the old parent
+do
+	local made = ss("ZONE7") == nil
+	local z7 = ss("ZONE7") or Instance.new("Folder")
+	if made then z7.Name = "ZONE7"; z7.Parent = src end
+	local pm = Instance.new("Model"); pm.Name = "_FWShiftProbe"; pm.Parent = workspace
+	local a = Instance.new("Part"); a.Name = "A"; a.Anchored = true; a.CFrame = CFrame.new(1000, 500, 1000) * CFrame.Angles(0, 0.3, 0); a.Parent = pm
+	local inner = Instance.new("Folder"); inner.Name = "Inner"; inner.Parent = pm
+	local b = Instance.new("Part"); b.Name = "B"; b.Anchored = true; b.CFrame = CFrame.new(1004, 500, 1000); b.Parent = inner
+	local hm = Instance.new("Model"); hm.Name = "_FWHideProbe"; hm.Parent = workspace
+	local h = Instance.new("Part"); h.Name = "H"; h.Anchored = true; h.Parent = hm
+	local cfA, cfB = a.CFrame, b.CFrame
+	local sh = Instance.new("Configuration"); sh.Name = "_FWShift"
+	sh:SetAttribute("Root", "_FWShiftProbe"); sh:SetAttribute("Parts", "*"); sh:SetAttribute("Shift", Vector3.new(0, 0, 200))
+	local hd = Instance.new("Configuration"); hd.Name = "_FWHideAll"
+	hd:SetAttribute("Root", "_FWHideProbe"); hd:SetAttribute("Parts", "*"); hd:SetAttribute("Hide", true)
+	flag("ZONE7", "off")
+	sh.Parent = z7; hd.Parent = z7
+	flag("ZONE7", "on")
+	local moved = a.CFrame == cfA + Vector3.new(0, 0, 200) and b.CFrame == cfB + Vector3.new(0, 0, 200)
+	local held = not h:IsDescendantOf(workspace)
+	flag("ZONE7", "off")
+	local back = a.CFrame == cfA and b.CFrame == cfB and h.Parent == hm
+	L.check(ctx, "W7a Shift + Parts '*': both probe parts (one nested) move +200 Z while ZONE7 is shown", moved, tostring(a.Position))
+	L.check(ctx, "W7b Hide + Parts '*': the part leaves Workspace while shown", held)
+	L.check(ctx, "W7c ZONE7 off: the exact built CFrames and the old parent are back", back, tostring(a.Position))
+	sh:Destroy(); hd:Destroy(); pm:Destroy(); hm:Destroy()
+	if made then z7:Destroy() end
+	workspace:SetAttribute("HFB_Flag_ZONE7", nil)
+	task.wait(0.3)
+end
 
 -- W6 (the notes of the run, minus the unknown folder made above)
 local notes = {}

@@ -1,0 +1,673 @@
+{
+"_doc": "Tower Neck (z7_t5, Legendary, rearing swayer): a very long neck, a small head high above the fight, pillar legs with block feet; teal with navy spots and an amber ridge. APPROVED as drawn (M7-Z7-OK, 2026-12-02); copied from concepts_m7/concept_z7_t5.json by tools/blender/m75_specs.py (M7.5 wave 0).",
+"id": "z7_t5",
+"cube": 0.3,
+"height_cubes": 36,
+"palette": {
+"white": "#F2F5F8",
+"ink": "#14151C",
+"mouth": "#6E1E2E",
+"pink": "#F197BA",
+"yellow": "#F1D417",
+"cream": "#ECCF97",
+"t1": "#2E8C8A",
+"t2": "#287C7A",
+"t3": "#3A9C98",
+"bel": "#EFE6CF",
+"spt": "#24506E",
+"amb": "#F7B548"
+},
+"groups": {
+"Body": {
+"pivot": [
+0,
+0,
+0
+]
+},
+"Upper": {
+"pivot": [
+0,
+-6,
+16
+]
+},
+"Head": {
+"pivot": [
+0,
+-11,
+30
+]
+},
+"FistL": {
+"pivot": [
+6,
+-4,
+12
+]
+},
+"FistR": {
+"pivot": [
+-6,
+-4,
+12
+]
+},
+"LegL": {
+"pivot": [
+6,
+12,
+9
+]
+},
+"LegR": {
+"pivot": [
+-6,
+12,
+9
+]
+}
+},
+"fills": [
+{
+"g": "Body",
+"box": [
+0,
+-6,
+8,
+9,
+14,
+19
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-4,
+19,
+8,
+12,
+21
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+-6,
+8,
+7,
+14,
+10
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+8,
+-2,
+12,
+9,
+0,
+14
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+8,
+4,
+15,
+9,
+6,
+17
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+8,
+9,
+11,
+9,
+11,
+13
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+8,
+2,
+9,
+9,
+4,
+11
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"box": [
+8,
+11,
+16,
+9,
+13,
+18
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Body",
+"seg": [
+0,
+14,
+14,
+0,
+24,
+10,
+3.0
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+24,
+10,
+0,
+32,
+6,
+1.8
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+]
+},
+{
+"g": "Body",
+"seg": [
+0,
+32,
+6,
+0,
+37,
+4,
+1.0
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+]
+},
+{
+"g": "Body",
+"box": [
+0,
+-2,
+21,
+1,
+0,
+22
+],
+"c": [
+"amb"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+3,
+21,
+1,
+5,
+22
+],
+"c": [
+"amb"
+],
+"mirror": true
+},
+{
+"g": "Body",
+"box": [
+0,
+8,
+21,
+1,
+10,
+22
+],
+"c": [
+"amb"
+],
+"mirror": true
+},
+{
+"g": "LegL",
+"box": [
+5,
+9,
+0,
+9,
+14,
+9
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "LegL",
+"box": [
+4,
+8,
+0,
+10,
+15,
+2
+],
+"c": [
+"t2"
+],
+"mirror": true,
+"mirror_group": "LegR"
+},
+{
+"g": "FistL",
+"box": [
+5,
+-5,
+6,
+9,
+-1,
+12
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-8,
+0,
+11,
+1,
+6
+],
+"c": [
+"t1",
+"t2"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+4,
+-9,
+0,
+5,
+-8,
+2
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+6,
+-9,
+0,
+7,
+-8,
+2
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+8,
+-9,
+0,
+9,
+-8,
+2
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "FistL",
+"box": [
+10,
+-9,
+0,
+11,
+-8,
+2
+],
+"c": [
+"bel"
+],
+"mirror": true,
+"mirror_group": "FistR"
+},
+{
+"g": "Upper",
+"seg": [
+0,
+-4,
+17,
+0,
+-7,
+24,
+3.0
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+]
+},
+{
+"g": "Upper",
+"seg": [
+0,
+-7,
+24,
+0,
+-9,
+31,
+2.4
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+]
+},
+{
+"g": "Upper",
+"box": [
+2,
+-5,
+23,
+3,
+-3,
+25
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Upper",
+"box": [
+2,
+-7,
+27,
+3,
+-5,
+29
+],
+"c": [
+"spt"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Upper",
+"box": [
+0,
+-6,
+25,
+1,
+-5,
+26
+],
+"c": [
+"amb"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+30,
+3,
+-7,
+36
+],
+"c": [
+"t1",
+"t1",
+"t1",
+"t2",
+"t2",
+"t3"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+32,
+3,
+-14,
+35
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+32,
+1,
+-14,
+33
+],
+"c": [
+"ink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-16,
+35,
+3,
+-15,
+36
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-16,
+34,
+1,
+-15,
+35
+],
+"c": [
+"ink"
+],
+"mirror": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+30,
+2,
+-14,
+32
+],
+"c": [
+"mouth"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+0,
+-15,
+30,
+1,
+-14,
+31
+],
+"c": [
+"pink"
+],
+"mirror": true,
+"paint": true
+},
+{
+"g": "Head",
+"box": [
+1,
+-15,
+31,
+2,
+-14,
+32
+],
+"c": [
+"white"
+],
+"mirror": true,
+"paint": true
+}
+],
+"neon": [
+"amb"
+]
+}

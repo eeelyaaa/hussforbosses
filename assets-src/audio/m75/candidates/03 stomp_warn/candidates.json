@@ -1,0 +1,28 @@
+{
+ "event": "Big Stomp, the shadow grows for 0.9 s on a footprint pad (3D at the pad, heard to 80 studs); ends at its loudest, at the foot",
+ "feel": "group Gameplay",
+ "question": "Which one says 'something heavy is about to land here' (it only has to be a clear warning, never loud)?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot sub/swell, cut to 0.9 s [DEFAULT]",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -2.2 dBFS at 0.866 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "earshot swell/air, cut to 0.9 s",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -3.3 dBFS at 0.460 s; LUFS -14.0; lead 0 ms; tail CUT"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot whoosh/low, cut to 0.9 s",
+   "length": "0.90 s",
+   "notes": "1 take(s); peak -3.3 dBFS at 0.439 s; LUFS -14.0; lead 0 ms; tail CUT"
+  }
+ ]
+}

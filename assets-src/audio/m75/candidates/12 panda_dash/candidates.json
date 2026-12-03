@@ -1,0 +1,28 @@
+{
+ "event": "Rascal Ringtail dashes to a pad (and again back): played once per dash, 3D at the panda, 0.6 s",
+ "feel": "group Gameplay",
+ "question": "Which one is a small animal dashing on all fours?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot whoosh/fast [DEFAULT]",
+   "length": "0.31 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.040 s; LUFS -70.0; lead 2 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: three step/leaves and a whoosh/soft",
+   "length": "0.60 s",
+   "notes": "1 take(s); peak -5.8 dBFS at 0.268 s; LUFS -14.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot send/swoosh",
+   "length": "0.33 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.036 s; LUFS -70.0; lead 2 ms; tail faded"
+  }
+ ]
+}

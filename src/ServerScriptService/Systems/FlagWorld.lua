@@ -20,6 +20,12 @@
 --                       shown the tag is removed and those attributes restored to what they were
 --       Hide  (boolean) true: while shown the parts are moved out of Workspace into ServerStorage.FlagWorld._held.<FLAG> (a piece
 --                       of the released world that the feature replaces), and put back under their old parent while not shown
+--       Shift (Vector3) M7.5 (M75-CT; m7.5-contract.md section 4): while shown every part's CFrame is its built CFrame + Shift (the SAME
+--                       instances move: ZONE7 moves Workspace.Skyline.BigBag 200 studs down the lane), and while not shown each goes
+--                       back to the exact CFrame it had. Anchored parts only (an unanchored one is skipped with a note). A part is in at
+--                       most one Shift directive. Hide and Shift in one directive: Hide wins (the part is held, not moved)
+--   Parts = "*" (M7.5): every BasePart under Root (descendants; Root itself if it is a part), so a whole model (an end wall's Model, the
+--   Big Bag's folder) needs no name list.
 --   A directive whose Root or a part is missing is skipped with one printed note (nothing else changes).
 --
 -- API: FlagWorld.start(), FlagWorld.shown(flag) -> boolean (the rule), FlagWorld.apply(flag) (re-apply now; checks),
@@ -49,7 +55,8 @@ FlagWorld.UNLESS = {
 -- per flag: what this server did (so it can be undone exactly)
 type TagRec = { part: BasePart, tag: string, addedTag: boolean, attrs: { { name: string, old: any } } } -- a list: a nil old value must be kept too
 type HoldRec = { inst: Instance, parent: Instance }
-local applied: { [string]: { shown: boolean, tagged: { TagRec }, held: { HoldRec } } } = {}
+type ShiftRec = { part: BasePart, cf: CFrame } -- M7.5
+local applied: { [string]: { shown: boolean, tagged: { TagRec }, held: { HoldRec }, shifted: { ShiftRec } } } = {}
 local warned: { [string]: boolean } = {}
 
 -- A skipped directive or an unknown folder is PRINTED once (not warned: the play checks count every [HFB] warning as a failure of the
@@ -122,6 +129,21 @@ local function partsOf(cfg: Configuration, flag: string): { BasePart }?
 		return nil
 	end
 	local out = {}
+	if list == "*" then -- M7.5: every BasePart under Root
+		if (root :: Instance):IsA("BasePart") then
+			table.insert(out, root :: BasePart)
+		end
+		for _, d in ipairs((root :: Instance):GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(out, d)
+			end
+		end
+		if #out == 0 then
+			warnOnce(flag .. "/" .. cfg.Name .. "/empty", ("%s.%s: Parts * found no part under %s; directive skipped"):format(flag, cfg.Name, (root :: Instance):GetFullName()))
+			return nil
+		end
+		return out
+	end
 	for name in string.gmatch(list, "[^,%s]+") do
 		local p = (root :: Instance):FindFirstChild(name, true)
 		if not (p and p:IsA("BasePart")) then
@@ -133,7 +155,7 @@ local function partsOf(cfg: Configuration, flag: string): { BasePart }?
 	return out
 end
 
-local RESERVED = { Root = true, Parts = true, Tag = true, Hide = true }
+local RESERVED = { Root = true, Parts = true, Tag = true, Hide = true, Shift = true }
 
 local function show(flag: string, src: Instance, rec: any)
 	-- pieces
@@ -176,6 +198,18 @@ local function show(flag: string, src: Instance, rec: any)
 						table.insert(rec.held, { inst = p, parent = p.Parent :: Instance })
 						p.Parent = held
 					end
+				else
+					local shift = cfg:GetAttribute("Shift")
+					if typeof(shift) == "Vector3" and shift.Magnitude > 0 then -- M7.5: the same parts, moved
+						for _, p in ipairs(parts) do
+							if p.Anchored then
+								table.insert(rec.shifted, { part = p, cf = p.CFrame })
+								p.CFrame = p.CFrame + shift
+							else
+								warnOnce(flag .. "/" .. cfg.Name .. "/unanchored/" .. p.Name, ("%s.%s: %s is not anchored; not shifted"):format(flag, cfg.Name, p:GetFullName()))
+							end
+						end
+					end
 				end
 			end
 		end
@@ -204,6 +238,13 @@ local function hide(flag: string, src: Instance, rec: any)
 		end
 	end
 	table.clear(rec.tagged)
+	for i = #rec.shifted, 1, -1 do -- M7.5: back to the exact built CFrame
+		local sh = rec.shifted[i]
+		if sh.part.Parent ~= nil then
+			sh.part.CFrame = sh.cf
+		end
+	end
+	table.clear(rec.shifted)
 	for i = #rec.held, 1, -1 do
 		local h: HoldRec = rec.held[i]
 		if h.parent and h.parent.Parent ~= nil then
@@ -235,7 +276,7 @@ function FlagWorld.apply(flag: string)
 	end
 	local rec = applied[flag]
 	if not rec then
-		rec = { shown = false, tagged = {}, held = {} }
+		rec = { shown = false, tagged = {}, held = {}, shifted = {} }
 		applied[flag] = rec
 	end
 	local want = FlagWorld.shown(flag)
@@ -268,7 +309,7 @@ function FlagWorld.state(): { [string]: any }
 	local ws = workspace:FindFirstChild(FlagWorld.STORE)
 	for flag, rec in pairs(applied) do
 		local dst = ws and ws:FindFirstChild(flag)
-		out[flag] = { shown = rec.shown, pieces = if dst then #dst:GetChildren() else 0, tagged = #rec.tagged, held = #rec.held }
+		out[flag] = { shown = rec.shown, pieces = if dst then #dst:GetChildren() else 0, tagged = #rec.tagged, held = #rec.held, shifted = #rec.shifted }
 	end
 	return out
 end
@@ -351,12 +392,26 @@ function FlagWorld.start()
 		FlagWorld.applyTemplates(flag)
 	end
 	FlagWorld.refresh()
-	features().onChanged(function(name: string, _on: boolean)
+	features().onChanged(function(name: string, on: boolean)
 		FlagWorld.applyTemplates(name)
-		-- the flag itself, and every flag whose UNLESS names it
-		FlagWorld.apply(name)
+		-- the flag itself, and every flag whose UNLESS names it. M7.5 (M75-CT): one look at a time on pieces both touch (the Big Bag:
+		-- ZONE7_TEASE tags it to sway, ZONE7 shifts it). Turning ON takes the dependants (the overlay) away FIRST, then shows the flag's
+		-- world; turning OFF puts the flag's world back FIRST, then lets the dependants show again.
+		local deps = {}
 		for flag, list in pairs(FlagWorld.UNLESS) do
 			if table.find(list, name) then
+				table.insert(deps, flag)
+			end
+		end
+		table.sort(deps)
+		if on then
+			for _, flag in ipairs(deps) do
+				FlagWorld.apply(flag)
+			end
+			FlagWorld.apply(name)
+		else
+			FlagWorld.apply(name)
+			for _, flag in ipairs(deps) do
 				FlagWorld.apply(flag)
 			end
 		end

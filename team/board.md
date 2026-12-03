@@ -123,6 +123,57 @@ W3 Fri 4 Dec: looks, part one's gate (14 items), handoff, save, commit. Part two
 - Moved: M5 PERF-2 was done in M6 (PERF-H, PERF-F).
 - M6-BX example bases (builder, 2026-11-30): BUILT in the open place, edit rows 0 FAIL, UNVERIFIED on screen (camera lines in `verification/m6-base-examples.md`); not saved; remove with `studio/RemoveBaseExamples.lua` before publishing.
 
+## M7.5: "Zone 7", its own milestone with an Event card (planned 2026-12-02; plan `requirements/m7.5-plan.md`)
+Zone 7, its ten creatures, the red panda (Rascal Ringtail, `sp_scrap`), Big Stomp, the Stampede, the zone 7 tables, bag 7. Behind `ZONE7`, `RED_PANDA`, `BAG7` (Live = false). Looks approved 2026-12-02 (M7-Z7-OK); the world is built to `requirements/m7-look/zone7/board_plan.png`. Base rarity is M8, not here. Passes per feature: `m7.5-plan.md`, "Quality passes". Stop at the gate (`until M7.5`). Models are suggestions; the orchestrator sets them. Hot files have one owner per wave (plan, each wave's header).
+
+### W0, now (parallel; no shared files, no Studio lock)
+| Id | Task | Role | Model | Files | Evidence |
+|---|---|---|---|---|---|
+| M75-MOD | RUNNING (`modeler-m75`, started by the orchestrator): the eleven creature models from the approved sheets | modeler-3d | opus | `assets-src/models/m7/`, `tools/blender/` | `verification/m75-creature-models.md` |
+| M75-CT | Contract + zone switch (`Zones.count/mixRow/oddsRow/laneEndZ`, the 45 sites assigned, Big Stomp geometry, Stampede attributes, world off look and FlagWorld directives, hooks, ownership per wave); fixes `Z7.INCOME` to `m7-numbers.md` 2.1; GATES rows for the three flags | tech-lead | opus | `requirements/m7.5-contract.md`, `Config/Zones.lua`, `Shared/Ids.lua`, `Systems/FlagWorld.lua`, `studio/checks/ContractM75.lua` | `verification/m75-contract.md` |
+| M75-ECON | Paper run (zone 6 to the first zone 7 boss, full plot vs tracks, Titan case, panda, Stampede walk), first-time lines, friction walk script | game-designer | opus | `requirements/m7.5-economy.md`, `requirements/m75-friction-walk.md` | `requirements/m7.5-economy.md` |
+| M75-SM | Sound map and earshot candidates (Stomp, Stampede, gate, zone 7 area, Rex, panda, `thud_bag7`), listening page | audio-specialist | sonnet | `requirements/m75-sound-map.md`, `assets-src/audio/m75/` | `verification/m75-sound-candidates.md` |
+
+### W1, after M75-CT (Studio: M75-WORLD first; scripter A owns Ids / Net / TestHooks / Features / Models / Names)
+| Id | Task | Role | Model | Files | Evidence |
+|---|---|---|---|---|---|
+| M75-WORLD | Gate 7, room, throat pads, two hero landmarks, new end wall, Big Bag +200, lighting row; built to `board_plan.png`; off look = M6 | builder | sonnet | `studio/BuildZone7.lua`, `BuildLaneEnd.lua`, `BuildHazards.lua`, `Skins/*/Dressing.lua`, `Tokens.lua` (zone 7), `Lighting.lua`, `checks/WorldZ7.lua` | `verification/m75-world.md` |
+| M75-ZONES | Literal-6 sweep onto the switch, second-creature roll and `expected`, Titan / Rare Rush, caps, zone goals, Models and Names rows with stand-ins, 100,000-roll check, Spin byte for byte | scripter A | opus | `Systems/Zones|Roam|Events|Income|Base|ZoneGoals`, `Config/Upgrades|ZoneGoals`, `Controllers/Base|Ambient|ZoneLighting*`, `Ids`, `Net`, `TestHooks`, `Features`, `Skins/*/Models|Names`, `checks/Zone7*.lua` | `verification/m75-zones.md` |
+| M75-HZ | Big Stomp + the Stampede (server): STOMP row, `stampede` Boosts provider, checks at 80 studs/s | scripter B | opus | `Systems/Hazards|Boosts|Carry`, `Shared/Hazards`, `Config/Hazards|Boosts`, `checks/Stomp*|Stampede*` | `verification/m75-hazard-stampede.md` |
+
+### W1.5, the import (orchestrator; Studio + computer use, after M75-MOD returns and M75-WORLD releases `studio`)
+| Id | Task | Role | Files | Evidence |
+|---|---|---|---|---|
+| M75-IMPORT | Look at the sheet beside the approved sheets, import the eleven (group route), upload portraits, ids to `assets.md` | orchestrator | `assets.md` | `verification/m75-import.md` |
+
+### W2, after the W1 merge (Studio order: SETUP, BAG7B, then one batch each; scripter C owns the hot files)
+| Id | Task | Role | Model | Files | Evidence |
+|---|---|---|---|---|---|
+| M75-SETUP | The eleven in the game: `SetupBosses` rows, real `Models` rows, portraits, tier 5 and 6 auras, templates held out with `ZONE7` off | animator-vfx | sonnet | `studio/SetupBosses.lua`, `Skins/*/Models|Icons`, `checks/StandIns.lua` | `verification/m75-setup.md` |
+| M75-MOVES | Creature moves, Rex's fall-apart, Rascal Ringtail's Big Scary + dash, the Stampede pack and PACK LOST, Stomp feel | animator-vfx | sonnet | `Shared/Moves/sig/z7_*|sp_scrap`, `Moves/init`, `Controllers/Stampede`, `Config/Feel`, `Controllers/Feel`, `checks/Z7Moves.lua` | `verification/m75-moves.md` |
+| M75-PANDA | The runner (45 s, online owner, fullest pad), `sp_scrap` rows, rotation with `RED_PANDA`; hot-file owner | scripter C | opus | `Systems/RedPanda`, `Config/Specials|Rewards`, `Systems/Rewards|Income`, `Ids`, `Net`, `TestHooks`, `Features`, `Config/init`, `checks/RedPanda*` | `verification/m75-red-panda.md` |
+| M75-BAG7S | Bag 7 server: `Ids.BAGS` line, `TIER_MAX` 7 clamp while `BAG7`, `BagSwap` | scripter D | sonnet | `Config/Bag`, `Systems/Bag|BagSwap`, `checks/Bag*` | `verification/m75-bag7-server.md` |
+| M75-BAG7B | Bag 7 built (7A Fossil Bag, PROVISIONAL), part-count decision | builder | sonnet | `studio/BuildBags.lua`, `Skins/*/Dressing.lua`, `checks/BagModels.lua` | `verification/m75-bag7-build.md` |
+| M75-UI | Zone strip / card slot, odds panel row, READY chip, Rebirth line, NEXT WEEK card, PACK LOST, names; gamepad re-read of `docs/controls.md` | gui-designer | sonnet | `Ui/ZoneCard|Hud|ZoneGoal|Rebirth|Rewards|BossPanel`, `Skins/*/Names|Tokens`, `docs/controls.md`, `checks/Screens*M75*` | `verification/m75-ui.md` |
+| M75-SND | Wire the zone 7 sounds, area music and ambience, `thud_bag7` | audio-specialist | sonnet | `Config/Audio`, `Controllers/Audio`, `Skins/*/Sounds` | `verification/m75-audio.md` |
+
+### W3, after the W2 merge: the passes and the gate (gate = "Gate, part two" 1-9 + bag 7, `m7.5-plan.md`)
+| Id | Task | Role | Model | Evidence |
+|---|---|---|---|---|
+| M75-MERGE | Cross-owner lines, flag matrix, Live-safety probe (all three off = M7 part one) | scripter | opus | `verification/m75-merge.md` |
+| M75-FRICTION | Pass 2: new-player walk on a phone, taps and seconds, gamepad via the emulator | game-designer + gui-designer | opus / sonnet | `verification/m75-friction.md` |
+| M75-FEELCHECK | Pass 3: the feedback list for every moment | animator-vfx + audio-specialist | sonnet | `verification/m75-feel.md` |
+| M75-LOOK | Pass 4: zone 7 vs `board_plan.png`, creatures vs sheets, bag 7, UI vs the kit | art-director | opus | `verification/m75-look.md` |
+| M75-SEC | Security read of every new server path | qa-exploit-reviewer | opus | `audits/m75-security.md` |
+| M75-PERF | Phone-budget performance vs M6 / M7 (hub, zone 7, pack, pads, bag 7 parts) | performance-optimizer | opus | `audits/m75-performance.md` |
+| M75-REG | The gate's full regression and gate file | scripter | opus | `verification/m75-gate.md` |
+| M75-ONSCREEN | The orchestrator's on-screen list, then looked at | producer writes, orchestrator looks | sonnet | `verification/m75-onscreen.md` |
+| M75-HANDOFF | `handoff-m75.md`, two-device rows, save, local commit | producer, orchestrator | sonnet | `handoff-m75.md` |
+| M75-REG2 | After the gate: the second full regression the manager asked for (whole game, flags as they will ship) | scripter + qa-exploit-reviewer | opus | `verification/m75-regression-2.md` |
+
+### BLOCKED: manager (M7.5)
+- The Event card, flipping `ZONE7` / `RED_PANDA` / `BAG7` for Live, publish, migrate, Shut Down All Servers; three open defaults (runner, Stampede, bag 7 look). Steps: `manager-todo.md`, block "M7.5".
+
 ## Update 1 and Update 2 (the manager, 2026-11-30)
 Update 1 = M7 (both parts), M8, M8b, M9 and the Huss Boxing Ring (slot: spec `requirements/roadmap/boxing-ring-spec.md` by the game-designer; not designed by the producer; size unknown). Update 2 = M10 plus the running list in `roadmap/roadmap.md` 1a. Update 1 goes live in parts behind flags; events vs quiet releases per the roadmap's proposal column. The manager publishes; the main session saves and prepares the build. Bug fixes: any time (`release-readiness.md` section 5).
 

@@ -1,0 +1,2190 @@
+{
+ "z7_t1": {
+  "id": "z7_t1",
+  "name": "Nip Raptor",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR"
+  ],
+  "neon_meshes": [],
+  "tris": 3648,
+  "tris_main": 3648,
+  "tris_neon": 0,
+  "target": 5000,
+  "cap": 6600,
+  "body_type": 1,
+  "H": 4.0,
+  "height_studs": 4.2,
+  "width_x": 2.8,
+  "depth_y": 8.0,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.0,
+  "back_y": 5.0,
+  "ground_groups": [
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     0.6,
+     0.2,
+     1.6
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -0.6,
+     0.2,
+     1.6
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -1.0,
+     2.8
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     0.8,
+     -1.2,
+     2.2
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -0.8,
+     -1.2,
+     2.2
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t1b": {
+  "id": "z7_t1b",
+  "name": "Munch Fern",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "Sig"
+  ],
+  "neon_meshes": [],
+  "tris": 3256,
+  "tris_main": 3256,
+  "tris_neon": 0,
+  "target": 5000,
+  "cap": 6600,
+  "body_type": 2,
+  "H": 4.0,
+  "height_studs": 4.4,
+  "width_x": 3.2,
+  "depth_y": 3.0,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -1.6,
+  "back_y": 1.4,
+  "ground_groups": [
+   "Body"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     0.4,
+     1.8
+    ],
+    "inside_box": true
+   },
+   "Sig": {
+    "pivot_studs_blender": [
+     0.0,
+     0.4,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     0.4,
+     0.0,
+     1.4
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -0.4,
+     0.0,
+     1.4
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Sig": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Sig": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t2": {
+  "id": "z7_t2",
+  "name": "Bonk Dome",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR"
+  ],
+  "neon_meshes": [],
+  "tris": 4876,
+  "tris_main": 4876,
+  "tris_neon": 0,
+  "target": 6500,
+  "cap": 9600,
+  "body_type": 4,
+  "H": 5.3,
+  "height_studs": 5.94,
+  "width_x": 4.4,
+  "depth_y": 7.26,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.3,
+  "back_y": 3.96,
+  "ground_groups": [
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     0.66,
+     0.22,
+     1.76
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -0.66,
+     0.22,
+     1.76
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -0.88,
+     3.52
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.32,
+     -0.66,
+     2.86
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.32,
+     -0.66,
+     2.86
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t2b": {
+  "id": "z7_t2b",
+  "name": "Swoop Ptero",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "WingL",
+   "WingR"
+  ],
+  "neon_meshes": [],
+  "tris": 4768,
+  "tris_main": 4768,
+  "tris_neon": 0,
+  "target": 6500,
+  "cap": 9600,
+  "body_type": 6,
+  "H": 5.3,
+  "height_studs": 5.28,
+  "width_x": 10.12,
+  "depth_y": 5.72,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.3,
+  "back_y": 2.42,
+  "ground_groups": [
+   "Body"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -0.22,
+     3.08
+    ],
+    "inside_box": true
+   },
+   "WingL": {
+    "pivot_studs_blender": [
+     0.66,
+     0.22,
+     3.08
+    ],
+    "inside_box": true
+   },
+   "WingR": {
+    "pivot_studs_blender": [
+     -0.66,
+     0.22,
+     3.08
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.98,
+     -0.22,
+     4.18
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.98,
+     -0.22,
+     4.18
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "WingL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "WingR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "WingL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "WingR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t3": {
+  "id": "z7_t3",
+  "name": "Club Tail",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "TailA",
+   "TailB"
+  ],
+  "neon_meshes": [],
+  "tris": 6684,
+  "tris_main": 6684,
+  "tris_neon": 0,
+  "target": 8000,
+  "cap": 11200,
+  "body_type": 3,
+  "H": 6.8,
+  "height_studs": 6.76,
+  "width_x": 5.72,
+  "depth_y": 9.88,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.64,
+  "back_y": 6.24,
+  "ground_groups": [
+   "FistL",
+   "FistR",
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -1.82,
+     2.08
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.82,
+     -1.3,
+     2.08
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.82,
+     -1.3,
+     2.08
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     1.56,
+     2.08,
+     1.56
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -1.56,
+     2.08,
+     1.56
+    ],
+    "inside_box": true
+   },
+   "TailA": {
+    "pivot_studs_blender": [
+     0.0,
+     2.86,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "TailB": {
+    "pivot_studs_blender": [
+     0.0,
+     4.42,
+     3.9
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailA": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailB": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailA": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailB": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t3b": {
+  "id": "z7_t3b",
+  "name": "Sail Back",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "Sig"
+  ],
+  "neon_meshes": [
+   "Sig_Neon"
+  ],
+  "tris": 4536,
+  "tris_main": 4452,
+  "tris_neon": 84,
+  "target": 8000,
+  "cap": 11200,
+  "body_type": 1,
+  "H": 6.8,
+  "height_studs": 7.54,
+  "width_x": 5.2,
+  "depth_y": 8.06,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.12,
+  "back_y": 4.94,
+  "ground_groups": [
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     0.78,
+     0.26,
+     2.08
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -0.78,
+     0.26,
+     2.08
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -0.78,
+     4.16
+    ],
+    "inside_box": true
+   },
+   "Sig": {
+    "pivot_studs_blender": [
+     0.0,
+     0.52,
+     4.42
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.3,
+     -0.52,
+     3.64
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.3,
+     -0.52,
+     3.64
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Sig": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Sig_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 4
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Sig": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Sig_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t4": {
+  "id": "z7_t4",
+  "name": "Triple Horn",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR"
+  ],
+  "neon_meshes": [],
+  "tris": 9644,
+  "tris_main": 9644,
+  "tris_neon": 0,
+  "target": 9500,
+  "cap": 10300,
+  "body_type": 4,
+  "H": 8.3,
+  "height_studs": 8.06,
+  "width_x": 6.24,
+  "depth_y": 12.74,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -5.46,
+  "back_y": 7.28,
+  "ground_groups": [
+   "FistL",
+   "FistR",
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -1.56,
+     3.64
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.56,
+     -0.78,
+     3.12
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.56,
+     -0.78,
+     3.12
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     1.56,
+     3.12,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -1.56,
+     3.12,
+     2.6
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t4b": {
+  "id": "z7_t4b",
+  "name": "Spike Stego",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "TailA",
+   "TailB"
+  ],
+  "neon_meshes": [
+   "Body_Neon",
+   "TailB_Neon"
+  ],
+  "tris": 6780,
+  "tris_main": 6548,
+  "tris_neon": 232,
+  "target": 9500,
+  "cap": 10300,
+  "body_type": 3,
+  "H": 8.3,
+  "height_studs": 7.28,
+  "width_x": 4.68,
+  "depth_y": 11.18,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -3.9,
+  "back_y": 7.28,
+  "ground_groups": [
+   "FistL",
+   "FistR",
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -2.34,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.56,
+     -1.04,
+     2.34
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.56,
+     -1.04,
+     2.34
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     1.56,
+     2.6,
+     1.82
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -1.56,
+     2.6,
+     1.82
+    ],
+    "inside_box": true
+   },
+   "TailA": {
+    "pivot_studs_blender": [
+     0.0,
+     3.64,
+     3.38
+    ],
+    "inside_box": true
+   },
+   "TailB": {
+    "pivot_studs_blender": [
+     0.0,
+     5.46,
+     3.9
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailA": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailB": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Body_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 12
+   },
+   "TailB_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 4
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailA": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailB": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Body_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailB_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t5": {
+  "id": "z7_t5",
+  "name": "Tower Neck",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR",
+   "Upper"
+  ],
+  "neon_meshes": [
+   "Body_Neon",
+   "Upper_Neon"
+  ],
+  "tris": 8808,
+  "tris_main": 8732,
+  "tris_neon": 76,
+  "target": 11000,
+  "cap": 14000,
+  "body_type": 5,
+  "H": 10.9,
+  "height_studs": 10.8,
+  "width_x": 6.6,
+  "depth_y": 15.9,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -4.8,
+  "back_y": 11.1,
+  "ground_groups": [
+   "FistL",
+   "FistR",
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Upper": {
+    "pivot_studs_blender": [
+     0.0,
+     -1.8,
+     4.8
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -3.3,
+     9.0
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.8,
+     -1.2,
+     3.6
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.8,
+     -1.2,
+     3.6
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     1.8,
+     3.6,
+     2.7
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -1.8,
+     3.6,
+     2.7
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Upper": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Body_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 3
+   },
+   "Upper_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Upper": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Body_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Upper_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "z7_t6": {
+  "id": "z7_t6",
+  "name": "Rumble Rex",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "LegL",
+   "LegR"
+  ],
+  "neon_meshes": [
+   "Body_Neon",
+   "Head_Neon"
+  ],
+  "tris": 10380,
+  "tris_main": 10196,
+  "tris_neon": 184,
+  "target": 13000,
+  "cap": 14000,
+  "body_type": 1,
+  "H": 14.0,
+  "height_studs": 15.2,
+  "width_x": 8.8,
+  "depth_y": 23.2,
+  "lowest_z": -0.0,
+  "centre_x": 0.0,
+  "front_y": -8.0,
+  "back_y": 15.2,
+  "ground_groups": [
+   "LegL",
+   "LegR"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -1.2,
+     9.2
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     2.4,
+     -2.0,
+     7.6
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -2.4,
+     -2.0,
+     7.6
+    ],
+    "inside_box": true
+   },
+   "LegL": {
+    "pivot_studs_blender": [
+     2.0,
+     0.4,
+     5.2
+    ],
+    "inside_box": true
+   },
+   "LegR": {
+    "pivot_studs_blender": [
+     -2.0,
+     0.4,
+     5.2
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "LegR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Body_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 2
+   },
+   "Head_Neon": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 3
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "LegR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Body_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head_Neon": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ },
+ "sp_scrap": {
+  "id": "sp_scrap",
+  "name": "Rascal Ringtail",
+  "ok": true,
+  "problems": [],
+  "meshes": [
+   "Body",
+   "FistL",
+   "FistR",
+   "Head",
+   "TailA",
+   "TailB"
+  ],
+  "neon_meshes": [],
+  "tris": 4448,
+  "tris_main": 4448,
+  "tris_neon": 0,
+  "target": 8000,
+  "cap": 11200,
+  "body_type": 1,
+  "H": 6.8,
+  "height_studs": 5.98,
+  "width_x": 5.2,
+  "depth_y": 5.2,
+  "lowest_z": -0.0,
+  "centre_x": 0.26,
+  "front_y": -2.34,
+  "back_y": 2.86,
+  "ground_groups": [
+   "Body"
+  ],
+  "pivots": {
+   "Body": {
+    "pivot_studs_blender": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inside_box": true
+   },
+   "Head": {
+    "pivot_studs_blender": [
+     0.0,
+     -0.26,
+     3.38
+    ],
+    "inside_box": true
+   },
+   "FistL": {
+    "pivot_studs_blender": [
+     1.04,
+     -0.26,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "FistR": {
+    "pivot_studs_blender": [
+     -1.04,
+     -0.26,
+     2.6
+    ],
+    "inside_box": true
+   },
+   "TailA": {
+    "pivot_studs_blender": [
+     0.26,
+     1.04,
+     1.82
+    ],
+    "inside_box": true
+   },
+   "TailB": {
+    "pivot_studs_blender": [
+     1.3,
+     2.08,
+     2.08
+    ],
+    "inside_box": true
+   }
+  },
+  "clean": {
+   "Body": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistL": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "FistR": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "Head": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailA": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   },
+   "TailB": {
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "dup_verts": 0,
+    "dup_faces": 0,
+    "zero_area_faces": 0,
+    "materials": 1,
+    "pieces": 1
+   }
+  },
+  "uvs": {
+   "Body": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistL": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "FistR": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "Head": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailA": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   },
+   "TailB": {
+    "has_uv": true,
+    "uv_out_of_range": 0,
+    "faces_across_cells": 0,
+    "stray_cells": []
+   }
+  }
+ }
+}

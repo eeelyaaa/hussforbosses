@@ -1,0 +1,28 @@
+{
+ "event": "Rascal Ringtail slaps the pad with a mitt, the cash pops to its owner (3D at the pad, 0.4 s; the owner's cash is cash_collect, reused)",
+ "feel": "group Gameplay",
+ "question": "Which one is a boxing mitt slapping a pad?",
+ "candidates": [
+  {
+   "label": "A",
+   "file": "a_1.wav",
+   "source": "earshot hit/slap [DEFAULT]",
+   "length": "0.26 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.002 s; LUFS -70.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "B",
+   "file": "b_1.wav",
+   "source": "composite: hit/slap then pop/bubble at 0.08 s",
+   "length": "0.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.002 s; LUFS -70.0; lead 0 ms; tail faded"
+  },
+  {
+   "label": "C",
+   "file": "c_1.wav",
+   "source": "earshot slapstick/crack",
+   "length": "0.40 s",
+   "notes": "1 take(s); peak -1.0 dBFS at 0.009 s; LUFS -16.6; lead 0 ms; tail faded"
+  }
+ ]
+}
