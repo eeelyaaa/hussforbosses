@@ -3075,3 +3075,4 @@ The pack's speed raised the movement tolerance so far that a carrier at the 80 s
 - TEAM CALL EVT-RUSH-2: category **Festival**. The form's list is New content, Item drop, New season, New location, New map, More levels, New feature, Early access, Expansion, Challenge, Quest, Festival; none is "limited-time event", Festival is the closest (a celebration over a few days, nothing to complete). Reversible: edit the event.
 - UNVERIFIED: the public page still showed the game's own thumbnail right after creation, not the cover (the upload showed in the form; likely image moderation). Look again later.
 - The card is only true if the CALENDAR flag is live in the published game before Sat 2026-12-05 00:00 UTC. Publishing is the manager's. If the publish slips: set the event Private or move its dates.
+- VERIFIED a minute later: the public page shows the Rush Weekend cover (reload of the event page, main session).
