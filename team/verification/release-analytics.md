@@ -186,3 +186,23 @@ End state: Gate cleanup (TmpChecks and probes removed), Workspace attributes `Hu
 - How long it takes: the docs say up to 24 hours for charts; the "View Events" tool in the digest was not found in today's docs.
 - The Funnel page (onboarding + 7 funnels as tabs), the Explore page (custom events), the Economy page; filters on step 1 only.
 - (Not a risk: a leftover `HFB_SaveOff` cannot silence a live server, since `TestHooks.get` returns nil outside Studio.)
+
+## 2026-12-03 funnel and error read before the M7.5 release (main session, Creator Hub; live version V1117; data updated Dec 3 9:00 AM)
+Onboarding, by user. Last 7 days: 284 joined; last 1 day: 174 joined.
+| Step | 7 days | 1 day |
+|---|---|---|
+| OnBagPad | 93.3% | 94.3% |
+| FirstHuss | 90.9% | 92.5% |
+| EnteredZone1 | 78.2% | 80.5% |
+| FirstBossBeaten | 74.3% | 75.3% |
+| CarriedHome | 66.6% | 66.7% |
+| FirstBossPlaced | 64.8% | 64.9% |
+| FirstBossUpgraded | 55.6% | 54.6% |
+| TutorialComplete | 51.8% | 50.6% |
+| FirstTrackUpgradeBought | 45.8% | 43.7% |
+| Zone2BossPlaced | 33.5% | 29.3% |
+| Zone3BossPlaced | 16.9% | 11.5% |
+Biggest single-step losses (1 day): Zone3 from Zone2 -60.8%, Zone2 from track upgrade -32.9%, FirstBossUpgraded -15.2%, CarriedHome -11.5%, EnteredZone1 -10.8%.
+Other funnels, 1 day: Trip 150 left base -> 113 placed (75.3%; PastHazard loses 8.3%). Playtime: of 92 who reached 2 min, 54% reach 5 min, 28% 10 min, 6.5% 60 min. Rewards: 90 opened, 72 claimed (80%). Shop: 56 opened, 39 viewed an item, 39 prompts shown (the funnel has no purchase step). Rebirth: 8 eligible, 6 rebirthed.
+Error report, 1 day: 31 errors and warnings, down 79.6% on the day before. Server "Failed to load sound: Request asset was not found" 14 (first seen V773, Dec 1); client "Failed to load object. PBR textures may not be visible" 7 (since V130); client "Failed to load sound: Timedout" 4; one each: the hub music fallback warning, "Infinite yield possible on WaitForChild" (new in V1117), a DataStore queue warning. No script error from game code in the list.
+Baseline for Friday: the release cuts cash earned to two thirds, which acts on FirstTrackUpgradeBought and the Zone2 / Zone3 steps. Compare these numbers after the publish.
