@@ -133,23 +133,26 @@ local function phaseA()
 	-- income and sale
 	local cid = "z3_t6"
 	local base = Config.Zones.INCOME[cid]
-	L.check(ctx, "Income: variant titan earns INCOME x LEVEL_MULT x 5 (ordinary x1)", near(Income.perSecond(cid, 1, "titan"), base * Config.Income.LEVEL_MULT(1) * 5) and near(Income.perSecond(cid, 1), base * Config.Income.LEVEL_MULT(1)) and Income.variantMult("other") == 1, s(Income.perSecond(cid, 1, "titan")))
+	local ES = Config.Income.EARN_SCALE -- REL75-CASH: every earning x this, applied once in Income.perSecond
+	L.check(ctx, "Income: variant titan earns INCOME x EARN_SCALE x LEVEL_MULT x 5 (ordinary x1)", near(Income.perSecond(cid, 1, "titan"), base * ES * Config.Income.LEVEL_MULT(1) * 5) and near(Income.perSecond(cid, 1), base * ES * Config.Income.LEVEL_MULT(1)) and Income.variantMult("other") == 1, s(Income.perSecond(cid, 1, "titan")))
 	local prof = L.prof(ctx)
 	local mult = Income.mult(p, prof)
-	L.check(ctx, "Sale: a Titan sells for 20 x its income now (x5 in it)", near(Base.sellValue(p, prof, cid, 1, "titan"), 20 * base * Config.Income.LEVEL_MULT(1) * 5 * mult), s(Base.sellValue(p, prof, cid, 1, "titan")))
+	L.check(ctx, "Sale: a Titan sells for 20 x its income now (x5 in it)", near(Base.sellValue(p, prof, cid, 1, "titan"), 20 * base * ES * Config.Income.LEVEL_MULT(1) * 5 * mult), s(Base.sellValue(p, prof, cid, 1, "titan")))
 	-- rush rows (Zones; Events only switches them on)
+	-- REL75 regression (2026-12-03): ZONE7 is Live, so the base rows are Config.Zones.mixRow / oddsRow (the seven-column Z7 rows, M75-ZONES)
+	-- and every live zone is walked; the rule (higher x HIGHER_MIX_MULT 5, lower unchanged, own pays, row 100) is unchanged
 	local mixOk, oddsOk = true, true
-	for z = 1, 6 do
-		local m, m0 = Zones.mixRow(z, true), Config.Zones.ZONE_MIX[z]
+	for z = 1, Config.Zones.count() do
+		local m, m0 = Zones.mixRow(z, true), Config.Zones.mixRow(z)
 		local sum, others = 0, 0
-		for h = 1, 6 do
+		for h = 1, #m0 do
 			sum += m[h]
 			if h > z and not near(m[h], m0[h] * 5) then mixOk = false end
 			if h < z and not near(m[h], m0[h]) then mixOk = false end
 			if h ~= z then others += m[h] end
 		end
 		if not near(sum, 100, 1e-6) or not near(m[z], math.max(0, 100 - others)) then mixOk = false end
-		local o, o0 = Zones.oddsRow(z, true), Config.Zones.ROLL_ODDS[z]
+		local o, o0 = Zones.oddsRow(z, true), Config.Zones.oddsRow(z)
 		local osum = 0
 		for t = 1, 6 do osum += o[t] end
 		if not (near(o[5], o0[5] * 3) and near(o[6], o0[6] * 3) and near(o[2], o0[2]) and near(osum, 100, 1e-6)) then oddsOk = false end
@@ -316,7 +319,7 @@ local function phaseB()
 		for _, x in ipairs(L.prof(ctx).bosses or {}) do if x.creatureId == "z3_t6" and x.spot == si then b = x end end
 		L.check(ctx, "B7 placed: the saved boss has variant titan", why == nil and b ~= nil and b.variant == "titan", tostring(why))
 		local view = Base.payload(plot).spots[si]
-		local want = Config.Zones.INCOME.z3_t6 * Config.Income.LEVEL_MULT(1) * 5 * Income.mult(p, L.prof(ctx))
+		local want = Config.Zones.INCOME.z3_t6 * Config.Income.EARN_SCALE * Config.Income.LEVEL_MULT(1) * 5 * Income.mult(p, L.prof(ctx)) -- REL75-CASH
 		L.check(ctx, "B7 its pad earns 5 x the creature's income (Base.State spots[i].income), variant in the view", view and near(view.income, want, 1e-6) and view.variant == "titan", view and (s(view.income) .. " vs " .. s(want)))
 		-- saved: Leave + Rejoin (a real save and load on the Studio store)
 		L.hook(ctx, "Leave", true)

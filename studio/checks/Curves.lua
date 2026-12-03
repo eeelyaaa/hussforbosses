@@ -67,34 +67,37 @@ local M5_ECON = {
 		["Zones.INCOME.z1_t1"] = 1, ["Zones.INCOME.z2_t1"] = 9, ["Zones.INCOME.z3_t1"] = 68,
 		["Zones.INCOME.z4_t1"] = 540, ["Zones.INCOME.z5_t1"] = 4400, ["Zones.INCOME.z6_t1"] = 30000,
 		["Zones.INCOME.z6_t6"] = 1800000, ["Zones.INCOME.z1_t0"] = 0.5, ["Zones.POWER.z1_t0"] = 10,
+		["Income.EARN_SCALE"] = 1 / 1.5, -- REL75-CASH (requirements/rel75-cash.md): the rows above stay; earning x this
 		["Zones.ROAM.ROLLING"] = 2, ["Zones.ROAM.LIFE_S"] = 60, ["Zones.ROAM.STAGGER_S"] = 30,
 		["Zones.M5.RESPAWN_S"] = 3, -- REL-BOSS-3 (was 6; m5-economy: no income difference between 3, 6 and 12 s) ["Events.RUSH.ROLLING"] = 4, ["Events.RUSH.STAGGER_S"] = 15,
 	},
 	-- M7 re-baseline 2026-12-02 (m7-numbers.md section 5): the bands from the port's own PACE-3 run (income at 120 min 11.41M / 16.675M / 27.19M)
+	-- REL75-CASH re-baseline 2026-12-03 (scripter-cash; team/verification/rel75-cash.md): the port earns x EARN_SCALE (1 / 1.5). Each
+	-- row's median is this port's own 30-seed run at the new scale; p10 and p90 are the M7 bands scaled by the same ratio (spread kept).
 	milestones = { -- seconds from join
-		FirstBossPlaced = { 24, 28, 33 },
-		Zone2BossPlaced = { 115, 133, 220 },
-		Zone3BossPlaced = { 388, 429, 543 },
-		Zone4BossPlaced = { 1043, 1142, 1252 },
-		Zone5BossPlaced = { 2121, 2193, 2315 },
-		Zone6BossPlaced = { 3335, 3571, 3766 },
+		FirstBossPlaced = { 25, 29, 34 },
+		Zone2BossPlaced = { 117, 135, 223 },
+		Zone3BossPlaced = { 420, 464, 587 },
+		Zone4BossPlaced = { 1238, 1356, 1487 },
+		Zone5BossPlaced = { 2495, 2580, 2724 },
+		Zone6BossPlaced = { 3864, 4137, 4363 },
 	},
 	income = { -- $/s of placed bosses at the mark (seconds)
-		[300] = { 53, 72, 134 },
-		[900] = { 1798, 2688, 3846 },
-		[1800] = { 19579, 30187, 43010 },
-		[3600] = { 583050, 824200, 1309750 },
-		[7200] = { 11410000, 16675000, 27187500 }, -- band [9,128,000, 33,984,375]
+		[300] = { 36, 49, 91 },
+		[900] = { 700, 1046, 1497 },
+		[1800] = { 6721, 10362, 14764 },
+		[3600] = { 176411, 249375, 396286 },
+		[7200] = { 5345422, 7812000, 12736957 }, -- band [4,276,338, 15,921,196] (was [9,128,000, 33,984,375] at scale 1)
 	},
 	power = { -- Power at the mark
-		[300] = { 1518, 1795, 2078 },
-		[900] = { 12507, 13787, 18269 },
-		[1800] = { 89953, 109191, 133506 },
-		[3600] = { 1786774, 2168552, 2613434 },
-		[7200] = { 61288075, 71099438, 89702673 },
+		[300] = { 1307, 1545, 1789 },
+		[900] = { 9539, 10515, 13933 },
+		[1800] = { 48958, 59429, 72663 },
+		[3600] = { 805056, 977072, 1177520 },
+		[7200] = { 24146038, 28011481, 35340711 },
 	},
-	powerToZone = { Power2 = { 73, 80, 98 }, Power3 = { 333, 361, 388 }, Power4 = { 1070, 1153, 1220 },
-		Power5 = { 2137, 2227, 2353 }, Power6 = { 3571, 3729, 3913 } },
+	powerToZone = { Power2 = { 74, 81, 99 }, Power3 = { 363, 393, 422 }, Power4 = { 1242, 1338, 1416 },
+		Power5 = { 2506, 2612, 2760 }, Power6 = { 4200, 4386, 4602 } },
 	m4 = { -- the same port with M4 as built (it shares the PACE-3 cost lists), medians
 		milestones = { FirstBossPlaced = 31, Zone2BossPlaced = 178, Zone3BossPlaced = 612, Zone4BossPlaced = 1300,
 			Zone5BossPlaced = 2249, Zone6BossPlaced = 3532 },
@@ -134,6 +137,8 @@ local MARKS = { 300, 900, 1800, 3600, 7200 }
 -- capture, respawn, bagboss, firstGoal, early, inc (6 x 6 or nil = Config), hub }. Returns marks, events, captures.
 local function econRun(seed: number, p: any, T: number)
 	local Zc = Config.Zones
+	-- REL75-CASH (requirements/rel75-cash.md 6): the bot's EARNING x p.es (Config.Income.EARN_SCALE); its prices read INC unscaled
+	local ES = p.es or 1
 	local rnd = Random.new(seed)
 	local POW, INC = {}, {}
 	for z = 1, 6 do
@@ -188,7 +193,7 @@ local function econRun(seed: number, p: any, T: number)
 		end
 		return if now >= sl.born then sl else nil
 	end
-	local function inc(b) return INC[b.c] * (1 + 0.25 * (b.L - 1)) * (1 + 0.05 * (lv.cash - 1)) end
+	local function inc(b) return INC[b.c] * ES * (1 + 0.25 * (b.L - 1)) * (1 + 0.05 * (lv.cash - 1)) end
 	local function rate() local x = 0; for _, b in ipairs(bosses) do x += inc(b) end; return x end
 	local function mix() return 6.7 + 0.04 * (lv.focus - 1) end
 	local function gainPerS()
@@ -228,7 +233,7 @@ local function econRun(seed: number, p: any, T: number)
 			for _, b in ipairs(bosses) do
 				if b.L < 20 then
 					local c = math.floor(30 * INC[b.c] * Config.Upgrades.COST_GROWTH ^ (b.L - 1) + 0.5) -- PACE-3: 1.33 (was the literal 1.3)
-					if c / (INC[b.c] * 0.25) <= 600 then opt(c, b, c) end
+					if c / (INC[b.c] * ES * 0.25) <= 600 then opt(c, b, c) end
 				end
 			end
 			if best == nil then return end
@@ -344,9 +349,9 @@ local function m5Economy()
 	local hub = tonumber(ARGS.hub) or 160
 	local M5P = { step = Zc.ROAM.FALLBACK_AREA.GATE_STEP, alongLo = Zc.REGION.ROAM_ALONG_MIN, alongHi = Zc.REGION.ROAM_ALONG_MAX,
 		nroll = Zc.ROAM.ROLLING, life = Zc.ROAM.LIFE_S, stagger = Zc.ROAM.STAGGER_S, capture = true, respawn = Zc.M5.RESPAWN_S,
-		bagboss = true, firstGoal = Zc.POWER.z1_t0, early = true, hub = hub, walk = tonumber(ARGS.walk) }
+		bagboss = true, firstGoal = Zc.POWER.z1_t0, early = true, hub = hub, walk = tonumber(ARGS.walk), es = Config.Income.EARN_SCALE }
 	local M4P = { step = 120, alongLo = 30, alongHi = 120, nroll = 4, life = 60, stagger = nil, capture = false, respawn = 0,
-		bagboss = false, firstGoal = 25, early = false, inc = E.INC_M4, hub = hub, walk = tonumber(ARGS.walk) }
+		bagboss = false, firstGoal = 25, early = false, inc = E.INC_M4, hub = hub, walk = tonumber(ARGS.walk), es = Config.Income.EARN_SCALE } -- REL75-CASH: the floor rule compares the two tables at the same dial
 	local function summary(p)
 		local ms, ev, cap = {}, {}, {}
 		for sd = 0, seeds - 1 do
@@ -576,7 +581,7 @@ local ok, err = xpcall(function()
 				local best, bestPay
 				for _, b in ipairs(prof().bosses) do
 					local cost = Upgrades.cost(b.creatureId, b.level)
-					local gain = (Z.INCOME[b.creatureId] or 0) * 0.25
+					local gain = (Z.INCOME[b.creatureId] or 0) * Config.Income.EARN_SCALE * 0.25 -- REL75-CASH: earning scaled, price not
 					if b.level < 20 and cost and cost / gain <= 600 and cost <= prof().cash and (not bestPay or cost / gain < bestPay) then best, bestPay = b, cost / gain end
 				end
 				local sc = Config.Bag.nextStrengthCost(S())
@@ -635,7 +640,7 @@ local ok, err = xpcall(function()
 						-- M5-Z-2 (G0 coordinate list, Curves.lua:277): the zone step from Config (200 in M5, 120 in M4), never a literal
 					local d = 200 + Z.ROAM.FALLBACK_AREA.GATE_STEP * (z - 1) + 20 * k
 						local trip = d / 16 + fightSecs(r) + d / 12 + 4
-						local gain = Z.INCOME[cid] - (lowR or 0)
+						local gain = Z.INCOME[cid] * Config.Income.EARN_SCALE - (lowR or 0) -- REL75-CASH: lowR is Income.perSecond (scaled)
 						if gain > 0 and (not best or gain / trip > best.score) then best = { score = gain / trip, cid = cid, key = key, k = k, d = d, trip = trip, r = r, z = z } end
 					end
 				end

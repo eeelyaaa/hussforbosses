@@ -302,7 +302,7 @@ elseif phase == "d" then
 	local g = nil
 	for _, c in ipairs(pr.crate) do if c.creatureId == "sp_giant" then g = c end end
 	local rate4 = g and Income.rate(pr, { uid = g.uid, creatureId = "sp_giant", level = g.level, padCash = 0, padStamp = 0 }, 1)
-	local base0 = Income.baseOf("sp_giant", Income.bestZone(pr), 0) * Config.Income.LEVEL_MULT(g and g.level or 1)
+	local base0 = Income.baseOf("sp_giant", Income.bestZone(pr), 0) * Config.Income.EARN_SCALE * Config.Income.LEVEL_MULT(g and g.level or 1) -- REL75-CASH: the rate carries the earn scale, baseOf does not
 	L.check(ctx, "d2 four stars: the giant earns x2 its own income (+25% a star)", rate4 ~= nil and near(rate4, 2 * base0, 1e-6), s(rate4) .. " vs " .. s(base0))
 	-- M7R2-I (the manager, 2026-12-02: "it's okay for someone to have multiple giants in their lobby"): every win delivers a giant
 	L.check(ctx, "d3 M7R2-I: five wins = five giants in the crate (one per win), stars per player (4) on each", giantInCrate() == 5, giantInCrate())

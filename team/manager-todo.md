@@ -11,7 +11,7 @@ In this order. The team does the rest and tells you when each is ready.
 4. **Check the device settings, once, before you publish:** Creator Hub > Audience > Advanced settings > Device type reads Desktop, Mobile, Tablet and Console ON, VR OFF.
 5. **Publish** (Studio: File > Publish to Roblox; yours always).
 6. **Restart the servers:** Creator Hub > the experience > Servers, "Shut Down All Servers" (or "Migrate to latest update"). Needed so the first rebirth at 2,000,000 and the new switches apply; an old server lets a player rebirth at 1M.
-7. **Tell the team "published"**: it then reads back the live version and runs the two-device checks it can. (The Event is already created.)
+7. **Tell the team "published"**: it then reads back the live version, runs the two-device checks it can, and updates five store descriptions on the Creator Dashboard (the four cash packs to 22 minutes / 90 minutes / 6 hours / 18 hours, the Starter Pack to $100,000 cash), which you approved on 2026-12-03. (The Event is already created.)
 8. **Two-device check** (`two-device-checklist.md`, with the real phone and a controller if you have one): the team gives you the short list when you say published.
 
 ### Still open (not answered by the 2026-12-03 message)

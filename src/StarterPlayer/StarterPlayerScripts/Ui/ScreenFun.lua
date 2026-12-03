@@ -8,6 +8,7 @@
 --   switch(parent, on, fn)        the ON / OFF switch: the knob slides in 0.10 s and pops (Auto Punch, Settings toggles)
 --   sticker(parent, p)            a tilted Kit.Tag sticker with outlined white text (still: the slam is the caller's)
 --   cash(n) / perSecond(n)        "$1.2K" and "$8/s" in the skin's words
+--   rate(n)                       a boss's rate, two decimals below $1,000 ("$0.33/s"), as Ui/BossPanel (REL75-CASH)
 --   reveal(creatureId, opts?)     the new-rarity reveal card (Kit.celebrate with the "what is it" beat): boss portrait on its tier colour, the tier
 --                                 word huge, NEW! ribbon, "$income/s"
 --   rebirthMoment(n, step)        the REBIRTH card: the star, "x<multiplier>" counting up from the old one, a blue and white burst
@@ -65,6 +66,15 @@ end
 
 function ScreenFun.perSecond(n: number): string
 	return ScreenFun.cash(n) .. N.ui.perSecond
+end
+
+-- REL75-CASH (requirements/rel75-cash.md 2.2 item 5): a boss's rate as Ui/BossPanel's perSecond shows it, two decimals below $1,000,
+-- so a Bag Brute at the earn scale reads "$0.33/s", not "$0/s" (Counters.short rounds to whole dollars).
+function ScreenFun.rate(n: number): string
+	if n < 1000 then
+		return N.ui.cashPrefix .. string.format("%.2f", n) .. N.ui.perSecond
+	end
+	return ScreenFun.perSecond(n)
 end
 
 -- ---------------------------------------------------------------- pieces
@@ -215,6 +225,9 @@ function ScreenFun.reveal(creatureId: string, opts)
 			income = BaseCtl.baseIncome(creatureId, BaseCtl.ownPlotId()) or income
 		end
 	end
+	if typeof(income) == "number" then
+		income *= Config.Income.EARN_SCALE -- REL75-CASH 2.2 item 5: the server's perSecond at level 1 (the base row x the earn scale)
+	end
 	return Kit.celebrate({
 		ribbon = opts.ribbon or ScreenFun.word("newBoss"),
 		title = N.creatures[creatureId] or creatureId,
@@ -222,7 +235,7 @@ function ScreenFun.reveal(creatureId: string, opts)
 		fill = col,
 		big = word,
 		bigColor = col,
-		sub = if income then ScreenFun.perSecond(income) else nil,
+		sub = if income then ScreenFun.rate(income) else nil,
 		reveal = true,
 		hold = opts.hold or SC.REVEAL.HOLD,
 		burst = { colors = { col, C.white } },

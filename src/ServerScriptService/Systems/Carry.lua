@@ -231,7 +231,29 @@ Carry.holds = holds
 -- client's rock all follow this one number.
 -- M7 CARRY_STACK: x SPEED_PER_BOSS per boss over one (1: the manager, "no change in carry speed").
 function Carry.speed(player: Player): number
-	local base = if Config.Carry.SLOWDOWN == true then Boosts.carrySpeed(player) else Boosts.get(player, "walk")
+	-- REL75-STAMP-4 (the manager, 2026-12-03: "make the stampede walkspeed 100. until gate 1."): the pack's fast phase is a Stampede-only
+	-- override of the final carry speed (Config.Boosts.STAMPEDE.zoneWalk), above the walk key's clamp, for this carrier only. Nothing else
+	-- reads the walk key's max differently; a player without the pack never gets it (stampedeZone is server state set only at a pack start).
+	if stampedes[player] == true and stampedeZone[player] == true then
+		local S = Config.Boosts.STAMPEDE :: any
+		if S.zoneWalkMax == true and typeof(S.zoneWalk) == "number" and S.zoneWalk > 0 then
+			return S.zoneWalk
+		end
+	end
+	return Carry.plainSpeed(player, true)
+end
+
+-- REL75-HAZ-1: the carry speed WITHOUT the pack (what this carrier walks at with no Stampede): the hazards' tolerance reads this for a pack
+-- carrier, so every hazard hits a Stampede carrier exactly as it hits them at their normal carry speed.
+-- withPack = true: the pack's own Boosts parts count (the M7.5 Stampede speed; Carry.speed outside the fast phase).
+function Carry.plainSpeed(player: Player, withPack: boolean?): number
+	local base
+	if stampedes[player] == true and withPack ~= true then
+		local v = Boosts.valuesWithout(player, "stampede")
+		base = if Config.Carry.SLOWDOWN == true then v.walk * v.carryShare else v.walk
+	else
+		base = if Config.Carry.SLOWDOWN == true then Boosts.carrySpeed(player) else Boosts.get(player, "walk")
+	end
 	local n = Carry.count(player)
 	local per = Config.CarryStack.SPEED_PER_BOSS
 	if n > 1 and typeof(per) == "number" and per ~= 1 then
@@ -311,13 +333,21 @@ local function stampedeZoneCheck(player: Player, r: BasePart, clock: number)
 		return
 	end
 	local before = Carry.speed(player)
-	stampedeZone[player] = nil
-	Boosts.refresh(player)
+	local S = Config.Boosts.STAMPEDE :: any
+	if S.endsAtGate1 == true then
+		-- REL75-STAMP-3 (the manager: "it doesn't go away after going through gate 1"): the Stampede ENDS here, as a finished pack ends
+		-- (not lost: no StampedeLostAt; the Stampede attribute clears, the raptors leave, the provider stops): plain carry speed from now
+		stampedeEnd(player, false)
+	else
+		stampedeZone[player] = nil -- STAMP-2: only the fast phase ends; the pack's own parts until it ends
+		Boosts.refresh(player)
+	end
 	local after = Carry.speed(player)
 	if before > after then
 		checkGrace[player] = { speed = before, untilAt = clock + Config.Carry.WINDOW_S + ZONE_GRACE_S }
 	end
-	logEvent({ kind = "stampedeZoneEnd", userId = player.UserId, from = before, to = after, z = r.Position.Z })
+	logEvent({ kind = "stampedeZoneEnd", userId = player.UserId, from = before, to = after, z = r.Position.Z, ended = S.endsAtGate1 == true })
+	Carry.refreshSpeed(player) -- the new speed on the Humanoid and in CarrySpeed / Carry.State now (the Boosts values may not change)
 end
 
 -- ------------------------------------------------------------------------------------------------ plot frame
@@ -901,7 +931,26 @@ local function checkMove(player: Player, c: CarryT, r: BasePart, clock: number, 
 	local stepLen = flatDist(pos, last.pos)
 	local kind: string? = nil
 	local backTo = last.pos
-	if stepLen > speed * math.max(dt, clock - last.at) * C.STEP_MULT + C.STEP_PAD then
+	-- REL75-STAMP-4: a client-owned character's position reaches the server in replication bursts. Measured at 100 studs/s: one-frame
+	-- steps of 7.6 to 9.2 studs (threshold 100 x 1/60 x 2 + 4 = 7.3) on a real walk. In the Stampede's fast phase or its grace ONLY, the
+	-- step is measured from the newest sample at least STEP_SPAN_S old (the bursts average out over it); a jump of more than
+	-- speed x span x STEP_MULT + STEP_PAD (100 x 0.25 x 2 + 4 = 54 studs) is still a teleport. Every other carrier keeps the old rule exactly
+	-- (a sample every frame, the step over one frame), so no one else can move further in a frame than before.
+	local burst = stampedeZone[player] == true or checkGrace[player] ~= nil
+	local gap = math.max(dt, clock - last.at)
+	if burst then
+		local span = C.STEP_SPAN_S or 0.25
+		local ref = list[1]
+		for i = #list, 1, -1 do
+			if clock - list[i].at >= span then
+				ref = list[i]
+				break
+			end
+		end
+		gap = math.max(dt, clock - ref.at)
+		stepLen = flatDist(pos, ref.pos)
+	end
+	if stepLen > speed * gap * C.STEP_MULT + C.STEP_PAD then
 		kind = "teleport"
 	else
 		-- drop samples older than the window; the oldest left is the window's start
@@ -1095,11 +1144,8 @@ function Carry.start()
 		end
 		local S = Config.Boosts.STAMPEDE :: any
 		local walk = table.clone(S.walk)
-		if stampedeZone[player] == true and S.zoneWalkMax == true then
-			-- REL75: the zone phase. Adding walk.max makes (base + adds) x mults >= max for any base, so the key's clamp gives exactly
-			-- KEYS.walk.max (80); carryShare base 0.75 + 0.25 = 1, so the carry is 80 for every carrier.
-			walk.add = (walk.add or 0) + Config.Boosts.KEYS.walk.max
-		end
+		-- REL75-STAMP-4: the fast phase is no longer a Boosts part (it was walk + walk.max, clamped to 80): Carry.speed overrides the final
+		-- carry speed with STAMPEDE.zoneWalk instead, so the walk key's clamp stays 80 for the whole game
 		return { carryShare = table.clone(S.carryShare), walk = walk }
 	end)
 	-- a ZONE7 flip to off (Studio hook only) ends every pack at once

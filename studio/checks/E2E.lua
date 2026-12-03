@@ -172,8 +172,9 @@ local function run()
 	if placed then
 		L.tp(ctx, plot.Spot_1.Position + Vector3.new(0, 3, 12))
 		L.hook(ctx, "ClockOffset", 40)
-		local onPad = L.waitFor(function() local v = Income.onPad(prof().spots[1]); return v >= 39 and v end, 2)
-		L.check(ctx, "E8 income accrues: 40 s later the pad holds about $40 (z1_t1 $1/s)", onPad ~= nil and onPad <= 41, onPad)
+		local ES = Config.Income.EARN_SCALE -- REL75-CASH: z1_t1 earns $1 x ES a second
+		local onPad = L.waitFor(function() local v = Income.onPad(prof().spots[1]); return v >= 39 * ES and v end, 2)
+		L.check(ctx, "E8 income accrues: 40 s later the pad holds about $40 x EARN_SCALE (z1_t1 $1/s x ES)", onPad ~= nil and onPad <= 41 * ES, onPad)
 		local cash0 = prof().cash
 		L.tp(ctx, L.onPart(ctx, plot.CashPad_1))
 		local got = L.waitFor(function() return prof().cash > cash0 end, 3)

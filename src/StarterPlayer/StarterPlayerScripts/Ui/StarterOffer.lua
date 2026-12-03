@@ -74,8 +74,10 @@ local function build(body: Frame, m)
 	chip.ZIndex = 4
 	local ct = Kit.Text(chip, { name = "Tier", text = string.upper(N.tiers[tier]), size = TY.small })
 	ct.ZIndex = 5
-	local income = Config.Zones.INCOME[id] or 0
-	local ev = Kit.Text(ram, { name = "Income", text = Hud.fill(N.ui.starter.earns, { n = N.ui.cashPrefix .. Counters.short(income) }), size = TY.title, position = UDim2.fromOffset(4, 46 + U.tierChipH + 12), sizeU = UDim2.new(1, -8, 0, 30) })
+	-- REL75-CASH (requirements/rel75-cash.md 2.2 item 6): the server's perSecond at level 1 (row x earn scale), two decimals below $1,000
+	local income = (Config.Zones.INCOME[id] or 0) * Config.Income.EARN_SCALE
+	local incomeText = if income < 1000 then string.format("%.2f", income) else Counters.short(income)
+	local ev = Kit.Text(ram, { name = "Income", text = Hud.fill(N.ui.starter.earns, { n = N.ui.cashPrefix .. incomeText }), size = TY.title, position = UDim2.fromOffset(4, 46 + U.tierChipH + 12), sizeU = UDim2.new(1, -8, 0, 30) })
 	ev.ZIndex = 4
 	local y = colH + gap
 

@@ -299,7 +299,21 @@ function Shop.amountFor(player: any, key: string): number
 	if not pack then
 		return 0
 	end
-	return math.max(pack.min, math.floor(Shop.incomePerSecond(player) * pack.seconds))
+	-- REL75-CASH-4 (requirements/rel75-cash.md 2.1 item 3): a pack pays today's dollars, so the earn scale is divided back out
+	-- (pack.seconds of the unscaled income). x 2/3 then / 2/3 can land a hair under a whole dollar, so a value within
+	-- 1e-6 + v x 1e-12 of a whole dollar snaps to it before the floor (never more than that hair: the spec's flat + 1e-6 was under the
+	-- float error above about $4M, Rel75Cash D3 measured $60B packs a dollar short). At EARN_SCALE = 1 nothing is divided or snapped:
+	-- today's formula exactly (Rel75Cash E1).
+	local v = Shop.incomePerSecond(player) * pack.seconds
+	local es = Config.Income.EARN_SCALE
+	if es ~= 1 then
+		v /= es
+		local r = math.floor(v + 0.5)
+		if math.abs(v - r) <= 1e-6 + v * 1e-12 then
+			v = r
+		end
+	end
+	return math.max(pack.min, math.floor(v))
 end
 
 function Shop.sendQuotes(player: any)

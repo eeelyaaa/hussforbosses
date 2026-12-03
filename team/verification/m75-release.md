@@ -225,4 +225,67 @@ Every server start logs one PRINT (not a warning): `[HFB] FlagWorld: start from 
 
 **TEAM CALL REL75-WORLD-1:** the place is saved in its Live look: every Live = true flag's world is shown in edit mode exactly as a server makes it (`studio/LiveWorld.lua`, a fresh FlagWorld copy reading the configured Live values). A server start is unchanged (reconcile everything, refresh by its own flags), so it ends in the same world from either saved state, and a Studio hook forcing a flag off still gives the six-zone game. The build scripts and the two edit checks that flip flag worlds start from the built state and put the Live look back at the end. PreSaveFlagWorld's SAFE TO SAVE now means "every Live flag's world shown, nothing of an off flag". Reversible: `run("LiveWorld.lua")` with `LiveWorldMode = "hide"` gives the old saved state, and a server copes with both.
 
-GATE: PASS (every M7.5 and release row passed in its own fresh session, including the REL75-STAMP-2 and REL75-WORLD-1 re-runs; one named, pre-existing, non-M7.5 exception: UiFun A8 edit-mode badge timing. Open, reported, not fixed: at 80 hazards 1..6 cannot hit a Stampede carrier, the manager's call)
+
+Gate before REL75-STAMP-3 (superseded by the line at the end): PASS (every M7.5 and release row passed in its own fresh session, including the REL75-STAMP-2 and REL75-WORLD-1 re-runs; one named, pre-existing, non-M7.5 exception: UiFun A8 edit-mode badge timing. Open, reported, not fixed: at 80 hazards 1..6 cannot hit a Stampede carrier, the manager's call)
+
+## REL75-STAMP-3 / STAMP-4 / HAZ-1 (scripter `scripter-rel75c`, opus, 2026-12-03)
+The manager: "all hazards should work as before and break apart a stampede." / "also the stampede doesn't seem to have a walkspeed efffect? and it doesn't go away after going through gate 1" / "make the stampede walkspeed 100. until gate 1."
+
+**Diagnosis (read-only GetAsync of `HFB_Studio_Players/player_28683760`, UpdatedTime 1796314565191; nothing written, never played on it):** walk level 8 (51.75), carry level 1 (share 0.75), rebirths 0, and the account OWNS Rocket Duck (pass 2099688287, `UserOwnsGamePassAsync` true). Their plain carry = 51.75 x 1.25 = 64.7, share 0.75 + 0.25 = 1.0 -> **64.7**. With the STAMP-2 build: fast phase 80 (the clamp), and after gate 1 the pack's own parts 51.75 x 1.25 x 1.25 = 80.9 -> clamped **80** with the raptors still on. So they saw 64.7 -> 80 (+24%) and NOTHING change at gate 1. No code bug: the coordinator's guess is confirmed.
+
+**Built (code done, partly verified):**
+- `Config/Boosts.lua`: `STAMPEDE.zoneWalk = 100` (STAMP-4), `endsAtGate1 = true` (STAMP-3); `zoneWalkMax` kept as the fast phase's on / off switch.
+- `Systems/Carry.lua`: `Carry.speed` returns `zoneWalk` during the fast phase (a Stampede-only override of the final carry speed; `KEYS.walk.max` stays 80 for the whole game; the provider no longer adds walk.max). New `Carry.plainSpeed(player, withPack?)`. At the first server sighting behind gate 1 the whole Stampede ENDS as a finished pack ends (`stampedeEnd(player, false)`: not lost, Stampede attribute cleared, raptors fade, provider off) -> plain carry speed (walk x carryShare without the pack), movement-check grace kept, `Carry.refreshSpeed` at once. `endsAtGate1 = false` gives STAMP-2.
+- `Systems/Hazards.lua` + `Config/Hazards.lua` (HAZ-1): `PACK_TOL_FROM_PLAIN = true`: a pack carrier's slack = `toleranceFor(Carry.plainSpeed)` (chosen over a cap because it makes "as before" literal: the exact slack that carrier had without the pack); Big Stomp's `tol_max` still applies. A hit already did, and still does, `Carry.drop(..., "hazard")` for every hazard 1..7: the whole stack drops, DROP_PUSH back along the lane, GRAB_S 8 s to re-grab, pack LOST (`StampedeLostAt`). Carriers without the pack: unchanged.
+- Movement check (`Systems/Carry` checkMove, `Config/Carry` STEP_STILL 0.01, STEP_MAX_GAP_S 0.25): found by measurement at 100 (one-frame replicated steps of 7.9 to 8.8 studs read as teleports against 100 x 1/60 x 2 + 4 = 7.3 -> pulled back mid-lane). A frame with no new position is no longer a sample; the step limit counts the time since the last NEW position, capped at 0.25 s (the 1 s window still catches longer). **Synced but NOT yet re-verified in play** (blocked, below).
+- `studio/checks/Stampede.lua`: phase a (100, end at gate 1 not lost, plain 27 after, zoneWalkMax / endsAtGate1 overrides, forged attributes), b4, d (100, plain slack), e (sweep at the pack carrier's slack, clean walk, a walk with real hazards until a hit; `skipSweep` arg).
+- Contract 3.2: dated note.
+
+**Measured so far (fresh sessions, stand-in, guards armed in their own call):** Features 14/0, ContractM75 37/0, PreSaveFlagWorld 3/0 SAFE TO SAVE (Live look kept). **Stampede a 24/0** (room 100 measured, gate 1: the Stampede ended 0.017 s after the root crossed, at server Z 234.8, 100 -> 27, not lost, never pulled back; after gate 1 measured 27; pack-only speeds 45 / 56.25 / 80 with zoneWalkMax off). **Stampede e** (L-on): e0 PASS (every hazard can hit a pack carrier and is avoidable, table below); e2 PASS (walk home with real hazards: hazard 4 hit at Z 860.5 on the 3rd walk: boss dropped, StampedeLostAt set, pack off, WalkSpeed 36 at once); **e1 FAIL**: the clean walk home was pulled back (teleport false positives at 100, see the movement-check fix) - room 100, mid zone 3 100, after gate 1 27, 14.8-15.3 s home.
+
+| Hazard | Hit cells for a pack carrier of plain 27 / 45 / 75 (new slack) | Old pack-scaled slack at 100 | Most of the width blocked at one instant (plain 27) |
+|---|---|---|---|
+| 1 Log | 5400 / 840 / 0 | 0 | 11% |
+| 2 Cactus | 1638 / 418 / 0 | 0 | 18% |
+| 3 Anchor | 945 / 0 / 0 | 0 | 7% |
+| 4 Ice | 11430 / 3950 / 0 | 0 | 24% |
+| 5 Lava | 3780 / 108 / 0 | 0 | 22% |
+| 6 Meteor | 1977 / 141 / 0 | 0 | 13% |
+| 7 Big Stomp | 3250 / 2750 / 2750 | 2750 | 29% |
+Every hazard can hit a base pack carrier and none blocks the whole lane. The 0s at plain 75 are "as before": a fully upgraded Rocket Duck owner was already unhittable by hazards 1..6 without any pack (toleranceFor(75) = 6.25); the manager's own plain 64.7 gives tol 5.4: hazard 4 (6.25 deep) and 2 (5.25: no) - only the ice block can hit them, as before.
+
+**BLOCKED:** another agent's uncommitted edit to `src/ReplicatedStorage/Shared/TestHooks.lua` (the photo / video helper rows, modified 08:43) has unescaped quotes at line 137 (`... HFB_Photo = "shot" plays" }`), so the synced Shared.TestHooks, Features and Config fail to load: no play session can run. Not mine, not fixed. Until it is fixed NOT RUN: the re-run of Stampede e (clean walk with the movement-check fix), Stampede b / c / d, StompPlay, Hazards a / b / c, WalkSpeed / RelCarry (the movement-check change), the feel / audio / screens Stampede rows.
+
+
+Gate of the first STAMP-3 turn (superseded below): FAIL (the re-runs were blocked by the broken TestHooks.lua)
+
+### Re-runs after the TestHooks fix (Studio turn 09:19-09:46 PST, lock `scripter-rel75c`)
+Sync: `Config` loads again (the video session's fix of TestHooks line 137). The cash and fight-camera scripters' uncommitted files synced with mine; none failed my runs.
+
+**A second movement-check change (found by these runs).** The first fix (no sample on a still frame) still saw 7.6 to 9.2 studs in ONE frame between frames that did move: 3 and 1 pull-backs in two of three clean walks at 100. Rebuilt: **only for a carrier in the Stampede's fast phase or its grace**, the step is measured from the newest sample at least `Config.Carry.STEP_SPAN_S` (0.25 s) old, so replication bursts average out; a jump over 100 x 0.25 x 2 + 4 = 54 studs is still a teleport. Every other carrier keeps the old rule exactly (one sample a frame, the step over one frame). `STEP_STILL` / `STEP_MAX_GAP_S` removed. New rows in Stampede b: **b10** a carrier WITHOUT the pack who jumps 8 studs in one frame is pulled back (teleport +1, back on the start); **b11** a pack carrier standing still in the fast phase who jumps 60 studs in one frame is pulled back.
+
+| Check (fresh sessions, stand-in, guards in their own call) | Result |
+|---|---|
+| Stampede e, 3 clean walks at 100 (L-on), after the span fix | **3 / 3 PASS, pulled back 0** (13.7, 13.7, 13.8 s home) |
+| Stampede e with a simulated poor connection (Studio `settings().Network.IncomingReplicationLag = 0.2`, put back to 0 after): 1 clean walk + walks with real hazards | **5/0**: never pulled back; the server's speed is 27 at once at gate 1, the client keeps 100 for about the lag (0.2 s), then a fresh walk measures 27; hazard 7 hit on the 3rd walk: boss dropped, pack LOST, WalkSpeed 36 at once |
+| Stampede e (L-on, no lag) earlier this turn: hazard walks | hazard 4 hit on the 3rd walk: boss dropped, pack LOST, WalkSpeed 36 at once |
+| Stampede b (incl. b10, b11), c, d (Studio) | **14/0, 17/0, 7/0** (stomp at 100 with the plain slack 2.25: 10 x 6 = 60 sq studs hit area, 3/3 timed passes hit, 0/2 lifted) |
+| StompPlay b, a; Hazards a, b, c; WalkSpeed/a (L-on) | 17/0, 9/0; 28/0, 26/0, 9/0; **11/0** |
+| RelCarry a, b, c, v1..v4, d1, d2, s1..s6 (L-on, one session) | all 0 FAIL except **c 14/2** (D5/D6: a fight start at the anchor after the earlier rows; order effect) -> **c alone in a fresh session 16/0** |
+| Edit: Features, ContractM75, PreSaveFlagWorld | 14/0, 37/0, 3/0 **SAFE TO SAVE** (Live look kept) |
+| Edit: M75Feel, ScreensM75 (the Stampede rows: pack, start plate, PACK LOST) | 28/0, 764/0 |
+| Edit: AudioM75 | 79/1: "no warning was logged" caught `[HFB] Moves: z7_t4b asked as body type 1, is 3`, raised by the check's OWN line 348 (`MovesMod.sig("z7_t4b", 1)`: z7_t4b is body type 3). A check bug, not game code and not the Stampede; its Stampede loop rows pass. It passed 80/0 at 06:xx (the warning fires once per fresh Moves cache). Named exception; owner: the audio check's author |
+| Repo: check_features, check_guard, gate_scans | 16 Live / 0 problems; 404 scripts / 0 without guard; PASS 7 of 7 |
+
+**The walk home at 100** (zone 7 room -> hub, hazards off, L-on; median replicated velocity):
+| Run | Room | Mid zone 3 | Just before gate 1 | After gate 1 | Time home | Pulled back |
+|---|---|---|---|---|---|---|
+| 1 | 95.4 (start-up) | 100 | 100 | 27 | 13.7 s | 0 |
+| 2 | 98.2 | 100 | 100 | 27 | 13.7 s | 0 |
+| 3 | 100.0 | 100 | 100 | 27 | 13.8 s | 0 |
+| lag 0.2 s | 100 | 100 | 100 | server 27 at once; client 100 for ~0.2 s; fresh walk 27 | 13.6 s | 0 |
+The Stampede ended 0.02 s (server) after the root crossed gate 1 in every run; not lost, Stampede attribute cleared (so the client's raptors fade and the sound loop stops on the attribute: AudioM75 / M75Feel / ScreensM75 rows), no StampedeLostAt. Rubber-banding seen from the server: none (0 pull-backs, the grace covers the drop).
+
+**On-screen checks owed (main session; UNVERIFIED):** carry a zone 7 win home at 874x402 and with a gamepad: 100 the whole way, the camera keeps up, no rubber-banding; at gate 1 the raptors fade (no PACK LOST), the Stampede sound stops, the speed drops to plain; a hazard hit mid-lane: boss drops, PACK LOST, speed drops at once; on the manager's own profile (plain 64.7) the jump to 100 should read clearly.
+
+GATE: PASS (every M7.5, release, STAMP-2/3/4, HAZ-1 and WORLD-1 row passed in its own fresh session; named exceptions, none from M7.5 game code: UiFun A8 edit-mode badge timing, and AudioM75's "no warning" row tripped by the check's own wrong body type for z7_t4b; order effects named above each passed alone)

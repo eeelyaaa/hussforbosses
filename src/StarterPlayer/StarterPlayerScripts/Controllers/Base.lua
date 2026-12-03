@@ -735,7 +735,7 @@ local function incomeFactor(): number
 			end
 		end
 	end
-	return Config.Income.REBIRTH_MULT(myRebirths)
+	return Config.Income.REBIRTH_MULT(myRebirths) * Config.Income.EARN_SCALE -- REL75-CASH 2.2 item 7 (baseIncome stays unscaled)
 end
 
 local function insideOwnPlot(): boolean

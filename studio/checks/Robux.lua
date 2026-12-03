@@ -146,8 +146,11 @@ local ok, err = pcall(function()
 		L.hook(ctx, "GrantBoss", "z3_t3,to=1,level=5")
 		L.waitFor(function() return #prof().bosses == 1 end, 3)
 		local ips = Shop.incomePerSecond(p)
-		local exp = math.max(2500, math.floor(ips * 900))
-		C("5 a pack's amount is 15 min of the placed bosses' income, at least the minimum", ips > 0 and Shop.amountFor(p, "product_cash_small") == exp and Shop.amountFor(p, "product_cash_huge") == math.max(120000, math.floor(ips * 43200)), ("%s/s -> small %s"):format(s(ips), s(exp)))
+		-- REL75-CASH-4: a pack pays today's dollars: pack seconds of the income with the earn scale divided back out
+		local ES = Config.Income.EARN_SCALE
+		local function packOf(sec, mn) local v = ips * sec / ES; local r = math.floor(v + 0.5); if math.abs(v - r) <= 1e-6 + v * 1e-12 then v = r end; return math.max(mn, math.floor(v)) end
+		local exp = packOf(900, 2500)
+		C("5 a pack's amount is 15 min of the placed bosses' unscaled income (/ EARN_SCALE, REL75-CASH-4), at least the minimum", ips > 0 and Shop.amountFor(p, "product_cash_small") == exp and Shop.amountFor(p, "product_cash_huge") == packOf(43200, 120000), ("%s/s -> small %s"):format(s(ips), s(exp)))
 		passes({ pass_2x_cash = "on" })
 		C("6 2x Cash doubles the income the packs read", math.abs(Shop.incomePerSecond(p) - 2 * ips) < 1e-6, s(Shop.incomePerSecond(p)))
 		passes()
@@ -441,15 +444,15 @@ local ok, err = pcall(function()
 		L.waitFor(function() return prof().starterPackGiven end, 10)
 		local ram
 		for _, b in ipairs(prof().crate) do if b.creatureId == "z1_t4" then ram = b end end
-		C("6 Starter Pack owned: $5,000 as bought cash, starterPackGiven", prof().starterPackGiven and prof().cash == cash0 + 5000 and prof().boughtCash == bought0 + 5000, s(prof().cash - cash0))
+		C("6 Starter Pack owned: Config.Shop.STARTER_CASH ($100,000, REL75-SP-1, not scaled) as bought cash, starterPackGiven", Config.Shop.STARTER_CASH == 100000 and prof().starterPackGiven and prof().cash == cash0 + 100000 and prof().boughtCash == bought0 + 100000, s(prof().cash - cash0))
 		C("7 the Headbutt Ram (z1_t4) in the crate with the pack mark and the buyer", ram and ram.bought and ram.bought.source == "pack" and ram.bought.buyer == p.UserId and #prof().crate == crate0 + 1)
 		C("8 recorded under the starter id with the Ram's uid (the write came first)", ram ~= nil and table.find(prof().purchases, Config.Shop.STARTER_RECORD_ID .. ":" .. ram.uid) ~= nil)
 		local gs = lastSent("Shop.Grant", function(x) return x.key == KEY and x.uid ~= nil end)
-		C("9 Shop.Grant ok with the cash and the uid", gs and gs.ok and gs.amount == 5000 and gs.uid == ram.uid)
+		C("9 Shop.Grant ok with the cash and the uid", gs and gs.ok and gs.amount == 100000 and gs.uid == ram.uid)
 		passes()
 		passes({ [KEY] = "on" })
 		task.wait(1)
-		C("10 owned again (hook off then on): not granted twice", #prof().crate == crate0 + 1 and prof().cash == cash0 + 5000)
+		C("10 owned again (hook off then on): not granted twice", #prof().crate == crate0 + 1 and prof().cash == cash0 + 100000)
 		C("11 Buy the Starter Pack when owned: 'owned'", buy(KEY) == "owned")
 		C("12 no offer once bought", not (function() StarterPack.offer(p); return #StarterPack.stats.offers > offers0 + 1 end)())
 		-- web buyer: owned, contents not given, joins
@@ -463,7 +466,7 @@ local ok, err = pcall(function()
 		L.waitFor(function() return prof() and prof().starterPackGiven end, 10)
 		local ram2
 		for _, b in ipairs(prof().crate) do if b.creatureId == "z1_t4" and b.bought and b.bought.source == "pack" then ram2 = b end end
-		C("14 a web-page buyer gets the contents on join (cash, the Ram, given)", prof().starterPackGiven and ram2 ~= nil and prof().boughtCash >= 5000, Session.state(p))
+		C("14 a web-page buyer gets the contents on join (cash, the Ram, given)", prof().starterPackGiven and ram2 ~= nil and prof().boughtCash >= 100000, Session.state(p))
 		-- the Studio guard: Roblox's own answer (the test account owns the pass) never grants in Studio
 		passes(nil, KEY)
 		L.hook(ctx, "Wipe", true)

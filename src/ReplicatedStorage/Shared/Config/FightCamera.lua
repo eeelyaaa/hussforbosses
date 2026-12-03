@@ -55,6 +55,7 @@ FightCamera.CAMERA = {
 	PULL_MIN_FRAC = 0.55, -- the pull-in stops here (share of the solved distance) while a clear spot exists above it
 	PULL_MIN_H = 1.0, -- ... and not closer than this many boss heights (so player and boss still frame)
 	PULL_FLOOR = 1.5, -- studs from the look-at point: nothing is ever pulled closer than this
+	MIRROR_SHIFT_U = 0.18, -- mirrored framing: the boss's band moves this much (of the screen width) left, so the avatar (now right of the boss) stays clear of the Huss button (measured: 10 to 14% covered unshifted at 874x402 and 640x300)
 	CAST_SKIP_MAX = 10, -- hits on non-walls (not collidable, transparent, characters) skipped per cast
 	-- Test hooks (Studio only, client, read live): HFB_FightCamDist multiplies DIST_MULT; HFB_FightCamAz is added to AZ_DEG.
 	-- Both unset = the numbers above. Old look = DIST_MULT 1, AZ_DEG 0.

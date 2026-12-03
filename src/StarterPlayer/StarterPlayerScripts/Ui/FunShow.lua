@@ -112,7 +112,7 @@ function FunShow.play(Hud, what: string)
 				to = parts.cashPlate,
 				count = FUN.COUNTER.FLY_COUNT,
 				onLand = function()
-					Counters.setCash((parts.cash or 0) + 5000)
+					Counters.setCash((parts.cash or 0) + Config.Shop.STARTER_CASH) -- REL75-SP-1: the Starter Pack grant
 				end,
 			})
 		end

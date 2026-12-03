@@ -32,6 +32,7 @@ GATE_DATA = {
 		{ est = 7, id = "Offline/a", module = "Offline", arg = { phase = "a" } },
 		{ est = 7, id = "Offline/b", module = "Offline", arg = { phase = "b" } },
 		{ est = 25, id = "Offline/c", module = "Offline", arg = { phase = "c" } }, -- M6-PET-1: the join waits for the pass answers (Vault Hamster, Penny Pig)
+		{ est = 10, id = "Offline/r", module = "Offline", arg = { phase = "r" } }, -- REL75-CASH section 7 items 3, 4
 		{ est = 4, id = "Rebirth/a", module = "Rebirth", arg = { phase = "a" } },
 		{ id = "Rebirth/b", module = "Rebirth", arg = { phase = "b" } },
 		{ est = 3, id = "Rebirth/c", module = "Rebirth", arg = { phase = "c" } },

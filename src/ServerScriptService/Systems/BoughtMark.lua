@@ -15,7 +15,7 @@
 --       an error there applies nothing. Returns the uid, or nil with nothing applied.
 --   BoughtMark.op(q, userId, creatureId, source, opts?) -> uid
 --       The same as a pure op on a profile-shaped table, for a receipt grant inside Session.recordPurchase (the
---       Starter Pack: ops.addCash(q, 5000, true), BoughtMark.op(q, ...), q.starterPackGiven = true). Takes a uid with
+--       Starter Pack: ops.addCash(q, Config.Shop.STARTER_CASH, true), BoughtMark.op(q, ...), q.starterPackGiven = true). Takes a uid with
 --       Session.ops.newUid when opts.uid is absent. Errors on a bad argument (the grant then applies nothing).
 --   BoughtMark.isBuyer(boss, userId) -> boolean     BoughtMark.keptCount(profile, userId) -> number (what rebirth keeps)
 --   BoughtMark.grantFromHook(player, opts)          Studio only: GrantBoss with bought= (called by Systems/Base).

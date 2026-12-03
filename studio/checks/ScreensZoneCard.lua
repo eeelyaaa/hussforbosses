@@ -104,6 +104,10 @@ local ok, err = pcall(function()
 		ZoneCard.reset()
 		Hud.build(StarterGui, { viewport = v.vp, mouse = v.mouse })
 		local root = Hud.root()
+		-- REL75 regression (2026-12-03): the strip's "You: <Power>" reads the HUD counter, which an earlier edit check (TextFit sets 10.4M)
+		-- left behind, so S1 depended on the run order (872/0 alone, 871/1 after TextFit). Pin it to the first-entry Power of zone 4 (its
+		-- Common's), the Power a player has on that first visit. The 10.4M case is reported to the gui-designer, not hidden here.
+		require(Ui.Counters).setPower(Config.Zones.POWER.z4_t1)
 		for i, n in ipairs({ "shop", "rebirth", "settings", "bag" }) do Hud.tile(n, N.ui.tiles[n], i, function() end) end
 		Hud.tile("pets", N.ui.tiles.pets, 1.6, function() end)
 		Hud.tile("upgrades", N.ui.tiles.upgrades, 1.3, function() end)

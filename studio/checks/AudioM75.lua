@@ -345,7 +345,7 @@ local rs = lastEntry("chain_rattle").speed
 check((math.abs(rs - 1.3 * 0.96) < 0.01 or math.abs(rs - 1.3) < 0.01 or math.abs(rs - 1.3 * 1.04) < 0.01) and lastEntry("chain_rattle").space == "3D", "the rattle's fall-back is x1.3 (x the subtle variation step) and positioned", ("%.3f"):format(rs))
 local stego = fakeBoss("z7_t4b")
 local okSig, MovesMod = pcall(require, RS.Shared:WaitForChild("Moves"))
-local sigRow = okSig and MovesMod.sig("z7_t4b", 1) or nil
+local sigRow = okSig and MovesMod.sig("z7_t4b", 3) or nil
 if sigRow and sigRow.attack then
 	tick(30)
 	local g0 = table.clone(Audio.counts)

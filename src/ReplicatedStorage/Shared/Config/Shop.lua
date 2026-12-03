@@ -26,14 +26,16 @@ Shop.RETIRED_PRODUCT_IDS = { 3736424920, 3736425030 }
 Shop.SPIN_TICKETS = { product_spin_1 = 1, product_spin_3 = 3, product_spin_10 = 10 }
 
 -- Starter Pack contents (fixed for every player): bought cash and the zone 1 Epic (z1_t4) to the crate.
-Shop.STARTER_CASH = 5000
+-- TEAM CALL REL75-SP-1 (the manager, 2026-12-03: "make the cash on starter pack much more. do like 100,000 cash"): was 5,000. A flat grant,
+-- not scaled by Config.Income.EARN_SCALE; given once (starterPackGiven), so an owner from before gets nothing more.
+Shop.STARTER_CASH = 100000
 Shop.STARTER_CREATURE = "z1_t4"
 -- The contents are recorded under "<this>:<the Ram's uid>" (one id per attempt; starterPackGiven is the once-guard).
 Shop.STARTER_RECORD_ID = "starter_pack"
 -- A grant that could not be written (temp profile, failed write) is tried again this often while the player stays.
 Shop.STARTER_RETRY_S = 30
 -- TEAM CALL M2-18-3: in Studio, Roblox's real answer (the test account owns every pass) never grants the contents;
--- only the PassOwned hook does, so no check gets $5,000 and a Ram it did not ask for. Live: Roblox's answer grants.
+-- only the PassOwned hook does, so no check gets the bought cash and a Ram it did not ask for. Live: Roblox's answer grants.
 Shop.STUDIO_STARTER_FROM_ROBLOX = false
 
 -- The once-a-session Starter Pack offer waits for the prompt guard to clear (fight, carry, a prompt).

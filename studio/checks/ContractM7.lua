@@ -51,8 +51,9 @@ try("A", function()
 		end
 	end
 	C("A2 SPECIAL_TIERS { sp_champ 4, sp_giant 4, sp_scrap 3 }: parseCreature -> 1, tier; rarityOf 'special'; isSpecial; homeZone 1", okAll, table.concat(bad, ","))
-	C("A3 the 37 unchanged, not rollable; Ids.SPECIALS { sp_champ, sp_giant } (sp_giant joined with its skin rows, W1 merge; contract 2); ALL_CREATURES = 37 + SPECIALS",
-		#Ids.CREATURES == 37 and not Ids.isRollable("sp_giant") and #Ids.SPECIALS == 2 and Ids.SPECIALS[1] == "sp_champ" and Ids.SPECIALS[2] == "sp_giant" and #Ids.ALL_CREATURES == 39 and Ids.ALL_CREATURES[39] == "sp_giant"
+	-- REL75 regression (2026-12-03): M75-PANDA-JOIN (m7.5-contract.md section 5) appended the red panda sp_scrap to Ids.SPECIALS
+	C("A3 the 37 unchanged, not rollable; Ids.SPECIALS { sp_champ, sp_giant, sp_scrap } (sp_giant W1 merge; sp_scrap M75-PANDA-JOIN); ALL_CREATURES = 37 + SPECIALS (40)",
+		#Ids.CREATURES == 37 and not Ids.isRollable("sp_giant") and not Ids.isRollable("sp_scrap") and #Ids.SPECIALS == 3 and Ids.SPECIALS[1] == "sp_champ" and Ids.SPECIALS[2] == "sp_giant" and Ids.SPECIALS[3] == "sp_scrap" and #Ids.ALL_CREATURES == 40 and Ids.ALL_CREATURES[39] == "sp_giant" and Ids.ALL_CREATURES[40] == "sp_scrap"
 			and Ids.parseCreature("sp_fake") == nil and Ids.parseCreature("sp_giant2") == nil and Ids.rarityOf("z1_t4") == "epic" and not Ids.isSpecial("z1_t4"),
 		#Ids.SPECIALS)
 	C("A4 portraitKey('sp_giant') = 'portraitSpGiant' (never z1_t4's)", Ids.portraitKey("sp_giant") == "portraitSpGiant" and Ids.portraitKey("sp_champ") == "portraitSpChamp")
@@ -173,7 +174,7 @@ try("D", function()
 		near(Income.baseOf("sp_champ", 5, 0), Config.Zones.INCOME.z5_t4) and near(Income.baseOf("sp_champ", 5), Config.Zones.INCOME.z5_t4) and near(Income.baseOf("z2_t3", 5, 4), Config.Zones.INCOME.z2_t3))
 	local p = { specials = { sp_giant = { got = true, stars = 3 } }, bosses = { { uid = "1-1", creatureId = "sp_giant", level = 2, spot = 1, padCash = 0, padStamp = 0 }, { uid = "1-2", creatureId = "z4_t2", level = 1, spot = 2, padCash = 0, padStamp = 0 } } }
 	local rate = Income.rate(p, p.bosses[1], 1)
-	C("D4 Income.rate reads the owner's stars (3 stars, B = zone 4, level 2)", near(rate, Config.Zones.INCOME.z4_t4 * 1.75 * Config.Income.LEVEL_MULT(2), 1e-6), rate)
+	C("D4 Income.rate reads the owner's stars (3 stars, B = zone 4, level 2; x EARN_SCALE, REL75-CASH)", near(rate, Config.Zones.INCOME.z4_t4 * 1.75 * Config.Income.EARN_SCALE * Config.Income.LEVEL_MULT(2), 1e-6), rate)
 	local Rebirth = require(SSS.Systems.Rebirth) :: any
 	local keeps = Rebirth.keeps({ uid = "1-1", creatureId = "sp_giant", level = 3 }, 1)
 	local K = Config.Rebirth.KEPT or Rebirth.KEPT

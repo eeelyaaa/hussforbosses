@@ -144,6 +144,21 @@ if ctx.phase == "a" then
 	Offline.cancel(p)
 	L.check(ctx, "Offline.cancel (rebirth): nothing pending, a Collect then pays nothing", Offline.pending(p) == nil and Offline.collect(p) == nil)
 	L.check(ctx, "Auto Punch and Power never run offline: Power unchanged by the away time", prof().power == 0, prof().power)
+elseif ctx.phase == "r" then
+	-- REL75-CASH (requirements/rel75-cash.md section 7 items 3 and 4; scripter-cash 2026-12-03): the measurements against the sheet
+	local ES = Config.Income.EARN_SCALE
+	grant("z5_t1,to=1")
+	local f = leaveAt(2 * 3600)
+	local want = math.floor(Config.Zones.INCOME.z5_t1 * ES * Config.Base.PAD_CAP_S)
+	L.note(ctx, ("REL75 offline 2 h on one z5_t1 L1: total %s (sheet $21,120,000; today $31,680,000)"):format(s(f and f.summary and f.summary.total)))
+	L.check(ctx, "REL75 item 4: 2 h away on one z5_t1 L1 = $21,120,000 (4,400 x EARN_SCALE x 7,200), not today's $31.68M", f and f.shown and near(f.summary.total, 21120000, 2) and near(want, 21120000, 1), f and f.summary and f.summary.total)
+	Offline.cancel(p)
+	fresh()
+	grant("z3_t1,to=1")
+	local Shop = require(SSS.Systems.Shop)
+	local small = Shop.amountFor(p, "product_cash_small")
+	L.note(ctx, ("REL75 pack small with one z3_t1 L1: %s/s -> $%s (sheet $61,200)"):format(s(Shop.incomePerSecond(p)), s(small)))
+	L.check(ctx, "REL75 item 3: Shop.amountFor(small) with one z3_t1 L1, no passes = $61,200 (today's dollars, REL75-CASH-4)", small == 61200, small)
 elseif ctx.phase == "b" then
 	grant("z1_t2,to=1")
 	local r = rate(1)

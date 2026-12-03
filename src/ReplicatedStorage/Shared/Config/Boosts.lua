@@ -48,7 +48,13 @@ Boosts.TIMED = {
 -- is pushed to KEYS.walk.max (80; carryShare 1.0, so the carry is 80 for everyone). The first crossing (Z < gateZ(1)) spends it for that
 -- carry: the rest of the Stampede is the parts
 -- above (45 for a base carrier). false = today's Stampede everywhere. Decided by Systems/Carry from the server's root position only.
-Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 }, zoneWalkMax = true }
+-- REL75-STAMP-4 (the manager, 2026-12-03: "make the stampede walkspeed 100. until gate 1."): the fast phase is zoneWalk studs a second for
+-- every carrier, an override of the FINAL carry speed in Systems/Carry (Carry.speed), so KEYS.walk.max stays 80 for everything else.
+-- zoneWalkMax keeps its meaning: the on / off switch of the fast phase (false = the M7.5 Stampede speed from the start).
+-- REL75-STAMP-3 (the manager: "it doesn't go away after going through gate 1"): endsAtGate1 = true ends the whole Stampede at gate 1, as a
+-- finished pack ends (not lost); the carrier is back to plain carry speed (walk x carryShare without the pack). false = STAMP-2 (only the
+-- fast phase ends at gate 1; the pack's parts below until the stack is placed).
+Boosts.STAMPEDE = { carryShare = { add = 0.25 }, walk = { mult = 1.25 }, zoneWalkMax = true, zoneWalk = 100, endsAtGate1 = true }
 Boosts.TIMED_CAP_S = 7200 -- 2 hours of one boost at most
 -- false = offline earnings ignore timed boosts. M5-R-1 builds it in Systems/Boosts (the income gate: pads settled at
 -- 2x at the leave, the timed income part shut at the join until a 1x settle) and Boosts.get(p, key, { without = "timed" }).

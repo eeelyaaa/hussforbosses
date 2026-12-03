@@ -2,7 +2,7 @@
 -- Systems/StarterPack: the Starter Pack's contents and its once-a-session offer (brief system 13; m2-contract.md C
 -- "Receipt rules" [M2-02 M4], "Shop.OfferSeen"). Built by M2-18.
 --
--- The Starter Pack is a game pass (Roblox stops a second purchase). Its contents ($5,000 bought cash and the zone 1
+-- The Starter Pack is a game pass (Roblox stops a second purchase). Its contents (Config.Shop.STARTER_CASH, $100,000 bought cash since REL75-SP-1, and the zone 1
 -- Epic to the crate with the bought mark { source = "pack", buyer }) are granted ONCE, whenever the pass is owned
 -- (Systems/Passes: Roblox's answer, confirmed; never the Finished event alone) and starterPackGiven is false: after a
 -- confirmed purchase, and on join for a web-page buyer. The grant is one write first (Session.recordPurchase under

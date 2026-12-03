@@ -72,10 +72,10 @@ addTime(100)
 setCash(30)
 local r1 = Upgrades.tryUpgrade(p, uid)
 local b1 = at(1)
-L.check(ctx, "with $30: level 2, cash 0, the pad settled at level 1 first ($100 for 100 s)", r1 == nil and b1.level == 2 and near(prof().cash, 0) and near(b1.padCash, 100, 1), ("%s pad %s"):format(tostring(r1), s(b1.padCash)))
+L.check(ctx, "with $30: level 2, cash 0, the pad settled at level 1 first ($100 x EARN_SCALE for 100 s, REL75-CASH)", r1 == nil and b1.level == 2 and near(prof().cash, 0) and near(b1.padCash, 100 * Config.Income.EARN_SCALE, 1), ("%s pad %s"):format(tostring(r1), s(b1.padCash)))
 L.check(ctx, "funnel FirstBossUpgraded marked", (function() for _, e in ipairs(L.TestHooks.reports.funnel or {}) do if e.name == "FirstBossUpgraded" and e.userId == p.UserId then return true end end return false end)())
 local pay = Base.payload(plot).spots[1]
-L.check(ctx, "Base.State: level 2, income 1.25/s, nextCost 40 (PACE-3)", pay.level == 2 and near(pay.income, 1.25) and pay.nextCost == 40)
+L.check(ctx, "Base.State: level 2, income 1.25 x EARN_SCALE /s, nextCost 40 (PACE-3; price unscaled, REL75-CASH)", pay.level == 2 and near(pay.income, 1.25 * Config.Income.EARN_SCALE) and pay.nextCost == 40)
 -- the bought-cash rule: spending earned cash first, boughtCash never above cash
 L.hook(ctx, "SetBoughtCash", 39)
 task.wait(0.2)
@@ -143,7 +143,8 @@ do
 		local list = {}
 		for z = 1, h do table.insert(list, z) end
 		local cap = if h == 0 then NONE else CAPS[h]
-		local nextZ = if h <= 1 then 2 elseif h < 6 then h + 1 else nil
+		-- REL75 regression (2026-12-03): with ZONE7 Live, zone 6 beaten shows zone 7 as the zone that opens more (roo1's own rule)
+		local nextZ = if h <= 1 then 2 elseif h < 6 then h + 1 elseif Config.Zones.count() >= Ids.ZONE_MAX then Ids.ZONE_MAX else nil
 		setBeaten(list)
 		setLevel(cap - 1)
 		setCash(1e13)
@@ -181,8 +182,9 @@ do
 	local rPass = Upgrades.tryUpgrade(p, spb.uid)
 	local rStop = Upgrades.tryUpgrade(p, spb.uid)
 	local payS = Base.payload(plot).spots[4]
-	L.check(ctx, "roo4 zone 5 beaten (cap 15): the L15 special stays 'specialCap'; zone 6 beaten (cap 18, ZONE7 off): L17 upgrades once to 18, then 'specialCap', State capZone nil (never zone 7)",
-		rFive == "specialCap" and rPass == nil and rStop == "specialCap" and at(4).level == 18 and payS and payS.capped == true and payS.capZone == nil,
+	local wantZ7 = if Config.Zones.count() >= Ids.ZONE_MAX then Ids.ZONE_MAX else nil -- REL75 regression: ZONE7 Live -> 7, off -> nil
+	L.check(ctx, "roo4 zone 5 beaten (cap 15): the L15 special stays 'specialCap'; zone 6 beaten (cap 18): L17 upgrades once to 18, then 'specialCap', State capZone 7 with ZONE7 Live (nil with it off)",
+		rFive == "specialCap" and rPass == nil and rStop == "specialCap" and at(4).level == 18 and payS and payS.capped == true and payS.capZone == wantZ7,
 		("%s %s %s L%s zone=%s"):format(tostring(rFive), tostring(rPass), tostring(rStop), s(at(4).level), s(payS and payS.capZone)))
 	-- a plain boss carries no cap fields and is never refused 'specialCap'
 	local payP = Base.payload(plot).spots[3]

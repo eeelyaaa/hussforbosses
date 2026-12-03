@@ -179,8 +179,8 @@ try("C", function()
 		local g7 = Z.gateZ(7)
 		check("C5 on: crossing gate 7's line inward = 7, homeward = 7", ZonesSys.crossing(Vector3.new(206, 3, g7 - 1), Vector3.new(206, 3, g7 + 1)) == 7
 			and ZonesSys.crossingHome(Vector3.new(206, 3, g7 + 1), Vector3.new(206, 3, g7 - 1)) == 7)
-		check("C6 on: Income.baseOf z7_t1 200,000, z7_t2b 400,000 (b earns as its tier), z7_t6 12M; perSecond(z7_t6, 1) 12M",
-			Income.baseOf("z7_t1") == 200000 and Income.baseOf("z7_t2b") == 400000 and Income.baseOf("z7_t6") == 12e6 and Income.perSecond("z7_t6", 1) == 12e6)
+		check("C6 on: Income.baseOf z7_t1 200,000, z7_t2b 400,000 (b earns as its tier), z7_t6 12M (unscaled); perSecond(z7_t6, 1) 12M x EARN_SCALE = 8M (REL75-CASH)",
+			Income.baseOf("z7_t1") == 200000 and Income.baseOf("z7_t2b") == 400000 and Income.baseOf("z7_t6") == 12e6 and near(Income.perSecond("z7_t6", 1), 12e6 * Config.Income.EARN_SCALE, 1e-6))
 		local D = Config.Rewards.DAY7
 		check("C7 on: bestZone 7; the special at B = 7 earns INCOME[z7_t4] (1.6M) x its mult; highestZone 7",
 			Income.bestZone(z7rec) == 7 and Rewards.highestZone(z7rec) == 7 and near(Income.baseOf(Ids.SPECIAL, 7), 1.6e6 * D.INCOME_MULT, 1e-6), Income.baseOf(Ids.SPECIAL, 7))

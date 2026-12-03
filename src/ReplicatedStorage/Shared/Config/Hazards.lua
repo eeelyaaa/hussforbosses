@@ -46,6 +46,11 @@ Hazards.HAZARD_TOLERANCE = 1.5 -- 1.0 before M3-08b: scaled with carry speed 12 
 -- a faster player is not hit unfairly: HAZARD_TOLERANCE x carrySpeed / TOLERANCE_REF_SPEED, never below
 -- HAZARD_TOLERANCE (18 studs/s gives exactly 1.5; LVL-1: the base carry is 27 -> 2.25, 54 -> 4.5, the highest carry 75 -> 6.25).
 Hazards.TOLERANCE_REF_SPEED = 18
+-- REL75-HAZ-1 (the manager, 2026-12-03: "all hazards should work as before and break apart a stampede"): true = a carrier with the Stampede's
+-- pack gets the slack of their carry speed WITHOUT the pack (Systems/Carry Carry.plainSpeed), so hazards 1..7 hit them exactly as they hit
+-- that carrier without it, and a hit drops the stack and loses the pack (Carry.drop why "hazard"). false = the slack grows with the pack's
+-- speed (at 80+ hazards 1..6 could not hit at all). Carriers without the pack: unchanged either way.
+Hazards.PACK_TOL_FROM_PLAIN = true
 function Hazards.toleranceFor(carrySpeed: number): number
 	if typeof(carrySpeed) ~= "number" or carrySpeed ~= carrySpeed or carrySpeed <= Hazards.TOLERANCE_REF_SPEED then
 		return Hazards.HAZARD_TOLERANCE

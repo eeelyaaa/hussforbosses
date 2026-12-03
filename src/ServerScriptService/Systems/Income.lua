@@ -3,7 +3,8 @@
 -- No loop per boss: each saved boss holds `padCash` (cash settled on its pad) and `padStamp` (server time it was last
 -- settled). The cash on its pad at server time `now`, in whole seconds (TEAM CALL M1-11e) and capped at two hours of
 -- its income (brief 8):
---     rate   = Config.Zones.INCOME[creatureId] x LEVEL_MULT(level) x REBIRTH_MULT(rebirths) x (2 with 2x Cash)
+--     rate   = Config.Zones.INCOME[creatureId] x EARN_SCALE x LEVEL_MULT(level) x REBIRTH_MULT(rebirths) x (2 with 2x Cash)
+--              (REL75-CASH: Config.Income.EARN_SCALE applied once, in perSecond; baseOf / baseFor stay unscaled for prices)
 --     secs   = clamp(floor(now - padStamp), 0, cap)            (a stamp from the future counts 0: M2-02 N7)
 --     onPad  = max(padCash, min(padCash + rate x secs, rate x cap))
 --     cap    = the owner's Boosts padCap (M3-F6-1: Config.Base.PAD_CAP_S + Pad Vault track + pet_vault, 2 h .. 10 h);
@@ -144,7 +145,8 @@ function Income.perSecond(creatureId: string, level: number, variant: string?, b
 	if base == nil then
 		return 0
 	end
-	return base * Config.Income.LEVEL_MULT(level) * Income.variantMult(variant)
+	-- REL75-CASH-1 (requirements/rel75-cash.md 2.1): the one place the earn scale applies; baseOf / baseFor stay unscaled (prices)
+	return base * Config.Income.EARN_SCALE * Config.Income.LEVEL_MULT(level) * Income.variantMult(variant)
 end
 
 -- The rebirth multiplier for a rebirth count (Config.Rebirth.INCOME_MULT wins when M2-14 sets one).

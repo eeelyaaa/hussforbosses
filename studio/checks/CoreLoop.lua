@@ -313,17 +313,18 @@ local function phaseB()
 		L.tp(ctx, plot.Spot_1.Position + Vector3.new(0, 3, 12))
 		ctx.expect = nil
 		L.hook(ctx, "ClockOffset", 30)
-		local onSrv = L.waitFor(function() local v = Income.onPad(L.prof(ctx).spots[1]); return v >= 30 and v end, 2)
+		local ES = Config.Income.EARN_SCALE -- REL75-CASH: the first boss earns $1 x ES a second
+		local onSrv = L.waitFor(function() local v = Income.onPad(L.prof(ctx).spots[1]); return v >= 30 * ES and v end, 2)
 		local shown = L.waitFor(function()
 			local x = lastReport("base")
-			if x and x.pads then for _, v in pairs(x.pads) do if v[1] >= 30 and v[1] <= 32 then return v end end end
+			if x and x.pads then for _, v in pairs(x.pads) do if v[1] >= 30 * ES - 1 and v[1] <= 32 * ES then return v end end end
 		end, 3)
-		L.check(ctx, "8 ClockOffset +30: the client's pad shows 30 x $1", shown ~= nil, shown and (s(shown[1]) .. " " .. tostring(shown[2])))
+		L.check(ctx, "8 ClockOffset +30: the client's pad shows 30 x $1 x EARN_SCALE", shown ~= nil, shown and (s(shown[1]) .. " " .. tostring(shown[2])))
 		local cash0 = L.prof(ctx).cash
 		local col0 = #Income.stats.collects
 		L.tp(ctx, L.onPart(ctx, plot.CashPad_1))
 		local col = L.waitFor(function() return Income.stats.collects[col0 + 1] end, 2)
-		L.check(ctx, "8 stepping on CashPad_1: Base.Collected amount 30 (+/- 1)", col ~= nil and col.spotIndex == 1 and math.abs(col.amount - 30) <= 1, col and col.amount)
+		L.check(ctx, "8 stepping on CashPad_1: Base.Collected amount 30 x EARN_SCALE (+/- 1)", col ~= nil and col.spotIndex == 1 and math.abs(col.amount - 30 * ES) <= 1, col and col.amount)
 		L.check(ctx, "8 server cash += the amount", col ~= nil and L.prof(ctx).cash == cash0 + col.amount, ("%s -> %s"):format(s(cash0), s(L.prof(ctx).cash)))
 		L.tp(ctx, plot.Spot_1.Position + Vector3.new(0, 3, 12))
 		workspace:SetAttribute("HFB_ClockOffset", nil)

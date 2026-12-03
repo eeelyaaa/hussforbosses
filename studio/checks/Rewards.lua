@@ -141,7 +141,11 @@ if phase == "a" then
 	-- highest zone for day 7
 	Session.addZoneBeaten(p, 3)
 	q = Rewards.quote(p)
-	L.check(ctx, "d7 day 7 card is the special whatever zone is beaten (3)", q.cards[7].creatureId == Ids.SPECIAL and q.cards[7].kind == "special", q.cards[7].creatureId)
+	-- REL75 regression (2026-12-03): DAY7_ROTATION and RED_PANDA are Live, so after one finished week (weeks 1) the card is the rotation's
+	-- second special, the red panda (Rewards.day7Active() = { sp_champ, sp_scrap }); the rule is "this week's special, whatever zone"
+	local wk = Rewards.day7Of(prof()).special
+	local act = Rewards.day7Active()
+	L.check(ctx, "d7 day 7 card is this week's special (DAY7_ROTATION: day7Active()[weeks % n + 1]) whatever zone is beaten (3)", q.cards[7].creatureId == wk and wk == act[(Rewards.day7Weeks(prof()) % #act) + 1] and q.cards[7].kind == "special", q.cards[7].creatureId .. " want " .. tostring(wk))
 	-- shown = granted
 	L.hook(ctx, "DailyReset", true)
 	task.wait(0.2)
@@ -546,6 +550,7 @@ if phase == "f" then
 	local SP = Ids.SPECIAL
 	local D7 = Config.Rewards.DAY7
 	local INC = Config.Zones.INCOME
+	local ES = Config.Income.EARN_SCALE -- REL75-CASH (requirements/rel75-cash.md 6): $/s and sell x this; upgrade prices unscaled
 	wipe()
 	-- f1: GD-1 s1.2's table, pure (level 1, B = 1..6): $/s, upgrade to L2, sell at L1 (x SELL_MULT 20)
 	-- PACE-3 (decisions.md PACE-3): the tier-4 row of zones 2-6 is x0.9 .. x0.6 (z2_t4 72, z3_t4 540, z4_t4 4,400, z5_t4 35,000, z6_t4 240,000)
@@ -554,10 +559,10 @@ if phase == "f" then
 	for B = 1, 6 do
 		local ps, up = Income.perSecond(SP, 1, nil, B), Upgrades.cost(SP, 1, B)
 		local sell = Config.Base.SELL_MULT * ps
-		if not (near(ps, want[B][1], 1e-6) and near(up, want[B][2], 0.5) and near(sell, want[B][3], 1e-6)) then table.insert(bad, ("B%d %s/%s/%s"):format(B, s(ps), s(up), s(sell))) end
+		if not (near(ps, want[B][1] * ES, 1e-6) and near(up, want[B][2], 0.5) and near(sell, want[B][3] * ES, 1e-6)) then table.insert(bad, ("B%d %s/%s/%s"):format(B, s(ps), s(up), s(sell))) end
 	end
-	L.check(ctx, "d7 f1 GD-1 table (PACE-3 incomes): B 1..6 -> $8/72/540/4,400/35K/240K a s, upgrade $240 .. $7.2M, sell $160 .. $4.8M", #bad == 0, table.concat(bad, "; "))
-	L.check(ctx, "d7 f2 bestZone given: every other id ignores it (z2_t3 at B 6 = its own row); no B = 1 (= Zones row $8)", Income.perSecond("z2_t3", 1, nil, 6) == INC.z2_t3 and Income.perSecond(SP, 1) == INC.z1_t4 and INC[SP] == 8 and D7.INCOME_TIER == 4 and D7.INCOME_MULT == 1)
+	L.check(ctx, "d7 f1 GD-1 table (PACE-3 incomes, REL75-CASH x EARN_SCALE): B 1..6 -> $8/72/540/4,400/35K/240K a s x ES, upgrade $240 .. $7.2M (unscaled), sell $160 .. $4.8M x ES", #bad == 0, table.concat(bad, "; "))
+	L.check(ctx, "d7 f2 bestZone given: every other id ignores it (z2_t3 at B 6 = its own row x ES); no B = 1 (= Zones row $8 x ES)", near(Income.perSecond("z2_t3", 1, nil, 6), INC.z2_t3 * ES, 1e-9) and near(Income.perSecond(SP, 1), INC.z1_t4 * ES, 1e-9) and INC[SP] == 8 and D7.INCOME_TIER == 4 and D7.INCOME_MULT == 1)
 	local bz1 = Income.bestZone({ bosses = { { uid = "a", creatureId = SP }, { uid = "b", creatureId = "z1_t0" } } })
 	local bz4 = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" }, { uid = "b", creatureId = "z2_t6" }, { uid = "c", creatureId = SP } } })
 	local bzC = Income.bestZone({ bosses = { { uid = "a", creatureId = "z4_t1" }, { uid = "b", creatureId = "z2_t6" } }, carry = { uid = "a", origin = "spot" } })
@@ -570,21 +575,21 @@ if phase == "f" then
 	local function sp() for _, b in ipairs(prof().bosses) do if b.creatureId == SP then return b end end return nil end
 	local m = Income.mult(p, prof())
 	local spot1 = Base.payload(plot).spots[1]
-	L.check(ctx, "d7 f4 the special alone on spot 1: B 1, Base.State income $8 x mult, next cost $240, BestZone 1", Income.bestZone(prof()) == 1 and spot1 and spot1.creatureId == SP
-		and near(spot1.income, 8 * m, 1e-6) and spot1.nextCost == 240 and plot:GetAttribute("BestZone") == 1, ("inc=%s cost=%s bz=%s"):format(s(spot1 and spot1.income), s(spot1 and spot1.nextCost), s(plot:GetAttribute("BestZone"))))
+	L.check(ctx, "d7 f4 the special alone on spot 1: B 1, Base.State income $8 x ES x mult, next cost $240 (unscaled), BestZone 1", Income.bestZone(prof()) == 1 and spot1 and spot1.creatureId == SP
+		and near(spot1.income, 8 * ES * m, 1e-6) and spot1.nextCost == 240 and plot:GetAttribute("BestZone") == 1, ("inc=%s cost=%s bz=%s"):format(s(spot1 and spot1.income), s(spot1 and spot1.nextCost), s(plot:GetAttribute("BestZone"))))
 	-- f5: settle at the OLD B: 100 s on the pad at B = 1, then a zone-6 boss is placed (GrantBoss: Base pre-settles, Income's listener backs it)
 	local now = Zones.now()
 	setRw(function(x) for _, b in ipairs(x.bosses) do if b.creatureId == SP then b.padCash = 0; b.padStamp = now - 100 end end end)
 	task.wait(0.1)
 	grant("z6_t1,to=2")
 	local b5 = sp()
-	L.check(ctx, "d7 f5 a zone-6 boss placed: the special's 100 s so far paid at B 1 ($8/s), not B 6", b5 and b5.padCash >= 99 * 8 * m and b5.padCash <= 102 * 8 * m and b5.padStamp >= now - 1,
-		("pad=%s want~%s"):format(s(b5 and b5.padCash), s(100 * 8 * m)))
+	L.check(ctx, "d7 f5 a zone-6 boss placed: the special's 100 s so far paid at B 1 ($8/s x ES), not B 6", b5 and b5.padCash >= 99 * 8 * ES * m and b5.padCash <= 102 * 8 * ES * m and b5.padStamp >= now - 1,
+		("pad=%s want~%s"):format(s(b5 and b5.padCash), s(100 * 8 * ES * m)))
 	m = Income.mult(p, prof())
 	local spot1b = Base.payload(plot).spots[1]
-	L.check(ctx, "d7 f6 now B 6: BestZone 6, rate $400K x mult, Base.State next cost $12M, sell value 20 x $400K x mult", Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6
-		and near(Income.rate(prof(), sp(), m), INC.z6_t4 * m, 1e-6) and spot1b and spot1b.nextCost == Config.Upgrades.COST(INC.z6_t4, 1)
-		and near(Base.sellValue(p, prof(), SP, 1, nil), 20 * INC.z6_t4 * m, 1e-6), ("bz=%s cost=%s"):format(s(plot:GetAttribute("BestZone")), s(spot1b and spot1b.nextCost)))
+	L.check(ctx, "d7 f6 now B 6: BestZone 6, rate $400K x ES x mult, Base.State next cost $12M (unscaled), sell value 20 x $400K x ES x mult", Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6
+		and near(Income.rate(prof(), sp(), m), INC.z6_t4 * ES * m, 1e-6) and spot1b and spot1b.nextCost == Config.Upgrades.COST(INC.z6_t4, 1)
+		and near(Base.sellValue(p, prof(), SP, 1, nil), 20 * INC.z6_t4 * ES * m, 1e-6), ("bz=%s cost=%s"):format(s(plot:GetAttribute("BestZone")), s(spot1b and spot1b.nextCost)))
 	L.check(ctx, "d7 f7 Upgrades.cost reads B: the special at B 6 = 30 x $400K; a plain boss unchanged", Upgrades.cost(SP, 1, Income.bestZone(prof())) == Config.Upgrades.COST(INC.z6_t4, 1) and Upgrades.cost("z6_t1", 1, 1) == Config.Upgrades.COST(INC.z6_t1, 1))
 	-- f8: the zone-6 boss picked up (Carry.begin as Base does, no Base mutate first): the listener settles at the old B 6
 	local z6 = nil
@@ -595,7 +600,7 @@ if phase == "f" then
 	local began = z6 ~= nil and Carry.begin(p, z6.creatureId, { origin = "spot", uid = z6.uid, level = z6.level, spot = z6.spot }) ~= nil
 	task.wait(0.2)
 	local b8 = sp()
-	L.check(ctx, "d7 f8 the zone-6 boss carried off its spot: 50 s paid at the old B 6, then B 1 (BestZone 1)", began and b8 and b8.padCash >= 49 * INC.z6_t4 * m and b8.padCash <= 52 * INC.z6_t4 * m
+	L.check(ctx, "d7 f8 the zone-6 boss carried off its spot: 50 s paid at the old B 6, then B 1 (BestZone 1)", began and b8 and b8.padCash >= 49 * INC.z6_t4 * ES * m and b8.padCash <= 52 * INC.z6_t4 * ES * m
 		and Income.bestZone(prof()) == 1 and plot:GetAttribute("BestZone") == 1, ("began=%s pad=%s bz=%s"):format(tostring(began), s(b8 and b8.padCash), s(plot:GetAttribute("BestZone"))))
 	now = Zones.now()
 	setRw(function(x) for _, b in ipairs(x.bosses) do if b.creatureId == SP then b.padCash = 0; b.padStamp = now - 30 end end end)
@@ -603,7 +608,7 @@ if phase == "f" then
 	clearCarry()
 	task.wait(0.2)
 	local b9 = sp()
-	L.check(ctx, "d7 f9 the carry ends (back on its spot): the 30 s carried paid at B 1, then B 6 again", b9 and b9.padCash >= 29 * 8 * m and b9.padCash <= 32 * 8 * m and Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6,
+	L.check(ctx, "d7 f9 the carry ends (back on its spot): the 30 s carried paid at B 1, then B 6 again", b9 and b9.padCash >= 29 * 8 * ES * m and b9.padCash <= 32 * 8 * ES * m and Income.bestZone(prof()) == 6 and plot:GetAttribute("BestZone") == 6,
 		("pad=%s bz=%s"):format(s(b9 and b9.padCash), s(plot:GetAttribute("BestZone"))))
 	L.check(ctx, "d7 f10 Income.stats.bestZone logged the moves 1->6, 6->1, 1->6", (function()
 		local st, seen = Income.stats.bestZone, {}
@@ -651,7 +656,7 @@ if phase == "f" then
 	local lowH = spH and Config.Upgrades.COST(INC.z3_t4, spH.level)
 	local payH = spH and Base.payload(plot).spots[spH.spot]
 	L.check(ctx, "d7 h1b zone-6 boss carried off (B 3), zone 6 beaten: Base.State's next cost for the special is the zone-6 price, not B 3's",
-		beganH and Income.bestZone(prof()) == 3 and payH ~= nil and payH.nextCost == wantH and near(Income.rate(prof(), spH, m), INC.z3_t4 * m, 1e-6),
+		beganH and Income.bestZone(prof()) == 3 and payH ~= nil and payH.nextCost == wantH and near(Income.rate(prof(), spH, m), INC.z3_t4 * ES * m, 1e-6),
 		("began=%s B=%s shown=%s want=%s (B-3 price %s)"):format(tostring(beganH), s(Income.bestZone(prof())), s(payH and payH.nextCost), s(wantH), s(lowH)))
 	setRw(function(x) Session.ops.addCash(x, 2 * (wantH or 0), false) end)
 	L.tp(ctx, L.onPart(ctx, Base.spotPart(plot, spH.spot)))
@@ -725,7 +730,7 @@ if phase == "f" then
 	L.check(ctx, "d7 f19 rebirth keeps both specials like bought bosses: re-placed lowest spot first at their levels, pads 0 from now; the unbought z6 goes",
 		pl1 == 3 and cr1 == 0 and by["r-1"] == nil and by["r-2"] and by["r-2"].spot == 1 and by["r-3"] and by["r-3"].spot == 2 and by["r-3"].level == 4 and by["r-3"].padCash == 0 and by["r-3"].padStamp == 500
 			and by["r-3"].bought == nil and by["r-4"] and by["r-4"].spot == 3 and by["r-4"].level == 1 and #t1.crate == 0, L.s(t1.bosses))
-	L.check(ctx, "d7 f20 after the rebirth its B follows the kept bosses (z2 bought -> B 2: $72/s, PACE-3)", Income.bestZone(t1) == 2 and Income.perSecond(SP, 1, nil, Income.bestZone(t1)) == 72)
+	L.check(ctx, "d7 f20 after the rebirth its B follows the kept bosses (z2 bought -> B 2: $72/s x ES = $48/s, PACE-3, REL75-CASH)", Income.bestZone(t1) == 2 and near(Income.perSecond(SP, 1, nil, Income.bestZone(t1)), 72 * ES, 1e-9))
 	D7.KEEP_ON_REBIRTH = false
 	local t2 = standIn()
 	local okR, pl2 = pcall(Rebirth.op, t2, uid, 500, unl)

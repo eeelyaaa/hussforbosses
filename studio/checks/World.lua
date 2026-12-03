@@ -79,8 +79,22 @@ do
 		table.insert(gz, ln and ("%d..%d"):format(ln.Position.Z - ln.Size.Z / 2, ln.Position.Z + ln.Size.Z / 2) or "?")
 	end
 	local last = Zones.Z6.Region.Walls:FindFirstChild("End") and Zones.Z6.Region.Walls.End:FindFirstChild("Body_1")
-	check(("M5 gates at Config.Zones.M5 (%s); lane end wall inner face at Z %g = LANE_END_Z - 2"):format(table.concat((function() local t = {} for n = 1, 6 do t[n] = gateZ(n) end return t end)(), ", "), ZC.M5.LANE_END_Z - 2),
-		last ~= nil and near(last.Position.Z - last.Size.Z / 2, ZC.M5.LANE_END_Z - 2, 0.01), table.concat(gz, " | "))
+	-- REL75 regression (2026-12-03): the place is saved in its Live look with ZONE7 shown (Workspace.FlagWorld.ZONE7). Then zone 6's intact
+	-- end wall is held out of Workspace (FlagWorld EndWallHide) and the lane ends at zone 7's EndWall7, inner face Zones.Z7.LANE_END_Z - 2
+	-- (1634); WorldZ7 checks that wall in full. With ZONE7 not shown, the old row: zone 6's wall at Zones.M5.LANE_END_Z - 2 (1434).
+	local fwRoot = workspace:FindFirstChild("FlagWorld")
+	local fw7 = fwRoot and fwRoot:FindFirstChild("ZONE7")
+	local endZ = ZC.M5.LANE_END_Z
+	local z6Gone = true
+	if fw7 then
+		endZ = ZC.Z7.LANE_END_Z
+		local z6End = Zones.Z6.Region.Walls:FindFirstChild("End")
+		z6Gone = z6End == nil or #z6End:GetDescendants() == 0
+		local ew = fw7:FindFirstChild("EndWall7")
+		last = ew and ew:FindFirstChild("Wall") and ew.Wall:FindFirstChild("Body_1")
+	end
+	check(("M5 gates at Config.Zones.M5 (%s); lane end wall inner face at Z %g = %s - 2%s"):format(table.concat((function() local t = {} for n = 1, 6 do t[n] = gateZ(n) end return t end)(), ", "), endZ - 2, fw7 and "Z7.LANE_END_Z (ZONE7 shown: EndWall7)" or "M5.LANE_END_Z", fw7 and ", zone 6's intact end wall held out of Workspace" or ""),
+		last ~= nil and z6Gone and near(last.Position.Z - last.Size.Z / 2, endZ - 2, 0.01), table.concat(gz, " | ") .. (fw7 and (" | z6 end gone " .. tostring(z6Gone)) or ""))
 end
 do
 	local vis = {}

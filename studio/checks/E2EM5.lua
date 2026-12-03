@@ -186,9 +186,10 @@ L.check(ctx, "M7 placed on spot 1 by the client: z1_t0", placed ~= nil and prof(
 if placed then
 	L.tp(ctx, plot.Spot_1.Position + Vector3.new(0, 3, 12))
 	L.hook(ctx, "ClockOffset", 40)
-	local onPad = L.waitFor(function() local v = Income.onPad(prof().spots[1]); return v >= 19 and v end, 2)
+	local ES = Config.Income.EARN_SCALE -- REL75-CASH: z1_t0 earns $0.50 x ES a second
+	local onPad = L.waitFor(function() local v = Income.onPad(prof().spots[1]); return v >= 19 * ES and v end, 2)
 	workspace:SetAttribute("HFB_ClockOffset", nil)
-	L.check(ctx, "M8 income: 40 s later the pad holds about $20 (z1_t0 $0.50/s)", onPad ~= nil and onPad <= 21, onPad)
+	L.check(ctx, "M8 income: 40 s later the pad holds about $20 x EARN_SCALE (z1_t0 $0.50/s x ES)", onPad ~= nil and onPad <= 21 * ES, onPad)
 end
 local backT = L.waitFor(function() return bagBackAt ~= nil end, 3)
 L.check(ctx, ("M10a the Bag Brute is back for this player %.1f s after the win (RESPAWN_S %s after it leaves, REL-BOSS-3; was 10 s)"):format(bagBackAt or -1, tostring(Config.Zones.M5.RESPAWN_S)),

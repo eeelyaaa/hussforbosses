@@ -23,6 +23,9 @@ Carry.WALK_IN_GRAB = 3 -- walking into a dropped boss grabs it: studs, flat (bri
 -- A carry that breaks either is pulled back to its last good position (TEAM CALL M2-11-4).
 Carry.STEP_MULT = 2
 Carry.STEP_PAD = 4
+-- REL75-STAMP-4: in the Stampede's fast phase (and its grace) ONLY, the step is measured from the newest sample at least STEP_SPAN_S old
+-- (client replication bursts average out); every other carrier keeps the one-frame step exactly as before
+Carry.STEP_SPAN_S = 0.25
 Carry.WINDOW_S = 1
 Carry.WINDOW_MULT = 1.25
 Carry.WINDOW_PAD = 2

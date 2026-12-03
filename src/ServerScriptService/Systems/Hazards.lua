@@ -178,7 +178,11 @@ local function step()
 						hit, vol = true, nil
 					else
 						-- M3-F6-1 (D 3.1): the slack scales with this player's carry speed
-						local tol = Config.Hazards.toleranceFor(Carry.speed(player))
+						-- REL75-HAZ-1 (the manager, 2026-12-03: "all hazards should work as before and break apart a stampede"): a pack carrier's
+						-- slack is the one of their carry speed WITHOUT the pack (Carry.plainSpeed), so every hazard hits them as before;
+						-- Config.Hazards.PACK_TOL_FROM_PLAIN = false gives the old rule (the slack grows with the Stampede's speed)
+						local sp = if (Config.Hazards :: any).PACK_TOL_FROM_PLAIN == true and Carry.stampede(player) then Carry.plainSpeed(player) else Carry.speed(player)
+						local tol = Config.Hazards.toleranceFor(sp)
 						if id == STOMP_ID then
 							-- M75-SEC L2 (TEAM CALL M75-HZ-5): the pack cannot make its own carrier unstompable
 							tol = math.min(tol, (Config.Hazards.STOMP :: any).tol_max or math.huge)

@@ -74,25 +74,30 @@ end)
 local Rewards
 try("B", function()
 	local Zones = require(SSS.Systems.Zones)
+	-- REL75 regression (2026-12-03): ZONE7 is Live, so a roll may give zone 7's ten (Z7.ZONE_MIX visitors, M75-ZONES); the rollable set is
+	-- Ids.rollable(Config.Zones.count()) (the 36, + zone 7's ten with ZONE7 on), every live zone is walked, never the special
+	local ROLL = Ids.rollable(Config.Zones.count())
+	local function rollableNow(id) return table.find(ROLL, id) ~= nil end
+	local NZ = Config.Zones.count()
 	local bad = {}
-	for zone = 1, 6 do
+	for zone = 1, NZ do
 		for _, rush in ipairs({ false, true }) do
 			for id, pct in pairs(Zones.expected(zone, rush)) do
-				if pct > 0 and (id == SPECIAL or not Ids.isRollable(id)) then table.insert(bad, ("z%d %s %s"):format(zone, tostring(rush), id)) end
+				if pct > 0 and (id == SPECIAL or not rollableNow(id)) then table.insert(bad, ("z%d %s %s"):format(zone, tostring(rush), id)) end
 			end
 		end
 	end
-	C("B1 every roll outcome of zones 1..6 (rush and not) is one of the 36 ROLLABLE, never the special", #bad == 0, table.concat(bad, "; "))
+	C(("B1 every roll outcome of zones 1..%d (rush and not) is in Ids.rollable(count) (%d ids: the 36%s), never the special"):format(NZ, #ROLL, NZ >= 7 and " + zone 7's ten" or ""), #bad == 0, table.concat(bad, "; "))
 	local rng = Random.new(6061)
 	local hits, n = 0, 0
 	for zone = 1, 6 do
 		for _ = 1, 1667 do
 			local id = Zones.rollCreature(zone, rng:NextNumber(), rng:NextNumber(), rng:NextNumber() < 0.5)
 			n += 1
-			if id == SPECIAL or not Ids.isRollable(id) then hits += 1 end
+			if id == SPECIAL or not rollableNow(id) then hits += 1 end
 		end
 	end
-	C("B2 a 10,002-roll sample (seed 6061, every zone, half in a rush): no special, nothing unrollable", hits == 0, hits .. " of " .. n)
+	C("B2 a 10,002-roll sample (seed 6061, zones 1..6, half in a rush): no special, nothing outside Ids.rollable(count)", hits == 0, hits .. " of " .. n)
 	local titanOk = true
 	for tier in pairs(Config.Events.TITAN.TIER_ODDS) do
 		if Ids.creature(1, tier) == SPECIAL then titanOk = false end
@@ -272,7 +277,7 @@ try("E", function()
 	C("E6 v3 -> v4 -> v5 (-> v6) through the real steps: valid at the current version", Schema.validate(m3) and m3.version == Schema.VERSION)
 	local Up = require(SSS.Systems.Upgrades)
 	local Income = require(SSS.Systems.Income)
-	C("E7 the special upgrades and earns from its rows: level-1 upgrade $240 (30 x $8, GD-1 s1.2 at B = 1), perSecond $8 at level 1", Up.cost(SPECIAL, 1) == 240 and Income.perSecond(SPECIAL, 1) == 8,
+	C("E7 the special upgrades and earns from its rows: level-1 upgrade $240 (30 x $8, GD-1 s1.2 at B = 1, unscaled), perSecond $8 x EARN_SCALE at level 1 (REL75-CASH)", Up.cost(SPECIAL, 1) == 240 and near(Income.perSecond(SPECIAL, 1), 8 * Config.Income.EARN_SCALE, 1e-9),
 		tostring(Up.cost(SPECIAL, 1)) .. " / " .. tostring(Income.perSecond(SPECIAL, 1)))
 end)
 

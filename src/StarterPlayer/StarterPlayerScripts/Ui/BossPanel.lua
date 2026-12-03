@@ -74,6 +74,12 @@ local function nextCostOf(i): number?
 		local base = okB and type(BaseCtl) == "table" and BaseCtl.baseIncomeAt and BaseCtl.baseIncomeAt(i.creatureId, Config.Upgrades.specialPriceZone(bz, beaten))
 		return if typeof(base) == "number" then Config.Upgrades.COST(base, i.level) else nil
 	end
+	-- REL75-CASH 2.2 item 8: priced from the Config row (the server's Upgrades.cost reads the unscaled base), never from i.income,
+	-- which carries the earn scale and the player's multipliers. Fallback only: the server always sends nextCost.
+	local row = Config.Zones.INCOME[i.creatureId]
+	if typeof(row) == "number" then
+		return Config.Upgrades.COST(row, i.level)
+	end
 	return math.floor(cfg("COST_MULT", 30) * baseIncome(i) * cfg("COST_GROWTH", 1.3) ^ (i.level - 1) + 0.5)
 end
 

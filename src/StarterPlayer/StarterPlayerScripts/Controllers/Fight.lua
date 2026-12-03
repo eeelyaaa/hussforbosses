@@ -48,6 +48,7 @@ local attack: any = nil -- M5: the boss attack in play { fightId, seq, windupAt,
 local earlyAttack: any = nil -- a Fight.Attack that arrived before its Fight.State started
 local pendingUntil = 0
 local saved: any = nil -- movement and camera values to restore
+local fightCam: any = nil -- REL75-CAM-1: { mirror: boolean } the side the fight camera uses, decided once at the fight's start; nil outside a fight
 local promptShown = false
 
 local function logEvent(kind: string, data: any)
@@ -205,6 +206,7 @@ local function hold(boss: Model?, spot: Vector3?)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.CFrame = CFrame.lookAt(at, at + flat.Unit)
 			cam.CameraType = Enum.CameraType.Scriptable
+			fightCam = { mirror = Fight.pickSide(boss, root.Position, cam) } -- REL75-CAM-1: once, for the whole fight
 			cam.CFrame = Fight.frameBoss(boss, root.Position, cam)
 			-- M4 integration (TEAM CALL M4-INT-4): a roaming boss snaps to its held spot and turns to face the player AFTER this
 			-- first framing, so for SETTLE_S the camera follows frameBoss of the boss as it is now (eased; RenderStep at Camera
@@ -258,7 +260,7 @@ function Fight.camAz(): number
 	return (C.AZ_DEG or 0) + (if typeof(h) == "number" and h == h then math.clamp(h, -180, 180) else 0)
 end
 
-local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: number): CFrame
+local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: number, mirror: boolean?): CFrame
 	local C = Config.Fight.CAMERA
 	local bbCf, bbSize = boss:GetBoundingBox()
 	local h = boss:GetAttribute("H")
@@ -279,7 +281,8 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 		end
 	end
 	local wantW, wantH = C.BAND_RIGHT - C.BAND_LEFT, C.BAND_BOTTOM - C.BAND_TOP
-	local midU, midV = (C.BAND_LEFT + C.BAND_RIGHT) / 2, (C.BAND_TOP + C.BAND_BOTTOM) / 2
+	-- REL75-CAM-1: mirrored, the avatar lands right of the boss (under the Huss button), so the boss band moves left by MIRROR_SHIFT_U
+	local midU, midV = (C.BAND_LEFT + C.BAND_RIGHT) / 2 - (if mirror then (C.MIRROR_SHIFT_U or 0) else 0), (C.BAND_TOP + C.BAND_BOTTOM) / 2
 	-- At a distance: look at the box, pan the aim until the box's screen rectangle is centred in the band, then
 	-- report the camera and whether the rectangle fits the band.
 	local function fitAt(dist: number): (CFrame, boolean)
@@ -307,7 +310,7 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 	end
 	-- The camera for one side angle: the bisection on the distance, as before.
 	local function solve(sideUsed: number): CFrame
-		local yawed = CFrame.Angles(0, math.rad(sideUsed), 0) * toPlayer
+		local yawed = CFrame.Angles(0, math.rad(if mirror then -sideUsed else sideUsed), 0) * toPlayer
 		dir = (yawed * math.cos(elev) + Vector3.new(0, math.sin(elev), 0)).Unit
 		local lo, hi = height * C.MIN_DIST_H, bbSize.Magnitude * 20
 		local best = select(1, fitAt(hi))
@@ -338,13 +341,171 @@ local function frameAt(boss: Model, playerPos: Vector3, cam: Camera, sideDeg: nu
 	return best
 end
 
+-- === REL75-CAM-1: wall-aware side and pull-in (all numbers in Config.FightCamera.CAMERA) ===
+-- Walls are collidable, not (nearly) transparent parts that are not a character, the boss or a client effect folder. The camera is
+-- Scriptable, so it ignores walls itself; these tests only decide where to put it.
+local function wallParams(boss: Model?): (RaycastParams, OverlapParams)
+	local skip: { Instance } = {}
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(skip, pl.Character)
+		end
+	end
+	if boss then
+		table.insert(skip, boss)
+	end
+	for _, name in { "HFB_ClientFx", "FxClient", "HFB_ClientPets" } do
+		local f = workspace:FindFirstChild(name) -- stream-ok: client-created folders, looked up per call
+		if f then
+			table.insert(skip, f)
+		end
+	end
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.FilterDescendantsInstances = skip
+	rp.RespectCanCollide = true
+	rp.IgnoreWater = true
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = skip
+	op.RespectCanCollide = true
+	return rp, op
+end
+
+local function isWall(part: BasePart): boolean
+	if not part.CanCollide or part.Transparency >= Config.Fight.CAMERA.IGNORE_ALPHA then
+		return false
+	end
+	local m = part:FindFirstAncestorWhichIsA("Model")
+	return not (m and m:FindFirstChildOfClass("Humanoid"))
+end
+
+-- Distance along a -> b to the first wall, or nil. radius > 0 casts a sphere (falls back to a ray when it starts inside a part).
+local function firstWall(rp: RaycastParams, a: Vector3, b: Vector3, radius: number): number?
+	local d = b - a
+	local len = d.Magnitude
+	if len < 1e-3 then
+		return nil
+	end
+	local C = Config.Fight.CAMERA
+	local skip = table.clone(rp.FilterDescendantsInstances)
+	for _ = 1, C.CAST_SKIP_MAX do
+		rp.FilterDescendantsInstances = skip
+		local hit = if radius > 0 then workspace:Spherecast(a, radius, d, rp) else workspace:Raycast(a, d, rp)
+		if hit and radius > 0 and hit.Distance < 0.01 then
+			hit = workspace:Raycast(a, d, rp)
+		end
+		if not hit then
+			return nil
+		end
+		if isWall(hit.Instance) then
+			return hit.Distance
+		end
+		table.insert(skip, hit.Instance)
+	end
+	return nil
+end
+
+local function wallInRadius(op: OverlapParams, pos: Vector3, radius: number): boolean
+	for _, part in workspace:GetPartBoundsInRadius(pos, radius, op) do
+		if isWall(part) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Where the camera looks: the boss centre's foot on the view line.
+local function lookAtOf(cf: CFrame, boss: Model): Vector3
+	local c = boss:GetBoundingBox().Position
+	return cf.Position + cf.LookVector * math.max((c - cf.Position):Dot(cf.LookVector), 1)
+end
+
+-- Is the camera position `pos` clear: nothing between the look-at point (and the player's head) and it, and no wall within `clear`.
+function Fight.camPosClear(pos: Vector3, lookAt: Vector3, headPos: Vector3?, boss: Model?, clear: number): (boolean, number?)
+	local C = Config.Fight.CAMERA
+	local rp, op = wallParams(boss)
+	local h1 = firstWall(rp, lookAt, pos, C.RAY_RADIUS)
+	local h2 = if headPos then firstWall(rp, headPos, pos, 0) else nil
+	local near = wallInRadius(op, pos, clear)
+	local ok = h1 == nil and h2 == nil and not near
+	return ok, h1
+end
+
+-- Pulls a camera CFrame in along its view line until it is clear (see the block's header); returns the CFrame and whether it moved.
+function Fight.pullIn(cf: CFrame, boss: Model, playerPos: Vector3): (CFrame, boolean)
+	local C = Config.Fight.CAMERA
+	local lookAt = lookAtOf(cf, boss)
+	local head = playerPos + Vector3.new(0, C.HEAD_UP, 0)
+	local dist = (cf.Position - lookAt).Magnitude
+	if Fight.camPosClear(cf.Position, lookAt, head, boss, C.WALL_CLEAR) then
+		return cf, false
+	end
+	local h = boss:GetAttribute("H")
+	local height = if typeof(h) == "number" then h else boss:GetExtentsSize().Y
+	local floorD = math.min(math.max(dist * C.PULL_MIN_FRAC, height * C.PULL_MIN_H), dist)
+	local t = C.PULL_STEP
+	while dist - t >= floorD do
+		local pos = cf.Position + cf.LookVector * t
+		if Fight.camPosClear(pos, lookAt, head, boss, C.WALL_CLEAR) then
+			return cf.Rotation + pos, true
+		end
+		t += C.PULL_STEP
+	end
+	-- nothing fully clear down to the floor: keep going in, with the smaller clearance, so the camera is never inside a part
+	while dist - t >= C.PULL_FLOOR do
+		local pos = cf.Position + cf.LookVector * t
+		if Fight.camPosClear(pos, lookAt, nil, boss, C.WALL_HARD_CLEAR) then -- the head ray is dropped here: a player boxed in by a wall cannot also be seen
+			return cf.Rotation + pos, true
+		end
+		t += C.PULL_STEP
+	end
+	local pos = lookAt - cf.LookVector * C.PULL_FLOOR
+	return cf.Rotation + pos, true
+end
+
+-- Decided once at the fight's start: false = the usual side, true = mirrored across the player-boss line. The usual side wins when
+-- clear; else the mirror when clear; else the side with the longer clear run from the look-at point (pullIn then shortens it).
+function Fight.pickSide(boss: Model, playerPos: Vector3, cam: Camera): boolean
+	local C = Config.Fight.CAMERA
+	if not C.WALLS then
+		return false
+	end
+	local head = playerPos + Vector3.new(0, C.HEAD_UP, 0)
+	local runs = {}
+	for i, mirror in { false, true } do
+		local cf = Fight.frameBossRaw(boss, playerPos, cam, mirror)
+		local lookAt = lookAtOf(cf, boss)
+		local ok, hit = Fight.camPosClear(cf.Position, lookAt, head, boss, C.WALL_CLEAR)
+		runs[i] = { ok = ok, run = if ok then math.huge else (hit or (cf.Position - lookAt).Magnitude) }
+	end
+	local mirror = false
+	if not runs[1].ok then
+		mirror = runs[2].ok or runs[2].run > runs[1].run
+	end
+	Fight.lastPick = { mirror = mirror, normalClear = runs[1].ok, mirrorClear = runs[2].ok }
+	logEvent("camSide", Fight.lastPick)
+	return mirror
+end
+
 -- M2-07: the fight spot can leave the avatar closer than usual (a wall behind the boss, the patrol near the pad's edge), and
 -- then the usual side angle puts it over the boss. Start at SIDE_DEG and turn further round (SIDE_STEP at a time, to SIDE_MAX)
 -- until the avatar (a box about the player's root) covers no more than AVOID_OVERLAP of the boss's screen box; else the
 -- least covering side wins. Pure like frameAt.
-function Fight.frameBoss(boss: Model, playerPos: Vector3, cam: Camera): CFrame
+-- REL75-CAM-1: opts { mirror: boolean?, walls: boolean? }. With no opts a running fight's decided side (fightCam) is used and the
+-- wall pull-in is on; with no fight and no opts the result is the old pure framing (the checks' fake cameras rely on that).
+function Fight.frameBoss(boss: Model, playerPos: Vector3, cam: Camera, opts: any?): CFrame
+	local cf = Fight.frameBossRaw(boss, playerPos, cam, if opts and opts.mirror ~= nil then opts.mirror else (fightCam ~= nil and fightCam.mirror))
+	local walls = if opts and opts.walls ~= nil then opts.walls else fightCam ~= nil
+	if walls and Config.Fight.CAMERA.WALLS then
+		return (Fight.pullIn(cf, boss, playerPos))
+	end
+	return cf
+end
+
+function Fight.frameBossRaw(boss: Model, playerPos: Vector3, cam: Camera, mirror: boolean?): CFrame
 	local C = Config.Fight.CAMERA
-	local first = frameAt(boss, playerPos, cam, C.SIDE_DEG)
+	local first = frameAt(boss, playerPos, cam, C.SIDE_DEG, mirror)
 	if not C.AVOID_OVERLAP then
 		return first
 	end
@@ -377,7 +538,7 @@ function Fight.frameBoss(boss: Model, playerPos: Vector3, cam: Camera): CFrame
 	local side = C.SIDE_DEG
 	while bestOv > C.AVOID_OVERLAP and side + C.SIDE_STEP <= C.SIDE_MAX do
 		side += C.SIDE_STEP
-		local cf = frameAt(boss, playerPos, cam, side)
+		local cf = frameAt(boss, playerPos, cam, side, mirror)
 		local ov = overlap(cf)
 		if ov < bestOv then
 			best, bestOv = cf, ov
@@ -389,6 +550,7 @@ end
 local function release()
 	local s = saved
 	saved = nil
+	fightCam = nil
 	pcall(RunService.UnbindFromRenderStep, RunService, "HFB_FightSettle")
 	if not s then
 		return

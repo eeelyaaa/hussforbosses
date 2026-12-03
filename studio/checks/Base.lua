@@ -22,6 +22,8 @@ local RS = game:GetService("ReplicatedStorage")
 local Upgrades = require(SSS.Systems.Upgrades)
 local Ids = require(RS.Shared.Ids)
 local s = L.s
+-- REL75-CASH (requirements/rel75-cash.md 6): every earning x Config.Income.EARN_SCALE (applied once in Income.perSecond); prices unscaled
+local ES = Config.Income.EARN_SCALE
 
 local ctx = L.begin("Base", ARGS)
 local p = ctx.p
@@ -121,16 +123,16 @@ if ctx.phase == "a" then
 	local cashBefore = prof().cash
 	local pk = Base.tryPickUp(p, 1)
 	local cc = Carry.get(p)
-	L.check(ctx, "pick up spot 1: carrying it (origin spot, same uid); it stays saved on spot 1 [M2-02 M8]; pad cash 60 stays", pk == nil and cc and cc.origin == "spot" and cc.uid == u1 and at(1) and at(1).uid == u1 and near(at(1).padCash, 60) and prof().cash == cashBefore, ("%s pad %s"):format(tostring(pk), s(at(1) and at(1).padCash)))
+	L.check(ctx, "pick up spot 1: carrying it (origin spot, same uid); it stays saved on spot 1 [M2-02 M8]; pad cash 60 x ES stays", pk == nil and cc and cc.origin == "spot" and cc.uid == u1 and at(1) and at(1).uid == u1 and near(at(1).padCash, 60 * ES) and prof().cash == cashBefore, ("%s pad %s"):format(tostring(pk), s(at(1) and at(1).padCash)))
 	local pay1 = Base.payload(plot).spots[1]
 	L.check(ctx, "Base.State: spot 1 shows carried, income 0", pay1 and pay1.carried == true and pay1.income == 0)
 	L.check(ctx, "pick up while carrying refused 'state'", Base.tryPickUp(p, 2) == "state")
 	addTime(60)
-	L.check(ctx, "a carried boss's pad does not fill (still 60 after 60 s)", near(Income.onPad(prof(), at(1), Zones.now(), Income.mult(p)), 60))
+	L.check(ctx, "a carried boss's pad does not fill (still 60 x ES after 60 s)", near(Income.onPad(prof(), at(1), Zones.now(), Income.mult(p)), 60 * ES))
 	standAt(spot(4))
 	local cash0 = prof().cash
 	local pl4 = Base.tryPlace(p, 4)
-	L.check(ctx, "placed on spot 4: same uid and level there, spot 1 free, its old pad's 60 collected (TEAM CALL M2-11-2)", pl4 == nil and at(4) and at(4).uid == u1 and at(1) == nil and near(prof().cash - cash0, 60) and at(4).padCash == 0, ("cash +%s"):format(s(prof().cash - cash0)))
+	L.check(ctx, "placed on spot 4: same uid and level there, spot 1 free, its old pad's 60 x ES collected (TEAM CALL M2-11-2)", pl4 == nil and at(4) and at(4).uid == u1 and at(1) == nil and near(prof().cash - cash0, 60 * ES) and at(4).padCash == 0, ("cash +%s"):format(s(prof().cash - cash0)))
 	Base.tryPickUp(p, 4)
 	Base.tryPlace(p, 4)
 	L.check(ctx, "pick up and put back on the same spot: still there", at(4) and at(4).uid == u1 and Carry.get(p) == nil)
@@ -142,7 +144,7 @@ if ctx.phase == "a" then
 	cash0 = prof().cash
 	local n0b = #prof().bosses
 	local sw = Base.trySell(p)
-	L.check(ctx, "sell inside the own base: +20 x income/s (z1_t2: $40), Result amount 40, no boss added", sw == nil and near(prof().cash - cash0, 40) and lastResult().amount == 40 and #prof().bosses == n0b and Carry.get(p) == nil, s(prof().cash - cash0))
+	L.check(ctx, "sell inside the own base: +20 x income/s (z1_t2: $40 x ES = $26.67), Result amount the same, no boss added", sw == nil and near(prof().cash - cash0, 40 * ES) and near(lastResult().amount, 40 * ES) and #prof().bosses == n0b and Carry.get(p) == nil, s(prof().cash - cash0))
 	carryFight("z1_t2")
 	L.tp(ctx, yard)
 	task.wait(0.1)
@@ -174,9 +176,9 @@ if ctx.phase == "a" then
 	local payT = Base.payload(plot)
 	cash0 = prof().cash
 	local swT = Base.trySell(p)
-	L.check(ctx, "M6-SEC M1 a carried sale during a timed 2x Cash pays $40 (20 x $2/s), not $80; Base.State carrySell 40", near(mT, 2 * mN) and swT == nil and near(prof().cash - cash0, 40) and lastResult().amount == 40 and payT.carrySell == 40,
+	L.check(ctx, "M6-SEC M1 a carried sale during a timed 2x Cash pays $40 x ES (20 x $2/s x ES), not twice that; Base.State carrySell the same", near(mT, 2 * mN) and swT == nil and near(prof().cash - cash0, 40 * ES) and near(lastResult().amount, 40 * ES) and near(payT.carrySell, 40 * ES),
 		("mult %s / noTimed %s, cash +%s, carrySell %s"):format(s(mT), s(mN), s(prof().cash - cash0), s(payT.carrySell)))
-	L.check(ctx, "M6-SEC M1 during the boost Base.State's spot sell (spot 9, z1_t2) = Base.sellValue = 40; income shows the boost (4/s)", near(mT, 2 * mN) and payT.spots[9] and payT.spots[9].sell == 40 and Base.sellValue(p, prof(), "z1_t2", 1) == 40 and payT.spots[9].income == 4,
+	L.check(ctx, "M6-SEC M1 during the boost Base.State's spot sell (spot 9, z1_t2) = Base.sellValue = 40 x ES; income shows the boost (4 x ES /s)", near(mT, 2 * mN) and payT.spots[9] and near(payT.spots[9].sell, 40 * ES) and payT.spots[9].sell == Base.sellValue(p, prof(), "z1_t2", 1) and near(payT.spots[9].income, 4 * ES),
 		payT.spots[9] and ("sell %s income %s"):format(s(payT.spots[9].sell), s(payT.spots[9].income)) or "no boss on 9")
 	Session.mutate(p, function(q) q.boosts = {} end, Session.claim("Boosts"))
 	Boosts.refresh(p, true)
@@ -191,7 +193,7 @@ if ctx.phase == "a" then
 	cash0 = prof().cash
 	local pad2 = Income.onPad(prof(), at(2), Zones.now(), Income.mult(p))
 	local sv = Base.trySwap(p, 2)
-	L.check(ctx, "swap on spot 2: the placed z1_t1 sold ($20) plus its pad, the carried z1_t3 takes the spot, one mutate", sv == nil and at(2) and at(2).uid == c4.uid and near(prof().cash - cash0, 20 + pad2) and lastResult().amount == 20 and Carry.get(p) == nil, ("cash +%s, pad %s"):format(s(prof().cash - cash0), s(pad2)))
+	L.check(ctx, "swap on spot 2: the placed z1_t1 sold ($20 x ES) plus its pad, the carried z1_t3 takes the spot, one mutate", sv == nil and at(2) and at(2).uid == c4.uid and near(prof().cash - cash0, 20 * ES + pad2) and near(lastResult().amount, 20 * ES) and Carry.get(p) == nil, ("cash +%s, pad %s"):format(s(prof().cash - cash0), s(pad2)))
 	local gone = true
 	for _, b in ipairs(prof().bosses) do if b.uid == old2 then gone = false end end
 	L.check(ctx, "the swapped-out boss is gone from the profile", gone)
@@ -264,41 +266,41 @@ elseif ctx.phase == "b" then
 	Base.tryPlace(p, 1)
 	local b1 = at(1)
 	local pay = Base.payload(plot).spots[1]
-	L.check(ctx, "placed: income 1/s, pad 0, capSeconds 7200, stamp = server time", b1 and b1.uid == c.uid and pay.income == 1 and pay.padCash == 0 and pay.capSeconds == 7200 and near(pay.stamp, Zones.now(), 1))
+	L.check(ctx, "placed: income 1 x ES /s, pad 0, capSeconds 7200, stamp = server time", b1 and b1.uid == c.uid and near(pay.income, ES) and pay.padCash == 0 and pay.capSeconds == 7200 and near(pay.stamp, Zones.now(), 1))
 	local now0 = Zones.now()
 	addTime(30)
-	L.check(ctx, "30 s later the pad holds $30 (from the stamp, no loop)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 30), s(Income.onPad(prof(), at(1), Zones.now(), 1)))
+	L.check(ctx, "30 s later the pad holds $30 x ES (from the stamp, no loop)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 30 * ES), s(Income.onPad(prof(), at(1), Zones.now(), 1)))
 	local cash0 = prof().cash
 	local col0 = #Income.stats.collects
 	L.tp(ctx, L.onPart(ctx, plot.CashPad_1))
 	local got = L.waitFor(function() return #Income.stats.collects > col0 end, 1)
-	L.check(ctx, "walking onto the cash pad collects it: +$30, Base.Collected, pad empty", got and near(prof().cash - cash0, 30, 1) and at(1).padCash == 0, s(prof().cash - cash0))
+	L.check(ctx, "walking onto the cash pad collects it: +$30 x ES, Base.Collected, pad empty", got and near(prof().cash - cash0, 30 * ES, 1) and at(1).padCash == 0, s(prof().cash - cash0))
 	L.check(ctx, "funnel FirstCashCollected marked", funnelHas("FirstCashCollected"))
 	standAt(spot(1))
 	cash0 = prof().cash
 	addTime(10.7)
 	local whole = Income.onPad(prof(), at(1), Zones.now(), 1)
-	L.check(ctx, "whole seconds: 10.7 s fills $10 or $11 (the part-second carries over)", whole == 10 or whole == 11, s(whole))
+	L.check(ctx, "whole seconds: 10.7 s fills 10 or 11 s x ES (the part-second carries over)", near(whole, 10 * ES) or near(whole, 11 * ES), s(whole))
 	addTime(9000)
-	L.check(ctx, "the 2-hour cap: after 9,000 s the pad holds 7,200 (2 h x $1)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 7200))
-	L.check(ctx, "Collect pays the cap", near(Income.collect(p, 1), 7200))
+	L.check(ctx, "the 2-hour cap: after 9,000 s the pad holds 7,200 x ES (2 h x $1 x ES)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 7200 * ES))
+	L.check(ctx, "Collect pays the cap", near(Income.collect(p, 1), 7200 * ES))
 	-- level and multipliers
 	grant("z1_t1,to=2,level=5")
 	addTime(100)
-	L.check(ctx, "level 5 earns x2.0: $200 in 100 s", near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 200))
+	L.check(ctx, "level 5 earns x2.0: $200 x ES in 100 s", near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 200 * ES))
 	Income.collect(p, 2)
 	Session.mutate(p, function(q) q.rebirths = 2 end)
 	addTime(10)
-	L.check(ctx, "2 rebirths: income x2.0 (1 + 0.5 x 2): $40 in 10 s at level 5", near(Income.mult(p), 2) and near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 40), s(Income.mult(p)))
+	L.check(ctx, "2 rebirths: income x2.0 (1 + 0.5 x 2): $40 x ES in 10 s at level 5", near(Income.mult(p), 2) and near(Income.onPad(prof(), at(2), Zones.now(), Income.mult(p)), 40 * ES), s(Income.mult(p)))
 	-- M4 integration (TEAM CALL M4-INT-1): since M3-06 SF2 a pass flip first settles every pad at the OLD values (a pass never
 	-- pays for time already past), so the $40 of those 10 s stays $40 and the next 10 s pay x4 = $80 (pad $120).
 	passesOff({ pass_2x_cash = "on" })
 	task.wait(0.2)
 	local held = Income.onPad(prof(), at(2), Zones.now(), Income.mult(p))
-	L.check(ctx, "2x Cash: the 10 s already past stay $40 (settled at the old x2, SF2)", near(Income.mult(p), 4) and near(held, 40, 1), s(held) .. " mult " .. s(Income.mult(p)))
+	L.check(ctx, "2x Cash: the 10 s already past stay $40 x ES (settled at the old x2, SF2)", near(Income.mult(p), 4) and near(held, 40 * ES, 1), s(held) .. " mult " .. s(Income.mult(p)))
 	addTime(10)
 	local after = Income.onPad(prof(), at(2), Zones.now(), Income.mult(p))
-	L.check(ctx, "2x Cash doubles what follows: +$80 in the next 10 s (pad $120); Base.State income 8/s", near(after, 120, 1) and Base.payload(plot).spots[2].income == 8, s(after) .. " income " .. s(Base.payload(plot).spots[2].income))
+	L.check(ctx, "2x Cash doubles what follows: +$80 x ES in the next 10 s (pad $120 x ES); Base.State income 8 x ES /s", near(after, 120 * ES, 1) and near(Base.payload(plot).spots[2].income, 8 * ES), s(after) .. " income " .. s(Base.payload(plot).spots[2].income))
 	passesOff()
 	Income.collect(p, 2)
 	Session.mutate(p, function(q) q.rebirths = 0 end)
@@ -372,7 +374,7 @@ elseif ctx.phase == "c" then
 				local best, bestPay
 				for _, b in ipairs(prof().bosses) do
 					local cost = Upgrades.cost(b.creatureId, b.level)
-					local gain = (Config.Zones.INCOME[b.creatureId] or 0) * 0.25 * Income.mult(p)
+					local gain = (Config.Zones.INCOME[b.creatureId] or 0) * ES * 0.25 * Income.mult(p) -- REL75-CASH: its earning scales, its prices do not
 					if cost and gain > 0 and cost / gain <= 600 and cost <= prof().cash and (not bestPay or cost / gain < bestPay) then
 						best, bestPay = b, cost / gain
 					end

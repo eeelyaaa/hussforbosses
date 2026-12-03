@@ -173,9 +173,11 @@ local function runEdits()
 	for _, e in ipairs(D.EDIT) do
 		if not want or want[e.id] then runEdit(e) end
 	end
-	-- the build scripts leave their log in HFB_Build<Hub|Plots|Zones>Log; a play call reads any HFB_ attribute as "a hook left armed"
+	-- the build scripts leave their log in HFB_Build<Hub|Plots|Zones>Log, and the edit rows World / WorldHub / WorldZ7 leave theirs in
+	-- HFB_World<|Hub|Z7>Log (for a reader past the console buffer; the gate already read every line through MessageOut); a play call reads
+	-- any HFB_ attribute as "a hook left armed" (REL75 regression 2026-12-03: Base/a failed on HFB_WorldLog / HFB_WorldHubLog)
 	for k in pairs(workspace:GetAttributes()) do
-		if k:match("^HFB_Build%w*Log$") then workspace:SetAttribute(k, nil) end
+		if k:match("^HFB_Build%w*Log$") or k:match("^HFB_World%w*Log$") then workspace:SetAttribute(k, nil) end
 	end
 end
 

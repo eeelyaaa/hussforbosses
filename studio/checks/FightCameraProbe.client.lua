@@ -95,20 +95,22 @@ local function hudRects()
 	local gui = lp.PlayerGui
 	local inset = game:GetService("GuiService"):GetGuiInset()
 	local huds = {}
+	-- REL75 regression (2026-12-03): one rect PER visible element, not their union. Since M7 W1/W2 the FightOverlay holds pieces in
+	-- separate screen places, and the one box around all of them crossed the boss (49-57 %) while no piece did. The rule is unchanged:
+	-- no HUD piece may cover the boss box.
 	local function union(root)
-		local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+		local rects = {}
 		local list = root:GetDescendants()
 		if root:IsA("GuiObject") then table.insert(list, root) end
 		for _, d in list do
 			if d:IsA("GuiObject") and d.Visible and d.AbsoluteSize.X > 0 and (d.BackgroundTransparency < 1 or d:IsA("TextLabel") or d:IsA("ImageLabel") or d:IsA("ImageButton") or d:IsA("TextButton")) then
 				local sg = d:FindFirstAncestorWhichIsA("ScreenGui")
 				local dy = (sg and not sg.IgnoreGuiInset) and inset.Y or 0
-				minX, minY = math.min(minX, d.AbsolutePosition.X), math.min(minY, d.AbsolutePosition.Y + dy)
-				maxX, maxY = math.max(maxX, d.AbsolutePosition.X + d.AbsoluteSize.X), math.max(maxY, d.AbsolutePosition.Y + d.AbsoluteSize.Y + dy)
+				table.insert(rects, { d.AbsolutePosition.X / vp.X, (d.AbsolutePosition.Y + dy) / vp.Y, (d.AbsolutePosition.X + d.AbsoluteSize.X) / vp.X, (d.AbsolutePosition.Y + d.AbsoluteSize.Y + dy) / vp.Y, d.Name })
 			end
 		end
-		if minX == math.huge then return nil end
-		return { minX / vp.X, minY / vp.Y, maxX / vp.X, maxY / vp.Y }
+		if #rects == 0 then return nil end
+		return rects
 	end
 	local ov = gui:FindFirstChild("FightOverlay", true)
 	if ov then huds.overlay = union(ov) end
@@ -137,10 +139,14 @@ local function evaluate(label, vpSize, camCf, fov, boss, char, huds)
 	local bOv, bA = inter(avR, bossR)
 	local headPct, boxPct = 100 * hOv / math.max(hA, 1e-9), 100 * bOv / math.max(bA, 1e-9)
 	local hudTxt, hudOk = {}, true
-	for name, r in huds do
-		local o = inter(r, bossR)
-		if o > 0 then hudOk = false end
-		table.insert(hudTxt, ("%s %.0f%%"):format(name, 100 * o / math.max(bA, 1e-9)))
+	for name, rs in huds do
+		local worst, who = 0, ""
+		for _, r in rs do
+			local o = inter(r, bossR)
+			if o > worst then worst, who = o, r[5] end
+		end
+		if worst > 0 then hudOk = false end
+		table.insert(hudTxt, ("%s %.0f%%%s"):format(name, 100 * worst / math.max(bA, 1e-9), who ~= "" and (" (" .. who .. ")") or ""))
 	end
 	local pass = onScreen and headPct < 0.5 and boxPct < 15 and hudOk
 	return pass, ("%s box[%s] on=%s head[%s] avatar[%s] avatarOnHead %.0f%% avatarOnBox %.0f%% hudOnBox %s"):format(

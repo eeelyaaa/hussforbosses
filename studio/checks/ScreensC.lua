@@ -346,7 +346,7 @@ else
 				check(cb("spin_card") == "SEE THE ODDS" and not cdis("spin_card"), tag .. ": Lucky Spin card SEE THE ODDS")
 				-- text from the skin: titles
 				check(keys.pass_extra_spots.Title.Text == "EXTRA SPOTS" and keys.product_cash_medium.Title.Text == "MEDIUM CASH PACK", tag .. ": card titles from the skin", keys.pass_extra_spots.Title.Text)
-				check(keys.pass_starter_pack.DescWell.Desc.Text == "$5,000 and a Headbutt Ram. Kept through rebirth.", tag .. ": Starter Pack text")
+				check(keys.pass_starter_pack.DescWell.Desc.Text == "$100,000 and a Headbutt Ram. Kept through rebirth.", tag .. ": Starter Pack text (REL75-SP-1)", keys.pass_starter_pack.DescWell.Desc.Text)
 				-- the list scrolls and ends inside its canvas
 				local sc = f:FindFirstChild("Scroll", true)
 				local lastY = 0
@@ -644,8 +644,8 @@ else
 				end
 				local joined = table.concat(labels, " | ")
 				check(of:FindFirstChild("Title", true).Text == "STARTER PACK", tag .. ": title")
-				check(of.Panel.Body.CashWell.Amount.Text == "$5,000" and of.Panel.Body.CashWell.Label.Text == "CASH", tag .. ": the cash")
-				check(of.Panel.Body.BossWell:FindFirstChild("Name").Text == "HEADBUTT RAM" and of.Panel.Body.BossWell.TierChip.Tier.Text == "EPIC" and of.Panel.Body.BossWell.Income.Text == "$8/s", tag .. ": the Headbutt Ram, EPIC, $8/s", joined)
+				check(of.Panel.Body.CashWell.Amount.Text == "$100,000" and of.Panel.Body.CashWell.Label.Text == "CASH", tag .. ": the cash ($100,000, REL75-SP-1)", of.Panel.Body.CashWell.Amount.Text)
+				check(of.Panel.Body.BossWell:FindFirstChild("Name").Text == "HEADBUTT RAM" and of.Panel.Body.BossWell.TierChip.Tier.Text == "EPIC" and of.Panel.Body.BossWell.Income.Text == ("$%.2f/s"):format(Config.Zones.INCOME[Config.Shop.STARTER_CREATURE] * Config.Income.EARN_SCALE), tag .. ": the Headbutt Ram, EPIC, $8/s x EARN_SCALE = $5.33/s (REL75-CASH 2.2 item 6)", joined)
 				check(of.Panel.Body.Note.Text.Text == "Bought once. Both are kept through rebirth.", tag .. ": note")
 				check(btnText(of, "Buy") == "BUY R$ 99" and not disabled(of, "Buy"), tag .. ": BUY R$ 99", btnText(of, "Buy"))
 				local low = string.lower(joined)
