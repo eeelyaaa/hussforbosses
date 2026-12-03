@@ -22,6 +22,48 @@ outstanding questions/mockups before building m8."
 - **Agenda item 2:** every outstanding question and mockup at that time: the open rows of `manager-todo.md` (bag 7 look, base rarity
   treatment, Q-M7-GD-1, Q-M7-CT-1, sound picks, carry-stack points) and the M8 / M8b questions in this plan.
 
+
+## The manager's M8 approvals, 2026-12-02 (after the boards in `m8-look/`): NOTES ONLY
+"remember, just take note of all my answers and stuff, we don't build until i say so to build m8. right now just doing some approvals from my end."
+**Nothing of M8 is built until the manager says "build M8".**
+
+### World looks (`m8-look/README.md` questions 1-7), the manager's words
+1. Size: "yea do recommended for size" -> ladder 1 (4 / 5.3 / 6.5 / 7.5 / 8.3 / 9 studs, the 9.5-stud width rule).
+2. "cooler: let's do the recommended glowing tier pad, and also the tier outline. and top tier show too. for stars, do a star crown".
+   OPEN for the planning session (said once to the manager): a Highlight outline cannot be on every placed boss (255 per client, 20 already
+   budgeted for the black outline); which bosses get the tier outline (own plot only? top tiers? nearest N?) is the manager's pick.
+3. "i think it's okay to include this in m8 - let's not add more than we need to since we're already doing regression. I will want to
+   release m7 event tomorrow night or friday morning." -> all of rarity-on-pads is M8; nothing more is added to M7. M7 event: Thu 3 Dec night or Fri 4 Dec morning.
+4. "yea they should change in zone too" -> bosses in the zones and carried bosses also show the rarity changes, not only base spots.
+5. Star boss: "A" (the star crown).
+6. Fusion machine: "B - with a cool animation of it dropping and landing on the ground." (The Fusion Ring; the fused boss drops in and lands.)
+   NOTE (said once): the board flagged that B is a second ring in the hub beside the planned Huss Boxing Ring; the manager chose B.
+7. Bag upgrades: "examples look good".
+
+### Boss Book v2, the manager's words
+- "remember icons on left side should be centered vertically on desktop. but layout with all icons looks good"
+- "on phone, make sure the book looks centered on screen" (their screenshot: frame 02 at 640x300, the Book sits right of centre).
+- "overall, yes all the designs look good! make sure whatever user has captured before already appears in book." -> on the Book's first
+  load, every creature the player already has placed (and, for the spec to settle, has placed before: the save has no history of past
+  placements, so the data-engineer says what can be backfilled) is captured at once.
+
+### Screens (`m8-look/screens/README.md` questions 1-8), the manager's words
+1. "I'd prefer multiple rows instead of sideways scrolling. scrolling vertically." (Zone 7 page, and any page with more than one row.)
+2. "forever is fine"
+3. "have them hold to choose. like" (sentence unfinished: hold-to-pick on the perk cards; the join behaviour, strip or straight to the pick screen, is still open).
+4. "yea lets do new star mark"
+5. "user needs to pick up and carry" (the fused boss is carried home; whether bought, Star or fused bosses can go in is still open).
+6. "lets do by perfect bursts" (bag milestones).
+7. "we should say bigger base requires rebirth 1 and a lot of cash. or the robux price. my wife has 2.5B cash it wasn't too hard for her to get. so cash should be a little harder to achieve." -> the sign says both routes; the cash price goes ABOVE $2.5B (the game-designer sizes it).
+8. "yes" (Robux route open at once, before rebirth 1).
+
+### New from the manager: fused models
+"btw, for fused bosses, I want to create a new model for each of the existing ones. we should create fused designs. like something unique
+about each of them. I guess for new models going forward we will also need to take this into account. along with all the animations."
+-> every existing creature (36, plus Zone 7's and the specials the spec allows in) gets its own FUSED model with something unique, with its
+moves; every new creature from now on is designed with a fused version. A large modelling task: size it in the fusion spec (modeler-3d,
+animator-vfx) and bring fused design boards to the planning session before any is built.
+
 ## The manager's words, per feature (verbatim, 2026-11-30)
 | # | Feature | The manager said |
 |---|---|---|

@@ -2857,3 +2857,9 @@ Applied `verification/analytics-fixes-diagnosis.md` 1a-1d, the Moves patch and t
   `studio/checks/AdminGiftLive.lua` + client probe: 18/0.
 - Tutorial/b b1-b2 and Analytics/c c12 failed only on the in-memory temp profile (no StandIn swap): reproduced there, 12/0 and 19/0 on the stand-in.
   The checks' detail strings now print `saving` and say to use the StandIn swap; conditions unchanged. Evidence `verification/release-2026-12-03-presave3.md`.
+
+## M8 approvals from the manager (2026-12-02): notes only, no build until "build M8"
+All answers verbatim in `requirements/m8-plan.md`, "The manager's M8 approvals, 2026-12-02": size ladder 1; glowing tier pad + tier outline + top-tier show; star crown; rarity in M8 (nothing more into M7); changes in zones too; fusion machine B with a drop-and-land animation; Book v2 approved with centring fixes and captured backfill; vertical rows; hold to pick perks; new star mark; fused boss carried home; bag milestones by perfect bursts; bigger base cash above $2.5B; a FUSED model per creature. M7 event: Thu 3 Dec night or Fri 4 Dec morning.
+
+## Pending gift (the manager, 2026-12-02): "give all the gifts to Malinkakartinka20 - 6152984008"
+Written to `HFB_Live_PendingGifts` / `gift_6152984008` (@Malinkakartinka20, name read back): all 7 pets. Lands on the first join after the publish.
