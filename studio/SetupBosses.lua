@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- SetupBosses (M1-12 frog, extended M2-25): builds every boss that has imported meshes into Boss_<id> on its zone's Fixed pad.
 --   z1_t1 Chomp Frog (squat stomper: Body Head Sig FistL FistR), z2_t2 Snap Scorpion and z5_t5 Ember Drake (tailed striker: Body Head FistL FistR
 --   TailA TailB), z3_t3 Bit Shark (rearing swayer: Body Upper Head FistL FistR), z4_t4 Frost Byte and z6_t6 Star Golem (biped bruiser: Body Head FistL
@@ -444,3 +445,6 @@ do
 end
 say(("SetupBosses: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))
 ServerStorage:SetAttribute("SetupBossesLog", table.concat(LOG, string.char(10)))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

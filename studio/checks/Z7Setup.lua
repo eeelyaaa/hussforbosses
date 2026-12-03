@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- Z7Setup (M75-SETUP, animator-vfx, 2026-12-03): the eleven M7.5 creatures (Zone 7's ten and Rascal Ringtail) are real in the game. EDIT MODE, after a sync and after
 -- studio/SetupBosses.lua, holding the studio lock:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/Z7Setup.lua")
@@ -325,3 +326,6 @@ scratch:Destroy()
 table.insert(LOG, ("Z7Setup: %s, %d passed, %d failed"):format(failed == 0 and "PASS" or "FAIL", passed, failed))
 print(LOG[#LOG])
 SS:SetAttribute("Z7SetupLog", table.concat(LOG, string.char(10)))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

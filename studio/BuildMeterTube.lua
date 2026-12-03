@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- M7 W2 (builder-m7w2, 2026-12-02): the Huss Meter's stud tube in the hub (spec m7-spec.md section 5; contract section 5, flag HUSS_METER).
 -- Builds ServerStorage.FlagWorld.HUSS_METER and NOTHING in Workspace; Systems/FlagWorld parents it into Workspace.FlagWorld.HUSS_METER only
 -- while the flag is on. Controllers/MeterTube makes the fill rise, drain and shake from ReplicatedStorage.HussMeter (Count, Target, RestUntil, FilledAt).
@@ -167,3 +168,6 @@ do
 	check(("ZFIGHT: %d pairs involving the tube (scan of %d boxes; %d pairs elsewhere in the world, not mine)"):format(mine, nb, #found - mine), mine == 0)
 end
 print(("BuildMeterTube: %s (%d fails). ServerStorage.FlagWorld.%s holds %d parts at (%d, %d)."):format(fails == 0 and "DONE" or "FAILED", fails, FLAG, nParts, CX, CZ))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

@@ -4,12 +4,17 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.TmpChecks.StandIn)(); require(game.ServerStorage.TmpChecks.Stampede)({ phase = "a" })
 --   a  SPEEDS, measured from real positions over a Humanoid:MoveTo walk (studs per second, not a config read): a fight carry started
 --      in the throat (outside the room) 27 and no pack. REL75 (TEAM CALL REL75-STAMP-1, the manager 2026-12-03): a new fight carry inside
---      zone 7's room starts in the ZONE phase at walk.max 80 (base carrier, Rocket Duck, everyone); a real walk out through gate 7 flips it
---      ONCE (server root Z < gateZ(7)) to the pack's normal speed: 45 base, + Rocket Duck 56.25, + walk 60 (a check provider) 93.75 -> 80;
---      walking back into zone 7 does not bring the max back; the flip and every walk are never pulled back by the movement check;
+--      zone 7's room starts in the ZONE phase at walk.max 80 (base carrier, Rocket Duck, everyone); REL75-STAMP-2: a real walk out through
+--      gate 7 keeps it; a real walk into the hub through GATE 1 flips it ONCE (server root Z < gateZ(1)) to the pack's normal speed: 45 base,
+--      + Rocket Duck 56.25, + walk 60 (a check provider) 93.75 -> 80; walking back out into zone 1 does not bring the max back; the flip and every walk are never pulled back by the movement check;
 --      zoneWalkMax = false = the old Stampede (45 in the room); forged Player attributes (Stampede, Boost_walk) change nothing
 --   d  REL75: Big Stomp at 80. Timed real walks down the lane centre through print 2 while its foot is down (hit), and while lifted
 --      (no hit); the server-side samples inside the hit area per pass (the margin), the hit area at 80 with tol_max 3
+--   e  REL75-STAMP-2: the zone phase now lasts to gate 1, so the carrier passes hazards 7..1 at 80. (1) The server's own hit rule swept
+--      over each hazard's strip (across x along x a 12 s window) at the tolerance a carrier at 27 / 45 / 80 gets: how many cells can hit,
+--      and the most of the lane width blocked at one instant (avoidable while < 1). (2) One real walk from zone 7's room to the hub (hazards
+--      off): the speed in the room, mid zone 3, just before gate 1 and after it. (3) The same walk with the real hazards on: hits by hazard.
+--      Reports; never retunes a hazard. INFO rows are measurements; PASS / FAIL rows are the speed rule
 --   b  START RULES: ZONE7 off = never (no attribute written); a push onto a stack never starts or restarts it; a crate or spot carry
 --      never; the room's edges from Config.Zones; a Titan win counts
 --   c  ENDS: a hazard hit (the real Systems/Hazards path, LogForce hit in hazard 6's band) -> lost (StampedeLostAt = the hit's time);
@@ -170,63 +175,78 @@ if ctx.phase == "a" then
 	L.check(ctx, "a5b + Rocket Duck in the zone phase: still walk.max 80", Carry.speed(p) == MAX and ctx.hum.WalkSpeed == MAX, s(Carry.speed(p)))
 	L.passesOff(ctx)
 	task.wait(0.3)
-	-- 3 a real walk out through gate 7 toward the hub: the phase flips ONCE, to 45, never pulled back
-	local flips0 = 0
-	for _, e in ipairs(Carry.stats.log) do if e.kind == "stampedeZoneEnd" and e.userId == p.UserId then flips0 += 1 end end
+	-- 3 REL75-STAMP-2: a real walk out through gate 7 keeps the zone phase (80); the phase ends only behind gate 1, in the hub
+	local G1 = CZ.gateZ(1)
+	local function zoneEnds()
+		local k, last = 0, nil
+		for _, e in ipairs(Carry.stats.log) do if e.kind == "stampedeZoneEnd" and e.userId == p.UserId then k += 1; last = e end end
+		return k, last
+	end
+	local flips0 = zoneEnds()
 	L.tp(ctx, at(LX, GATE + R.ROOM_START + 4))
 	task.wait(0.4)
 	local pb0 = Carry.stats.pulledBack
-	local hz0 = #Hazards.stats.hits
-	workspace:SetAttribute("HFB_LogForce", "clear") -- no hazard on this walk (phase d walks the stomp at 80)
+	workspace:SetAttribute("HFB_LogForce", "clear") -- no hazard on these walks (phase e walks the real hazards at 80)
 	ctx.hum:MoveTo(at(LX, GATE - 60))
-	local crossedAt, flipAt = nil, nil
 	local t0 = os.clock()
+	local crossed7 = false
 	while os.clock() - t0 < 4 do
 		RunService.Heartbeat:Wait()
-		if not crossedAt and ctx.hrp.Position.Z < GATE then crossedAt = os.clock() end
+		if ctx.hrp.Position.Z < GATE - 20 then crossed7 = true break end
+	end
+	task.wait(0.3)
+	ctx.hum:MoveTo(ctx.hrp.Position)
+	L.check(ctx, "a6 STAMP-2: the walk out through gate 7 into zone 6 keeps the zone phase: still 80, no flip, never pulled back",
+		crossed7 and Carry.stampedeZone(p) and Carry.speed(p) == MAX and ctx.hum.WalkSpeed == MAX and zoneEnds() == flips0 and Carry.stats.pulledBack == pb0,
+		("crossed %s speed %s flips %d pulled %d"):format(tostring(crossed7), s(Carry.speed(p)), zoneEnds() - flips0, Carry.stats.pulledBack - pb0))
+	-- the walk into the hub through gate 1 (zone 1's room -> the hub): the phase ends ONCE there, to 45
+	L.tp(ctx, at(LX, G1 + 40))
+	task.wait(0.4)
+	pb0 = Carry.stats.pulledBack
+	ctx.hum:MoveTo(at(LX, G1 - 45))
+	local crossedAt, flipAt = nil, nil
+	t0 = os.clock()
+	while os.clock() - t0 < 4 do
+		RunService.Heartbeat:Wait()
+		if not crossedAt and ctx.hrp.Position.Z < G1 then crossedAt = os.clock() end
 		if not flipAt and not Carry.stampedeZone(p) then flipAt = os.clock() end
 		if crossedAt and flipAt and os.clock() - crossedAt > 1.6 then break end
 	end
 	ctx.hum:MoveTo(ctx.hrp.Position)
-	local flips = 0
-	local zEnd
-	for _, e in ipairs(Carry.stats.log) do if e.kind == "stampedeZoneEnd" and e.userId == p.UserId then flips += 1; zEnd = e end end
-	L.note(ctx, ("gate walk: crossed %s, flip %s (server), flip log %s"):format(tostring(crossedAt and 0), tostring(crossedAt and flipAt and (flipAt - crossedAt)), zEnd and ("from %s to %s at Z %s"):format(s(zEnd.from), s(zEnd.to), s(zEnd.z)) or "none"))
-	L.check(ctx, "a6 the walk out through gate 7: the zone phase ended once, at a server Z below gateZ(7), from 80 to 45; the pack stays on",
-		crossedAt ~= nil and flipAt ~= nil and flips - flips0 == 1 and zEnd and zEnd.z < GATE and zEnd.from == MAX and zEnd.to == 45 and packOn() and not Carry.stampedeZone(p),
-		("flips %d"):format(flips - flips0))
-	L.check(ctx, "a7 after the gate: Carry.speed 45, Humanoid.WalkSpeed 45, CarrySpeed attribute 45; the flip walk was never pulled back (movement check grace)",
-		Carry.speed(p) == 45 and ctx.hum.WalkSpeed == 45 and p:GetAttribute("CarrySpeed") == 45 and Carry.stats.pulledBack == pb0,
-		("speed %s hum %s attr %s pulled %d"):format(s(Carry.speed(p)), s(ctx.hum.WalkSpeed), tostring(p:GetAttribute("CarrySpeed")), Carry.stats.pulledBack - pb0))
-	-- 4 measured after the gate, walking BACK into zone 7 (+Z from zone 6's room): still 45, the max does not come back
-	local v3, pb3 = measure(at(LX, GATE - 50), 1)
-	L.check(ctx, ("a8 measured after the gate (the walk crosses back into zone 7): %s studs/s (45 +-2), not pulled back; still no zone phase"):format(s(v3)),
-		near(v3, 45, 2) and pb3 == 0 and not Carry.stampedeZone(p) and Carry.speed(p) == 45 and ctx.hrp.Position.Z > GATE, ("pulled back %d, Z %s"):format(pb3, s(ctx.hrp.Position.Z)))
-	local flips2 = 0
-	for _, e in ipairs(Carry.stats.log) do if e.kind == "stampedeZoneEnd" and e.userId == p.UserId then flips2 += 1 end end
+	local flips, zEnd = zoneEnds()
+	L.note(ctx, ("gate 1 walk: flip %s s after the root crossed (server), flip log %s"):format(tostring(crossedAt and flipAt and (flipAt - crossedAt)), zEnd and ("from %s to %s at Z %s"):format(s(zEnd.from), s(zEnd.to), s(zEnd.z)) or "none"))
+	L.check(ctx, "a7 the walk into the hub through gate 1: the zone phase ended once, at a server Z below gateZ(1), from 80 to 45; the pack stays on; Carry.speed / WalkSpeed / CarrySpeed 45; never pulled back (movement check grace)",
+		crossedAt ~= nil and flipAt ~= nil and flips - flips0 == 1 and zEnd and zEnd.z < G1 and zEnd.from == MAX and zEnd.to == 45 and packOn() and not Carry.stampedeZone(p)
+			and Carry.speed(p) == 45 and ctx.hum.WalkSpeed == 45 and p:GetAttribute("CarrySpeed") == 45 and Carry.stats.pulledBack == pb0,
+		("flips %d speed %s hum %s attr %s pulled %d"):format(flips - flips0, s(Carry.speed(p)), s(ctx.hum.WalkSpeed), tostring(p:GetAttribute("CarrySpeed")), Carry.stats.pulledBack - pb0))
+	-- 4 measured after the drop, walking back out of the hub into zone 1 (+Z): still 45, the max does not come back
+	local v3, pb3 = measure(at(LX, G1 - 40), 1)
+	L.check(ctx, ("a8 measured after gate 1 (the walk crosses back into zone 1): %s studs/s (45 +-2), not pulled back; still no zone phase"):format(s(v3)),
+		near(v3, 45, 2) and pb3 == 0 and not Carry.stampedeZone(p) and Carry.speed(p) == 45 and ctx.hrp.Position.Z > G1, ("pulled back %d, Z %s"):format(pb3, s(ctx.hrp.Position.Z)))
+	local flips2 = zoneEnds()
 	L.check(ctx, "a9 the phase flipped exactly once in this carry (no second flip, no return of the max)", flips2 - flips0 == 1, flips2 - flips0)
-	-- 5 the upgraded player without the duck (Run Speed 13 = walk 60, Carry Speed 6 = share 1.0): 60 -> 75 after the gate (economy E6)
+	-- 5 the upgraded player without the duck (Run Speed 13 = walk 60, Carry Speed 6 = share 1.0): 60 -> 75 after gate 1 (economy E6)
 	Boosts.register("_check_up", function(pl) if pl == p then return { walk = { add = 60 - Config.Carry.WALK }, carryShare = { add = 0.25 } } end return nil end)
 	Boosts.refresh(p)
 	Carry.refreshSpeed(p)
 	local wo = Boosts.valuesWithout(p, "stampede")
-	L.check(ctx, "a10 upgraded (walk 60, share 1.0), no duck, after the gate: 60 without the pack, 75 with it (m7.5-economy E6)", near(wo.walk * wo.carryShare, 60, 1e-6) and near(Carry.speed(p), 75, 1e-6), ("%s -> %s"):format(s(wo.walk * wo.carryShare), s(Carry.speed(p))))
+	L.check(ctx, "a10 upgraded (walk 60, share 1.0), no duck, after gate 1: 60 without the pack, 75 with it (m7.5-economy E6)", near(wo.walk * wo.carryShare, 60, 1e-6) and near(Carry.speed(p), 75, 1e-6), ("%s -> %s"):format(s(wo.walk * wo.carryShare), s(Carry.speed(p))))
 	Boosts.unregister("_check_up")
 	Boosts.refresh(p)
 	Carry.refreshSpeed(p)
-	-- 6 with Rocket Duck (pet_zoom = the Fast Carry pass), after the gate
+	-- 6 with Rocket Duck (pet_zoom = the Fast Carry pass), after gate 1 (measured in zone 6: the phase is spent)
 	L.passesOff(ctx, { pass_fast_carry = "on" })
 	task.wait(0.3)
-	L.check(ctx, "a11 + Rocket Duck after the gate: Carry.speed 56.25 (walk 45 x 1.25, carryShare clamped 1)", near(Carry.speed(p), 56.25, 1e-6) and near(ctx.hum.WalkSpeed, 56.25, 1e-6), s(Carry.speed(p)))
+	L.check(ctx, "a11 + Rocket Duck after gate 1: Carry.speed 56.25 (walk 45 x 1.25, carryShare clamped 1)", near(Carry.speed(p), 56.25, 1e-6) and near(ctx.hum.WalkSpeed, 56.25, 1e-6), s(Carry.speed(p)))
 	local v4, pb4 = measure(at(LX, GATE - 60), 1)
-	L.check(ctx, ("a12 measured Stampede + Rocket Duck after the gate: %s studs/s (56.25 +-2.5), not pulled back"):format(s(v4)), near(v4, 56.25, 2.5) and pb4 == 0, ("pulled back %d"):format(pb4))
+	L.check(ctx, ("a12 measured Stampede + Rocket Duck after gate 1: %s studs/s (56.25 +-2.5), not pulled back"):format(s(v4)), near(v4, 56.25, 2.5) and pb4 == 0, ("pulled back %d"):format(pb4))
 	-- 7 the highest run speed (walk 60: Run Speed level 13) + duck + pack = 93.75 -> 80
 	Boosts.register("_check_run60", function(pl) if pl == p then return { walk = { add = 60 - Config.Carry.WALK } } end return nil end)
 	Boosts.refresh(p)
 	Carry.refreshSpeed(p)
 	task.wait(0.3)
 	local without = Boosts.valuesWithout(p, "stampede")
-	L.check(ctx, "a13 highest case after the gate: without the pack 75 (walk 60 x duck 1.25, share 1); with it 93.75 cut to walk.max 80; Carry.speed 80, WalkSpeed 80",
+	L.check(ctx, "a13 highest case after gate 1: without the pack 75 (walk 60 x duck 1.25, share 1); with it 93.75 cut to walk.max 80; Carry.speed 80, WalkSpeed 80",
 		near(without.walk * without.carryShare, 75, 1e-6) and Carry.speed(p) == 80 and ctx.hum.WalkSpeed == 80, ("without %s, with %s"):format(s(without.walk * without.carryShare), s(Carry.speed(p))))
 	local v5, pb5 = measure(at(LX, GATE - 80), 1)
 	L.check(ctx, ("a14 measured at the clamp: %s studs/s (80 +-3), the movement check (step / window at 80) never pulls back"):format(s(v5)), near(v5, 80, 3) and pb5 == 0, ("pulled back %d"):format(pb5))
@@ -332,6 +352,105 @@ elseif ctx.phase == "d" then
 	L.check(ctx, ("d2 a pass timed for the lifted foot is never hit (%d hits of 2): the stomp is avoidable at 80"):format(liftedHits), liftedHits == 0)
 	L.check(ctx, ("d3 the hit area at 80 is not empty: %s x %s studs (tol %s); min server samples inside it on a stomped pass %s"):format(s(bandAcross), s(bandAlong), s(tol), tostring(minBand)), bandAcross > 0 and bandAlong > 0)
 	clearCarry()
+elseif ctx.phase == "e" then
+	local MAX = Config.Boosts.KEYS.walk.max
+	local G1 = CZ.gateZ(1)
+	local SHz = L.SH
+	local H = Config.Hazards
+	-- (1) the sweep
+	local rows = {}
+	for id = 1, Z7 do
+		local tr = Hazards.track(id)
+		if not tr then
+			table.insert(rows, ("hazard %d: no track (not registered)"):format(id))
+		else
+			local reach = SHz.reach(id)
+			local y = tr.home.Position.Y + L.rootY(ctx)
+			local half = (tr.laneWidth or 36) / 2
+			local res = {}
+			for _, sp in ipairs({ 27, 45, 80 }) do
+				local tol = H.toleranceFor(sp)
+				if id == 7 then tol = math.min(tol, H.STOMP.tol_max) end
+				local cells, worst, n = 0, 0, 0
+				for ti = 0, 119 do
+					local t = ti * 0.1
+					for l = -reach, reach, 1 do
+						local blocked, tot = 0, 0
+						for a = -half + 1.25, half - 1.25, 1.5 do
+							local pos = tr.home.Position + tr.across * a + tr.along * l
+							pos = Vector3.new(pos.X, y, pos.Z)
+							tot += 1
+							if SHz.hitsId(id, tr, pos, t, tol) then blocked += 1; cells += 1 end
+						end
+						if tot > 0 then worst = math.max(worst, blocked / tot) end
+					end
+					n += 1
+					if n % 20 == 0 then RunService.Heartbeat:Wait() end
+				end
+				res[sp] = { cells = cells, worst = worst, tol = tol }
+			end
+			table.insert(rows, ("hazard %d: hit cells at 27 / 45 / 80 = %d / %d / %d (tol %s / %s / %s); most of the width blocked at one instant at 80: %d%%"):format(
+				id, res[27].cells, res[45].cells, res[80].cells, s(res[27].tol), s(res[45].tol), s(res[80].tol), math.floor(res[80].worst * 100 + 0.5)))
+			L.note(ctx, rows[#rows])
+		end
+	end
+	-- (2) the speed walk, hazards off
+	local function bigWalk(label)
+		clearCarry()
+		task.wait(H.HIT_COOLDOWN_S + 0.1)
+		L.tp(ctx, at(LX, GATE + R.ROOM_START + 10))
+		task.wait(0.3)
+		Carry.begin(p, "z1_t1", { fightZone = 7 })
+		task.wait(0.1)
+		local ok0 = Carry.stampedeZone(p) and Carry.speed(p) == MAX
+		local h0 = #Hazards.stats.hits
+		local pb0 = Carry.stats.pulledBack
+		local goal = at(LX, G1 - 50)
+		local samples = {}
+		local t0 = os.clock()
+		local lastIssue = -10
+		while os.clock() - t0 < 30 do
+			if os.clock() - lastIssue > 2 then ctx.hum:MoveTo(goal); lastIssue = os.clock() end
+			RunService.Heartbeat:Wait()
+			local lv = ctx.hrp.AssemblyLinearVelocity
+			table.insert(samples, { z = ctx.hrp.Position.Z, v = Vector3.new(lv.X, 0, lv.Z).Magnitude, zone = Carry.stampedeZone(p), sp = Carry.speed(p) })
+			if not Carry.stampede(p) or ctx.hrp.Position.Z < G1 - 45 then break end
+		end
+		ctx.hum:MoveTo(ctx.hrp.Position)
+		local function med(z0, z1)
+			local vs = {}
+			for _, e in ipairs(samples) do if e.z >= z0 and e.z <= z1 then table.insert(vs, e.v) end end
+			table.sort(vs)
+			return vs[math.max(1, math.ceil(#vs / 2))] or -1, #vs
+		end
+		local hits = {}
+		for i = h0 + 1, #Hazards.stats.hits do local h = Hazards.stats.hits[i]; hits[h.hazardId] = (hits[h.hazardId] or 0) + 1 end
+		return { ok0 = ok0, med = med, hits = hits, pulled = Carry.stats.pulledBack - pb0, endZ = ctx.hrp.Position.Z, took = os.clock() - t0, pack = Carry.stampede(p) }
+	end
+	workspace:SetAttribute("HFB_LogForce", "clear")
+	local w = bigWalk("clear")
+	local vRoom, nRoom = w.med(GATE + R.ROOM_START - 5, GATE + R.ROOM_START + 8)
+	local vMid, nMid = w.med(CZ.gateZ(3) + 60, CZ.gateZ(3) + 140)
+	local vPre, nPre = w.med(G1 + 3, G1 + 40)
+	local vPost, nPost = w.med(G1 - 45, G1 - 12)
+	L.note(ctx, ("speed walk zone 7 room -> hub (%.1f s, end Z %s, pulled back %d): room %s (%d samples), mid zone 3 %s (%d), just before gate 1 %s (%d), after gate 1 %s (%d)"):format(
+		w.took, s(w.endZ), w.pulled, s(vRoom), nRoom, s(vMid), nMid, s(vPre), nPre, s(vPost), nPost))
+	L.check(ctx, ("e1 one real walk from zone 7's room to the hub: 80 in the room (%s), 80 mid zone 3 (%s), 80 just before gate 1 (%s), 45 after it (%s); never pulled back"):format(s(vRoom), s(vMid), s(vPre), s(vPost)),
+		w.ok0 and w.endZ < G1 and near(vRoom, MAX, 3) and near(vMid, MAX, 3) and near(vPre, MAX, 3) and near(vPost, 45, 2) and w.pulled == 0)
+	-- (3) the same walk with the real hazards on
+	workspace:SetAttribute("HFB_LogForce", nil)
+	local runs = {}
+	for k = 1, 2 do
+		local wr = bigWalk("real")
+		local parts = {}
+		for id = 1, Z7 do if wr.hits[id] then table.insert(parts, ("h%d x%d"):format(id, wr.hits[id])) end end
+		table.insert(runs, ("run %d: %s, end Z %s, pack %s"):format(k, #parts > 0 and table.concat(parts, " ") or "no hit", s(wr.endZ), tostring(wr.pack)))
+	end
+	workspace:SetAttribute("HFB_LogForce", "clear")
+	L.note(ctx, "blind walks down the lane centre at 80 with the real hazards: " .. table.concat(runs, " | "))
+	L.check(ctx, "e2 the sweep and the blind walks ran (INFO above; a hazard that cannot hit at 80 is REPORTED, not fixed)", #rows == Z7 and #runs == 2)
+	clearCarry()
+
 elseif ctx.phase == "b" then
 	clearCarry()
 	-- 1 ZONE7 off: never, and nothing written

@@ -140,4 +140,89 @@ No `Workspace.FlagWorld`, no `ServerStorage.FlagWorld._held`. PreSaveFlagWorld *
 Manager's profile `HFB_Studio_Players/player_28683760` UpdatedTime **1796304654645** before and after (unchanged; every session on the stand-in).
 Lock released. Not saved to Roblox, not committed.
 
-GATE: PASS (every M7.5 and release row passed in its own fresh session; one named, pre-existing, non-M7.5 exception: UiFun A8 edit-mode badge timing; order effects named above were each rerun alone and passed)
+Gate of the first run (superseded by the GATE line at the end of this file): PASS (every M7.5 and release row passed in its own fresh session; one named, pre-existing, non-M7.5 exception: UiFun A8 edit-mode badge timing; order effects named above were each rerun alone and passed)
+
+## REL75-STAMP-2 (scripter `scripter-rel75b`, opus, 2026-12-03, after the manager's playtest of the saved build, commit 1e62e4c)
+The manager: "the stampede should only drop the walkspeed back to what it was before after crossing gate 1. like back to the lobby area. to give players a chance to run all the way back quicker." Otherwise "it works good".
+
+**Built:** the zone phase (walk = `KEYS.walk.max` 80) now ends at the first server sighting of the carrier's root behind **gate 1**: root Z < `Zones.gateZ(1)` (= 236). That is the line between the hub and zone 1: the same line `Systems/Zones.crossingHome` uses for "home past zone 1" and the gate the lane's first zone starts at (`LANE.origin` Z 0, axis +Z). Everything else as STAMP-1: once per carry, no return of 80, the movement-check grace, `zoneWalkMax` off switch, no new remote / attribute / saved field, nothing the client reads renamed.
+Files: `Systems/Carry.lua` (`stampedeZoneCheck` reads `gateZ(1)`; comments say gate 1), `Config/Boosts.lua` (comment), `studio/checks/Stampede.lua` (a6..a9 rebased: gate 7 keeps 80, gate 1 flips; new phase e), `m7.5-contract.md` (dated note under 3.2). `team/board.md` line 187 still says gate 7 (the producer's file).
+
+**Checks** (Studio turn 07:23-07:33 PST, lock `scripter-rel75b`; fresh sessions, stand-in profile, guards armed in their own call and re-read by the server):
+| Check | Result |
+|---|---|
+| Edit: Features, ContractM75, PreSaveFlagWorld | 14/0, 37/0, 3/0 SAFE TO SAVE |
+| Stampede a (Studio) | **24/0** |
+| Stampede e (L-on): hazard sweep, the long walk, two blind walks | **5/0** (+ INFO below) |
+| Stampede d (Studio) | 7/0 (stomp 3/3 timed passes hit, 0/2 lifted) |
+| Stampede b, c (Studio, one session) | 12/0, 17/0 |
+| StompPlay b, a; Hazards a, b, c (L-on, one session) | 17/0, 9/0; 28/0, 26/0, 9/0 |
+| Repo: check_features, check_guard, gate_scans | 29 flags / 16 Live / 0 problems; 396 scripts / 0 without guard; PASS 7 of 7 |
+
+**Speeds**
+| Where | Measured |
+|---|---|
+| Pack in zone 7's room | 80 (fit 85.2) |
+| Walk out through gate 7 into zone 6 | still 80, no flip, not pulled back (a6) |
+| Through gate 1 into the hub | flip once at server Z 234.3 (gate 236), 0.015 s after the root crossed, 80 -> 45, not pulled back (a7) |
+| After gate 1, walking back out into zone 1 | 45 (fit 46.5), no return of 80 (a8, a9) |
+| After gate 1 + Rocket Duck / top case | 56.25 / 80 |
+| One real walk, zone 7 room -> hub (16.6 s, hazards off, never pulled back) | room 77.6 (start-up; 9 samples), **mid zone 3: 80**, **just before gate 1: 80**, **after gate 1: 45** |
+
+**Hazards at 80** (the server's own rule `Shared/Hazards.hitsId` swept over each strip, across x along x a 12 s window, at the tolerance a carrier gets; plus the deepest point a body can reach in each volume)
+| Hazard | Deepest possible overlap (body radius 1.25) | Hit cells at 27 / 45 / 80 | Tolerance at 80 | Can hit at 80? |
+|---|---|---|---|---|
+| 1 Log (cylinder r 3) | 4.25 | 2970 / 630 / **0** | 6.67 | **No** |
+| 2 Cactus (8 wide) | 5.25 | 819 / 210 / **0** | 6.67 | **No** |
+| 3 Anchor (head 4 x 3) | 2.75 | 0 / 0 / **0** (the 1-stud band at 27 falls between the sweep's samples) | 6.67 | **No** (already no at 45: 2.75 < 3.75) |
+| 4 Ice block (10 x 10) | 6.25 | 4571 / 2065 / **0** | 6.67 | **No** |
+| 5 Lava tile (6 x 6) | 4.25 | 972 / 108 / **0** | 6.67 | **No** |
+| 6 Meteor (ball r 3) | 4.25 | 963 / 57 / **0** | 6.67 | **No** |
+| 7 Big Stomp (12 x 8, `tol_max` 3) | 5.25 | 1750 / 1250 / **1250** | 3 (capped) | **Yes**, avoidable (at most 22% of the width blocked at one instant) |
+Two blind walks down the lane centre, zone 7 room -> hub at 80, real hazards on: **no hit** in either (the stomp's 0.5 s down window was not met).
+
+**Finding, reported not fixed:** `Config.Hazards.toleranceFor(80)` = 6.67 studs of slack is deeper than any of hazards 1..6 can reach into a body, so a Stampede carrier in the fast phase **cannot be hit by hazards 1 to 6 at all**; only Big Stomp (capped at 3 by M75-SEC L2) can still drop the pack. Before STAMP-2 this applied only to a top-speed carrier (75-80) from zone 6 home; now every pack carrier gets it for the whole run home. Nothing is unavoidable. If the manager wants the hazards to stay a threat during the Stampede, the existing pattern is the stomp's cap (`tol_max`) for every hazard while the pack is on: a one-line rule in `Systems/Hazards`, the manager's call.
+
+**On-screen checks owed:** carry a zone 7 win home at 874x402 and with a gamepad: 80 the whole way through zones 7..1, the drop to 45 just inside the hub (past gate 1), no rubber-banding at either gate, the camera keeps up; the hazards of zones 1..6 pass through the carrier harmlessly (expected, above).
+
+**TEAM CALL REL75-STAMP-2** (replaces STAMP-1's boundary): the Stampede's fast phase (walk = `KEYS.walk.max`, 80 for every carrier) lasts until the server first sees the carrier's root behind gate 1 (Z < `Zones.gateZ(1)`, the hub / zone 1 line `Zones.crossingHome` uses). Then the M7.5 Stampede (45 base, 56.25 Rocket Duck, 80 at the clamp) until the pack ends. Once per carry; grace after the drop; `zoneWalkMax` turns it off. Measured consequence: at 80 hazards 1..6 cannot hit (tolerance 6.67 > the deepest overlap of each); Big Stomp still can (tol 3). Not retuned.
+
+## REL75-WORLD-1 (scripter `scripter-rel75b`, opus, 2026-12-03): the saved place looks the way a player's server makes it
+The manager: "let's just make my studio look the way it would look for a player. like no flags, nothign, ready to publish. ... let's get studio looking how it would look without flags and everything set."
+
+**Design (the smallest safe change).** The flag machinery stays; only the SAVED state of the place and the edit-mode tooling change.
+- New `studio/LiveWorld.lua` (edit mode). `show` (default): a fresh copy of `Systems/FlagWorld` whose rule reads each flag's CONFIGURED Live value (new `FlagWorld.ruleFn`, nil on every server; no test hooks touched) runs `reconcile()` then `refresh()`. Every Live = true flag's world is then placed exactly as a server places it, with the same `FW_` records. `hide`: `reconcile()` only (the built state). Idempotent.
+- `Systems/FlagWorld`: `start()` is unchanged (reconcile everything, then refresh by the server's own flags), so a server started from the saved place ends in the same world it always made. Two edits: (1) reconcile's message is a print when it finds the saved Live worlds, still a WARNING for a shown world of a flag that is off with no Studio hook forcing it (the M75-SEC M1 alarm) or for held parts with no record; (2) `show()` never shifts a part that already carries `FW_ShiftFrom` (no double shift, whatever the order).
+- Flag worlds in the place: `ZONE7` (Region, EndWall7, Z6GateEnds, GateRubble, Z7Templates, Hazard_7; zone 6's end wall and blocker held out, the Big Bag +200), `HUSS_METER` (the tube), `ZONE7_TEASE` (not shown: ZONE7 is on, contract 4). GIANT and RED_PANDA have no FlagWorld folder; their templates (`Boss_sp_giant`, `Boss_sp_scrap`) already stand in Workspace because both are Live = true. No Live = false flag has a world.
+- Build scripts that build into `ServerStorage.FlagWorld` now start with LiveWorld `hide` and end with `show`: `BuildZone7`, `BuildLaneEnd`, `BuildHazards` (also its Hazard_7-only early exit), `BuildZone7Tease`, `BuildMeterTube`, `SetupBosses`. The edit checks that flip flag worlds themselves do the same: `checks/WorldZ7.lua`, `checks/Z7Setup.lua`. If one of them fails half way the place is left in the built state, and PreSaveFlagWorld then says DO NOT SAVE.
+- `checks/PreSaveFlagWorld.lua` rewritten (new meaning above, release-readiness row 5b). `checks/Stomp.lua` M2: Hazard_7 in Workspace.FlagWorld.ZONE7 while ZONE7 is Live.
+- The L-off proof is kept: a Studio hook forcing ZONE7 / RED_PANDA / BAG7 off still gives the six-zone game from the new saved place (below).
+
+**Done by hand in the place (through the MCP, edit mode):** `run("LiveWorld.lua")` (show); `BuildHazards.lua` with `HFB_Hazard7Only` once, as the rebuild proof (Hazard_7 rebuilt from the same inputs: one Hazard_7, in Workspace.FlagWorld.ZONE7). Nothing else. The place needs the main session's save.
+
+**Checks** (Studio turn 07:38-07:51 PST, lock `scripter-rel75b`; play sessions fresh, on the stand-in profile, guards armed in their own call and re-read by the server)
+| Check | Result |
+|---|---|
+| PreSaveFlagWorld on the old (built) state | 2/1, DO NOT SAVE (S1: HUSS_METER and ZONE7 not shown): the new rule bites |
+| LiveWorld show | PASS: HUSS_METER (1 piece), ZONE7 (6 pieces, 43 held, 18 shifted) |
+| PreSaveFlagWorld plain / proof | 3/0 / **10/0**: P1 every flag world forced off = no Workspace.FlagWorld, no _held, no record, zone 6's end wall back; P2 a fresh Live-rule start = every Workspace part on its exact old parent and CFrame; P3 a second start over the placed world = nothing moves, no double shift |
+| WorldZ7 (incl. the z-fighting sweep of the shown zone: lane end, gate, floor) | 53/0 (+ its 2 LiveWorld rows). It also caught its own leftover `HFB_WorldZ7Log` through PreSave S3, cleared |
+| Z7Setup, ContractM75, Stomp (after the M2 rebase), Features, Accept7 | 104/0, 37/0, 26/0, 14/0, 29/0 |
+| BuildHazards (Hazard_7 only, the rebuild proof) | PASS; one Hazard_7 in the place, in Workspace.FlagWorld.ZONE7 |
+| StandIns, Z7Moves, M75Feel, BossFx, CheckSkin, ScreensM75 | 17/0, 152/0, 28/0, 113/0, 13/0, 764/0 |
+| L-on: FlagsOffM7, LiveM75, FlagWorld a (off / on round trip) | **24/0, 16/0, 17/0** |
+| L-off (ZONE7, RED_PANDA, BAG7 forced off): FlagsOffM7, Accept7 play, Hazards a / b / c | **24/0, 11/0, 28/0, 26/0, 9/0** |
+| L-on: StompPlay b / a, Hazards a / b / c | 17/0, 9/0, 28/0, 26/0, 9/0 |
+| Studio: the world after a server start (a probe), then Stampede a | one Hazard_7, 10 zone 7 templates and no duplicate, the Big Bag moved exactly +200 (every part), 7 HFB_Hazard models in Workspace and none in ServerStorage, Workspace.FlagWorld = HUSS_METER, ZONE7, 43 parts held, hazard 7 registered; Stampede a **24/0**. (The probe's own "end wall out" condition read the `End` container, which a Hide directive leaves in place by design; its parts: 0 in Workspace, 43 held. Probe error, not the world) |
+| Repo: check_guard, check_features, gate_scans | 397 scripts / 0 without the guard; 29 flags / 16 Live / 0 problems; PASS 7 of 7 |
+Every server start logs one PRINT (not a warning): `[HFB] FlagWorld: start from a place saved with flag worlds shown (HUSS_METER,ZONE7); put back: 7 pieces, 43 held parts (0 without a record stay held), 18 shifted parts, 0 tags; refresh() shows what the flags say`. No check counted a warning in any session (L-on, L-off or Studio).
+
+**The sentence for team/CLAUDE.md** (the orchestrator's file), in "Feature flags", replace "Nothing of an off feature is visible to players (no HUD tile; world pieces such as the cracked wall or the ring stay hidden or absent)." with: "Nothing of an off feature is visible to players (no HUD tile; world pieces such as the cracked wall or the ring stay hidden or absent). The place is SAVED in its Live look: every Live = true flag's world shown as a player's server makes it (`studio/LiveWorld.lua`; `checks/PreSaveFlagWorld.lua` must say SAFE TO SAVE), and a server start re-derives it from the flags (REL75-WORLD-1)." And in "Bug-fix builds", "every flag off on Live (the flag check)" -> "the flag check (every Live flag in the release set with its gate)".
+
+**On-screen checks owed (main session; UNVERIFIED until someone looks):**
+1. Edit mode, no Play: the lane ends at zone 7 (gate 7 broken open, the throat with Big Stomp's feet up, the room, the new end wall); zone 6's old end wall gone; the Big Bag on its far plinth (Z 1656..1696); no cracked-wall overlay; the meter tube standing. Look for z-fighting flicker at the lane end and under zone 7's floor (WorldZ7's sweep found 0 pairs).
+2. Play once (no hooks): the same world, nothing jumps at start (the reconcile moves everything back and forth before the first client frame).
+
+**TEAM CALL REL75-WORLD-1:** the place is saved in its Live look: every Live = true flag's world is shown in edit mode exactly as a server makes it (`studio/LiveWorld.lua`, a fresh FlagWorld copy reading the configured Live values). A server start is unchanged (reconcile everything, refresh by its own flags), so it ends in the same world from either saved state, and a Studio hook forcing a flag off still gives the six-zone game. The build scripts and the two edit checks that flip flag worlds start from the built state and put the Live look back at the end. PreSaveFlagWorld's SAFE TO SAVE now means "every Live flag's world shown, nothing of an off flag". Reversible: `run("LiveWorld.lua")` with `LiveWorldMode = "hide"` gives the old saved state, and a server copes with both.
+
+GATE: PASS (every M7.5 and release row passed in its own fresh session, including the REL75-STAMP-2 and REL75-WORLD-1 re-runs; one named, pre-existing, non-M7.5 exception: UiFun A8 edit-mode badge timing. Open, reported, not fixed: at 80 hazards 1..6 cannot hit a Stampede carrier, the manager's call)

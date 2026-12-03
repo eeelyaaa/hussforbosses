@@ -137,7 +137,7 @@ docs/controls.md                     the action x input table
   (`Shared/Config/Features.lua`; spec in `requirements/m7-plan.md`, task W0-FLAGS). A flag is **off for players on Live and on in
   Studio** (it reads `Config.Env`). It is turned on for Live by changing one value, at its release and only then. A test hook can force
   a flag either way in Studio. The server enforces it: a client can never turn a flag on, and the remotes of an off feature refuse. Nothing
-  of an off feature is visible to players (no HUD tile; world pieces such as the cracked wall or the ring stay hidden or absent). Saved
+  of an off feature is visible to players (no HUD tile; world pieces such as the cracked wall or the ring stay hidden or absent). The place is SAVED in its Live look (the manager, 2026-12-03: "make my studio look the way it would look for a player"): every Live = true flag's world shown as a player's server makes it (`studio/LiveWorld.lua`; `checks/PreSaveFlagWorld.lua` must say SAFE TO SAVE), and a server start re-derives it from the flags (REL75-WORLD-1). Saved
   fields may exist while the feature is off. A check fails if a flag is on for Live without its milestone's gate passed. **Purpose:** bug
   fixes can be published at any time from the same code line without leaking unfinished features.
 - **Updates and releases.** Update 1 = R0, M7, M8, M8b, M9 and the Huss Boxing Ring; Update 2 = M10 plus what we find along the way
@@ -149,7 +149,7 @@ docs/controls.md                     the action x input table
   any time. **Publishing is the manager's, always** ("I'll handle publishing, you can save"). The main session saves the place to Roblox,
   prepares the build (checks passed, flags right, committed locally) and tells the manager it is ready. This holds for every release, quiet
   or event. A bug-fix build must pass before it is offered: the regression gate's play and edit lists, the save
-  checks (v6 and later load, no old code over a newer save), every flag off on Live (the flag check), the place saved, and a local commit.
+  checks (v6 and later load, no old code over a newer save), the flag check (every Live flag in the release set with its gate), the place saved, and a local commit.
   Details: `release-readiness.md`, "Bug-fix builds".
 - Every action works on keyboard and mouse, gamepad and touch (`docs/controls.md`). Mobile first.
 - Studio: never launch it; use the open window. Hold the lock (`scripts/lock.sh`) for the MCP and computer use;

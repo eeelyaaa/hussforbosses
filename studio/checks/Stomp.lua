@@ -199,9 +199,15 @@ do
 	end
 	check("M1 Hazard_7 exists (tag HFB_Hazard, HazardId 7; builder M75-WORLD)", model ~= nil, model and model:GetFullName() or "not built yet")
 	if model then
+		-- REL75-WORLD-1 (2026-12-03): the place is saved with every Live flag's world shown (studio/LiveWorld.lua), so with ZONE7 Live the
+		-- model stands in Workspace.FlagWorld.ZONE7; with ZONE7 not Live it is parked in ServerStorage.FlagWorld.ZONE7 (never anywhere else)
 		local fw = game:GetService("ServerStorage"):FindFirstChild("FlagWorld")
 		local parked = fw and fw:FindFirstChild("ZONE7") and model:IsDescendantOf(fw.ZONE7)
-		check("M2 parked under ServerStorage.FlagWorld.ZONE7 in edit mode (never Workspace)", parked == true and not model:IsDescendantOf(workspace), model:GetFullName())
+		local wsFw = workspace:FindFirstChild("FlagWorld")
+		local shown = wsFw and wsFw:FindFirstChild("ZONE7") and model:IsDescendantOf(wsFw.ZONE7)
+		local liveZ7 = (require(game:GetService("ReplicatedStorage").Shared.Config) :: any).Features.configured("ZONE7", "Live")
+		check("M2 in edit mode under FlagWorld.ZONE7: Workspace while ZONE7 is Live (the saved place, REL75-WORLD-1), else ServerStorage",
+			(liveZ7 and shown == true) or (not liveZ7 and parked == true and not model:IsDescendantOf(workspace)), model:GetFullName())
 		local th = model:GetAttribute("TrackHome")
 		check("M3 TrackHome = CFrame at (206, lane top, 1451) within 0.05; LaneWidth 36", typeof(th) == "CFrame" and near(th.Position.X, 206, 0.05) and near(th.Position.Z, 1451, 0.05) and model:GetAttribute("LaneWidth") == 36, tostring(th))
 		local tr = typeof(th) == "CFrame" and SH.trackOf(model) or track

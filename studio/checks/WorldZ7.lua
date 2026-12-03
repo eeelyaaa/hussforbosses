@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- WorldZ7 (M75-WORLD, builder, 2026-12-02): zone 7 "Dino Studs" and the lane's end against the manager's approved plan (requirements/m7-look/zone7/board_plan.png) and the contract (m7.5-contract.md 3.1, 4).
 -- Edit mode, after BuildZone7.lua, BuildLaneEnd.lua and the Hazard7Only run of BuildHazards.lua:
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/WorldZ7.lua")
@@ -487,3 +488,6 @@ check("the check left no HFB_Flag_ hook behind", #leftovers == 0, table.concat(l
 table.insert(LOG, ("WorldZ7: %d passed, %d failed"):format(passes, fails))
 print(LOG[#LOG])
 workspace:SetAttribute("HFB_WorldZ7Log", table.concat(LOG, "\n")) -- read it, then clear it (workspace:SetAttribute("HFB_WorldZ7Log", nil)): nothing is left behind
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

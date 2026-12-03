@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- M7 W2 (builder-m7w2, 2026-12-02): the Zone 7 tease, an OVERLAY on zone 6's end wall (requirements/roadmap/m7-spec.md 3.2, "In part one"; contract
 -- section 5, flag ZONE7_TEASE). Builds ServerStorage.FlagWorld.ZONE7_TEASE and NOTHING in Workspace. Systems/FlagWorld parents that folder into
 -- Workspace.FlagWorld.ZONE7_TEASE only while the flag is on; with the flag off the M6 end wall is exactly as built (this script never touches it).
@@ -180,3 +181,6 @@ do
 	check(("ZFIGHT: %d pairs involving the overlay (scan of %d boxes; %d pairs elsewhere in the world, not mine)"):format(mine, nb, #found - mine), mine == 0)
 end
 print(("BuildZone7Tease: %s (%d fails). ServerStorage.FlagWorld.%s holds %d parts. The wall itself was not touched."):format(fails == 0 and "DONE" or "FAILED", fails, FLAG, nParts))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

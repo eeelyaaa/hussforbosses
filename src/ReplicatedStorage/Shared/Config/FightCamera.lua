@@ -42,6 +42,20 @@ FightCamera.CAMERA = {
 	-- AZ_DEG turns the camera from SIDE_DEG toward the line behind the player (0 = straight behind the avatar, seeing the boss's
 	-- front). The side actually used is max(SIDE_DEG - AZ_DEG, 0); the avatar-overlap turn (AVOID_OVERLAP) still adds its steps on top. OLD 0.
 	AZ_DEG = 20, -- orchestrator on screen 2026-11-30: at 10 the boss was still seen side-on; 25 showed its face; 20 kept ("a tad")
+	-- === REL75-CAM-1 (TEAM CALL, 2026-12-03; the manager: next to the right wall the camera goes into the wall). The camera picks its
+	-- side by clearance once at fight start: the normal side, else the mirror across the player-boss line, else the better of the two
+	-- pulled in short of the hit. Every number here; nothing is special to one wall. ===
+	WALLS = true, -- false = the old fixed side, no world tests
+	WALL_CLEAR = 2.0, -- studs: the camera's sphere must have no wall part inside this radius
+	WALL_HARD_CLEAR = 0.75, -- studs: when nothing is fully clear, the pulled-in camera still keeps this much (never inside a part)
+	RAY_RADIUS = 0.5, -- studs: sphere on the look-at -> camera test (the head -> camera test is a plain ray)
+	HEAD_UP = 1.5, -- studs above the root: where the player's head ray starts
+	IGNORE_ALPHA = 0.95, -- a part this transparent or more is not a wall
+	PULL_STEP = 1.0, -- studs per step when pulling the camera in along its view line
+	PULL_MIN_FRAC = 0.55, -- the pull-in stops here (share of the solved distance) while a clear spot exists above it
+	PULL_MIN_H = 1.0, -- ... and not closer than this many boss heights (so player and boss still frame)
+	PULL_FLOOR = 1.5, -- studs from the look-at point: nothing is ever pulled closer than this
+	CAST_SKIP_MAX = 10, -- hits on non-walls (not collidable, transparent, characters) skipped per cast
 	-- Test hooks (Studio only, client, read live): HFB_FightCamDist multiplies DIST_MULT; HFB_FightCamAz is added to AZ_DEG.
 	-- Both unset = the numbers above. Old look = DIST_MULT 1, AZ_DEG 0.
 }

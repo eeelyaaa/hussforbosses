@@ -78,13 +78,28 @@ local function knownFlag(name: string): boolean
 	return (features().FLAGS :: any)[name] ~= nil
 end
 
+-- REL75-WORLD-1 (scripter-rel75b, 2026-12-03; the manager: "let's just make my studio look the way it would look for a player"): the
+-- SAVED place now holds every Live = true flag's world already shown (studio/LiveWorld.lua puts it there in edit mode). A server start
+-- still runs reconcile() (everything back) and then refresh() (what the flags say), so it ends in exactly the world it always made, and a
+-- Studio hook forcing a flag off still gives the old world. ruleFn: an edit-mode copy of this module (studio/LiveWorld.lua,
+-- checks/PreSaveFlagWorld.lua) replaces "is the flag on" with the Live configured value (no hooks); nil on every server.
+FlagWorld.ruleFn = nil :: ((string) -> boolean)?
+
+local function isOn(name: string): boolean
+	local fn = FlagWorld.ruleFn
+	if fn then
+		return fn(name) == true
+	end
+	return features().on(name) == true
+end
+
 -- The rule: the flag is on and nothing in UNLESS[flag] is on.
 function FlagWorld.shown(flag: string): boolean
-	if not knownFlag(flag) or not features().on(flag) then
+	if not knownFlag(flag) or not isOn(flag) then
 		return false
 	end
 	for _, other in ipairs(FlagWorld.UNLESS[flag] or {}) do
-		if knownFlag(other) and features().on(other) then
+		if knownFlag(other) and isOn(other) then
 			return false
 		end
 	end
@@ -221,7 +236,10 @@ local function show(flag: string, src: Instance, rec: any)
 					local shift = cfg:GetAttribute("Shift")
 					if typeof(shift) == "Vector3" and shift.Magnitude > 0 then -- M7.5: the same parts, moved
 						for _, p in ipairs(parts) do
-							if p.Anchored then
+							if p:GetAttribute(FlagWorld.ATTR_SHIFT) ~= nil then
+								-- REL75-WORLD-1: already shifted (its record is on it): never a second shift
+								warnOnce(flag .. "/" .. cfg.Name .. "/shifted", ("%s.%s: parts already carry %s; not shifted again"):format(flag, cfg.Name, FlagWorld.ATTR_SHIFT))
+							elseif p.Anchored then
 								table.insert(rec.shifted, { part = p, cf = p.CFrame })
 								p:SetAttribute(FlagWorld.ATTR_SHIFT, p.CFrame) -- M75-SEC M1: the built CFrame, saved with the place
 								p.CFrame = p.CFrame + shift
@@ -409,11 +427,12 @@ end
 -- ServerStorage, every held part back under the parent it was taken from (FW_HeldFrom), every shifted part on its built CFrame
 -- (FW_ShiftFrom) and every added tag off (FW_TagAdded); then FlagWorld.refresh() shows only what the flags say. Warns only when it
 -- found something (a clean place is silent). Returns the counts (checks).
-function FlagWorld.reconcile(): { [string]: number }
-	local n = { pieces = 0, unheld = 0, stuck = 0, shifted = 0, tags = 0 }
+function FlagWorld.reconcile(): { [string]: any }
+	local n: any = { pieces = 0, unheld = 0, stuck = 0, shifted = 0, tags = 0, flags = {} }
 	local wsRoot = workspace:FindFirstChild(FlagWorld.STORE)
 	if wsRoot then
 		for _, f in ipairs(wsRoot:GetChildren()) do
+			table.insert(n.flags, f.Name)
 			local back = folderIn(folderIn(ServerStorage, FlagWorld.STORE), f.Name)
 			for _, c in ipairs(f:GetChildren()) do
 				c.Parent = back
@@ -462,9 +481,24 @@ function FlagWorld.reconcile(): { [string]: number }
 		end
 	end
 	if n.pieces + n.unheld + n.stuck + n.shifted + n.tags > 0 then
-		warn(("[HFB] FlagWorld: the place was saved with a flag's world shown; put back: %d pieces, %d held parts (%d without a record stay held), %d shifted parts, %d tags"):format(
-			n.pieces, n.unheld, n.stuck, n.shifted, n.tags))
+		-- REL75-WORLD-1: the saved place normally holds the Live flags' worlds shown, so finding them is expected: a print. It stays a
+		-- WARNING when a shown piece folder belongs to a flag that is not shown now and no Studio hook forced it off (a place saved with an
+		-- off flag's world: the M75-SEC M1 alarm), or when held parts had no record.
+		local alarm = {}
+		for _, f in ipairs(n.flags or {}) do
+			if knownFlag(f) and not FlagWorld.shown(f) and features().forced(f) == nil and FlagWorld.ruleFn == nil then
+				table.insert(alarm, f)
+			end
+		end
+		local msg = ("[HFB] FlagWorld: start from a place saved with flag worlds shown (%s); put back: %d pieces, %d held parts (%d without a record stay held), %d shifted parts, %d tags; refresh() shows what the flags say"):format(
+			table.concat(n.flags or {}, ","), n.pieces, n.unheld, n.stuck, n.shifted, n.tags)
+		if #alarm > 0 or n.stuck > 0 then
+			warn(msg .. (if #alarm > 0 then " -- OFF flag world in the saved place: " .. table.concat(alarm, ",") else ""))
+		else
+			print(msg)
+		end
 	end
+	n.flags = nil
 	return n
 end
 

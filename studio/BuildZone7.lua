@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- M75-WORLD (builder, 2026-12-02): zone 7 "Dino Studs", theme A (requirements/m7-zone7-themes.md; PROVISIONAL: the theme is the manager's pick), built to the manager's approved plan
 -- requirements/m7-look/zone7/board_plan.png (+ board_view_gate.png). Same method as BuildZones.lua (the standard zone: floor, lane, walls 32 tall, gate, bay, shoulders, mountains, roam box), numbers all from
 -- Config.Zones (gateZ(7), M5.REGION, Z7), never typed. Everything goes into ServerStorage.FlagWorld.ZONE7 and NOTHING into Workspace (m7.5-contract.md section 4): Systems/FlagWorld parents it in
@@ -673,3 +674,6 @@ if not ok then
 	print("BuildZone7: ERROR " .. tostring(err))
 	error("BuildZone7 failed: " .. tostring(err), 0)
 end
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

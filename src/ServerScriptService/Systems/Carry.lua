@@ -68,7 +68,9 @@
 --   * Replicated as Player attributes only (no remote): Stampede (true / nil), StampedeLostAt (number / nil, cleared at the next new carry).
 --     With ZONE7 off neither is ever written.
 --   * REL75 (TEAM CALL REL75-STAMP-1, the manager's playtest 2026-12-03): with Config.Boosts.STAMPEDE.zoneWalkMax, a pack starts in its
---     ZONE phase: walk = Boosts.KEYS.walk.max (80) until the server sees the carrier's root cross gate 7 toward the hub (Z < gateZ(7)),
+--     ZONE phase: walk = Boosts.KEYS.walk.max (80) until the server sees the carrier's root cross GATE 1 into the hub (Z < gateZ(1);
+--     REL75-STAMP-2, the manager 2026-12-03: "the stampede should only drop the walkspeed back to what it was before after crossing gate 1.
+--     like back to the lobby area. to give players a chance to run all the way back quicker." Was gate 7 in REL75-STAMP-1),
 --     checked every Heartbeat in step(). That crossing spends it (once per carry; walking back into zone 7 does NOT bring it back) and
 --     the pack's normal parts apply (45 base). The movement check keeps the old (higher) speed for WINDOW_S + ZONE_GRACE_S after the
 --     drop, so the last second at 80 is never read as over-speed. No new attribute, no remote: CarrySpeed carries the speed as before.
@@ -122,7 +124,7 @@ local lastInside: { [Player]: Vector3 } = {}
 local held: { [Player]: { key: any, pos: Vector3 } } = {}
 -- M7.5 the Stampede: true while this player's carry has the pack (see the header)
 local stampedes: { [Player]: boolean } = {}
--- REL75: true while the pack is in its zone phase (max walk), cleared for good at the first gate 7 crossing toward the hub
+-- REL75: true while the pack is in its zone phase (max walk), cleared for good at the first gate 1 crossing into the hub (STAMP-2)
 local stampedeZone: { [Player]: boolean } = {}
 -- REL75: after the zone phase ends, the movement check keeps the higher speed until `untilAt` (os.clock)
 local checkGrace: { [Player]: { speed: number, untilAt: number } } = {}
@@ -298,13 +300,14 @@ function Carry.stampedeZone(player: Player): boolean
 	return stampedes[player] == true and stampedeZone[player] == true
 end
 
--- REL75: the zone phase ends (once per carry) when the server sees the root behind gate 7 (toward the hub). Called from step().
+-- REL75-STAMP-2: the zone phase ends (once per carry) when the server sees the root behind gate 1 (Z < Zones.gateZ(1): the line between
+-- the hub and zone 1, the same line Systems/Zones.crossingHome uses for "home past zone 1"). Called from step().
 local function stampedeZoneCheck(player: Player, r: BasePart, clock: number)
 	if not stampedeZone[player] then
 		return
 	end
 	local Z = Config.Zones
-	if r.Position.Z >= Z.gateZ(#Z.Z7.ZONE_MIX) then
+	if r.Position.Z >= Z.gateZ(1) then
 		return
 	end
 	local before = Carry.speed(player)

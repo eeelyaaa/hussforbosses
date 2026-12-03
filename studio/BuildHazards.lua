@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- M2-11 (scripter-hazardsbase): the hazards of zones 2..6 and the base's spots 11..17. M3-18 (builder-closeA, 2026-11-28): the six hazards are
 -- restyled to the style guide (the Rolling Log is a voxel log of 21 parts, each hazard has a striped Track_<n> Model beside it, colours from
 -- Skins Dressing.hazards); the hit shapes, names, tags, attributes and the parts the client poses are unchanged. Run AFTER BuildSlice.lua and BuildStrip.lua (BuildSlice wipes Plots and Zones; run this again after
@@ -179,6 +180,7 @@ end
 buildHazard7()
 if ONLY7 then
 	print(("BuildHazards: Hazard_7 only: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))
+	require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: the saved state again
 	return true
 end
 
@@ -601,3 +603,6 @@ for _, z in ipairs(zf) do print("BuildHazards: ZFIGHT " .. z) end
 check(("ZFIGHT (%d built boxes against %d): pairs within 0.1 studs, same facing, overlapping"):format(#mine, #all), #zf == 0, #zf)
 
 print(("BuildHazards: %s, %d failed"):format(fails == 0 and "PASS" or "FAIL", fails))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")

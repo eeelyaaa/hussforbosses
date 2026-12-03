@@ -1,4 +1,5 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
+workspace:SetAttribute("LiveWorldMode", "hide"); require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua") -- REL75-WORLD-1: start from the built state (every flag world back in ServerStorage)
 -- M75-WORLD (builder, 2026-12-02): the lane's end for zone 7 (m7.5-contract.md section 4). Builds into ServerStorage.FlagWorld.ZONE7 and NOTHING into Workspace:
 --   Models  EndWall7   the NEW end wall of the lane, Z Zones.Z7.LANE_END_Z - 2 .. LANE_END_Z (1634..1636), tar with a bone band, the zone's wall look, and its blocker (plan marker 8)
 --          Z6GateEnds zone 6's end wall REPLACEMENT either side of gate 7's opening (X 158..180 and 232..254, Z 1434..1436, zone 6's palette, the same cells and pilasters), because the
@@ -274,3 +275,6 @@ end
 check("three directives written (EndWallHide, EndGuardHide, BigBagShift)", Fw:FindFirstChild("EndWallHide") ~= nil and Fw:FindFirstChild("EndGuardHide") ~= nil and Fw:FindFirstChild("BigBagShift") ~= nil)
 check("nothing of it in Workspace", workspace:FindFirstChild("FlagWorld") == nil)
 print(("BuildLaneEnd: %s, %d failed, built in %.2f s"):format(fails == 0 and "PASS" or "FAIL", fails, os.clock() - t0))
+
+-- REL75-WORLD-1: leave the place in its saved state (every Live = true flag's world shown, as a player's server makes it)
+require(game.ServerStorage.DevSync:Clone()).run("LiveWorld.lua")
