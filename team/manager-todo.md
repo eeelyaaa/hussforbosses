@@ -471,3 +471,8 @@ Already answered and not repeated here: the Zone 7 theme, the eleven creatures, 
 - Before any M8 building: a session with you on rarity on base pads (rarer = larger and cooler; mockups of shine / outline / size options) and every open question and mockup. Agenda: top of `requirements/m8-plan.md`.
 - **Rush Weekend Event cover (2026-12-03):** ready for your look: `assets-src/page/export/event-rush-weekend-a-1920x1080.png` (option A on a real Zone 5 Rare Rush capture). Slightly soft (enlarged from 1008 x 567); a Higgsfield 2k pass would sharpen it (needs a top-up, balance 0.49). Not opened in the FigCraft app: the app-access request timed out overnight. **Say "approved" and the Event is created (Sat 2026-12-05 00:00 UTC to Mon 2026-12-07 06:00 UTC); it is only true if you publish before then.**
 - **The open place (2026-12-03 02:25):** the boss lab and Zone 7 are ON in edit mode for your review, on top of the last save (02:18, flags off, no lab). Before any save you publish from: run `studio/RemoveReviewLine.lua` and switch ZONE7 off (or just reopen the place without saving), then `studio/checks/PreSaveFlagWorld.lua` must print SAFE TO SAVE.
+
+## 2026-12-03 Rush Weekend Event is live on the page
+- Created and public: https://www.roblox.com/events/2459887242389357329 (Sat 2026-12-05 00:00 UTC to Mon 2026-12-07 06:00 UTC; Fri 4 Dec 4:00 PM to Sun 6 Dec 10:00 PM your time).
+- **Yours: publish the game before Fri 4 Dec 4:00 PM Pacific**, or Rush Weekend will not be running when the card says it is. If the publish slips, tell me and I set the event Private or move the dates.
+- The cover may take a while to appear on the public page (Roblox reviews the image); until then it shows the game thumbnail.
