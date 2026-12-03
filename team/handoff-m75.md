@@ -89,7 +89,7 @@ Test hooks (set as Workspace attributes in the Explorer or the command bar; clea
    `verification/m75-looks/z7_gate_view.jpg`. **Default: keep.** Say "mirror zone 7" to swap (a rebuild of the room).
 2. **Q-M75-GD-1, late rebirths 3.5 to 8% sooner with zone 7.** **Default: keep zone 7 income.** Say "halve zone 7" for income 100K to 6M.
 3. **Rush Weekend Event card.** You picked option A ("RUSH WEEKEND", subtitle "RARE RUSHES ALL WEEKEND") on a placeholder picture.
-   The Event is created only after you see the cover on the real capture. Status: `<<MAIN: rush cover status>>`
+   The Event is created only after you see the cover on the real capture. Status: READY FOR YOUR LOOK. Real capture taken 2026-12-03 02:22 (Zone 5 Rare Rush: Void Mantis, Magma Hydra, Molten Gorilla and a lava lizard, HUD off). Cover: `assets-src/page/export/event-rush-weekend-a-1920x1080.png` (option A), file `assets-src/page/event-rush-weekend.figcraft`. Two things to know: (1) the capture is 1008 x 567 enlarged to 1920 x 1080, so it is a little soft up close; a Higgsfield 2k pass would sharpen it (about 1.75 credits, balance is 0.49). (2) I could not open it in the FigCraft app for you: the app-access request got no answer overnight. Say "approved" (or what to change) and I create the Event; say "open it" and I open the file in FigCraft first.
    Honest only if you publish before Saturday 2026-12-05 00:00 UTC (the weekend's Rare Rush needs the `CALENDAR` switch Live).
 4. **Q-M7-GD-4, the panda's job.** **Default: runner.** Say "trainer" for the other role.
 5. **The Stampede.** **Default: built.** Say "no Stampede" to drop it.
@@ -167,12 +167,12 @@ Published-only checks, for the two-device list:
 **Performance (`audits/m75-performance.md`): every budget passes** (8,953 parts of 11,000; 93k triangles in view of 300k; draw calls max 99 of 150;
 bag 7 worst case 184 bag parts; client script about 2 ms, pack adds about 0.4 ms). Frame times are void (Studio window unfocused).
 - **Finding 1, HIGH for phones: first sight of each zone 7 creature stalls 150 to 400 ms on desktop (a phone may freeze 0.5 to 2 s).**
-  Fix is being made now. Result: `<<MAIN: perf fix result>>`
+  Fix is being made now. Result: FIXED and measured (`verification/m75-gate.md`). Longest single stall 511 ms -> 1.6 ms (zone 6 Kraken) and 207 ms -> 6.3 ms (zone 7 room). The trade: a creature seen for the first time can appear up to about 1 second late instead of freezing the game. Not yet looked at on screen or on a phone.
 - Phone checks owed: frame time on first sight, memory ZONE7 on vs off, frame time in the room with the pack, pop-in at gate 7, an Xbox walk,
   audio timing of the five early-loaded sounds.
 - Other lows: the hub gate shows +11.5k triangles with ZONE7 on (still far under budget).
 
-**Gate regression (`verification/m75-gate.md`):** `<<MAIN: gate regression result>>`
+**Gate regression (`verification/m75-gate.md`):** PASS. About 45 edit-mode checks and 32 play sessions; the flags-off proof passes (FlagsOffM7 23/0, red panda off 9/0); the six-zone sets pass. The Stampede speed check that flaked is fixed (the check, not the game). Still failing, all older than M7.5: ScreensFight F11, UiFun A6 and A8. Not run: MovesM6Real batches A and B. Your Studio profile was not touched (same timestamp before and after).
 The second full regression (M75-REG2, flags forced on and then off) is planned after the gate and not run yet.
 
 **Other gaps:** no real panda placed and carried in a performance session; three-player and eight-board costs are estimates.
