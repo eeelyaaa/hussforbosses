@@ -1,12 +1,13 @@
 if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not the Huss for Bosses place; refusing to run", 0) end
 -- Script HFB_PhotoModeServer (ServerScriptService), built by studio/BuildPhotoMode.lua. STUDIO ONLY: on a live server it deletes the photo scripts
 -- and itself FIRST (the installer drops line 1, so nothing above the purge reads the workspace; the M6-SEC L1 rule of review/Guard.lua).
--- Driven by ONE Workspace attribute set in edit mode before Play (or in play, from the server command bar): HFB_Photo = base | punch | fight | icon | carry | flythrough | bosses | bagpower.
+-- Driven by ONE Workspace attribute set in edit mode before Play (or in play, from the server command bar): HFB_Photo = base | punch | fight | icon | carry | flythrough | bosses | bagpower | shot.
+-- "shot" (the camera rig, studio/photo/CamRig.lua): HFB_PhotoShot names the shot; SHOT_KIND maps it to the set-up of an existing shot (lane and boss shots place nothing).
 -- It sets the shot's state through the game's own test hooks, one state hook at a time, and prints "Photo: ..." lines. See team/verification/m6-photo-mode.md.
 local RunService = game:GetService("RunService")
 local function purge()
 	local sps = game:GetService("StarterPlayer").StarterPlayerScripts
-	for _, n in ipairs({ "HFB_PhotoMode", "HFB_PhotoModeClient", "HFB_PhotoProbe" }) do
+	for _, n in ipairs({ "HFB_PhotoMode", "HFB_CamRig", "HFB_Shots", "HFB_PhotoModeClient", "HFB_PhotoProbe" }) do
 		local s = sps:FindFirstChild(n)
 		if s then s:Destroy() end
 	end
@@ -204,6 +205,14 @@ end
 
 local setup: (string, number, boolean?) -> ()
 
+-- the rig's shots (studio/photo/Shots.lua META.setup) -> the set-up they reuse. flythrough: nothing placed; bossview: nothing placed, the lane of the boss streamed in;
+-- titan: the Titan event without the fight; punch, carry, base: as those photo shots.
+local SHOT_KIND: { [string]: string } = {
+	lane_low = "flythrough", lane_zone1 = "flythrough", lane_zone2 = "flythrough", lane_zone3 = "flythrough", lane_zone4 = "flythrough", lane_zone5 = "flythrough",
+	lane_zone6 = "flythrough", lane_zone7 = "flythrough", bag_push = "punch", boss_orbit = "bossview", boss_push = "bossview", boss_spin = "bossview", carry_follow = "carry",
+	base_rise = "base", titan_reveal = "titan",
+}
+
 -- key 0 on the client (Profile.TestReport "photo_restart"): start the shot over. Fight and icon set the fight up again, bagpower puts the counter back low;
 -- the flythrough and the bosses restart on the client alone.
 local function watchRestart(p: Player, shot: string, my: number)
@@ -250,7 +259,16 @@ local function watchFight(p: Player, shot: string, my: number)
 	end)
 end
 
-function setup(shot: string, my: number, again: boolean?)
+function setup(shotArg: string, my: number, again: boolean?)
+	local shot = shotArg
+	local named = TestHooks.get("PhotoShot")
+	if shotArg == "shot" then
+		if typeof(named) ~= "string" or not SHOT_KIND[named] then
+			warn("Photo: HFB_PhotoShot must be one of " .. table.concat((function() local t = {} for k in pairs(SHOT_KIND) do table.insert(t, k) end table.sort(t) return t end)(), ", "))
+			return
+		end
+		shot = SHOT_KIND[named]
+	end
 	local p = localPlayer()
 	if not p then warn("Photo: no player") return end
 	if workspace:GetAttribute("HFB_SaveOff") ~= true then
@@ -337,7 +355,7 @@ function setup(shot: string, my: number, again: boolean?)
 		rp.FilterDescendantsInstances = { char }
 		local hit = workspace:Raycast(pos + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), rp)
 		if hit then pos = Vector3.new(pos.X, hit.Position.Y + rh, pos.Z) end
-		place(p, char, pos, pos - Vector3.zAxis * 10, true)
+		place(p, char, pos, pos - Vector3.zAxis * 10, named ~= "carry_follow") -- carry_follow: the client walks the avatar toward the hub, so it is not held
 		p:SetAttribute("HFB_PhotoLog", home)
 	elseif shot == "flythrough" then
 		-- nothing is placed: the client carries the (hidden, anchored) character under the camera so the world streams in ahead of it
@@ -351,6 +369,22 @@ function setup(shot: string, my: number, again: boolean?)
 			if not ok then warn("Photo: stream request zone " .. n .. " failed: " .. tostring(err)) end
 		end
 		pcall(function() p:RequestStreamAroundAsync(Vector3.new(206, 8, 356), 8) end)
+	elseif shot == "bossview" then
+		-- boss_orbit / boss_push: the creature is a client-side clone on its lane; the lane is asked for here so the backdrop is there
+		p:SetAttribute("HFB_PhotoHold", nil)
+		local id = TestHooks.get("PhotoBossId")
+		local zone = tonumber((typeof(id) == "string" and id or "z1_t3"):match("^z(%d)_t%d")) or 1
+		pcall(function() p:RequestStreamAroundAsync(Vector3.new(206, 8, 236 + 200 * (zone - 1) + 110), 8) end)
+		pcall(function() p:RequestStreamAroundAsync(Vector3.new(206, 8, 236 + 200 * 2 + 150), 8) end) -- boss_spin stands every boss on Shots.SPIN_SPOT (zone 3)
+	elseif shot == "titan" then
+		-- titan_reveal: the zone 3 Titan event as the fight shot sets it up, but no fight; the client hides the avatar and parks it at the camera
+		state("SetZonesBeaten", "1,2")
+		state("EventStop", "all")
+		state("EventStart", "titan,zone=3,creature=z3_t3,now=1")
+		if not waitRoamer("z3_titan", "z3_t3", 15) then warn("Photo: the Titan did not appear (z3_titan)") return end
+		p:SetAttribute("HFB_PhotoBoss", "z3_titan")
+		p:SetAttribute("HFB_PhotoHold", nil)
+		pcall(function() p:RequestStreamAroundAsync(Roam.positionAt("z3_titan", Zones.now()) or Vector3.new(206, 8, 836), 8) end)
 	elseif shot == "bagpower" then
 		-- the punch shot's set-up with a low Power that climbs
 		grants(PUNCH_BOSSES)
@@ -362,7 +396,7 @@ function setup(shot: string, my: number, again: boolean?)
 		place(p, char, pad.Position + Vector3.new(0, pad.Size.Y / 2 + rootHeight(char, hrp), 0), bag, true)
 	end
 	p:SetAttribute("HFB_PhotoExpect", expect)
-	p:SetAttribute("HFB_PhotoReady", shot)
+	p:SetAttribute("HFB_PhotoReady", shotArg)
 	if not again then watchRestart(p, shot, my) end
 	say("server ready " .. shot)
 end
@@ -383,8 +417,8 @@ local function onShot()
 		clearMine()
 		return
 	end
-	if not table.find({ "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }, v) then
-		warn("Photo: HFB_Photo '" .. v .. "' is not one of base, punch, fight, icon, carry, flythrough, bosses, bagpower")
+	if not table.find({ "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower", "shot" }, v) then
+		warn("Photo: HFB_Photo '" .. v .. "' is not one of base, punch, fight, icon, carry, flythrough, bosses, bagpower, shot")
 		shotNow = nil
 		return
 	end
@@ -394,4 +428,14 @@ local function onShot()
 end
 
 workspace:GetAttributeChangedSignal("HFB_Photo"):Connect(onShot)
+-- a new shot name in play: set up again only when the world set-up differs (lane and boss shots place nothing; the client rebuilds the shot on its own)
+local lastKind: string? = nil
+workspace:GetAttributeChangedSignal("HFB_PhotoShot"):Connect(function()
+	if TestHooks.get("Photo") ~= "shot" then return end
+	local n = TestHooks.get("PhotoShot")
+	local kind = typeof(n) == "string" and SHOT_KIND[n] or nil
+	if kind and kind == lastKind and (kind == "flythrough" or kind == "bossview") then return end
+	lastKind = kind
+	onShot()
+ end)
 task.defer(onShot)

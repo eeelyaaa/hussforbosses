@@ -1,0 +1,164 @@
+{
+  "name": "vertical-b-lanehook",
+  "debugSafeBox": false,
+  "style": {
+    "highlight": "#E02A2A",
+    "ink": "#101820"
+  },
+  "shots": [
+    {
+      "src": "page/video/clips/v3/proc/lane_a.mp4",
+      "in": 0.25,
+      "out": 2.45,
+      "speed": 1.118,
+      "fit": "cover"
+    },
+    {
+      "src": "page/video/clips/v3/proc/bag.mp4",
+      "in": 3.3,
+      "out": 6.25,
+      "speed": 1.5,
+      "fit": "cover",
+      "transitionIn": {
+        "type": "flash",
+        "duration": 8
+      },
+      "caption": {
+        "text": "BUILD YOUR HUSS",
+        "highlight": "HUSS",
+        "at": 0.1
+      },
+      "effects": [
+        {
+          "type": "punchIn",
+          "at": 1.2,
+          "strength": 0.04
+        }
+      ]
+    },
+    {
+      "src": "page/video/clips/v3/proc/push.mp4",
+      "in": 0.4,
+      "out": 3.19,
+      "speed": 1.418,
+      "fit": "cover",
+      "effects": [
+        {
+          "type": "punchIn",
+          "at": 1.47,
+          "strength": 0.06
+        },
+        {
+          "type": "shake",
+          "at": 1.47,
+          "strength": 20
+        }
+      ],
+      "transitionIn": {
+        "type": "whip",
+        "duration": 10
+      }
+    },
+    {
+      "src": "page/video/clips/v3/proc/orbit.mp4",
+      "in": 0.3,
+      "out": 4.234,
+      "speed": 2,
+      "fit": "cover",
+      "transitionIn": {
+        "type": "zoomThrough",
+        "duration": 14
+      },
+      "caption": {
+        "text": "CAPTURE POWERFUL BOSSES",
+        "highlight": "POWERFUL",
+        "at": 0.15
+      },
+      "effects": [
+        {
+          "type": "punchIn",
+          "at": 0.98,
+          "strength": 0.05
+        },
+        {
+          "type": "shake",
+          "at": 0.98,
+          "strength": 16
+        }
+      ]
+    },
+    {
+      "src": "page/video/clips/v3/proc/carry.mp4",
+      "in": 0.3,
+      "out": 2.267,
+      "speed": 1,
+      "fit": "cover",
+      "transitionIn": {
+        "type": "push",
+        "duration": 12
+      },
+      "caption": {
+        "text": "EARN CASH",
+        "highlight": "CASH",
+        "at": 0.15
+      }
+    },
+    {
+      "src": "page/video/clips/v3/proc/base.mp4",
+      "in": 0.3,
+      "out": 6.2,
+      "speed": 2,
+      "fit": "cover",
+      "transitionIn": {
+        "type": "whip",
+        "duration": 10,
+        "direction": "right"
+      },
+      "caption": {
+        "text": "BUILD YOUR HUSS EMPIRE",
+        "highlight": "EMPIRE",
+        "at": 0.2
+      },
+      "effects": [
+        {
+          "type": "punchIn",
+          "at": 0.98,
+          "strength": 0.04
+        },
+        {
+          "type": "punchIn",
+          "at": 1.97,
+          "strength": 0.04
+        }
+      ]
+    }
+  ],
+  "endCard": {
+    "image": "icons/hussGlove.png",
+    "line": "Punch. Capture. Build.",
+    "cta": "Search HUSS FOR BOSSES on Roblox",
+    "duration": 2.0,
+    "transitionIn": {
+      "type": "flash",
+      "duration": 10
+    }
+  },
+  "audio": [
+    {
+      "id": "voice",
+      "src": "audio/a_huss4_full_levelled.wav",
+      "at": 0,
+      "volume": 1.0
+    },
+    {
+      "id": "music",
+      "src": "page/video/music/blood-ascendant-davidjbarrios-515739.mp3",
+      "at": 0,
+      "from": 59.01,
+      "volume": 0.5,
+      "duckUnder": "voice",
+      "duckDb": -9,
+      "fadeOut": 1.2
+    }
+  ]
+}

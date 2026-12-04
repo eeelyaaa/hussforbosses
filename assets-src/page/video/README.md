@@ -79,3 +79,43 @@ Studio's viewport gives 744 lines, so the picture is 1322 x 744 scaled 1.94x: a 
 ## Roblox's page video limits (read from the upload form by the manager, 2026-12-01)
 3 uploads a month; .mp4 or .mov; at most 100 MB, 60 seconds, 1920 x 1080, at least 640 x 360; 16:9; recommended 15 Mbps. The 2560 x 1440 file was refused
 ("Video resolution exceeds maximum limit of 1920x1080"). Upload `promo-v6-1920x1080-60fps.mp4` (`src/build_v6_1080.sh`: the same cut, 13.7 Mbps, 51 MB, 29.0 s).
+
+## Vertical videos, new pipeline (2026-12-03)
+The manager, after the vertical draft A: "this video isn't great. and I want new clips like flying through the lanes, and smooth transitions, camera tilts, effects". Research: `ro-team/vault/observations/2026-12-03-short-video-research.md`; plan: `ro-team/vault/proposals/2026-12-03-video-producer.md` (approved "Yes, build it").
+- **Edit:** `remotion/` (Remotion 4.0.548, its own README): one cut list JSON per video, `./render.sh cuts/<name>.json <out.mp4>` (levels the sound to -14 LUFS). Captions highlight in Huss red.
+- **Camera:** `studio/photo/CamRig.lua` + `Shots.lua`, mode `HFB_Photo = "shot"` (evidence `team/verification/video-camera-rig.md`: edit-mode check 37 PASS; play mode NOT RUN).
+- **Review:** `python ../../../../../scripts/video_review.py <video> --cuts <cutlist>` (ro-team): contact sheets, repeated frames, loudness.
+- `vertical/vertical-b-test.mp4`: a pipeline test from the OLD clips with placeholder cash numbers. Not a video to post.
+- **Not done:** the shoot (needs play sessions and the screen; waits for the Friday 2026-12-04 9:00 AM release to clear Studio), the first real cut, the manager's look and listen.
+
+### Shot list for vertical B (proposed; the manager's four lines in their order, hook first)
+| # | Shot (rig name) | What is seen | Length | Line | Sound | In |
+|---|---|---|---|---|---|---|
+| 1 | `boss_push` on a Titan | fast push-in, stops on the face, FOV punch | 1.2 s | none | the huss voice, a hit | start |
+| 2 | `bag_push` | the avatar at the bag, three jabs, Power counter, PERFECT | 2.5 s | BUILD YOUR HUSS | huss, power tick | flash |
+| 3 | `lane_low` (quarter-speed capture) | low over the road through the zones, banking | 3.0 s | none | whoosh, music in | whip |
+| 4 | a fight (live), punch-in and shake on each hit | boss hit, hearts, the win | 2.5 s | CAPTURE POWERFUL BOSSES | hits, win sting | push |
+| 5 | `carry_follow` | the boss carried home past a hazard | 2.0 s | none | steps | whip |
+| 6 | `base_rise` | a full base, cash popping (the real number on screen) | 2.5 s | EARN CASH | cash | zoom through |
+| 7 | `boss_orbit` x 4, half a second each | four bosses on the beat | 2.0 s | BUILD YOUR HUSS EMPIRE | music hits | cuts |
+| 8 | end card | wordmark, "Search HUSS FOR BOSSES on Roblox" | 2.0 s | | music out | flash |
+About 15 s after transition overlaps. Versions differ in shot 1 only: (a) the Titan push, (b) the cash number first, (c) the giant in Boss Hours.
+
+## Vertical B, first real cut (2026-12-04)
+- Files: `vertical/vertical-b.mp4` (boss push first) and `vertical/vertical-b-lanehook.mp4` (lane fly-through first). 1080x1920, 60 fps, 14.0 s. Cut lists in `remotion/cuts/`. Review: PASS both (`scripts/video_review.py`), -14.1 LUFS, true peak -1.5 dBTP, no black frames, 13 to 14 repeated frames outside the end hold (all in the bag shot, where the avatar stands still between jabs).
+- Shot with the rig in landscape with the camera rolled 90 degrees (`HFB_PhotoRot90`), so the vertical frame is 822 px wide upscaled 1.31x. Camera moves were recorded slowed (`HFB_PhotoTimeScale` 0.25 or 0.5) and sped back up with frame blending: `src/prep_v3.sh`. Live recording at full speed repeated 20 to 40% of frames; the slowed lane shots repeat none.
+- Music: see `music/SOURCES.md`. Cuts sit on the bar (1.967 s at 122 BPM), music starts at 59.01 s of the track.
+- Watched playing in Media Player on 2026-12-04 (main session, stills of it playing): upright, captions readable. Sound is measured only, not heard.
+- Known: the base sign in the last shot shows the stand-in's player name; `titan_reveal` does not work in rolled landscape (camera stays at spawn); world labels are hidden in rolled shots but the game turns some back on; "EARN CASH" sits on the carry shot with no cash number shown (no real number was recorded).
+- Manager, 2026-12-04: the boss-push opening is the one to keep (`vertical/vertical-b.mp4`). The lane-first version stays on disk as an alternate.
+
+## To do (manager, 2026-12-04)
+- The manager liked `vertical/vertical-b.mp4` ("its great") and wants a similar video for the game page in horizontal format (16:9). Not started; noted only. Same shots, lines, music and style; record without the 90 degree camera roll so the frame is wide.
+
+## Vertical C: lane first, boss-swap orbit (manager, 2026-12-04)
+- The manager's ask: drop the opening boss push, start on the lane flight, and make "Capture powerful bosses" one full circle round the boss where "the boss switches while the camera keeps going around"; swaps need not be on the beat, more bosses is better.
+- `vertical/vertical-c.mp4`, 15.2 s, cut list `remotion/cuts/vertical-c.json`. Review PASS, -14.0 LUFS, true peak -1.5 dBTP. Not watched playing on screen; frames read from the review sheets.
+- New rig shot `boss_spin` (`studio/photo/Shots.lua`): 360 degrees at a steady speed, every boss stood on the same spot (`Shots.SPIN_SPOT`, zone 3) and framed by its own size. Rig check 38 PASS. Eight takes at half speed (`clips/v3/spin_<id>.mp4`), lined up by matching the background, cut together by `src/prep_spin.sh` into `clips/v3/proc/spin.mp4` (5.0 s, 0.625 s a boss): z3_t6, z1_t5, z2_t4, z4_t6, z7_t6, z2_t6, z5_t6, z6_t6.
+- Known: the bosses in the middle of the circle are seen from the side or behind; two sideways world labels show at the left edge in the second boss's part; zone 3's own roaming creatures walk through; the caption sits over the top of the taller bosses.
+- Manager, 2026-12-04: "it's perfect. I like it". `vertical/vertical-c.mp4` is kept as it is; no re-record of the circle. The horizontal game page video (see "To do") should follow this version.
+- Manager, 2026-12-04: uploaded. Watch time and views to be read later (through `/retro`).

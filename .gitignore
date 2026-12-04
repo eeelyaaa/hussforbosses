@@ -17,3 +17,8 @@ assets-src/audio/m4/candidates/
 assets-src/audio/m4/music_raw/
 assets-src/audio/m4/_raw/
 assets-src/page/video/clips/
+
+# Remotion edit stage (assets-src/page/video/remotion)
+assets-src/page/video/remotion/node_modules/
+assets-src/page/video/remotion/out/
+assets-src/page/video/remotion/.cache/

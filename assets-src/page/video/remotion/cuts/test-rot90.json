@@ -1,0 +1,7 @@
+{
+  "name": "test-rot90",
+  "shots": [
+    { "src": "page/video/clips/hq2/fly_v1.mp4", "in": 3.0, "out": 4.0, "fit": "rot90", "rotate": "cw",
+      "caption": { "text": "SIDEWAYS FOOTAGE", "highlight": "SIDEWAYS" } }
+  ]
+}

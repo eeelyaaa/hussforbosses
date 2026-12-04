@@ -11,7 +11,7 @@ local PhotoMode = {}
 PhotoMode.SAFE = { x0 = 0, x1 = 0.90, y0 = 0.02, y1 = 1 } -- 2026-11-30 HQ capture: Studio maximised, the Claude window covers only the right 9%. Was x1 0.72, y0 0.12 (small window). For the centred bagpower take of video v5 it was x1 0.55, y0 0.09 (HUD and avatar inside one 1216 x 684 box)
 
 -- the shots (plan: team/requirements/release-art.md section 2): base = S4, punch = S2, fight = S3, icon = S1, carry = S6
-PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower" }
+PhotoMode.SHOTS = { "base", "punch", "fight", "icon", "carry", "flythrough", "bosses", "bagpower", "shot" }
 PhotoMode.FOV = { base = 70, punch = 50, fight = 60, icon = 50, carry = 60, flythrough = 70, bosses = 42, bagpower = 50 }
 -- the icon is cropped square from the middle of the box: its fit box is that square
 PhotoMode.SQUARE = { icon = true }

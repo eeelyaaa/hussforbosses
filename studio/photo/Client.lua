@@ -6,10 +6,14 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 -- Keys: 1 / 2 / 3 = camera variant, [ and ] = camera distance -/+ 10%, ; and ' = camera height -/+ 1 stud, P = one jab (Avatar.startJab), 0 = start the shot over
 -- (prints "Photo: start <shot>"). Cinematic shots (2026-11-30): flythrough (a scripted camera path through the whole map), bosses (ten creatures, one cut each),
 -- bagpower (the punching bag with the HUD's power counter, hold bar and hit numbers kept on screen). HFB_PhotoHud = true keeps that HUD on any shot.
+-- "shot" (2026-12-03, the promo camera rig): HFB_PhotoShot names a shot of HFB_Shots, played by HFB_CamRig.sample(shot, t) at render priority Camera + 1: real time, slowed
+-- (HFB_PhotoTimeScale), vertical (HFB_PhotoRot90) or frame by frame (HFB_PhotoFrame + HFB_PhotoFps; the player attribute HFB_PhotoFrameShown echoes the frame applied).
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
-	local m = script.Parent:FindFirstChild("HFB_PhotoMode")
-	if m then m:Destroy() end
+	for _, n in ipairs({ "HFB_PhotoMode", "HFB_CamRig", "HFB_Shots" }) do
+		local m = script.Parent:FindFirstChild(n)
+		if m then m:Destroy() end
+	end
 	script:Destroy()
 	return
 end
@@ -22,6 +26,8 @@ local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")
 local lp = Players.LocalPlayer
 local PhotoMode = require(script.Parent:WaitForChild("HFB_PhotoMode"))
+local CamRig = require(script.Parent:WaitForChild("HFB_CamRig"))
+local Shots = require(script.Parent:WaitForChild("HFB_Shots"))
 print("Photo: client script started")
 local TestHooks = require(RS:WaitForChild("Shared"):WaitForChild("TestHooks"))
 local Controllers = script.Parent:WaitForChild("Controllers")
@@ -343,7 +349,10 @@ local function beatSeconds(): number
 	local v = TestHooks.get("PhotoBeat")
 	return if typeof(v) == "number" then math.clamp(v, 0.3, 3) else 0.93
 end
-local function hidesAvatar(): boolean return shot == "flythrough" or shot == "bosses" end
+local sh = { key = "", def = nil :: any, meta = nil :: any, ctx = nil :: any, t0 = 0, waitSince = 0, done = false, lastPart = 0, failed = false, walking = false }
+local function hidesAvatar(): boolean
+	return shot == "flythrough" or shot == "bosses" or (shot == "shot" and sh.meta ~= nil and sh.meta.avatar == false)
+end
 
 local function setDof(focus: number?, radius: number?, far: number?)
 	if not focus then
@@ -456,9 +465,9 @@ local function clearBosses()
 	if boss.folder then boss.folder:Destroy() boss.folder = nil end
 end
 
-local function prepare(idx: number)
+local function prepare(idx: number, entry: any?)
 	local list = PhotoMode.BOSSES
-	local e = list[idx]
+	local e = entry or list[idx]
 	if not e or boss.prepared[idx] then return boss.prepared[idx] end
 	local rec: any = { idx = idx, id = e.id, zone = e.zone, built = os.clock() }
 	boss.prepared[idx] = rec
@@ -621,6 +630,181 @@ end
 -- ---------------------------------------------------------------- per frame
 local function character(): Model? return lp.Character end
 
+-- ---------------------------------------------------------------- the camera rig ("shot": studio/photo/CamRig.lua + Shots.lua)
+-- HFB_PhotoShot = a name of Shots.META. Time comes from a clock (os.clock) times HFB_PhotoTimeScale, or, in frame-step mode (HFB_PhotoFrame set), exactly
+-- frame / HFB_PhotoFps; never from a frame count. The camera is written at render priority Camera + 1 (after the camera module, before the transparency pass at Last).
+local function zoneCount(): number
+	local ok, live = pcall(function() return (Config :: any).Features.FLAGS.ZONE7.Live end)
+	return if ok and live == false then 6 else 7
+end
+
+local function shotNum(name: string, lo: number, hi: number, default: number): number
+	local v = TestHooks.get(name)
+	return if typeof(v) == "number" then math.clamp(v, lo, hi) else default
+end
+
+-- the ctx Shots.build wants, or nil while something is not there yet (the same waits as `gather`)
+local function shotCtx(name: string): any?
+	local meta = Shots.META[name]
+	local ctx: any = { zones = zoneCount() }
+	local need = meta.needs
+	if need == "none" then return ctx end
+	local char, hrp = avatarParts()
+	if need == "boss" then
+		local id = TestHooks.get("PhotoBossId")
+		if typeof(id) ~= "string" or id == "" then id = "z1_t3" end
+		local entry
+		for _, e in ipairs(PhotoMode.BOSSES) do if e.id == id then entry = e break end end
+		if not entry then
+			local z = tonumber((id :: string):match("^z(%d)_t%d"))
+			if not z then warn("Photo: HFB_PhotoBossId '" .. id .. "' is not a boss id (z<zone>_t<tier>)") sh.failed = true return nil end
+			entry = { id = id, zone = z, u = 110, dx = 0 }
+		end
+		if name == "boss_spin" then entry = { id = entry.id, zone = Shots.SPIN_SPOT.zone, u = Shots.SPIN_SPOT.u, dx = Shots.SPIN_SPOT.dx } end -- every boss on the same spot
+		local rec = prepare(0, entry)
+		if not rec or rec.failed then sh.failed = true return nil end
+		streamAt(rec.center or Vector3.new(PhotoMode.LANE_X, 8, G(entry.zone) + entry.u), 3)
+		if not rec.rest or (not rec.warm and os.clock() - sh.waitSince < 8) then return nil end
+		sh.boss = rec
+		ctx.subject = { center = rec.center, size = rec.size, facing = -Vector3.zAxis }
+		return ctx
+	elseif need == "titan" then
+		local id = lp:GetAttribute("HFB_PhotoBoss")
+		local st = id and BossVisuals.roamState(id)
+		local m = st and st.boss
+		if not (m and m.Parent) then return nil end
+		local cf, size = boxOf(m)
+		ctx.subject = { center = cf.Position, size = size, facing = -Vector3.zAxis }
+		return ctx
+	elseif need == "target" then
+		if not (char and hrp) then return nil end
+		ctx.target = function(_: number): CFrame
+			local _, h = avatarParts()
+			return if h then h.CFrame else CFrame.new()
+		end
+		return ctx
+	end
+	-- plot-based: the base and the bag
+	local plot = myPlot()
+	if not plot then return nil end
+	local o, ex, ey = plotFrame(plot)
+	if not o then return nil end
+	local sp = plot:FindFirstChild("SpawnPoint") :: BasePart?
+	local floorY = if sp then sp.Position.Y + sp.Size.Y / 2 else 0
+	ctx.plot = { o = o + Vector3.new(0, floorY, 0), ex = ex, ey = ey }
+	local expect = lp:GetAttribute("HFB_PhotoExpect") or 0
+	if #placedBosses(plot, expect) < expect and os.clock() - sh.waitSince < 25 then return nil end
+	if need == "plot" then return ctx end
+	local bag = plot:FindFirstChild("Bag")
+	if not (bag and hrp) then return nil end
+	local bcf = boxOf(bag :: Model)
+	ctx.avatar, ctx.bag, ctx.yard = hrp.Position, bcf.Position, -ey
+	return ctx
+end
+
+local function shotReset()
+	sh.key, sh.def, sh.ctx, sh.done, sh.failed = "", nil, nil, false, false
+	clearBosses()
+	boss.started, boss.cur, boss.done = false, 0, false
+end
+
+local function shotStep()
+	local vp = cam.ViewportSize
+	local name = TestHooks.get("PhotoShot")
+	if typeof(name) ~= "string" or not Shots.META[name] then
+		if os.clock() - sh.lastPart > 5 then
+			sh.lastPart = os.clock()
+			warn("Photo: HFB_PhotoShot must be one of " .. table.concat(Shots.ORDER, ", "))
+		end
+		return
+	end
+	local meta = Shots.META[name]
+	sh.meta = meta
+	local secs = shotNum("PhotoSeconds", 1, 60, meta.duration)
+	local rot90 = TestHooks.get("PhotoRot90") == true
+	local key = ("%s|%s|%s|%s"):format(name, tostring(TestHooks.get("PhotoBossId")), tostring(secs), tostring(rot90))
+	if key ~= sh.key then
+		if sh.def then shotReset() end
+		sh.key, sh.waitSince, sh.failed = key, os.clock(), false
+	end
+	if sh.failed then return end
+	if not sh.def then
+		local ctx = shotCtx(name)
+		if not ctx then return end
+		local def = CamRig.with(Shots.build(name, ctx), { duration = secs, rot90 = rot90 })
+		-- the world around the first frame must be streamed in before the clock starts
+		local p0 = CamRig.sample(def, 0, vp.X / vp.Y).Position
+		if countParts(p0) < 60 and os.clock() - sh.waitSince < 12 then
+			streamAt(p0, 3)
+			return
+		end
+		sh.def, sh.ctx, sh.t0, sh.done = def, ctx, os.clock(), false
+		S.shotParts = countParts(p0)
+		say(("start shot %s, %.1f s, rot90 %s, %d parts near the first frame"):format(name, secs, tostring(rot90), S.shotParts))
+	end
+	local def = sh.def
+	local frame = TestHooks.get("PhotoFrame")
+	local t: number
+	if typeof(frame) == "number" then
+		t = math.max(0, math.floor(frame)) / shotNum("PhotoFps", 1, 240, 60)
+	else
+		t = (os.clock() - sh.t0) * shotNum("PhotoTimeScale", 0.02, 4, 1)
+	end
+	local cf, fov = CamRig.sample(def, t, vp.X / vp.Y)
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfViewMode = Enum.FieldOfViewMode.Vertical
+	cam.CFrame, cam.FieldOfView = cf, fov
+	S.shot, S.cf, S.fov, S.viewport, S.shotName, S.shotT, S.dist, S.subjects = shot, cf, fov, vp, name, t, 0, {}
+	-- rot90: world labels (BillboardGuis) face the camera WITH its roll, so they would lie on their side in the upright picture: off for the shot
+	if def.rot90 and os.clock() - (sh.lastBb or 0) > 0.5 then
+		sh.lastBb = os.clock()
+		local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		for _, root in ipairs({ workspace, pg }) do
+			if root then for _, d in ipairs(root:GetDescendants()) do if d:IsA("BillboardGui") and d.Enabled then d.Enabled = false end end end
+		end
+	end
+	if hidesAvatar() then parkCharacter(cf.Position) end
+	-- the carry follows a real walker: the avatar walks toward the hub while the shot plays (real time only; the follow reads the live avatar)
+	if name == "carry_follow" and typeof(frame) ~= "number" then
+		local c = character()
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		if hum then hum:Move(if t < def.duration then Vector3.new(0, 0, -1) else Vector3.zero, false) end
+	end
+	-- the bag push: the avatar throws a jab every 1.4 s while the shot plays (real time only)
+	if name == "bag_push" and typeof(frame) ~= "number" and t < def.duration and os.clock() - lastJab > 1.4 and Hold.current().context == nil then
+		lastJab = os.clock()
+		Avatar.startJab("perfect", os.clock())
+	end
+	-- stream where the camera will be a moment on
+	local ahead = CamRig.sample(def, math.min(def.duration, t + 1), vp.X / vp.Y).Position
+	streamAt(ahead, 2)
+	if os.clock() - sh.lastPart >= 1 then
+		sh.lastPart = os.clock()
+		S.shotParts = countParts(cf.Position)
+	end
+	if typeof(frame) == "number" then
+		lp:SetAttribute("HFB_PhotoFrameShown", math.floor(frame))
+	elseif t >= def.duration and not sh.done then
+		sh.done = true
+		say(("shot %s done at %.2f s (shot time)"):format(name, t))
+	end
+end
+
+local function shotCamStep()
+	if shot ~= "shot" then return end
+	if lp:GetAttribute("HFB_PhotoReady") ~= "shot" then
+		waitSince = os.clock()
+		return
+	end
+	shotStep()
+	if not readyPrinted and sh.def then
+		readyPrinted = true
+		S.ready = true
+		say("ready shot " .. tostring(sh.key))
+	end
+end
+
+
 local function neutraliseFade()
 	local c = character()
 	if not c then return end
@@ -637,6 +821,7 @@ local function cameraStep()
 		waitSince = os.clock()
 		return
 	end
+	if shot == "shot" then return end -- played by shotCamStep (Camera + 1)
 	if shot == "flythrough" then
 		flyStep()
 		if not readyPrinted then
@@ -715,7 +900,11 @@ end
 -- ---------------------------------------------------------------- shot on / off, restart
 local function restartShot()
 	if not shot then return end
-	if shot == "flythrough" then
+	if shot == "shot" then
+		shotReset()
+		sh.waitSince = os.clock()
+		say("restart shot")
+	elseif shot == "flythrough" then
 		fly.variant = 0 -- rebuilt (and the stats reset) by the next frame
 	elseif shot == "bosses" then
 		clearBosses()
@@ -731,6 +920,15 @@ end
 local function stopShot()
 	if not shot then return end
 	pcall(function() RunService:UnbindFromRenderStep("HFB_PhotoCam") end)
+	pcall(function() RunService:UnbindFromRenderStep("HFB_PhotoShotCam") end)
+	if shot == "shot" then
+		local hm = character() and character():FindFirstChildOfClass("Humanoid")
+		if hm then hm:Move(Vector3.zero, false) end
+		lp:SetAttribute("HFB_PhotoFrameShown", nil)
+		shotReset()
+		sh.meta = nil
+		S.shotName, S.shotT, S.shotParts = nil, nil, nil
+	end
 	hudRestore()
 	clearBosses()
 	setDof(nil)
@@ -738,7 +936,7 @@ local function stopShot()
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
 	if hum and savedAutoRotate ~= nil then hum.AutoRotate = savedAutoRotate end
 	savedAutoRotate = nil
-	if c and (shot == "flythrough" or shot == "bosses") then
+	if c and (shot == "flythrough" or shot == "bosses" or shot == "shot") then
 		local hrp = c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if hrp then hrp.Anchored = false end
 		for _, d in ipairs(c:GetDescendants()) do
@@ -765,6 +963,11 @@ local function startShot(name: string)
 	fly.path, fly.variant = nil, 0
 	boss.started, boss.cur, boss.done = false, 0, false
 	RunService:BindToRenderStep("HFB_PhotoCam", Enum.RenderPriority.Last.Value, lastStep)
+	if name == "shot" then
+		shotReset()
+		sh.meta = nil
+		RunService:BindToRenderStep("HFB_PhotoShotCam", Enum.RenderPriority.Camera.Value + 1, shotCamStep)
+	end
 	say("client on for " .. name .. " (waiting for the server)")
 end
 
@@ -789,6 +992,7 @@ lp:GetAttributeChangedSignal("HFB_PhotoReady"):Connect(function()
 		readyPrinted, prevFit, S.ready = false, nil, false
 		startedAt0 = os.clock()
 		if shot == "flythrough" then fly.variant = 0 end
+		if shot == "shot" then shotReset() sh.waitSince = os.clock() end
 		if shot == "bosses" then clearBosses() boss.started, boss.cur, boss.done = false, 0, false end
 	end
 end)

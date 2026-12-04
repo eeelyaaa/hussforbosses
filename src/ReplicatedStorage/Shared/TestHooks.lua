@@ -128,12 +128,18 @@ local HOOKS: { [string]: Hook } = {
 	-- M6-SAVE-FIX (team/verification/m6-save-fix.md; Data/Store)
 	SlowSave = { kind = "config", type = "number", doc = "seconds (0..20): every DataStore write (UpdateAsync, the stand-in memory store too; loads are writes) waits this long before its first try, so a check can hold a leave's final write while a joiner arrives (audit A1). Use only on the stand-in store with AgentGuard armed; the test clears it" },
 	-- M6 release art (studio/photo/, team/verification/m6-photo-mode.md): the Studio-only photo helper
-	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry | flythrough | bosses | bagpower: the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
+	Photo = { kind = "config", type = "string", doc = "base | punch | fight | icon | carry | flythrough | bosses | bagpower | shot (the camera rig: HFB_PhotoShot names the shot): the photo helper (studio/BuildPhotoMode.lua installs it) sets that release-art shot up on the server (HFB_SaveOff must be true) and frames it on the client; changed or cleared in play it switches shots" },
 	PhotoVariant = { kind = "config", type = "number", doc = "1 | 2 | 3: the photo helper's camera variant at the start of a shot (keys 1 / 2 / 3 switch it in play)" },
 	PhotoSeconds = { kind = "config", type = "number", doc = "4..40: the flythrough shot's length in seconds (default 12; 8, 12 and 16 are tuned)" },
 	PhotoTilt = { kind = "config", type = "number", doc = "0..2: how much the photo helper's flythrough tilts (default 1): the bank (roll, 3 to 7 degrees at 1, never over 8) and the downward pitch of the look; 0 = a level camera, 2 = double. Variant 3 is not tilted" },
 	PhotoBeat = { kind = "config", type = "number", doc = "0.3..3: seconds each creature is on screen in the bosses shot (default 0.93, two beats of the music at 129.2 bpm)" },
 	PhotoHud = { kind = "config", type = "boolean", doc = "true: the photo helper keeps the power and cash counters, the Huss button with its hold bar and the fight overlay on screen in any shot (the tiles, tutorial, toasts, screens and CoreGui stay off)" },
+	PhotoShot = { kind = "config", type = "string", doc = "a name from studio/photo/Shots.lua (lane_low, lane_zone1..7, bag_push, boss_orbit, boss_push, boss_spin, carry_follow, base_rise, titan_reveal): the camera-rig shot HFB_Photo = 'shot' plays" },
+	PhotoTimeScale = { kind = "config", type = "number", doc = "0.02..4: the camera rig plays the shot at this speed (0.25 = quarter speed for slow capture; default 1). Set before Play" },
+	PhotoRot90 = { kind = "config", type = "boolean", doc = "true: the rig rolls the camera 90 degrees clockwise and sets the field of view for a 9:16 picture from a landscape viewport (turn the video 90 degrees clockwise afterwards)" },
+	PhotoFrame = { kind = "config", type = "number", doc = "an integer >= 0: frame-step mode. The rig sets the camera to exactly time frame / PhotoFps and holds it; the player attribute HFB_PhotoFrameShown echoes the frame once it is on screen" },
+	PhotoFps = { kind = "config", type = "number", doc = "1..240: frames per second for PhotoFrame (default 60)" },
+	PhotoBossId = { kind = "config", type = "string", doc = "a boss id such as z3_t6 (default z1_t3): the creature the boss_orbit and boss_push shots film, stood on its lane" },
 
 	-- PTR (requirements/playtime-rewards.md, scripter-playtime 2026-12-01). Flag_<NAME> is a FAMILY (FLAG_HOOK below), one per
 	-- Config.Features flag, so it is not listed name by name here.

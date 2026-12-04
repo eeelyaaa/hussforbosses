@@ -1,0 +1,57 @@
+{
+  "name": "test-b",
+  "debugSafeBox": false,
+  "style": { "highlight": "#FFF36B", "ink": "#101820" },
+  "shots": [
+    {
+      "src": "page/video/clips/hq2/bagpower_c.mp4",
+      "in": 0.4, "out": 3.4, "speed": 1,
+      "fit": "crop", "x": 0.4, "y": 0.5, "zoom": 1.1,
+      "caption": { "text": "BUILD YOUR HUSS", "highlight": "HUSS", "at": 0.1 },
+      "effects": [ { "type": "punchIn", "at": 0.9, "strength": 0.04 }, { "type": "punchIn", "at": 1.8, "strength": 0.05 } ]
+    },
+    {
+      "src": "page/video/clips/hq2/fight_v1.mp4",
+      "in": 18.0, "out": 21.0, "speed": 1,
+      "fit": "crop", "x": 0.5, "y": 0.5,
+      "transitionIn": { "type": "whip", "duration": 10 },
+      "caption": { "text": "CAPTURE POWERFUL BOSSES", "highlight": "POWERFUL", "at": 0.15 },
+      "effects": [ { "type": "shake", "at": 1.0, "strength": 22 }, { "type": "flash", "at": 1.0, "strength": 0.6 }, { "type": "punchIn", "at": 1.0, "strength": 0.05 } ]
+    },
+    {
+      "src": "page/video/clips/hq2/fly_v1.mp4",
+      "in": 2.0, "out": 5.5,
+      "speed": [ { "t": 0, "speed": 1.4 }, { "t": 1.0, "speed": 0.45 }, { "t": 2.0, "speed": 1.6 } ],
+      "fit": "crop", "x": 0.5, "y": 0.5,
+      "transitionIn": { "type": "zoomThrough", "duration": 18 },
+      "caption": { "text": "EARN CASH", "highlight": "CASH", "at": 0.2, "y": "top" },
+      "effects": [ { "type": "numberPop", "at": 0.6, "text": "+$12,400", "strength": 1 }, { "type": "numberPop", "at": 1.5, "text": "+$48,900", "strength": 1.1 } ]
+    },
+    {
+      "src": "page/video/clips/hq2/boss16_v1.mp4",
+      "in": 1.7, "out": 7.3, "speed": 2,
+      "fit": "crop", "x": 0.5, "y": 0.5,
+      "transitionIn": { "type": "push", "duration": 16 },
+      "caption": { "text": "BUILD YOUR HUSS EMPIRE", "highlight": "EMPIRE", "at": 0.2 },
+      "effects": [ { "type": "punchIn", "at": 0.7, "strength": 0.04 }, { "type": "punchIn", "at": 1.4, "strength": 0.04 } ]
+    },
+    {
+      "src": "page/video/clips/hq2/fight_v2.mp4",
+      "in": 5.0, "out": 6.6, "speed": 1,
+      "fit": "cover", "x": 0.55,
+      "transitionIn": { "type": "flash", "duration": 10 },
+      "effects": [ { "type": "punchIn", "at": 0.3, "strength": 0.03 } ]
+    }
+  ],
+  "endCard": {
+    "image": "icons/hussGlove.png",
+    "line": "Punch. Capture. Build.",
+    "cta": "Search HUSS FOR BOSSES on Roblox",
+    "duration": 2.4,
+    "transitionIn": { "type": "whip", "duration": 12, "direction": "right" }
+  },
+  "audio": [
+    { "id": "voice", "src": "audio/a_huss4_full_levelled.wav", "at": 0, "volume": 1.0 },
+    { "id": "music", "src": "page/video/music/kiravale-gaming-music-593659.mp3", "at": 0, "from": 6.71, "volume": 0.55, "duckUnder": "voice", "duckDb": -12, "fadeOut": 1.5 }
+  ]
+}
