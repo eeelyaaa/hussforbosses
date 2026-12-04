@@ -471,6 +471,7 @@ Options: change the texts and hide or retire the Carry Speed track (and say what
   Experiences > Add): 100565015513028 (thud take 1), 108300744517076 / 95367516286614 / 121316088414700 (cash piles S/M/B),
   107484821578647 (cash pile texture), 107079293119205 (Jab3 R15). Not done by the team: a dashboard change the pack did not
   approve. Medium confidence; same-group assets normally need no grant (`verification/perm-and-rate.md`).
+  - 2026-12-04: tried on the manager's yes. The dashboard shows the game "Already added" on five sampled assets, so there is nothing to grant. Closed as not the cause (`verification/release-analytics.md`).
 
 ## M7.5 (producer, 2026-12-02): Zone 7 and its Event card. Nothing blocks the build; the plan is `requirements/m7.5-plan.md`
 Already answered and not repeated here: the Zone 7 theme, the eleven creatures, Rascal Ringtail, the zone plan (the "M7 looks" block above; M7-Z7-OK, 2026-12-02).

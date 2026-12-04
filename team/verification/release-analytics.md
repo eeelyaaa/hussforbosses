@@ -216,3 +216,9 @@ Baseline for Friday: the release cuts cash earned to two thirds, which acts on F
 - Singles: one discarded Remotes.Punch.Burst invocation, one "[HFB] Loading: timed out after 28 s", a few "Character cannot be changed as Player is being removed" server warnings.
 - No script error (no nil index, no stack trace from game code) in the list. The game already drops a sound that fails to load, so players are not stuck; they miss those sounds.
 - Proposed fix is BUG-PERM-1 (`asset-permissions-audit.md`): grant universe 10779089797 on each failing asset. Not done: a dashboard change the pack did not approve; asked the manager.
+
+### BUG-PERM-1 grants tried, 2026-12-04 08:38 PST (main session, manager's yes in chat)
+- Creator Dashboard > asset > Permissions > Experiences > Add experiences > 10779089797, on five assets of three kinds: 100565015513028 (thud), 102868997347663 (zone_first), 125394734917664 (reveal_sting), 108300744517076 (CashPile_S mesh), 107079293119205 (Jab3 R15 animation).
+- Every one answered "Already added" as soon as the id was entered. The page sent only `check-permissions` reads, no write. So the game already has access to these group-owned assets and nothing was changed.
+- Result: the audit's proposed fix is ruled out. A missing experience grant is not the cause of "Requester does not have permission". The other nine ids were not opened; same owner, same kinds.
+- Cause still open. Next evidence: the error report after the 9:00 publish, filtered to the new version only (no Studio sessions of ours on it yet), and the client console (F9) in the live game on a fresh join.
