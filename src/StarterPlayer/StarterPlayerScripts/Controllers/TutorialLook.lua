@@ -5,7 +5,8 @@
 -- Why: at T5 (go beat the boss) the camera still looked at the bag the player had just punched, so the plot's gap, the hub gate, the boss beacon and the
 -- first dashes of the trail were all behind it at every plot; at T1 the camera could look anywhere when the loading cover fell.
 -- What: the camera's LOOK is eased (TURN_S, Quad Out; a snap under the loading cover and with reduced motion) toward the way. The avatar is never turned,
--- CameraType is never changed (the default camera keeps the direction it is left in), input is never blocked.
+-- CameraType is never changed, input is never blocked. The mouse's Classic camera keeps the direction it is left in; a Follow camera (phones by default)
+-- does not, so after the turn the view is held while the camera's own direction is walked to it (see "The Follow camera" below).
 --   * Stops AT ONCE on a camera drag: a moving touch on the right of the screen, the right mouse button held and moved, or the right stick (Thumbstick2).
 --   * Never runs with a screen open, in the review place, in a fight (Scriptable camera), or when the aim is already within OFF_DEG.
 --   * T5: one turn DELAY_S after the step began (not held back by a HUSS beat: the thumb is on the button as T4 ends, and that is the player to turn),
@@ -18,7 +19,7 @@
 --   Look.poll(aimName?, stepNo)      every tutorial poll (0.1 s); aimName "bagPad" | "bagBoss" | nil
 --   Look.noteBeat()                  a HUSS beat happened
 --   Look.noteDrag()                  the player dragged the camera (the listeners below call it; checks call it to stand in for a finger)
---   Look.snapshot() -> { turns, snaps, nudges, stops, lastAimDeg, running, aim, key }
+--   Look.snapshot() -> { turns, snaps, nudges, stops, lastAimDeg, running, aim, key, settling, follow, holds, follows, framesHeld, capped }
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -93,43 +94,142 @@ Look.offDeg = offDeg
 
 -- ---------------------------------------------------------------- the turn
 
+-- The Follow camera (FIX 2026-12-04, the manager: "it flips back to where it was before after it finishes moving"). The default camera on a phone (touch
+-- movement mode Default = Follow), and on a computer whose player picked Follow in the settings, does not take its direction from Camera.CFrame: every
+-- frame it turns the camera back to the direction ITS OWN last frame had (PlayerModule ClassicCamera, isFollowCamera: lastCameraTransform), unless the
+-- player is panning or the difference is under 0.4 rad/s x dt (its dead zone). So a turn written after it lasted only while it was written: measured in
+-- play, -100 deg at the end of the turn, back to 0 one frame later. The mouse's Classic camera reads Camera.CFrame back and was never affected.
+-- The cure (no CameraType change, no input blocked; a LocalScript cannot set the Dev camera modes): after the eased turn the view is HELD at the turned
+-- direction (written after the camera, as the turn is) while, before the camera runs, the camera's own direction is walked to it in steps inside its dead
+-- zone (FOLLOW_RATE), which it takes as its own. When the camera's own direction is there (within DONE_DEG) nothing is written any more and it follows
+-- from the new direction as normal. A Classic camera takes the turn at once, so the hold ends on the next frame. A drag ends it at once (panning makes the
+-- camera take the view it is shown, so nothing jumps). HOLD_MAX_S caps it.
+local BIND_PRE = "HFB_TutorialLookPre"
+local FOLLOW_RATE = 0.3 -- rad/s the camera's own direction is walked (its dead zone is 0.4 rad/s)
+local DONE_DEG = 0.75
+local HOLD_MAX_S = 20
+local settle: any = nil -- after the turn: { yaw, pitch, t0 } the view is held at
+local follow = false -- the camera in use was seen not to keep what was written (a Follow camera)
+local track: any = nil -- the camera's own frame as it stood before our write: { cf, focus, hrp }
+local lastWrite: CFrame? = nil
+local holdStats = { holds = 0, follows = 0, framesHeld = 0, capped = 0 }
+
+local function yawOf(v: Vector3): number
+	return math.atan2(-v.X, -v.Z)
+end
+
 local function unbind()
 	pcall(function()
 		RunService:UnbindFromRenderStep(BIND)
 	end)
-	turnState = nil
+	pcall(function()
+		RunService:UnbindFromRenderStep(BIND_PRE)
+	end)
+	turnState, settle, track, lastWrite, follow = nil, nil, nil, nil, false
+end
+
+-- Ends a turn where it is. A drag ends everything at once (the player's own pan makes the camera take what it shows). Anything else (a step change, a
+-- screen opening, ENABLED going off) stops the MOVE but keeps the hold where the view is now, so a Follow camera does not flip back (measured: a step
+-- entry dropping the hold did exactly that).
+local function freeze()
+	local st = turnState
+	local cam = workspace.CurrentCamera
+	if st and cam then
+		local yaw, pitch = yawPitch((lastWrite or cam.CFrame).LookVector) -- what the player sees: our last write
+		turnState = nil
+		settle = { yaw = yaw, pitch = pitch, t0 = os.clock() }
+	end
 end
 
 local function stopTurn(byDrag: boolean)
-	if turnState then
-		unbind()
-		if byDrag then
+	if byDrag then
+		if turnState or settle then
+			unbind()
 			stats.stops += 1
 		end
+	else
+		freeze()
 	end
 end
 
-local function frame()
-	local st = turnState
-	local cam = workspace.CurrentCamera
-	if not (st and cam) then
-		unbind()
-		return
-	end
-	if cam.CameraType ~= Enum.CameraType.Custom or (deps.canTurn and not deps.canTurn()) then
-		unbind() -- a fight took the camera, a screen opened: the turn is over
-		return
-	end
-	local a = if st.dur <= 0 then 1 else math.clamp((os.clock() - st.t0) / st.dur, 0, 1)
-	local e = 1 - (1 - a) * (1 - a) -- Quad Out
-	local yaw, pitch = st.yaw0 + st.dyaw * e, st.pitch0 + st.dpitch * e
+local function writeLook(cam: Camera, yaw: number, pitch: number)
 	local look = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0).LookVector
 	local focus = cam.Focus.Position
 	local dist = math.max((cam.CFrame.Position - focus).Magnitude, 0.01)
 	cam.CFrame = CFrame.lookAt(focus - look * dist, focus)
-	if a >= 1 then
-		unbind()
+end
+
+-- RenderStep Camera - 1 (before the default camera): step the camera's own direction toward the held one, inside its dead zone
+local function pre(dt: number)
+	local cam = workspace.CurrentCamera
+	local goal = if settle then settle.yaw elseif turnState then turnState.yaw0 + turnState.dyaw else nil
+	if not (follow and goal and cam and track) then
+		return
 	end
+	local me = hrpPos()
+	local subject = track.focus + (if me and track.hrp then me - track.hrp else Vector3.zero) -- where the camera's subject is this frame
+	local lastVec = flat(subject - track.cf.Position)
+	if lastVec.Magnitude < 0.1 then
+		return
+	end
+	local own = yawOf(lastVec)
+	local rem = angleDelta(own, goal)
+	local stepMax = FOLLOW_RATE * math.clamp(dt, 1 / 240, 0.1)
+	local _, pitch = yawPitch(cam.CFrame.LookVector)
+	writeLook(cam, own + math.clamp(rem, -stepMax, stepMax), pitch)
+end
+
+-- RenderStep Camera + 1 (after the default camera): the eased turn, then the hold
+local function frame()
+	local st = turnState
+	local cam = workspace.CurrentCamera
+	if not ((st or settle) and cam) then
+		unbind()
+		return
+	end
+	if cam.CameraType ~= Enum.CameraType.Custom then
+		unbind() -- a fight took the camera: it is the fight's now
+		return
+	end
+	if st and deps.canTurn and not deps.canTurn() then
+		freeze() -- a screen opened: the move stops where it is, the view is held there
+		st = nil
+	end
+	-- what the default camera made of the last frame: a camera that kept our last write is not a Follow camera
+	local own = cam.CFrame
+	if lastWrite and not follow and math.deg(math.abs(angleDelta(yawOf(own.LookVector), yawOf(lastWrite.LookVector)))) > 2 then
+		follow = true
+		holdStats.follows += 1
+	end
+	local me = hrpPos()
+	track = { cf = own, focus = cam.Focus.Position, hrp = me }
+	if st then
+		local a = if st.dur <= 0 then 1 else math.clamp((os.clock() - st.t0) / st.dur, 0, 1)
+		local e = 1 - (1 - a) * (1 - a) -- Quad Out
+		writeLook(cam, st.yaw0 + st.dyaw * e, st.pitch0 + st.dpitch * e)
+		lastWrite = cam.CFrame
+		if a >= 1 then
+			turnState = nil
+			settle = { yaw = st.yaw0 + st.dyaw, pitch = st.pitch0 + st.dpitch, t0 = os.clock() }
+			holdStats.holds += 1
+		end
+		return
+	end
+	-- the hold: done when the camera's own direction is the held one
+	local rem = math.deg(math.abs(angleDelta(yawOf(own.LookVector), settle.yaw)))
+	if rem <= DONE_DEG then
+		unbind()
+		return
+	end
+	if os.clock() - settle.t0 > HOLD_MAX_S then
+		holdStats.capped += 1
+		unbind()
+		return
+	end
+	local _, pitch = yawPitch(own.LookVector)
+	writeLook(cam, settle.yaw, if follow then settle.pitch else pitch)
+	lastWrite = cam.CFrame
+	holdStats.framesHeld += 1
 end
 
 -- Starts a turn toward the flat direction of `aim` from the avatar. snap = no ease. Returns true when one started.
@@ -156,6 +256,7 @@ local function startTurn(aim: Vector3, snap: boolean): boolean
 	end
 	stats.turns += 1
 	stats.aim = aim
+	RunService:BindToRenderStep(BIND_PRE, Enum.RenderPriority.Camera.Value - 1, pre)
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, frame)
 	return true
 end
@@ -342,13 +443,20 @@ function Look.poll(aimName: string?, stepNo: number?)
 end
 
 function Look.snapshot()
-	return { turns = stats.turns, snaps = stats.snaps, nudges = stats.nudges, stops = stats.stops, lastAimDeg = stats.lastAimDeg, running = turnState ~= nil, aim = stats.aim, key = entryKey }
+	return { turns = stats.turns, snaps = stats.snaps, nudges = stats.nudges, stops = stats.stops, lastAimDeg = stats.lastAimDeg, running = turnState ~= nil, aim = stats.aim, key = entryKey, settling = settle ~= nil, follow = follow, holds = holdStats.holds, follows = holdStats.follows, framesHeld = holdStats.framesHeld, capped = holdStats.capped }
+end
+
+-- checks only: a turn toward `p` now, as a poll would start it (the Follow-camera check uses it to point the camera away; a plain CFrame write does not
+-- stay on a Follow camera)
+function Look._turnTo(p: Vector3, snap: boolean): boolean
+	return startTurn(p, snap == true)
 end
 
 -- checks only: forget what was counted and restart the watch of the current step
 function Look.reset()
-	stopTurn(false)
+	unbind()
 	stats.turns, stats.snaps, stats.nudges, stats.stops, stats.lastAimDeg, stats.aim = 0, 0, 0, 0, nil, nil
+	holdStats.holds, holdStats.follows, holdStats.framesHeld, holdStats.capped = 0, 0, 0, 0
 	entryKey, nudges, lastDragAt, lastBeatAt = nil, 0, -math.huge, -math.huge
 end
 

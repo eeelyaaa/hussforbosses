@@ -236,3 +236,5 @@ Baseline for Friday: the release cuts cash earned to two thirds, which acts on F
 - Dashboard: the game is "Already added" on this asset too. DevForum threads report the same message on group-owned audio with correct permissions and name heavy simultaneous loading as one cause; no confirmed fix there.
 - Not established: the cause. Could not be reproduced from Studio (Studio loads as the owner and succeeds, 37/37 on 2026-12-02).
 - Suggestion for the next release, not built: retry a failed preload once after a few seconds before `markDead`, and let a dead id use its FALLBACK row. Harmless if the denial is real, a fix if it is a load burst.
+
+Correction (main session, 2026-12-04 09:40 PST): the clock times written in the two entries above ("~09:45", "~10:05") were guesses and are wrong. By the commit times the two V1274 error reads were at about 09:12 and 09:20, so the count held at 14 for about eight minutes, not twenty. The "one burst" reading is weaker for it; read again later.

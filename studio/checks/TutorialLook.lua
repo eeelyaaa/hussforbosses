@@ -4,6 +4,9 @@ if workspace:GetAttribute("HussForBosses") ~= true then error("PLACE-GUARD: not 
 --   require(game.ServerStorage.DevSync:Clone()).run("checks/TutorialLook.lua")                   installs (arms HFB_AgentGuard like every checks/ run)
 --   set Workspace attribute HFB_TutorialLookRemove = true, run it again                           removes (probe, RemoteEvent, listener)
 -- Before play: HFB_SaveOff = true, HFB_TutorialReset = true, HFB_AgentGuard set LAST and read back (test-hooks.md). Lines print as "TLOOK <line>".
+-- 2026-12-04 (the turn flipped back on a Follow camera): set HFB_TutorialLookFollow = true before installing to install checks/TutorialLookFollow.client.lua
+-- instead, with StarterPlayer.DevComputerCameraMovementMode = Follow for the run (the camera a phone gets by default). The remove run puts UserChoice back
+-- (the place's value, read 2026-12-04) and clears HFB_TutorialLookFollow.
 local RS = game:GetService("ReplicatedStorage")
 local RF = game:GetService("ReplicatedFirst")
 local SSS = game:GetService("ServerScriptService")
@@ -16,10 +19,19 @@ end
 clear()
 if workspace:GetAttribute("HFB_TutorialLookRemove") == true then
 	workspace:SetAttribute("HFB_TutorialLookRemove", nil)
-	print("TutorialLook: PASS removed (probe, RemoteEvent, listener)")
+	local SP = game:GetService("StarterPlayer")
+	if workspace:GetAttribute("HFB_TutorialLookFollow") == true or SP.DevComputerCameraMovementMode == Enum.DevComputerCameraMovementMode.Follow then
+		SP.DevComputerCameraMovementMode = Enum.DevComputerCameraMovementMode.UserChoice
+	end
+	workspace:SetAttribute("HFB_TutorialLookFollow", nil)
+	print("TutorialLook: PASS removed (probe, RemoteEvent, listener; DevComputerCameraMovementMode " .. tostring(SP.DevComputerCameraMovementMode) .. ")")
 else
 	local ev = Instance.new("RemoteEvent") ev.Name = "TutorialLookProbe" ev.Parent = RS
-	local text = HttpService:GetAsync("http://127.0.0.1:34874/studio/checks/TutorialLook.client.lua", true)
+	local follow = workspace:GetAttribute("HFB_TutorialLookFollow") == true
+	local text = HttpService:GetAsync("http://127.0.0.1:34874/studio/checks/" .. (if follow then "TutorialLookFollow" else "TutorialLook") .. ".client.lua", true)
+	if follow then
+		game:GetService("StarterPlayer").DevComputerCameraMovementMode = Enum.DevComputerCameraMovementMode.Follow
+	end
 	local nl = text:find("\n", 1, true)
 	local ls = Instance.new("LocalScript") ls.Name = "HFB_TutorialLookProbe" ls.Source = text:sub(nl + 1) ls.Parent = RF
 	local srv = Instance.new("Script") srv.Name = "HFB_TutorialLookSrv"
@@ -43,5 +55,5 @@ game.ReplicatedStorage:WaitForChild("TutorialLookProbe").OnServerEvent:Connect(f
 	end
 end)]]
 	srv.Parent = SSS
-	print("TutorialLook: PASS installed (client probe in ReplicatedFirst, RemoteEvent, server listener)")
+	print("TutorialLook: PASS installed (" .. (if follow then "FOLLOW-camera probe, DevComputerCameraMovementMode Follow" else "client probe") .. " in ReplicatedFirst, RemoteEvent, server listener)")
 end

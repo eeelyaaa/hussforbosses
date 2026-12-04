@@ -667,3 +667,7 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 ## 2026-12-04 09:45 PST, M7.5 event release is live (V1274)
 - Published by the manager. Store descriptions updated. Error report on V1274: only the sound permission row (stampede_scatter), cause open (BUG-PERM-2, `verification/release-analytics.md`).
 - Next action: read the V1274 error report and the funnel again later today and tomorrow against the baseline; diagnose BUG-PERM-2; two-device sitting is the manager's (`two-device-checklist.md`). M8 waits for "build M8".
+
+## 2026-12-04 09:38 PST, TUT-LOOK-HOLD saved (not published)
+- Tutorial camera turn now holds on the Follow camera (phones). Saved to Roblox 09:37:59, PreSaveFlagWorld SAFE TO SAVE. Evidence `verification/tutorial-look-hold.md`. On-screen look on the phone emulator: UNVERIFIED, the manager is testing it.
+- Next action: the manager's look, then their publish when they choose. Re-read the V1274 error report and funnel later today.

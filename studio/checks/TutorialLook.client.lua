@@ -38,6 +38,10 @@ local function waitFor(fn, secs)
 end
 local function flat(a, b) return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude end
 local function step() return TutC.snapshot().step end
+-- FIX 2026-12-04 (the manager: the camera "flips back to where it was before after it finishes moving"): the turned direction must HOLD with no input
+local function yawNow() local l = cam.CFrame.LookVector return math.deg(math.atan2(-l.X, -l.Z)) end
+local function yawGap(a, b) local d = (b - a) % 360 if d > 180 then d -= 360 end return math.abs(d) end
+local HOLD_TOL = 5
 
 local function ownPad()
 	for _, part in ipairs(CS:GetTagged("HFB_BagPad")) do
@@ -104,6 +108,15 @@ for _, off in ipairs({ 150, 90, 180 }) do
 	check(("T1 cover, camera %d deg off: snapped to within %d deg of the pad before the cover falls"):format(off, L.OFF_DEG), after ~= nil and after <= L.OFF_DEG, after)
 	check(("T1 cover, %d deg off: it was a snap (counted), CameraType still Custom"):format(off), s1.snaps == s0.snaps + 1 and cam.CameraType == Enum.CameraType.Custom, s1.snaps - s0.snaps)
 	check(("T1 cover, %d deg off: the pad's centre is inside the viewport (10%% margin)"):format(off), inView(pad, 0.1))
+	if off == 150 then -- the snap holds under the cover with no re-snap (a camera that sprang back would be snapped again each poll)
+		local yS, nS = yawNow(), Look.snapshot().snaps
+		task.wait(1)
+		local y1 = yawNow()
+		task.wait(2)
+		local y3 = yawNow()
+		info(("T1 hold: set %d off the pad, after the snap %.1f, 1 s %.1f, 3 s %.1f, snaps +%d"):format(off, yS, y1, y3, Look.snapshot().snaps - nS))
+		check(("T1 cover snap holds 1 s and 3 s with no input (within %d deg, no re-snap)"):format(HOLD_TOL), yawGap(yS, y1) <= HOLD_TOL and yawGap(yS, y3) <= HOLD_TOL and Look.snapshot().snaps == nS, ("%.1f / %.1f, snaps +%d"):format(yawGap(yS, y1), yawGap(yS, y3), Look.snapshot().snaps - nS))
+	end
 	-- the cover falls: nothing more turns at T1 (the nudge is 8 s away)
 	cover:Destroy()
 	setLook(off, pad)
@@ -151,11 +164,13 @@ end
 check("T4 reached (Power 0)", toStep4() ~= nil, step())
 Look.reset()
 setLook(0, pad) -- the camera faces the bag, as a punching player leaves it
+local yawBefore5 = yawNow()
 local tS = toStep5()
 check("T5 reached", tS ~= nil, step())
 if not tS then say("DONE passes=" .. passes .. " fails=" .. fails) return end
 local before5 = nil
 local hit = waitTurnDone(3, tS)
+local yawEnd5, tEnd5 = yawNow(), os.clock()
 local s5 = Look.snapshot()
 check(("T5: the camera turned (one turn, within %.1f s of the step; took %s)"):format(L.DELAY_S + L.TURN_S + 0.3, tostring(hit and string.format("%.2f", hit))), hit ~= nil and hit <= L.DELAY_S + L.TURN_S + 0.3 and s5.turns == 1, tostring(hit) .. " turns " .. s5.turns)
 local aim5 = s5.aim
@@ -174,6 +189,12 @@ if aim5 then
 	local o1 = Look.offDeg(aim5)
 	task.wait(0.5)
 	check("T5: 0.5 s later the camera has not sprung back (persists under the default camera)", Look.offDeg(aim5) ~= nil and math.abs(Look.offDeg(aim5) - o1) <= 3 and cam.CameraType == Enum.CameraType.Custom, Look.offDeg(aim5))
+	task.wait(math.max(0, 1 - (os.clock() - tEnd5)))
+	local y1 = yawNow()
+	task.wait(math.max(0, 3 - (os.clock() - tEnd5)))
+	local y3 = yawNow()
+	info(("T5 hold: yaw before %.1f, at the end of the turn %.1f, 1 s %.1f, 3 s %.1f; off the aim at 3 s %.1f; follow camera %s, frames held %s"):format(yawBefore5, yawEnd5, y1, y3, Look.offDeg(aim5) or -1, tostring(Look.snapshot().follow), tostring(Look.snapshot().framesHeld)))
+	check(("T5: the turned direction holds 1 s and 3 s after the turn ends, no input (within %d deg; it does not flip back)"):format(HOLD_TOL), yawGap(yawEnd5, y1) <= HOLD_TOL and yawGap(yawEnd5, y3) <= HOLD_TOL and yawGap(yawBefore5, y3) > L.OFF_DEG, ("%.1f / %.1f"):format(yawGap(yawEnd5, y1), yawGap(yawEnd5, y3)))
 end
 check("T5: CameraType is still Custom, the avatar was not turned or moved", cam.CameraType == Enum.CameraType.Custom)
 
@@ -224,6 +245,11 @@ check("nudge: one comes about 8 s after the progress (t=" .. string.format("%.1f
 task.wait(1.0)
 local aimN2 = aimNow() or aimN
 check("nudge 1: it turned the camera back to the way (off " .. string.format("%.0f", Look.offDeg(aimN2) or -1) .. " deg)", (Look.offDeg(aimN2) or 99) <= L.OFF_DEG)
+do
+	local yN = yawNow()
+	task.wait(2)
+	check(("nudge 1: the turn holds 3 s after the nudge, no input (moved %.1f deg)"):format(yawGap(yN, yawNow())), yawGap(yN, yawNow()) <= HOLD_TOL and (Look.offDeg(aimN2) or 99) <= L.OFF_DEG)
+end
 local turnsN1 = Look.snapshot().turns
 for k = 2, 3 do
 	setLook(150, pad)
