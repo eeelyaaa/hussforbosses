@@ -663,3 +663,7 @@ End state: Workspace attributes `HussForBosses` only; both locks released; commi
 ## 2026-12-04 08:35 PST, release morning: offline cap 30 min saved (commit d3fb27e)
 - Place saved to Roblox 08:33:55 with REL75-OFF-1 (PAD_CAP_S 1800). Locks free. Nothing pushed.
 - Next action: wait for the manager's "published" (9:00 AM Pacific). Then read back the live version, update the store descriptions (four cash packs, Starter Pack, Vault Hamster: "Your boss pads hold 4 more hours of cash while you are away: 4 h 30 min instead of 30 min."), give the two-device list. Open question to the manager: grant the experience on the failing assets (BUG-PERM-1).
+
+## 2026-12-04 09:45 PST, M7.5 event release is live (V1274)
+- Published by the manager. Store descriptions updated. Error report on V1274: only the sound permission row (stampede_scatter), cause open (BUG-PERM-2, `verification/release-analytics.md`).
+- Next action: read the V1274 error report and the funnel again later today and tomorrow against the baseline; diagnose BUG-PERM-2; two-device sitting is the manager's (`two-device-checklist.md`). M8 waits for "build M8".
