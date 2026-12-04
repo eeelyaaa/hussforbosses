@@ -125,7 +125,7 @@ if ctx.phase == "a" then
 	local es = e and e.summary
 	local cap1, cap2 = Config.Base.PAD_CAP_S * q1, Config.Base.PAD_CAP_S * q2
 	L.check(ctx, "LeaveAt 3 h: shown, seconds 10,800", e and e.shown and es.seconds >= 10800 and es.seconds <= 10801, es and es.seconds)
-	L.check(ctx, "3 h: pad 2 capped at 2 h of its income (7,200 s x rate), not 3 h", near(es.perBoss[at(2).uid], math.floor(cap2), 1), ("%s vs cap %s (3 h would be %s)"):format(s(es.perBoss[at(2).uid]), s(cap2), s(10800 * q2)))
+	L.check(ctx, "3 h: pad 2 capped at PAD_CAP_S of its income (1,800 s x rate since REL75-OFF-1), not 3 h", near(es.perBoss[at(2).uid], math.floor(cap2), 1), ("%s vs cap %s (3 h would be %s)"):format(s(es.perBoss[at(2).uid]), s(cap2), s(10800 * q2)))
 	L.check(ctx, "3 h: pad 1 had $100 on it: earned = cap - 100 (the cash on the pad counts toward the cap)", near(es.perBoss[at(1).uid], math.floor(cap1 - 100), 1), ("%s vs %s"):format(s(es.perBoss[at(1).uid]), s(cap1 - 100)))
 	local cashC = prof().cash
 	local paid4 = Offline.collect(p)
@@ -150,8 +150,8 @@ elseif ctx.phase == "r" then
 	grant("z5_t1,to=1")
 	local f = leaveAt(2 * 3600)
 	local want = math.floor(Config.Zones.INCOME.z5_t1 * ES * Config.Base.PAD_CAP_S)
-	L.note(ctx, ("REL75 offline 2 h on one z5_t1 L1: total %s (sheet $21,120,000; today $31,680,000)"):format(s(f and f.summary and f.summary.total)))
-	L.check(ctx, "REL75 item 4: 2 h away on one z5_t1 L1 = $21,120,000 (4,400 x EARN_SCALE x 7,200), not today's $31.68M", f and f.shown and near(f.summary.total, 21120000, 2) and near(want, 21120000, 1), f and f.summary and f.summary.total)
+	L.note(ctx, ("REL75 offline 2 h on one z5_t1 L1: total %s (REL75-OFF-1: capped at 30 min = $5,280,000; was $21,120,000 at the 2 h cap)"):format(s(f and f.summary and f.summary.total)))
+	L.check(ctx, "REL75 item 4 + REL75-OFF-1: 2 h away on one z5_t1 L1 (no Vault Hamster) pays the 30 min cap = $5,280,000 (4,400 x EARN_SCALE x 1,800)", f and f.shown and near(f.summary.total, want, 2) and near(want, 5280000, 1), f and f.summary and f.summary.total)
 	Offline.cancel(p)
 	fresh()
 	grant("z3_t1,to=1")
@@ -252,7 +252,7 @@ elseif ctx.phase == "c" then
 		L.check(ctx, "PET c1 Collect pays the 3 h shown, once", paid == total(b) and near(prof().cash, cash0 + total(b)) and Offline.collect(p) == nil, paid)
 		-- c2: a player without the pet: 2 h, nothing granted
 		local c = join({}, 10800)
-		L.check(ctx, "PET c2 no Vault Hamster: 3 h away pays the base 2 h (nothing granted to a non-owner)", c and c.shown and near(total(c), math.floor(r * 7200), r + 1) and c.capSeconds == Config.Base.PAD_CAP_S, ("%s, cap %s"):format(s(total(c)), s(c and c.capSeconds)))
+		L.check(ctx, "PET c2 no Vault Hamster: 3 h away pays the base 2 h (nothing granted to a non-owner)", c and c.shown and near(total(c), math.floor(r * Config.Base.PAD_CAP_S), r + 1) and c.capSeconds == Config.Base.PAD_CAP_S, ("%s, cap %s"):format(s(total(c)), s(c and c.capSeconds)))
 		if Offline.pending(p) then Offline.collect(p) end
 		-- c3: Penny Pig (2x income) is counted too (1 h away, under every cap)
 		local d = join({ "pass_2x_cash" }, 3600)

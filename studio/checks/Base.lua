@@ -266,7 +266,7 @@ elseif ctx.phase == "b" then
 	Base.tryPlace(p, 1)
 	local b1 = at(1)
 	local pay = Base.payload(plot).spots[1]
-	L.check(ctx, "placed: income 1 x ES /s, pad 0, capSeconds 7200, stamp = server time", b1 and b1.uid == c.uid and near(pay.income, ES) and pay.padCash == 0 and pay.capSeconds == 7200 and near(pay.stamp, Zones.now(), 1))
+	L.check(ctx, "placed: income 1 x ES /s, pad 0, capSeconds = Config.Base.PAD_CAP_S (1,800 since REL75-OFF-1), stamp = server time", b1 and b1.uid == c.uid and near(pay.income, ES) and pay.padCash == 0 and pay.capSeconds == Config.Base.PAD_CAP_S and near(pay.stamp, Zones.now(), 1))
 	local now0 = Zones.now()
 	addTime(30)
 	L.check(ctx, "30 s later the pad holds $30 x ES (from the stamp, no loop)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 30 * ES), s(Income.onPad(prof(), at(1), Zones.now(), 1)))
@@ -282,8 +282,8 @@ elseif ctx.phase == "b" then
 	local whole = Income.onPad(prof(), at(1), Zones.now(), 1)
 	L.check(ctx, "whole seconds: 10.7 s fills 10 or 11 s x ES (the part-second carries over)", near(whole, 10 * ES) or near(whole, 11 * ES), s(whole))
 	addTime(9000)
-	L.check(ctx, "the 2-hour cap: after 9,000 s the pad holds 7,200 x ES (2 h x $1 x ES)", near(Income.onPad(prof(), at(1), Zones.now(), 1), 7200 * ES))
-	L.check(ctx, "Collect pays the cap", near(Income.collect(p, 1), 7200 * ES))
+	L.check(ctx, "the pad cap (REL75-OFF-1: 30 min): after 9,000 s the pad holds PAD_CAP_S x $1 x ES (1,800 x ES)", near(Income.onPad(prof(), at(1), Zones.now(), 1), Config.Base.PAD_CAP_S * ES))
+	L.check(ctx, "Collect pays the cap", near(Income.collect(p, 1), Config.Base.PAD_CAP_S * ES))
 	-- level and multipliers
 	grant("z1_t1,to=2,level=5")
 	addTime(100)

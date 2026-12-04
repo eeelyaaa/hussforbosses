@@ -502,7 +502,7 @@ local ok, err = pcall(function()
 		local r3 = readers()
 		C("e5 after Leave + Rejoin: hearts 5, x1.25, 21600 again", r3.hearts == 5 and near(r3.w3, r1.w3) and r3.cap == r1.cap, ("%s %s %s"):format(s(r3.hearts), s(r3.w3), s(r3.cap)))
 		C("e5 Boost_ attributes the client draws from (FightOverlay hearts come from Fight.State): hearts 5, zone 1.25, padCap 21600",
-			p:GetAttribute("Boost_hearts") == 5 and near(p:GetAttribute("Boost_zone") or 0, 1.25) and p:GetAttribute("Boost_padCap") == 21600)
+			p:GetAttribute("Boost_hearts") == 5 and near(p:GetAttribute("Boost_zone") or 0, 1.25) and p:GetAttribute("Boost_padCap") == base("padCap") + 14400) -- REL75-OFF-1: base 1800 + 14400 = 16200
 		own({})
 		local r4 = readers()
 		C("e6 all three off again: back to 3 / base / 7200", r4.hearts == 3 and near(r4.w3, r0.w3) and r4.cap == r0.cap)

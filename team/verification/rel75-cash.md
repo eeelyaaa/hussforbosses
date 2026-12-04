@@ -110,3 +110,27 @@ The port's zone 6 boss comes at 69 min (was 60), first-rebirth-scale Power at 12
 
 ## Not checked
 The rows listed "Not run this turn". Real purchases (published only). The Creator Dashboard descriptions of the four cash packs and the Starter Pack (spec section 5: the main session reads them). Live data (spec section 9).
+
+## REL75-OFF-1: offline earnings 30 minutes (2026-12-04, scripter-cash, lock `scripter-cash`)
+The manager (2026-12-04): "make offline earnings much smaller. like only 30 minutes. instead of 4 hours. that encourages people to buy the pet."
+- **The value:** `src/ReplicatedStorage/Shared/Config/Base.lua` `PAD_CAP_S = 1800` (was **7200, 2 hours**, not 4 hours: the code had no 4-hour base).
+  It is ONE value for what a pad holds online AND what offline pays (`Income.capSeconds` = PAD_CAP_S + the Pad Vault track + Vault
+  Hamster's +4 h, `Config/Boosts` padCap). So pads also fill (stop filling) after 30 minutes while a player is in the game. Pad Vault track:
+  +1 h a level as before (level 1 now shows "0.5 h", the top level 6.5 h). Vault Hamster unchanged (+14,400 s): a non-owner 30 min, an
+  owner 4 h 30 min. No save change. A player away across the publish gets the new cap when they next join (the summary is worked out at the
+  join from the saved leave time); cash already settled on a pad is never reduced.
+- Not the same value, left alone: `Boosts.TIMED_CAP_S` 7200 (timed boosts), `PetPrompts.offlineCapped.OVER_CAP_S` 1800 (the "pads were full"
+  prompt threshold, still "away longer than the cap by 30 min"), the rewards' "minutes of income", the tutorial (no cap text).
+- **Texts:** `Skins/brickbrawl/Names.lua` Vault Hamster card `pets.desc.pet_vault` "Boss pads hold 4 hours more cash while you are away."
+  -> "Pads hold 4 h 30 min of cash instead of 30 min." Unchanged because still true: the badge "PADS +4 HOURS", the offline prompt line
+  "Vault Hamster: pads hold 4 hours more." No other player text stated the cap (the welcome-back panel and the pad counters read the
+  server's values; the Pad Vault row reads Boosts). Comment updated in `Config/Offline.lua`.
+- **Checks rebased:** Offline (3 h row label, c2 non-owner pays PAD_CAP_S, Offline/r: 2 h away on one z5_t1 = $5,280,000, was $21.12M),
+  Base/b (capSeconds and the cap rows read PAD_CAP_S), Pets e5 (Boost_padCap = base + 14,400 = 16,200).
+- **Runs:** edit Rel75Cash 15/0, Features 14/0, ScreensA 3030/0, ScreensC 6950/0, TextFit 1121/0, ScreensPets 474/0, ScreensM7Pets 369/0;
+  play (stand-in, guard set in its own call): FirstSession 13/0, Offline/a 20/0, Offline/r 4/0 (total $5,279,999), Base/b 15/0.
+  Saving/a 60/0 (one earlier run 59/1 on the ForceSave hook's power read after Base/b in the same session; not the cap; passed on the
+  re-run in its own session), Pets a..e 24/28/17/9/13 /0 (Vault Hamster rows a5, SF2a, d3, e1..e6). Scans: gate_scans 7/7, features 0
+  problems. End state: play stopped, runner and keys removed, `HussForBosses` only, PreSaveFlagWorld SAFE TO SAVE, lock released.
+- **Creator Dashboard (main session, at publish):** the Vault Hamster pass (2098658341) description, if it states hours, should read
+  "Your boss pads hold 4 more hours of cash while you are away: 4 h 30 min instead of 30 min."

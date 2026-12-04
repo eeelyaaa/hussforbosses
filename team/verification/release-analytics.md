@@ -207,3 +207,12 @@ Other funnels, 1 day: Trip 150 left base -> 113 placed (75.3%; PastHazard loses 
 Error report, 1 day: 31 errors and warnings, down 79.6% on the day before. Server "Failed to load sound: Request asset was not found" 14 (first seen V773, Dec 1); client "Failed to load object. PBR textures may not be visible" 7 (since V130); client "Failed to load sound: Timedout" 4; one each: the hub music fallback warning, "Infinite yield possible on WaitForChild" (new in V1117), a DataStore queue warning. No script error from game code in the list.
 Baseline for Friday: the release cuts cash earned to two thirds, which acts on FirstTrackUpgradeBought and the Zone2 / Zone3 steps. Compare these numbers after the publish.
 - Follow-up, same day: the top error's asset is `rbxassetid://111`. That id exists only in the team's own check `studio/checks/PermRate.lua` (a fixture id, written 2026-12-01, the day the error was first seen); the place holds no Sound with it and no `src/` file names it. So the 14 errors are the team's Studio check runs, not players: the error report counts Studio sessions. Nothing in the game to fix. The other low counts may be partly ours for the same reason.
+
+## Error report read, 2026-12-04 08:30 PST (main session; Creator Hub > Analytics > Errors, last 1 day)
+- 269 errors and warnings in the day (the page shows +691%). The count includes the team's own Studio check sessions, which were heavy on 2026-12-03.
+- 108 client "Failed to load sound: Requester does not have permission for Asset" (first seen Dec 1): 100565015513028 (thud.bag1 take 1), 102868997347663 (zone_first), 125394734917664 (reveal_sting), 136249719598141 (heartbeat), 87223302898724 (zone_repeat), 97014618743804 (voice_z2).
+- 93 client "Failed to load sound: NetFail" (since Dec 3): 100565015513028 and 86760244798184 (lane_wind).
+- 23 MeshContentProvider "could not fetch": 104030367016856, 108300744517076 (cash pile), 119762815649935, 120681702255370. 14 sound timeouts, 12 PBR texture, 5 animation failed to load.
+- Singles: one discarded Remotes.Punch.Burst invocation, one "[HFB] Loading: timed out after 28 s", a few "Character cannot be changed as Player is being removed" server warnings.
+- No script error (no nil index, no stack trace from game code) in the list. The game already drops a sound that fails to load, so players are not stuck; they miss those sounds.
+- Proposed fix is BUG-PERM-1 (`asset-permissions-audit.md`): grant universe 10779089797 on each failing asset. Not done: a dashboard change the pack did not approve; asked the manager.

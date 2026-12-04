@@ -3,7 +3,7 @@
 -- Owned by M2-14. Tests override at runtime; never edit this file for a test.
 --
 -- What a player earned while away is the fill of their own pads between the saved leave time and now (Income's
--- padCash / padStamp, each pad capped at Config.Base.PAD_CAP_S = 2 hours, cash already on the pad counting toward
+-- padCash / padStamp, each pad capped at Config.Base.PAD_CAP_S = 30 minutes since REL75-OFF-1 (was 2 hours), cash already on the pad counting toward
 -- the cap). Collect moves that much FROM the pads to cash, so it can never pay twice.
 local Offline = {}
 

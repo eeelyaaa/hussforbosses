@@ -420,7 +420,7 @@ return {
 				pet_brawler = "Your punches hit fight bosses 1.5x harder.",
 				pet_guard = "Two extra hearts in every fight.",
 				pet_focus = "The Perfect zone is 25% wider, on the bag and in fights.",
-				pet_vault = "Boss pads hold 4 hours more cash while you are away.",
+				pet_vault = "Pads hold 4 h 30 min of cash instead of 30 min.", -- REL75-OFF-1: base cap 30 min (Config.Base.PAD_CAP_S) + 4 h
 			},
 		},
 		-- M2-17 (gui-designer, 2026-11-25): the wave B screens. {x} marks a number or name the view fills in.

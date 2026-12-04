@@ -10,7 +10,9 @@ Base.MAX_SPOTS = 17
 Base.PLACE_RANGE = 14 -- Place, Pick Up, Swap, Upgrade: within 14 studs of the spot
 Base.PLACE_HEIGHT = 10 -- and at most this far above or below it
 Base.COLLECT_RANGE = 4 -- the owner's character within 4 studs of the cash pad collects it
-Base.PAD_CAP_S = 7200 -- a pad holds at most 2 hours of its boss's income
+-- TEAM CALL REL75-OFF-1 (the manager, 2026-12-04: "make offline earnings much smaller. like only 30 minutes"): was 7200 (2 h). One value for
+-- what a pad holds online AND what offline pays (Income.capSeconds = this + Pad Vault track + Vault Hamster's +4 h, Config/Boosts padCap).
+Base.PAD_CAP_S = 1800 -- a pad holds at most 30 minutes of its boss's income
 Base.SELL_MULT = 20 -- sell value = 20 x the boss's current income per second (brief system 7)
 -- M6 N12 (selling a PLACED boss from its panel; the confirm rule is the game designer's, requirements/m6-design.md section 4)
 -- REL-SELL-1 / REL-SELL-2 (the manager, 2026-12-01): every sale, any boss, carried or placed, is a HOLD on the confirm card's button.
